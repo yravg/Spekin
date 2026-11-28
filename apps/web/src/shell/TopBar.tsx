@@ -2,6 +2,7 @@ import type { SampleProject, SampleUsage } from '../data/source';
 import type { SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { IconBtn } from '../ui/Button';
+import { NavMark } from './NavMark';
 
 // S35 top bar. Markup mirrors docs/design/spekin-canvas/kit.mjs top(): same classes, labels, order and data-feature ids.
 // Board-only marks (isnew, newtag) are left out; they are canvas language, not app UI.
@@ -27,7 +28,7 @@ export function TopBar(props: {
   const sev = pct >= 90 ? ' crit' : pct >= 70 ? ' warn' : '';
   return (
     <header className="sp-top">
-      <span className="sp-mark" aria-hidden="true">S</span>
+      <NavMark feature="F103" />
       <div className="ap-grp" data-feature="F103">
         <button type="button" className="sp-proj" data-does="Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state" data-feature="F103" onClick={props.onOpenSwitcher}>
           <b>{project.name}</b>
@@ -93,3 +94,4 @@ export function TopBar(props: {
     </header>
   );
 }
+

@@ -15,7 +15,7 @@ export const img = (p) => (blobs[p] ? '/_blob/' + blobs[p] : 'ref/' + p);
 
 // Icons: simple 24px stroke glyphs in the Lucide style (drawn for this canvas).
 const P = {
-  chev: '<path d="M6 9l6 6 6-6"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>', down: '<path d="M12 5v14M5 12l7 7 7-7"/>', chevR: '<path d="M9 6l6 6-6 6"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>', back: '<path d="M15 18l-6-6 6-6"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>', down: '<path d="M12 5v14M5 12l7 7 7-7"/>', chevR: '<path d="M9 6l6 6-6 6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
@@ -64,11 +64,13 @@ export const pill = ([k, t]) => `<span class="pill ${k}">${t}</span>`;
 
 // ---------------------------------------------------------------- the Spekin app shell (1440 x 900)
 const STAGEDOES = (s) => `Switches the main workspace to ${s.name} in place, no reload; restores that stage's tabs, viewport, selection and drafts`;
+// Home (the Spekin mark opens Projects) and Back, on every header that shows the mark.
+export const navMark = (f) => `<div class="isnew sp-nav" data-feature="${f}">${NT}<a class="sp-mark" href="/" aria-label="Spekin home: all projects" data-does="Goes to Projects home; your work keeps its saved state" data-feature="${f}">S</a>${ib('back', 'Back', { sm: true, does: 'Goes back to the previous screen in this tab; drafts stay saved', f })}</div>`;
 export function top({ save = ['ok', 'Saved 12:41'], busy = null } = {}) {
   const [sk, st] = save;
   const pct = Math.round(S.USAGE.used / S.USAGE.cap * 100), sev = pct >= 90 ? ' crit' : pct >= 70 ? ' warn' : '';
   return `<header class="sp-top">
-<span class="sp-mark" aria-hidden="true">S</span>
+${navMark('F103')}
 <div class="isnew" style="display:flex;align-items:center;gap:8px;position:relative" data-feature="F103">${NT}
 <button type="button" class="sp-proj" data-does="Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state" data-feature="F103"><b>${S.PROJECT.name}</b><span>/</span><span>${S.PROJECT.product}</span><kbd class="sp-kbd">⌘K</kbd></button>
 <span class="sp-sep"></span>

@@ -11,6 +11,7 @@ import { NotFound } from '../shell/NotFound';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { NavMark } from '../shell/NavMark';
 
 const {
   GAPA_ANSWERED,
@@ -340,9 +341,7 @@ export function InterviewScreen({ mode = 'new' }: { mode?: InterviewMode }) {
     <div className="ap-root" data-screen="S04">
       <div className="gpa-iv">
         <header className="gpa-ih">
-          <span className="sp-mark" aria-hidden="true">
-            S
-          </span>
+          <NavMark feature="F542" />
           <b className="gpa-brand">New project</b>
           <span className="gpa-idea" title={ideaText}>
             {ideaText}

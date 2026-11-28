@@ -14,7 +14,7 @@ export function boards(K) {
 
   // =====================================================================  S02 Sign-in and legal pages
   const lang = (en) => `<div class="sp-lang isnew gpa-nw" role="group" aria-label="Language" data-feature="F406">${NT}${rb('EN', 'Shows the screen in English; the Terms and Privacy pages stay in Bahasa and say so', 'F406', '', ` aria-pressed="${en}"`)}${rb('ID', 'Shows the screen in Bahasa Indonesia, the default', 'F406', '', ` aria-pressed="${!en}"`)}</div>`;
-  const pubTop = (route, en) => `<header class="gpa-ph"><span class="sp-mark" aria-hidden="true">S</span><b class="gpa-brand">Spekin</b><span class="gpa-route">${route}</span><span class="sp-fill"></span>${btn('Syarat', { cls: 'plain', sm: true, does: 'Opens /syarat, the Terms page, in Bahasa Indonesia', f: 'F409' })}${btn('Privasi', { cls: 'plain', sm: true, does: 'Opens /privasi, the Privacy page, in Bahasa Indonesia', f: 'F409' })}${lang(en)}</header>`;
+  const pubTop = (route, en) => `<header class="gpa-ph">${K.navMark('F541')}<b class="gpa-brand">Spekin</b><span class="gpa-route">${route}</span><span class="sp-fill"></span>${btn('Syarat', { cls: 'plain', sm: true, does: 'Opens /syarat, the Terms page, in Bahasa Indonesia', f: 'F409' })}${btn('Privasi', { cls: 'plain', sm: true, does: 'Opens /privasi, the Privacy page, in Bahasa Indonesia', f: 'F409' })}${lang(en)}</header>`;
   const legalLinks = `By continuing you accept the ${rb('Syarat', 'Opens the Terms page (/syarat) in Bahasa Indonesia', 'F409', 'gpa-link')} and ${rb('Privasi', 'Opens the Privacy page (/privasi) in Bahasa Indonesia', 'F409', 'gpa-link')}. Both pages are in Bahasa Indonesia.`;
   const hero = `<div class="gpa-hero"><h1>Turn an idea into a spec your team can build from</h1><p>Answer one question at a time. Spekin writes down every decision and shapes the answers into a short pitch.</p>
 <ol class="gpa-steps"><li><i>1</i><span><b>Sign in</b> with an email code or Google. No password.</span></li><li><i>2</i><span><b>Describe your idea</b> in one box and pick a domain.</span></li><li><i>3</i><span><b>Answer</b> short questions. Each has a recommended answer.</span></li></ol>
@@ -99,6 +99,7 @@ ${en ? `<div class="gpa-bn warn">${ic('alert', 16)}<p><b>English text is not ava
         ['Reduce Motion', 'All swaps are instant and the shake is replaced by the red boxes and the message.'],
       ],
       stories: [
+        ['F541', 'new', 'Home and Back on the public pages: the Spekin mark opens Projects home, Back returns to the previous page.', 'OpenDesign'],
         ['F401', 'new', 'Sign-in card: email code first, Google second, one account per address, no password (R-ONB-9, AC-8).', 'PRD'],
         ['F402', 'new', 'Email step: validates the address, sends one six-digit code, says how long it lasts (R-ONB-9).', 'PRD'],
         ['F403', 'new', 'Code step: six boxes with paste, resend countdown, 3 tries, then a new code (R-ONB-9).', 'PRD'],
@@ -116,7 +117,7 @@ ${en ? `<div class="gpa-bn warn">${ic('alert', 16)}<p><b>English text is not ava
   // =====================================================================  S04 Interview
   const Q = D.GAPA_Q5, A = D.GAPA_ANSWERED, SK = D.GAPA_SKIPPED;
   const seg = (marks) => `<span class="gpa-seg12" aria-hidden="true">${marks.map((m) => `<i class="${m}"></i>`).join('')}</span>`;
-  const ivHead = (label, marks, idea = D.GAPA_IDEA) => `<header class="gpa-ih"><span class="sp-mark" aria-hidden="true">S</span><b class="gpa-brand">New project</b><span class="gpa-idea" title="${idea}">${idea}</span><span class="sp-fill"></span>${nw('F412', `<span class="c">${label}</span>${seg(marks)}`, 'gpa-prog')}${btn('Cukup, buat pitch', { cls: 'ink', does: 'Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided', f: 'F415' })}<span class="sp-av" aria-label="${D.PROJECT.user}">${D.PROJECT.initials}</span></header>`;
+  const ivHead = (label, marks, idea = D.GAPA_IDEA) => `<header class="gpa-ih">${K.navMark('F542')}<b class="gpa-brand">New project</b><span class="gpa-idea" title="${idea}">${idea}</span><span class="sp-fill"></span>${nw('F412', `<span class="c">${label}</span>${seg(marks)}`, 'gpa-prog')}${btn('Cukup, buat pitch', { cls: 'ink', does: 'Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided', f: 'F415' })}<span class="sp-av" aria-label="${D.PROJECT.user}">${D.PROJECT.initials}</span></header>`;
   const doneRow = ([id, q, a, d]) => `<div class="gpa-done">${dots('ok')}<span class="id">${id}</span><span class="q">${q}</span><b>${a}</b>${idb(d, `Opens the decision log (S05) at ${d}`, 'F419')}</div>`;
   const skipRow = (fresh) => `<div class="gpa-done skipped">${dots('warn')}<span class="id">${SK[0]}</span><span class="q">${SK[1]}</span><b>${fresh ? 'Skipped just now' : 'Skipped'}</b>${idb('OQ-01', 'Opens the open question OQ-01 in the spec document, section 2', 'F413')}</div>`;
   const hist = (compact) => compact
@@ -205,6 +206,7 @@ ${nw('F419', `<h4>Decision log<span>9 decisions · 2 open</span></h4><div class=
         ['Reduce Motion', 'All of these swap instantly. Count and state changes are still announced to screen readers.'],
       ],
       stories: [
+        ['F542', 'new', 'Home and Back in the interview header: the Spekin mark opens Projects home, Back returns to the previous screen; answers stay saved.', 'OpenDesign'],
         ['F411', 'new', 'One question at a time with a recommended answer: accept in one tap, edit, pick another, or type (R-STD-1, R-ONB-3).', 'OpenDesign'],
         ['F412', 'new', 'Progress tracker: question count out of 12 and the five pitch fields, filled, part or empty (R-ONB-6, AC-5).', 'PRD'],
         ['F413', 'new', 'Skip writes an open question into the spec document, section 2, with undo; skipping is not approval (R-ONB-5, R-STD-1, AC-4).', 'PRD'],

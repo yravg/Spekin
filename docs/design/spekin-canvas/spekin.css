@@ -104,6 +104,8 @@ button{font:inherit;color:inherit;cursor:default}
 .ic{flex:none;display:block}
 /* top bar: project context */
 .sp-top{display:flex;align-items:center;gap:8px;padding:0 12px 0 14px;min-width:0}
+.sp-nav{display:flex;align-items:center;gap:4px;flex:none;position:relative}
+a.sp-mark{text-decoration:none}
 .sp-mark{width:26px;height:26px;border-radius:7px;background:var(--ink);color:var(--on-ink);display:grid;place-items:center;font:700 13px/1 var(--font);letter-spacing:-.02em;flex:none}
 .sp-proj{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 8px;border:0;border-radius:8px;background:transparent;position:relative}
 .sp-proj b{font-weight:600}

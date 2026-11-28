@@ -1,9 +1,10 @@
 [
   {
     "board": "S02-sign-in.dc.html",
-    "hash": "bf30d6ed6d0cbc6c",
+    "hash": "ef06bc32d64688bf",
     "screen": "S02",
     "features": [
+      "F541",
       "F401",
       "F402",
       "F403",
@@ -48,92 +49,8 @@
     ],
     "controls": [
       {
-        "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
-        "feature": "F409"
-      },
-      {
-        "does": "Opens /privasi, the Privacy page, in Bahasa Indonesia",
-        "feature": "F409"
-      },
-      {
-        "does": "Shows the screen in English; the Terms and Privacy pages stay in Bahasa and say so",
-        "feature": "F406"
-      },
-      {
-        "does": "Shows the screen in Bahasa Indonesia, the default",
-        "feature": "F406"
-      },
-      {
-        "does": "Sends a six-digit code to the email address and opens the code step; an invalid address shows a message under the field and sends nothing",
-        "feature": "F402"
-      },
-      {
-        "does": "Hands off to Google sign-in; on return the same account is used as the email code for that address",
-        "feature": "F404"
-      },
-      {
-        "does": "Opens the Terms page (/syarat) in Bahasa Indonesia",
-        "feature": "F409"
-      },
-      {
-        "does": "Opens the Privacy page (/privasi) in Bahasa Indonesia",
-        "feature": "F409"
-      },
-      {
-        "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
-        "feature": "F409"
-      },
-      {
-        "does": "Opens /privasi, the Privacy page, in Bahasa Indonesia",
-        "feature": "F409"
-      },
-      {
-        "does": "Shows the screen in English; the Terms and Privacy pages stay in Bahasa and say so",
-        "feature": "F406"
-      },
-      {
-        "does": "Shows the screen in Bahasa Indonesia, the default",
-        "feature": "F406"
-      },
-      {
-        "does": "Checks the six digits with the server; on success opens the app, on failure keeps the boxes and shows the message",
-        "feature": "F403"
-      },
-      {
-        "does": "Sends a fresh code and voids the old one; the button waits for the countdown",
-        "feature": "F403"
-      },
-      {
-        "does": "Goes back to the email step without sending anything",
-        "feature": "F402"
-      },
-      {
-        "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
-        "feature": "F409"
-      },
-      {
-        "does": "Opens /privasi, the Privacy page, in Bahasa Indonesia",
-        "feature": "F409"
-      },
-      {
-        "does": "Shows the screen in English; the Terms and Privacy pages stay in Bahasa and say so",
-        "feature": "F406"
-      },
-      {
-        "does": "Shows the screen in Bahasa Indonesia, the default",
-        "feature": "F406"
-      },
-      {
-        "does": "Checks the six digits with the server; on success opens the app, on failure keeps the boxes and shows the message",
-        "feature": "F403"
-      },
-      {
-        "does": "Sends a fresh code and voids the old one; the button waits for the countdown",
-        "feature": "F403"
-      },
-      {
-        "does": "Goes back to the email step without sending anything",
-        "feature": "F402"
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
       },
       {
         "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
@@ -166,6 +83,110 @@
       {
         "does": "Opens the Privacy page (/privasi) in Bahasa Indonesia",
         "feature": "F409"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
+        "feature": "F409"
+      },
+      {
+        "does": "Opens /privasi, the Privacy page, in Bahasa Indonesia",
+        "feature": "F409"
+      },
+      {
+        "does": "Shows the screen in English; the Terms and Privacy pages stay in Bahasa and say so",
+        "feature": "F406"
+      },
+      {
+        "does": "Shows the screen in Bahasa Indonesia, the default",
+        "feature": "F406"
+      },
+      {
+        "does": "Checks the six digits with the server; on success opens the app, on failure keeps the boxes and shows the message",
+        "feature": "F403"
+      },
+      {
+        "does": "Sends a fresh code and voids the old one; the button waits for the countdown",
+        "feature": "F403"
+      },
+      {
+        "does": "Goes back to the email step without sending anything",
+        "feature": "F402"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
+        "feature": "F409"
+      },
+      {
+        "does": "Opens /privasi, the Privacy page, in Bahasa Indonesia",
+        "feature": "F409"
+      },
+      {
+        "does": "Shows the screen in English; the Terms and Privacy pages stay in Bahasa and say so",
+        "feature": "F406"
+      },
+      {
+        "does": "Shows the screen in Bahasa Indonesia, the default",
+        "feature": "F406"
+      },
+      {
+        "does": "Checks the six digits with the server; on success opens the app, on failure keeps the boxes and shows the message",
+        "feature": "F403"
+      },
+      {
+        "does": "Sends a fresh code and voids the old one; the button waits for the countdown",
+        "feature": "F403"
+      },
+      {
+        "does": "Goes back to the email step without sending anything",
+        "feature": "F402"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
+        "feature": "F409"
+      },
+      {
+        "does": "Opens /privasi, the Privacy page, in Bahasa Indonesia",
+        "feature": "F409"
+      },
+      {
+        "does": "Shows the screen in English; the Terms and Privacy pages stay in Bahasa and say so",
+        "feature": "F406"
+      },
+      {
+        "does": "Shows the screen in Bahasa Indonesia, the default",
+        "feature": "F406"
+      },
+      {
+        "does": "Sends a six-digit code to the email address and opens the code step; an invalid address shows a message under the field and sends nothing",
+        "feature": "F402"
+      },
+      {
+        "does": "Hands off to Google sign-in; on return the same account is used as the email code for that address",
+        "feature": "F404"
+      },
+      {
+        "does": "Opens the Terms page (/syarat) in Bahasa Indonesia",
+        "feature": "F409"
+      },
+      {
+        "does": "Opens the Privacy page (/privasi) in Bahasa Indonesia",
+        "feature": "F409"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
       },
       {
         "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
@@ -220,6 +241,10 @@
         "feature": "F401"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
         "does": "Opens /syarat, the Terms page, in Bahasa Indonesia",
         "feature": "F409"
       },
@@ -267,9 +292,10 @@
   },
   {
     "board": "S04-interview.dc.html",
-    "hash": "55c8aac3f1c30459",
+    "hash": "a17b193eef9ee9bb",
     "screen": "S04",
     "features": [
+      "F542",
       "F411",
       "F412",
       "F413",
@@ -314,6 +340,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F542"
+      },
       {
         "does": "Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided",
         "feature": "F415"
@@ -379,6 +409,10 @@
         "feature": "F413"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F542"
+      },
+      {
         "does": "Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided",
         "feature": "F415"
       },
@@ -421,6 +455,10 @@
       {
         "does": "Opens the open questions in the spec document, section 2",
         "feature": "F413"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F542"
       },
       {
         "does": "Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided",
@@ -473,6 +511,10 @@
       {
         "does": "Opens S08 review with the pending canonical changes; none are accepted by the interview",
         "feature": "F418"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F542"
       },
       {
         "does": "Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided",
@@ -551,6 +593,10 @@
         "feature": "F413"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F542"
+      },
+      {
         "does": "Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided",
         "feature": "F415"
       },
@@ -623,6 +669,10 @@
         "feature": "F413"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F542"
+      },
+      {
         "does": "Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided",
         "feature": "F415"
       },
@@ -659,7 +709,7 @@
   },
   {
     "board": "S05-decision-log.dc.html",
-    "hash": "f0e412fe5119752d",
+    "hash": "2b13d7231d4aa3fa",
     "screen": "S05",
     "features": [
       "F421",
@@ -712,6 +762,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -893,6 +947,10 @@
         "feature": "F425"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -1077,6 +1135,10 @@
         "feature": "F427"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -1251,6 +1313,10 @@
       {
         "does": "Starts a new entry that supersedes this one after you confirm; the old entry keeps its text and time",
         "feature": "F427"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -1429,6 +1495,10 @@
         "feature": "F429"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -1573,7 +1643,7 @@
   },
   {
     "board": "S06-pitch.dc.html",
-    "hash": "bae3b1b03d7ef08f",
+    "hash": "6fdeb2fdf2e537a7",
     "screen": "S06",
     "features": [
       "F431",
@@ -1626,6 +1696,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -1827,6 +1901,10 @@
         "feature": "F433"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -2003,6 +2081,10 @@
         "feature": "F435"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -2181,6 +2263,10 @@
       {
         "does": "Generates the Detailed layer as a Proposal for review; no ticket is created",
         "feature": "F435"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -2355,6 +2441,10 @@
         "feature": "F433"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -2515,7 +2605,7 @@
   },
   {
     "board": "S07-spec-depth.dc.html",
-    "hash": "890c8120b96c4cca",
+    "hash": "f2dad4cd8ac79a01",
     "screen": "S07",
     "features": [
       "F441",
@@ -2572,6 +2662,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -2749,6 +2843,10 @@
         "feature": "F446"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -2935,6 +3033,10 @@
       {
         "does": "Opens a Proposal on S08 for the principles; accepted principles stay as they are until you accept the change",
         "feature": "F446"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -3111,6 +3213,10 @@
       {
         "does": "Opens a Proposal on S08 for the principles; accepted principles stay as they are until you accept the change",
         "feature": "F446"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -3293,6 +3399,10 @@
         "feature": "F446"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -3469,6 +3579,10 @@
         "feature": "F446"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -3633,7 +3747,7 @@
   },
   {
     "board": "S14-design-system.dc.html",
-    "hash": "91ea735d85af771a",
+    "hash": "d520151066b9b4ed",
     "screen": "S14",
     "features": [
       "F451",
@@ -3690,6 +3804,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -3847,6 +3965,10 @@
         "feature": "F451"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -3997,6 +4119,10 @@
       {
         "does": "Drafts a token change as a Proposal on S08; the accepted tokens stay r3",
         "feature": "F459"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -4171,6 +4297,10 @@
         "feature": "F453"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -4335,6 +4465,10 @@
         "feature": "F454"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -4489,6 +4623,10 @@
       {
         "does": "Opens the licence and provenance review for the chosen component",
         "feature": "F456"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -4651,7 +4789,7 @@
   },
   {
     "board": "S15-ticket-board.dc.html",
-    "hash": "cb0631eab86eb145",
+    "hash": "4bde606cb7868824",
     "screen": "S15",
     "features": [
       "F471",
@@ -4708,6 +4846,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -4959,6 +5101,10 @@
       {
         "does": "Opens the stage label editor for T-11; labels never change the dependency order",
         "feature": "F476"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -5237,6 +5383,10 @@
         "feature": "F473"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -5391,6 +5541,10 @@
       {
         "does": "Replaces the three steps with one integration sequence that you review on S08",
         "feature": "F475"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -5677,6 +5831,10 @@
         "feature": "F476"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -5937,6 +6095,10 @@
         "feature": "F477"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -6101,7 +6263,7 @@
   },
   {
     "board": "S16-ticket-detail.dc.html",
-    "hash": "1a5e669d641c279f",
+    "hash": "acc2201930a2e988",
     "screen": "S16",
     "features": [
       "F481",
@@ -6153,6 +6315,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -6312,6 +6478,10 @@
       {
         "does": "Shows the pull address an agent uses; it returns exactly this prompt, never a shorter one",
         "feature": "F486"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -6474,6 +6644,10 @@
         "feature": "F486"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -6634,6 +6808,10 @@
         "feature": "F486"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -6792,6 +6970,10 @@
       {
         "does": "Shows the pull address an agent uses; it returns exactly this prompt, never a shorter one",
         "feature": "F486"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -6966,7 +7148,7 @@
   },
   {
     "board": "S18-review-report.dc.html",
-    "hash": "74513f4ff4911473",
+    "hash": "c2328c88b2083631",
     "screen": "S18",
     "features": [
       "F501",
@@ -7018,6 +7200,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -7187,6 +7373,10 @@
         "feature": "F504"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -7341,6 +7531,10 @@
       {
         "does": "Lists findings and the tickets proposed from them",
         "feature": "F505"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -7503,6 +7697,10 @@
         "feature": "F507"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -7661,6 +7859,10 @@
       {
         "does": "Sends the three open decisions to the project owner as a review request",
         "feature": "F506"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -7823,7 +8025,7 @@
   },
   {
     "board": "S19-adrs-glossary.dc.html",
-    "hash": "8984ccc3d622f294",
+    "hash": "c4257d1f007b4ac4",
     "screen": "S19",
     "features": [
       "F461",
@@ -7875,6 +8077,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -8044,6 +8250,10 @@
         "feature": "F462"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -8202,6 +8412,10 @@
       {
         "does": "Opens S09 revision history for this document",
         "feature": "F461"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -8388,6 +8602,10 @@
         "feature": "F466"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -8558,6 +8776,10 @@
       {
         "does": "Drafts a Proposal that edits GLO-05 and lists every requirement that uses it",
         "feature": "F467"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -8736,7 +8958,7 @@
   },
   {
     "board": "S20-agent-inbox.dc.html",
-    "hash": "1de9e2d50f5077d9",
+    "hash": "e1679ba76ba8fa74",
     "screen": "S20",
     "features": [
       "F511",
@@ -8793,6 +9015,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -8990,6 +9216,10 @@
         "feature": "F516"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -9156,6 +9386,10 @@
       {
         "does": "Opens every tool call, file and check of this run, live",
         "feature": "F513"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -9334,6 +9568,10 @@
         "feature": "F515"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -9500,6 +9738,10 @@
       {
         "does": "Opens the run log with the failing step",
         "feature": "F513"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -9674,6 +9916,10 @@
         "feature": "F518"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -9830,7 +10076,7 @@
   },
   {
     "board": "S21-canvas-step.dc.html",
-    "hash": "103972ec628da949",
+    "hash": "e946b4171a020071",
     "screen": "S21",
     "features": [
       "F491",
@@ -9887,6 +10133,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -10068,6 +10318,10 @@
         "feature": "F493"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -10222,6 +10476,10 @@
       {
         "does": "Drops a pinned comment on the frame; comments feed the proposal, they do not change the frame",
         "feature": "F492"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -10384,6 +10642,10 @@
         "feature": "F493"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -10534,6 +10796,10 @@
       {
         "does": "Returns to the frame grid",
         "feature": "F491"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -10724,6 +10990,10 @@
         "feature": "F496"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -10908,7 +11178,7 @@
   },
   {
     "board": "S25-export.dc.html",
-    "hash": "ebc8874078aa12ed",
+    "hash": "c5619da4d6d1e41f",
     "screen": "S25",
     "features": [
       "F521",
@@ -10965,6 +11235,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -11112,6 +11386,10 @@
       {
         "does": "Closes the export without building anything",
         "feature": "F521"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -11266,6 +11544,10 @@
         "feature": "F521"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -11414,6 +11696,10 @@
         "feature": "F527"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -11556,6 +11842,10 @@
       {
         "does": "Stops the build and deletes the partial archive",
         "feature": "F528"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -11708,6 +11998,10 @@
       {
         "does": "Opens a file picker for a ticket-status file; nothing is applied until you review it",
         "feature": "F529"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -11865,7 +12159,7 @@
   },
   {
     "board": "S27-projects.dc.html",
-    "hash": "c19dd51f04e4f2a3",
+    "hash": "ba49076e15f793a9",
     "screen": "S27",
     "features": [
       "F121",
@@ -11884,6 +12178,7 @@
       "F134",
       "F135",
       "F139",
+      "F103",
       "F109",
       "F111",
       "F112",
@@ -11922,6 +12217,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens Meranti Yard where you left it: Design stage, tab Variance flows",
         "feature": "F139"
@@ -12077,6 +12376,10 @@
       {
         "does": "Opens Pelita Clinic at Design · in progress",
         "feature": "F126"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens Meranti Yard where you left it: Design stage, tab Variance flows",
@@ -12269,6 +12572,10 @@
       {
         "does": "Opens the Create project dialog",
         "feature": "F130"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens Meranti Yard where you left it: Design stage, tab Variance flows",
@@ -12495,6 +12802,10 @@
         "feature": "F130"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens Meranti Yard where you left it: Design stage, tab Variance flows",
         "feature": "F139"
       },
@@ -12719,6 +13030,10 @@
         "feature": "F130"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the switch-project palette; Ctrl+K on Windows and Linux",
         "feature": "F128"
       },
@@ -12777,6 +13092,10 @@
       {
         "does": "Opens the Meranti Yard sample project read only, so nothing you do is saved",
         "feature": "F133"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens Meranti Yard where you left it: Design stage, tab Variance flows",
@@ -12985,7 +13304,7 @@
   },
   {
     "board": "S28-reference-intake.dc.html",
-    "hash": "da6ec4d0b87bae5b",
+    "hash": "f5d8e3dae9f65c3c",
     "screen": "S28",
     "features": [
       "F141",
@@ -13049,6 +13368,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -13210,6 +13533,10 @@
         "feature": "F146"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -13364,6 +13691,10 @@
       {
         "does": "Removes this file from the queue; no job is sent for it",
         "feature": "F144"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -13536,6 +13867,10 @@
       {
         "does": "Confirms you may use these images in this project; the choice is saved with each reference",
         "feature": "F146"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -13722,6 +14057,10 @@
         "feature": "F148"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -13896,6 +14235,10 @@
       {
         "does": "Confirms you may use these images in this project; the choice is saved with each reference",
         "feature": "F146"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -14093,7 +14436,7 @@
   },
   {
     "board": "S29-frames-canvas.dc.html",
-    "hash": "52bb2072191959bb",
+    "hash": "2fc1db8020dae63e",
     "screen": "S29",
     "features": [
       "F161",
@@ -14145,6 +14488,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F161"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F161"
@@ -14382,6 +14729,10 @@
         "feature": "F163"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F161"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F161"
       },
@@ -14616,6 +14967,10 @@
       {
         "does": "Fits every frame in view with a 250 ms camera move",
         "feature": "F163"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F161"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -14894,6 +15249,10 @@
         "feature": "F163"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F161"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F161"
       },
@@ -15146,6 +15505,10 @@
         "feature": "F163"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F161"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F161"
       },
@@ -15382,6 +15745,10 @@
         "feature": "F163"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F161"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F161"
       },
@@ -15593,7 +15960,7 @@
   },
   {
     "board": "S30-style-review.dc.html",
-    "hash": "2bc9ff2f164bc7bd",
+    "hash": "c2b8f2469466bf32",
     "screen": "S30",
     "features": [
       "F181",
@@ -15655,6 +16022,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -15890,6 +16261,10 @@
       {
         "does": "Stops the job; tokens already read stay as an Inferred draft, nothing is accepted",
         "feature": "F183"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -16194,6 +16569,10 @@
       {
         "does": "Opens this reference in S28 to see the original image and its crop",
         "feature": "F193"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -16508,6 +16887,10 @@
         "feature": "F187"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -16722,6 +17105,10 @@
       {
         "does": "Shows the History of the selection",
         "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -16982,6 +17369,10 @@
       {
         "does": "Returns to the Visual tab with the same draft",
         "feature": "F189"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -17251,7 +17642,7 @@
   },
   {
     "board": "S31-alternatives.dc.html",
-    "hash": "95c8056cec765de2",
+    "hash": "dec559f3eb7f6548",
     "screen": "S31",
     "features": [
       "F201",
@@ -17303,6 +17694,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F201"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F201"
@@ -17572,6 +17967,10 @@
         "feature": "F215"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F201"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F201"
       },
@@ -17828,6 +18227,10 @@
         "feature": "F204"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F201"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F201"
       },
@@ -18046,6 +18449,10 @@
       {
         "does": "Adds this take to the board as a new draft with its own ID. F-03 r8 stays as it is until a review accepts something",
         "feature": "F205"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F201"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -18324,6 +18731,10 @@
         "feature": "F215"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F201"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F201"
       },
@@ -18546,6 +18957,10 @@
       {
         "does": "Opens F-06 as a tab in the Design stage",
         "feature": "F212"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F201"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -18835,7 +19250,7 @@
   },
   {
     "board": "S32-targeted-change.dc.html",
-    "hash": "6058d4842b00129a",
+    "hash": "0a7900ae1b20bd19",
     "screen": "S32",
     "features": [
       "F221",
@@ -18901,6 +19316,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -19166,6 +19585,10 @@
         "feature": "F108"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -19400,6 +19823,10 @@
       {
         "does": "Shows the Links of the selection",
         "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -19658,6 +20085,10 @@
         "feature": "F232"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -19840,6 +20271,10 @@
       {
         "does": "Keeps the change as a draft and returns to the canvas",
         "feature": "F227"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -20104,6 +20539,10 @@
       {
         "does": "Shows variation 3 of 3 in place of the part",
         "feature": "F229"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -20377,7 +20816,7 @@
   },
   {
     "board": "S33-review-accept.dc.html",
-    "hash": "12618e7fc86008ec",
+    "hash": "8830f81ff3b6f223",
     "screen": "S33",
     "features": [
       "F241",
@@ -20443,6 +20882,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -20714,6 +21157,10 @@
       {
         "does": "Opens S08 with proposal P-07 (r14 to r15); opening it accepts nothing",
         "feature": "F249"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -20992,6 +21439,10 @@
         "feature": "F249"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -21268,6 +21719,10 @@
         "feature": "F249"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -21484,6 +21939,10 @@
         "feature": "F108"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -21682,6 +22141,10 @@
       {
         "does": "Shows the Audit of the selection",
         "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -21895,7 +22358,7 @@
   },
   {
     "board": "S34-coding-handoff.dc.html",
-    "hash": "ff749da6b43b14a2",
+    "hash": "6213371cb7ac0294",
     "screen": "S34",
     "features": [
       "F261",
@@ -21958,6 +22421,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -22205,6 +22672,10 @@
       {
         "does": "Copies one text block with the frame files, hashes and the guide for the chosen framework; a toast says what was copied",
         "feature": "F267"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -22459,6 +22930,10 @@
         "feature": "F267"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -22697,6 +23172,10 @@
       {
         "does": "Copies one text block with the frame files, hashes and the guide for the chosen framework; a toast says what was copied",
         "feature": "F267"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -22941,6 +23420,10 @@
       {
         "does": "Dismisses the toast; the clipboard keeps the text",
         "feature": "F268"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -23197,6 +23680,10 @@
       {
         "does": "Off until every ticked item is an accepted revision",
         "feature": "F270"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -23463,7 +23950,7 @@
   },
   {
     "board": "S35-project-shell.dc.html",
-    "hash": "c072e1a07748a13e",
+    "hash": "ff6559d301dbda86",
     "screen": "S35",
     "features": [
       "F101",
@@ -23507,6 +23994,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -23780,6 +24271,10 @@
         "feature": "F108"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -23970,6 +24465,10 @@
       {
         "does": "Opens S08 with the r13 → r14 diff and the linked contract lines",
         "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -24242,6 +24741,10 @@
       {
         "does": "Opens S08 review with the 3 pending items for this stage",
         "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -25101,7 +25604,7 @@
   },
   {
     "board": "S37-build-contracts.dc.html",
-    "hash": "b1db1c0b4eb3dcd5",
+    "hash": "134cb1b762f3aecb",
     "screen": "S37",
     "features": [
       "F301",
@@ -25165,6 +25668,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -25382,6 +25889,10 @@
         "feature": "F304"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -25568,6 +26079,10 @@
       {
         "does": "Opens evidence EV-0431 in the Evidence pack, pinned to its build",
         "feature": "F306"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -25786,6 +26301,10 @@
         "feature": "F309"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -25982,6 +26501,10 @@
         "feature": "F308"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -26140,6 +26663,10 @@
       {
         "does": "Reclassifies the failure as permission; the repair options follow the class",
         "feature": "F310"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -26310,7 +26837,7 @@
   },
   {
     "board": "S38-genui-panel.dc.html",
-    "hash": "36a45d354d8c6ba5",
+    "hash": "3f6b7a13cfb128a9",
     "screen": "S38",
     "features": [
       "F321",
@@ -26373,6 +26900,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -26544,6 +27075,10 @@
       {
         "does": "Shows the selected artifact as Compare",
         "feature": "F105"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -26734,6 +27269,10 @@
         "feature": "F105"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -26906,6 +27445,10 @@
         "feature": "F105"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -27066,6 +27609,10 @@
         "feature": "F105"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -27220,6 +27767,10 @@
       {
         "does": "Shows the selected artifact as Compare",
         "feature": "F105"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -27417,7 +27968,7 @@
   },
   {
     "board": "S40-skills-library.dc.html",
-    "hash": "acd80886a9c738a9",
+    "hash": "453daeaecfec21c0",
     "screen": "S40",
     "features": [
       "F361",
@@ -27482,6 +28033,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -27771,6 +28326,10 @@
         "feature": "F365"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -27935,6 +28494,10 @@
         "feature": "F364"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -28093,6 +28656,10 @@
       {
         "does": "Runs the draft once more on the sample context; about 3 cr, shown before it runs",
         "feature": "F369"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -28399,6 +28966,10 @@
         "feature": "F370"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -28561,6 +29132,10 @@
       {
         "does": "Applies the update including the new tool request; the tool still asks before each use",
         "feature": "F372"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -28737,7 +29312,7 @@
   },
   {
     "board": "S41-enhance-prompt.dc.html",
-    "hash": "e4752bcb938c32a2",
+    "hash": "428909154a651e41",
     "screen": "S41",
     "features": [
       "F531",
@@ -28793,6 +29368,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
@@ -28934,6 +29513,10 @@
         "feature": "F104"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -29072,6 +29655,10 @@
       {
         "does": "Opens another artifact of this project in a new tab",
         "feature": "F104"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -29216,6 +29803,10 @@
       {
         "does": "Opens another artifact of this project in a new tab",
         "feature": "F104"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
@@ -29370,6 +29961,10 @@
         "feature": "F534"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
       },
@@ -29520,6 +30115,10 @@
       {
         "does": "Opens another artifact of this project in a new tab",
         "feature": "F104"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
       },
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
