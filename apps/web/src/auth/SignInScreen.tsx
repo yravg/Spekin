@@ -4,6 +4,7 @@ import { sampleData } from '../data/source';
 import { Btn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { NavMark } from '../shell/NavMark';
 
 const { GAPA_PRIVACY, GAPA_TERMS, GAPA_USER } = sampleData;
 
@@ -208,9 +209,7 @@ export function SignInScreen({ page }: { page: SignInPage }) {
     <div className="ap-root" data-screen="S02">
       <div className="gpa-pub">
         <header className="gpa-ph">
-          <span className="sp-mark" aria-hidden="true">
-            S
-          </span>
+          <NavMark feature="F541" />
           <b className="gpa-brand">Spekin</b>
           <span className="gpa-route">{routeLabel}</span>
           <span className="sp-fill" />

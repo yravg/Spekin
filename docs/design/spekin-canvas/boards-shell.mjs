@@ -120,7 +120,7 @@ ${toolRow('Document', `Backend${ic('chevR', 12)}<b>API contract</b>`)}
       stories: [
         ['F101', 'new', 'Eight-stage header in order with text status and counts; readiness derived from artifacts and evidence (R-WF-1, R-WF-3, R-WF-6, R-WF-8).', 'PRD'],
         ['F102', 'new', 'Stage click switches the workspace in place and restores per-stage state; never approves (R-WF-2, R-WF-9, R-WF-10, R-MOT-1).', 'Momo'],
-        ['F103', 'new', 'Project context bar: project, increment, accepted spec revision (§7.11).', 'PRD'],
+        ['F103', 'new', 'Project context bar: project, increment, accepted spec revision (§7.11); Home (the Spekin mark opens Projects) and Back beside it.', 'PRD'],
         ['F104', 'new', 'Artifact tabs separate from stages, with dirty-draft marks and Hand off (§7.11, R-WF-12, R-WS-8).', 'OpenDesign'],
         ['F105', 'new', 'Canvas, Preview, Document and Compare views (§7.11).', 'OpenDesign'],
         ['F106', 'new', 'Context list for the next run; whole board never sent (R-CAN-4).', 'OpenDesign'],

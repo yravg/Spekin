@@ -197,3 +197,27 @@ body { background: var(--ground); }
   .gpa-sidecol { width: 100%; }
   .gpa-dlg { width: calc(100% - 24px); }
 }
+
+/* IMP-72 motion and feedback layer (28 Nov 2026, owner: "buttons still have no animations").
+   App-only: boards are static. Hover is feedback, always on; movement only without Reduce Motion,
+   so the harness (reducedMotion: reduce) and reduced-motion users see no animation. */
+.sp-ibtn:hover:not(:disabled):not([aria-pressed="true"]), .sp-proj:hover, .sp-chip:hover,
+.sp-tab:hover:not([aria-selected="true"]), .sp-stage:hover:not([aria-current="page"]),
+.sp-btn.plain:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--hover); }
+.sp-btn:hover:not(.plain):not(:disabled):not([aria-disabled="true"]) { filter: brightness(0.95); }
+.sp-mark:hover { filter: brightness(1.25); }
+@media (prefers-reduced-motion: no-preference) {
+  .sp-btn, .sp-ibtn, .sp-chip, .sp-tab, .sp-stage, .sp-proj, .sp-mark, .sp-busy, .gpa-idb, .gpa-ch,
+  .sp-sugg button, [role="tab"], [role="menuitem"], [role="option"] {
+    transition: background-color 140ms var(--spring-ui), color 140ms var(--spring-ui),
+      box-shadow 160ms var(--spring-ui), filter 140ms var(--spring-ui), transform 120ms var(--spring-ui);
+  }
+  .sp-btn:active:not(:disabled):not([aria-disabled="true"]), .sp-ibtn:active:not(:disabled),
+  .sp-chip:active, .sp-proj:active, .sp-mark:active, .gpa-idb:active, .gpa-ch:active { transform: scale(0.96); }
+  [role="menu"], [role="listbox"], .gpc-pop, .int-pop, .can-menu, .skl-menu, .ap-menu,
+  .gpa-dlg, .gpc-dlg, .skl-dlg, .enh-sheet, [role="dialog"]:not(.sp-app) { animation: sp-rise 180ms var(--spring-panel) both; }
+  .del-toast, .can-toast, .gpc-toast, .int-toast { animation: sp-rise 220ms var(--spring-panel) both; }
+  .mod-scrim, .skl-scrim, .int-scrim, .can-scrim, .gpa-scrim { animation: sp-fade 120ms linear both; }
+}
+@keyframes sp-rise { from { opacity: 0; translate: 0 6px; } }
+@keyframes sp-fade { from { opacity: 0; } }
