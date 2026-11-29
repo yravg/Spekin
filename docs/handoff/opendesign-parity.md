@@ -5,7 +5,7 @@
 > Repo yravg/Spekin, branch main. Read AGENTS.md, then this file, then docs/research/opendesign-copy-audit.md.
 > OpenDesign source: `~/Developer/github/nexu-io/open-design` at `556ccc524a80` (the audit says how to clone it).
 > Goal: everything in OpenDesign's app is in Spekin, copied from OpenDesign's code (owner: "don't reinvent the wheel"), except the items in audit sections B and C.
-> Next step: the owner answers D-OD-1 below. Then port the screens in the gap table, one screen per pull request, and draw each on the canvas from the ported screen.
+> Next step: D-OD-1 is decided (ADR 0009). After OD-A1 (daemon runs, docs/handoff/real-app.md), port the missing screens as cards OD-C1 to OD-C7 below, one per pull request, copying OpenDesign's components; draw each on the canvas from the ported screen.
 > Checks: `npm run gate` exit 0; `npm run harness` all states pass; NOTICE has an OpenDesign entry for every copied file group.
 
 ## Status
@@ -14,8 +14,8 @@
 |---|---|---|
 | Gap list from the owner's 10 OpenDesign screenshots | done | table below |
 | What we can and cannot copy | done | docs/research/opendesign-copy-audit.md |
-| D-OD-1 engine decision | open (owner) | below |
-| Port the screens | open | waits on D-OD-1 |
+| D-OD-1 engine decision | done (owner, 29 Nov): OpenDesign daemon now, Rust port behind a parity gate | docs/adr/0009-opendesign-engine.md, docs/handoff/real-app.md (cards OD-A, OD-B) |
+| Port the screens | open | next step |
 | Canvas boards for the ported screens | open | waits on the port; the first hand-drawn attempt was dropped (owner, 29 Nov: use OpenDesign directly) |
 
 ## Gap list: OpenDesign items Spekin does not have yet
@@ -40,13 +40,23 @@ Spekin today: S27 Projects home (rail with Home, Projects, Usage, Settings, Rece
 | Models and providers: Local CLI and API providers; installed CLIs with version, model, Test, auth hint with copy and rescan; Available CLIs (17); Memory model; Advanced: proxy and custom paths | `SettingsDialog`, `AgentDiagnosticRow`, `MemoryModelInline`, `byok/` | S36 has Hosted, Local CLI (6 agents), API inside a project |
 | Community page | `CommunityView.tsx` | missing |
 
-## Open decision
+## Decision
 
-**D-OD-1: how to bring in OpenDesign's engine.** Every OpenDesign screen reads from its Node daemon (about 60 API groups). Spekin's rule 6 puts business rules in the Rust core.
+D-OD-1 is ADR 0009 (owner, 29 Nov): OpenDesign's daemon runs now as the engine (`vendor/open-design`, card OD-A1), and is ported to Rust later behind a parity gate (OD-B). The cards in docs/handoff/real-app.md make Spekin's existing screens real. The cards below add the OpenDesign screens Spekin does not have yet. Same rules: copy OpenDesign's components, CSS and i18n (`id.ts` too); leave out audit sections B and C; NOTICE entry per copied group.
 
-1. **Copy the screens and the daemon (recommended).** The OpenDesign daemon runs beside the Rust core as Spekin's local engine for what OpenDesign already does (projects outside the stages, design systems, plugins, skills, agent CLIs, memory, MCP). The Rust core keeps what only Spekin does (the eight stages, spec revisions, proposals, ledger, hand-off). Fastest to full parity, nothing rewritten. Needs a new ADR that changes rule 6 for this engine.
-2. **Copy the screens, rewrite the daemon's API in Rust.** Keeps rule 6, but about 60 API groups are written again: the wheel the owner asked us not to reinvent.
-3. **Fork: Spekin becomes OpenDesign plus the eight stages.** Simplest copy, but the 163 built and checked Spekin states would be redone on OpenDesign's shell.
+## Cards: OpenDesign screens Spekin is missing
+
+| Card | What | OpenDesign source | Needs | State |
+|---|---|---|---|---|
+| OD-C1 | Workspace rail and top bar: search, Home, Community, All projects, Design systems, Plugins, Settings; Recent projects collapsible with run state; invite card; GitHub stars (yravg/Spekin) and Invite | EntryNavRail, entry-nav-rail/, ProjectRunStatusIcon, GithubStarBadge, InviteDialog | OD-A1 | open |
+| OD-C2 | Home composer: "What would you like to create?", rotating placeholder, + menu, design system button, agent chip, Working directory (Choose folder, Recent folders), kinds and More menu, "Let's create X", template chip, examples | HomeView, HomeHero, home-hero/, ComposerPlusMenu, ComposerModePicker, WorkingDirPicker, RecommendedStartRegion, ExamplesTab | OD-A1, OD-C1 | open |
+| OD-C3 | Design systems page: Your systems, presets (style-named only, audit C3), search, Create, empty state, detail and menu | DesignSystemsTab, DesignSystemsSection, DesignSystemCreateHero, DesignKitView, DesignSystemKitPreview | OD-A1 | open |
+| OD-C4 | Plugins page: Expert suites and Skills, official and Personal, kind chips, search, Install or Try it, Add (folder, zip, GitHub, marketplace), detail | PluginsView, plugins-home/, PluginDetailView, MarketplaceView, SkillsSection | OD-A1 | open |
+| OD-C5 | Settings: Back to home; Models and providers (Local CLI: installed CLIs with version, model, Test, auth hint with copy and rescan; Available CLIs; Memory model; Advanced proxy and custom paths; API providers), General, Instructions and rules, Memory, Media providers, Spekin MCP, Privacy, About. Vendor logos as text (audit C2) | SettingsDialog, AgentDiagnosticRow, MemoryModelInline, MemorySection, McpClientSection, PrivacySection, byok/ | OD-A1 | open |
+| OD-C6 | Community page and Share to community, on Spekin's own store (audit B3) | CommunityView, share-to-community/ | OD-A1, a Spekin community API | open |
+| OD-C7 | Search palette and quick switcher across projects, design systems, plugins, settings | ProjectSearchModal, QuickSwitcher | OD-C1 | open |
+
+Canvas: each card ends with its board drawn from the ported screen (states from OpenDesign's own UI), so the canvas never runs ahead of the code with a design of our own.
 
 ## Not checked
 
