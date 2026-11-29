@@ -1,0 +1,15 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/raw/screens",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "Error: EISDIR: illegal operation on a directory, read '<data>/od/projects/meranti-files/screens'"
+    }
+  }
+}

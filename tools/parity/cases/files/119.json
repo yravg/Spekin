@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/upload",
+  "query": "",
+  "headers": {
+    "content-type": "multipart/form-data; boundary=spekin-parity-form"
+  },
+  "body": "--spekin-parity-form\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\nno files\r\n--spekin-parity-form--\r\n",
+  "bodyKind": "text",
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "files": []
+  }
+}

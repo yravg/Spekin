@@ -12,6 +12,30 @@
       "unordered": ["$"],
       "private": ["$.agents[*].diagnostics[*].searchedDirs", "$[*].data.diagnostics[*].searchedDirs"]
     },
+    "files": {
+      "stateful": true,
+      "mount": "/od",
+      "after": ["projects"],
+      "routes": "^/api/projects/[^/]+/(files|folders|search|raw|preview-url|preview|upload)(/|$)",
+      "setup": [
+        { "method": "POST", "path": "/api/projects", "body": { "id": "meranti-files", "name": "Meranti files", "metadata": { "kind": "prototype" } } },
+        { "method": "POST", "path": "/api/projects", "body": { "id": "meranti-notes", "name": "Meranti notes", "pendingPrompt": "A notes page for the yard office", "metadata": { "kind": "prototype" } } }
+      ],
+      "capture": [
+        "$.version.id",
+        "$.versions[0].id",
+        "$.versions[1].id",
+        "$.versions[2].id",
+        "$.versions[3].id",
+        "$.versions[4].id",
+        "$.versions[5].id",
+        "$.versions[6].id",
+        "$.versions[7].id",
+        "$.versions[8].id",
+        { "path": "$.url", "match": "/preview/([^/]+)/" }
+      ],
+      "ignore": ["$..mtime", "$..expiresAt"]
+    },
     "projects": {
       "stateful": true,
       "mount": "/od",

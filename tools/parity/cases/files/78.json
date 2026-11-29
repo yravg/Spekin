@@ -1,0 +1,30 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-notes/files/index.html/versions",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "source": "ai"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "version": {
+      "id": "f7a648a0-04dd-45c6-9ac4-8b1ca2535b4f",
+      "fileName": "index.html",
+      "version": 2,
+      "label": "Version 2",
+      "createdAt": 1795985938401,
+      "source": "ai",
+      "prompt": "A notes page for the yard office",
+      "size": 91,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "project",
+      "contentDigest": "b30913f6f778b26c5e3600b0278859523b4e876c660ee6a5dfcceddbc644867a"
+    }
+  }
+}

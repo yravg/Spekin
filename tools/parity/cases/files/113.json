@@ -1,0 +1,17 @@
+{
+  "method": "DELETE",
+  "path": "/api/projects/meranti-files/folders",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {},
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "path required"
+    }
+  }
+}

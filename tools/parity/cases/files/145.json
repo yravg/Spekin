@@ -1,0 +1,10 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/preview/4ed522a7-337b-4de7-946b-189824f271ec/styles/site.css",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "text",
+  "response": "h1 { color: teal; }\n"
+}

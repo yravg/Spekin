@@ -1,0 +1,25 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "styles/site.css",
+    "content": "h1 { color: teal; }\n"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "styles/site.css",
+      "path": "styles/site.css",
+      "size": 20,
+      "mtime": 1795985936332.2097,
+      "kind": "code",
+      "mime": "text/css; charset=utf-8",
+      "artifactManifest": null
+    }
+  }
+}

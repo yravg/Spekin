@@ -1,0 +1,28 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/index.html/versions",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {},
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "version": {
+      "id": "6adc2759-ec07-4f9c-bf75-de94586e913b",
+      "fileName": "index.html",
+      "version": 5,
+      "label": "Version 5",
+      "createdAt": 1795985938358,
+      "source": "manual",
+      "prompt": null,
+      "size": 107,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "865b1060eecda9495c5b3c19c610db8b35b8028ca73f3f6d93bce7a62d865106"
+    }
+  }
+}

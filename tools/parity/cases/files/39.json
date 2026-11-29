@@ -1,0 +1,54 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "multipart/form-data; boundary=spekin-parity-form"
+  },
+  "body": "--spekin-parity-form\r\nContent-Disposition: form-data; name=\"file\"; filename=\"Form page.html\"\r\nContent-Type: application/octet-stream\r\n\r\n<p>form page</p>\r\n--spekin-parity-form\r\nContent-Disposition: form-data; name=\"versionPrompt\"\r\n\r\nFrom the form\r\n--spekin-parity-form--\r\n",
+  "bodyKind": "text",
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "Form-page.html",
+      "path": "Form-page.html",
+      "size": 16,
+      "mtime": 1795985937039.7786,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "Form-page.html",
+        "entry": "Form-page.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "26cda5c0-741f-4707-b7bd-983fb68696bd",
+      "fileName": "Form-page.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795985937040,
+      "source": "manual",
+      "prompt": "From the form",
+      "size": 16,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "bb7d7cab70dc09872a8ecfaec8334eae7a6ceb5caafa0595c685862bb680cec5"
+    }
+  }
+}

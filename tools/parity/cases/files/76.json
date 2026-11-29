@@ -1,0 +1,32 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/index.html/versions",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "source": "ai",
+    "prompt": "Night shift",
+    "label": "Night"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "version": {
+      "id": "d6d76e9d-5f4a-4b3c-a23e-e2a4ad5b4387",
+      "fileName": "index.html",
+      "version": 4,
+      "label": "Night",
+      "createdAt": 1795985938318,
+      "source": "ai",
+      "prompt": "Night shift",
+      "size": 107,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "865b1060eecda9495c5b3c19c610db8b35b8028ca73f3f6d93bce7a62d865106"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "index.html",
+    "content": "x",
+    "overwrite": false
+  },
+  "status": 409,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "FILE_EXISTS",
+      "message": "file already exists"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/missing.html/versions",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {},
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "FILE_NOT_FOUND",
+      "message": "ENOENT: no such file or directory, open '<data>/od/projects/meranti-files/missing.html'"
+    }
+  }
+}

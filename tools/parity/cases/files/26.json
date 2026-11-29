@@ -1,0 +1,57 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-notes/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "index.html",
+    "content": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Notes</h1></body></html>",
+    "source": "ai"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "index.html",
+      "path": "index.html",
+      "size": 91,
+      "mtime": 1795985936593.1028,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "index.html",
+        "entry": "index.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "f0368d87-d6b1-4894-9717-e70335c59d79",
+      "fileName": "index.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795985936593,
+      "source": "ai",
+      "prompt": "A notes page for the yard office",
+      "size": 91,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "project",
+      "contentDigest": "b30913f6f778b26c5e3600b0278859523b4e876c660ee6a5dfcceddbc644867a"
+    }
+  }
+}

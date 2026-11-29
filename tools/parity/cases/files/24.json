@@ -1,0 +1,58 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "screens/berth.html",
+    "content": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Berth board</h1></body></html>",
+    "versionSource": "ai",
+    "versionPrompt": "Add the board",
+    "versionLabel": "With the board"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "screens/berth.html",
+      "path": "screens/berth.html",
+      "size": 97,
+      "mtime": 1795985936528.2695,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "screens/berth.html",
+        "entry": "screens/berth.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "8f928b59-4d07-4fa9-960b-266018a45b45",
+      "fileName": "screens/berth.html",
+      "version": 2,
+      "label": "With the board",
+      "createdAt": 1795985936528,
+      "source": "ai",
+      "prompt": "Add the board",
+      "size": 97,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "contentDigest": "cb51f6adfa46eaa92d380dd068ed129e4ec6a419eb54e1b65bbf2819a46752ff"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "icons\\gate.svg",
+    "content": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "icons/gate.svg",
+      "path": "icons/gate.svg",
+      "size": 41,
+      "mtime": 1795985936465.406,
+      "kind": "sketch",
+      "mime": "image/svg+xml",
+      "artifactKind": "svg",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "svg",
+        "title": "icons/gate.svg",
+        "entry": "icons/gate.svg",
+        "renderer": "svg",
+        "status": "complete",
+        "exports": [
+          "svg",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    }
+  }
+}

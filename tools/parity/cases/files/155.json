@@ -1,0 +1,17 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/preview/00000000-0000-4000-8000-000000000000/renew",
+  "query": "",
+  "headers": {
+    "x-od-preview-scope-renewal": "1"
+  },
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "PREVIEW_SCOPE_NOT_FOUND",
+      "message": "preview scope not found"
+    }
+  }
+}

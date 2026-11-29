@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/preview/4ed522a7-337b-4de7-946b-189824f271ec/renew",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 403,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "FORBIDDEN",
+      "message": "preview scope renewal requires host authorization"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "method": "DELETE",
+  "path": "/api/projects/meranti-files/raw/planning",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "file could not be deleted"
+    }
+  }
+}

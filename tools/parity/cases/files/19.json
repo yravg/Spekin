@@ -1,0 +1,25 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "data/trucks.json",
+    "content": "{\"trucks\": 3}\n"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "data/trucks.json",
+      "path": "data/trucks.json",
+      "size": 14,
+      "mtime": 1795985936365.5215,
+      "kind": "code",
+      "mime": "application/json; charset=utf-8",
+      "artifactManifest": null
+    }
+  }
+}

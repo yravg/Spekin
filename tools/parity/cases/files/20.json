@@ -1,0 +1,26 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "references/Gate photo (1).png",
+    "content": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "encoding": "base64"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "references/Gate-photo-_1_.png",
+      "path": "references/Gate-photo-_1_.png",
+      "size": 70,
+      "mtime": 1795985936399.3423,
+      "kind": "image",
+      "mime": "image/png",
+      "artifactManifest": null
+    }
+  }
+}

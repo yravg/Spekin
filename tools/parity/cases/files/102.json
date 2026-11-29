@@ -1,0 +1,43 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/rename",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "from": "plain.txt",
+    "to": "plain.html"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "plain.html",
+      "path": "plain.html",
+      "size": 12,
+      "mtime": 1795985939286.6602,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "plain.html",
+        "entry": "plain.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "oldName": "plain.txt",
+    "newName": "plain.html"
+  }
+}

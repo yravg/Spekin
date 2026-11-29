@@ -1,0 +1,37 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/upload",
+  "query": "",
+  "headers": {
+    "content-type": "multipart/form-data; boundary=spekin-parity-form"
+  },
+  "body": "--spekin-parity-form\r\nContent-Disposition: form-data; name=\"dir\"\r\n\r\nreferences\r\n--spekin-parity-form\r\nContent-Disposition: form-data; name=\"files\"; filename=\"yard.png\"\r\nContent-Type: application/octet-stream\r\n\r\none\r\n--spekin-parity-form\r\nContent-Disposition: form-data; name=\"files\"; filename=\"yard.png\"\r\nContent-Type: application/octet-stream\r\n\r\ntwo\r\n--spekin-parity-form\r\nContent-Disposition: form-data; name=\"files\"; filename=\"sent page.html\"\r\nContent-Type: application/octet-stream\r\n\r\n<!doctype html><html><head><title>Gate log</title></head><body><h1>Sent</h1></body></html>\r\n--spekin-parity-form--\r\n",
+  "bodyKind": "text",
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "files": [
+      {
+        "name": "references/yard-1.png",
+        "path": "references/yard-1.png",
+        "size": 3,
+        "mtime": 1795985939917.3757,
+        "originalName": "yard.png"
+      },
+      {
+        "name": "references/yard-2.png",
+        "path": "references/yard-2.png",
+        "size": 3,
+        "mtime": 1795985939917.3928,
+        "originalName": "yard.png"
+      },
+      {
+        "name": "references/sent-page.html",
+        "path": "references/sent-page.html",
+        "size": 90,
+        "mtime": 1795985939917.4897,
+        "originalName": "sent page.html"
+      }
+    ]
+  }
+}

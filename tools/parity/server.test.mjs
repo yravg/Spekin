@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRedactor, saveCase } from './lib.mjs';
@@ -321,4 +321,35 @@ test('a stateful group the server does not have is "not ported", not an error', 
   const result = await runGate({ casesDir: flow(t), port, rules: gateRules, ported: [], redactor });
   assert.equal(result.groups.things.label, 'not ported');
   assert.equal(result.exitCode, 0);
+});
+
+test('a group runs after the groups it names, and its setup goes first, on the mount path (OD-B3)', async (t) => {
+  const server = await things(t);
+  const step = (method, path, response, extra = {}) => ({ method, path, query: '', headers: {}, body: null, status: 200, kind: 'json', response, ...extra });
+  const dirs = tmp(t);
+  const write = (group, n, record) => {
+    mkdirSync(join(dirs, group), { recursive: true });
+    writeFileSync(join(dirs, group, n + '.json'), JSON.stringify(record));
+  };
+  write('apples', 1, step('GET', '/api/things', { things: [{ id: uuid(100), name: 'seed', createdAt: 1 }] }));
+  write('zebras', 1, step('GET', '/api/things', { things: [] }));
+  const rules = {
+    all: { ignore: ['$..createdAt'] },
+    groups: {
+      apples: { mount: '/od', capture: ['$.things[0].id'], after: ['zebras'], setup: [{ method: 'POST', path: '/api/things', body: { name: 'seed' } }] },
+      zebras: { mount: '/od' },
+    },
+  };
+  const result = await runGate({ casesDir: dirs, port: server.port, rules, ported: ['apples', 'zebras'], redactor });
+  assert.deepEqual(server.seen, ['GET /od/api/things', 'POST /od/api/things', 'GET /od/api/things']);
+  assert.equal(result.exitCode, 0, result.report);
+});
+
+test('a setup request that fails stops the gate', async (t) => {
+  const server = await things(t);
+  const dirs = tmp(t);
+  mkdirSync(join(dirs, 'apples'), { recursive: true });
+  writeFileSync(join(dirs, 'apples', '1.json'), JSON.stringify({ method: 'GET', path: '/api/things', query: '', headers: {}, body: null, status: 200, kind: 'json', response: {} }));
+  const rules = { groups: { apples: { setup: [{ method: 'GET', path: '/api/none' }] } } };
+  await assert.rejects(runGate({ casesDir: dirs, port: server.port, rules, ported: [], redactor }), /apples.*setup.*404/);
 });

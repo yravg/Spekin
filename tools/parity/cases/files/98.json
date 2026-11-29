@@ -1,0 +1,20 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/rename",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "from": "../a.md",
+    "to": "b.md"
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "invalid file name"
+    }
+  }
+}
