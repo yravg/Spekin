@@ -11,7 +11,10 @@
 //   [mock:failwrite]   rewrite index.html, version 4, then exit 1
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
 // writes the four planning files; changed interview answers are written into them.
-import { writeFile } from 'node:fs/promises';
+// Card OD-A4 (apps/web/src/data/frame-edit.ts), the newest of these wins the same way:
+//   [spekin:edit]      replace the text of the one element the prompt gives (by its outer HTML)
+//   [spekin:takes]     write each take file the prompt lists, from the page it names
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const argv = process.argv.slice(2);
@@ -151,6 +154,48 @@ async function reply(events, delay) {
   process.exit(0);
 }
 
+/** The page with the text of one element changed, as an agent told to touch only that element would. */
+async function editElement(request) {
+  const name = /^File: (.+)$/m.exec(request)[1];
+  const selector = /^CSS path: (.+)$/m.exec(request)[1];
+  const outer = /Outer HTML:\n```html\n([\s\S]*?)\n```/.exec(request)[1];
+  const instruction = /^Instruction: (.+)$/m.exec(request)[1].replace(/[<>&]/g, '');
+  const file = join(process.cwd(), name);
+  const before = await readFile(file, 'utf8');
+  if (!before.includes(outer)) {
+    console.error('mock claude: the element is not in ' + name);
+    process.exit(1);
+  }
+  const after = before.replace(outer, () => outer.replace(/>[^<]*</, () => '>' + instruction + '<'));
+  await writeFile(file, after);
+  await reply(
+    [
+      { type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 },
+      { type: 'tool_call', obs_id: 'toolu_mock_edit', name: 'Edit', input: { file_path: file } },
+      { type: 'tool_result', obs_id: 'toolu_mock_edit', output: 'File written', status: 'ok' },
+      { type: 'report', content: 'Changed only ' + selector + '.' },
+    ],
+    '20',
+  );
+}
+
+/** Each listed take, a complete page of its own; the page itself is left alone. */
+async function takes(request) {
+  const name = /^Page: (.+)$/m.exec(request)[1];
+  const files = [.../Files to write:\n((?:- .+\n?)+)/.exec(request)[1].matchAll(/^- (.+)$/gm)].map((m) => m[1]);
+  const source = await readFile(join(process.cwd(), name), 'utf8');
+  const colours = ['#f3ecfa', '#eaf6ec', '#fdf0e6', '#e9eef9', '#f9e9ef'];
+  const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
+  for (const [i, to] of files.entries()) {
+    const file = join(process.cwd(), to);
+    const content = source.replace(/(<h1 id="title">)[^<]*/, '$1Take ' + (i + 1)).replace(/background:#[0-9a-f]+/, 'background:' + colours[i % colours.length]);
+    await writeFile(file, content);
+    events.push({ type: 'tool_call', obs_id: 'toolu_mock_take_' + i, name: 'Write', input: { file_path: file, content } }, { type: 'tool_result', obs_id: 'toolu_mock_take_' + i, output: 'File written', status: 'ok' });
+  }
+  events.push({ type: 'report', content: 'Wrote ' + files.length + ' takes of ' + name + '. The page is unchanged.' });
+  await reply(events, '20');
+}
+
 export const page = (version) => `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Budget tracker v${version}</title>
@@ -178,7 +223,12 @@ function said(raw) {
 }
 const text = said(prompt);
 const planningAt = text.lastIndexOf('[spekin:planning:');
-if (planningAt >= 0 && planningAt > text.lastIndexOf('[mock:')) await planning(text.slice(planningAt));
+const editAt = text.lastIndexOf('[spekin:edit]');
+const takesAt = text.lastIndexOf('[spekin:takes]');
+const markAt = text.lastIndexOf('[mock:');
+if (planningAt >= 0 && planningAt > Math.max(markAt, editAt, takesAt)) await planning(text.slice(planningAt));
+if (editAt >= 0 && editAt > Math.max(markAt, planningAt, takesAt)) await editElement(text.slice(editAt));
+if (takesAt >= 0 && takesAt > Math.max(markAt, planningAt, editAt)) await takes(text.slice(takesAt));
 
 const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite)\]/g)];
 const mode = marks.length ? marks[marks.length - 1][1] : 'v1';

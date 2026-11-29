@@ -25,6 +25,7 @@ const idle: ChatState = {
     { path: 'index.html', title: 'index.html', mtime: 5, size: 450, revision: 2, src: '/od/preview/index.html?v=5' },
     { path: 'pages/about.html', title: 'About', mtime: 6, size: 100, revision: null, src: '/od/preview/pages/about.html?v=6' },
   ],
+  takes: [],
   framesProblem: null,
   agent: { id: 'claude', name: 'Claude Code', bin: 'claude', available: true },
   usage: null,
@@ -38,6 +39,7 @@ function fake(initial: ChatState = idle) {
     subscribe: (l: () => void) => (listeners.add(l), () => void listeners.delete(l)),
     load: vi.fn(async () => {}),
     checkAgent: vi.fn(async () => {}),
+    refresh: vi.fn(async () => {}),
     send: vi.fn(async (_text: string) => true),
     stop: vi.fn(async () => {}),
   } satisfies LiveChat;

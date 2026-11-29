@@ -1,0 +1,228 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { ChatFrame } from '../data/chat';
+import { diffLines, foldDiff } from '../data/diff';
+import type { FrameReview } from '../data/frame-review';
+import type { OdFileVersion } from '../data/od-run';
+import { Pill } from '../ui/Pill';
+import { SANDBOX } from './live-frame';
+
+// S33 for a real project (card OD-A4): two revisions of one page side by side with the lines that
+// changed, and the person's decision. Drafts are the engine's versions of the file; accepted
+// revisions are the Rust server's. Nothing is decided by a model or while a run goes on.
+
+const attribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/** The folder of a preview address, so a revision's own relative files load. */
+const folder = (src: string) => src.split('?')[0]!.replace(/[^/]*$/, '');
+
+function withBase(html: string, base: string): string {
+  const tag = '<base href="' + attribute(base) + '">';
+  const head = /<head(\s[^>]*)?>/i.exec(html);
+  return head ? html.slice(0, head.index + head[0].length) + tag + html.slice(head.index + head[0].length) : tag + html;
+}
+
+type Side = { of: string; label: string };
+
+export function LiveReview({ frame, review, running }: { frame: ChatFrame; review: FrameReview; running: boolean }) {
+  const state = useSyncExternalStore(review.subscribe, review.state, review.state);
+  const path = frame.path;
+  const revisions = state.view.frames.find((f) => f.path === path)?.revisions ?? [];
+  const current = revisions.at(-1) ?? null;
+  const [drafts, setDrafts] = useState<{ of: string; list: OdFileVersion[]; error: string | null }>({ of: '', list: [], error: null });
+  const [chosen, setChosen] = useState<{ of: string; left: string | null; right: string | null }>({ of: '', left: null, right: null });
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<string | null>(null);
+
+  // The drafts change when the file does.
+  const of = path + '@' + frame.mtime + '@' + (frame.revision ?? '');
+  useEffect(() => {
+    let live = true;
+    review.drafts(path).then(
+      (list) => live && setDrafts({ of, list, error: null }),
+      (error: unknown) => live && setDrafts({ of, list: [], error: error instanceof Error ? error.message : String(error) }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [review, path, of]);
+
+  const sides: Side[] = [
+    ...revisions.map((r) => ({ of: 'a:' + r.n, label: 'Accepted r' + r.n + (r === current ? ' (current)' : '') })),
+    ...drafts.list.map((d) => ({ of: 'd:' + d.id, label: 'Draft r' + d.version })),
+  ];
+  const mine = chosen.of === path ? chosen : null;
+  const has = (value: string | null | undefined) => !!value && sides.some((s) => s.of === value);
+  const latest = drafts.list.at(-1);
+  const before = drafts.list.at(-2) ?? latest;
+  const right = has(mine?.right) ? mine!.right! : latest ? 'd:' + latest.id : current ? 'a:' + current.n : null;
+  const left = has(mine?.left) ? mine!.left! : current ? 'a:' + current.n : before ? 'd:' + before.id : null;
+
+  const textOf = (side: string | null) => {
+    if (!side) return null;
+    if (side.startsWith('a:')) return revisions.find((r) => 'a:' + r.n === side)?.content ?? null;
+    return texts[path + '|' + side] ?? null;
+  };
+  useEffect(() => {
+    let live = true;
+    setFailed(null);
+    for (const side of [left, right]) {
+      if (!side?.startsWith('d:') || texts[path + '|' + side] !== undefined) continue;
+      review.draftText(path, side.slice(2)).then(
+        (text) => live && setTexts((kept) => ({ ...kept, [path + '|' + side]: text })),
+        (error: unknown) => live && setFailed(error instanceof Error ? error.message : String(error)),
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [review, path, left, right, texts]);
+
+  const a = textOf(left);
+  const b = textOf(right);
+  const lines = useMemo(() => (a === null || b === null ? null : diffLines(a, b)), [a, b]);
+  const added = lines?.filter((l) => l.kind === 'add').length ?? 0;
+  const removed = lines?.filter((l) => l.kind === 'del').length ?? 0;
+
+  const draft = right?.startsWith('d:') ? drafts.list.find((d) => 'd:' + d.id === right) : undefined;
+  const blocked = running || state.busy || state.at !== 'ready';
+  const label = (side: string | null) => sides.find((s) => s.of === side)?.label ?? 'Nothing';
+  const log = state.view.log.filter((e) => e.target_id === 'frame:' + path).reverse();
+
+  const pick = (which: 'left' | 'right', label: string, value: string | null) => (
+    <select
+      aria-label={label}
+      value={value ?? ''}
+      data-does={'Chooses the ' + which + ' side of the comparison'}
+      data-feature="F207"
+      onChange={(e) => setChosen({ of: path, left, right, [which]: e.target.value })}
+    >
+      {sides.map((s) => (
+        <option key={s.of} value={s.of}>
+          {s.label}
+        </option>
+      ))}
+    </select>
+  );
+
+  return (
+    <div className="ap-live-review">
+      <div className="ap-live-reviewbar">
+        {current ? <Pill tone="ok" label={'Accepted r' + current.n} /> : <Pill tone="warn" label="Nothing accepted yet" />}
+        {pick('left', 'Left side', left)}
+        <span>against</span>
+        {pick('right', 'Right side', right)}
+        <span className="sp-fill" />
+        {draft ? (
+          <>
+            <button
+              type="button"
+              className="sp-btn ink sm"
+              disabled={blocked || b === null || b === current?.content}
+              data-does={'Accepts draft r' + draft.version + ' of ' + path + ' as the next revision'}
+              data-feature="F251"
+              onClick={() => b !== null && void review.accept(path, b)}
+            >
+              Accept draft r{draft.version} as r{(current?.n ?? 0) + 1}
+            </button>
+            <button type="button" className="sp-btn ghost sm" disabled={blocked} data-does={'Rejects draft r' + draft.version + ': recorded, no revision made'} data-feature="F252" onClick={() => void review.reject(path, draft.version)}>
+              Reject draft r{draft.version}
+            </button>
+          </>
+        ) : null}
+      </div>
+      {state.problem || drafts.error || failed ? (
+        <div className="sp-banner bad" role="alert">
+          <p>{state.problem ?? drafts.error ?? failed}</p>
+        </div>
+      ) : null}
+      {state.notice ? (
+        <div className="sp-banner" role="status">
+          <p>{state.notice}</p>
+        </div>
+      ) : null}
+      {running ? <p className="ap-live-wait">A run is going: decide when it has ended.</p> : null}
+      <div className="ap-live-sides">
+        {[left, right].map((side, i) => {
+          const text = i ? b : a;
+          return (
+            <figure key={i} className="ap-live-side" data-side={i ? 'right' : 'left'}>
+              <figcaption>{label(side)}</figcaption>
+              {text === null ? (
+                <p className="ap-live-wait" role="status">
+                  Reading the page…
+                </p>
+              ) : (
+                <iframe title={(i ? 'Right' : 'Left') + ' side: ' + label(side)} sandbox={SANDBOX} srcDoc={withBase(text, folder(frame.src))} />
+              )}
+            </figure>
+          );
+        })}
+      </div>
+      <h3>
+        Changed lines
+        {lines ? (
+          <span>
+            {' '}
+            +{added} −{removed}
+          </span>
+        ) : null}
+      </h3>
+      {lines && !added && !removed ? <p className="ap-live-wait">The two sides hold the same text.</p> : null}
+      {lines && (added || removed) ? (
+        <ol className="ap-live-diff">
+          {foldDiff(lines).map((l, i) =>
+            l.kind === 'skip' ? (
+              <li key={i} data-kind="skip">
+                {l.count} unchanged lines
+              </li>
+            ) : (
+              <li key={i} data-kind={l.kind}>
+                <i>{l.left ?? ''}</i>
+                <i>{l.right ?? ''}</i>
+                <b>{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</b>
+                <code>{l.text}</code>
+              </li>
+            ),
+          )}
+        </ol>
+      ) : null}
+      <h3>Accepted revisions</h3>
+      {revisions.length ? (
+        <ul className="ap-live-history">
+          {[...revisions].reverse().map((r) => (
+            <li key={r.n} data-revision={r.n}>
+              <b>r{r.n}</b>
+              {r === current ? (
+                <span>current</span>
+              ) : (
+                <button
+                  type="button"
+                  className="sp-btn ghost sm"
+                  disabled={blocked || r.content === current?.content}
+                  data-does={'Makes a new revision holding r' + r.n + ' again and puts that page back'}
+                  data-feature="F191"
+                  onClick={() => void review.revert(path, r.n)}
+                >
+                  Revert to r{r.n}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ap-live-wait">None yet. Only you can accept a page.</p>
+      )}
+      {log.length ? (
+        <>
+          <h3>Decisions</h3>
+          <ul className="ap-live-log">
+            {log.map((e) => (
+              <li key={String(e.seq)} data-action={e.action}>
+                {e.reason}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
+  );
+}

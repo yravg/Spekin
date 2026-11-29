@@ -114,6 +114,24 @@ export interface OdRunRequest {
   assistantMessageId?: string;
   clientRequestId?: string;
   sessionMode?: 'design';
+  /** Elements the person marked in a preview (OpenDesign's comments): the engine scopes the run to them. */
+  commentAttachments?: OdCommentAttachment[];
+}
+
+/** One marked element, as OpenDesign's web app sends it (contracts ChatCommentAttachment). */
+export interface OdCommentAttachment {
+  id: string;
+  order: number;
+  filePath: string;
+  elementId: string;
+  /** A CSS path to the element. */
+  selector: string;
+  label: string;
+  comment: string;
+  currentText: string;
+  pagePosition: { x: number; y: number; width: number; height: number };
+  /** The element's opening tag. */
+  htmlHint: string;
 }
 
 export interface OdRun {

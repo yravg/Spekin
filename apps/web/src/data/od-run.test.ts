@@ -152,3 +152,49 @@ describe('keepFileVersion (OD-A3b): a version of what is on disk, for a run the 
     await expect(client.keepFileVersion('p', 'a/index.html')).rejects.toThrow(OdError);
   });
 });
+
+describe('drafts of a frame (OD-A4)', () => {
+  const base = '/od/api/projects/p/files/a/index.html/versions';
+  it('lists the versions the engine keeps, oldest first, without making any', async () => {
+    const { client, calls } = fake(() => json({ file: {}, versions: [{ id: 'v-2', version: 2, current: true, source: 'ai', createdAt: 20 }, { id: 'v-1', version: 1, current: false }] }));
+    expect(await client.fileVersions('p', 'a/index.html')).toEqual([
+      { id: 'v-1', version: 1, current: false },
+      { id: 'v-2', version: 2, current: true, source: 'ai', createdAt: 20 },
+    ]);
+    expect(calls).toEqual([{ url: base + '?bootstrap=0', method: 'GET', body: undefined }]);
+  });
+  it('reads the text of one version', async () => {
+    const { client, calls } = fake(() => json({ version: { id: 'v-1', version: 1 }, content: '<h1>one</h1>' }));
+    expect(await client.versionText('p', 'a/index.html', 'v-1')).toBe('<h1>one</h1>');
+    expect(calls[0]!.url).toBe(base + '/v-1');
+  });
+  it('restores a version through the engine and resolves the new version number', async () => {
+    const { client, calls } = fake(() => json({ file: {}, version: { id: 'v-3', version: 3, current: true } }));
+    expect(await client.restoreVersion('p', 'a/index.html', 'v-1')).toBe(3);
+    expect(calls[0]).toMatchObject({ url: base + '/v-1/restore', method: 'POST' });
+  });
+  it('writes a file through the engine', async () => {
+    const { client, calls } = fake(() => json({ file: { name: 'a/index.html' } }));
+    await client.writeFile('p', 'a/index.html', '<h1>x</h1>');
+    expect(calls[0]).toEqual({ url: '/od/api/projects/p/files', method: 'POST', body: { name: 'a/index.html', content: '<h1>x</h1>' } });
+  });
+  it('fails on an answer that is not a version', async () => {
+    const { client } = fake(() => json({}));
+    await expect(client.versionText('p', 'a.html', 'v')).rejects.toThrow(OdError);
+    await expect(client.restoreVersion('p', 'a.html', 'v')).rejects.toThrow(OdError);
+    await expect(client.writeFile('p', 'a.html', 'x')).rejects.toThrow(OdError);
+  });
+});
+
+describe('a page that can be picked from (OD-A4)', () => {
+  const bridged = '<html><head><base href="/api/projects/p/preview/s/a/" data-od-project-preview-base></head><body><script data-od-url-selection-bridge></script></body></html>';
+  it("takes the engine's own selection bridge and keeps its base behind the /od proxy", async () => {
+    const { client, calls } = fake(() => new Response(bridged));
+    expect(await client.pickablePage('p', 'a/index.html')).toContain('<base href="/od/api/projects/p/preview/s/a/"');
+    expect(calls[0]!.url).toBe('/od/api/projects/p/raw/a/index.html?odPreviewBridge=selection');
+  });
+  it('says so when the engine added no bridge, as it does for a very large page', async () => {
+    const { client } = fake(() => new Response('<h1>big</h1>'));
+    await expect(client.pickablePage('p', 'a.html')).rejects.toThrow(/cannot be picked/);
+  });
+});

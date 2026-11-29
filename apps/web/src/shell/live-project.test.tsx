@@ -63,13 +63,14 @@ function Where() {
 }
 
 function fakeChat() {
-  let state: ChatState = { at: 'ready', failure: null, turns: [], run: null, problem: null, frames: [], framesProblem: null, agent: null, usage: null };
+  let state: ChatState = { at: 'ready', failure: null, turns: [], run: null, problem: null, frames: [], takes: [], framesProblem: null, agent: null, usage: null };
   const listeners = new Set<() => void>();
   const chat: LiveChat = {
     state: () => state,
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
     load: vi.fn(async () => {}),
     checkAgent: vi.fn(async () => {}),
+    refresh: vi.fn(async () => {}),
     send: vi.fn(async () => true),
     stop: vi.fn(async () => {}),
   };

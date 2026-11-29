@@ -10,6 +10,7 @@ pub mod audit;
 pub mod cloud;
 pub mod context;
 pub mod contracts;
+pub mod frames;
 pub mod genui;
 pub mod github_source;
 pub mod handoff;
@@ -44,6 +45,11 @@ pub use contracts::{
     Check, CheckKind, Contract, ContractStatus, Evidence, EvidenceError, EvidenceResult,
     GateResult, MAX_LOG_BYTES, MatrixRow, OwnerLane, check_status, gate, matrix, sample_contracts,
     sample_evidence, sample_matrix, status,
+};
+pub use frames::{
+    AcceptFrameRequest, FRAME_MAX_BYTES, FRAME_PATH_MAX, FrameError, FrameRevisions, FramesView,
+    RejectFrameRequest, RevertFrameRequest, accept_frame, frame_key, frame_path, is_take_path,
+    reject_frame, revert_frame,
 };
 pub use genui::{
     AllowedActionKind, ChecklistItem, ChecklistStatus, ComparisonOption, GenUiAction, GenUiCard,
