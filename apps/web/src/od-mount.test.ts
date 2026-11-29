@@ -1,7 +1,7 @@
 // OD-C1 to OD-C7: rules of the OpenDesign mount (vite-od.ts). OpenDesign's code is never edited; these
 // rewrites are the only changes, so each one is pinned here.
 import { describe, expect, it } from 'vitest';
-import { applyFileRewrites, isOdPage, rebrandText, rewriteDaemonPaths } from '../vite-od';
+import { applyFileRewrites, isOdPage, rebrandText, rewriteDaemonPaths } from '../od-app/rules';
 
 describe('which URLs open OpenDesign screens in live mode', () => {
   it('takes the workspace pages; Spekin keeps / and /projects unless D-OD-2 says otherwise', () => {

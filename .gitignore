@@ -11,6 +11,3 @@ tools/e2e/out/
 .env
 .env.*
 *.log
-
-# OpenDesign page built for live mode (apps/web/vite-od.ts)
-apps/web/.od-web/

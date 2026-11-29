@@ -18,12 +18,13 @@ const fromThisComputer = (headers: Record<string, unknown>) =>
   /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(String(headers.host ?? '')) && !Object.keys(headers).some((h) => h === 'forwarded' || h.startsWith('x-forwarded-'));
 
 // OpenDesign's workspace screens (OD-C1 to OD-C7): in live mode (npm run app) OpenDesign's URLs open its own
-// page, built once per OpenDesign commit into .od-web/. Sample mode, the harness and CI are unchanged.
+// page, built once per OpenDesign commit into node_modules/.cache. Sample mode, the harness and CI are unchanged.
 const odOpts = {
   repoRoot: repoRoot.replace(/\/$/, ''),
   webRoot: fileURLToPath(new URL('.', import.meta.url)).replace(/\/$/, ''),
   mark: fileURLToPath(new URL('./od-app/spekin-mark.svg', import.meta.url)),
-  outDir: fileURLToPath(new URL('./.od-web', import.meta.url)),
+  // Build cache outside the tracked tree (node_modules/.cache), rebuilt when the OpenDesign commit changes.
+  outDir: fileURLToPath(new URL('../../node_modules/.cache/spekin-od-web', import.meta.url)),
   react,
   live: process.env.VITE_SPK_DATA === 'api',
   // D-OD-2 (open): 1 gives OpenDesign's Home "/" and "/projects"; unset keeps Spekin's S27 there.
