@@ -45,10 +45,44 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 
 | Card | What | Needs | Status |
 |---|---|---|---|
-| OD-B0 | `npm run gate:od`: records requests and responses from the daemon while `npm run e2e:live` runs, replays them against the Rust server, and diffs (ignoring ids and timestamps by rule). | OD-A2 | open |
+| OD-B0 | `npm run gate:od`: records requests and responses from the daemon, replays them against the Rust server, and diffs (ignoring ids, timestamps and versions by rule). See [How the parity gate works](#how-the-parity-gate-works). | OD-A2 (not needed for the tool) | done, part open (branch `od-b0-parity-gate`): recorder, gate, rules and first cases (`health`, `agents`) built. Open: recording by itself during `npm run e2e:live`; ids and order for stateful groups. |
 | OD-B1… | One card per API group, in the order Spekin uses them (projects, agents, runs and streaming, artifacts, uploads, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
 
 Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (project create in core, WIP) and `ra-2a-runner` (Rust runner for claude CLI, API key and a fake, WIP).
+
+### How the parity gate works
+
+`tools/parity/` (Node only, card OD-B0).
+
+- **Record.** `node tools/parity/record.mjs` is a loopback proxy in front of the daemon (`SPEKIN_OD_PORT`, default 8790; it listens on `SPEKIN_RECORD_PORT`, default 8791). Send requests to its port: every `/api/*` pair becomes `cases/<group>/<n>.json`, where the group is the first path segment after `/api`. Server-sent events and NDJSON are saved as an event list. A pair already recorded (ignored values aside) is not saved twice. Delete a group's folder to record it again. Bodies over 1 MB pass through unsaved.
+- **Redaction (cases are public).** The data folder, the repo and home folders become `<data>`, `<repo>` and `~`; secrets (by key name and by shape), email addresses, the account name and the computer name are replaced; `private` paths in `rules.json` are saved empty (the PATH folders agent detection searched). Binary bodies are saved as base64 and are **not** redacted. Read new cases before you commit them.
+- **Record in a clean environment**, or the cases describe your computer (installed agents, live model lists). `PATH` needs only `node`, `npm`, `npx` (links in a folder of their own), cargo and the system folders; record against an engine that is already built:
+
+```sh
+# In every terminal first (bash or zsh):
+T=/tmp/spk-parity; mkdir -p $T/home $T/data $T/bin
+for t in node npm npx; do ln -sf "$(command -v $t)" $T/bin/$t; done
+clean() { env -i HOME=$T/home PATH=$T/bin:$HOME/.cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin CARGO_HOME=$HOME/.cargo RUSTUP_HOME=$HOME/.rustup SPEKIN_DATA=$T/data "$@"; }
+
+clean SPK_WEB_PORT=5185 SPK_API_PORT=9185 SPEKIN_OD_PORT=9186 npm run app        # terminal 1
+clean SPEKIN_OD_PORT=9186 SPEKIN_RECORD_PORT=9187 node tools/parity/record.mjs   # terminal 2
+curl -s http://127.0.0.1:9187/api/health; curl -s http://127.0.0.1:9187/api/agents   # terminal 3
+clean SPK_API_PORT=9186 npm run gate:od   # self-check: the daemon against its own cases, every group 100%
+clean SPK_API_PORT=9185 npm run gate:od   # the Rust server
+```
+
+- **Replay.** `npm run gate:od` sends each case to a running Rust server (`SPK_API_PORT`, default 8787; start it with `npm run server`, in the same clean environment for groups that depend on the computer) and compares status, body kind and body. It writes `tools/parity/out/report.md` (not committed).
+- **Rules** (`rules.json`, `all` plus per group). Paths: `$`, `.key`, `['a.b']`, `[0]`, `[*]`, `..key`; a streamed answer's root is the event list. `ignore` compares only the type (a missing key still shows). `unordered` marks arrays compared in any order (`"$.list"` or `{ "path": "$.list", "by": "id" }`); none is marked yet. `private` is never saved and compared by type.
+- **Result per group:** `ported 100%`, `ported N/M (diffs listed)`, or `not ported` (the Rust server answers 404 to all of them). Exit 1 only when a group listed in `ported.json` is below 100% or has no cases; other groups are report-only. Exit 2 when the gate cannot run (no server, broken file).
+- **Switching a group to Rust:** add its name to `ported.json` in the same change.
+
+First cases (29 Nov 2026, engine 0.27.3, clean environment): `health` and `agents` (no agent found, by design). Against the daemon itself: both 100%. Against the Rust server: `agents` not ported, `health` 0/1 (it answers the text `ok`). `ported.json` is empty, so the gate exits 0.
+
+**Open:**
+- Traffic of `npm run e2e:live` is not recorded by itself: the web app's `/od` proxy uses the daemon's own port. It needs a small switch in `tools/app` to point the proxy at the recorder.
+- `gate:od` needs a running server and is not part of `npm run gate` or CI. The tool's own tests are in `npm run gate`; GitHub CI does not run them.
+- Replay goes group by group (A to Z), then by case number. Ids a server creates are not carried into later requests, and a repeated identical pair is saved once. The first card with stateful flows (projects) must settle this, and start both servers from an empty data folder.
+- A redacted value in a request is replayed as `[redacted]`. WebSocket upgrades are not proxied.
 
 ### Proof for every card
 
