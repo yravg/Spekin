@@ -1,10 +1,15 @@
+// @vitest-environment jsdom
 // @ts-ignore - node:fs has no type declarations in this web tsconfig
 import { readFileSync } from 'node:fs';
+// @ts-ignore - node:path has no type declarations in this web tsconfig
+import { dirname, resolve } from 'node:path';
 // @ts-ignore - node:url has no type declarations in this web tsconfig
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { PROJECT, STAGES, USAGE } from '@spekin/sample';
 import { layoutTierForWidth } from './layoutTier';
 import {
@@ -19,6 +24,60 @@ import {
 import { ProjectShell } from '../shell/ProjectShell';
 
 const noop = () => {};
+// Not new URL(..., import.meta.url): under jsdom Vite turns that into an http URL.
+const readCss = (fromHere: string): string =>
+  readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), fromHere), 'utf8');
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Mounts the T01 shell on a real browser history, so Back is tested against what the tab holds.
+function mountRouted(tier: 'tablet' | 'phone') {
+  window.history.replaceState(null, '', '/p/meranti-yard/design');
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  let go: (to: string) => void = noop;
+  function Grab() {
+    go = useNavigate();
+    return null;
+  }
+  act(() => {
+    root.render(
+      <BrowserRouter>
+        <Grab />
+        <Routes>
+          <Route
+            path="/p/:project/:stage"
+            element={
+              <ResponsiveProjectShell
+                tier={tier}
+                project={PROJECT}
+                usage={USAGE}
+                stages={STAGES}
+                currentStage={STAGES[2]!}
+                onSwitchStage={noop}
+              />
+            }
+          />
+          <Route path="*" element={<div />} />
+        </Routes>
+      </BrowserRouter>,
+    );
+  });
+  return {
+    host,
+    go: (to: string) => act(() => go(to)),
+    click: (selector: string) => {
+      const el = host.querySelector<HTMLElement>(selector);
+      expect(el, selector).toBeTruthy();
+      act(() => el!.click());
+    },
+    cleanup: () => {
+      act(() => root.unmount());
+      host.remove();
+    },
+  };
+}
 
 function renderResponsive(props: {
   tier: 'tablet' | 'phone';
@@ -167,16 +226,68 @@ describe('T01 Tablet and phone (IMP-20)', () => {
     expect(phoneActions).toContain('role="dialog"');
 
     // The stylesheets make the rules real (app.css + the synced design package).
-    const appCss = readFileSync(fileURLToPath(new URL('../app.css', import.meta.url)), 'utf8');
-    const designCss = readFileSync(
-      fileURLToPath(new URL('../../../../packages/design/spekin.css', import.meta.url)),
-      'utf8',
-    );
+    const appCss = readCss('../app.css');
+    const designCss = readCss('../../../../packages/design/spekin.css');
     expect(designCss).toMatch(/\.mod-chb\s*\{[^}]*height:44px/); // 44 px targets
     expect(designCss).toMatch(/\.mod-t4 button\s*\{[^}]*min-height:44px/);
     expect(appCss).toContain('env(safe-area-inset-top'); // safe areas
     expect(appCss).toContain('env(safe-area-inset-bottom');
     expect(appCss).toMatch(/\.sp-app\.ap-t01\s*\{[^}]*font: 400 16px/); // 16 px text
     expect(appCss).toContain('prefers-reduced-motion: reduce'); // Reduce Motion honoured
+  });
+
+  it('F544: the tablet and phone headers carry the Home mark and a Back button', () => {
+    for (const html of [renderResponsive({ tier: 'tablet' }), renderResponsive({ tier: 'phone' })]) {
+      expect(html).toMatch(/<a[^>]*class="sp-mark"[^>]*href="\/"[^>]*aria-label="Spekin home: all projects"/);
+      expect(html).toContain('data-does="Goes to Projects home; your work keeps its saved state"');
+      expect(html).toContain('aria-label="Back"');
+      expect(html).toContain('data-does="Goes back to the previous screen in this tab; drafts stay saved"');
+      expect(html).toContain('data-feature="F544"');
+      expect(html).toContain('mod-nav');
+    }
+    // The phone review header keeps its own Back to frames and has no Spekin mark.
+    const review = renderResponsive({ tier: 'phone', initialTab: 'review' });
+    expect(review).toContain('Back to frames');
+    expect(review).not.toContain('data-feature="F544"');
+
+    const designCss = readCss('../../../../packages/design/spekin.css');
+    expect(designCss).toMatch(/\.mod-nav a\.sp-mark\s*\{[^}]*width:44px;height:44px/); // 44 px targets
+    expect(designCss).toMatch(/\.mod-nav \.sp-ibtn\s*\{[^}]*width:44px;height:44px/);
+  });
+
+  it.each(['tablet', 'phone'] as const)('F544 %s: Back on a first visit goes to Projects home', (tier) => {
+    const t = mountRouted(tier);
+    try {
+      t.click('button[aria-label="Back"]');
+      expect(window.location.pathname).toBe('/');
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it.each(['tablet', 'phone'] as const)('F544 %s: Back returns to the previous screen in this tab', async (tier) => {
+    const t = mountRouted(tier);
+    try {
+      t.go('/p/meranti-yard/planning');
+      t.go('/p/meranti-yard/design');
+      const popped = new Promise((done) => window.addEventListener('popstate', done, { once: true }));
+      t.click('button[aria-label="Back"]');
+      await act(async () => {
+        await popped;
+      });
+      expect(window.location.pathname).toBe('/p/meranti-yard/planning');
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it.each(['tablet', 'phone'] as const)('F544 %s: the Spekin mark opens Projects home', (tier) => {
+    const t = mountRouted(tier);
+    try {
+      t.click('a[aria-label="Spekin home: all projects"]');
+      expect(window.location.pathname).toBe('/');
+    } finally {
+      t.cleanup();
+    }
   });
 });
