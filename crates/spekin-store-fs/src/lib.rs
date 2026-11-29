@@ -57,6 +57,22 @@ struct StateFile {
     state: Option<ProjectState>,
     #[serde(default)]
     revisions: BTreeMap<String, Revision>,
+    /// Every accepted revision of an artifact, oldest first (OD-A4: Revert reads it).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    history: BTreeMap<String, Vec<Revision>>,
+}
+
+impl StateFile {
+    /// Make `next` the current revision of an artifact and keep the ones before it.
+    fn put(&mut self, artifact: &str, next: &Revision) {
+        let kept = self.history.entry(artifact.to_owned()).or_default();
+        let before = self.revisions.insert(artifact.to_owned(), next.clone());
+        // A revision written before histories were kept.
+        if kept.is_empty() {
+            kept.extend(before);
+        }
+        kept.push(next.clone());
+    }
 }
 
 /// `skills-audit.json`: the chain, with its head held apart from it.
@@ -136,6 +152,7 @@ impl FsStore {
                 &StateFile {
                     state: Some(state.clone()),
                     revisions: BTreeMap::new(),
+                    history: BTreeMap::new(),
                 },
             )?;
             self.write(&staging.join(ENTRY_FILE), &record.new_entry())?;
@@ -176,6 +193,24 @@ impl FsStore {
         self.write(&path, &kept)
     }
 
+    /// The accepted revisions of every artifact of a project, oldest first.
+    pub fn revision_histories(
+        &self,
+        id: &str,
+    ) -> Result<BTreeMap<String, Vec<Revision>>, StoreError> {
+        let _guard = self.guard();
+        let Some(mut file) = self.read_state(id)? else {
+            return Ok(BTreeMap::new());
+        };
+        // An artifact accepted before histories were kept has its current revision only.
+        for (artifact, current) in &file.revisions {
+            file.history
+                .entry(artifact.clone())
+                .or_insert_with(|| vec![current.clone()]);
+        }
+        Ok(file.history)
+    }
+
     /// Replace the stages of a stored project; nothing else in its record changes.
     pub fn set_stages(&self, id: &str, stages: Vec<Stage>) -> Result<ProjectRecord, StoreError> {
         let _guard = self.guard();
@@ -208,7 +243,7 @@ impl FsStore {
             return Err(StoreError::StaleRevision { base, current });
         }
         advance_state(&mut file, state)?;
-        file.revisions.insert(artifact.to_owned(), next.clone());
+        file.put(artifact, next);
         self.write(&self.writable_dir(id)?.join(STATE_FILE), &file)
     }
 
@@ -231,6 +266,7 @@ impl FsStore {
             &StateFile {
                 state: Some(seed.state.clone()),
                 revisions: seed.revisions.clone(),
+                history: BTreeMap::new(),
             },
         )?;
         for (id, entry) in &seed.entries {
@@ -468,7 +504,7 @@ impl Store for FsStore {
     ) -> Result<(), StoreError> {
         let _guard = self.guard();
         let mut file = self.checked_revision(id, artifact, base)?;
-        file.revisions.insert(artifact.to_owned(), next.clone());
+        file.put(artifact, next);
         self.write(&self.writable_dir(id)?.join(STATE_FILE), &file)
     }
 
@@ -484,7 +520,7 @@ impl Store for FsStore {
         // Both checks come before the one write, so a refusal changes nothing.
         let mut file = self.checked_revision(id, artifact, base)?;
         advance_state(&mut file, state)?;
-        file.revisions.insert(artifact.to_owned(), next.clone());
+        file.put(artifact, next);
         self.write(&self.writable_dir(id)?.join(STATE_FILE), &file)
     }
 
@@ -498,6 +534,7 @@ impl Store for FsStore {
         let mut file = self.read_state(id)?.unwrap_or_else(|| StateFile {
             state: None,
             revisions: BTreeMap::new(),
+            history: BTreeMap::new(),
         });
         advance_state(&mut file, state)?;
         self.write(&self.writable_dir(id)?.join(STATE_FILE), &file)

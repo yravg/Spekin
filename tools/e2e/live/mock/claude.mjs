@@ -15,6 +15,9 @@
 // the listed reference images and writes DESIGN.md.
 // Every prompt received is kept in .mock/prompt-<time>.txt of the project folder, so a proof can see
 // what a run was told.
+// Card OD-A4 (apps/web/src/data/frame-edit.ts), the newest of these wins the same way:
+//   [spekin:edit]      replace the text of the one element the prompt gives (by its outer HTML)
+//   [spekin:takes]     write each take file the prompt lists, from the page it names
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -202,6 +205,48 @@ async function reply(events, delay) {
   process.exit(0);
 }
 
+/** The page with the text of one element changed, as an agent told to touch only that element would. */
+async function editElement(request) {
+  const name = /^File: (.+)$/m.exec(request)[1];
+  const selector = /^CSS path: (.+)$/m.exec(request)[1];
+  const outer = /Outer HTML:\n```html\n([\s\S]*?)\n```/.exec(request)[1];
+  const instruction = /^Instruction: (.+)$/m.exec(request)[1].replace(/[<>&]/g, '');
+  const file = join(process.cwd(), name);
+  const before = await readFile(file, 'utf8');
+  if (!before.includes(outer)) {
+    console.error('mock claude: the element is not in ' + name);
+    process.exit(1);
+  }
+  const after = before.replace(outer, () => outer.replace(/>[^<]*</, () => '>' + instruction + '<'));
+  await writeFile(file, after);
+  await reply(
+    [
+      { type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 },
+      { type: 'tool_call', obs_id: 'toolu_mock_edit', name: 'Edit', input: { file_path: file } },
+      { type: 'tool_result', obs_id: 'toolu_mock_edit', output: 'File written', status: 'ok' },
+      { type: 'report', content: 'Changed only ' + selector + '.' },
+    ],
+    '20',
+  );
+}
+
+/** Each listed take, a complete page of its own; the page itself is left alone. */
+async function takes(request) {
+  const name = /^Page: (.+)$/m.exec(request)[1];
+  const files = [.../Files to write:\n((?:- .+\n?)+)/.exec(request)[1].matchAll(/^- (.+)$/gm)].map((m) => m[1]);
+  const source = await readFile(join(process.cwd(), name), 'utf8');
+  const colours = ['#f3ecfa', '#eaf6ec', '#fdf0e6', '#e9eef9', '#f9e9ef'];
+  const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
+  for (const [i, to] of files.entries()) {
+    const file = join(process.cwd(), to);
+    const content = source.replace(/(<h1 id="title">)[^<]*/, '$1Take ' + (i + 1)).replace(/background:#[0-9a-f]+/, 'background:' + colours[i % colours.length]);
+    await writeFile(file, content);
+    events.push({ type: 'tool_call', obs_id: 'toolu_mock_take_' + i, name: 'Write', input: { file_path: file, content } }, { type: 'tool_result', obs_id: 'toolu_mock_take_' + i, output: 'File written', status: 'ok' });
+  }
+  events.push({ type: 'report', content: 'Wrote ' + files.length + ' takes of ' + name + '. The page is unchanged.' });
+  await reply(events, '20');
+}
+
 export const page = (version) => `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Budget tracker v${version}</title>
@@ -232,9 +277,16 @@ await mkdir(join(process.cwd(), '.mock'), { recursive: true });
 await writeFile(join(process.cwd(), '.mock', 'prompt-' + Date.now() + '-' + process.pid + '.txt'), text);
 const planningAt = text.lastIndexOf('[spekin:planning:');
 const styleAt = text.lastIndexOf('[spekin:style:');
+const editAt = text.lastIndexOf('[spekin:edit]');
+const takesAt = text.lastIndexOf('[spekin:takes]');
 const markAt = text.lastIndexOf('[mock:');
-if (styleAt >= 0 && styleAt > Math.max(planningAt, markAt)) await style(text.slice(styleAt));
-if (planningAt >= 0 && planningAt > Math.max(styleAt, markAt)) await planning(text.slice(planningAt));
+// The latest marker of all of them picks what this run does.
+const latest = Math.max(planningAt, styleAt, editAt, takesAt, markAt);
+const newest = (at) => at >= 0 && at === latest;
+if (newest(styleAt)) await style(text.slice(styleAt));
+if (newest(planningAt)) await planning(text.slice(planningAt));
+if (newest(editAt)) await editElement(text.slice(editAt));
+if (newest(takesAt)) await takes(text.slice(takesAt));
 
 const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite)\]/g)];
 const mode = marks.length ? marks[marks.length - 1][1] : 'v1';

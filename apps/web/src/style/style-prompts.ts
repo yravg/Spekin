@@ -70,9 +70,19 @@ export function changeStylePrompt(request: string, references: string[]): string
   ].join('\n');
 }
 
-/** What a chat shows for a message: what was asked, not the whole prompt Spekin wrote. */
+// Instructions Spekin adds after the person's words for the agent (data/frame-edit.ts). The engine
+// stores them with the message.
+const ADDED_RE = /\n\n\[spekin:(?:edit|takes)\][\s\S]*$/;
+
+/** A message without the instructions added for that one run. */
+export const withoutInstructions = (text: string): string => text.replace(ADDED_RE, '');
+
+/**
+ * What a chat shows for a message of the person: what was asked, not a prompt Spekin wrote and not
+ * the instructions it added. The one rule every chat draws by; the state keeps the message as sent.
+ */
 export function spekinLabel(text: string): string {
-  if (!isStylePrompt(text)) return promptLabel(text);
+  if (!isStylePrompt(text)) return promptLabel(withoutInstructions(text));
   const first = text.split('\n', 1)[0]!;
   if (first.startsWith(MARK + 'change]')) {
     const from = text.indexOf(REQUEST + '\n');

@@ -5,10 +5,11 @@
 // conversation and the files; this object only reads them back, so a reload shows the same chat.
 // Framework-free: the screens subscribe to it, and a run goes on while the user is elsewhere.
 import type { ModelSourceKind, Reservation, ReserveRunRequest, RunTokens, SettleRunRequest, UsageSnapshot } from '@spekin/contracts';
-import { designInstructions } from '../style/style-prompts';
+import { designInstructions, withoutInstructions } from '../style/style-prompts';
 import { ApiError, fetchActiveRuns, fetchDesignSystem, fetchUsage, reserveRun, settleRun } from './api';
 import { odClient, OdError, type AgentInfo, type OdClient } from './od';
-import { odRunClient, type OdFile, type OdMessage, type OdRun, type OdRunClient, type OdRunEvent, type OdRunStatus, type OdStoredEvent } from './od-run';
+import { odRunClient, type OdCommentAttachment, type OdFile, type OdMessage, type OdRun, type OdRunClient, type OdRunEvent, type OdRunStatus, type OdStoredEvent } from './od-run';
+import { isTakePath } from './takes';
 
 /** Who bills a design run in live mode: the command-line agent on this computer. */
 const SOURCE: ModelSourceKind = 'local_cli';
@@ -84,15 +85,22 @@ export interface ChatState {
   run: ChatRunState | null;
   problem: ChatProblem | null;
   frames: ChatFrame[];
+  /** Take files of frames (S31): shown beside their frame, never a frame themselves. */
+  takes: ChatFrame[];
   framesProblem: string | null;
   /** The agent the next message goes to; null until the engine has looked for it. */
   agent: AgentInfo | null;
   usage: UsageSnapshot | null;
 }
 
+/** What goes with one message and is not shown as the person's words. */
 export interface SendOptions {
   /** Files of the project the run is given, as OpenDesign attaches them. */
   attachments?: string[];
+  /** Instructions for the agent about this message, after the person's words; begins with `[spekin:`. */
+  context?: string;
+  /** Elements the person marked in a preview. */
+  comments?: OdCommentAttachment[];
 }
 
 export interface LiveChat {
@@ -104,6 +112,8 @@ export interface LiveChat {
   checkAgent(): Promise<void>;
   /** Runs one message. Resolves when the run has ended and settled; false when nothing was sent. */
   send(text: string, options?: SendOptions): Promise<boolean>;
+  /** Reads the project's files again, after something other than a run changed them. */
+  refresh(): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -233,7 +243,7 @@ interface Ended {
 
 export function createLiveChat(projectId: string, options: LiveChatOptions): LiveChat {
   const { engine, ledger, newId = () => crypto.randomUUID(), now = () => Date.now(), wait = (ms) => new Promise<void>((r) => setTimeout(r, ms)) } = options;
-  let state: ChatState = { at: 'loading', failure: null, turns: [], run: null, problem: null, frames: [], framesProblem: null, agent: null, usage: null };
+  let state: ChatState = { at: 'loading', failure: null, turns: [], run: null, problem: null, frames: [], takes: [], framesProblem: null, agent: null, usage: null };
   const listeners = new Set<() => void>();
   const set = (patch: Partial<ChatState>) => {
     state = { ...state, ...patch };
@@ -293,7 +303,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
       const pages = pagesOf(await engine.files(projectId));
       const frames = await Promise.all(pages.sort((a, b) => a.name.localeCompare(b.name)).map((file) => frameOf(file, fresh)));
       // Only the newest read may draw.
-      if (mine === reading) set({ frames, framesProblem: null });
+      if (mine === reading) set({ frames: frames.filter((f) => !isTakePath(f.path)), takes: frames.filter((f) => isTakePath(f.path)), framesProblem: null });
     } catch (error) {
       if (mine === reading) set({ framesProblem: said(error) });
     }
@@ -559,6 +569,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
       };
     },
     load,
+    refresh: () => readFrames(true),
     async checkAgent() {
       try {
         const picked = await agentFor(true);
@@ -622,15 +633,18 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
         });
         setRun({ phase: 'starting' });
         void readUsage();
-        const earlier = transcript(before);
+        // What Spekin added for one run is not part of the conversation a later run reads.
+        const earlier = transcript(before.map((t) => (t.role === 'user' ? { ...t, text: withoutInstructions(t.text) } : t)));
+        // The latest turn as the agent gets it: a resumed session is sent this alone.
+        const asked = sendOptions.context ? prompt + '\n\n' + sendOptions.context : prompt;
         let runId: string;
         try {
           const created = await engine.startRun({
             agentId: agent.id,
             projectId,
             conversationId,
-            message: (earlier ? earlier + '\n\n' : '') + transcript([{ role: 'user', text: prompt }]),
-            currentPrompt: prompt,
+            message: (earlier ? earlier + '\n\n' : '') + transcript([{ role: 'user', text: asked }]),
+            currentPrompt: asked,
             ...(earlier ? { priorTranscript: earlier } : {}),
             userMessageId: userId,
             assistantMessageId: messageId,
@@ -638,6 +652,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
             sessionMode: 'design',
             ...(design ? { systemPrompt: design } : {}),
             ...(sendOptions.attachments?.length ? { attachments: sendOptions.attachments } : {}),
+            ...(sendOptions.comments?.length ? { commentAttachments: sendOptions.comments } : {}),
           });
           runId = created.runId;
         } catch (error) {

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { type LiveChat } from '../data/chat';
 import type { LiveProject } from '../data/live';
@@ -9,7 +9,6 @@ import { liveStyle, type LiveStyle } from '../style/live-style';
 import { LiveStyleScreen } from '../style/LiveStyleScreen';
 import { designPath, type DesignTab } from './designPath';
 import { LiveDesign } from './LiveDesign';
-import { spokenChat } from './spokenChat';
 
 // The Design stage of a real project: the frames (card OD-A3) and, beside them, S28 references,
 // S30 style and S14 design system (card OD-A5). Which one shows is in the address, so a reload keeps
@@ -63,14 +62,13 @@ export function LiveDesignStage({
   const [search] = useSearchParams();
   const asked = search.get('artifact');
   const tab: DesignTab = location.pathname.endsWith('/design/system') ? 'system' : asked === 'references' || asked === 'style' ? asked : 'frames';
-  const frames = useMemo(() => spokenChat(chat), [chat]);
   const top = (
     <>
       <DesignTabs projectId={project.id} tab={tab} />
       {banner}
     </>
   );
-  if (tab === 'frames') return <LiveDesign project={project} chat={frames} banner={top} />;
+  if (tab === 'frames') return <LiveDesign project={project} chat={chat} banner={top} />;
   const props = { project, chat, banner: top };
   if (tab === 'references') return <LiveReferencesScreen {...props} references={references(project.id)} style={styles(project.id)} />;
   if (tab === 'style') return <LiveStyleScreen {...props} references={references(project.id)} style={styles(project.id)} />;

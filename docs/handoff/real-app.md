@@ -24,7 +24,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A2 | **Projects are real.** S27 lists, creates (four domain choices plus idea), deletes and restores projects through the daemon; the Rust server creates the project's eight stages keyed on the daemon's id. Opening a project shows S35 with its real stages. Reload keeps everything. | OD-A1 | done, part open (branch `od-a2-projects`; evidence and what is open: [OD-A2 evidence](#od-a2-evidence-29-nov-2026)) |
 | OD-A3 | **Chat and generation.** The S35 chat sends to the daemon's run API with the local claude CLI, streams the reply, has Stop, and settles credits in the Rust ledger. Artifacts the run writes appear on the S29 canvas as sandboxed live previews (Preview and Document views work). | OD-A2 | done, part open (branch `od-a3-generation`; evidence and what is open: [OD-A3 evidence](#od-a3-evidence-30-nov-2026)) |
 | OD-A3b | **Follow-ups to OD-A3.** A run on the user's own agent (or API key) records its tokens and costs no Spekin credits; the chat draws the reply's Markdown; a run stopped or failed after writing a file leaves the frame at the revision of what is on disk. | OD-A3 | done, part open (branch `od-a3b-credits-markdown`, code `6cb1dc1`, no pull request; evidence and what is open: [OD-A3b evidence](#od-a3b-evidence-30-nov-2026)) |
-| OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | open |
+| OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | done, part open (branch `od-a4-edit-review`, no pull request; evidence and what is open: [OD-A4 evidence](#od-a4-evidence-30-nov-2026)) |
 | OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | done, part open (branch `od-a5-refs-style`, no pull request; evidence and what is open: [OD-A5 evidence](#od-a5-evidence-30-nov-2026)) |
 | OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | open |
 | OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) |
@@ -168,6 +168,48 @@ Live mode only. The sample app and every board are unchanged; no board generator
 - A run with a real agent: whether a real model keeps the file format (S04 then shows plain Markdown, without answer boxes) and how OpenDesign's design-mode system prompt treats a request that draws no screen.
 - Postgres, Linux, keyboard-only use, screen readers, a very long artifact, two windows accepting at once (the server refuses the stale one, covered by a Rust test only), restart of the app between accept and read (covered by a Rust test only).
 
+### OD-A4 evidence (30 Nov 2026)
+
+> **Continue prompt (any agent):** Repo `yravg/Spekin`, branch `od-a4-edit-review`. Read `AGENTS.md`, then this section. The card is built and pushed, with no pull request; the lead merges. Next step: the lead's review and merge, then OD-A6 (needs OD-A4). Checks that must stay green: `npm ci`, `npm run gate`, `npm run e2e:live`, `npm run harness` and `npm run e2e:sweep` (both against `npm run dev`).
+
+Live mode only. No board generator was edited, so the sample app and every board are unchanged. No dependency was added. `LiveProjectShell` and `apps/web/od-app` were not edited.
+
+**What works** (Design stage of a real project, `shell/LiveDesign.tsx`)
+
+- **Change one element (S32).** Preview, then Edit element: the frame shows the page with the engine's own selection bridge (`raw/<file>?odPreviewBridge=selection`, loaded into `srcdoc` with its `<base>` moved behind `/od`; sandbox `allow-scripts`, no origin). A click outlines the element and asks "What should change about this element?". Send is one ordinary design run of the same chat, with OpenDesign's `commentAttachments` and, after the person's words, the CSS path and outer HTML (read from the file with `DOMParser`). The result is a new draft with **Apply** and **Dismiss**; Dismiss restores the draft from before (the engine's own version restore, so it is a new draft number). A waiting edit survives a reload. Dismiss is refused once the page changed again.
+- **Takes (S31).** 2 to 5, 3 by default, each its own file `<name>.take-<batch>-<n>.html` beside the page. Takes show side by side with the current draft; **Keep take n** makes it the page's next draft and keeps all takes. A take is never a frame, and the server refuses to accept one. If the run also changed the page, it is put back.
+- **Compare (S33).** A fourth view: any two of the accepted revisions and the engine's drafts, side by side, with the changed lines. **Accept** makes the next Rust revision of the page shown; **Reject** writes an audit entry and no revision; **Revert to r<n>** makes a new revision holding that older one and writes it back to the file. Nothing can be decided while a run is going, and no run accepts anything. The board marks a frame "Accepted r<n>" while the file equals it.
+- All runs are `local_cli`: tokens recorded, 0 Spekin credits (ADR 0005).
+
+**New in Rust** (`crates/spekin-core/src/frames.rs`, `crates/spekin-server/src/live_frames.rs`): `GET /api/projects/{id}/frames` (accepted revisions, oldest first, and the frame audit entries), `POST …/frames/accept` `{path, base, content}`, `…/frames/reject` `{path, base, draft}`, `…/frames/revert` `{path, base, to}`. Each decision is one audit entry. The file store now keeps every accepted revision (`history` in `state.json`; older files read as before). Real projects only. A page may be at most 700,000 bytes.
+
+**Two engine facts found on the way**
+
+- A resumed agent session is sent `currentPrompt` alone. The instructions for an edit or takes therefore travel in `currentPrompt` too, and the chat leaves everything from `[spekin:edit]` or `[spekin:takes]` out of the message it shows.
+- On such a turn the engine records the marked element as a run fact but its `<attached-preview-comments>` block was not in the prompt the agent got. The scope the agent sees is Spekin's own text.
+
+**Checks** (macOS)
+
+- `npm run gate` exit 0 (vitest 54 files, 465 tests; Rust 471 passed; 35 boards pass the lint, 189 states).
+- `npm run harness` 163/163, `npm run e2e:sweep` 163/163 (dev server on 5201). No sample screen changed, so no board picture was compared by eye.
+- `npm run e2e:live` passes od-a1, od-a2, od-a3, od-a4 and od-a7.
+- `tools/e2e/live/od-a4.mjs` (66 checks; ports 5241, 9241, 9242, `OD_A4_*_PORT`; mock claude, which now edits one element for `[spekin:edit]` and writes the listed files for `[spekin:takes]`): draw, pick the heading, Dismiss, edit again, reload, Apply, three takes, keep one, accept r1, reject a draft, accept r2, revert to r3, reload; 0 failed requests, 0 page errors, 0 console errors, no sideways scroll at 1440 on takes and compare. Pictures: `tools/e2e/out/od-a4-*.png` (not committed).
+
+**Open**
+
+- Not built from the boards: variations of one element (F228 stepper and "Variation 1 of 3"), "Also changed" list, Send to chat, undo and redo, part inspector, the takes stack viewer with filmstrip and Single/Grid, word-level hunks and per-hunk include, linked requirements and follow-up tickets.
+- The outline of a picked element does not follow the page when it scrolls.
+- An element a page script created is not in the file, so only its opening tag goes to the agent. A very large page cannot be picked from (the engine adds no bridge; the screen says so).
+- The server stores the page text the app sends and does not check a rejected draft number against the engine.
+- The stage bar still says Not started for Design, also with an accepted frame (open since OD-A3).
+- Live screens of this card are not drawn on any board.
+
+**Not checked**
+
+- A run with a real agent: whether a real model changes only the marked element and writes takes under the names given.
+- A page with relative assets in the picking preview and in Compare (the mock page has none).
+- A reload while an edit run is still going (unit tests only; the browser proof reloads with the edit already waiting), a stopped or failed edit or takes run in the browser, two windows at once.
+- 1024 px for these views, keyboard-only use, screen readers, a very long diff, Postgres, Linux.
 ### OD-A5 evidence (30 Nov 2026)
 
 **Continue prompt** (paste into any agent):

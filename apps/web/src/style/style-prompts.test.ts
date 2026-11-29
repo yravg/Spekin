@@ -15,6 +15,12 @@ describe('style prompts (OD-A5)', () => {
     expect(learnPrompt(['references/a.png'])).toContain('Learn style from 1 reference\n');
   });
 
+  it('leaves out the instructions Spekin adds to a message for the agent (OD-A4)', () => {
+    expect(spekinLabel('Change the title\n\n[spekin:edit]\nCSS path: body > h1')).toBe('Change the title');
+    expect(spekinLabel('Make 3 takes of index.html\n\n[spekin:takes]\nPage: index.html')).toBe('Make 3 takes of index.html');
+    expect(spekinLabel('Keep this:\n\n[spekin:other] as typed')).toBe('Keep this:\n\n[spekin:other] as typed');
+  });
+
   it('shows the asked words in a chat, not the whole prompt', () => {
     expect(spekinLabel(learnPrompt(['references/a.png']))).toBe('Learn style from 1 reference');
     expect(spekinLabel(changeStylePrompt('Use a darker blue', []))).toBe('Use a darker blue');

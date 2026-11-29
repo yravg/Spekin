@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markAutoSend, type ChatState, type LiveChat } from '../data/chat';
 import type { LiveProject } from '../data/live';
+import { learnPrompt } from '../style/style-prompts';
 import { LiveDesign } from './LiveDesign';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,6 +26,7 @@ const idle: ChatState = {
     { path: 'index.html', title: 'index.html', mtime: 5, size: 450, revision: 2, src: '/od/preview/index.html?v=5' },
     { path: 'pages/about.html', title: 'About', mtime: 6, size: 100, revision: null, src: '/od/preview/pages/about.html?v=6' },
   ],
+  takes: [],
   framesProblem: null,
   agent: { id: 'claude', name: 'Claude Code', bin: 'claude', available: true },
   usage: null,
@@ -38,6 +40,7 @@ function fake(initial: ChatState = idle) {
     subscribe: (l: () => void) => (listeners.add(l), () => void listeners.delete(l)),
     load: vi.fn(async () => {}),
     checkAgent: vi.fn(async () => {}),
+    refresh: vi.fn(async () => {}),
     send: vi.fn(async (_text: string) => true),
     stop: vi.fn(async () => {}),
   } satisfies LiveChat;
@@ -153,6 +156,22 @@ describe('the Design chat', () => {
     expect(q('.sp-run')?.textContent).toContain('Recording the run');
     expect(q('.sp-run')?.textContent).toContain("Billed by your agent's plan");
     expect(text()).not.toContain('Holding');
+  });
+
+  it('shows the words that were asked, not a prompt Spekin wrote, and sends the real prompt again', async () => {
+    const learn = learnPrompt(['references/a.png']);
+    const { chat } = fake({
+      ...idle,
+      turns: [
+        { id: 'u1', role: 'user', text: 'Change the title\n\n[spekin:edit]\nCSS path: body > h1', steps: [] },
+        { id: 'u2', role: 'user', text: learn, steps: [] },
+      ],
+      problem: { kind: 'run-failed', title: 'The run failed', detail: 'Send the message again.' },
+    });
+    await draw(chat);
+    expect([...container.querySelectorAll('.ap-live-words')].map((e) => e.textContent)).toEqual(['Change the title', 'Learn style from 1 reference']);
+    await click(button('Send again'));
+    expect(chat.send).toHaveBeenCalledWith(learn);
   });
 
   it('sends the idea once when Home asked for it', async () => {

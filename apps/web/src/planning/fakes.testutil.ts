@@ -14,7 +14,7 @@ export const settle = async () => {
 };
 
 export function fakeChat(onSend?: (text: string) => Promise<boolean>) {
-  let state: ChatState = { at: 'ready', failure: null, turns: [], run: null, problem: null, frames: [], framesProblem: null, agent: null, usage: null };
+  let state: ChatState = { at: 'ready', failure: null, turns: [], run: null, problem: null, frames: [], takes: [], framesProblem: null, agent: null, usage: null };
   const listeners = new Set<() => void>();
   const change = (patch: Partial<ChatState>) => {
     state = { ...state, ...patch };
@@ -27,6 +27,7 @@ export function fakeChat(onSend?: (text: string) => Promise<boolean>) {
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
     load: async () => {},
     checkAgent: async () => {},
+    refresh: async () => {},
     send: async (text, options) => {
       sent.push(text);
       attached.push(options?.attachments);
