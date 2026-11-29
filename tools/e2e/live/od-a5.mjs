@@ -5,7 +5,7 @@
 // screen, run a design with it, reload. The images are small fictional ones made here.
 // Run with: node tools/e2e/live/od-a5.mjs   (needs: npx playwright install chromium; no real agent)
 import { execFileSync, spawn } from 'node:child_process';
-import { createWriteStream, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createWriteStream, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -113,6 +113,7 @@ let running = null;
 
 async function startApp() {
   const started = Date.now();
+  const from = output.length;
   const child = spawn('npm', ['run', 'app'], { cwd: ROOT, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   for (const stream of [child.stdout, child.stderr]) {
     stream.on('data', (chunk) => {
@@ -123,7 +124,7 @@ async function startApp() {
   const app = { child, ended: null, tree: [] };
   app.exited = new Promise((resolve) => child.on('exit', (code, signal) => ((app.ended = { code, signal }), resolve())));
   running = app;
-  while (!output.includes('Spekin is running in live mode')) {
+  while (!output.slice(from).includes('Spekin is running in live mode')) {
     if (app.ended) throw new Error('npm run app ended before it was ready');
     if (Date.now() - started > READY_MS) throw new Error('npm run app was not ready in time');
     await sleep(250);
@@ -275,9 +276,14 @@ try {
 
   // 3. The server checks on its own: size, type by the bytes, consent.
   check(String(await upload(id, 'scan.png', TOO_BIG)) === '413,file_too_large', 'server: over 10 MB is 413 file_too_large');
-  // Past the server's byte cap it answers before the body has arrived, so this one asks it directly.
+  // A body past the server's byte cap, to the server and through the app's proxy (OD-A8: the proxy
+  // answered 500 while the server refused before the body had arrived).
   const huge = await upload(id, 'huge.png', Buffer.alloc(12 * MB), {}, 'http://127.0.0.1:' + PORTS.api);
   check(String(huge) === '413,payload_too_large', 'server: a body past the cap is 413 payload_too_large');
+  for (const size of [12, 30]) {
+    const proxied = await upload(id, 'huge.png', Buffer.alloc(size * MB));
+    check(String(proxied) === '413,payload_too_large', 'through the proxy: a ' + size + ' MB image is 413 payload_too_large (' + proxied + ')');
+  }
   check(String(await upload(id, 'page.png', Buffer.from('<html><script>1</script></html>'))) === '422,not_an_image', 'server: text named .png is 422 not_an_image');
   check(String(await upload(id, 'a.png', TRACKER, { consent: false })) === '400,consent_required', 'server: without consent 400');
   check(String(await upload('no-such-project', 'a.png', TRACKER)) === '404,project_not_found', 'server: unknown project 404');
@@ -358,6 +364,52 @@ try {
     await shot(screenId.toLowerCase() + '-1024');
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  // OD-A8: how long each is kept, and a person's removal. Cancel is the default.
+  await page.goto(base + 'design?artifact=references', { waitUntil: 'networkidle' });
+  const card = (name) => screen('S28').locator('[data-ref="references/' + name + '"]');
+  const question = page.getByRole('alertdialog');
+  await until('each reference says how many days it is kept', async () => (await card('meranti-tracker.png').innerText()).includes('30 days left') && (await card('meranti-dashboard.png').innerText()).includes('30 days left'));
+  check((await screen('S28').innerText()).includes('kept 30 days'), 'and the rule says 30 days');
+  await shot('s28-days');
+  const askToRemove = () => card('meranti-tracker.png').getByRole('button', { name: 'Remove meranti-tracker.png' }).click();
+  await askToRemove();
+  await question.waitFor();
+  check((await page.evaluate(() => document.activeElement?.textContent)) === 'Cancel', 'Remove asks first, with Cancel focused');
+  const asking = await question.boundingBox();
+  check(asking.x >= 0 && asking.y >= 0 && asking.x + asking.width <= 1440 && asking.y + asking.height <= 900, 'the question is inside the window: ' + JSON.stringify(asking));
+  await shot('s28-remove');
+  await page.keyboard.press('Enter');
+  await until('Enter takes the default: the question closes', async () => (await question.count()) === 0);
+  await askToRemove();
+  await page.keyboard.press('Escape');
+  await until('Escape closes it too', async () => (await question.count()) === 0);
+  check((await engineFiles()).length === 2 && (await api('/api/projects/' + id + '/references')).references.length === 2, 'and nothing was removed');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await askToRemove();
+  await noSideways('the question at 1024');
+  await shot('s28-remove-1024');
+  await question.getByRole('button', { name: 'Remove reference' }).click();
+  await until('the confirmed removal takes the card away', async () => (await card('meranti-tracker.png').count()) === 0 && (await card('meranti-dashboard.png').count()) === 1);
+  check((await engineFiles()).join() === 'references/meranti-dashboard.png', 'the engine deleted the file');
+  check((await api('/api/projects/' + id + '/references')).references.map((r) => r.path).join() === 'references/meranti-dashboard.png', 'and the server lists the other one only');
+  await page.reload({ waitUntil: 'networkidle' });
+  await until('after a reload it stays removed', async () => (await card('meranti-dashboard.png').count()) === 1 && (await screen('S28').locator('[data-ref]').count()) === 1);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Expiry on a list: the record is aged on disk, as 31 days would.
+  const record = join(data, 'projects', id, 'references.json');
+  const age = (days) => {
+    const kept = JSON.parse(readFileSync(record, 'utf8'));
+    writeFileSync(record, JSON.stringify(kept.map((r) => ({ ...r, added_at: r.added_at - days * 86400 }))));
+  };
+  age(29);
+  await page.reload({ waitUntil: 'networkidle' });
+  await until('29 days later it has 1 day left', async () => (await card('meranti-dashboard.png').innerText()).includes('1 day left'));
+  age(2);
+  await page.reload({ waitUntil: 'networkidle' });
+  await until('after 30 days the list removes it', async () => (await screen('S28').innerText()).includes('No references yet.'));
+  check((await engineFiles()).length === 0 && JSON.parse(readFileSync(record, 'utf8')).length === 0, 'its file and its record are gone');
+
   check((await api('/api/projects/' + id + '/runs/active')).length === 0, 'the ledger holds nothing open');
   check((await api('/api/projects/' + id + '/usage')).used === 0, 'local runs cost no Spekin credits');
 
@@ -369,6 +421,33 @@ try {
   check(failed.length === 0, '0 failed requests' + (failed.length ? ': ' + failed.join(' | ') : ''));
   check(pageErrors.length === 0, '0 page errors' + (pageErrors.length ? ': ' + pageErrors.join(' | ') : ''));
   check(consoleErrors.length === 0, '0 console errors' + (consoleErrors.length ? ': ' + consoleErrors.join(' | ') : ''));
+
+  // 11. A refusal for size reaches the screen with the server's words. The browser refuses such a
+  // file itself, so its limit is raised here; a browser logs the 413 as a console error.
+  await page.route('**/api/projects/' + id + '/references', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), max_bytes: 40 * MB } });
+  });
+  await page.goto(base + 'design?artifact=references', { waitUntil: 'networkidle' });
+  await until('the raised limit is read', async () => (await screen('S28').innerText()).includes('40 MB each'));
+  const big = page.waitForEvent('filechooser');
+  await screen('S28').getByRole('button', { name: 'Choose files' }).click();
+  await (await big).setFiles([IMAGE('meranti-huge.png', Buffer.concat([DASHBOARD, Buffer.alloc(14 * MB)]))]);
+  const refusedRow = screen('S28').locator('[data-upload="refused"]');
+  await until('the screen shows why the server refused it', async () => (await refusedRow.count()) === 1 && (await refusedRow.innerText()).includes('an image can be at most 10 MB'));
+  check(calls.at(-1)[0] === 'POST' && calls.at(-1)[2] === 413, 'the proxy passed the 413 on: ' + calls.at(-1).join(' '));
+  await shot('s28-too-big');
+  await page.unroute('**/api/projects/' + id + '/references');
+
+  // 12. Expired references go when the app starts, before anyone lists them.
+  check((await upload(id, 'late.png', TRACKER))[0] === 200 && (await engineFiles()).length === 1, 'one more reference is added');
+  await stopApp();
+  age(31);
+  await startApp();
+  await until('the start removes it from the record', async () => JSON.parse(readFileSync(record, 'utf8')).length === 0);
+  check((await engineFiles()).length === 0 && output.includes('removed 1 expired reference images'), 'and from the project folder');
+  check(pageErrors.length === 0, 'still 0 page errors');
 } catch (error) {
   failure = error;
   await diagnose().catch(() => {});

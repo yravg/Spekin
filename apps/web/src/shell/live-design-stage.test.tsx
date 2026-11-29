@@ -97,6 +97,55 @@ describe('the Design chat on the frames tab', () => {
   });
 });
 
+describe('S28 removal and expiry (OD-A8)', () => {
+  const two = () => referencesWith([reference('a.png', 'b-1', 12), reference('b.png', 'b-1', 1)]);
+  const card = (name: string) => container.querySelector('[data-ref="references/' + name + '"]');
+  const dialog = () => container.querySelector('[role="alertdialog"]');
+  const ask = (name: string) => click(card(name)?.querySelector('button'));
+
+  it('says how many days each reference is still kept', async () => {
+    await draw('/p/p-1/design?artifact=references', styleWith(), two());
+    expect(card('a.png')?.textContent).toContain('12 days left');
+    expect(card('b.png')?.textContent).toContain('1 day left');
+    expect(text()).toContain('kept 30 days');
+  });
+
+  it('asks first, with Cancel as the default; Cancel and Escape remove nothing', async () => {
+    const { references } = await draw('/p/p-1/design?artifact=references', styleWith(), two());
+    await ask('a.png');
+    expect(dialog()?.textContent).toContain('a.png');
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    await click(button('Cancel'));
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(card('a.png')?.querySelector('button'));
+    await ask('a.png');
+    await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(dialog()).toBeNull();
+    expect(references.server.removed).toEqual([]);
+  });
+
+  it('removes the reference after the confirmation', async () => {
+    const { references } = await draw('/p/p-1/design?artifact=references', styleWith(), two());
+    await ask('a.png');
+    await click(button('Remove reference'));
+    await wait();
+    expect(references.server.removed).toEqual(['references/a.png']);
+    expect(dialog()).toBeNull();
+    expect(card('a.png')).toBeNull();
+    expect(card('b.png')).toBeTruthy();
+  });
+
+  it('says why a reference was not removed and keeps it', async () => {
+    const refs = referencesWith([reference('a.png')], { 'remove a.png': refused(502, 'the engine did not answer') });
+    await draw('/p/p-1/design?artifact=references', styleWith(), refs);
+    await ask('a.png');
+    await click(button('Remove reference'));
+    await wait();
+    expect(work().querySelector('[role="alert"]')?.textContent).toContain('the engine did not answer');
+    expect(card('a.png')).toBeTruthy();
+  });
+});
+
 describe('S28 references', () => {
   it('lists the real files, adds the chosen ones and refuses a file that is too big', async () => {
     const { references } = await draw('/p/p-1/design?artifact=references', styleWith(), referencesWith([reference('old.png')]));

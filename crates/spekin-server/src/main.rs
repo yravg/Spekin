@@ -72,6 +72,14 @@ async fn main() {
     if let Ok(url) = std::env::var("SPEKIN_OD_URL") {
         state = state.with_engine(url);
     }
+    // Reference images older than thirty days go at start; the app starts the engine first.
+    let purge = state.clone();
+    tokio::spawn(async move {
+        let removed = purge.purge_expired_references().await;
+        if removed > 0 {
+            println!("removed {removed} expired reference images");
+        }
+    });
     let addr = bind_addr();
     if !is_loopback(&addr) {
         eprintln!(

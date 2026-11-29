@@ -3,6 +3,7 @@
 // the engine really detects the claude CLI, then stops the app with Ctrl+C and looks for leftovers.
 // Run with: node tools/e2e/live/od-a1.mjs   (needs: npx playwright install chromium, claude on PATH)
 import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { get as httpGet } from 'node:http';
 import { createRequire } from 'node:module';
@@ -118,19 +119,21 @@ try {
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text() + ' @ ' + (m.location().url || '')));
   page.on('response', (r) => r.url().includes('/od/') && odResponses.push([new URL(r.url()).pathname, r.status()]));
 
-  // On S36 the source is not part of the link yet: a reload opens it on Hosted.
-  const toLocalCli = async () => {
-    await page.getByRole('radio', { name: /Local CLI/ }).click();
-    await page.locator('[data-live="ready"]').waitFor({ timeout: 60_000 });
-  };
+  const agentsRead = () => page.locator('[data-live="ready"]').waitFor({ timeout: 60_000 });
 
-  // The sample project the Rust server is seeded with: Projects home lists real projects only (OD-A2),
-  // so its link is typed.
-  await page.goto(WEB + '/p/meranti-yard/design', { waitUntil: 'networkidle' });
+  // A real project, made through the engine as Projects home makes one (OD-A2 proves that flow).
+  const id = randomUUID();
+  const made = await fetch(WEB + '/od/api/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, name: 'Steel tonnage', pendingPrompt: 'Track steel tonnage against budget weekly.', metadata: { kind: 'prototype' }, skipDiscoveryBrief: true }),
+  });
+  check(made.status === 200, 'a real project is made in the engine (' + made.status + ')');
+  await page.goto(WEB + '/p/' + id + '/design', { waitUntil: 'networkidle' });
   // The usage meter in the top bar opens S36.
   await page.locator('.sp-meter').click();
-  await toLocalCli();
-  check(new URL(page.url()).pathname === '/p/meranti-yard/usage', 'clicked from the project to Models and usage');
+  await agentsRead();
+  check(new URL(page.url()).pathname === '/p/' + id + '/usage', 'clicked from the project to Models and usage');
 
   const row = page.locator('[data-agent="claude"]');
   const rowText = (await row.textContent()) ?? '';
@@ -175,7 +178,7 @@ try {
   await page.screenshot({ path: join(OUT, 'od-a1-s36-end.png') });
 
   await page.reload({ waitUntil: 'networkidle' });
-  await toLocalCli();
+  await agentsRead();
   check((await row.getAttribute('data-found')) === 'yes', 'after a reload claude is still detected');
   check(odResponses.length > 0 && odResponses.every(([, status]) => status === 200), odResponses.length + ' browser calls to /od, all 200');
   check(pageErrors.length === 0, '0 page errors' + (pageErrors.length ? ': ' + pageErrors.join(' | ') : ''));

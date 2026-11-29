@@ -197,6 +197,10 @@ body { background: var(--ground); }
 .ap-md blockquote { display: flex; flex-direction: column; gap: 7px; padding-left: 10px; border-left: 2px solid var(--line-strong); color: var(--ink-dim); }
 .ap-md hr { width: 100%; border: 0; border-top: 1px solid var(--line-strong); }
 .ap-md a { color: var(--accent-ink); text-decoration: underline; }
+.ap-md-table { flex-shrink: 0; max-width: 100%; overflow-x: auto; }
+.ap-md table { border-collapse: collapse; }
+.ap-md :is(th, td) { padding: 4px 8px; border: 1px solid var(--line-strong); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.ap-md th { background: var(--canvas); font-weight: 650; }
 .ap-live-tokens { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid var(--line-strong); white-space: nowrap; }
 @media (max-width: 1279px) { .ap-live-tokens .by { display: none; } }
 .ap-live-wait { margin: 0; color: var(--ink-dim); }
@@ -222,6 +226,7 @@ body { background: var(--ground); }
 .ap-live-bundle .del-meta { flex-wrap: wrap; }
 .ap-live-bundle .del-mt td { overflow-wrap: anywhere; }
 .ap-live-sha { font-family: var(--mono); overflow-wrap: anywhere; }
+.ap-live-path { overflow-wrap: anywhere; }
 .ap-live-leftout { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
 .ap-live-bundle .del-chips { flex-wrap: wrap; }
 .ap-live-bundle .del-act { flex-wrap: wrap; }
@@ -302,6 +307,12 @@ button.mod-agr.mod-live:disabled { cursor: default; }
 .ap-live-ref .sp-frl b { overflow: hidden; text-overflow: ellipsis; }
 .ap-live-ref .sp-frb { height: 150px; }
 .ap-live-ref img { width: 100%; height: 100%; object-fit: contain; }
+.ap-live-reffoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; font-size: 12px; color: var(--ink-dim); }
+.ap-live-confirm { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--ink) 32%, transparent); }
+.ap-live-confirm > div { display: flex; flex-direction: column; gap: 10px; width: min(400px, 100%); padding: 18px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-win), var(--shadow-2); font: 400 13px/1.5 var(--font); color: var(--ink); }
+.ap-live-confirm p { margin: 0; color: var(--ink-dim); overflow-wrap: anywhere; }
+.ap-live-confirm b { overflow-wrap: anywhere; }
+.ap-live-confirm .ap-live-actions { justify-content: flex-end; }
 .ap-live-pb { overflow-y: auto; }
 .ap-live-pb > * { flex: none; }
 .ap-live-upload .th img { width: 100%; height: 100%; object-fit: cover; }

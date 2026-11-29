@@ -193,6 +193,19 @@ impl FsStore {
         self.write(&path, &kept)
     }
 
+    /// Forget one reference image; a path that is not recorded changes nothing.
+    pub fn remove_reference(&self, id: &str, path: &str) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let file = self.writable_dir(id)?.join(REFERENCES_FILE);
+        let mut kept: Vec<Reference> = self.read(&file)?.unwrap_or_default();
+        let before = kept.len();
+        kept.retain(|reference| reference.path != path);
+        if kept.len() == before {
+            return Ok(());
+        }
+        self.write(&file, &kept)
+    }
+
     /// The accepted revisions of every artifact of a project, oldest first.
     pub fn revision_histories(
         &self,

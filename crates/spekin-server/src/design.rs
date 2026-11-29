@@ -12,10 +12,13 @@ use axum::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
 use spekin_core::{
-    AcceptDesignRequest, AddReferenceRequest, AuditAction, DESIGN_ARTIFACT, DesignError,
-    DesignRequest, DesignView, Intake, REFERENCE_DIR, REFERENCE_MAX_BYTES, Reference,
-    ReferenceError, ReferencesView, Revision, Store, accept_design, check_reference, design_view,
+    ASSET_MAX_BYTES, AcceptDesignRequest, AddReferenceRequest, AssetFile, AuditAction,
+    DESIGN_ARTIFACT, DesignError, DesignRequest, DesignView, Intake, ListedReference,
+    REFERENCE_DIR, REFERENCE_MAX_BYTES, Reference, ReferenceError, ReferencesView,
+    RemoveReferenceRequest, Revision, Store, accept_design, check_reference, design_view,
+    is_expired,
 };
+use spekin_store_fs::FsStore;
 
 use crate::live::{projects, real_project};
 use crate::{AppState, ServerError, Target, audit_event, map_store_error};
@@ -23,15 +26,76 @@ use crate::{AppState, ServerError, Target, audit_event, map_store_error};
 /// The longest an upload to the engine on this computer may take.
 const ENGINE_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Every reference image of a real project, in the order added, with the limits.
+/// What the list answers now: expired references are never in it.
+fn listed(s: &AppState, store: &FsStore, id: &str) -> Result<Json<ReferencesView>, ServerError> {
+    let kept = store.references(id).map_err(map_store_error)?;
+    Ok(Json(ReferencesView::new(kept, s.live_now())))
+}
+
+/// Every reference image of a real project, in the order added, with the limits. Expired ones are
+/// removed first; one the engine cannot delete now stays recorded, unlisted, for a later try.
 pub(crate) async fn references(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<ReferencesView>, ServerError> {
     let store = projects(&s)?;
     real_project(store, &id)?;
+    let _ = purge_expired(&s, store, &id, &mut 0).await;
+    listed(&s, store, &id)
+}
+
+/// Delete the file in the engine, then forget it. The record stays when the engine keeps the file.
+async fn drop_reference(
+    s: &AppState,
+    store: &FsStore,
+    id: &str,
+    path: &str,
+) -> Result<(), ServerError> {
+    engine_delete(s, id, path).await?;
+    store.remove_reference(id, path).map_err(map_store_error)
+}
+
+/// Remove a project's references older than thirty days, counting each into `removed`. Stops at the
+/// first one the engine cannot delete.
+pub(crate) async fn purge_expired(
+    s: &AppState,
+    store: &FsStore,
+    id: &str,
+    removed: &mut usize,
+) -> Result<(), ServerError> {
+    let now = s.live_now();
+    let due = |store: &FsStore| -> Result<Vec<Reference>, ServerError> {
+        let kept = store.references(id).map_err(map_store_error)?;
+        Ok(kept.into_iter().filter(|r| is_expired(r, now)).collect())
+    };
+    if due(store)?.is_empty() {
+        return Ok(());
+    }
+    // One change to the references at a time; read again once it is this one's turn.
+    let _turn = s.uploads.lock().await;
+    for reference in due(store)? {
+        drop_reference(s, store, id, &reference.path).await?;
+        *removed += 1;
+    }
+    Ok(())
+}
+
+/// A person removes one reference: its file in the project folder and its record.
+pub(crate) async fn remove_reference(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<RemoveReferenceRequest>,
+) -> Result<Json<ReferencesView>, ServerError> {
+    let store = projects(&s)?;
+    real_project(store, &id)?;
+    let _turn = s.uploads.lock().await;
     let kept = store.references(&id).map_err(map_store_error)?;
-    Ok(Json(ReferencesView::new(kept)))
+    // Only a path this server recorded is ever handed to the engine.
+    let reference = kept.iter().find(|r| r.path == req.path).ok_or_else(|| {
+        ServerError::not_found("reference_not_found", "this project has no such reference")
+    })?;
+    drop_reference(&s, store, &id, &reference.path).await?;
+    listed(&s, store, &id)
 }
 
 fn map_reference_error(err: ReferenceError) -> ServerError {
@@ -56,9 +120,11 @@ pub(crate) async fn add_reference(
     State(s): State<AppState>,
     Path(id): Path<String>,
     Json(req): Json<AddReferenceRequest>,
-) -> Result<Json<Reference>, ServerError> {
+) -> Result<Json<ListedReference>, ServerError> {
     let store = projects(&s)?;
     real_project(store, &id)?;
+    // The same bytes must not be answered with a reference that is due to go.
+    purge_expired(&s, store, &id, &mut 0).await?;
     // Refused before it is decoded: base64 is four characters for three bytes.
     if req.content.len() > REFERENCE_MAX_BYTES.div_ceil(3) * 4 {
         return Err(map_reference_error(ReferenceError::TooLarge));
@@ -71,7 +137,9 @@ pub(crate) async fn add_reference(
     let kept = store.references(&id).map_err(map_store_error)?;
     let (file_name, image, sha256) =
         match check_reference(&req, &bytes, &kept).map_err(map_reference_error)? {
-            Intake::Kept(reference) => return Ok(Json(reference)),
+            Intake::Kept(reference) => {
+                return Ok(Json(ListedReference::new(reference, s.live_now())));
+            }
             Intake::New {
                 file_name,
                 image,
@@ -92,7 +160,119 @@ pub(crate) async fn add_reference(
     store
         .add_reference(&id, &reference)
         .map_err(map_store_error)?;
-    Ok(Json(reference))
+    Ok(Json(ListedReference::new(reference, s.live_now())))
+}
+
+fn engine_base(s: &AppState) -> Result<&str, ServerError> {
+    let base = s.engine_url.as_deref().ok_or_else(|| {
+        ServerError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "engine_unavailable",
+            "this server knows no engine: start it with SPEKIN_OD_URL (npm run app does)",
+        )
+    })?;
+    Ok(base.trim_end_matches('/'))
+}
+
+fn unreachable<E>(_: E) -> ServerError {
+    engine_failure(
+        "engine_unreachable",
+        "the engine did not answer; check that npm run app is still running",
+    )
+}
+
+fn engine_client() -> Result<reqwest::Client, ServerError> {
+    reqwest::Client::builder()
+        .timeout(ENGINE_TIMEOUT)
+        // The engine is on this computer: a proxy from the environment must not see the file.
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(unreachable)
+}
+
+/// The engine's address of one file of a project folder, one encoded segment at a time.
+fn raw_url(base: &str, id: &str, path: &str) -> Result<reqwest::Url, ServerError> {
+    let mut url = reqwest::Url::parse(base).map_err(unreachable)?;
+    url.path_segments_mut()
+        .map_err(unreachable)?
+        .pop_if_empty()
+        .extend(["api", "projects", id, "raw"])
+        .extend(path.split('/'));
+    Ok(url)
+}
+
+/// The files of one project folder, read through the engine (OD-A8: a hand-off's linked files).
+pub(crate) struct ProjectFiles<'a> {
+    client: reqwest::Client,
+    base: &'a str,
+    id: &'a str,
+}
+
+impl<'a> ProjectFiles<'a> {
+    pub(crate) fn open(s: &'a AppState, id: &'a str) -> Result<Self, ServerError> {
+        Ok(Self {
+            client: engine_client()?,
+            base: engine_base(s)?,
+            id,
+        })
+    }
+
+    /// One file by its project path (`GET /api/projects/{id}/raw/{path}`), up to the size a
+    /// bundle takes. A path the engine has no file for is missing.
+    pub(crate) async fn read(&self, path: &str) -> Result<AssetFile, ServerError> {
+        let url = raw_url(self.base, self.id, path)?;
+        let mut answer = self.client.get(url).send().await.map_err(unreachable)?;
+        let status = answer.status();
+        if matches!(
+            status,
+            reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::BAD_REQUEST
+        ) {
+            return Ok(AssetFile::Missing);
+        }
+        if !status.is_success() {
+            return Err(engine_failure(
+                "engine_refused",
+                format!(
+                    "the engine did not give a linked file (HTTP {})",
+                    status.as_u16()
+                ),
+            ));
+        }
+        let mut data = Vec::new();
+        while let Some(chunk) = answer.chunk().await.map_err(unreachable)? {
+            if data.len() + chunk.len() > ASSET_MAX_BYTES {
+                return Ok(AssetFile::TooLarge);
+            }
+            data.extend_from_slice(&chunk);
+        }
+        Ok(AssetFile::Found(data))
+    }
+}
+
+/// OpenDesign's own file delete (`DELETE /api/projects/{id}/raw/{path}`). A file that is already
+/// gone (404) counts as deleted.
+async fn engine_delete(s: &AppState, id: &str, path: &str) -> Result<(), ServerError> {
+    let refused = |detail: String| engine_failure("engine_refused", detail);
+    let inside = path.starts_with(&format!("{REFERENCE_DIR}/"))
+        && !path.split('/').any(|part| matches!(part, "" | "." | ".."));
+    if !inside {
+        return Err(refused("that file is not a reference".to_owned()));
+    }
+    let answer = engine_client()?
+        .delete(raw_url(engine_base(s)?, id, path)?)
+        .send()
+        .await
+        .map_err(unreachable)?;
+    let status = answer.status();
+    if status.is_success() || status == reqwest::StatusCode::NOT_FOUND {
+        Ok(())
+    } else {
+        Err(refused(format!(
+            "the engine did not delete the file (HTTP {})",
+            status.as_u16()
+        )))
+    }
 }
 
 /// OpenDesign's own project upload (`POST /api/projects/{id}/upload`): a multipart body with the
@@ -105,13 +285,7 @@ async fn engine_upload(
     sha256: &str,
     bytes: Vec<u8>,
 ) -> Result<String, ServerError> {
-    let base = s.engine_url.as_deref().ok_or_else(|| {
-        ServerError::new(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "engine_unavailable",
-            "this server knows no engine: start it with SPEKIN_OD_URL (npm run app does)",
-        )
-    })?;
+    let base = engine_base(s)?;
     // The id named a stored project and the file name is the checked, safe one.
     let boundary = format!("spekin-{sha256}");
     let mut body = format!(
@@ -123,21 +297,8 @@ async fn engine_upload(
     body.extend(bytes);
     body.extend(format!("\r\n--{boundary}--\r\n").into_bytes());
 
-    let unreachable = |_| {
-        engine_failure(
-            "engine_unreachable",
-            "the engine did not answer; check that npm run app is still running",
-        )
-    };
-    let client = reqwest::Client::builder()
-        .timeout(ENGINE_TIMEOUT)
-        // The engine is on this computer: a proxy from the environment must not see the file.
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(unreachable)?;
-    let url = format!("{}/api/projects/{id}/upload", base.trim_end_matches('/'));
-    let answer = client
+    let url = format!("{base}/api/projects/{id}/upload");
+    let answer = engine_client()?
         .post(url)
         .header(
             "content-type",

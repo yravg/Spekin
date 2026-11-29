@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
-import { createBrowserRouter, Navigate, useParams, useSearchParams } from 'react-router';
+import { createBrowserRouter, Navigate, useParams, useSearchParams, type RouteObject } from 'react-router';
 import { ProjectShell } from './shell/ProjectShell';
 import { ProjectsHome } from './projects/ProjectsHome';
 import { SignInScreen } from './auth/SignInScreen';
 import { InterviewScreen } from './interview/InterviewScreen';
-import { NotFound } from './shell/NotFound';
-import { dataMode, SAMPLE_PROJECT_ID, type StageId } from './data/source';
+import { NotFound, NotOnThisComputer } from './shell/NotFound';
+import { dataMode, isSampleProjectId, SAMPLE_PROJECT_ID, type StageId } from './data/source';
 import { LiveProjectsHome, type LiveHomeView } from './projects/LiveProjectsHome';
 import { isLiveProject, LiveProjectShell, type LiveView } from './shell/LiveProjectShell';
 
@@ -18,9 +18,12 @@ function PlanningRoute() {
   return search.get('artifact') ? <ProjectShell planningView /> : <InterviewScreen mode="ground" />;
 }
 
-// Live mode (`npm run app`, card OD-A2): S27 lists the engine's projects, and every project but the
-// sample the Rust server is seeded with opens in the live shell. Sample mode is unchanged.
+// Live mode (`npm run app`, card OD-A2): S27 lists the engine's projects and each opens in the live
+// shell. A link to a sample project says it is not on this computer (OD-A8). Sample mode is unchanged.
 const live = dataMode() === 'api';
+// Only `e2e:offline` sets this: it runs the sample screens against the seeded Rust server, no engine.
+const serverSample = import.meta.env?.VITE_SPK_SERVER_SAMPLE === '1';
+const notHere = (id: string) => live && !serverSample && isSampleProjectId(id);
 const home = (view: LiveHomeView & ('home' | 'all' | 'first')) =>
   live ? <LiveProjectsHome key={view} initialView={view} /> : <ProjectsHome initialView={view} />;
 /** Screens that only exist for the sample: live mode goes home instead. */
@@ -28,11 +31,17 @@ const sampleOnly = (element: ReactElement) => (live ? <Navigate to="/" replace /
 
 function ProjectRoute({ view, stage, children }: { view?: LiveView; stage?: StageId; children: ReactElement }) {
   const { project = '' } = useParams();
+  if (notHere(project)) return <NotOnThisComputer />;
   return isLiveProject(dataMode(), project) ? <LiveProjectShell view={view} stage={stage} /> : children;
+}
+/** A path under a project that names no screen. */
+function Unmatched() {
+  const { project = '' } = useParams();
+  return notHere(project) ? <NotOnThisComputer /> : <NotFound />;
 }
 const project = (element: ReactElement, options: { view?: LiveView; stage?: StageId } = {}) => <ProjectRoute {...options}>{element}</ProjectRoute>;
 
-export const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   { path: '/', element: home('home') },
   { path: '/projects', element: home('all') },
   { path: '/welcome', element: home('first') },
@@ -52,5 +61,8 @@ export const router = createBrowserRouter([
   { path: '/p/:project/spec/records', element: project(<ProjectShell recordsView />, { stage: 'spec' }) },
   // S36 Models and usage lives beside the work: /p/meranti-yard/usage?section=models|next|ledger|limits
   { path: '/p/:project/usage', element: project(<ProjectShell usageView />, { view: 'usage' }) },
+  { path: '/p/:project/*', element: <Unmatched /> },
   { path: '*', element: <NotFound /> },
-]);
+];
+
+export const router = createBrowserRouter(routes);

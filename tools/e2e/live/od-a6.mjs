@@ -338,6 +338,57 @@ try {
   await page.screenshot({ path: join(OUT, 'od-a6-handoff-1024.png') });
   await page.setViewportSize({ width: 1440, height: 900 });
 
+  // 6c. OD-A8: a page that links to files of the project. They are bundled with their own sha256,
+  // remote addresses are listed and never fetched.
+  const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWMJbwAAAABJRU5ErkJggg==', 'base64');
+  const LINKED_FILES = [
+    ['css/site.css', Buffer.from('@import "more.css";\nbody { background: url(../img/back.png) }\n')],
+    ['css/more.css', Buffer.from('p { color: green }\n')],
+    ['img/logo.png', PIXEL],
+    ['img/back.png', Buffer.concat([PIXEL, Buffer.from([0, 255])])],
+    ['js/app.js', Buffer.from("console.log('tonnage')\n")],
+  ];
+  const keep = (name, bytes) => fetch(WEB + '/od/api/projects/' + id + '/files', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, content: bytes.toString('base64'), encoding: 'base64' }) });
+  for (const [name, bytes] of LINKED_FILES) check((await keep(name, bytes)).ok, 'the project folder has ' + name);
+  const REMOTE = 'https://assets.example.invalid/remote.png';
+  const linkedPage = '<!doctype html><title>Linked</title><link rel="stylesheet" href="css/site.css"><img src="img/logo.png" alt=""><img src="' + REMOTE + '" alt=""><img src="img/gone.png" alt=""><script src="js/app.js"></script>\n';
+  check((await keep('linked.html', Buffer.from(linkedPage))).ok, 'and a page that links to them');
+  const acceptedLinked = await fetch(WEB + '/api/projects/' + id + '/frames/accept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: 'linked.html', base: 0, content: linkedPage }) });
+  check(acceptedLinked.ok, 'the page is accepted (' + acceptedLinked.status + ')');
+  await page.goto(base + 'design?artifact=handoff', { waitUntil: 'networkidle' });
+  const linkedList = main.locator('[data-linked]');
+  await until('S34 lists the linked files', async () => (await linkedList.count()) === 1 && (await linkedList.innerText()).includes('frames/img/back.png'));
+  const unbundled = await main.locator('[data-unbundled]').innerText();
+  check(unbundled.includes(REMOTE + ' (remote address: listed, not fetched)') && unbundled.includes('img/gone.png (not in the project folder)'), 'and what is not in the zip, with the reason');
+  const four = await download('Download zip');
+  const five = await download('Download zip');
+  check(four.bytes.equals(five.bytes), 'with linked files two downloads are still byte-identical (' + four.bytes.length + ' bytes)');
+  const held = matches(four.zip);
+  const wantedNames = LINKED_FILES.map(([name]) => 'frames/' + name).sort();
+  check(held.assets.map((a) => a.name).join() === wantedNames.join() && wantedNames.every((n) => four.zip.names.includes(n)), 'it holds ' + held.assets.map((a) => a.name).join(', '));
+  check(
+    LINKED_FILES.every(([name, bytes]) => {
+      const entry = held.assets.find((a) => a.source === name);
+      const inZip = four.zip.read('frames/' + name);
+      return entry && inZip.equals(bytes) && entry.sha256 === sha256(bytes) && entry.bytes === bytes.length && entry.used_by.join() === 'linked.html';
+    }),
+    'each linked file is the exact bytes, with its own sha256 in MANIFEST.json',
+  );
+  check(held.unbundled.map((l) => l.reason).sort().join() === 'missing,remote' && !four.zip.names.some((n) => n.includes('remote') || n.includes('gone')), 'the remote and the missing one are listed, not bundled');
+  check(four.zip.text('GUIDE.md').includes('## Linked files') && four.zip.text('GUIDE.md').includes(REMOTE), 'the guide names them');
+  // A linked file that changes makes another manifest: the one on screen is refused.
+  check((await keep('img/back.png', PIXEL)).ok, 'a linked file changes');
+  const sealed = await fetch(WEB + '/api/projects/' + id + '/handoff/zip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request: { framework: 'react', selected: null, drafts: [] }, manifest_id: held.manifest_id }) });
+  check(sealed.status === 409, 'the old manifest is refused (409 ' + (await sealed.json()).code + ')');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(base + 'design?artifact=handoff', { waitUntil: 'networkidle' });
+  await until('S34 at 1024 shows the linked files', async () => (await linkedList.count()) === 1);
+  await noSideways('S34 with linked files at 1024');
+  await linkedList.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(OUT, 'od-a6-linked-1024.png') });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: join(OUT, 'od-a6-linked.png') });
+
   // 7. S25: planning drafts, two accepted, then the export.
   await page.goto(base + 'planning', { waitUntil: 'networkidle' });
   await main.getByRole('button', { name: 'Start planning' }).click();

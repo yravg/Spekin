@@ -3,13 +3,17 @@ import { memo, type ReactNode } from 'react';
 // The Markdown of an agent's reply (card OD-A3b). The text comes from a model, so it is never
 // turned into markup: this builds React elements only (no innerHTML), raw HTML stays visible as
 // words, a link is made only to the web or mail and opens in a new tab, and no image is loaded.
-// Small on purpose: headings, paragraphs, lists, quotes, rules, code, bold, italics and links.
+// Small on purpose: headings, paragraphs, lists, quotes, rules, code, bold, italics, links and
+// GitHub-style tables.
 // Every search ahead is bounded and nesting is capped, so hostile text cannot stall the chat.
 
 /** How far a closing mark may be from its opening one. */
 const REACH = { code: 2_000, mark: 1_000, label: 500, url: 2_048 };
 /** Lists, quotes and emphasis nested deeper than this are left as text. */
 const DEPTH = 6;
+/** A table wider than this is left as text; rows past this many cells are too. */
+const COLUMNS = 32;
+const CELLS = 4_000;
 
 const SCHEMES = new Set(['http:', 'https:', 'mailto:']);
 /** The address to open, or null: only absolute web and mail addresses become links. */
@@ -200,6 +204,28 @@ const blank = (line: string) => !line.trim();
 const indent = (line: string) => line.length - line.trimStart().length;
 const starts = (line: string) => FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line);
 
+/** The cells of one table line: split at every unescaped pipe, the outer pipes dropped. */
+function cells(line: string): string[] {
+  const parts = line.trim().split(/(?<!\\)\|/);
+  if (parts.length > 1 && parts[0] === '') parts.shift();
+  if (parts.length > 1 && parts[parts.length - 1] === '') parts.pop();
+  return parts.map((part) => part.trim().replace(/\\\|/g, '|'));
+}
+
+type Align = 'left' | 'center' | 'right' | undefined;
+/** The table whose header is line `i`: its cells, and the alignment the line under it gives each. */
+function tableAt(lines: string[], i: number): { head: string[]; align: Align[] } | null {
+  const line = lines[i]!;
+  const under = lines[i + 1];
+  if (!line.includes('|') || !under?.includes('|')) return null;
+  const marks = cells(under);
+  if (marks.length > COLUMNS || !marks.every((mark) => /^:?-+:?$/.test(mark))) return null;
+  const head = cells(line);
+  if (head.length !== marks.length) return null;
+  const align = marks.map((mark): Align => (mark.endsWith(':') ? (mark.startsWith(':') ? 'center' : 'right') : mark.startsWith(':') ? 'left' : undefined));
+  return { head, align };
+}
+
 function blocks(lines: string[], depth: number): ReactNode[] {
   const out: ReactNode[] = [];
   let i = 0;
@@ -287,8 +313,42 @@ function blocks(lines: string[], depth: number): ReactNode[] {
       );
       continue;
     }
+    const table = tableAt(lines, i);
+    if (table) {
+      const { head, align } = table;
+      const style = (n: number) => (align[n] ? { textAlign: align[n] } : undefined);
+      const rows: string[][] = [];
+      for (i += 2; i < lines.length && lines[i]!.includes('|') && !starts(lines[i]!) && (rows.length + 1) * head.length <= CELLS; i++) rows.push(cells(lines[i]!));
+      out.push(
+        <div key={key} className="ap-md-table">
+          <table>
+            <thead>
+              <tr>
+                {head.map((cell, n) => (
+                  <th key={n} style={style(n)}>
+                    {inline(cell, depth)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, r) => (
+                <tr key={r}>
+                  {head.map((_, n) => (
+                    <td key={n} style={style(n)}>
+                      {inline(row[n] ?? '', depth)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
     const paragraph = [line.trim()];
-    for (i++; i < lines.length && !blank(lines[i]!) && !(depth < DEPTH && starts(lines[i]!)); i++) paragraph.push(lines[i]!.trim());
+    for (i++; i < lines.length && !blank(lines[i]!) && !(depth < DEPTH && starts(lines[i]!)) && !tableAt(lines, i); i++) paragraph.push(lines[i]!.trim());
     out.push(<p key={key}>{inline(paragraph.join('\n'), depth)}</p>);
   }
   return out;

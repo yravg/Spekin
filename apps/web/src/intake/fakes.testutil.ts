@@ -1,5 +1,5 @@
 // Fakes shared by the live reference and style tests (card OD-A5).
-import type { AcceptDesignRequest, AddReferenceRequest, DesignView, Reference, TokenState } from '@spekin/contracts';
+import type { AcceptDesignRequest, AddReferenceRequest, DesignView, ListedReference, TokenState } from '@spekin/contracts';
 import { ApiError } from '../data/api';
 import { fakeChat, fakeEngine } from '../planning/fakes.testutil';
 import { createLiveStyle, type StyleServer } from '../style/live-style';
@@ -14,7 +14,7 @@ export function picked(name: string, size = 12, type = 'image/png'): File {
   return file;
 }
 
-export const reference = (name: string, batch = 'b-1'): Reference => ({
+export const reference = (name: string, batch = 'b-1', days_left = 30): ListedReference => ({
   path: 'references/' + name,
   name,
   mime: 'image/png',
@@ -22,13 +22,27 @@ export const reference = (name: string, batch = 'b-1'): Reference => ({
   batch,
   sha256: name,
   added_at: 1,
+  days_left,
 });
 
 /** The server: keeps what it was sent; `answers` refuses a file once, by name. */
-export function referenceServer(kept: Reference[] = [], answers: Record<string, Error> = {}) {
+export function referenceServer(kept: ListedReference[] = [], answers: Record<string, Error> = {}) {
   const sent: AddReferenceRequest[] = [];
+  const removed: string[] = [];
+  const view = () => ({ references: [...kept], max_bytes: 10 * MB, max_per_batch: 30, keep_days: 30 });
   const server: ReferencesServer = {
-    list: async () => ({ references: [...kept], max_bytes: 10 * MB, max_per_batch: 30 }),
+    list: async () => view(),
+    remove: async (_id, path) => {
+      removed.push(path);
+      const name = path.slice(path.lastIndexOf('/') + 1);
+      const refusal = answers['remove ' + name];
+      if (refusal) {
+        delete answers['remove ' + name];
+        throw refusal;
+      }
+      kept.splice(kept.findIndex((r) => r.path === path), 1);
+      return view();
+    },
     add: async (_id, request) => {
       sent.push(request);
       const refusal = answers[request.name];
@@ -41,12 +55,12 @@ export function referenceServer(kept: Reference[] = [], answers: Record<string, 
       return made;
     },
   };
-  return { server, sent, kept };
+  return { server, sent, kept, removed };
 }
 
 export const refused = (status: number, message: string, code = 'x') => new ApiError('http', message, { url: 'x', status, code });
 
-export function referencesWith(kept: Reference[] = [], answers: Record<string, Error> = {}) {
+export function referencesWith(kept: ListedReference[] = [], answers: Record<string, Error> = {}) {
   const server = referenceServer(kept, answers);
   let batch = 0;
   const references = createLiveReferences('p-1', { server: server.server, newId: () => 'batch-' + ++batch, encode: async (file) => 'b64:' + file.name });

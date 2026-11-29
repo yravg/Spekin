@@ -91,6 +91,47 @@ function ManifestPane({ manifest }: { manifest: Manifest }) {
           ))}
         </tbody>
       </table>
+      {manifest.assets?.length ? (
+        <div data-linked data-feature="F264">
+          <div className="del-sub">
+            Linked files<span>{plural(manifest.assets.length, 'file')}, as the project folder has them</span>
+          </div>
+          <table className="sp-tbl del-mt">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Used by</th>
+                <th>sha256</th>
+              </tr>
+            </thead>
+            <tbody>
+              {manifest.assets.map((a) => (
+                <tr key={a.name}>
+                  <td className="ap-live-path">{a.name}</td>
+                  <td className="ap-live-path">{a.used_by.join(', ')}</td>
+                  <td>
+                    <code className="ap-live-sha">{a.sha256}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {manifest.unbundled?.length ? (
+        <div data-unbundled data-feature="F264">
+          <div className="del-sub">
+            Not in the zip<span>{plural(manifest.unbundled.length, 'link')}</span>
+          </div>
+          <ul className="ap-live-leftout">
+            {manifest.unbundled.map((l) => (
+              <li key={l.reason + l.url} title={'Used by ' + l.used_by.join(', ')}>
+                {l.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <div className="del-sub">
         Left out<span>{plural(manifest.exclusions.length, 'item')}</span>
       </div>

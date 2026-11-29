@@ -162,6 +162,8 @@ async function main() {
   const webEnv = {
     ...baseEnv,
     VITE_SPK_DATA: 'api',
+    // The seeded sample project, served by the real server with no engine (otherwise live mode refuses it).
+    VITE_SPK_SERVER_SAMPLE: '1',
     VITE_API_BASE: apiUrl,
     SPK_WEB_PORT: String(webPort),
   };

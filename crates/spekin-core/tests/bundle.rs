@@ -23,6 +23,7 @@ fn source() -> BundleSource {
         ],
         design: None,
         planning: vec![(PlanningArtifact::Spec, rev(1, "# Spec\n"))],
+        assets: Default::default(),
     }
 }
 
@@ -451,6 +452,7 @@ fn an_export_with_nothing_accepted_lists_the_drafts_and_makes_no_manifest() {
         frames: vec![("index.html".into(), rev(1, "<p/>"))],
         design: None,
         planning: vec![],
+        assets: Default::default(),
     };
     let bundle = export_bundle(&empty, &["spec.md".to_owned()]).unwrap();
     assert!(bundle.view.manifest.is_none() && bundle.files.is_empty());

@@ -6,6 +6,7 @@
 //! the app and the API read the same shapes (canvas-to-app rule 15, R-ARC-3).
 
 pub mod api;
+pub mod assets;
 pub mod audit;
 pub mod bundle;
 pub mod cloud;
@@ -36,6 +37,7 @@ pub use api::{
     EditSkillRequest, EstimateRunRequest, RejectProposalRequest, ReserveRunRequest,
     RevertRevisionRequest, SETTLE_NOTE_MAX, SettleRunRequest, SkillCheckRequest,
 };
+pub use assets::{ASSET_MAX_BYTES, ASSETS_MAX_BYTES, ASSETS_MAX_FILES, AssetFile};
 pub use audit::{
     AuditAction, AuditEntry, AuditError, AuditEvent, AuditLog, GENESIS_HASH, head_hash, verify,
     verify_with_head,
@@ -43,7 +45,8 @@ pub use audit::{
 pub use bundle::{
     Bundle, BundleEntry, BundleError, BundleItem, BundleSource, BundleView, DESIGN_KEY, ExportOf,
     ExportRequest, HandoffFramework, HandoffRequest, LastExport, SealExportRequest,
-    SealHandoffRequest, crc32, export_bundle, handoff_bundle, last_export, zip_store,
+    SealHandoffRequest, crc32, export_bundle, handoff_bundle, last_export, wanted_assets,
+    zip_store,
 };
 pub use context::{
     BoardArtifact, BoardSnapshot, ContextChip, ContextItemStatus, RequestContext,
@@ -75,9 +78,10 @@ pub use github_source::{
     skill_md_path,
 };
 pub use handoff::{
-    ArtifactRevisionRecord, ArtifactRevisionState, Manifest, ManifestArtifact, ManifestError,
-    ManifestExclusion, ManifestInput, ManifestInputStatus, ManifestSelection,
-    ManifestSelectionItem, RequiredInput, build_manifest, sha256_hex,
+    ArtifactRevisionRecord, ArtifactRevisionState, Manifest, ManifestArtifact, ManifestAsset,
+    ManifestError, ManifestExclusion, ManifestInput, ManifestInputStatus, ManifestLink,
+    ManifestLinkReason, ManifestSelection, ManifestSelectionItem, RequiredInput, build_manifest,
+    sha256_hex,
 };
 pub use ledger::{
     CRIT_THRESHOLD_PCT, Ledger, LedgerCaps, LedgerEntry, LedgerEntryKind, LedgerError,
@@ -102,8 +106,9 @@ pub use planning::{
 pub use project::{Fixture, FixtureError, Project};
 pub use proposal::{Hunk, Proposal, ProposalError, Rejection, accept, reject, revert};
 pub use references::{
-    AddReferenceRequest, ImageType, Intake, REFERENCE_BATCH_MAX, REFERENCE_DIR,
-    REFERENCE_MAX_BYTES, Reference, ReferenceError, ReferencesView, check_reference,
+    AddReferenceRequest, ImageType, Intake, ListedReference, REFERENCE_BATCH_MAX, REFERENCE_DIR,
+    REFERENCE_KEEP_DAYS, REFERENCE_MAX_BYTES, Reference, ReferenceError, ReferencesView,
+    RemoveReferenceRequest, check_reference, is_expired, reference_days_left,
 };
 pub use restore::{
     ProjectEntry, RESTORE_WINDOW_DAYS, RestoreError, SECONDS_PER_DAY, Timestamp, WINDOW_SECONDS,

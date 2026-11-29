@@ -63,7 +63,8 @@ import type {
   AddReferenceRequest,
   DesignRequest,
   DesignView,
-  Reference,
+  ListedReference,
+  RemoveReferenceRequest,
   ReferencesView,
 } from '@spekin/contracts';
 // ts-rs exports the contract types, not the enum values; the value lists come from Rust (IMP-44).
@@ -470,7 +471,9 @@ function isManifest(v: unknown): v is Manifest {
     isString(v.framework) &&
     Array.isArray(v.artifacts) &&
     Array.isArray(v.exclusions) &&
-    Array.isArray(v.required_inputs)
+    Array.isArray(v.required_inputs) &&
+    (v.assets === undefined || Array.isArray(v.assets)) &&
+    (v.unbundled === undefined || Array.isArray(v.unbundled))
   );
 }
 
@@ -702,12 +705,12 @@ export async function acceptArtifact(
 
 const TOKEN_STATES: readonly string[] = ['inferred', 'accepted', 'conflict'];
 
-function isReference(v: unknown): v is Reference {
-  return isRecord(v) && isString(v.path) && isString(v.name) && isString(v.mime) && isNumber(v.bytes) && isString(v.batch) && isString(v.sha256) && isNumber(v.added_at);
+function isReference(v: unknown): v is ListedReference {
+  return isRecord(v) && isString(v.path) && isString(v.name) && isString(v.mime) && isNumber(v.bytes) && isString(v.batch) && isString(v.sha256) && isNumber(v.added_at) && isNumber(v.days_left);
 }
 
 function isReferencesView(v: unknown): v is ReferencesView {
-  return isRecord(v) && Array.isArray(v.references) && v.references.every(isReference) && isNumber(v.max_bytes) && isNumber(v.max_per_batch);
+  return isRecord(v) && Array.isArray(v.references) && v.references.every(isReference) && isNumber(v.max_bytes) && isNumber(v.max_per_batch) && isNumber(v.keep_days);
 }
 
 function isDesignView(v: unknown): v is DesignView {
@@ -744,9 +747,15 @@ export function fetchReferences(projectId: string, options: ApiOptions = {}): Pr
 }
 
 /** Hand one image to the server, which checks it and gives it to the engine. */
-export async function addReference(projectId: string, req: AddReferenceRequest, options: ApiOptions = {}): Promise<Reference> {
+export async function addReference(projectId: string, req: AddReferenceRequest, options: ApiOptions = {}): Promise<ListedReference> {
   const url = `${projectUrl(projectId, options)}/references`;
-  return shaped(await postJson(url, req, options.signal), isReference, 'a Reference', url);
+  return shaped(await postJson(url, req, options.signal), isReference, 'a ListedReference', url);
+}
+
+/** Remove one reference: its file in the project folder and its record. Answers what is left. */
+export async function removeReference(projectId: string, req: RemoveReferenceRequest, options: ApiOptions = {}): Promise<ReferencesView> {
+  const url = `${projectUrl(projectId, options)}/references/remove`;
+  return shaped(await postJson(url, req, options.signal), isReferencesView, 'a ReferencesView', url);
 }
 
 /** The accepted design system of a real project. */

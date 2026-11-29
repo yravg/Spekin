@@ -174,6 +174,69 @@ pub struct Manifest {
     pub artifacts: Vec<ManifestArtifact>,
     pub exclusions: Vec<ManifestExclusion>,
     pub required_inputs: Vec<ManifestInput>,
+    /// The local files the bundled pages link to (OD-A8); left out of the JSON when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<ManifestAsset>>")]
+    pub assets: Vec<ManifestAsset>,
+    /// The links of the bundled pages that are not in the bundle, remote ones included.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<ManifestLink>>")]
+    pub unbundled: Vec<ManifestLink>,
+}
+
+/// A file a bundled page links to, as it is in the project folder (not an accepted revision).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ManifestAsset {
+    /// The path in the bundle; the page's relative address leads to it.
+    pub name: String,
+    /// The path in the project folder.
+    pub source: String,
+    pub bytes: u32,
+    /// Lowercase 64-character SHA-256 hex digest of the file's bytes.
+    pub sha256: String,
+    /// The bundled pages that link to it.
+    pub used_by: Vec<String>,
+}
+
+/// Why a link of a bundled page is not in the bundle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ManifestLinkReason {
+    /// A web address: listed, never fetched.
+    Remote,
+    Missing,
+    Outside,
+    TooLarge,
+    NameClash,
+    /// Past the number of linked files one bundle reads.
+    Unread,
+}
+
+impl ManifestLinkReason {
+    pub const fn label(self) -> &'static str {
+        match self {
+            ManifestLinkReason::Remote => "remote address: listed, not fetched",
+            ManifestLinkReason::Missing => "not in the project folder",
+            ManifestLinkReason::Outside => "points outside the project folder",
+            ManifestLinkReason::TooLarge => "too large for the zip",
+            ManifestLinkReason::NameClash => "its name would overwrite another file of the zip",
+            ManifestLinkReason::Unread => "not read: too many linked files",
+        }
+    }
+}
+
+/// One link that is not in the bundle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ManifestLink {
+    /// The address, or the project path of a file that could not be taken.
+    pub url: String,
+    pub reason: ManifestLinkReason,
+    /// Such as "https://example.com/a.png (remote address: listed, not fetched)".
+    pub label: String,
+    pub used_by: Vec<String>,
 }
 
 impl Manifest {
@@ -352,6 +415,9 @@ pub fn build_manifest(
         artifacts,
         exclusions,
         required_inputs,
+        // A bundle adds the linked files it holds (`bundle::handoff_bundle`).
+        assets: Vec::new(),
+        unbundled: Vec::new(),
     })
 }
 

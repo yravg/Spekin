@@ -1,19 +1,22 @@
 //! OD-A6: what leaves a real project. The hand-off (S34) and the export (S25) read the accepted
 //! revisions only; a preview records nothing, a zip download or a copied prompt writes one audit
 //! entry with the manifest id. No link is ever made (R-WS-3). The rules are in
-//! `spekin_core::bundle`.
+//! `spekin_core::bundle`. A hand-off also reads the local files its pages link to from the
+//! project folder, through the engine (OD-A8); web addresses are never fetched.
 
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::response::IntoResponse;
 use spekin_core::{
-    AuditAction, Bundle, BundleError, BundleSource, BundleView, DESIGN_KEY, ExportOf,
-    ExportRequest, HandoffRequest, ManifestError, PlanningArtifact, SealExportRequest,
-    SealHandoffRequest, Store, export_bundle, frame_path, handoff_bundle, last_export, zip_store,
+    ASSETS_MAX_BYTES, AssetFile, AuditAction, Bundle, BundleError, BundleSource, BundleView,
+    DESIGN_KEY, ExportOf, ExportRequest, HandoffRequest, ManifestError, PlanningArtifact,
+    SealExportRequest, SealHandoffRequest, Store, export_bundle, frame_path, handoff_bundle,
+    last_export, wanted_assets, zip_store,
 };
 use spekin_store_fs::FsStore;
 
+use crate::design::ProjectFiles;
 use crate::live::{projects, real_project};
 use crate::{AppState, ServerError, Target, audit_event, map_store_error};
 
@@ -50,6 +53,7 @@ fn source(store: &FsStore, id: &str) -> Result<BundleSource, ServerError> {
         frames,
         design,
         planning,
+        assets: Default::default(),
     })
 }
 
@@ -101,7 +105,11 @@ async fn record(
         .iter()
         .map(|a| format!("{} {}", a.artifact_id, a.revision_label))
         .collect();
-    let reason = format!("{how} manifest {manifest_id}: {}", listed.join(", "));
+    let mut reason = format!("{how} manifest {manifest_id}: {}", listed.join(", "));
+    let linked = bundle.view.manifest.as_ref().map_or(0, |m| m.assets.len());
+    if linked > 0 {
+        reason += &format!(" and {linked} linked files");
+    }
     let Target {
         store: states,
         stamp,
@@ -134,8 +142,44 @@ fn download(of: ExportOf, manifest_id: &str, bundle: &Bundle) -> impl IntoRespon
     )
 }
 
-fn handoff_of(store: &FsStore, id: &str, req: &HandoffRequest) -> Result<Bundle, ServerError> {
-    handoff_bundle(&source(store, id)?, req).map_err(map_bundle_error)
+/// Reads what the ticked pages link to, and what their stylesheets link to in turn.
+async fn read_linked(
+    s: &AppState,
+    id: &str,
+    req: &HandoffRequest,
+    held: &mut BundleSource,
+) -> Result<(), ServerError> {
+    let mut total = 0;
+    loop {
+        let wanted = wanted_assets(held, req);
+        if wanted.is_empty() {
+            return Ok(());
+        }
+        let files = ProjectFiles::open(s, id)?;
+        for path in wanted {
+            // Past the whole bundle's size there is nothing left to read a file for.
+            let file = if total > ASSETS_MAX_BYTES {
+                AssetFile::TooLarge
+            } else {
+                files.read(&path).await?
+            };
+            if let AssetFile::Found(data) = &file {
+                total += data.len();
+            }
+            held.assets.insert(path, file);
+        }
+    }
+}
+
+async fn handoff_of(
+    s: &AppState,
+    store: &FsStore,
+    id: &str,
+    req: &HandoffRequest,
+) -> Result<Bundle, ServerError> {
+    let mut held = source(store, id)?;
+    read_linked(s, id, req, &mut held).await?;
+    handoff_bundle(&held, req).map_err(map_bundle_error)
 }
 
 fn export_of(store: &FsStore, id: &str, req: &ExportRequest) -> Result<Bundle, ServerError> {
@@ -148,7 +192,7 @@ pub(crate) async fn handoff(
     Path(id): Path<String>,
     Json(req): Json<HandoffRequest>,
 ) -> Result<Json<BundleView>, ServerError> {
-    let bundle = handoff_of(projects(&s)?, &id, &req)?;
+    let bundle = handoff_of(&s, projects(&s)?, &id, &req).await?;
     Ok(Json(shown(&s, &id, ExportOf::Handoff, bundle).await?))
 }
 
@@ -159,7 +203,7 @@ pub(crate) async fn handoff_zip(
     Json(req): Json<SealHandoffRequest>,
 ) -> Result<impl IntoResponse, ServerError> {
     let store = projects(&s)?;
-    let bundle = handoff_of(store, &id, &req.request)?;
+    let bundle = handoff_of(&s, store, &id, &req.request).await?;
     let made = same_manifest(&bundle, &req.manifest_id)?;
     let of = ExportOf::Handoff;
     record(&s, store, &id, of, &made, &bundle, "downloaded the zip of").await?;
@@ -173,7 +217,7 @@ pub(crate) async fn handoff_copied(
     Json(req): Json<SealHandoffRequest>,
 ) -> Result<Json<BundleView>, ServerError> {
     let store = projects(&s)?;
-    let bundle = handoff_of(store, &id, &req.request)?;
+    let bundle = handoff_of(&s, store, &id, &req.request).await?;
     let made = same_manifest(&bundle, &req.manifest_id)?;
     let of = ExportOf::Handoff;
     record(

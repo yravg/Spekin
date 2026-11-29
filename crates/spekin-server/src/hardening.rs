@@ -17,7 +17,7 @@ use axum::{
     middleware::{self, Next},
     response::{IntoResponse, Response},
 };
-use http_body_util::LengthLimitError;
+use http_body_util::BodyExt;
 use spekin_core::ApiErrorBody;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
@@ -25,6 +25,9 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 pub const BODY_LIMIT_BYTES: usize = 1024 * 1024;
 /// `POST …/references` carries one image of at most 10 MB as base64 (OD-A5), about 14 MB.
 pub const UPLOAD_LIMIT_BYTES: usize = 15 * 1024 * 1024;
+/// How much of a refused body is still read and thrown away, so a sender that writes its whole
+/// body before reading gets the 413 instead of a broken connection (OD-A8). Past this, give up.
+pub const DRAIN_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 /// A request that is still running after this long gets a typed 504.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 /// `GET /api/agents` waits on other programs: up to eight copies of a CLI, each with its own
@@ -129,7 +132,8 @@ fn typed_error(status: StatusCode, code: &'static str, message: &'static str) ->
         .into_response()
 }
 
-/// Buffer the whole body under the byte cap, then put it back for the handlers.
+/// Buffer the whole body under the byte cap, then put it back for the handlers. A body over the
+/// cap is read on, up to [`DRAIN_LIMIT_BYTES`] and the request timeout, before the 413.
 ///
 /// IMP-35 follow-up on #24: tower-http's `RequestBodyLimitLayer` rejects an
 /// oversized `Content-Length` up front, but only wraps a chunked body in a
@@ -141,7 +145,7 @@ async fn streaming_body_limit(
     req: Request,
     next: Next,
 ) -> Response {
-    let (parts, body) = req.into_parts();
+    let (parts, mut body) = req.into_parts();
     let upload =
         parts.uri.path().starts_with("/api/projects/") && parts.uri.path().ends_with("/references");
     let limit = if upload {
@@ -149,32 +153,43 @@ async fn streaming_body_limit(
     } else {
         cfg.body_limit
     };
-    match axum::body::to_bytes(body, limit).await {
-        Ok(bytes) => {
-            next.run(Request::from_parts(parts, Body::from(bytes)))
-                .await
-        }
-        Err(err) if std::error::Error::source(&err).is_some_and(|s| s.is::<LengthLimitError>()) => {
-            cfg.log.record("request rejected: body too large");
-            typed_error(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "payload_too_large",
-                if upload {
-                    "an image can be at most 10 MB"
-                } else {
-                    "request body exceeds the 1 MB limit"
-                },
-            )
-        }
-        Err(_) => {
+    let mut kept = Vec::new();
+    let mut size = 0_usize;
+    while let Some(frame) = body.frame().await {
+        let Ok(frame) = frame else {
             cfg.log.record("request rejected: body could not be read");
-            typed_error(
+            return typed_error(
                 StatusCode::BAD_REQUEST,
                 "invalid_body",
                 "request body could not be read",
-            )
+            );
+        };
+        let Ok(data) = frame.into_data() else {
+            continue;
+        };
+        size = size.saturating_add(data.len());
+        if size <= limit {
+            kept.extend_from_slice(&data);
+        } else if size >= DRAIN_LIMIT_BYTES {
+            break;
+        } else {
+            // Refused: the rest is read and thrown away, so the sender gets the answer.
+            kept = Vec::new();
         }
     }
+    if size > limit {
+        cfg.log.record("request rejected: body too large");
+        return typed_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "payload_too_large",
+            if upload {
+                "an image can be at most 10 MB"
+            } else {
+                "request body exceeds the 1 MB limit"
+            },
+        );
+    }
+    next.run(Request::from_parts(parts, Body::from(kept))).await
 }
 
 /// POST routes that carry a body accept `application/json` only. A body-less

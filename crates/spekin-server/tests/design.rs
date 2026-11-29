@@ -10,7 +10,7 @@ use axum::{
     body::{Body, Bytes},
     extract::{DefaultBodyLimit, Path, State},
     http::{HeaderMap, Method, Request, StatusCode},
-    routing::post,
+    routing::{delete, post},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use http_body_util::BodyExt;
@@ -41,7 +41,8 @@ impl Drop for TempDir {
 /// What the stand-in engine received: the project id, the content type and the raw body.
 type Received = Arc<Mutex<Vec<(String, String, Vec<u8>)>>>;
 
-/// A stand-in for the engine's `POST /api/projects/{id}/upload`.
+/// A stand-in for the engine's `POST /api/projects/{id}/upload` and
+/// `DELETE /api/projects/{id}/raw/{path}`; a delete is received with the path as its body.
 async fn engine(fail: bool) -> (String, Received) {
     let received: Received = Arc::default();
     async fn upload(
@@ -72,7 +73,26 @@ async fn engine(fail: bool) -> (String, Received) {
             ),
         )
     }
+    async fn remove(
+        State((received, fail)): State<(Received, bool)>,
+        Path((id, path)): Path<(String, String)>,
+    ) -> StatusCode {
+        if fail {
+            return StatusCode::INTERNAL_SERVER_ERROR;
+        }
+        let mut received = received.lock().expect("lock");
+        let gone = received
+            .iter()
+            .any(|(_, kind, body)| kind == "DELETE" && body == path.as_bytes());
+        received.push((id, "DELETE".to_owned(), path.into_bytes()));
+        if gone {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::OK
+        }
+    }
     let app = Router::new()
+        .route("/api/projects/{id}/raw/{*path}", delete(remove))
         .route("/api/projects/{id}/upload", post(upload))
         .layer(DefaultBodyLimit::disable())
         .with_state((received.clone(), fail));
@@ -154,7 +174,7 @@ async fn an_image_is_checked_handed_to_the_engine_and_listed_once() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({ "references": [], "max_bytes": 10_485_760, "max_per_batch": 30 })
+        json!({ "references": [], "max_bytes": 10_485_760, "max_per_batch": 30, "keep_days": 30 })
     );
 
     let (status, body) = add(&state, image("Site Costs.PNG", "b-1", PNG)).await;
@@ -268,6 +288,127 @@ async fn an_engine_that_refuses_or_is_gone_leaves_no_record() {
         (StatusCode::BAD_GATEWAY, Some("engine_unreachable"))
     );
     let (_, listed) = call(&gone, Method::GET, REFS, None).await;
+    assert_eq!(listed["references"], json!([]));
+}
+
+/// What the engine was asked to delete, as `project path`.
+fn deleted(received: &Received) -> Vec<String> {
+    received
+        .lock()
+        .expect("lock")
+        .iter()
+        .filter(|(_, kind, _)| kind == "DELETE")
+        .map(|(id, _, path)| format!("{id} {}", String::from_utf8_lossy(path)))
+        .collect()
+}
+
+async fn remove(state: &AppState, path: &str) -> (StatusCode, Value) {
+    let body = json!({ "path": path });
+    call(state, Method::POST, &format!("{REFS}/remove"), Some(body)).await
+}
+
+fn paths(view: &Value) -> Vec<&str> {
+    let list = view["references"].as_array().expect("references");
+    list.iter().filter_map(|r| r["path"].as_str()).collect()
+}
+
+const DAY: i64 = 86_400;
+const NOW: i64 = 1_790_000_000;
+const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 1, 2, 3];
+
+#[tokio::test]
+async fn a_removed_reference_is_deleted_in_the_engine_and_forgotten() {
+    let dir = TempDir::new();
+    let (url, received) = engine(false).await;
+    let state = app(&dir, &url);
+    project(&state).await;
+    add(&state, image("a.png", "b-1", PNG)).await;
+    add(&state, image("b.jpg", "b-1", JPEG)).await;
+
+    let (s, b) = remove(&state, "references/none.png").await;
+    assert_eq!(
+        (s, b["code"].as_str()),
+        (StatusCode::NOT_FOUND, Some("reference_not_found"))
+    );
+    assert!(
+        deleted(&received).is_empty(),
+        "only a stored path is deleted"
+    );
+
+    // An engine that cannot delete keeps the reference listed.
+    let (failing, _) = engine(true).await;
+    for url in [failing.as_str(), "http://127.0.0.1:1"] {
+        let (s, _) = remove(&app(&dir, url), "references/a.png").await;
+        assert_eq!(s, StatusCode::BAD_GATEWAY);
+    }
+
+    let (s, b) = remove(&state, "references/a.png").await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert_eq!(paths(&b), ["references/b.jpg"]);
+    assert_eq!(deleted(&received), ["p-1 references/a.png"]);
+    let (_, listed) = call(&app(&dir, &url), Method::GET, REFS, None).await;
+    assert_eq!(paths(&listed), ["references/b.jpg"]);
+
+    // The same image can be added again.
+    let (s, b) = add(&state, image("a.png", "b-2", PNG)).await;
+    assert_eq!((s, b["days_left"].as_i64()), (StatusCode::OK, Some(30)));
+    // A file the engine no longer has (404) is forgotten too.
+    let (s, b) = remove(&state, "references/a.png").await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    assert_eq!(paths(&b), ["references/b.jpg"]);
+}
+
+#[tokio::test]
+async fn a_reference_expires_after_thirty_days_when_the_list_is_read() {
+    let dir = TempDir::new();
+    let (url, received) = engine(false).await;
+    let state = app(&dir, &url);
+    project(&state).await;
+    add(&state, image("a.png", "b-1", PNG)).await;
+    add(
+        &state.clone().with_now(NOW + DAY),
+        image("b.jpg", "b-1", JPEG),
+    )
+    .await;
+
+    let last_day = app(&dir, &url).with_now(NOW + 29 * DAY);
+    let (_, listed) = call(&last_day, Method::GET, REFS, None).await;
+    assert_eq!(listed["references"][0]["days_left"], 1);
+    assert_eq!(listed["references"][1]["days_left"], 2);
+    assert!(deleted(&received).is_empty());
+
+    // With the engine away an expired one is not listed, and its record waits for a later try.
+    let away = app(&dir, "http://127.0.0.1:1").with_now(NOW + 30 * DAY);
+    let (s, listed) = call(&away, Method::GET, REFS, None).await;
+    assert_eq!(
+        (s, paths(&listed)),
+        (StatusCode::OK, vec!["references/b.jpg"])
+    );
+
+    let due = app(&dir, &url).with_now(NOW + 30 * DAY);
+    let (_, listed) = call(&due, Method::GET, REFS, None).await;
+    assert_eq!(paths(&listed), ["references/b.jpg"]);
+    assert_eq!(deleted(&received), ["p-1 references/a.png"]);
+    // Forgotten, not only hidden.
+    let (_, listed) = call(&app(&dir, &url), Method::GET, REFS, None).await;
+    assert_eq!(paths(&listed), ["references/b.jpg"]);
+}
+
+#[tokio::test]
+async fn expired_references_of_every_project_are_removed_at_start() {
+    let dir = TempDir::new();
+    let (url, received) = engine(false).await;
+    let state = app(&dir, &url);
+    project(&state).await;
+    add(&state, image("a.png", "b-1", PNG)).await;
+    let early = app(&dir, &url).with_now(NOW + DAY);
+    assert_eq!(early.purge_expired_references().await, 0);
+    let away = app(&dir, "http://127.0.0.1:1").with_now(NOW + 31 * DAY);
+    assert_eq!(away.purge_expired_references().await, 0);
+    let due = app(&dir, &url).with_now(NOW + 31 * DAY);
+    assert_eq!(due.purge_expired_references().await, 1);
+    assert_eq!(deleted(&received), ["p-1 references/a.png"]);
+    let (_, listed) = call(&app(&dir, &url), Method::GET, REFS, None).await;
     assert_eq!(listed["references"], json!([]));
 }
 
