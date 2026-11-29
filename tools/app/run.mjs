@@ -4,7 +4,9 @@
 //   1. OpenDesign's daemon (vendor/open-design), installed and built on the first run and again when
 //      the submodule commit or the Node ABI changes;
 //   2. the Rust server (cargo run -p spekin-server);
-//   3. the web app in api mode, which reaches both through the vite proxy (/od and /api).
+//   3. the web app in api mode, which reaches both through the vite proxy (/od and /api);
+//   and, unless SPEKIN_CLOUD=off, Spekin cloud (cargo run -p spekin-cloud, card OD-C8), which the
+//   daemon reaches through the spekin-vela shim set as VELA_BIN. SPEKIN_CLOUD_PORT 8791.
 // Ports: SPEKIN_OD_PORT 8790, SPK_API_PORT 8787, SPK_WEB_PORT 5173. Data: SPEKIN_DATA (~/.spekin).
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +16,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { LOOPBACK, appConfig, daemonEnv, needsBuild, serverEnv, webEnv, withTelemetryOff } from './lib.mjs';
+import { LOOPBACK, appConfig, cloudEnv, daemonEnv, needsBuild, serverEnv, webEnv, withTelemetryOff } from './lib.mjs';
 
 const PNPM = 'pnpm@10.33.2'; // OpenDesign's pinned package manager; Spekin itself stays on npm.
 const root = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
@@ -193,14 +195,17 @@ async function engine(cfg) {
 async function main() {
   const cfg = appConfig(process.env, homedir(), root);
   // A service already on a port would answer the health check in place of ours.
-  for (const [variable, port] of [['SPEKIN_OD_PORT', cfg.odPort], ['SPK_API_PORT', cfg.apiPort], ['SPK_WEB_PORT', cfg.webPort]]) {
+  const ports = [['SPEKIN_OD_PORT', cfg.odPort], ['SPK_API_PORT', cfg.apiPort], ['SPK_WEB_PORT', cfg.webPort]];
+  if (cfg.cloud) ports.push(['SPEKIN_CLOUD_PORT', cfg.cloudPort]);
+  for (const [variable, port] of ports) {
     if (await inUse(port)) throw new Error('port ' + port + ' is already in use; stop what is on it or set ' + variable);
   }
   await engine(cfg);
-  say('building the Rust server');
-  await step('server build', 'cargo', ['build', '-p', 'spekin-server']);
+  say(cfg.cloud ? 'building the Rust server, Spekin cloud and the spekin-vela shim' : 'building the Rust server (Spekin cloud is off)');
+  await step('server build', 'cargo', ['build', '-p', 'spekin-server', ...(cfg.cloud ? ['-p', 'spekin-cloud', '-p', 'spekin-vela'] : [])]);
 
   const url = (port) => 'http://' + LOOPBACK + ':' + port;
+  if (cfg.cloud) await service('cloud', 'cargo', ['run', '-p', 'spekin-cloud'], url(cfg.cloudPort) + '/api/health', { env: cloudEnv(process.env, cfg) });
   await service('od', process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', LOOPBACK], url(cfg.odPort) + '/api/health', {
     cwd: cfg.odDir,
     env: daemonEnv(process.env, cfg),
@@ -218,6 +223,7 @@ async function main() {
       '  App     ' + url(cfg.webPort),
       '  API     ' + url(cfg.apiPort) + '   (Rust server, projects in ' + join(cfg.data, 'projects') + ')',
       '  Engine  ' + url(cfg.odPort) + '   (OpenDesign daemon, data in ' + cfg.odDataDir + ')',
+      cfg.cloud ? '  Cloud   ' + url(cfg.cloudPort) + '   (Spekin cloud, data in ' + cfg.cloudDataDir + ')' : '  Cloud   off (SPEKIN_CLOUD=off)',
       '',
     ].join('\n'),
   );

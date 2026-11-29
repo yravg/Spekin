@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test');
 const OUT = join(ROOT, 'tools/e2e/out');
-const PORTS = { web: Number(process.env.OD_A2_WEB_PORT || 5189), api: Number(process.env.OD_A2_API_PORT || 9189), od: Number(process.env.OD_A2_OD_PORT || 9190) };
+const PORTS = { web: Number(process.env.OD_A2_WEB_PORT || 5189), api: Number(process.env.OD_A2_API_PORT || 9189), od: Number(process.env.OD_A2_OD_PORT || 9190), cloud: Number(process.env.OD_A2_CLOUD_PORT || 9191) };
 const WEB = 'http://127.0.0.1:' + PORTS.web;
 const READY_MS = 20 * 60 * 1000; // the first run installs and builds the engine and the Rust server
 const IDEA_ONE = 'Track steel tonnage against budget for every package, weekly.';
@@ -63,7 +63,7 @@ mkdirSync(OUT, { recursive: true });
 const data = mkdtempSync(join(tmpdir(), 'spekin-od-a2-'));
 const logFile = join(OUT, 'od-a2-app.log');
 const log = createWriteStream(logFile);
-const env = { ...process.env, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od) };
+const env = { ...process.env, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od), SPEKIN_CLOUD_PORT: String(PORTS.cloud) };
 delete env.DATABASE_URL;
 let output = '';
 let running = null;

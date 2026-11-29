@@ -1,0 +1,23 @@
+[package]
+name = "spekin-vela"
+description = "Spekin's stand-in for the vela CLI (card OD-C8): OpenDesign's daemon runs it as VELA_BIN for sign-in, sign-out, billing summary and models, and it talks to spekin-cloud."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "spekin-vela"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+
+[dev-dependencies]
+spekin-cloud = { path = "../spekin-cloud" }
+axum.workspace = true
+
+[lints]
+workspace = true

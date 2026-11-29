@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { appConfig, daemonEnv, needsBuild, serverEnv, webEnv, withTelemetryOff } from './lib.mjs';
+import { appConfig, cloudEnv, daemonEnv, needsBuild, serverEnv, webEnv, withTelemetryOff } from './lib.mjs';
 
 const cfg = () => appConfig({}, '/home/u', '/repo');
 
@@ -74,4 +74,59 @@ test('the daemon is rebuilt on first run, a new submodule commit, another Node A
   assert.equal(needsBuild({ commit: 'old', abi: '147' }, now, true), true);
   assert.equal(needsBuild({ commit: 'abc', abi: '137' }, now, true), true);
   assert.equal(needsBuild({ commit: 'abc', abi: '147' }, now, false), true);
+});
+
+// Card OD-C8: Spekin cloud. OpenDesign's daemon finds its cloud through VELA_BIN and VELA_API_URL;
+// live mode points both at Spekin's own shim and service, never at open-design.ai.
+test('the cloud is on by default: the daemon runs spekin-vela against spekin-cloud on loopback', () => {
+  const c = cfg();
+  assert.equal(c.cloud, true);
+  assert.equal(c.cloudPort, 8791);
+  assert.equal(c.cloudDataDir, join('/home/u', '.spekin', 'cloud'));
+  const env = daemonEnv({ PATH: '/bin' }, c);
+  assert.equal(env.VELA_BIN, join('/repo', 'target', 'debug', 'spekin-vela'));
+  assert.equal(env.VELA_API_URL, 'http://127.0.0.1:8791');
+  assert.equal(env.OD_VELA_WEB_URL, 'http://127.0.0.1:8791');
+  // The CLI's credentials live in Spekin's data folder, never in ~/.amr.
+  assert.equal(env.AMR_HOME, join('/home/u', '.spekin', 'cloud', 'amr'));
+  const cloud = cloudEnv({ PATH: '/bin' }, c);
+  assert.equal(cloud.SPEKIN_CLOUD_BIND, '127.0.0.1:8791');
+  assert.equal(cloud.SPEKIN_CLOUD_PUBLIC_URL, 'http://127.0.0.1:8791');
+  assert.equal(cloud.SPEKIN_CLOUD_DATA, join('/home/u', '.spekin', 'cloud'));
+  assert.equal(cloudEnv({}, appConfig({ SPEKIN_CLOUD: 'off' }, '/h', '/r')), null);
+});
+
+test('SPEKIN_CLOUD_PORT and CARGO_TARGET_DIR move the service and the shim; the port must be free of the others', () => {
+  const c = appConfig({ SPEKIN_CLOUD_PORT: '9181', CARGO_TARGET_DIR: '/tmp/tgt' }, '/h', '/r');
+  assert.equal(c.cloudPort, 9181);
+  assert.equal(daemonEnv({}, c).VELA_BIN, join('/tmp/tgt', 'debug', 'spekin-vela'));
+  assert.equal(daemonEnv({}, c).VELA_API_URL, 'http://127.0.0.1:9181');
+  assert.throws(() => appConfig({ SPEKIN_CLOUD_PORT: '8790' }, '/h', '/r'), /8790/);
+  assert.throws(() => appConfig({ SPEKIN_CLOUD_PORT: 'x' }, '/h', '/r'), /SPEKIN_CLOUD_PORT/);
+  // Off, the cloud port is not claimed.
+  assert.doesNotThrow(() => appConfig({ SPEKIN_CLOUD: 'off', SPEKIN_CLOUD_PORT: '8790' }, '/h', '/r'));
+});
+
+test('no inherited vela or AMR setting reaches the daemon, on or off', () => {
+  const inherited = {
+    VELA_BIN: '/usr/local/bin/vela', VELA_API_URL: 'https://amr-api.open-design.ai', VELA_LINK_URL: 'https://amr-link.open-design.ai',
+    VELA_CONTROL_KEY: 'x', VELA_RUNTIME_KEY: 'x', VELA_PROFILE: 'test', AMR_HOME: '/home/u/.amr', OD_VELA_WEB_URL: 'https://open-design.ai/cloud',
+    OD_VELA_WEB_URLS: '{}', OPEN_DESIGN_AMR_PROFILE: 'test', OPEN_DESIGN_AMR_ENDPOINT_BINDING: '{}', OD_COLLAB_CLOUD_URL: 'https://x', OD_WORKSPACE_CONTEXT_SOURCE: 'cloud',
+  };
+  for (const c of [cfg(), appConfig({ SPEKIN_CLOUD: 'off' }, '/home/u', '/repo')]) {
+    const env = daemonEnv(inherited, c);
+    assert.ok(!Object.values(env).some((v) => /open-design\.ai/.test(String(v))), 'nothing points at open-design.ai');
+    for (const k of ['VELA_LINK_URL', 'VELA_CONTROL_KEY', 'VELA_RUNTIME_KEY', 'VELA_PROFILE', 'OD_VELA_WEB_URLS', 'OPEN_DESIGN_AMR_PROFILE', 'OPEN_DESIGN_AMR_ENDPOINT_BINDING', 'OD_COLLAB_CLOUD_URL', 'OD_WORKSPACE_CONTEXT_SOURCE']) {
+      assert.equal(env[k], undefined, k);
+    }
+    assert.equal(env.AMR_HOME, join('/home/u', '.spekin', 'cloud', 'amr'));
+  }
+});
+
+test('SPEKIN_CLOUD=off: no VELA_BIN, so the daemon reports the cloud unavailable; a vela on PATH still cannot reach a cloud', () => {
+  const env = daemonEnv({ PATH: '/bin' }, appConfig({ SPEKIN_CLOUD: 'off' }, '/home/u', '/repo'));
+  assert.equal(env.VELA_BIN, undefined);
+  assert.equal(env.OD_VELA_WEB_URL, undefined);
+  // Port 9 (discard) on loopback: a real vela found on PATH would get nowhere instead of open-design.ai.
+  assert.equal(env.VELA_API_URL, 'http://127.0.0.1:9');
 });
