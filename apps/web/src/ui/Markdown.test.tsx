@@ -65,6 +65,36 @@ describe('Markdown: what a reply uses', () => {
     expect(box.querySelectorAll('hr')).toHaveLength(1);
   });
 
+  it('draws a GitHub table as a table, with its alignment and inline marks', () => {
+    const box = dom(['Before', '| Item | Qty | Cost | Note |', '|:-----|:---:|-----:|------|', '| **Bolt** | 2 | `4 | 5` a\\|b | [doc](https://example.com) |', '| Nut |', '', 'After'].join('\n'));
+    expect(box.querySelectorAll('table')).toHaveLength(1);
+    expect(all(box, 'thead th')).toEqual(['Item', 'Qty', 'Cost', 'Note']);
+    expect(box.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(box.querySelector('tbody strong')?.textContent).toBe('Bolt');
+    expect([...box.querySelectorAll('thead th')].map((th) => th.getAttribute('style'))).toEqual(['text-align:left', 'text-align:center', 'text-align:right', null]);
+    // A short row is filled up to the header's width.
+    expect(box.querySelectorAll('tbody tr:last-child td')).toHaveLength(4);
+    expect(all(box, 'p')).toEqual(['Before', 'After']);
+  });
+
+  it('keeps an escaped pipe inside its cell and drops cells past the header', () => {
+    const box = dom('a | b\n--- | ---\nx \\| y | z | extra');
+    expect(all(box, 'td')).toEqual(['x | y', 'z']);
+  });
+
+  it('leaves text with pipes that is no table as written', () => {
+    for (const source of ['a | b', 'a | b\nc | d', '| a | b |\n|---|', 'a\n---', '| a |\n| x |']) {
+      expect(dom(source).querySelector('table'), source).toBeNull();
+    }
+    expect(dom('```\n| a |\n|---|\n```').querySelector('table')).toBeNull();
+  });
+
+  it('never turns a table cell into markup', () => {
+    const box = dom('| <img src=x onerror=alert(1)> | b |\n|---|---|\n| [x](javascript:alert(1)) | <script>1</script> |');
+    expect(box.querySelector('img, script, a')).toBeNull();
+    expect(box.textContent).toContain('<script>1</script>');
+  });
+
   it('opens links in a new tab with rel=noopener, written or bare', () => {
     const box = dom('[the **docs**](https://example.com/a_(b) "Title") and https://example.com/x?q=1_2). Mail [us](mailto:a@example.com)');
     const links = [...box.querySelectorAll('a')];
@@ -115,7 +145,7 @@ describe('Markdown: the text of a model is never markup', () => {
   });
 
   it('stays fast and shallow on hostile input', () => {
-    for (const source of ['['.repeat(50_000), '**a '.repeat(20_000), '`'.repeat(30_001), '>'.repeat(20_000) + ' x', '*_'.repeat(20_000), '[a]('.repeat(10_000), Array.from({ length: 400 }, (_, i) => ' '.repeat(i) + '- x').join('\n')]) {
+    for (const source of ['['.repeat(50_000), '**a '.repeat(20_000), '`'.repeat(30_001), '>'.repeat(20_000) + ' x', '*_'.repeat(20_000), '[a]('.repeat(10_000), ' '.repeat(50_000) + 'x |\n' + ' '.repeat(50_000) + 'x |', '| a |\n|' + ' '.repeat(50_000) + 'x', '|a'.repeat(20_000) + '\n' + '|-'.repeat(20_000), '|a|b|c|d|e|f|g|h|\n|-|-|-|-|-|-|-|-|\n' + '|\n'.repeat(20_000), Array.from({ length: 400 }, (_, i) => ' '.repeat(i) + '- x').join('\n')]) {
       const started = Date.now();
       const out = html(source);
       expect(out.length).toBeGreaterThan(0);

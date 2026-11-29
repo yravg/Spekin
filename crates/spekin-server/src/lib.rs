@@ -292,6 +292,19 @@ impl AppState {
         self
     }
 
+    /// Remove every real project's references older than thirty days (docs/DECISIONS.md), and say
+    /// how many went. One the engine cannot delete stays recorded for the next start or list.
+    pub async fn purge_expired_references(&self) -> usize {
+        let Some(store) = &self.projects else {
+            return 0;
+        };
+        let mut removed = 0;
+        for record in store.list().unwrap_or_default() {
+            let _ = design::purge_expired(self, store, &record.id, &mut removed).await;
+        }
+        removed
+    }
+
     /// Detect agents on the given computer (tests: a temporary home and a fake prober).
     pub fn with_agent_host(mut self, host: agents::AgentHost) -> Self {
         self.agents = Arc::new(host);
@@ -530,6 +543,10 @@ pub fn router(state: AppState) -> Router {
             get(design::references)
                 .post(design::add_reference)
                 .layer(DefaultBodyLimit::max(hardening::UPLOAD_LIMIT_BYTES)),
+        )
+        .route(
+            "/api/projects/{id}/references/remove",
+            post(design::remove_reference),
         )
         .route(
             "/api/projects/{id}/design-system",

@@ -1,13 +1,18 @@
 //! OD-A6: the hand-off (S34) and export (S25) routes of a real project.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
+use axum::Router;
 use axum::body::Body;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
+use axum::routing::get;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
-use spekin_core::{ProjectState, Revision, Store};
+use spekin_core::{ASSET_MAX_BYTES, ProjectState, Revision, Store, sha256_hex};
 use spekin_server::{AppState, router};
 use spekin_store_fs::FsStore;
 use tower::ServiceExt;
@@ -291,6 +296,153 @@ async fn the_export_holds_the_accepted_markdown_and_design_and_is_the_same_twice
         view["last_export"],
         json!({ "manifest_id": id, "changed": [] })
     );
+}
+
+/// The project folder a stand-in engine serves: path and bytes. `broken` answers 500.
+type Folder = Arc<Mutex<BTreeMap<String, Vec<u8>>>>;
+
+async fn engine(files: &[(&str, &[u8])]) -> (String, Folder) {
+    let folder: Folder = Arc::new(Mutex::new(
+        files
+            .iter()
+            .map(|(path, data)| ((*path).to_owned(), data.to_vec()))
+            .collect(),
+    ));
+    async fn serve(
+        State(folder): State<Folder>,
+        Path((id, path)): Path<(String, String)>,
+    ) -> (StatusCode, Vec<u8>) {
+        assert_eq!(id, ID);
+        if path == "broken.js" {
+            return (StatusCode::INTERNAL_SERVER_ERROR, Vec::new());
+        }
+        match folder.lock().expect("lock").get(&path) {
+            Some(data) => (StatusCode::OK, data.clone()),
+            None => (StatusCode::NOT_FOUND, b"{}".to_vec()),
+        }
+    }
+    let app = Router::new()
+        .route("/api/projects/{id}/raw/{*path}", get(serve))
+        .with_state(folder.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let url = format!("http://{}", listener.local_addr().expect("addr"));
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("engine");
+    });
+    (url, folder)
+}
+
+const LINKED: &str = r#"<link rel="stylesheet" href="css/site.css"><img src="img/logo%20mark.png"><img src="gone.png"><img src="big.png"><script src="https://cdn.example.com/x.js"></script>"#;
+
+#[tokio::test]
+async fn the_hand_off_holds_the_files_a_page_links_to_read_from_the_engine() {
+    let dir = TempDir::new();
+    let logo: &[u8] = &[0x89, b'P', b'N', b'G', 0xff, 0x00];
+    let big = vec![7_u8; ASSET_MAX_BYTES + 1];
+    let (url, folder) = engine(&[
+        ("css/site.css", b"body { background: url(../img/back.png) }"),
+        ("img/logo mark.png", logo),
+        ("img/back.png", b"back"),
+        ("big.png", &big),
+    ])
+    .await;
+    let state = project(&dir).await.with_engine(&url);
+    accept(&state, "index.html", 0, LINKED).await;
+
+    let request = preview(Value::Null, &[]);
+    let (status, view) = post(&state, &self::url("handoff"), &request).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    let assets = view["manifest"]["assets"].as_array().expect("assets");
+    let names: Vec<&str> = assets.iter().filter_map(|a| a["name"].as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "frames/css/site.css",
+            "frames/img/back.png",
+            "frames/img/logo mark.png"
+        ]
+    );
+    assert_eq!(assets[2]["sha256"], sha256_hex(logo));
+    let left: Vec<&str> = view["manifest"]["unbundled"]
+        .as_array()
+        .expect("unbundled")
+        .iter()
+        .filter_map(|l| l["label"].as_str())
+        .collect();
+    assert_eq!(
+        left,
+        [
+            "big.png (too large for the zip)",
+            "gone.png (not in the project folder)",
+            "https://cdn.example.com/x.js (remote address: listed, not fetched)",
+        ]
+    );
+
+    let id = view["manifest"]["manifest_id"]
+        .as_str()
+        .expect("id")
+        .to_owned();
+    let seal = json!({ "request": request, "manifest_id": id });
+    let zip = self::url("handoff/zip");
+    let (status, _, one) = raw(&state, Method::POST, &zip, Some(&seal)).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, _, two) = raw(&state, Method::POST, &zip, Some(&seal)).await;
+    assert_eq!(one, two);
+    assert!(
+        one.windows(logo.len()).any(|w| w == logo),
+        "the exact bytes"
+    );
+    let reason = &exports(&state).await[0].1;
+    assert!(reason.contains("and 3 linked files"), "{reason}");
+
+    // A linked file that changed since the manifest was shown makes it another one.
+    folder
+        .lock()
+        .expect("lock")
+        .insert("img/back.png".into(), b"new".to_vec());
+    let (status, body) = post(&state, &zip, &seal).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("manifest_changed"))
+    );
+}
+
+#[tokio::test]
+async fn a_hand_off_with_links_needs_an_engine_that_answers() {
+    let dir = TempDir::new();
+    let state = project(&dir).await;
+    accept(
+        &state,
+        "index.html",
+        0,
+        r#"<script src="broken.js"></script>"#,
+    )
+    .await;
+    let request = preview(Value::Null, &[]);
+    let uri = url("handoff");
+    let (status, body) = post(&state, &uri, &request).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::SERVICE_UNAVAILABLE, Some("engine_unavailable"))
+    );
+    let gone = state.clone().with_engine("http://127.0.0.1:1");
+    let (status, body) = post(&gone, &uri, &request).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::BAD_GATEWAY, Some("engine_unreachable"))
+    );
+    let (engine_url, _) = engine(&[]).await;
+    let broken = state.clone().with_engine(engine_url);
+    let (status, body) = post(&broken, &uri, &request).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::BAD_GATEWAY, Some("engine_refused"))
+    );
+    // Nothing ticked reads nothing.
+    let (status, _) = post(&state, &uri, &preview(json!([]), &[])).await;
+    assert_eq!(status, StatusCode::OK);
 }
 
 #[tokio::test]

@@ -284,8 +284,15 @@ try {
   const last = replies.last();
   await until('the Markdown reply arrived', async () => (await last.getAttribute('data-turn')) === 'succeeded' && (await last.innerText()).includes('a trap'));
   check((await last.locator('h4').innerText()) === 'What changed', 'its heading is a heading');
-  check((await last.locator('strong').innerText()) === 'spent figure' && (await last.locator('em').filter({ hasText: 'only' }).count()) === 1, '**bold** is <strong>, *italic* is <em>');
+  check((await last.locator('p strong').innerText()) === 'spent figure' && (await last.locator('em').filter({ hasText: 'only' }).count()) === 1, '**bold** is <strong>, *italic* is <em>');
   check((await last.locator('ul > li').count()) === 2 && (await last.locator('ul > li code').innerText()) === 'code', 'the list is two <li>, with inline code');
+  // OD-A8: a GitHub table is a table; its cells are words like the rest.
+  const cells = await last.locator('table tr').evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent)));
+  check(JSON.stringify(cells.slice(0, 2)) === JSON.stringify([['Package', 'Over by', 'Note'], ['Piping', '4.2 %', 'spent | budget']]) && cells.length === 3 && cells[2][2].startsWith('<img src="x"'), 'the table is a table: ' + JSON.stringify(cells));
+  check((await last.locator('td strong').innerText()) === 'Piping' && (await last.locator('td').nth(1).evaluate((td) => getComputedStyle(td).textAlign)) === 'right', 'with its marks and alignment');
+  // A table wider than the chat scrolls in its own box, which stays inside the reply.
+  const table = await last.locator('table').evaluate((t) => ({ box: Math.round(t.parentElement.getBoundingClientRect().right), reply: Math.round(t.closest('.ap-md').getBoundingClientRect().right), scrolls: getComputedStyle(t.parentElement).overflowX }));
+  check(table.scrolls === 'auto' && table.box <= table.reply + 1, 'and its box stays inside the reply: ' + JSON.stringify(table));
   const links = last.locator('a');
   check((await links.count()) === 1 && (await links.getAttribute('href')) === 'https://example.com/notes' && (await links.getAttribute('target')) === '_blank' && /\bnoopener\b/.test(await links.getAttribute('rel')), 'the one link opens in a new tab with rel=noopener; the javascript: one is words');
   check((await last.innerText()).includes("<script>window.__spekinPwned = 'script'</script>"), 'the <script> is shown as words');

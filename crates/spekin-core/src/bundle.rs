@@ -2,16 +2,22 @@
 //! S25 exports the accepted Markdown. Both are a manifest (`handoff::build_manifest`) and a zip.
 //! Drafts and takes are listed with the reason and are never bundled. The manifest id is derived
 //! from the manifest itself, so the same selection of the same workspace makes the same bytes and
-//! any change makes a new manifest. Pure rules, no IO.
+//! any change makes a new manifest. A hand-off also holds the local files its pages link to
+//! (OD-A8), as the project folder has them. Pure rules, no IO.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::assets::{
+    ASSET_MAX_BYTES, ASSETS_MAX_BYTES, ASSETS_MAX_FILES, AssetFile, Base, Link, Target, css_links,
+    folder_of, html_links,
+};
 use crate::handoff::{
-    ArtifactRevisionRecord, ArtifactRevisionState, Manifest, ManifestError, ManifestSelection,
-    ManifestSelectionItem, RequiredInput, build_manifest, sha256_hex,
+    ArtifactRevisionRecord, ArtifactRevisionState, Manifest, ManifestAsset, ManifestError,
+    ManifestLink, ManifestLinkReason, ManifestSelection, ManifestSelectionItem, RequiredInput,
+    build_manifest, sha256_hex,
 };
 use crate::planning::PlanningArtifact;
 use crate::{AuditAction, AuditEntry, FrameError, Revision, frame_key, frame_path, is_take_path};
@@ -24,6 +30,9 @@ const DESIGN_KIND: &str = "design";
 const FRAME_KIND: &str = "frame";
 const TAKE_KIND: &str = "take";
 const PLANNING_KIND: &str = "planning";
+/// The linked files whose text a copied prompt carries, and how much of it.
+const TEXT_ASSETS: [&str; 6] = [".css", ".js", ".mjs", ".json", ".svg", ".txt"];
+const PROMPT_ASSET_BYTES: usize = 500_000;
 
 /// The framework a hand-off guide is written for (S34).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -226,6 +235,8 @@ pub struct BundleSource {
     pub frames: Vec<(String, Revision)>,
     pub design: Option<Revision>,
     pub planning: Vec<(PlanningArtifact, Revision)>,
+    /// The linked files read from the project folder so far, by path ([`wanted_assets`]).
+    pub assets: BTreeMap<String, AssetFile>,
 }
 
 /// A preview with the bytes of its zip entries, in zip order.
@@ -383,6 +394,148 @@ fn selection(candidates: &[Candidate], selected: &[String]) -> Vec<ManifestSelec
         .collect()
 }
 
+/// Pages and their text by project path, each with the bundled pages that use it.
+type UsedBy = BTreeSet<String>;
+
+/// What the pages of a bundle link to.
+#[derive(Default)]
+struct Walked {
+    /// Project files, by path.
+    files: BTreeMap<String, UsedBy>,
+    /// Addresses that can never be bundled.
+    links: BTreeMap<(String, ManifestLinkReason), UsedBy>,
+}
+
+/// Follows the links of every page, and those of the stylesheets already read.
+fn walk(pages: &[(&str, &str)], assets: &BTreeMap<String, AssetFile>) -> Walked {
+    let mut walked = Walked::default();
+    // Each stylesheet is read once however many pages link to it.
+    let mut sheets: HashMap<&str, Vec<Link>> = HashMap::new();
+    for &(page, content) in pages {
+        let (links, base) = html_links(content);
+        let base = Base::of(folder_of(page), base.as_deref());
+        let mut queue: Vec<(Base, Link)> = links.into_iter().map(|l| (base.clone(), l)).collect();
+        let mut followed = HashSet::new();
+        while let Some((base, link)) = queue.pop() {
+            let page = page.to_owned();
+            match base.resolve(&link.url) {
+                Target::File(path) => {
+                    if link.stylesheet
+                        && followed.insert(path.clone())
+                        && let Some((name, AssetFile::Found(data))) = assets.get_key_value(&path)
+                        && data.len() <= ASSET_MAX_BYTES
+                    {
+                        let inner = sheets
+                            .entry(name.as_str())
+                            .or_insert_with(|| css_links(&String::from_utf8_lossy(data)));
+                        let from = Base::Dir(folder_of(name).to_owned());
+                        queue.extend(inner.iter().map(|l| (from.clone(), l.clone())));
+                    }
+                    walked.files.entry(path).or_default().insert(page);
+                }
+                Target::Remote(url) => {
+                    let key = (url, ManifestLinkReason::Remote);
+                    walked.links.entry(key).or_default().insert(page);
+                }
+                Target::Outside(url) => {
+                    let key = (url, ManifestLinkReason::Outside);
+                    walked.links.entry(key).or_default().insert(page);
+                }
+                Target::Ignored => {}
+            }
+        }
+    }
+    walked
+}
+
+/// Every accepted page, in path order.
+fn pages(source: &BundleSource) -> Vec<&(String, Revision)> {
+    let mut frames: Vec<&(String, Revision)> = source.frames.iter().collect();
+    frames.sort_by(|a, b| a.0.cmp(&b.0));
+    frames
+}
+
+/// The pages of a hand-off request: the ticked ones, or every accepted one.
+fn ticked<'a>(source: &'a BundleSource, request: &HandoffRequest) -> Vec<(&'a str, &'a str)> {
+    let wanted: Option<HashSet<&str>> = request
+        .selected
+        .as_ref()
+        .map(|ids| ids.iter().map(String::as_str).collect());
+    pages(source)
+        .into_iter()
+        .filter(|(path, _)| wanted.as_ref().is_none_or(|w| w.contains(path.as_str())))
+        .map(|(path, r)| (path.as_str(), r.content.as_str()))
+        .collect()
+}
+
+/// The project files still to be read for this hand-off. A stylesheet that is read can name more,
+/// so the caller reads and asks again until this is empty; it never asks for more than
+/// [`ASSETS_MAX_FILES`] in all.
+pub fn wanted_assets(source: &BundleSource, request: &HandoffRequest) -> Vec<String> {
+    let room = ASSETS_MAX_FILES.saturating_sub(source.assets.len());
+    walk(&ticked(source, request), &source.assets)
+        .files
+        .into_keys()
+        .filter(|path| !source.assets.contains_key(path))
+        .take(room)
+        .collect()
+}
+
+/// The linked files a bundle holds, with what it leaves out and why.
+#[derive(Default)]
+struct Linked<'a> {
+    files: Vec<(ManifestAsset, &'a [u8])>,
+    unbundled: Vec<ManifestLink>,
+}
+
+/// Takes the walked files in path order, under `frames/` so that each page's relative address still
+/// leads to them. `taken` holds the names already in the bundle, lower-cased.
+fn linked<'a>(source: &'a BundleSource, walked: Walked, mut taken: HashSet<String>) -> Linked<'a> {
+    let mut out = Linked::default();
+    let mut left = walked.links;
+    let mut total = 0_usize;
+    for (path, used_by) in walked.files {
+        let name = format!("frames/{path}");
+        let reason = match source.assets.get(&path) {
+            None => ManifestLinkReason::Unread,
+            Some(AssetFile::Missing) => ManifestLinkReason::Missing,
+            Some(AssetFile::TooLarge) => ManifestLinkReason::TooLarge,
+            Some(AssetFile::Found(data))
+                if data.len() > ASSET_MAX_BYTES || total + data.len() > ASSETS_MAX_BYTES =>
+            {
+                ManifestLinkReason::TooLarge
+            }
+            // A disk that ignores letter case would unpack one name over the other.
+            Some(AssetFile::Found(_)) if !taken.insert(name.to_lowercase()) => {
+                ManifestLinkReason::NameClash
+            }
+            Some(AssetFile::Found(data)) => {
+                total += data.len();
+                let asset = ManifestAsset {
+                    name,
+                    source: path,
+                    bytes: u32::try_from(data.len()).unwrap_or(u32::MAX),
+                    sha256: sha256_hex(data),
+                    used_by: used_by.into_iter().collect(),
+                };
+                out.files.push((asset, data.as_slice()));
+                continue;
+            }
+        };
+        left.entry((path, reason)).or_default().extend(used_by);
+    }
+    out.unbundled = left
+        .into_iter()
+        .map(|((url, reason), used_by)| ManifestLink {
+            label: format!("{url} ({})", reason.label()),
+            url,
+            reason,
+            used_by: used_by.into_iter().collect(),
+        })
+        .collect();
+    out
+}
+
 /// The manifest of the ticked candidates, with its id; `None` when nothing is ticked.
 fn manifest(
     prefix: &str,
@@ -391,6 +544,7 @@ fn manifest(
     candidates: &[Candidate],
     selected: &[String],
     inputs: &[RequiredInput],
+    linked: &Linked<'_>,
 ) -> Result<Option<Manifest>, BundleError> {
     if selected.is_empty() {
         return Ok(None);
@@ -403,6 +557,8 @@ fn manifest(
     };
     let records: Vec<_> = candidates.iter().map(Candidate::record).collect();
     let mut made = build_manifest(&request, &records, inputs)?;
+    made.assets = linked.files.iter().map(|(a, _)| a.clone()).collect();
+    made.unbundled.clone_from(&linked.unbundled);
     for left in &mut made.exclusions {
         match left.state {
             ArtifactRevisionState::Draft => "draft".clone_into(&mut left.revision_label),
@@ -420,6 +576,7 @@ fn files(
     made: &Manifest,
     candidates: &[Candidate],
     guide: Option<&str>,
+    linked: &Linked<'_>,
 ) -> Result<Vec<(String, Vec<u8>)>, BundleError> {
     let json = made.to_json().map_err(|_| BundleError::Serialize)? + "\n";
     let mut out = vec![("MANIFEST.json".to_owned(), json.into_bytes())];
@@ -437,6 +594,12 @@ fn files(
             ));
         }
     }
+    out.extend(
+        linked
+            .files
+            .iter()
+            .map(|(a, data)| (a.name.clone(), data.to_vec())),
+    );
     out.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(out)
 }
@@ -447,7 +610,7 @@ fn listed(files: &[(String, Vec<u8>)]) -> Vec<BundleEntry> {
         .map(|(path, data)| BundleEntry {
             path: path.clone(),
             bytes: u32::try_from(data.len()).unwrap_or(u32::MAX),
-            sha256: sha256_hex(String::from_utf8_lossy(data).as_ref()),
+            sha256: sha256_hex(data),
         })
         .collect()
 }
@@ -504,6 +667,32 @@ fn guide(project: &str, framework: HandoffFramework, made: &Manifest) -> String 
             a.name, a.artifact_id, a.revision_label, a.sha256
         ));
     }
+    if !made.assets.is_empty() {
+        lines.extend([
+            String::new(),
+            "## Linked files".to_owned(),
+            String::new(),
+            "The pages link to these. They are as the project folder has them, not accepted revisions."
+                .to_owned(),
+            String::new(),
+        ]);
+        for a in &made.assets {
+            lines.push(format!(
+                "- {} (used by {}, sha256 {})",
+                a.name,
+                a.used_by.join(", "),
+                a.sha256
+            ));
+        }
+    }
+    if !made.unbundled.is_empty() {
+        lines.extend([
+            String::new(),
+            "## Links not in this zip".to_owned(),
+            String::new(),
+        ]);
+        lines.extend(made.unbundled.iter().map(|l| format!("- {}", l.label)));
+    }
     lines.extend([String::new(), "## Left out".to_owned(), String::new()]);
     if made.exclusions.is_empty() {
         lines.push("- Nothing.".to_owned());
@@ -520,7 +709,14 @@ fn guide(project: &str, framework: HandoffFramework, made: &Manifest) -> String 
     lines.join("\n") + "\n"
 }
 
-/// The guide followed by the text of every bundled file.
+fn add_file(out: &mut String, name: &str, sha256: &str, text: &str) {
+    let end = if text.ends_with('\n') { "" } else { "\n" };
+    out.push_str(&format!(
+        "\n===== file: {name} (sha256 {sha256}) =====\n{text}{end}===== end of {name} =====\n"
+    ));
+}
+
+/// The guide followed by the text of every bundled file, linked text files included.
 fn prompt(guide: &str, made: &Manifest, files: &[(String, Vec<u8>)]) -> String {
     let mut out = format!(
         "Spekin hand-off {}. Follow the guide below, then the files after it.\n\n{guide}",
@@ -528,12 +724,19 @@ fn prompt(guide: &str, made: &Manifest, files: &[(String, Vec<u8>)]) -> String {
     );
     for a in &made.artifacts {
         if let Some((_, data)) = files.iter().find(|(n, _)| *n == a.name) {
-            let text = String::from_utf8_lossy(data);
-            let end = if text.ends_with('\n') { "" } else { "\n" };
-            out.push_str(&format!(
-                "\n===== file: {} (sha256 {}) =====\n{text}{end}===== end of {} =====\n",
-                a.name, a.sha256, a.name
-            ));
+            add_file(&mut out, &a.name, &a.sha256, &String::from_utf8_lossy(data));
+        }
+    }
+    let mut room = PROMPT_ASSET_BYTES;
+    for a in &made.assets {
+        let lower = a.name.to_ascii_lowercase();
+        if TEXT_ASSETS.iter().any(|end| lower.ends_with(end))
+            && let Some((_, data)) = files.iter().find(|(n, _)| *n == a.name)
+            && data.len() <= room
+            && let Ok(text) = std::str::from_utf8(data)
+        {
+            room -= data.len();
+            add_file(&mut out, &a.name, &a.sha256, text);
         }
     }
     out
@@ -544,10 +747,8 @@ pub fn handoff_bundle(
     source: &BundleSource,
     request: &HandoffRequest,
 ) -> Result<Bundle, BundleError> {
-    let mut frames: Vec<&(String, Revision)> = source.frames.iter().collect();
-    frames.sort_by(|a, b| a.0.cmp(&b.0));
     let mut taken = HashSet::new();
-    let mut candidates: Vec<Candidate> = frames
+    let mut candidates: Vec<Candidate> = pages(source)
         .into_iter()
         .map(|(path, r)| {
             Candidate::accepted(path, frame_file(path, r.n, &mut taken), FRAME_KIND, r)
@@ -595,6 +796,15 @@ pub fn handoff_bundle(
         }
     }
 
+    // Only the names of ticked pages are in the way of a linked file.
+    let names = candidates
+        .iter()
+        .filter(|c| c.state == ArtifactRevisionState::Accepted && selected.contains(&c.id))
+        .map(|c| c.name.to_lowercase())
+        .collect();
+    let walked = walk(&ticked(source, request), &source.assets);
+    let linked = linked(source, walked, names);
+
     let design = source.design.as_ref();
     let inputs = [
         input("PRD", None),
@@ -609,11 +819,12 @@ pub fn handoff_bundle(
         &candidates,
         &selected,
         &inputs,
+        &linked,
     )?;
     let (mut entries, mut text) = (Vec::new(), None);
     if let Some(made) = &made {
         let guide = guide(&source.name, request.framework, made);
-        entries = files(made, &candidates, Some(&guide))?;
+        entries = files(made, &candidates, Some(&guide), &linked)?;
         text = Some(prompt(&guide, made, &entries));
     }
     Ok(Bundle {
@@ -665,9 +876,10 @@ pub fn export_bundle(source: &BundleSource, drafts: &[String]) -> Result<Bundle,
         &candidates,
         &selected,
         &inputs,
+        &Linked::default(),
     )?;
     let entries = match &made {
-        Some(made) => files(made, &candidates, None)?,
+        Some(made) => files(made, &candidates, None, &Linked::default())?,
         None => Vec::new(),
     };
     let mut rows = items(&candidates, &selected);

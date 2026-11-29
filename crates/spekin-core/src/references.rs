@@ -5,12 +5,14 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::sha256_hex;
+use crate::{SECONDS_PER_DAY, Timestamp, sha256_hex};
 
 /// The largest image: 10 MB (docs/DECISIONS.md, 22 Nov 2026).
 pub const REFERENCE_MAX_BYTES: usize = 10 * 1024 * 1024;
 /// The most images one batch holds (docs/DECISIONS.md, 22 Nov 2026).
 pub const REFERENCE_BATCH_MAX: usize = 30;
+/// How long an image is kept after it was added (docs/DECISIONS.md, 22 Nov 2026).
+pub const REFERENCE_KEEP_DAYS: i64 = 30;
 /// The folder of the engine's project folder that holds the images.
 pub const REFERENCE_DIR: &str = "references";
 /// The longest file name a person's file may have.
@@ -49,24 +51,76 @@ pub struct Reference {
     pub added_at: i64,
 }
 
-/// Answer of `GET /api/projects/{id}/references`.
+/// One reference as the app lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ListedReference {
+    #[serde(flatten)]
+    pub reference: Reference,
+    /// Whole days until it is removed; at least 1.
+    pub days_left: u32,
+}
+
+impl ListedReference {
+    pub fn new(reference: Reference, now: Timestamp) -> Self {
+        let days_left = reference_days_left(&reference, now);
+        Self {
+            reference,
+            days_left,
+        }
+    }
+}
+
+/// Body of `POST /api/projects/{id}/references/remove`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RemoveReferenceRequest {
+    /// The stored file, as the list gives it.
+    pub path: String,
+}
+
+/// Answer of `GET /api/projects/{id}/references` and of a removal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ReferencesView {
-    /// In the order they were added.
-    pub references: Vec<Reference>,
+    /// In the order they were added; expired ones are left out.
+    pub references: Vec<ListedReference>,
     pub max_bytes: u32,
     pub max_per_batch: u32,
+    pub keep_days: u32,
 }
 
 impl ReferencesView {
-    pub fn new(references: Vec<Reference>) -> Self {
+    pub fn new(references: Vec<Reference>, now: Timestamp) -> Self {
         Self {
-            references,
+            references: references
+                .into_iter()
+                .filter(|r| !is_expired(r, now))
+                .map(|r| ListedReference::new(r, now))
+                .collect(),
             max_bytes: REFERENCE_MAX_BYTES as u32,
             max_per_batch: REFERENCE_BATCH_MAX as u32,
+            keep_days: REFERENCE_KEEP_DAYS as u32,
         }
     }
+}
+
+/// When a reference is due for removal.
+fn expires_at(reference: &Reference) -> Timestamp {
+    reference
+        .added_at
+        .saturating_add(REFERENCE_KEEP_DAYS * SECONDS_PER_DAY)
+}
+
+pub fn is_expired(reference: &Reference, now: Timestamp) -> bool {
+    now >= expires_at(reference)
+}
+
+/// The whole days left, rounded up and never more than the thirty; `0` once expired.
+pub fn reference_days_left(reference: &Reference, now: Timestamp) -> u32 {
+    let remaining = expires_at(reference).saturating_sub(now.max(reference.added_at));
+    let days = remaining.max(0).saturating_add(SECONDS_PER_DAY - 1) / SECONDS_PER_DAY;
+    u32::try_from(days).unwrap_or(0)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -271,8 +325,49 @@ mod tests {
     fn the_limits_are_the_decided_ones() {
         assert_eq!(REFERENCE_MAX_BYTES, 10 * 1024 * 1024);
         assert_eq!(REFERENCE_BATCH_MAX, 30);
-        let view = ReferencesView::new(Vec::new());
+        let view = ReferencesView::new(Vec::new(), 0);
         assert_eq!((view.max_bytes, view.max_per_batch), (10_485_760, 30));
+    }
+
+    #[test]
+    fn a_reference_is_kept_thirty_days_and_counts_them_down() {
+        assert_eq!(REFERENCE_KEEP_DAYS, 30);
+        let r = stored("references/a.png", "a", "b-1");
+        let day = SECONDS_PER_DAY;
+        for (after, left, expired) in [
+            (0, 30, false),
+            (1, 30, false),
+            (day, 29, false),
+            (30 * day - 1, 1, false),
+            (30 * day, 0, true),
+            (90 * day, 0, true),
+            // A clock behind the upload never promises more than thirty days.
+            (-5 * day, 30, false),
+        ] {
+            let now = r.added_at + after;
+            assert_eq!(reference_days_left(&r, now), left, "{after}");
+            assert_eq!(is_expired(&r, now), expired, "{after}");
+        }
+    }
+
+    #[test]
+    fn the_view_leaves_expired_references_out_and_says_the_days_left() {
+        let day = SECONDS_PER_DAY;
+        let old = stored("references/old.png", "a", "b-1");
+        let mut new = stored("references/new.png", "b", "b-1");
+        new.added_at += 10 * day;
+        let view = ReferencesView::new(vec![old.clone(), new.clone()], old.added_at + 30 * day);
+        assert_eq!(view.keep_days, 30);
+        assert_eq!(
+            view.references,
+            vec![ListedReference {
+                reference: new,
+                days_left: 10
+            }]
+        );
+        let json = serde_json::to_value(&view).expect("json");
+        assert_eq!(json["references"][0]["path"], "references/new.png");
+        assert_eq!(json["references"][0]["days_left"], 10);
     }
 
     #[test]

@@ -91,6 +91,27 @@ describe('S34 for a real project', () => {
     expect(host.querySelector('.del-toast')!.textContent).toContain('m-abc');
   });
 
+  it('lists the linked files with their sha256, and the links that are not in the zip as words', async () => {
+    const used_by = ['index.html'];
+    const label = 'https://example.com/<b>x</b>.png (remote address: listed, not fetched)';
+    const manifest = {
+      ...view.manifest!,
+      assets: [{ name: 'frames/img/a.png', source: 'img/a.png', bytes: 3, sha256: 'c'.repeat(64), used_by }],
+      unbundled: [{ url: 'https://example.com/<b>x</b>.png', reason: 'remote' as const, label, used_by }],
+    };
+    await draw(<LiveHandoffScreen projectId="p" bundle={fake({ view: { ...view, manifest } })} />);
+    const linked = host.querySelector('[data-linked]')!.textContent;
+    for (const word of ['frames/img/a.png', 'index.html', 'c'.repeat(64)]) expect(linked).toContain(word);
+    const not = host.querySelector('[data-unbundled]')!;
+    expect(not.textContent).toContain(label);
+    expect(not.querySelector('a, b b')).toBeNull();
+  });
+
+  it('draws no linked-files part for pages without links', async () => {
+    await draw(<LiveHandoffScreen projectId="p" bundle={fake({})} />);
+    expect(host.querySelector('[data-linked], [data-unbundled]')).toBeNull();
+  });
+
   it('offers Re-finalize when something was accepted after the last export', async () => {
     const bundle = fake({ view: { ...view, last_export: { manifest_id: 'm-old', changed: ['index.html'] } } });
     await draw(<LiveHandoffScreen projectId="p" bundle={bundle} />);

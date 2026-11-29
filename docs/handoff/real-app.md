@@ -20,14 +20,15 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 
 | Card | What works for real when it is done | Needs | Status |
 |---|---|---|---|
-| OD-A1 | **Engine runs.** `vendor/open-design` git submodule pinned at `556ccc524a80` (NOTICE entry). `npm run app` installs and builds the daemon once (`npx pnpm@10.33.2`), starts it on loopback (`SPEKIN_OD_PORT`, default 8790, its data under `SPEKIN_DATA`, default `~/.spekin`), starts the Rust server and the web app in api mode; Ctrl+C stops all three. The vite proxy sends `/od/*` to the daemon. Typed client `apps/web/src/data/od.ts` (types from OpenDesign's `packages/contracts`). S36 shows the agents the daemon detects (claude found, version). | – | done (branch `od-a1-engine`; evidence and what was not checked: [OD-A1 evidence](#od-a1-evidence-29-nov-2026)) |
-| OD-A2 | **Projects are real.** S27 lists, creates (four domain choices plus idea), deletes and restores projects through the daemon; the Rust server creates the project's eight stages keyed on the daemon's id. Opening a project shows S35 with its real stages. Reload keeps everything. | OD-A1 | done, part open (branch `od-a2-projects`; evidence and what is open: [OD-A2 evidence](#od-a2-evidence-29-nov-2026)) |
-| OD-A3 | **Chat and generation.** The S35 chat sends to the daemon's run API with the local claude CLI, streams the reply, has Stop, and settles credits in the Rust ledger. Artifacts the run writes appear on the S29 canvas as sandboxed live previews (Preview and Document views work). | OD-A2 | done, part open (branch `od-a3-generation`; evidence and what is open: [OD-A3 evidence](#od-a3-evidence-30-nov-2026)) |
-| OD-A3b | **Follow-ups to OD-A3.** A run on the user's own agent (or API key) records its tokens and costs no Spekin credits; the chat draws the reply's Markdown; a run stopped or failed after writing a file leaves the frame at the revision of what is on disk. | OD-A3 | done, part open (branch `od-a3b-credits-markdown`, code `6cb1dc1`, no pull request; evidence and what is open: [OD-A3b evidence](#od-a3b-evidence-30-nov-2026)) |
-| OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | done, part open (branch `od-a4-edit-review`, no pull request; evidence and what is open: [OD-A4 evidence](#od-a4-evidence-30-nov-2026)) |
-| OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | open |
-| OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | done, part open (branch `od-a6-handoff`, no pull request; evidence and what is open: [OD-A6 evidence](#od-a6-evidence-30-nov-2026)) |
-| OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) |
+| OD-A1 | **Engine runs.** `vendor/open-design` git submodule pinned at `556ccc524a80` (NOTICE entry). `npm run app` installs and builds the daemon once (`npx pnpm@10.33.2`), starts it on loopback (`SPEKIN_OD_PORT`, default 8790, its data under `SPEKIN_DATA`, default `~/.spekin`), starts the Rust server and the web app in api mode; Ctrl+C stops all three. The vite proxy sends `/od/*` to the daemon. Typed client `apps/web/src/data/od.ts` (types from OpenDesign's `packages/contracts`). S36 shows the agents the daemon detects (claude found, version). | – | done (branch `od-a1-engine`; evidence and what was not checked: [OD-A1 evidence](#od-a1-evidence-29-nov-2026)) (merged as #95) |
+| OD-A2 | **Projects are real.** S27 lists, creates (four domain choices plus idea), deletes and restores projects through the daemon; the Rust server creates the project's eight stages keyed on the daemon's id. Opening a project shows S35 with its real stages. Reload keeps everything. | OD-A1 | done, part open (branch `od-a2-projects`; evidence and what is open: [OD-A2 evidence](#od-a2-evidence-29-nov-2026)) (merged as #103) |
+| OD-A3 | **Chat and generation.** The S35 chat sends to the daemon's run API with the local claude CLI, streams the reply, has Stop, and settles credits in the Rust ledger. Artifacts the run writes appear on the S29 canvas as sandboxed live previews (Preview and Document views work). | OD-A2 | done, part open (branch `od-a3-generation`; evidence and what is open: [OD-A3 evidence](#od-a3-evidence-30-nov-2026)) (merged as #107) |
+| OD-A3b | **Follow-ups to OD-A3.** A run on the user's own agent (or API key) records its tokens and costs no Spekin credits; the chat draws the reply's Markdown; a run stopped or failed after writing a file leaves the frame at the revision of what is on disk. | OD-A3 | done, part open (branch `od-a3b-credits-markdown`, code `6cb1dc1`, no pull request; evidence and what is open: [OD-A3b evidence](#od-a3b-evidence-30-nov-2026)) (merged as #110) |
+| OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | done, part open (merged as #111; evidence and what is open: [OD-A4 evidence](#od-a4-evidence-30-nov-2026)) |
+| OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | done (merged as #112) |
+| OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | done, part open (merged as #113; evidence and what is open: [OD-A6 evidence](#od-a6-evidence-30-nov-2026)) |
+| OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) (merged as #109) |
+| OD-A8 | **Live polish.** The hand-off zip carries a page's linked local files; references can be removed and expire after 30 days; Markdown tables; a sample project id in live mode says so; an oversize upload answers 413. | OD-A4, OD-A5, OD-A6 | done, part open (branch `od-a8-live-polish`, no pull request; evidence and what is open: [OD-A8 evidence](#od-a8-evidence-30-nov-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -305,6 +306,42 @@ Live mode only. The sample app and every board are unchanged; no board generator
 
 **Not checked:** a real agent; an accepted DESIGN.md in the browser (Rust tests only); keyboard only, screen readers, phone width; a large project or a page near the 700,000 byte limit; the app on a plain `http` address other than loopback (comparing drafts needs a secure context); unzip tools other than macOS `unzip`; `e2e:offline`, `gate:od`, PgStore, Node 22 and 24, Linux, Windows, GitHub CI (no pull request).
 
+### OD-A8 evidence (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```text
+Repo github.com/yravg/Spekin, branch od-a8-live-polish (card OD-A8, pushed, no pull request; the lead opens and merges). Read AGENTS.md, then the "OD-A8 evidence" section of docs/handoff/real-app.md. Next step: the lead reviews and merges (origin/main with OD-B3 is already merged in). Checks that must pass: git submodule update --init vendor/open-design; npm ci; npm run gate; npm run gate:od:fixture; npm run e2e:live (set SPEKIN_CLOUD_PORT if 8791 is taken); with SPK_WEB_PORT=5221 npm run dev running: APP_URL=http://127.0.0.1:5221 npm run harness (163/163) and npm run e2e:sweep (163/163).
+```
+
+Live mode only. The sample app and every board are unchanged; no board generator was edited. No dependency was added.
+
+| Item | Status | What changed | Proof |
+|---|---|---|---|
+| Linked files in the hand-off zip | done, part open | `crates/spekin-core/src/assets.rs` finds `img` and `source` `src` and `srcset`, stylesheet `link href`, `script src`, `base href`, CSS `url()` and `@import`. The zip holds each file under `frames/` with its own sha256 in `MANIFEST.json` (`assets`). Remote, missing, outside, too large, clashing and unread links are listed (`unbundled`); nothing remote is fetched. Same input, same bytes. S34 lists both. | `tests/bundle_assets.rs`, `tests/live_bundle.rs`, `od-a6.mjs` section 6c |
+| Remove a reference, 30-day expiry | done | Each card says the days left and has Remove (confirm, Cancel focused, Escape cancels). Expired references are removed at app start, on list and before an upload; the file is deleted through the engine. `POST /api/projects/{id}/references/remove`. | `references.rs` tests, `tests/design.rs`, `od-a5.mjs` |
+| Markdown tables | done | `ui/Markdown.tsx` draws GitHub-style tables as React elements (alignment, escaped pipes, at most 32 columns and 4,000 cells). A wide table scrolls in its own box. | `Markdown.test.tsx`, `od-a3.mjs` |
+| Sample project id in live mode | done | `/p/<sample id>/…` shows "Not a project on this computer" with a link home and makes no request. `VITE_SPK_SERVER_SAMPLE=1` keeps `e2e:offline`, whose real server serves the sample. | `sample-in-live.test.tsx`, `od-a2.mjs` |
+| Oversize upload | done | The body limit reads a refused body to its end (at most 64 MiB, within the request timeout) before the 413, so the proxy passes the typed answer on and S28 shows it. OD-B3's per-route limits and the engine's 413 shape are kept. | `tests/hardening.rs`, `od-a5.mjs` (12 MB and 30 MB through the proxy) |
+
+**Checks** (macOS; code `e747ff1`, merge of `origin/main` with #114 and #115 `0061059`):
+
+- On the merged tree: `npm run gate` exit 0 (vitest 544 in 61 files, Rust 582); `npm run gate:od:fixture` `agents`, `files`, `health`, `projects` 100%; `npm run e2e:live` all 7 proofs pass (run with `SPEKIN_CLOUD_PORT=8795`: the default port was taken by another running app).
+- Before the merge, which changed no web, board or harness file: `npm run harness` 163/163, `npm run e2e:sweep` 163/163, `npm run e2e:offline` pass.
+
+**Open:**
+
+- Linked files are taken as the project folder has them now, not as accepted revisions. Each is hashed, and a change gives a new manifest id. Recommendation: keep.
+- Not followed: favicons and other `link` kinds, video posters, SVG `use`, addresses built by script. Root-absolute paths are listed as outside the project.
+- Limits: 10 MB a file, 40 MB and 200 files a zip. S34's "last export changed" does not name which linked file changed.
+- No audit entry for removing or expiring a reference. Expiry runs at start, on list and before an upload, with no timer. An upload answers 502 if an expired file cannot be deleted.
+- A body over 64 MiB may still reach the browser as a proxy 500.
+- Only sample project ids get the new page; other unknown ids keep "This page does not exist".
+- The new live states (remove confirm, days left, linked files, the new page) are not drawn on any board; the controls reuse F142, F147 and F264.
+- `AGENTS.md` was not changed (the lead's file).
+
+**Not checked:** a real agent; keyboard only beyond the remove dialog, screen readers, tablet and phone width; `od-c*` proofs; the live `gate:od` against a running daemon; PgStore, Node 22 and 24, Linux, Windows, GitHub CI (no pull request).
+
 ## Phase B: the same engine in Rust
 
 | Card | What | Needs | Status |
@@ -527,7 +564,7 @@ Drive the real flow in a headless browser against `npm run app`: 0 page errors, 
 Next, in this order:
 1. **Owner decision S30:** OD-A5 makes a Rust revision when one style token is accepted; the S30 board (C-03 wording) says a local accept makes none. Lead recommends following the board: a token joins the draft; only Accept whole draft makes a revision.
 2. **Phase B ports** (one API group per card, 100% parity before the switch): runs and streaming, project files and artifacts, uploads, conversations. Then switch the web proxy group by group from the daemon to Rust.
-3. **Live polish found by the cards:** draw the live states (empty, running, failed, deleted, Markdown reply, usage meter) on the canvas; the zip holds HTML pages only (no linked assets); references can't be removed or expire; Markdown tables; tablet and phone in live mode; /p/meranti-yard in live mode shows the sample.
+3. **Live polish found by the cards:** OD-A8 (branch `od-a8-live-polish`, waiting for the lead to merge) did the linked files in the zip, removing and expiring references, Markdown tables, the honest page for /p/meranti-yard in live mode, and the 413 on an oversize upload ([OD-A8 evidence](#od-a8-evidence-30-nov-2026)). Still open: draw the live states (empty, running, failed, deleted, Markdown reply, usage meter, and OD-A8's) on the canvas; tablet and phone in live mode.
 4. **Owner decision tailnet:** the /od proxy answers loopback only, so agent runs work on the Mac itself, not over the tailnet preview.
 
 Reminders:

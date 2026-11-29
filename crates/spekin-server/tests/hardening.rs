@@ -16,8 +16,8 @@ use serde_json::{Value, json};
 use spekin_server::{
     AppState,
     hardening::{
-        BODY_LIMIT_BYTES, DEFAULT_BIND, DEFAULT_WEB_ORIGIN, GITHUB_TIMEOUT, HardeningConfig,
-        REQUEST_TIMEOUT, apply_hardening, bind_addr, is_loopback,
+        BODY_LIMIT_BYTES, DEFAULT_BIND, DEFAULT_WEB_ORIGIN, DRAIN_LIMIT_BYTES, GITHUB_TIMEOUT,
+        HardeningConfig, REQUEST_TIMEOUT, apply_hardening, bind_addr, is_loopback,
     },
     router,
 };
@@ -288,6 +288,52 @@ async fn chunked_oversized_body_is_rejected_even_when_the_handler_ignores_it() {
     let (status, _, body) = call(&app, req).await;
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(body["code"], json!("payload_too_large"));
+}
+
+/// A body of `total` MiB that counts how much of it the server read.
+fn counted_body(total: usize) -> (Body, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let read = std::sync::Arc::new(AtomicUsize::new(0));
+    let count = read.clone();
+    let chunk = "x".repeat(1024 * 1024);
+    let chunks = (0..total).map(move |_| {
+        count.fetch_add(1, Ordering::SeqCst);
+        Ok::<_, std::io::Error>(chunk.clone())
+    });
+    (Body::from_stream(futures_util::stream::iter(chunks)), read)
+}
+
+/// OD-A8: answering while the sender is still writing breaks its connection, and the dev proxy
+/// turns that into its own 500. The rest of a refused body is read first, so the 413 arrives.
+#[tokio::test]
+async fn an_upload_over_the_cap_is_read_to_its_end_before_the_413() {
+    let (body, read) = counted_body(24);
+    let req = Request::post("/api/projects/meranti-yard/references")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(body)
+        .expect("request");
+    let (status, _, answer) = call(&router(state()), req).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(answer["code"], json!("payload_too_large"));
+    assert_eq!(answer["message"], json!("an image can be at most 10 MB"));
+    assert_eq!(read.load(std::sync::atomic::Ordering::SeqCst), 24);
+}
+
+#[tokio::test]
+async fn a_refused_body_is_not_read_without_end() {
+    let (body, read) = counted_body(400);
+    let req = Request::post("/api/genui/validate")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(body)
+        .expect("request");
+    let (status, _, answer) = call(&router(state()), req).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(answer["code"], json!("payload_too_large"));
+    let read = read.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(
+        read <= 1 + DRAIN_LIMIT_BYTES / (1024 * 1024),
+        "read {read} MiB"
+    );
 }
 
 #[tokio::test]

@@ -49,6 +49,40 @@ function Row({ item, onRetry, onDismiss }: { item: UploadItem; onRetry: () => vo
   );
 }
 
+/** Asks before a file is deleted. Cancel has the focus, so Enter keeps the file. */
+function ConfirmRemove({ name, onCancel, onRemove }: { name: string; onCancel: () => void; onRemove: () => void }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  const confirm = useRef<HTMLButtonElement>(null);
+  useEffect(() => cancel.current?.focus(), []);
+  return (
+    <div
+      className="ap-live-confirm"
+      onClick={(e) => (e.target === e.currentTarget ? onCancel() : undefined)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onCancel();
+        // The two buttons are all there is: Tab stays between them.
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          (document.activeElement === cancel.current ? confirm : cancel).current?.focus();
+        }
+      }}
+    >
+      <div role="alertdialog" aria-modal="true" aria-labelledby="ap-remove-title" aria-describedby="ap-remove-text" data-feature="F147">
+        <b id="ap-remove-title">Remove {name}?</b>
+        <p id="ap-remove-text">The file is deleted from this project on this computer. This cannot be undone.</p>
+        <div className="ap-live-actions">
+          <button ref={cancel} type="button" className="sp-btn ghost sm" data-does="Closes this question and keeps the file" data-feature="F147" onClick={onCancel}>
+            Cancel
+          </button>
+          <button ref={confirm} type="button" className="sp-btn ghost sm mod-danger" data-does={'Deletes ' + name + ' from this project'} data-feature="F147" onClick={onRemove}>
+            Remove reference
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function LiveReferencesScreen({
   project,
   chat,
@@ -73,13 +107,19 @@ export function LiveReferencesScreen({
     void references.load();
   }, [chat, references]);
 
-  const { list, items, consent, limits } = state;
+  const { list, items, consent, limits, keepDays, removing, removeProblem } = state;
+  /** The reference a person is asked about, and the button that asked. */
+  const [asked, setAsked] = useState<{ path: string; from: HTMLElement } | null>(null);
+  const close = () => {
+    asked?.from.focus();
+    setAsked(null);
+  };
   const ready = state.at === 'ready';
   const busy = talk.run !== null || looks.running;
   const open = ready && consent;
   const turnedAway = items.filter((i) => i.status === 'refused' || i.status === 'failed');
   const sending = items.filter((i) => i.status === 'waiting' || i.status === 'uploading').length;
-  const rule = 'PNG, JPEG or WebP · ' + limits.maxBytes / (1024 * 1024) + ' MB each · ' + limits.maxPerBatch + ' per batch';
+  const rule = 'PNG, JPEG or WebP · ' + limits.maxBytes / (1024 * 1024) + ' MB each · ' + limits.maxPerBatch + ' per batch · kept ' + keepDays + ' days';
 
   const choose = () => input.current?.click();
   const add = (files: FileList | null) => {
@@ -116,6 +156,13 @@ export function LiveReferencesScreen({
       />
       <section className="sp-main" aria-label="Work area" data-screen="S28">
         {banner}
+        {removeProblem ? (
+          <div className="sp-banner bad ap-live-problem" role="alert" data-feature="F147">
+            <p>
+              <b>{removeProblem}</b>
+            </p>
+          </div>
+        ) : null}
         {turnedAway.length ? (
           <div className="sp-banner bad ap-live-problem" role="alert" data-feature="F150">
             <p>
@@ -173,6 +220,20 @@ export function LiveReferencesScreen({
                     </figcaption>
                     <div className="sp-frb">
                       <img src={referenceSrc(project.id, r.path)} alt={'Reference ' + r.name} />
+                    </div>
+                    <div className="ap-live-reffoot">
+                      <span data-feature="F142">{plural(r.days_left, 'day')} left</span>
+                      <button
+                        type="button"
+                        className="sp-btn ghost sm"
+                        disabled={busy || sending !== 0 || removing !== null}
+                        aria-label={'Remove ' + r.name}
+                        data-does={'Asks to remove ' + r.name + ' from this project'}
+                        data-feature="F147"
+                        onClick={(e) => setAsked({ path: r.path, from: e.currentTarget })}
+                      >
+                        {removing === r.path ? 'Removing' : 'Remove'}
+                      </button>
                     </div>
                   </figure>
                 ))}
@@ -239,6 +300,16 @@ export function LiveReferencesScreen({
             </div>
           </aside>
         </div>
+        {asked ? (
+          <ConfirmRemove
+            name={asked.path.slice(asked.path.lastIndexOf('/') + 1)}
+            onCancel={close}
+            onRemove={() => {
+              setAsked(null);
+              void references.remove(asked.path);
+            }}
+          />
+        ) : null}
       </section>
     </>
   );

@@ -20,6 +20,60 @@ describe('what the browser refuses (OD-A5)', () => {
   });
 });
 
+describe('removing and expiry (OD-A8)', () => {
+  it('removes a reference through the server and lists what the server answers', async () => {
+    const { references, server } = referencesWith([reference('a.png'), reference('b.png')]);
+    await references.load();
+    expect(await references.remove('references/a.png')).toBe(true);
+    expect(server.removed).toEqual(['references/a.png']);
+    expect(references.state().list.map((r) => r.name)).toEqual(['b.png']);
+    expect(references.state()).toMatchObject({ removing: null, removeProblem: null });
+  });
+
+  it('keeps it and says why when it cannot be removed, one removal at a time', async () => {
+    const { references, server } = referencesWith([reference('a.png'), reference('b.png')], { 'remove a.png': refused(502, 'the engine did not answer') });
+    await references.load();
+    const first = references.remove('references/a.png');
+    expect(references.state().removing).toBe('references/a.png');
+    expect(await references.remove('references/b.png')).toBe(false);
+    expect(await first).toBe(false);
+    expect(server.removed).toEqual(['references/a.png']);
+    expect(references.state()).toMatchObject({ removing: null, removeProblem: 'references/a.png was not removed: the engine did not answer' });
+    expect(references.state().list).toHaveLength(2);
+    expect(await references.remove('references/a.png')).toBe(true);
+    expect(references.state().removeProblem).toBeNull();
+  });
+
+  it('reads the list again on the next load, so the days left and expiry stay current', async () => {
+    const { references, server } = referencesWith([reference('a.png'), reference('b.png', 'b-1', 9)]);
+    await references.load();
+    server.kept.shift();
+    server.kept[0] = reference('b.png', 'b-1', 8);
+    await references.load();
+    expect(references.state().list.map((r) => [r.name, r.days_left])).toEqual([['b.png', 8]]);
+    expect(references.state().keepDays).toBe(30);
+  });
+
+  it('never replaces the list with one read before a later change', async () => {
+    const { references, server } = referencesWith([reference('a.png')]);
+    await references.load();
+    const real = server.server.list;
+    let answer: () => void = () => {};
+    let reads = 0;
+    server.server.list = async (id) => {
+      const view = await real(id);
+      if (++reads === 1) await new Promise<void>((resolve) => (answer = resolve));
+      return view;
+    };
+    const reading = references.load();
+    await settle();
+    await references.add([picked('new.png')]);
+    answer();
+    await reading;
+    expect(references.state().list.map((r) => r.name)).toEqual(['a.png', 'new.png']);
+  });
+});
+
 describe('adding images (OD-A5)', () => {
   it('lists the references the project has', async () => {
     const { references } = referencesWith([reference('old.png')]);
@@ -77,6 +131,13 @@ describe('adding images (OD-A5)', () => {
     expect(references.state().list.map((r) => r.name)).toEqual(['c.png', 'a.png']);
     references.dismiss(no!.key);
     expect(references.state().items).toHaveLength(2);
+  });
+
+  it("shows the server's message for an upload over its size cap (413)", async () => {
+    const { references } = referencesWith([], { 'a.png': refused(413, 'an image can be at most 10 MB', 'payload_too_large') });
+    await references.load();
+    await references.add([picked('a.png')]);
+    expect(references.state().items[0]).toMatchObject({ status: 'refused', reason: 'an image can be at most 10 MB' });
   });
 
   it('says when the list cannot be read, and reads it again', async () => {
