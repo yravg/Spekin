@@ -12159,7 +12159,7 @@
   },
   {
     "board": "S27-projects.dc.html",
-    "hash": "ba49076e15f793a9",
+    "hash": "62852aad79ecdf7a",
     "screen": "S27",
     "features": [
       "F121",
@@ -12314,15 +12314,19 @@
         "feature": "F122"
       },
       {
-        "does": "Starts from a written idea: Spekin asks short questions, then writes a pitch",
+        "does": "Sets the domain of the new project to Dashboard: the interview uses its question bank and pack",
         "feature": "F123"
       },
       {
-        "does": "Starts from screenshots: creates the project and opens the Design stage import (S28)",
+        "does": "Sets the domain of the new project to Engineering: the interview uses its question bank and pack",
         "feature": "F123"
       },
       {
-        "does": "Starts from a spec you already have: pasted or uploaded, read as revision r1",
+        "does": "Sets the domain of the new project to Project control: the interview uses its question bank and pack",
+        "feature": "F123"
+      },
+      {
+        "does": "Sets the domain of the new project to Finance and stock: the interview uses its question bank and pack",
         "feature": "F123"
       },
       {
@@ -13078,15 +13082,19 @@
         "feature": "F134"
       },
       {
-        "does": "Opens the Create project dialog on An idea",
+        "does": "Opens the Create project dialog with Dashboard already chosen",
         "feature": "F132"
       },
       {
-        "does": "Opens the Create project dialog on Reference screenshots; the project opens on the Design stage import (S28)",
+        "does": "Opens the Create project dialog with Engineering already chosen",
         "feature": "F132"
       },
       {
-        "does": "Opens the Create project dialog on An existing spec",
+        "does": "Opens the Create project dialog with Project control already chosen",
+        "feature": "F132"
+      },
+      {
+        "does": "Opens the Create project dialog with Finance and stock already chosen",
         "feature": "F132"
       },
       {
