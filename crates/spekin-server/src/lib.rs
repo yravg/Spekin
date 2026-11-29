@@ -13,6 +13,7 @@ pub mod hardening;
 mod live;
 pub mod seed;
 pub mod skills;
+pub mod stars;
 
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -225,6 +226,8 @@ pub struct AppState {
     models: Arc<CapabilityRegistry>,
     /// IMP-34: the GitHub adapter with an injected client (fixtures in tests).
     github: Arc<DynGitHubSkillSource>,
+    /// OD-C10: star count for `GET /api/github/spekin` (cached, fetch injected).
+    stars: Arc<stars::StarsService>,
     /// UTC Unix seconds for audit entries and the 30-day restore window.
     now: i64,
     /// Real projects on disk (OD-A2). `None` without `SPEKIN_DATA`.
@@ -250,6 +253,9 @@ impl AppState {
             store,
             models: Arc::new(CapabilityRegistry::sample_s36()),
             github: Arc::new(injected_source(HttpGitHubClient::new())),
+            stars: Arc::new(stars::StarsService::new(Arc::new(
+                stars::HttpStarsFetcher::new(),
+            ))),
             now: DEFAULT_NOW,
             projects: None,
             live_now: None,
@@ -263,6 +269,12 @@ impl AppState {
         client: C,
     ) -> Self {
         self.github = Arc::new(injected_source(client));
+        self
+    }
+
+    /// Inject the star-count service (fake fetcher in tests, never the network).
+    pub fn with_stars(mut self, stars: stars::StarsService) -> Self {
+        self.stars = Arc::new(stars);
         self
     }
 
@@ -490,6 +502,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/projects/{id}/restore", post(restore_project))
         .route("/api/projects/deleted", get(deleted_projects))
         .route("/api/models", get(list_models))
+        .route("/api/github/spekin", get(github_stars))
         .route("/api/genui/validate", post(validate_genui))
         .route("/api/skills/check-update", post(check_skill_update))
         .route("/api/skills/audit", get(skills_audit))
@@ -869,6 +882,20 @@ async fn deleted_projects(State(s): State<AppState>) -> Json<Vec<DeletedProjectV
         .collect();
     rows.sort_by(|a, b| a.entry.id.cmp(&b.entry.id));
     Json(rows)
+}
+
+/// OD-C10: mirrors OpenDesign `GET /api/github/open-design` (503 here, not 502, when
+/// GitHub is down and nothing is cached).
+async fn github_stars(
+    State(s): State<AppState>,
+) -> Result<Json<stars::StarsResponse>, ServerError> {
+    s.stars.read().await.map(Json).map_err(|message| {
+        ServerError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "github_unavailable",
+            message,
+        )
+    })
 }
 
 async fn list_models(State(s): State<AppState>) -> Json<Vec<ModelCapability>> {

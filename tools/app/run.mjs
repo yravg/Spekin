@@ -156,17 +156,21 @@ async function engine(cfg) {
   } catch {
     // never built
   }
-  const built = existsSync(join(daemon, 'dist', 'cli.js')) && existsSync(join(daemon, 'node_modules'));
+  // OD-C1..C7: OpenDesign's web screens (apps/web/vite-od.ts) need the web app's dependencies too.
+  const web = join(cfg.odDir, 'apps', 'web');
+  const built = existsSync(join(daemon, 'dist', 'cli.js')) && existsSync(join(daemon, 'node_modules')) && existsSync(join(web, 'node_modules', 'react'));
   if (needsBuild(stamp, now, built)) {
     say('installing and building the OpenDesign daemon at ' + now.commit.slice(0, 12) + ' (first run, or the engine changed)');
     // npm's own npm_* variables would steer pnpm to npm; the target list limits OpenDesign's
     // postinstall build to the daemon and the workspace packages it needs.
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('npm_')));
-    await step('engine build', 'npx', ['-y', PNPM, 'install', '--frozen-lockfile', '--filter', '@open-design/daemon...'], {
+    await step('engine build', 'npx', ['-y', PNPM, 'install', '--frozen-lockfile', '--filter', '@open-design/daemon...', '--filter', '@open-design/web...'], {
       cwd: cfg.odDir,
       env: { ...env, OPEN_DESIGN_POSTINSTALL_TARGETS: '["apps/daemon"]' },
     });
     if (!existsSync(join(daemon, 'dist', 'cli.js'))) throw new Error('the daemon build produced no apps/daemon/dist/cli.js');
+    // The workspace packages OpenDesign's web screens import (contracts, host, components, ...) export from dist/.
+    await step('screens build', 'npx', ['-y', PNPM, '--filter', '@open-design/web^...', '--if-present', 'run', 'build'], { cwd: cfg.odDir, env });
     writeFileSync(stampFile, JSON.stringify(now) + '\n');
   }
 
