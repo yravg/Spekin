@@ -57,9 +57,10 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 
 | Card | What | Needs | Status |
 |---|---|---|---|
-| OD-B0 | `npm run gate:od`: records requests and responses from the daemon, replays them against the Rust server, and diffs (ignoring ids, timestamps and versions by rule). See [How the parity gate works](#how-the-parity-gate-works). | OD-A2 (not needed for the tool) | done, part open (branch `od-b0-parity-gate`): recorder, gate, rules and first cases (`health`, `agents`) built. Open: recording by itself during `npm run e2e:live`; ids and order for stateful groups. |
+| OD-B0 | `npm run gate:od`: records requests and responses from the daemon, replays them against the Rust server, and diffs (ignoring ids, timestamps and versions by rule). See [How the parity gate works](#how-the-parity-gate-works). | OD-A2 (not needed for the tool) | done, part open (branch `od-b0-parity-gate`): recorder, gate, rules and first cases (`health`, `agents`) built. Open: recording by itself during `npm run e2e:live` (ids and order for stateful groups: done in OD-B2). |
 | OD-B1 | The `health` and `agents` groups in Rust (`crates/spekin-server/src/{health.rs,agents/}`): find the CLIs, read version and sign-in state, same paths and answers. See [OD-B1](#od-b1-health-and-agents-in-rust-29-nov-2026). | OD-B0 | done, part open (branch `od-b1-port-health-agents`, code `957da4d`, no pull request): both groups 100% in `ported.json`, checked in `npm run gate:od:fixture` and CI. Open: model lists that need the CLI run beyond its probes; the two action routes' real work; the switch of the web app. |
-| OD-B2… | One card per further API group, in the order Spekin uses them (projects, runs and streaming, artifacts, uploads, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
+| OD-B2 | The `projects` group in Rust (`crates/spekin-server/src/projects/`): list, create, read, update, delete, workspace scope, tabs, share state; the gate handles stateful groups. See [OD-B2](#od-b2-projects-in-rust-30-nov-2026). | OD-B0 | done, part open (branch `od-b2-port-projects`, code `01a1754`, no pull request): `projects` 100% on 85 cases and listed in `ported.json`. Open: the sub-resources of a project (files, conversations, events, duplicate), plugin and workspace creation, the switch of the web app. |
+| OD-B3… | One card per further API group, in the order Spekin uses them (runs and streaming, artifacts, uploads, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
 
 Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (project create in core, WIP) and `ra-2a-runner` (Rust runner for claude CLI, API key and a fake, WIP).
 
@@ -88,6 +89,7 @@ clean SPK_API_PORT=9185 npm run gate:od   # the Rust server
 - **Rules** (`rules.json`, `all` plus per group). Paths: `$`, `.key`, `['a.b']`, `[0]`, `[*]`, `..key`; a streamed answer's root is the event list. `ignore` compares only the type (a missing key still shows). `unordered` marks arrays compared in any order (`"$.list"` or `{ "path": "$.list", "by": "id" }`); none is marked yet. `private` is never saved and compared by type.
 - **Result per group:** `ported 100%`, `ported N/M (diffs listed)`, or `not ported` (the Rust server answers 404 to all of them). Exit 1 only when a group listed in `ported.json` is below 100% or has no cases; other groups are report-only. Exit 2 when the gate cannot run (no server, broken file).
 - **Switching a group to Rust:** add its name to `ported.json` in the same change.
+- **Stateful groups (OD-B2).** `rules.json` marks them `"stateful": true`. Their cases are a script: every pair is saved (repeats too) and replayed in number order on an **empty data folder**; `fresh` names the check, and the gate stops (exit 2) if the server already holds records. `capture` lists the paths of values the server creates (ids, binding time stamps): the gate learns the new value from each answer and puts it into later requests and expected answers. An id is learnt once, only from the same shape (UUID or not), and one new id never stands for two recorded ones. `mount` is a path prefix this server serves the group under. To check the daemon against its own cases, add `SPEKIN_PARITY_TARGET=engine` (no mount).
 
 **Fixture environment (OD-B1).** `health` and `agents` are recorded and replayed in a made-up computer, `tools/parity/fixture.mjs`: an empty home, a minimal PATH, `OD_AGENT_HOME` (so no Homebrew or `/usr/local` CLI is found), fake agent CLIs that answer only the version and sign-in probes, one `*_BIN` override from the environment and one from Settings (`app-config.json`). Their cases cover found, not found, fallback names, both overrides, a broken or non-executable install, signed in, signed out, unknown sign-in, a harness profile and the two model files. The agents rules compare paths and versions, because the fixture makes them the same everywhere; `searchedDirs` stays private.
 
@@ -103,7 +105,11 @@ curl -s http://127.0.0.1:9187/api/health; curl -s http://127.0.0.1:9187/api/agen
 curl -sN 'http://127.0.0.1:9187/api/agents?stream=1'
 curl -s -X POST http://127.0.0.1:9187/api/agents/claude/oauth-launch
 curl -s -X POST http://127.0.0.1:9187/api/agents/claude/companion/install
-SPK_API_PORT=9186 node tools/parity/fixture.mjs run -- npm run gate:od   # self-check: the daemon, 100%
+# projects (stateful): record on a new fixture folder, so delete $SPK_PARITY_ROOT before terminal 1
+rm -rf tools/parity/cases/projects
+SPEKIN_RECORD_PORT=9187 node tools/parity/scenarios/projects.mjs                    # terminal 3, recorder running
+# self-check: the daemon against its own cases, 100%. For projects restart terminal 1 on a new folder first.
+SPK_API_PORT=9186 SPEKIN_PARITY_TARGET=engine node tools/parity/fixture.mjs run -- npm run gate:od
 node tools/parity/fixture.mjs run -- npm run gate:od                     # the Rust server of npm run app
 ```
 
@@ -114,7 +120,7 @@ Cases of 29 Nov 2026 (engine 0.27.3): `health` 1, `agents` 4. Engine against its
 **Open:**
 - Traffic of `npm run e2e:live` is not recorded by itself: the web app's `/od` proxy uses the daemon's own port. It needs a small switch in `tools/app` to point the proxy at the recorder.
 - `gate:od` needs a running server. CI runs `gate:od:fixture` in its `rust` job (OD-B1); `npm run gate` runs the tool's tests, not the replay, and GitHub CI does not run the tool's tests. A later group whose cases do not depend on the fixture still replays inside it.
-- Replay goes group by group (A to Z), then by case number. Ids a server creates are not carried into later requests, and a repeated identical pair is saved once. The first card with stateful flows (projects) must settle this, and start both servers from an empty data folder.
+- Replay goes group by group (A to Z), then by case number. A group that depends on another group's records is not handled yet (runs will need projects).
 - A redacted value in a request is replayed as `[redacted]`. WebSocket upgrades are not proxied.
 
 ### OD-B1: health and agents in Rust (29 Nov 2026)
@@ -151,6 +157,47 @@ Repo github.com/yravg/Spekin, branch od-b1-port-health-agents. Read AGENTS.md, t
 ("How the parity gate works" and "OD-B1"). Run: npm ci && npm run gate && npm run gate:od:fixture (both exit 0).
 Next step: the lead decides on the open points in "What the switch needs" (model lists first), then does the switch
 or starts the next group card. Do not edit definitions.json by hand.
+```
+
+### OD-B2: projects in Rust (30 Nov 2026)
+
+**Where:** `crates/spekin-server/src/projects/` (`create.rs` and `update.rs` are the pure rules), `local.rs` (the origin and host guard, shared with agents), `crates/spekin-store-fs/src/docs.rs` (`DocStore`: one JSON file per id, atomic). `projects/catalog.json` (152 design systems, 295 skills, their old names, required inputs of the default scenario plugins) is written by `node tools/parity/project-catalog.mjs` (`--check` compares it); run it, then record again, whenever the submodule moves.
+
+**Paths:** this server serves the group under **`/od/api/projects`**, not `/api/projects`: `GET /api/projects` and `GET /api/projects/{id}` are Spekin's own routes (OD-A2) with another shape, and the web app uses them today. `/od/api/...` is what the web app already calls on the engine, and the OD-C12 guard works unchanged with `<rust>/od` as its engine base. Cases are recorded with the engine's paths; `rules.json` `mount` adds the prefix. **Lead decision to confirm.**
+
+**Served** (what Spekin's `data/od.ts` and OpenDesign's mounted screens call, captured in a browser; `DELETE`, which the dialog could not send there, and `share-state` were read from the engine's source and checked with requests): `GET` and `POST /od/api/projects`; `GET` (with `ensureDir`), `PATCH`, `DELETE /od/api/projects/{id}`; `GET …/workspace-scope`; `GET` and `PUT …/tabs`; `GET …/share-state` (the delete dialog reads it). `DELETE` is permanent, as the engine's; Spekin's screens never reach it (OD-C12 guard, unchanged).
+
+**Storage:** records in `$SPEKIN_DATA/engine/projects/<id>.json` (project, its first conversation, tabs; `~` before a capital letter). Project files stay at `$SPEKIN_DATA/od/projects/<id>`, where the engine keeps them. Nothing is written to the engine's database, and its existing projects are **not** imported.
+
+**Evidence (macOS, Node 26.13.0):** 85 cases recorded in the fixture with `tools/parity/scenarios/projects.mjs`, read for private data (only `<data>` paths and `example.invalid`). Daemon against its own cases: `health`, `agents`, `projects` 100%. `npm run gate:od:fixture`: all three 100% against Rust. The gate was seen to fail on two deliberate breaks (a changed message: 84/85; a delete that keeps the record: 80/85). `npm run gate` exit 0 (vitest 42 files, 317 tests; Rust 429 passed; parity tool tests 62); `cargo clippy --workspace --all-targets -- -D warnings` clean.
+
+**Differences from the engine** (none shows in the recorded cases):
+
+- Not served (404): files, folders, search, previews, conversations, messages, comments, events, duplicate, move and batch routes, `/api/workspaces/…/projects`, submissions, working directory.
+- `501 NOT_IMPLEMENTED`: create with `pluginId`, `appliedPluginSnapshotId` or a valid `exampleReference` (plugins group); create with both workspace headers; share state with them. The engine answers 404 for an unknown plugin. Workspace headers on other routes are ignored.
+- The scenario binding is recorded, but no plugin snapshot is stored: `GET /api/applied-plugins/{id}` on the engine does not know the id.
+- Only bundled design systems and skills are accepted; ones the user made are "not found". Templates seed no files. Project locations other than the data folder are "unknown". A rename is not written through to a design system.
+- List: every status is `not_started` (runs are not ported). The daemon-owned `orchestratorWorkspace` in a patch gets the "can only be set via" message even when malformed. Bindings sent back in a patch are compared by value, not key order.
+- Request bodies are limited to 1 MB (engine 4 MB). A non-string `name` or `pendingPrompt` gets this server's 400 text. An id whose file name would pass 200 bytes is refused.
+
+**Found while recording (engine behaviour, not changed):** in OpenDesign's mounted screens, when not signed in to a workspace, the delete dialog reads `share-state`, gets 409, says "Something went wrong" and keeps Delete disabled (seen with the cloud off). So the OD-C12 soft delete cannot be reached from that dialog in this state; `od-c12.mjs` sends the `DELETE` itself.
+
+**What the switch needs** (not done; the web app still uses the engine):
+
+1. Port `runs`, files and conversations first, or the engine will not know a project this server made.
+2. Import the engine's existing projects (SQLite) into the records.
+3. Proxy: send the served `/od/api/projects` routes to the Rust server without rewrite; the guard's `od` base becomes `<rust>/od`. Keep the rest on the engine.
+4. CORS allows `GET` and `POST` only: fine behind the proxy, not for a direct cross-origin call with `PATCH`, `PUT` or `DELETE`.
+
+**Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24, `npm run harness` and the sweep (no UI change, skipped by the card), `e2e:live`, any screen against the Rust routes, the delete dialog when signed in, a full disk, two servers on one data folder.
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b2-port-projects. Read AGENTS.md, then docs/handoff/real-app.md
+("How the parity gate works" and "OD-B2"). Run: git submodule update --init vendor/open-design && npm ci
+&& npm run gate && npm run gate:od:fixture (both exit 0). Next step: the lead confirms the /od/api/projects
+path and merges; then the next group card (runs and streaming). Do not edit catalog.json by hand.
 ```
 
 ### Proof for every card

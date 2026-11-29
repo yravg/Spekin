@@ -1,0 +1,19 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-gate-log",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "skillId": "no-such-skill"
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "SKILL_NOT_FOUND",
+      "message": "skill not found"
+    }
+  }
+}

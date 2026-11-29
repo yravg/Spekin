@@ -1,0 +1,32 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-crane-poster",
+    "name": "Crane poster",
+    "metadata": {
+      "kind": "image"
+    }
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-crane-poster",
+      "name": "Crane poster",
+      "skillId": null,
+      "designSystemId": null,
+      "metadata": {
+        "kind": "image"
+      },
+      "createdAt": 1795971355188,
+      "updatedAt": 1795971355188,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "c7fb5ef9-93ce-4ebc-86da-868971eb52d5"
+  }
+}

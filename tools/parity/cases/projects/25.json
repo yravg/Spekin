@@ -1,0 +1,26 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-bad",
+    "name": "x",
+    "metadata": {
+      "kind": "prototype",
+      "linkedDirs": [
+        "relative/folder"
+      ]
+    }
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "INVALID_LINKED_DIR",
+      "message": "linked dir must be an absolute path: relative/folder"
+    }
+  }
+}

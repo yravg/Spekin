@@ -1,0 +1,21 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-bad",
+    "name": "x",
+    "designSystemId": "no-such-system"
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "DESIGN_SYSTEM_NOT_FOUND",
+      "message": "design system not found"
+    }
+  }
+}

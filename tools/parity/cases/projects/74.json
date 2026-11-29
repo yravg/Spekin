@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-bad/tabs",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "project not found"
+  }
+}

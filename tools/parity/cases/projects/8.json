@@ -1,0 +1,46 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-new-generation",
+    "name": "Template run",
+    "metadata": {
+      "kind": "template"
+    },
+    "pluginInputs": {
+      "artifactKind": "dashboard",
+      "audience": "yard planners",
+      "topic": "berth plan"
+    }
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-new-generation",
+      "name": "Template run",
+      "skillId": null,
+      "designSystemId": null,
+      "metadata": {
+        "kind": "template",
+        "scenarioBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "pluginId": "od-new-generation",
+          "snapshotId": "c780b5e6-94b8-43a4-8c39-97b38a4dbd65",
+          "boundAt": 1795971355417
+        }
+      },
+      "appliedPluginSnapshotId": "c780b5e6-94b8-43a4-8c39-97b38a4dbd65",
+      "createdAt": 1795971355361,
+      "updatedAt": 1795971355361,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "ca7aacd3-738e-455b-a0f9-d28dda6b6d76",
+    "appliedPluginSnapshotId": "c780b5e6-94b8-43a4-8c39-97b38a4dbd65"
+  }
+}

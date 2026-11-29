@@ -1,0 +1,24 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-gate-log",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "metadata": {
+      "kind": "prototype",
+      "scenarioBinding": {
+        "snapshotId": "mine"
+      }
+    }
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "scenarioBinding is daemon-owned"
+    }
+  }
+}

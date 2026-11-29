@@ -220,10 +220,12 @@ async fn request_timeout(State(cfg): State<HardeningConfig>, req: Request, next:
     }
 }
 
-/// Security headers on every response. `no-store` is scoped to `/api`, where
-/// living-spec and audit data are served.
+/// Security headers on every response. `no-store` is scoped to the API paths, where
+/// living-spec, audit and project data are served.
 async fn security_headers(req: Request, next: Next) -> Response {
-    let is_api = req.uri().path().starts_with("/api");
+    let path = req.uri().path();
+    // `/od/api` is the engine's contract, served here once a group is ported (OD-B2).
+    let is_api = path.starts_with("/api") || path.starts_with("/od/api");
     let mut res = next.run(req).await;
     let headers: &mut HeaderMap = res.headers_mut();
     headers.insert(

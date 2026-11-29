@@ -1,0 +1,43 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-gate-log/tabs",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "tabs": [],
+    "active": 3,
+    "browserTabs": [
+      {
+        "id": "b1",
+        "label": "Yard",
+        "url": "https://example.invalid",
+        "insertAfter": null,
+        "title": " ",
+        "extra": 1
+      },
+      {
+        "id": "",
+        "label": "dropped"
+      },
+      "dropped"
+    ]
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "tabs": [],
+    "active": null,
+    "browserTabs": [
+      {
+        "id": "b1",
+        "label": "Yard",
+        "insertAfter": null,
+        "url": "https://example.invalid"
+      }
+    ],
+    "hasSavedState": true,
+    "updatedAt": 1795971357595
+  }
+}

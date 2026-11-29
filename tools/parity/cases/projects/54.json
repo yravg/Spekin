@@ -1,0 +1,19 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-berth-board",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "metadata": null
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "metadata cannot be cleared while strategyBinding is daemon-owned"
+    }
+  }
+}

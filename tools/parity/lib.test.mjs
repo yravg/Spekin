@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  compareCase, createEventParser, createRedactor, diff, groupOf, groupStatus, gateExitCode, loadCases, normalise, parseBody, parsePath, readPorted, reportMarkdown, rulesFor, saveCase,
+  compareCase, createEventParser, createIdMap, createRedactor, diff, groupOf, groupStatus, gateExitCode, loadCases, normalise, parseBody, parsePath, readPorted, reportMarkdown, rulesFor, saveCase,
 } from './lib.mjs';
 
 const dir = (t) => {
@@ -310,4 +310,68 @@ test('the report names each group, whether it is required, and the differences o
   assert.match(md, /agents\/2\.json\`? .*GET \/api\/agents\?a=1/);
   assert.match(md, /\$\.x\|y.*expected.*1.*got.*2/);
   assert.doesNotMatch(md, /agents\/1\.json/);
+});
+
+// ---- Stateful groups (card OD-B2): ids the server creates ----
+
+const UUID_A = '11111111-1111-4111-8111-111111111111';
+const UUID_B = '22222222-2222-4222-8222-222222222222';
+const UUID_C = '33333333-3333-4333-8333-333333333333';
+
+test('a stateful group keeps its rules: mount, capture paths and the empty-data check', () => {
+  const stateful = { stateful: true, mount: '/od', capture: ['$.conversationId'], fresh: { path: '/api/projects', empty: '$.projects' } };
+  const file = { groups: { projects: stateful } };
+  const r = rulesFor(file, 'projects');
+  for (const [key, value] of Object.entries(stateful)) assert.deepEqual(r[key], value, key);
+  assert.equal(rulesFor(file, 'health').stateful, undefined);
+});
+
+test('an id the server created replaces the recorded one everywhere after it', () => {
+  const ids = createIdMap(['$.conversationId', '$.project.appliedPluginSnapshotId']);
+  ids.learn({ conversationId: UUID_A, project: { appliedPluginSnapshotId: UUID_B } }, { conversationId: UUID_C, project: { appliedPluginSnapshotId: UUID_A } });
+  assert.deepEqual(
+    ids.swap({ path: '/api/x/' + UUID_A, query: 'c=' + UUID_A + '&s=' + UUID_B, body: { list: [UUID_A, 'keep', 7, null], [UUID_B]: 'key' } }),
+    { path: '/api/x/' + UUID_C, query: 'c=' + UUID_C + '&s=' + UUID_A, body: { list: [UUID_C, 'keep', 7, null], [UUID_A]: 'key' } },
+    'both maps apply at once, so a swapped pair does not chain',
+  );
+});
+
+test('an id is learnt once, and only when the server gave an id of the same shape', () => {
+  const ids = createIdMap(['$.id']);
+  ids.learn({ id: UUID_A }, { id: 'not-a-uuid' });
+  ids.learn({ id: UUID_B }, { id: '' });
+  ids.learn({ id: UUID_C }, {});
+  assert.equal(ids.swap(UUID_A + UUID_B + UUID_C), UUID_A + UUID_B + UUID_C);
+  ids.learn({ id: UUID_A }, { id: UUID_C });
+  ids.learn({ id: UUID_A }, { id: UUID_B });
+  assert.equal(ids.swap(UUID_A), UUID_C, 'the first answer stays');
+});
+
+test('a server that reuses one id for two records is not covered up', () => {
+  const ids = createIdMap(['$.id']);
+  ids.learn({ id: UUID_A }, { id: UUID_C });
+  ids.learn({ id: UUID_B }, { id: UUID_C });
+  assert.equal(ids.swap(UUID_B), UUID_B);
+  // A client-chosen id comes back as it was sent; the server may not mint it again.
+  ids.learn({ id: 'client-id' }, { id: 'client-id' });
+  ids.learn({ id: UUID_B }, { id: 'client-id' });
+  assert.equal(ids.swap(UUID_B), UUID_B);
+});
+
+test('a stateful group keeps a repeated pair, so a replay sees every step', (t) => {
+  const d = dir(t);
+  const rules = { groups: { projects: { stateful: true } } };
+  const list = recorded({ path: '/api/projects', response: { projects: [] } });
+  assert.equal(saveCase(d, list, rules), join(d, 'projects', '1.json'));
+  assert.equal(saveCase(d, list, rules), join(d, 'projects', '2.json'));
+});
+
+test('a time the server stamped is carried too, because a later request echoes it', () => {
+  const ids = createIdMap(['$.boundAt', '$.n']);
+  ids.learn({ boundAt: 1795970547644, n: 3 }, { boundAt: 1795970999999, n: 4 });
+  assert.deepEqual(ids.swap({ boundAt: 1795970547644, other: 3, list: [1795970547644] }), { boundAt: 1795970999999, other: 3, list: [1795970999999] }, 'small numbers are never swapped');
+  // Two records may be stamped in the same millisecond.
+  const two = createIdMap(['$.a', '$.b']);
+  two.learn({ a: 1795970000001, b: 1795970000002 }, { a: 1795970000009, b: 1795970000009 });
+  assert.deepEqual(two.swap([1795970000001, 1795970000002]), [1795970000009, 1795970000009]);
 });

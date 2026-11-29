@@ -1,0 +1,42 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-yard-deck",
+    "name": "Yard deck",
+    "metadata": {
+      "kind": "deck"
+    }
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-yard-deck",
+      "name": "Yard deck",
+      "skillId": null,
+      "designSystemId": null,
+      "metadata": {
+        "kind": "deck",
+        "scenarioBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "pluginId": "example-simple-deck",
+          "snapshotId": "2f70efd8-1a6d-4482-af77-882c328625a4",
+          "taskProfile": "ppt",
+          "boundAt": 1795971355158
+        }
+      },
+      "appliedPluginSnapshotId": "2f70efd8-1a6d-4482-af77-882c328625a4",
+      "createdAt": 1795971355091,
+      "updatedAt": 1795971355091,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "0b792956-dba3-42d5-8232-bcde071402f5",
+    "appliedPluginSnapshotId": "2f70efd8-1a6d-4482-af77-882c328625a4"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-marketing",
+    "name": "Launch page",
+    "metadata": {
+      "kind": "prototype",
+      "intent": "marketing"
+    },
+    "automaticStrategyTaskProfile": "marketing"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-marketing",
+      "name": "Launch page",
+      "skillId": null,
+      "designSystemId": null,
+      "metadata": {
+        "kind": "prototype",
+        "intent": "marketing",
+        "strategyBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "taskProfile": "marketing",
+          "boundAt": 1795971355561
+        }
+      },
+      "createdAt": 1795971355561,
+      "updatedAt": 1795971355561,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "a0310e37-07c9-4aef-adff-e8f56c731502"
+  }
+}

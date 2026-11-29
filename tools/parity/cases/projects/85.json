@@ -1,0 +1,36 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-gate-log",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-gate-log",
+      "name": "Meranti gate log, west",
+      "skillId": null,
+      "designSystemId": null,
+      "pendingPrompt": "A gate log for the Meranti Yard",
+      "metadata": {
+        "kind": "prototype",
+        "platform": "desktop",
+        "scenarioBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "pluginId": "example-web-prototype",
+          "snapshotId": "20284d70-7264-4be8-8a6d-ff0bdfe81675",
+          "taskProfile": "prototype",
+          "boundAt": 1795971354912
+        }
+      },
+      "appliedPluginSnapshotId": "20284d70-7264-4be8-8a6d-ff0bdfe81675",
+      "createdAt": 1795971354844,
+      "updatedAt": 1795971356758,
+      "lastUserQueryAt": null,
+      "workspaceId": null
+    },
+    "resolvedDir": "<data>/od/projects/meranti-gate-log"
+  }
+}

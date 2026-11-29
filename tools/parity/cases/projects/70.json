@@ -1,0 +1,23 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-gate-log/tabs",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "tabs": [],
+    "active": null,
+    "browserTabs": [
+      {
+        "id": "b1",
+        "label": "Yard",
+        "insertAfter": null,
+        "url": "https://example.invalid"
+      }
+    ],
+    "hasSavedState": true,
+    "updatedAt": 1795971357595
+  }
+}

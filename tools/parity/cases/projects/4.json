@@ -1,0 +1,43 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-yard-note",
+    "conversationId": "meranti-yard-note-chat",
+    "name": "Yard Note",
+    "skillId": null,
+    "designSystemId": null,
+    "pendingPrompt": "A note for the yard office",
+    "metadata": {
+      "kind": "other",
+      "nameSource": "prompt"
+    },
+    "conversationMode": "design",
+    "pluginInputs": {
+      "prompt": "A note for the yard office"
+    }
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-yard-note",
+      "name": "Yard Note",
+      "skillId": null,
+      "designSystemId": null,
+      "pendingPrompt": "A note for the yard office",
+      "metadata": {
+        "kind": "other",
+        "nameSource": "prompt"
+      },
+      "createdAt": 1795971355006,
+      "updatedAt": 1795971355006,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "meranti-yard-note-chat"
+  }
+}

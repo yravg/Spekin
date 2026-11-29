@@ -1,0 +1,14 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-gate-log/tabs",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "tabs": [],
+    "active": null,
+    "hasSavedState": false
+  }
+}

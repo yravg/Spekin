@@ -21,6 +21,8 @@ reqwest.workspace = true
 futures-util.workspace = true
 # Object-safe async `Store` trait (ADR 0008). Licence: MIT OR Apache-2.0.
 async-trait = "0.1"
+# Random bytes for the ids the server creates (OD-B2); already in the tree. Licence: MIT OR Apache-2.0.
+getrandom = "0.4"
 # Buffer the request body under a hard byte cap, including chunked bodies. Licence: MIT.
 http-body-util = "0.1"
 
