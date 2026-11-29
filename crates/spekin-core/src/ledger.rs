@@ -1,13 +1,16 @@
-//! Hosted credit ledger: `estimate -> reserve(max) -> settle(actual) / refund`,
+//! Credit ledger: `estimate -> reserve(max) -> settle(actual) / refund`,
 //! with per-run, per-person, per-project and concurrency caps, plus 70% / 90% warnings.
 //!
 //! Pure domain logic (no IO, no clocks). Data shapes follow S36 (`sample/parts/models.mjs`)
-//! and PRD SPK-T-06, AC-SPK-8/9. Only Hosted runs touch this ledger (ADR 0005).
+//! and PRD SPK-T-06, AC-SPK-8/9. Only Hosted runs spend Spekin credits (ADR 0005): a run on the
+//! user's own agent or API key is recorded with its tokens, holds nothing and is charged 0.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::model_source::ModelSourceKind;
 
 /// Fixed warning threshold (amber banner on S36).
 pub const WARN_THRESHOLD_PCT: u64 = 70;
@@ -86,7 +89,7 @@ pub enum ReservationStatus {
     Cancelled,
 }
 
-/// A reservation held for a single hosted run.
+/// One open or settled run: the credits it holds (none unless Hosted bills it) and its outcome.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Reservation {
@@ -97,6 +100,13 @@ pub struct Reservation {
     pub charged: u32,
     pub refunded: u32,
     pub status: ReservationStatus,
+    /// Who bills the run. Only [`ModelSourceKind::Hosted`] holds or spends credits.
+    #[serde(default)]
+    pub source: ModelSourceKind,
+    /// The usage the run reported when it was settled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tokens: Option<RunTokens>,
 }
 
 /// Outcome returned by [`Ledger::settle`], [`Ledger::cancel`], or [`Ledger::cancel_with_usage`].
@@ -110,6 +120,11 @@ pub struct Settlement {
     pub charged: u32,
     pub refunded: u32,
     pub cancelled: bool,
+    #[serde(default)]
+    pub source: ModelSourceKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tokens: Option<RunTokens>,
 }
 
 /// Entry kind recorded in the immutable ledger log (S36 `MODELS_LEDGER`).
@@ -133,6 +148,11 @@ pub struct LedgerEntry {
     pub credits: u32,
     /// Remaining credits under the project cap immediately after this entry.
     pub project_left: u32,
+    #[serde(default)]
+    pub source: ModelSourceKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tokens: Option<RunTokens>,
 }
 
 /// Current usage totals and severity for a project or person (S36 `MODELS_USAGE`).
@@ -146,10 +166,26 @@ pub struct UsageSnapshot {
     pub cap: u32,
     pub left: u32,
     pub severity: UsageSeverity,
+    /// The usage of runs somebody else bills; absent until one has been settled. Not credits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub outside: Option<OutsideUsage>,
+}
+
+/// Runs on the user's own agent or API key: counted and measured, never charged (ADR 0005).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OutsideUsage {
+    /// Settled runs.
+    pub runs: u32,
+    #[ts(type = "number")]
+    pub input_tokens: u64,
+    #[ts(type = "number")]
+    pub output_tokens: u64,
 }
 
 /// The token usage a real run reports (OD-A3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct RunTokens {
     pub input_tokens: u32,
@@ -256,12 +292,29 @@ impl Ledger {
         &self.entries
     }
 
-    /// Number of currently active (in-flight) reservations.
+    /// Number of in-flight hosted reservations: the runs the concurrency cap counts.
     pub fn active_count(&self) -> u32 {
         self.reservations
             .values()
-            .filter(|r| r.status == ReservationStatus::Active)
+            .filter(|r| r.status == ReservationStatus::Active && r.source.charges_credits())
             .count() as u32
+    }
+
+    /// The totals of the settled runs that cost no credits, if there are any.
+    fn outside_usage(&self) -> Option<OutsideUsage> {
+        let mut total = OutsideUsage::default();
+        for run in self
+            .reservations
+            .values()
+            .filter(|r| !r.source.charges_credits() && r.status != ReservationStatus::Active)
+        {
+            total.runs = total.runs.saturating_add(1);
+            if let Some(tokens) = run.tokens {
+                total.input_tokens += u64::from(tokens.input_tokens);
+                total.output_tokens += u64::from(tokens.output_tokens);
+            }
+        }
+        (total.runs > 0).then_some(total)
     }
 
     /// Total credits currently held in active reservations across the project.
@@ -296,6 +349,7 @@ impl Ledger {
             cap: self.caps.project,
             left,
             severity: severity_for(committed, self.caps.project),
+            outside: self.outside_usage(),
         }
     }
 
@@ -313,6 +367,7 @@ impl Ledger {
             cap: self.caps.person,
             left,
             severity: severity_for(committed, self.caps.person),
+            outside: None,
         }
     }
 
@@ -325,6 +380,30 @@ impl Ledger {
         idempotency_key: impl Into<String>,
         est: &RunEstimate,
     ) -> Result<Reservation, LedgerError> {
+        self.reserve_for(
+            ModelSourceKind::Hosted,
+            run_id,
+            person_id,
+            idempotency_key,
+            est,
+        )
+    }
+
+    /// Open a run of `source`. A Hosted run holds `est.reserve` credits against every cap; a run
+    /// somebody else bills holds nothing, so no cap refuses it and it takes no concurrency slot.
+    pub fn reserve_for(
+        &mut self,
+        source: ModelSourceKind,
+        run_id: impl Into<String>,
+        person_id: impl Into<String>,
+        idempotency_key: impl Into<String>,
+        est: &RunEstimate,
+    ) -> Result<Reservation, LedgerError> {
+        let hold = if source.charges_credits() {
+            est.reserve
+        } else {
+            0
+        };
         let run_id = run_id.into();
         let person_id = person_id.into();
         let idempotency_key = idempotency_key.into();
@@ -333,7 +412,8 @@ impl Ledger {
         if let Some(existing) = self.reservations.get(&run_id) {
             if existing.idempotency_key == idempotency_key
                 && existing.person_id == person_id
-                && existing.reserved == est.reserve
+                && existing.reserved == hold
+                && existing.source == source
             {
                 return Ok(existing.clone());
             }
@@ -350,6 +430,22 @@ impl Ledger {
                 idempotency_key,
                 existing_run_id: existing.run_id.clone(),
             });
+        }
+
+        if !source.charges_credits() {
+            let reservation = Reservation {
+                run_id: run_id.clone(),
+                person_id,
+                idempotency_key,
+                reserved: 0,
+                charged: 0,
+                refunded: 0,
+                status: ReservationStatus::Active,
+                source,
+                tokens: None,
+            };
+            self.reservations.insert(run_id, reservation.clone());
+            return Ok(reservation);
         }
 
         // Enforce all four caps before mutating state.
@@ -395,6 +491,8 @@ impl Ledger {
             charged: 0,
             refunded: 0,
             status: ReservationStatus::Active,
+            source,
+            tokens: None,
         };
         self.reservations
             .insert(run_id.clone(), reservation.clone());
@@ -407,6 +505,8 @@ impl Ledger {
             kind: LedgerEntryKind::Reserve,
             credits: est.reserve,
             project_left,
+            source,
+            tokens: None,
         });
 
         Ok(reservation)
@@ -444,20 +544,26 @@ impl Ledger {
             .collect()
     }
 
-    /// Settle a run at the charge its reported token usage comes to (see [`usage_credits`]).
+    /// Settle a run with the token usage it reported: a Hosted run is charged what that comes to
+    /// (see [`usage_credits`]); a run somebody else bills holds nothing, so it is charged 0. The
+    /// first settlement's usage is the one kept.
     pub fn settle_usage(
         &mut self,
         run_id: &str,
         tokens: RunTokens,
     ) -> Result<Settlement, LedgerError> {
-        let reserved = self
+        let run = self
             .reservations
-            .get(run_id)
+            .get_mut(run_id)
             .ok_or_else(|| LedgerError::NoReservation {
                 run_id: run_id.to_string(),
-            })?
-            .reserved;
-        self.settle(run_id, usage_credits(tokens, reserved))
+            })?;
+        // The charge is capped at the hold, so settling an active run cannot be refused.
+        if run.status == ReservationStatus::Active {
+            run.tokens = Some(tokens);
+        }
+        let charge = usage_credits(tokens, run.reserved);
+        self.settle(run_id, charge)
     }
 
     /// Settle an active reservation with the actual credits consumed, refunding the remainder.
@@ -503,6 +609,8 @@ impl Ledger {
                         charged: existing.charged,
                         refunded: existing.refunded,
                         cancelled: false,
+                        source: existing.source,
+                        tokens: existing.tokens,
                     });
                 }
                 return Err(LedgerError::AlreadySettled {
@@ -520,6 +628,8 @@ impl Ledger {
                         charged: existing.charged,
                         refunded: existing.refunded,
                         cancelled: true,
+                        source: existing.source,
+                        tokens: existing.tokens,
                     });
                 }
                 return Err(LedgerError::AlreadyCancelled {
@@ -543,6 +653,7 @@ impl Ledger {
         let refunded = reserved - actual;
         let person_id = existing.person_id.clone();
         let idempotency_key = existing.idempotency_key.clone();
+        let (source, tokens) = (existing.source, existing.tokens);
 
         // Update reservation status first so project_reserved() drops the hold.
         if let Some(res) = self.reservations.get_mut(run_id) {
@@ -570,6 +681,8 @@ impl Ledger {
                 kind: LedgerEntryKind::Settle,
                 credits: actual,
                 project_left: left_after_settle,
+                source,
+                tokens,
             });
         }
 
@@ -582,6 +695,8 @@ impl Ledger {
                 kind: LedgerEntryKind::Refund,
                 credits: refunded,
                 project_left,
+                source,
+                tokens,
             });
         }
 
@@ -592,6 +707,8 @@ impl Ledger {
             charged: actual,
             refunded,
             cancelled,
+            source,
+            tokens,
         })
     }
 }

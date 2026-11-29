@@ -201,6 +201,7 @@ describe('Core API client (IMP-26): typed requests, responses and 4xx errors', (
       charged: 0,
       refunded: 0,
       status: 'active',
+      source: 'hosted',
     };
     const resSpy = mockFetch(json(res));
     await expect(
@@ -411,6 +412,7 @@ describe('Audit and restore API client (IMP-31)', () => {
       charged: 24,
       refunded: 12,
       cancelled: false,
+      source: 'hosted',
     };
     const req: SettleRunRequest = { run_id: 'run-0429', actual: 24 };
     const spy = mockFetch(json(settlement));

@@ -60,6 +60,7 @@ export type { Ledger } from './generated/Ledger';
 export type { LedgerCaps } from './generated/LedgerCaps';
 export type { LedgerEntry } from './generated/LedgerEntry';
 export type { LedgerEntryKind } from './generated/LedgerEntryKind';
+export type { OutsideUsage } from './generated/OutsideUsage';
 export type { LedgerError } from './generated/LedgerError';
 export type { LibrarySkill } from './generated/LibrarySkill';
 export type { LicenseFile } from './generated/LicenseFile';

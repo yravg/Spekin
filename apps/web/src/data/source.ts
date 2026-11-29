@@ -362,6 +362,7 @@ interface SampleRunRecord {
   charged: number;
   refunded: number;
   status: 'active' | 'settled' | 'cancelled';
+  source: Reservation['source'];
 }
 
 interface SampleWrites {
@@ -455,6 +456,7 @@ function settlementFor(run: SampleRunRecord): Settlement {
     charged: run.charged,
     refunded: run.refunded,
     cancelled: run.status === 'cancelled',
+    source: run.source,
   };
 }
 
@@ -509,17 +511,21 @@ const sampleWritesSource: Pick<
     if (!estimated.ok) return estimated;
     const existing = sampleWrites.runs.get(req.run_id);
     if (existing && existing.idempotency_key === req.idempotency_key) return { ok: true, value: { ...existing } };
-    if (committedCredits() + estimated.value.reserve > sampleWrites.usage.cap) {
+    // Only a Hosted run holds credits (ADR 0005).
+    const source = req.source ?? 'hosted';
+    const hold = source === 'hosted' ? estimated.value.reserve : 0;
+    if (hold && committedCredits() + hold > sampleWrites.usage.cap) {
       return failure('error', 'the reserve does not fit the monthly cap');
     }
     const run: SampleRunRecord = {
       run_id: req.run_id,
       person_id: req.person_id,
       idempotency_key: req.idempotency_key,
-      reserved: estimated.value.reserve,
+      reserved: hold,
       charged: 0,
       refunded: 0,
       status: 'active',
+      source,
     };
     sampleWrites.runs.set(req.run_id, run);
     sampleWrites.usage.reserved += run.reserved;

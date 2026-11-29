@@ -61,9 +61,10 @@ pub use handoff::{
     ManifestSelectionItem, RequiredInput, build_manifest, sha256_hex,
 };
 pub use ledger::{
-    CRIT_THRESHOLD_PCT, Ledger, LedgerCaps, LedgerEntry, LedgerEntryKind, LedgerError, Reservation,
-    ReservationStatus, RunEstimate, RunTokens, Settlement, TOKENS_PER_CREDIT, UsageSeverity,
-    UsageSnapshot, WARN_THRESHOLD_PCT, estimate, severity_for, usage_credits,
+    CRIT_THRESHOLD_PCT, Ledger, LedgerCaps, LedgerEntry, LedgerEntryKind, LedgerError,
+    OutsideUsage, Reservation, ReservationStatus, RunEstimate, RunTokens, Settlement,
+    TOKENS_PER_CREDIT, UsageSeverity, UsageSnapshot, WARN_THRESHOLD_PCT, estimate, severity_for,
+    usage_credits,
 };
 pub use live::{
     CheckProjectRequest, IDEA_MAX_CHARS, IDEA_MIN_CHARS, InitProjectRequest, LiveProjectError,

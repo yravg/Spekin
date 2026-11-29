@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DESIGN_RUN_ESTIMATE, NOT_LOCAL_AGENTS } from '../data/chat';
+import type { OutsideUsage } from '@spekin/contracts';
+import { NOT_LOCAL_AGENTS } from '../data/chat';
 import { OdError, odClient, type AgentInfo, type OdClient } from '../data/od';
 import { odRunClient, type OdRunClient } from '../data/od-run';
 import { Btn } from '../ui/Button';
@@ -177,14 +178,39 @@ export function LiveAgentsCard({
   );
 }
 
-/** The side column in live mode: what a run through a local agent costs, and what the ledger records. */
-export function LiveCliUsageCard({ used = 0 }: { used?: number }) {
+/**
+ * The side column in live mode, as the board draws "Local CLI": the runs the ledger recorded and
+ * their tokens. The agent's plan bills them, so they cost no Spekin credits (ADR 0005).
+ */
+export function LiveCliUsageCard({ usage }: { usage?: OutsideUsage | undefined }) {
+  const count = (n: number) => n.toLocaleString('en-US');
+  const rows: [string, string][] = usage
+    ? [
+        ['Runs', count(usage.runs)],
+        ['Tokens in / out', usage.input_tokens || usage.output_tokens ? count(usage.input_tokens) + ' / ' + count(usage.output_tokens) : 'not reported'],
+        ['Spekin credits used', 'none'],
+      ]
+    : [];
   return (
     <div className="mod-r mod-card" data-feature="F299">
       <div className="mod-h">Local CLI</div>
+      {usage ? (
+        <div className="mod-leg">
+          {rows.map(([name, value]) => (
+            <div key={name}>
+              <i className="l" />
+              <span>{name}</span>
+              <b className="mod-nr">{value}</b>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mod-p">
+          <b>No local runs recorded yet.</b>
+        </p>
+      )}
       <p className="mod-p">
-        <b>{used ? used.toLocaleString('en-US') + ' credits recorded in this project.' : 'No local runs recorded yet.'}</b> Your own agent&apos;s plan bills each run. Spekin also
-        records it in this project&apos;s ledger: it holds up to {DESIGN_RUN_ESTIMATE.reserve} credits, then settles at one credit per 1,000 tokens the run reports.
+        Billed by your agent&apos;s plan, not by Spekin: no credits are held or charged. This project&apos;s ledger records the tokens each run reports.
       </p>
     </div>
   );

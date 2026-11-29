@@ -7,13 +7,23 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// The three model sources (ADR 0005).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum ModelSourceKind {
+    /// The default, so that a record saved before it carried a source reads as Hosted.
+    #[default]
     Hosted,
     LocalCli,
     ApiProvider,
+}
+
+impl ModelSourceKind {
+    /// Only Hosted runs hold and spend Spekin credits (ADR 0005, AC-SPK-6/7). The user's own
+    /// agent plan or API provider bills the others.
+    pub fn charges_credits(&self) -> bool {
+        matches!(self, ModelSourceKind::Hosted)
+    }
 }
 
 /// Spekin Connector status for Local CLI (bring your own agent).
@@ -101,9 +111,9 @@ impl ModelSource {
         }
     }
 
-    /// Only Hosted jobs touch the Spekin credit ledger (ADR 0005, AC-SPK-6/7).
+    /// Only Hosted jobs reserve and spend Spekin credits (ADR 0005, AC-SPK-6/7).
     pub fn touches_ledger(&self) -> bool {
-        matches!(self, ModelSource::Hosted)
+        self.kind().charges_credits()
     }
 
     /// Whether this source can accept a job right now.

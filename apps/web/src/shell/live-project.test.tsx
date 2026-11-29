@@ -158,6 +158,30 @@ describe('S35 live project (OD-A2)', () => {
     expect(text()).not.toMatch(NO_SAMPLE);
   });
 
+  it("shows the tokens of the agent's runs in the meter and on usage, billed by the agent's plan (OD-A3b)", async () => {
+    const chat = fakeChat();
+    await draw('/p/p-1/design', fake([ready]), () => chat.chat);
+    const meter = () => container.querySelector('.sp-meter')?.textContent ?? '';
+    expect(meter()).not.toContain('tokens');
+    const usage = { used: 0, reserved: 0, pending: 0, committed: 0, cap: 5000, left: 5000, severity: 'calm' as const, outside: { runs: 2, input_tokens: 32, output_tokens: 17_496 } };
+    await chat.change({ usage });
+    expect(meter()).toContain('0 of 5,000 cr');
+    expect(meter()).toContain('17,528 tokens');
+    expect(meter()).toContain("billed by your agent's plan");
+
+    await click(container.querySelector('.sp-meter'));
+    expect(at).toBe('/p/p-1/usage');
+    const card = () => container.querySelector('[data-feature="F299"]')?.textContent ?? '';
+    expect(card()).toContain('Runs2');
+    expect(card()).toContain('Tokens in / out32 / 17,496');
+    expect(card()).toContain('Spekin credits usednone');
+    expect(card()).toContain("Billed by your agent's plan");
+    expect(card()).not.toContain('holds up to');
+
+    await chat.change({ usage: { ...usage, outside: { runs: 1, input_tokens: 0, output_tokens: 0 } } });
+    expect(card()).toContain('Tokens in / outnot reported');
+  });
+
   it('lets the user pick the agent that runs, claude until then', async () => {
     const chat = fakeChat();
     const choices = { agentChoice: vi.fn(async () => null), chooseAgent: vi.fn(async () => {}) };

@@ -27,6 +27,12 @@ export interface OdRunClient {
   files(projectId: string): Promise<OdFile[]>;
   /** The current version number of a file, or null when the engine keeps none. */
   fileRevision(projectId: string, name: string): Promise<number | null>;
+  /**
+   * Asks the engine to keep an HTML file as it is on disk and resolves its version number. Records
+   * nothing when the current version already holds that text. The engine does this itself only for
+   * a run that succeeded.
+   */
+  keepFileVersion(projectId: string, name: string): Promise<number>;
   fileText(projectId: string, name: string): Promise<string>;
   /** An address for a sandboxed preview of one file, with its relative assets. */
   previewUrl(projectId: string, name: string): Promise<{ src: string; expiresAt: number }>;
@@ -44,6 +50,13 @@ const isMessage = (v: unknown): v is OdMessage =>
 const isRun = (v: unknown): v is OdRun => isObject(v) && typeof v.id === 'string' && STATUSES.includes(v.status as string);
 const isFile = (v: unknown): v is OdFile =>
   isObject(v) && typeof v.name === 'string' && typeof v.kind === 'string' && typeof v.size === 'number' && typeof v.mtime === 'number';
+
+type Version = { id?: string; version: number; current?: boolean };
+const isVersion = (v: unknown): v is Version => isObject(v) && typeof v.version === 'number';
+/** The version the engine marks current, else the highest. */
+const currentOf = (versions: Version[]) => versions.find((v) => v.current) ?? [...versions].sort((a, b) => b.version - a.version)[0];
+/** The text reader drops a byte order mark; a kept version still has it. */
+const unmarked = (text: string) => text.replace(/^\uFEFF/, '');
 
 /** One server-sent event frame; null for a comment, an empty frame or data that is not a JSON object. */
 export function parseSseFrame(frame: string): OdRunEvent | null {
@@ -76,7 +89,9 @@ export function createOdRunClient(fetchImpl: Fetch = (url, init) => fetch(url, i
     if (!Array.isArray(items) || !items.every(is)) throw invalid(path);
     return items;
   }
-  return {
+  const versionsPath = (id: string, name: string) => project(id) + '/files/' + segments(name) + '/versions';
+  const versionsOf = (id: string, name: string) => list(versionsPath(id, name) + '?bootstrap=0', 'versions', isVersion);
+  const client: OdRunClient = {
     conversations: (id) => list(project(id) + '/conversations', 'conversations', isConversation),
     async createConversation(id) {
       const path = project(id) + '/conversations';
@@ -130,12 +145,19 @@ export function createOdRunClient(fetchImpl: Fetch = (url, init) => fetch(url, i
     },
     files: (id) => list(project(id) + '/files', 'files', isFile),
     async fileRevision(id, name) {
-      const versions = await list(
-        project(id) + '/files/' + segments(name) + '/versions?bootstrap=0',
-        'versions',
-        (v: unknown): v is { version: number; current: boolean } => isObject(v) && typeof v.version === 'number',
-      );
-      return (versions.find((v) => v.current) ?? versions.sort((a, b) => b.version - a.version)[0])?.version ?? null;
+      return currentOf(await versionsOf(id, name))?.version ?? null;
+    },
+    async keepFileVersion(id, name) {
+      const path = versionsPath(id, name);
+      const current = currentOf(await versionsOf(id, name));
+      if (current?.id) {
+        const [disk, kept] = await Promise.all([client.fileText(id, name), call(path + '/' + encodeURIComponent(current.id))]);
+        if (isObject(kept) && typeof kept.content === 'string' && unmarked(kept.content) === unmarked(disk)) return current.version;
+      }
+      // "ai": the agent wrote it, as the engine marks a successful run's versions.
+      const made = await call(path, { method: 'POST', body: { source: 'ai' } });
+      if (!isObject(made) || !isVersion(made.version)) throw invalid(path);
+      return made.version.version;
     },
     async fileText(id, name) {
       const url = base + project(id) + '/raw/' + segments(name);
@@ -166,6 +188,7 @@ export function createOdRunClient(fetchImpl: Fetch = (url, init) => fetch(url, i
       await call('/api/app-config', { method: 'PUT', body: { agentId } });
     },
   };
+  return client;
 }
 
 export const odRunClient: OdRunClient = createOdRunClient();

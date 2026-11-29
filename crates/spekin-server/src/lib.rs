@@ -38,8 +38,8 @@ use spekin_core::{
     BuildContextRequest, BuildManifestRequest, CapabilityRegistry, CheckSkillUpdateRequest,
     ContractsResponse, CopySkillRequest, DeletedProjectView, EditSkillRequest, EstimateRunRequest,
     GenUiValidation, GitHubSourceError, LedgerError, LibrarySkill, Manifest, ManifestError,
-    MemoryStore, ModelCapability, Project, ProjectEntry, ProjectState, ProposalError,
-    RejectProposalRequest, Rejection, RejectionReason, RequestContext, Reservation,
+    MemoryStore, ModelCapability, ModelSourceKind, Project, ProjectEntry, ProjectState,
+    ProposalError, RejectProposalRequest, Rejection, RejectionReason, RequestContext, Reservation,
     ReserveRunRequest, RestoreError, RevertRevisionRequest, Revision, RunEstimate, SETTLE_NOTE_MAX,
     SettleRunRequest, Settlement, SkillCheckRequest, SkillHistoryEntry, SkillLibrary,
     SkillLibraryError, SkillSourceKind, SkillUpdateOutcome, SkillsResponse, Stage, Store,
@@ -735,26 +735,43 @@ async fn reserve_run(
         .map_err(map_ledger_error)?;
     let Target { store, stamp, .. } = s.target(&id);
     let mut state = load_state(&store, &id).await?;
+    let source = req.source.unwrap_or_default();
     let reservation = state
         .ledger
-        .reserve(req.run_id, req.person_id, req.idempotency_key, &est)
+        .reserve_for(source, req.run_id, req.person_id, req.idempotency_key, &est)
         .map_err(map_ledger_error)?;
+    let summary = match billed_by(source) {
+        None => format!(
+            "reserved {} cr for run {}",
+            reservation.reserved, reservation.run_id
+        ),
+        Some(billed) => format!(
+            "opened run {} ({billed}); no Spekin credits are held",
+            reservation.run_id
+        ),
+    };
     audit_event(
         &mut state,
         stamp,
         AuditAction::Reserve,
         &reservation.run_id,
         None,
-        format!(
-            "reserved {} cr for run {}",
-            reservation.reserved, reservation.run_id
-        ),
+        summary,
     );
     store
         .save_state(&id, &state)
         .await
         .map_err(map_store_error)?;
     Ok(Json(reservation))
+}
+
+/// Who bills a run Spekin does not charge, as the audit log says it.
+fn billed_by(source: ModelSourceKind) -> Option<&'static str> {
+    match source {
+        ModelSourceKind::Hosted => None,
+        ModelSourceKind::LocalCli => Some("local CLI, billed by your agent's plan"),
+        ModelSourceKind::ApiProvider => Some("API key, billed by your provider"),
+    }
 }
 
 /// Settle a reserved run at its actual cost, with one audit entry (IMP-31).
@@ -777,15 +794,15 @@ async fn settle_run(
         None => state.ledger.settle(&req.run_id, req.actual),
     }
     .map_err(map_ledger_error)?;
-    let why: Vec<String> = req
-        .tokens
-        .map(|t| {
+    let why: Vec<String> = billed_by(settlement.source)
+        .map(str::to_owned)
+        .into_iter()
+        .chain(req.tokens.map(|t| {
             format!(
                 "{} input + {} output tokens",
                 t.input_tokens, t.output_tokens
             )
-        })
-        .into_iter()
+        }))
         .chain(note.map(str::to_owned))
         .collect();
     let mut summary = format!("settled run {} at {} cr", req.run_id, settlement.charged);

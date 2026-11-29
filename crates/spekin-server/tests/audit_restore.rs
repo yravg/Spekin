@@ -215,6 +215,96 @@ async fn reserve_and_settle_each_append_one_audit_entry() {
     .await;
 }
 
+// --- OD-A3b: a run billed elsewhere records tokens and charges nothing ---
+
+#[tokio::test]
+async fn a_local_cli_run_holds_nothing_and_settles_at_zero_with_its_tokens_and_source() {
+    run_on_both(|app| async move {
+        let base = "/api/projects/meranti-yard";
+        let (_, before) = send(&app, Method::GET, &format!("{base}/usage"), None).await;
+
+        let (status, open) = send(
+            &app,
+            Method::POST,
+            &format!("{base}/runs/reserve"),
+            Some(json!({
+                "run_id": "run-local",
+                "person_id": "local",
+                "idempotency_key": "k-local",
+                "estimate": { "min": 18, "max": 30, "reserve": 36 },
+                "source": "local_cli"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "body: {open}");
+        assert_eq!(open["reserved"], 0);
+        assert_eq!(open["source"], "local_cli");
+
+        // A charge is refused: nothing was held.
+        let (bad_status, bad) = send(
+            &app,
+            Method::POST,
+            &format!("{base}/runs/settle"),
+            Some(json!({ "run_id": "run-local", "actual": 1 })),
+        )
+        .await;
+        assert_eq!(bad_status, StatusCode::UNPROCESSABLE_ENTITY, "body: {bad}");
+        assert_eq!(bad["code"], "actual_exceeds_reserve");
+
+        let (status, settled) = send(
+            &app,
+            Method::POST,
+            &format!("{base}/runs/settle"),
+            Some(json!({
+                "run_id": "run-local",
+                "actual": 0,
+                "tokens": { "input_tokens": 8, "output_tokens": 15096 }
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "body: {settled}");
+        assert_eq!(settled["charged"], 0);
+        assert_eq!(settled["source"], "local_cli");
+        assert_eq!(settled["tokens"]["output_tokens"], 15096);
+
+        let (_, after) = send(&app, Method::GET, &format!("{base}/usage"), None).await;
+        assert_eq!(after["used"], before["used"]);
+        assert_eq!(after["committed"], before["committed"]);
+        assert_eq!(
+            after["outside"],
+            json!({ "runs": 1, "input_tokens": 8, "output_tokens": 15096 })
+        );
+
+        let entries = audit_entries(&app).await;
+        assert_eq!(entries.len(), 2);
+        let text = entries.iter().map(Value::to_string).collect::<String>();
+        assert!(text.contains("no Spekin credits are held"), "{text}");
+        assert!(
+            text.contains(
+                "settled run run-local at 0 cr (local CLI, billed by your agent's plan; 8 input + 15096 output tokens)"
+            ),
+            "{text}"
+        );
+
+        // 4xx: an unknown source is refused.
+        let (status, _) = send(
+            &app,
+            Method::POST,
+            &format!("{base}/runs/reserve"),
+            Some(json!({
+                "run_id": "run-x",
+                "person_id": "local",
+                "idempotency_key": "k-x",
+                "estimate": { "min": 0, "max": 0, "reserve": 0 },
+                "source": "free"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    })
+    .await;
+}
+
 // --- Delete / restore / recently deleted ---
 
 #[tokio::test]

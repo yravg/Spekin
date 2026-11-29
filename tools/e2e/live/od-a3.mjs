@@ -2,7 +2,9 @@
 // on free ports with a temporary data folder and the mock claude CLI first on PATH, then drives the
 // real flow in a headless browser: an idea typed on Home starts a design run, the reply streams, the
 // page it writes shows as a sandboxed frame, a reload keeps both, a second message changes the frame,
-// Stop cancels a third run, and the Rust ledger holds and settles every run.
+// Stop cancels a third run, and the Rust ledger records every run's tokens at no Spekin credits
+// (OD-A3b). A Markdown reply is drawn and its HTML never runs; a run stopped or failed after it
+// wrote the page leaves the frame at the new revision.
 // Run with: node tools/e2e/live/od-a3.mjs   (needs: npx playwright install chromium; no real agent)
 import { execFileSync, spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -24,6 +26,10 @@ const IDEA = 'A one-screen budget tracker for the weekly cost review.';
 const SECOND = 'Make the background blue and update the spent figure. [mock:v2]';
 const SLOW = 'Rework the whole page slowly. [mock:slow]';
 const BROKEN = 'Add a chart. [mock:fail]';
+const NOTES = 'Say what changed. [mock:md]';
+const STOP_WRITE = 'Rework the page, I may stop you. [mock:stopwrite]';
+const FAIL_WRITE = 'Rework it once more. [mock:failwrite]';
+const AGENT_PLAN = "local CLI, billed by your agent's plan";
 const SAMPLE = /Meranti|Kenari|Bakau|Variance|\bRina\b|Inc\. 2|r14\b|Saved 12:|1 designing/;
 
 const pass = (s) => console.log('PASS  ' + s);
@@ -188,7 +194,13 @@ try {
   const meter = async () => (await page.locator('.sp-meter').innerText()).replace(/\s+/g, ' ');
   const send = async (text) => {
     await page.getByRole('textbox', { name: 'Message composer' }).fill(text);
-    await page.getByRole('button', { name: 'Send' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+  };
+  const usageOf = (id) => api('/api/projects/' + id + '/usage');
+  const versions = async (id) => (await api('/od/api/projects/' + id + '/files/index.html/versions?bootstrap=0')).versions;
+  const tokensShown = async (tokens) => {
+    const said = await meter();
+    return said.includes('0 of 5,000 cr') && said.includes(tokens + " tokens, billed by your agent's plan");
   };
   const noSideways = async (where) => {
     const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
@@ -222,11 +234,16 @@ try {
   check(inside.origin === 'null' && inside.reach === false, 'the frame has no origin and cannot read the app: ' + JSON.stringify(inside));
   check((await frame.locator('.can-fh .dt').innerText()) === 'Draft' && (await frame.locator('.can-fh .r').innerText()) === 'r1', 'the frame is a draft at r1');
   check((await replies.last().innerText()).includes('Write index.html'), 'the chat names the step: Write index.html');
-  // The mock reports 24 input and 2,400 output tokens: 3 credits.
-  await until('the top-bar meter shows the settled credits', async () => (await meter()).includes('3 of 5,000'));
+  // The mock reports 24 input and 2,400 output tokens. The agent's plan bills them: 0 credits.
+  await until('the top-bar meter shows 0 credits and the tokens, billed by the agent', () => tokensShown('2,424'));
   check((await api('/api/projects/' + id + '/runs/active')).length === 0, 'the ledger holds nothing open');
+  const ledger = await usageOf(id);
+  check(ledger.used === 0 && ledger.reserved === 0 && ledger.committed === 0, 'the settled run cost 0 credits: used ' + ledger.used + ', committed ' + ledger.committed);
+  check(ledger.outside?.runs === 1 && ledger.outside.input_tokens === 24 && ledger.outside.output_tokens === 2400, 'and recorded its tokens: ' + JSON.stringify(ledger.outside));
   const audit = JSON.stringify(await api('/api/projects/' + id + '/audit'));
-  check(audit.includes('reserved 36 cr') && audit.includes('at 3 cr (24 input + 2400 output tokens)'), 'the ledger shows a reserved then settled run');
+  check(audit.includes('no Spekin credits are held') && !audit.includes('reserved ') && audit.includes('at 0 cr (' + AGENT_PLAN + '; 24 input + 2400 output tokens)'), 'the audit shows no hold, then the run settled at 0 cr with its tokens and source');
+  check((await page.locator('.sp-est').innerText()) === 'no Spekin credits', 'the composer says no Spekin credits');
+  await noSideways('meter');
   const box = await frame.boundingBox();
   const chat = await page.locator('aside.sp-chat').boundingBox();
   check(box.x >= chat.x + chat.width && box.x + box.width <= 1440 && box.width >= 300, 'the frame sits right of the chat: x ' + Math.round(box.x) + ', width ' + Math.round(box.width));
@@ -259,8 +276,25 @@ try {
   await until('the second reply streamed', async () => (await replies.last().innerText()).includes('Changed the budget tracker'));
   await until('the frame shows the new version', async () => (await inFrame.locator('#title').innerText()) === 'Budget tracker v2');
   await until('the frame is at r2, still a draft', async () => (await frame.locator('.can-fh .r').innerText()) === 'r2' && (await frame.locator('.can-fh .dt').innerText()) === 'Draft');
-  await until('the meter adds the second run', async () => (await meter()).includes('6 of 5,000'));
+  await until('the meter adds the tokens of the second run, still at 0 credits', () => tokensShown('4,848'));
   await page.screenshot({ path: join(OUT, 'od-a3-second.png') });
+
+  // 5b. A Markdown reply is drawn; its HTML stays words and nothing in it runs.
+  await send(NOTES);
+  const last = replies.last();
+  await until('the Markdown reply arrived', async () => (await last.getAttribute('data-turn')) === 'succeeded' && (await last.innerText()).includes('a trap'));
+  check((await last.locator('h4').innerText()) === 'What changed', 'its heading is a heading');
+  check((await last.locator('strong').innerText()) === 'spent figure' && (await last.locator('em').filter({ hasText: 'only' }).count()) === 1, '**bold** is <strong>, *italic* is <em>');
+  check((await last.locator('ul > li').count()) === 2 && (await last.locator('ul > li code').innerText()) === 'code', 'the list is two <li>, with inline code');
+  const links = last.locator('a');
+  check((await links.count()) === 1 && (await links.getAttribute('href')) === 'https://example.com/notes' && (await links.getAttribute('target')) === '_blank' && /\bnoopener\b/.test(await links.getAttribute('rel')), 'the one link opens in a new tab with rel=noopener; the javascript: one is words');
+  check((await last.innerText()).includes("<script>window.__spekinPwned = 'script'</script>"), 'the <script> is shown as words');
+  check((await page.locator('.sp-chat script, .sp-chat img, .sp-chat iframe').count()) === 0, 'no script, image or frame was made in the chat');
+  check((await page.evaluate(() => window.__spekinPwned)) === undefined, 'the script in the reply did not run');
+  await noSideways('markdown');
+  await page.screenshot({ path: join(OUT, 'od-a3-markdown.png') });
+  // One model turn and no tool call: 12 input tokens.
+  await until('the meter adds its tokens', () => tokensShown('7,260'));
 
   // 6. Stop cancels a third run.
   await send(SLOW);
@@ -270,15 +304,38 @@ try {
   await until('Stop ends the run', async () => (await page.locator('.sp-run').count()) === 0 && (await replies.last().getAttribute('data-turn')) === 'canceled', 30_000);
   check((await replies.last().innerText()).includes('Stopped'), 'the chat says it stopped');
   await until('the engine records the run as canceled', async () => (await api('/od/api/runs?projectId=' + id)).runs.some((r) => r.status === 'canceled'));
-  await until('the stopped run settled at nothing', async () => (await api('/api/projects/' + id + '/runs/active')).length === 0 && (await meter()).includes('6 of 5,000'));
-  check(JSON.stringify(await api('/api/projects/' + id + '/audit')).includes('at 0 cr (the agent reported no token usage)'), 'the ledger notes that no usage was reported');
+  await until('the stopped run settled', async () => (await api('/api/projects/' + id + '/runs/active')).length === 0);
+  await until('with no credits and no new tokens', () => tokensShown('7,260'));
+  check(JSON.stringify(await api('/api/projects/' + id + '/audit')).includes('at 0 cr (' + AGENT_PLAN + '; the agent reported no token usage)'), 'the ledger notes that no usage was reported');
+  check((await versions(id)).length === 2 && (await frame.locator('.can-fh .r').innerText()) === 'r2', 'a stopped run that wrote nothing adds no revision');
+
+  // 6b. Stop after the page was written: the frame gets the revision of what is on disk.
+  await send(STOP_WRITE);
+  await until('the page is rewritten while the run goes on', async () => (await page.locator('.sp-run').innerText()).includes('is working') && (await inFrame.locator('#title').innerText()) === 'Budget tracker v3');
+  await page.getByRole('button', { name: 'Stop run' }).click();
+  await until('Stop ends that run', async () => (await page.locator('.sp-run').count()) === 0 && (await replies.last().getAttribute('data-turn')) === 'canceled', 30_000);
+  await until('the stopped run leaves the frame at r3, showing v3', async () => (await frame.locator('.can-fh .r').innerText()) === 'r3' && (await inFrame.locator('#title').innerText()) === 'Budget tracker v3');
+  const kept = await versions(id);
+  const current = kept.find((v) => v.current);
+  const body = await api('/od/api/projects/' + id + '/files/index.html/versions/' + current.id);
+  check(kept.length === 3 && current.version === 3 && body.content.includes('Budget tracker v3'), 'the engine keeps r3 as current, with the text on disk');
+  await page.screenshot({ path: join(OUT, 'od-a3-stopped-write.png') });
+  await page.reload({ waitUntil: 'networkidle' });
+  await until('after a reload the frame is still at r3', async () => (await frame.locator('.can-fh .r').innerText()) === 'r3');
+  await sleep(1500);
+  check((await versions(id)).length === 3, 'the reload recorded no further version');
+
+  // 6c. The same for a run that fails after it wrote the page.
+  await send(FAIL_WRITE);
+  await until('the failed run leaves the frame at r4, showing v4', async () => (await replies.last().getAttribute('data-turn')) === 'failed' && (await frame.locator('.can-fh .r').innerText()) === 'r4' && (await inFrame.locator('#title').innerText()) === 'Budget tracker v4');
+  check((await versions(id)).length === 4, 'one version for that run');
 
   // 7. A reload during a run joins it again; Stop still works.
   await send('Once more, slowly. [mock:slow]');
   await until('a second slow run is going', async () => (await page.locator('.sp-run').innerText()).includes('is working'));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await until('after a reload the chat joins the run', async () => (await page.locator('.sp-run').innerText()).includes('is working') && (await replies.last().innerText()).includes('Still working'));
-  check((await api('/api/projects/' + id + '/runs/active')).length === 1, 'its hold stays open while it runs');
+  check((await api('/api/projects/' + id + '/runs/active')).length === 1, 'the run stays open in the ledger while it goes');
   await page.getByRole('button', { name: 'Stop run' }).click();
   await until('and Stop settles it', async () => (await page.locator('.sp-run').count()) === 0 && (await api('/api/projects/' + id + '/runs/active')).length === 0, 30_000);
 
@@ -290,13 +347,28 @@ try {
     return said.includes('The run failed') && said.includes('the upstream request failed') && said.includes('Send the message again');
   });
   check((await alert.getByRole('button', { name: 'Send again' }).count()) === 1 && (await alert.getByRole('button', { name: 'Models and usage' }).count()) === 1, 'with Send again and Models and usage');
-  await until('the failed run left no hold', async () => (await api('/api/projects/' + id + '/runs/active')).length === 0);
+  await until('the failed run is settled', async () => (await api('/api/projects/' + id + '/runs/active')).length === 0);
+  check((await usageOf(id)).used === 0, 'after every run the project has used 0 credits');
   await page.screenshot({ path: join(OUT, 'od-a3-failed.png') });
 
   // 9. The agent the next run uses.
   await alert.getByRole('button', { name: 'Models and usage' }).click();
   await until('Models and usage marks claude as the agent in use', async () => (await page.locator('[data-agent="claude"] [role="radio"]').getAttribute('aria-checked')) === 'true');
+  const card = page.locator('[data-feature="F299"]');
+  await until('Models and usage shows the tokens, billed by the agent', async () => {
+    const said = (await card.innerText()).replace(/\s+/g, ' ');
+    return /Runs 8\b/.test(said) && said.includes('Tokens in / out 60 / 7,200') && said.includes('Spekin credits used none') && said.includes("Billed by your agent's plan");
+  });
+  check(((await page.locator('.ap-live-usage').innerText()).includes('used 0 of 5,000 credits')), 'and 0 credits used');
+  await card.screenshot({ path: join(OUT, 'od-a3-usage-card.png') });
   await noSideways('usage');
+  await page.screenshot({ path: join(OUT, 'od-a3-usage.png') });
+  // The meter at the narrow desktop width keeps the number and drops the phrase.
+  await page.setViewportSize({ width: 1024, height: 800 });
+  check((await meter()).includes('7,260 tokens') && !(await meter()).includes('billed by'), 'at 1024 px the meter shows the tokens alone');
+  await noSideways('1024 usage');
+  await page.screenshot({ path: join(OUT, 'od-a3-usage-1024.png') });
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   // 10. Nothing went wrong underneath.
   const bad = calls.filter(([, , status]) => status !== 200 && status !== 202);

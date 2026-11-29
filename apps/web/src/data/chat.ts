@@ -1,15 +1,18 @@
 // One project's chat in live mode (card OD-A3, ADR 0009). A message is one design run of a local
-// agent in OpenDesign's daemon: credits are held in the Rust ledger first, the reply streams in,
-// Stop cancels it, and the hold is settled with the tokens the run reports. The daemon keeps the
+// agent in OpenDesign's daemon: the run is opened in the Rust ledger first, the reply streams in,
+// Stop cancels it, and it is settled with the tokens the run reports. The agent's own plan bills
+// it, so no Spekin credits are held or charged (card OD-A3b, ADR 0005). The daemon keeps the
 // conversation and the files; this object only reads them back, so a reload shows the same chat.
 // Framework-free: the screens subscribe to it, and a run goes on while the user is elsewhere.
-import type { EstimateRunRequest, Reservation, ReserveRunRequest, RunEstimate, RunTokens, SettleRunRequest, UsageSnapshot } from '@spekin/contracts';
-import { ApiError, estimateRun, fetchActiveRuns, fetchUsage, reserveRun, settleRun } from './api';
+import type { ModelSourceKind, Reservation, ReserveRunRequest, RunTokens, SettleRunRequest, UsageSnapshot } from '@spekin/contracts';
+import { ApiError, fetchActiveRuns, fetchUsage, reserveRun, settleRun } from './api';
 import { odClient, OdError, type AgentInfo, type OdClient } from './od';
 import { odRunClient, type OdFile, type OdMessage, type OdRun, type OdRunClient, type OdRunEvent, type OdRunStatus, type OdStoredEvent } from './od-run';
 
-/** The hold of one design run: the estimate and the maximum S36 draws for a run. */
-export const DESIGN_RUN_ESTIMATE: EstimateRunRequest = { min: 18, max: 30, reserve: 36 };
+/** Who bills a design run in live mode: the command-line agent on this computer. */
+const SOURCE: ModelSourceKind = 'local_cli';
+/** Nothing is held for such a run (the ledger would ignore a hold anyway). */
+const NO_HOLD = { min: 0, max: 0, reserve: 0 };
 /** Live mode has one person until sign-in exists. */
 const PERSON = 'local';
 /** The agent used when the user has not picked one. */
@@ -22,13 +25,12 @@ const RECONNECTS = 5;
 const TRANSCRIPT_MESSAGE_CHARS = 12_000;
 
 export type ChatEngine = Pick<OdClient, 'agents'> &
-  Pick<OdRunClient, 'agentChoice' | 'conversations' | 'createConversation' | 'messages' | 'activeRuns' | 'run' | 'startRun' | 'cancelRun' | 'runEvents' | 'files' | 'fileRevision' | 'previewUrl'>;
+  Pick<OdRunClient, 'agentChoice' | 'conversations' | 'createConversation' | 'messages' | 'activeRuns' | 'run' | 'startRun' | 'cancelRun' | 'runEvents' | 'files' | 'fileRevision' | 'keepFileVersion' | 'previewUrl'>;
 
 export interface ChatLedger {
   usage(projectId: string): Promise<UsageSnapshot | null>;
-  /** Holds not settled yet. */
+  /** Runs not settled yet. */
   activeRuns(projectId: string): Promise<Reservation[]>;
-  estimate(projectId: string, request: EstimateRunRequest): Promise<RunEstimate>;
   reserve(projectId: string, request: ReserveRunRequest): Promise<Reservation>;
   settle(projectId: string, request: SettleRunRequest): Promise<unknown>;
 }
@@ -55,7 +57,7 @@ export interface ChatFrame {
   src: string;
 }
 
-export type ProblemKind = 'agent-missing' | 'agent-signin' | 'engine' | 'credits' | 'start-failed' | 'run-failed' | 'settle-failed';
+export type ProblemKind = 'agent-missing' | 'agent-signin' | 'engine' | 'ledger' | 'start-failed' | 'run-failed' | 'settle-failed';
 export interface ChatProblem {
   kind: ProblemKind;
   title: string;
@@ -253,6 +255,10 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
   // ── Frames and credits ──
   const drawn = new Map<string, { frame: ChatFrame; expiresAt: number }>();
   let reading = 0;
+  /** Files whose version could not be kept, by the change it was for: their frame shows no number. */
+  const unversioned = new Map<string, number>();
+  /** The HTML files that are frames on the canvas. */
+  const pagesOf = (files: OdFile[]) => files.filter((f) => f.kind === 'html' && f.type !== 'dir' && !f.name.split('/').some((part) => part.startsWith('.')));
   async function frameOf(file: OdFile, fresh: boolean): Promise<ChatFrame> {
     const had = drawn.get(file.name);
     if (!fresh && had && had.frame.mtime === file.mtime && had.expiresAt > now() + 60_000) return had.frame;
@@ -262,7 +268,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
       title: file.artifactManifest?.title || baseName(file.name),
       mtime: file.mtime,
       size: file.size,
-      revision,
+      revision: unversioned.get(file.name) === file.mtime ? null : revision,
       src: preview.src + '?v=' + Math.round(file.mtime),
     };
     drawn.set(file.name, { frame, expiresAt: preview.expiresAt || now() + 45 * 60_000 });
@@ -272,14 +278,29 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
   async function readFrames(fresh = false) {
     const mine = ++reading;
     try {
-      const files = await engine.files(projectId);
-      const pages = files.filter((f) => f.kind === 'html' && f.type !== 'dir' && !f.name.split('/').some((part) => part.startsWith('.')));
+      const pages = pagesOf(await engine.files(projectId));
       const frames = await Promise.all(pages.sort((a, b) => a.name.localeCompare(b.name)).map((file) => frameOf(file, fresh)));
       // Only the newest read may draw.
       if (mine === reading) set({ frames, framesProblem: null });
     } catch (error) {
       if (mine === reading) set({ framesProblem: said(error) });
     }
+  }
+  /**
+   * The engine records a file version only for a run that succeeded. After a stopped or failed run
+   * it is asked to keep what is on disk, so a frame's number is that of the page it shows.
+   */
+  async function keepVersions() {
+    // When the files cannot be listed, reading the frames says so.
+    const pages = pagesOf(await engine.files(projectId).catch(() => []));
+    await Promise.all(
+      pages.map((file) =>
+        engine.keepFileVersion(projectId, file.name).then(
+          () => void unversioned.delete(file.name),
+          () => void unversioned.set(file.name, file.mtime),
+        ),
+      ),
+    );
   }
   async function readUsage() {
     try {
@@ -296,7 +317,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
       if (error instanceof ApiError && (error.code === 'already_settled' || error.code === 'no_reservation')) return;
       if (!state.problem) {
         set({
-          problem: { kind: 'settle-failed', title: 'The credits of this run were not settled', detail: sentence(said(error)) + ' Reload the page to settle them.' },
+          problem: { kind: 'settle-failed', title: 'The usage of this run was not recorded', detail: sentence(said(error)) + ' Reload the page to record it.' },
         });
       }
     }
@@ -385,7 +406,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
     return ended;
   }
 
-  /** Streams a task to its end (it may span several runs), then settles its hold. */
+  /** Streams a task to its end (it may span several runs), then settles it. */
   async function follow(firstRunId: string, messageId: string, agentName: string) {
     const reply = { text: '', steps: [] as string[] };
     const totals: RunTokens = { input_tokens: 0, output_tokens: 0 };
@@ -410,6 +431,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
     setTurn(messageId, { text: replyText(reply.text), steps: reply.steps, status: ended.status, ...(tokens ? { tokens } : {}) });
     if (ended.status === 'failed') set({ problem: failure('run-failed', report.error, agentName) });
     await settle(settlement(messageId, tokens));
+    if (ended.status !== 'succeeded') await keepVersions();
     await Promise.all([readUsage(), readFrames(true)]);
   }
 
@@ -444,14 +466,19 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
     };
   };
 
-  /** Settles holds whose run is over: a window closed during a run leaves one behind. */
+  /** Settles runs that are over: a window closed during a run leaves one open in the ledger. */
   async function settleLeftovers(messages: OdMessage[], active: OdRun[]) {
     if (active.length || busy) return;
     const holds = await ledger.activeRuns(projectId);
     for (const hold of holds) {
       if (busy) return;
       const message = messages.find((m) => m.id === hold.run_id);
-      await settle(settlement(hold.run_id, storedTokens(message?.events), message ? undefined : 'the run never started'));
+      const tokens = storedTokens(message?.events);
+      // Opened as a Hosted hold by an earlier version: sending its tokens would charge them.
+      if (hold.source === 'hosted') {
+        const counted = tokens ? '; ' + tokens.input_tokens + ' input + ' + tokens.output_tokens + ' output tokens' : '';
+        await settle(settlement(hold.run_id, undefined, 'held before local runs stopped costing credits' + counted));
+      } else await settle(settlement(hold.run_id, tokens, message ? undefined : 'the run never started'));
     }
     if (holds.length) await readUsage();
   }
@@ -490,7 +517,12 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
       const [active] = await Promise.all([engine.activeRuns(projectId).catch(() => [] as OdRun[]), readFrames(), readUsage()]);
       const running = active.at(-1);
       if (running) void join(running);
-      else void settleLeftovers(messages, active).catch(() => {});
+      else {
+        void settleLeftovers(messages, active).catch(() => {});
+        // The last run ended badly while no page was watching it.
+        const ending = messages.filter((m) => m.role === 'assistant').at(-1)?.runStatus;
+        if (!busy && (ending === 'failed' || ending === 'canceled')) void keepVersions().then(() => readFrames(true));
+      }
       void agentFor(false).catch(() => {});
     } catch (error) {
       loading = null;
@@ -551,11 +583,10 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
         const userId = newId();
         const messageId = newId();
         try {
-          const estimate = await ledger.estimate(projectId, DESIGN_RUN_ESTIMATE);
-          await ledger.reserve(projectId, { run_id: messageId, person_id: PERSON, idempotency_key: messageId, estimate });
+          await ledger.reserve(projectId, { run_id: messageId, person_id: PERSON, idempotency_key: messageId, estimate: NO_HOLD, source: SOURCE });
         } catch (error) {
           set({
-            problem: { kind: 'credits', title: 'The credits for this run could not be reserved', detail: sentence(said(error)) + ' Open Models and usage to see the credits of this project.' },
+            problem: { kind: 'ledger', title: 'The run could not be recorded', detail: sentence(said(error)) + ' Check that npm run app is still running, then send again.' },
           });
           return false;
         }
@@ -620,7 +651,6 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
 const ledger: ChatLedger = {
   usage: (id) => fetchUsage(id),
   activeRuns: (id) => fetchActiveRuns(id),
-  estimate: (id, request) => estimateRun(id, request),
   reserve: (id, request) => reserveRun(id, request),
   settle: (id, request) => settleRun(id, request),
 };

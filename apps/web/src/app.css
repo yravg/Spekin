@@ -181,6 +181,24 @@ body { background: var(--ground); }
 
 /* OD-A3: the live Design stage (chat, frames, Preview, Document). */
 .ap-live-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* OD-A3b: the Markdown of a reply, and the agent's tokens in the meter. */
+.ap-md { display: flex; flex-direction: column; gap: 7px; min-width: 0; overflow-wrap: anywhere; font: 400 12.5px/1.5 var(--font); color: var(--ink); }
+.ap-md :is(p, ul, ol, pre, blockquote, h3, h4, h5, hr) { margin: 0; }
+.ap-md h3 { font: 650 14px/1.35 var(--font); }
+.ap-md h4 { font: 650 13px/1.4 var(--font); }
+.ap-md h5 { font: 650 12.5px/1.5 var(--font); }
+.ap-md :is(ul, ol) { display: flex; flex-direction: column; gap: 3px; padding-left: 20px; }
+.ap-md ul { list-style: disc; }
+.ap-md ol { list-style: decimal; }
+.ap-md li > :is(ul, ol, p, pre, blockquote) { margin-top: 3px; }
+.ap-md code { padding: 0 4px; border-radius: 4px; background: var(--canvas); font: 500 11.5px/1.5 var(--mono); }
+.ap-md pre { flex-shrink: 0; max-width: 100%; overflow-x: auto; padding: 8px 10px; border-radius: 8px; background: var(--canvas); }
+.ap-md pre code { padding: 0; background: transparent; white-space: pre; overflow-wrap: normal; }
+.ap-md blockquote { display: flex; flex-direction: column; gap: 7px; padding-left: 10px; border-left: 2px solid var(--line-strong); color: var(--ink-dim); }
+.ap-md hr { width: 100%; border: 0; border-top: 1px solid var(--line-strong); }
+.ap-md a { color: var(--accent-ink); text-decoration: underline; }
+.ap-live-tokens { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid var(--line-strong); white-space: nowrap; }
+@media (max-width: 1279px) { .ap-live-tokens .by { display: none; } }
 .ap-live-wait { margin: 0; color: var(--ink-dim); }
 .ap-live-state { margin: 0; color: var(--ink-dim); font-weight: 600; }
 .ap-live-state.bad { color: var(--danger); }
