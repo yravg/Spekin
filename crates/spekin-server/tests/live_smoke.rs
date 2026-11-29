@@ -117,7 +117,7 @@ async fn live_server_smoke_end_to_end() {
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    assert_eq!(resp.text().await.unwrap(), "ok");
+    assert_eq!(resp.json::<serde_json::Value>().await.unwrap()["ok"], true);
 
     // project
     let resp = client

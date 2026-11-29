@@ -58,7 +58,8 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | Card | What | Needs | Status |
 |---|---|---|---|
 | OD-B0 | `npm run gate:od`: records requests and responses from the daemon, replays them against the Rust server, and diffs (ignoring ids, timestamps and versions by rule). See [How the parity gate works](#how-the-parity-gate-works). | OD-A2 (not needed for the tool) | done, part open (branch `od-b0-parity-gate`): recorder, gate, rules and first cases (`health`, `agents`) built. Open: recording by itself during `npm run e2e:live`; ids and order for stateful groups. |
-| OD-B1… | One card per API group, in the order Spekin uses them (projects, agents, runs and streaming, artifacts, uploads, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
+| OD-B1 | The `health` and `agents` groups in Rust (`crates/spekin-server/src/{health.rs,agents/}`): find the CLIs, read version and sign-in state, same paths and answers. See [OD-B1](#od-b1-health-and-agents-in-rust-29-nov-2026). | OD-B0 | done, part open (branch `od-b1-port-health-agents`, code `957da4d`, no pull request): both groups 100% in `ported.json`, checked in `npm run gate:od:fixture` and CI. Open: model lists that need the CLI run beyond its probes; the two action routes' real work; the switch of the web app. |
+| OD-B2… | One card per further API group, in the order Spekin uses them (projects, runs and streaming, artifacts, uploads, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
 
 Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (project create in core, WIP) and `ra-2a-runner` (Rust runner for claude CLI, API key and a fake, WIP).
 
@@ -88,13 +89,69 @@ clean SPK_API_PORT=9185 npm run gate:od   # the Rust server
 - **Result per group:** `ported 100%`, `ported N/M (diffs listed)`, or `not ported` (the Rust server answers 404 to all of them). Exit 1 only when a group listed in `ported.json` is below 100% or has no cases; other groups are report-only. Exit 2 when the gate cannot run (no server, broken file).
 - **Switching a group to Rust:** add its name to `ported.json` in the same change.
 
-First cases (29 Nov 2026, engine 0.27.3, clean environment): `health` and `agents` (no agent found, by design). Against the daemon itself: both 100%. Against the Rust server: `agents` not ported, `health` 0/1 (it answers the text `ok`). `ported.json` is empty, so the gate exits 0.
+**Fixture environment (OD-B1).** `health` and `agents` are recorded and replayed in a made-up computer, `tools/parity/fixture.mjs`: an empty home, a minimal PATH, `OD_AGENT_HOME` (so no Homebrew or `/usr/local` CLI is found), fake agent CLIs that answer only the version and sign-in probes, one `*_BIN` override from the environment and one from Settings (`app-config.json`). Their cases cover found, not found, fallback names, both overrides, a broken or non-executable install, signed in, signed out, unknown sign-in, a harness profile and the two model files. The agents rules compare paths and versions, because the fixture makes them the same everywhere; `searchedDirs` stays private.
+
+```sh
+npm run gate:od:fixture    # builds the Rust server, starts it in a fresh fixture, runs gate:od, stops it (CI runs this)
+
+# Record again (after the engine or the fixture changes). Three terminals in the repo; run the export in each:
+export SPK_PARITY_ROOT=/tmp/spk-parity SPEKIN_CLOUD=off SPK_WEB_PORT=5185 SPK_API_PORT=9185 SPEKIN_OD_PORT=9186
+node tools/parity/fixture.mjs run -- npm run app                                    # terminal 1
+rm -rf tools/parity/cases/health tools/parity/cases/agents
+SPEKIN_RECORD_PORT=9187 node tools/parity/fixture.mjs run -- node tools/parity/record.mjs   # terminal 2
+curl -s http://127.0.0.1:9187/api/health; curl -s http://127.0.0.1:9187/api/agents   # terminal 3
+curl -sN 'http://127.0.0.1:9187/api/agents?stream=1'
+curl -s -X POST http://127.0.0.1:9187/api/agents/claude/oauth-launch
+curl -s -X POST http://127.0.0.1:9187/api/agents/claude/companion/install
+SPK_API_PORT=9186 node tools/parity/fixture.mjs run -- npm run gate:od   # self-check: the daemon, 100%
+node tools/parity/fixture.mjs run -- npm run gate:od                     # the Rust server of npm run app
+```
+
+Never record the two action routes for the agent they support (`antigravity`, `deepseek-harness` with `dsh` found): the engine would open a terminal or install software.
+
+Cases of 29 Nov 2026 (engine 0.27.3): `health` 1, `agents` 4. Engine against its own cases: 100%. Rust server: 100%, and both groups are in `ported.json`, so a difference now fails the gate.
 
 **Open:**
 - Traffic of `npm run e2e:live` is not recorded by itself: the web app's `/od` proxy uses the daemon's own port. It needs a small switch in `tools/app` to point the proxy at the recorder.
-- `gate:od` needs a running server and is not part of `npm run gate` or CI. The tool's own tests are in `npm run gate`; GitHub CI does not run them.
+- `gate:od` needs a running server. CI runs `gate:od:fixture` in its `rust` job (OD-B1); `npm run gate` runs the tool's tests, not the replay, and GitHub CI does not run the tool's tests. A later group whose cases do not depend on the fixture still replays inside it.
 - Replay goes group by group (A to Z), then by case number. Ids a server creates are not carried into later requests, and a repeated identical pair is saved once. The first card with stateful flows (projects) must settle this, and start both servers from an empty data folder.
 - A redacted value in a request is replayed as `[redacted]`. WebSocket upgrades are not proxied.
+
+### OD-B1: health and agents in Rust (29 Nov 2026)
+
+**Where:** `crates/spekin-server/src/health.rs` and `src/agents/`. `classify.rs` is pure (what a probe's answer means); `resolve.rs` and `environment.rs` find the CLI and build its environment; probes go through the `Prober` trait (`probe.rs`), a fake in `tests/agents.rs`. The agent table is data: `agents/definitions.json`, written from the built engine by `node tools/parity/agent-defs.mjs` (`--check` compares it). Run it, then record again, whenever the submodule moves.
+
+**What it runs:** only the version probe, the sign-in probe (Claude Code, Codex, Cursor Agent) and the DeepSeek Harness profile probe (`--profile open-design --probe`, which decides whether it is available). The engine also runs `--help`, hidden-flag and model-list commands; this server does not.
+
+**Evidence:** `npm run gate` exit 0; `cargo clippy --workspace --all-targets -- -D warnings` clean; `npm run gate:od:fixture` both groups 100%; `gate:od` against the server of `npm run app` in the fixture, 100%. A one-off side-by-side run of engine and Rust server on harder cases not in the recordings (AMR with its companion, a Codex npm wrapper and its native binary, version-manager folders, a directory and signal-killed or hanging CLIs, Settings overrides): 27 of 27 agents identical (`searchedDirs` compared only as present). On the owner's Mac with its real CLIs the Rust server found 6 agents in under 1 s; that run was not compared with the engine.
+
+**Differences from the engine** (none shows in the recorded cases):
+
+- Model lists: only Claude Code's routes file and Qwen's settings file are read. For every other agent the table's fallback list is answered with `modelsSource: "fallback"`, where the engine would show the CLI's live list (codex, opencode, cursor-agent, grok-build, pi, codebuddy, deepseek-harness, AMR and the ACP agents devin, hermes, trae-cli, kimi, kiro, kilo, vibe, reasonix).
+- `POST …/antigravity/oauth-launch` and `POST …/deepseek-harness/companion/install` answer 501: they open a terminal or install software. Other agent ids get the engine's 400.
+- `GET /api/health` reports the mirrored engine version and an AMR terminal reporter with nothing pending (this server has no outbox).
+- Origin rule: any loopback origin or `SPEKIN_WEB_ORIGIN`; the engine also pins ports and accepts paired extensions.
+- Not ported: user agent profiles (`~/.open-design/agents.local.json`), `OD_SANDBOX_MODE`, packaged builds (`OD_RESOURCE_ROOT`), AMR endpoint binding and analytics id, the system proxy settings, Windows. The engine puts its own Node folder first on a probe's PATH; this server relies on PATH and the toolchain folders.
+
+**What the switch needs** (not done; the web app still uses the engine for both groups):
+
+1. Proxy: send `/od/api/health` and `/od/api/agents` (with `?stream=1`) to the Rust server in `apps/web/vite.config.ts`, and leave the two `POST` routes on the engine until they are ported. `tools/app/run.mjs` waits for the engine through `/od/api/health`, so it must then ask the engine's own port.
+2. Environment: `serverEnv` (`tools/app/lib.mjs`) must give the Rust server what `daemonEnv` gives the engine for AMR (`VELA_BIN`, `VELA_API_URL`, `OD_VELA_WEB_URL`, `AMR_HOME`); without `VELA_BIN` AMR shows as not found. Settings overrides already come from the same file (`$SPEKIN_DATA/od/app-config.json`).
+3. Decide on model lists: allow the Rust server to run the list commands (port them), or accept fallback lists. AMR has no fallback list, so its picker would be empty.
+4. Port, or keep proxying, the two action routes.
+5. Origin: a tailnet preview sends its `https://….ts.net` origin through the proxy; set `SPEKIN_WEB_ORIGIN` to it, or the proxy must drop the header.
+6. Runs stay on the engine, which keeps its own detection for them (capabilities, remembered models, unusable binaries). Until the runs group is ported the picker and the runner can disagree; check that the engine still accepts a model the Rust list offers.
+
+**Not checked:** GitHub CI (no pull request; the new parity step has not run on Linux), Linux and Windows, Node 22, `npm run harness` and the sweep (no UI change), `e2e:live`.
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b1-port-health-agents. Read AGENTS.md, then docs/handoff/real-app.md
+("How the parity gate works" and "OD-B1"). Run: npm ci && npm run gate && npm run gate:od:fixture (both exit 0).
+Next step: the lead decides on the open points in "What the switch needs" (model lists first), then does the switch
+or starts the next group card. Do not edit definitions.json by hand.
+```
 
 ### Proof for every card
 

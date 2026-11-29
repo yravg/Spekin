@@ -33,6 +33,7 @@ npm run e2e:live           # live proofs tools/e2e/live/od-a*.mjs: they start th
 tailscale serve --bg --https=8447 http://127.0.0.1:5173   # owner's Mac: tailnet preview https://<mac>.ts.net:8447 (vite allows *.ts.net)
 npm run canvas:serve       # boards http://127.0.0.1:5180
 npm run gate               # rules, design/fixture sync, board lint, types, tests, build, Rust fmt/clippy/test, contracts
+npm run gate:od:fixture    # OD-B1: the API groups ported to Rust (tools/parity/ported.json) against the engine's recorded answers, with fake agent CLIs; CI runs it
 npm run harness -- S35     # state gate for one board (app must be running; npx playwright install chromium once)
 npm run canvas:build       # lead only: rebuild boards from the generators (SPK_OUT / SPK_ONLY as before)
 npm run canvas:states      # lead only: rewrite canvas-states.json after a board change

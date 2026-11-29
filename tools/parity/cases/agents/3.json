@@ -1,0 +1,13 @@
+{
+  "method": "POST",
+  "path": "/api/agents/claude/oauth-launch",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "ok": false,
+    "error": "oauth-launch is only supported for antigravity, got claude"
+  }
+}

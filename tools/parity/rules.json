@@ -1,27 +1,16 @@
 {
   "all": {
-    "ignore": [
-      "$..createdAt",
-      "$..updatedAt"
-    ],
+    "ignore": ["$..createdAt", "$..updatedAt"],
     "unordered": [],
     "private": []
   },
   "groups": {
     "health": {
-      "ignore": [
-        "$.version",
-        "$.amrTerminalReporter.oldestPendingAgeMs"
-      ]
+      "ignore": ["$.version", "$.amrTerminalReporter.oldestPendingAgeMs"]
     },
     "agents": {
-      "ignore": [
-        "$.agents[*].version",
-        "$.agents[*].path"
-      ],
-      "private": [
-        "$.agents[*].diagnostics[*].searchedDirs"
-      ]
+      "unordered": ["$"],
+      "private": ["$.agents[*].diagnostics[*].searchedDirs", "$[*].data.diagnostics[*].searchedDirs"]
     }
   }
 }

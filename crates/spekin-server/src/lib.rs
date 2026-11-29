@@ -9,7 +9,9 @@
 //! `SPEKIN_DATA` ([`AppState::with_projects`]): a route for such an id reads and
 //! writes that store with the real clock.
 
+pub mod agents;
 pub mod hardening;
+mod health;
 mod live;
 pub mod seed;
 pub mod skills;
@@ -236,6 +238,8 @@ pub struct AppState {
     live_now: Option<i64>,
     /// IMP-32 hardening values and the redacted rejection log.
     pub config: HardeningConfig,
+    /// OD-B1: the computer agent detection looks at (a fake one in tests).
+    agents: Arc<agents::AgentHost>,
 }
 
 impl AppState {
@@ -260,7 +264,14 @@ impl AppState {
             projects: None,
             live_now: None,
             config: HardeningConfig::from_env(),
+            agents: Arc::new(agents::AgentHost::from_process()),
         }
+    }
+
+    /// Detect agents on the given computer (tests: a temporary home and a fake prober).
+    pub fn with_agent_host(mut self, host: agents::AgentHost) -> Self {
+        self.agents = Arc::new(host);
+        self
     }
 
     /// Inject a GitHub client (recorded fixtures in tests, never the network).
@@ -474,7 +485,8 @@ fn map_store_error(err: StoreError) -> ServerError {
 pub fn router(state: AppState) -> Router {
     let hardening = state.config.clone();
     let app = Router::new()
-        .route("/api/health", get(|| async { "ok" }))
+        .route("/api/health", get(health::health))
+        .merge(agents::routes(&state))
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))

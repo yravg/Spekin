@@ -1,0 +1,132 @@
+//! The computer detection looks at: its environment, its home folder, the engine's Settings file
+//! and the way to run a probe. Built from the process once; tests build their own.
+
+use std::collections::BTreeMap;
+use std::io::ErrorKind;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde_json::Value;
+
+use super::defs::table;
+use super::probe::{Prober, ProcessProber};
+
+/// One agent's environment overrides from Settings (`agentCliEnv`).
+pub(crate) type AgentEnv = BTreeMap<String, String>;
+
+/// API keys Settings keeps only beside a base URL, or when the user chose to use them.
+const AUTH_KEYS: [(&str, &[&str], &str); 2] = [
+    (
+        "claude",
+        &["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
+        "ANTHROPIC_BASE_URL",
+    ),
+    (
+        "codex",
+        &["CODEX_API_KEY", "OPENAI_API_KEY"],
+        "OPENAI_BASE_URL",
+    ),
+];
+
+pub struct AgentHost {
+    pub(crate) env: BTreeMap<String, String>,
+    /// The engine's data folder, where `app-config.json` is.
+    data_dir: Option<PathBuf>,
+    pub(crate) prober: Arc<dyn Prober>,
+}
+
+impl AgentHost {
+    pub fn new(
+        env: BTreeMap<String, String>,
+        data_dir: Option<PathBuf>,
+        prober: Arc<dyn Prober>,
+    ) -> Self {
+        Self {
+            env,
+            data_dir,
+            prober,
+        }
+    }
+
+    /// This process, and the engine data folder `npm run app` uses (`$SPEKIN_DATA/od`).
+    pub fn from_process() -> Self {
+        let env: BTreeMap<String, String> = std::env::vars_os()
+            .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
+            .collect();
+        let data_dir = env
+            .get("SPEKIN_DATA")
+            .filter(|v| !v.is_empty())
+            .map(|v| PathBuf::from(v).join("od"));
+        Self::new(env, data_dir, Arc::new(ProcessProber))
+    }
+
+    pub(crate) fn var(&self, key: &str) -> Option<&str> {
+        self.env.get(key).map(String::as_str)
+    }
+
+    pub(crate) fn home(&self) -> PathBuf {
+        match self.var("HOME").filter(|v| !v.is_empty()) {
+            Some(home) => PathBuf::from(home),
+            None => std::env::home_dir().unwrap_or_default(),
+        }
+    }
+
+    /// `~` and `~/…` mean the home folder.
+    pub(crate) fn expand_home(&self, value: &str) -> String {
+        if value == "~" {
+            return self.home().display().to_string();
+        }
+        match value.strip_prefix("~/") {
+            Some(rest) => self.home().join(rest).display().to_string(),
+            None => value.to_owned(),
+        }
+    }
+
+    /// The Settings overrides, read on every request as the engine does. A missing or broken
+    /// file means none; any other read error is the caller's to report.
+    pub(crate) async fn settings(&self) -> std::io::Result<BTreeMap<String, AgentEnv>> {
+        let Some(dir) = &self.data_dir else {
+            return Ok(BTreeMap::new());
+        };
+        match tokio::fs::read(dir.join("app-config.json")).await {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes)
+                .map(|config| allowed_overrides(&config))
+                .unwrap_or_default()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(BTreeMap::new()),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+/// `agentCliEnv` cut down to the keys Settings may set, blank values dropped.
+fn allowed_overrides(config: &Value) -> BTreeMap<String, AgentEnv> {
+    let Some(agents) = config.get("agentCliEnv").and_then(Value::as_object) else {
+        return BTreeMap::new();
+    };
+    let mut out: BTreeMap<String, AgentEnv> = BTreeMap::new();
+    for (id, values) in agents {
+        let (Some(allowed), Some(values)) = (table().settings_env_keys.get(id), values.as_object())
+        else {
+            continue;
+        };
+        let env: AgentEnv = values
+            .iter()
+            .filter(|(key, _)| allowed.contains(key))
+            .filter_map(|(key, v)| Some((key.clone(), v.as_str()?.trim().to_owned())))
+            .filter(|(_, value)| !value.is_empty())
+            .collect();
+        if !env.is_empty() {
+            out.insert(id.clone(), env);
+        }
+    }
+    for (id, keys, base_url) in AUTH_KEYS {
+        let chosen = config["agentCliEnvIntent"][id]["apiKeyOverride"] == Value::Bool(true);
+        if let Some(env) = out.get_mut(id)
+            && !chosen
+            && !env.contains_key(base_url)
+        {
+            env.retain(|key, _| !keys.contains(&key.as_str()));
+        }
+    }
+    out
+}
