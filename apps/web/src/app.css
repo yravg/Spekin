@@ -213,6 +213,26 @@ body { background: var(--ground); }
 /* OD-A7: planning artifacts (S04 to S07) in live mode: model Markdown and the interview answers. */
 .ap-live-doc > * { flex: none; }
 .ap-live-actions .sp-btn:disabled { opacity: .45; cursor: default; }
+
+/* OD-A6: S34 hand-off and S25 export of a real project. The lists scroll; hashes wrap. */
+.ap-live-bundle .del-list, .ap-live-bundle .del-rb, .ap-live-bundle .gpd-form, .ap-live-bundle .gpd-pv { overflow-y: auto; }
+.ap-live-bundle .del-body > *, .ap-live-bundle .gpd-form > *, .ap-live-bundle .gpd-pv > * { min-height: 0; }
+.ap-live-bundle .del-list > *, .ap-live-bundle .del-rb > *, .ap-live-bundle .gpd-form > *, .ap-live-bundle .gpd-pv > * { flex-shrink: 0; }
+.ap-live-bundle .sp-fill { flex-shrink: 1; }
+.ap-live-bundle .del-meta { flex-wrap: wrap; }
+.ap-live-bundle .del-mt td { overflow-wrap: anywhere; }
+.ap-live-sha { font-family: var(--mono); overflow-wrap: anywhere; }
+.ap-live-leftout { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.ap-live-bundle .del-chips { flex-wrap: wrap; }
+.ap-live-bundle .del-act { flex-wrap: wrap; }
+.ap-live-bundle .del-h { flex-wrap: wrap; height: auto; min-height: 44px; padding-block: 6px; }
+.ap-live-bundle .del-h h3, .ap-live-bundle .del-h .sp-seg button, .ap-live-bundle .del-lf span { white-space: nowrap; }
+.ap-live-bundle .del-lf { flex-wrap: wrap; height: auto; padding-block: 8px; }
+.ap-live-bundle .del-it { grid-template-columns: 18px 40px minmax(0, 1fr) auto; }
+.ap-live-bundle .del-th { width: 40px; }
+.ap-live-bundle .del-it .t b { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
+.ap-live-bundle .del-act .sp-btn:disabled, .ap-live-bundle .gpd-actions .sp-btn:disabled { opacity: .45; cursor: default; }
+
 .ap-live-md { display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
 .ap-live-md h4 { margin: 4px 0 0; font: 600 13px/1.3 var(--font); }
 .ap-live-md ul, .ap-live-md ol { margin: 0; padding-left: 22px; max-width: 720px; font-size: 13px; line-height: 1.55; }
@@ -275,22 +295,3 @@ body { background: var(--ground); }
 .ap-live-history li { display: flex; align-items: center; gap: 10px; }
 button.mod-agr.mod-live { cursor: pointer; width: 100%; }
 button.mod-agr.mod-live:disabled { cursor: default; }
-
-/* OD-A6: S34 hand-off and S25 export of a real project. The lists scroll; hashes wrap. */
-.ap-live-bundle .del-list, .ap-live-bundle .del-rb, .ap-live-bundle .gpd-form, .ap-live-bundle .gpd-pv { overflow-y: auto; }
-.ap-live-bundle .del-body > *, .ap-live-bundle .gpd-form > *, .ap-live-bundle .gpd-pv > * { min-height: 0; }
-.ap-live-bundle .del-list > *, .ap-live-bundle .del-rb > *, .ap-live-bundle .gpd-form > *, .ap-live-bundle .gpd-pv > * { flex-shrink: 0; }
-.ap-live-bundle .sp-fill { flex-shrink: 1; }
-.ap-live-bundle .del-meta { flex-wrap: wrap; }
-.ap-live-bundle .del-mt td { overflow-wrap: anywhere; }
-.ap-live-sha { font-family: var(--mono); overflow-wrap: anywhere; }
-.ap-live-leftout { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
-.ap-live-bundle .del-chips { flex-wrap: wrap; }
-.ap-live-bundle .del-act { flex-wrap: wrap; }
-.ap-live-bundle .del-h { flex-wrap: wrap; height: auto; min-height: 44px; padding-block: 6px; }
-.ap-live-bundle .del-h h3, .ap-live-bundle .del-h .sp-seg button, .ap-live-bundle .del-lf span { white-space: nowrap; }
-.ap-live-bundle .del-lf { flex-wrap: wrap; height: auto; padding-block: 8px; }
-.ap-live-bundle .del-it { grid-template-columns: 18px 40px minmax(0, 1fr) auto; }
-.ap-live-bundle .del-th { width: 40px; }
-.ap-live-bundle .del-it .t b { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
-.ap-live-bundle .del-act .sp-btn:disabled, .ap-live-bundle .gpd-actions .sp-btn:disabled { opacity: .45; cursor: default; }

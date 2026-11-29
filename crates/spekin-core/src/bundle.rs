@@ -448,7 +448,7 @@ fn listed(files: &[(String, Vec<u8>)]) -> Vec<BundleEntry> {
         .map(|(path, data)| BundleEntry {
             path: path.clone(),
             bytes: u32::try_from(data.len()).unwrap_or(u32::MAX),
-            sha256: sha256_hex(&String::from_utf8_lossy(data)),
+            sha256: sha256_hex(String::from_utf8_lossy(data).as_ref()),
         })
         .collect()
 }
