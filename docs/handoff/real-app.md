@@ -461,13 +461,20 @@ Drive the real flow in a headless browser against `npm run app`: 0 page errors, 
 - Multi-user and auth (S02 sign-in stays the drawn flow; live mode is single-user on the owner's machine).
 - Cost of a real CLI run (the Local CLI uses the owner's own subscription; the ledger records tokens only).
 
-## Where it stands (lead, 30 Nov 2026, session ended on the usage limit)
+## Where it stands (lead, 30 Nov 2026)
 
-Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-B0 (#98), OD-B1 (#105), OD-B2 (#106). `npm run app` is usable: create a project from an idea, a real local claude run streams into the chat, and the HTML it writes shows as draft frames on the Design canvas (a real run took 143 s).
+**Phase A is done.** Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-A3b (#110), OD-A7 (#109), OD-A4 (#111), OD-A5 (#112), OD-A6 (#113). Phase B so far: OD-B0 (#98), OD-B1 health and agents (#105), OD-B2 projects (#106). The other lead session's track: OD-C1 to OD-C13 (see opendesign-parity.md).
+
+`npm run app` on the owner's Mac is the real product: create a project from an idea; planning writes interview, decisions, pitch and spec; design runs with the local claude CLI write real HTML frames; edit one element, make takes, compare, accept, reject, revert; upload references, learn a style, accept DESIGN.md; hand off a deterministic zip of accepted revisions with a sha256 manifest; export the planning files. Local agent runs record tokens and charge no Spekin credits (ADR 0005). `npm run e2e:live` runs 7 proofs (od-a1 to od-a7) with a mock claude.
 
 Next, in this order:
-1. **OD-A3b** is built on branch `od-a3b-credits-markdown` and waits for the lead to merge ([evidence](#od-a3b-evidence-30-nov-2026)).
-2. **OD-C13** (od-parity track, handed over by spekin-87): done by spekin-87, see the OD-C13 row in docs/handoff/opendesign-parity.md.
-3. OD-A4 to OD-A7, then OD-B3 onward (runs and artifacts groups).
+1. **Owner decision S30:** OD-A5 makes a Rust revision when one style token is accepted; the S30 board (C-03 wording) says a local accept makes none. Lead recommends following the board: a token joins the draft; only Accept whole draft makes a revision.
+2. **Phase B ports** (one API group per card, 100% parity before the switch): runs and streaming, project files and artifacts, uploads, conversations. Then switch the web proxy group by group from the daemon to Rust.
+3. **Live polish found by the cards:** draw the live states (empty, running, failed, deleted, Markdown reply, usage meter) on the canvas; the zip holds HTML pages only (no linked assets); references can't be removed or expire; Markdown tables; tablet and phone in live mode; /p/meranti-yard in live mode shows the sample.
+4. **Owner decision tailnet:** the /od proxy answers loopback only, so agent runs work on the Mac itself, not over the tailnet preview.
 
-Lead notes: `merge-green` = merge only when every check exists and passed (the 30 Nov #94 merge went in before CI started; main CI was green after). Workers ran as `claude -p` with `--settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` (Code Mode only turns on through --settings), Sonnet 5.5 at high effort, one worktree each.
+Reminders:
+- When sharing arrives (OD-C8 phase 2), remove the `useProjectDeleteFlow` rewrite in `apps/web/od-app/rules.ts` and `SPEKIN_CAN_SHARE` (spekin-87, OD-C13).
+- Known CI flake: the state gate once timed out on S36:source (#111); a rerun passed and it passes locally 6/6.
+- `tools/e2e/live/od-c*.mjs` (the other track's proofs) do not start the app: start `npm run app` on free ports and pass `APP_URL`.
+- Lead workflow: merge only when every check exists and passed. Workers ran as `claude -p` with `--settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` (Code Mode only turns on through --settings), Sonnet 5.5 at high effort, one worktree each. A worktree with the submodule can't be removed by `git worktree remove`; reuse it.
