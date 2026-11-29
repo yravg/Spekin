@@ -1,0 +1,17 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/raw/site.css",
+  "query": "odPreviewBridge=selection",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "text",
+  "response": "h1 { font-weight: 600 }",
+  "responseHeaders": {
+    "content-type": "text/css; charset=utf-8",
+    "cache-control": "no-cache",
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

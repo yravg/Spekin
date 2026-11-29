@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "app/index.html",
+    "content": "<!doctype html><html><head></head><body><div id=\"root\"></div><script type=\"module\" src=\"/src/main.tsx\"></script></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "app/index.html",
+      "path": "app/index.html",
+      "size": 126,
+      "mtime": 1795989894451.3655,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "app/index.html",
+        "entry": "app/index.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "2efa6cce-fc30-4c45-8f31-ebd890c01650",
+      "fileName": "app/index.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894451,
+      "source": "manual",
+      "prompt": null,
+      "size": 126,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "a0eaeb89b7d58219cd31f94612dd1f1b4af68e4ca572b04a7b8b60489e052551"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

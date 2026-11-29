@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "broken.html",
+    "content": "<head><title>Broken</title></head><body><!-- never closed </body>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "broken.html",
+      "path": "broken.html",
+      "size": 65,
+      "mtime": 1795989894417.575,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "broken.html",
+        "entry": "broken.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "a135b5de-07ab-4834-8011-9ecea1b8712e",
+      "fileName": "broken.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894417,
+      "source": "manual",
+      "prompt": null,
+      "size": 65,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "a3f4c1a28e3b7bf960bf64750d5b0136a276434a0b28a9ecde537ff37837190b"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

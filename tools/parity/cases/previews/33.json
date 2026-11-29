@@ -1,0 +1,17 @@
+{
+  "method": "HEAD",
+  "path": "/api/projects/meranti-preview/raw/index.html",
+  "query": "odPreviewBridge=selection",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "empty",
+  "response": null,
+  "responseHeaders": {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-cache",
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": "html"
+  }
+}

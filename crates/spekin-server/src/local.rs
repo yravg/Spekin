@@ -56,13 +56,22 @@ pub(crate) async fn local_only(
         let body = json!({"error": "Cross-origin requests are not allowed"});
         return (StatusCode::FORBIDDEN, Json(body)).into_response();
     }
-    if !header_text(headers, header::HOST).is_some_and(is_local_host) {
-        let body = json!({"error": {
-            "code": "FORBIDDEN",
-            "message": "request host must be a loopback daemon address",
-            "details": {"header": "host"},
-        }});
-        return (StatusCode::FORBIDDEN, Json(body)).into_response();
+    if let Some(refused) = foreign_host(headers) {
+        return refused;
     }
     next.run(request).await
+}
+
+/// The refusal of a request that does not name this computer as its host. Every one of these
+/// routes asks this, also one that takes another origin (a sandboxed frame's `null`).
+pub(crate) fn foreign_host(headers: &HeaderMap) -> Option<Response> {
+    if header_text(headers, header::HOST).is_some_and(is_local_host) {
+        return None;
+    }
+    let body = json!({"error": {
+        "code": "FORBIDDEN",
+        "message": "request host must be a loopback daemon address",
+        "details": {"header": "host"},
+    }});
+    Some((StatusCode::FORBIDDEN, Json(body)).into_response())
 }

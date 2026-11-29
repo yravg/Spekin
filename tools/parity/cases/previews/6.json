@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "motion.html",
+    "content": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Motion</title><meta name=\"od-motion-output\" content=\"video\"></head><body><div data-composition-id=\"yard\" data-width=\"640\" data-height=\"360\"></div></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "motion.html",
+      "path": "motion.html",
+      "size": 226,
+      "mtime": 1795989894429.0793,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "motion.html",
+        "entry": "motion.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "c88b4799-33f5-4d80-bbd4-9445e473f174",
+      "fileName": "motion.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894429,
+      "source": "manual",
+      "prompt": null,
+      "size": 226,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "66dd2d6eabce541324b6507c6084f8dc874b464fe5abd3df59c99903d9712d1c"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

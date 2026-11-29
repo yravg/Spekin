@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/raw/.file-versions%2Fx.html",
+  "query": "odPreviewBridge=selection",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "FILE_NOT_FOUND",
+      "message": "file not found"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

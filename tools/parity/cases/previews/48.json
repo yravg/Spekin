@@ -1,0 +1,19 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/preview/b78aa66b-c73f-4046-9794-06e74f851a42/index.html",
+  "query": "",
+  "headers": {
+    "origin": "null"
+  },
+  "body": null,
+  "status": 200,
+  "kind": "text",
+  "response": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>~$Gate: #1 / yard &amp; berth &eacute;</title><link rel=\"stylesheet\" href=\"site.css\"></head><body><h1 data-od-id=\"head\">Gate log</h1><script>var t = \"</body></head>\";</script><img src=\"yard.svg\" alt=\"\"></body></html>",
+  "responseHeaders": {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "content-security-policy": "sandbox allow-scripts allow-forms; default-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'",
+    "access-control-allow-origin": "*",
+    "x-od-motion-output": null
+  }
+}

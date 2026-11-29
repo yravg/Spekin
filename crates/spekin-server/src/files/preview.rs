@@ -19,40 +19,74 @@ pub(crate) fn is_scope(scope: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
 }
 
-/// Scope -> (project, when it ends).
+struct Scope {
+    project: String,
+    ends: i64,
+    /// The end a bridged page is told: fixed, so the same file is served as the same bytes and
+    /// its frame does not reload. Renewal moves `ends` only.
+    page_ends: i64,
+    /// Opened for bridged pages, and shared by them; one given out by `preview-url` is not.
+    shared: bool,
+}
+
 #[derive(Default)]
-pub(crate) struct Scopes(Mutex<HashMap<String, (String, i64)>>);
+pub(crate) struct Scopes(Mutex<HashMap<String, Scope>>);
 
 impl Scopes {
-    fn with<T>(&self, now: i64, f: impl FnOnce(&mut HashMap<String, (String, i64)>) -> T) -> T {
+    fn with<T>(&self, now: i64, f: impl FnOnce(&mut HashMap<String, Scope>) -> T) -> T {
         let mut scopes = self
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        scopes.retain(|_, (_, ends)| *ends > now);
+        scopes.retain(|_, scope| scope.ends > now);
         f(&mut scopes)
+    }
+
+    fn new_scope(project: &str, now: i64, shared: bool) -> Scope {
+        Scope {
+            project: project.to_owned(),
+            ends: now + TTL_MS,
+            page_ends: now + TTL_MS,
+            shared,
+        }
     }
 
     /// Open `scope` on a project: the time it ends.
     pub fn open(&self, scope: String, project: &str, now: i64) -> i64 {
         self.with(now, |scopes| {
-            scopes.insert(scope, (project.to_owned(), now + TTL_MS));
+            scopes.insert(scope, Self::new_scope(project, now, false));
             now + TTL_MS
+        })
+    }
+
+    /// The scope a project's bridged pages read from, and the end those pages are told. Opened with
+    /// `name` when there is none; using it does not renew it.
+    pub fn acquire(&self, project: &str, now: i64, name: impl FnOnce() -> String) -> (String, i64) {
+        self.with(now, |scopes| {
+            let open = scopes
+                .iter()
+                .find(|(_, scope)| scope.shared && scope.project == project);
+            if let Some((name, scope)) = open {
+                return (name.clone(), scope.page_ends);
+            }
+            let name = name();
+            scopes.insert(name.clone(), Self::new_scope(project, now, true));
+            (name, now + TTL_MS)
         })
     }
 
     pub fn is_open(&self, scope: &str, project: &str, now: i64) -> bool {
         self.with(now, |scopes| {
-            scopes.get(scope).is_some_and(|(of, _)| of == project)
+            scopes.get(scope).is_some_and(|s| s.project == project)
         })
     }
 
     /// Give a live scope another hour.
     pub fn renew(&self, scope: &str, project: &str, now: i64) -> Option<i64> {
         self.with(now, |scopes| {
-            let (_, ends) = scopes.get_mut(scope).filter(|(of, _)| of == project)?;
-            *ends = now + TTL_MS;
-            Some(*ends)
+            let found = scopes.get_mut(scope).filter(|s| s.project == project)?;
+            found.ends = now + TTL_MS;
+            Some(found.ends)
         })
     }
 }
@@ -72,5 +106,28 @@ mod tests {
         assert!(scopes.is_open("scope-one", "gate", TTL_MS + 5));
         assert!(!scopes.is_open("scope-one", "gate", TTL_MS + 10));
         assert_eq!(scopes.renew("scope-one", "gate", TTL_MS + 10), None);
+    }
+
+    #[test]
+    fn bridged_pages_share_one_scope_whose_page_time_never_moves() {
+        let scopes = Scopes::default();
+        scopes.open("one-shot".into(), "gate", 0);
+        let new = |name: &'static str| move || name.to_owned();
+        // A scope handed out by `preview-url` is never taken over.
+        let first = scopes.acquire("gate", 1, new("scope-gate"));
+        assert_eq!(first, ("scope-gate".to_owned(), 1 + TTL_MS));
+        assert_eq!(scopes.acquire("gate", 5, new("unused")), first);
+        assert_eq!(scopes.renew("scope-gate", "gate", 100), Some(100 + TTL_MS));
+        assert_eq!(scopes.acquire("gate", 101, new("unused")), first);
+        assert_eq!(
+            scopes.acquire("berth", 101, new("scope-berth")).0,
+            "scope-berth"
+        );
+        // After it ends, the next page gets a new one.
+        let after = 100 + TTL_MS;
+        assert_eq!(
+            scopes.acquire("gate", after, new("scope-next")).0,
+            "scope-next"
+        );
     }
 }

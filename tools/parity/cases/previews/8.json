@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "plan.html",
+    "content": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Plan</title></head><body><svg viewBox=\"0 0 4 4\"><title>plan: a</title><base href=\"x\"></base></svg></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "plan.html",
+      "path": "plan.html",
+      "size": 178,
+      "mtime": 1795989894440.2024,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "plan.html",
+        "entry": "plan.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "2dfa334f-fb82-46da-8a39-1c79320b5505",
+      "fileName": "plan.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894440,
+      "source": "manual",
+      "prompt": null,
+      "size": 178,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "b38399c923adb1639c3b5a9b1c6d1a712d4b9c491ff50443fa6b0c1fecc56954"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}
