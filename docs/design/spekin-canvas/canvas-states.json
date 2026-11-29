@@ -30293,7 +30293,7 @@
   },
   {
     "board": "T01-tablet-phone.dc.html",
-    "hash": "f3062a1212756277",
+    "hash": "5316b6ba283e3919",
     "screen": "T01",
     "features": [
       "F341",
@@ -30309,7 +30309,8 @@
       "F352",
       "F353",
       "F355",
-      "F356"
+      "F356",
+      "F544"
     ],
     "states": [
       {
@@ -30339,6 +30340,10 @@
       }
     ],
     "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
       {
         "does": "Opens the stage list as a sheet: all eight stages with a text status; choosing one switches in place",
         "feature": "F356"
@@ -30416,6 +30421,10 @@
         "feature": "F348"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
         "does": "Opens the stage list as a sheet: all eight stages with a text status; choosing one switches in place",
         "feature": "F356"
       },
@@ -30474,6 +30483,10 @@
       {
         "does": "Opens a confirm sheet; the baseline moves from r6 to r7 only after you confirm",
         "feature": "F348"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
       },
       {
         "does": "Opens the stage list as a bottom sheet with all eight stages",
@@ -30542,6 +30555,10 @@
       {
         "does": "Shows the hand-off bundle of accepted revisions only; a tab never approves anything",
         "feature": "F344"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
       },
       {
         "does": "Opens the stage list as a bottom sheet with all eight stages",
@@ -30700,6 +30717,10 @@
         "feature": "F348"
       },
       {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
         "does": "Opens the stage list as a bottom sheet with all eight stages",
         "feature": "F356"
       },
@@ -30742,6 +30763,10 @@
       {
         "does": "Shows the hand-off bundle of accepted revisions only; a tab never approves anything",
         "feature": "F344"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
       },
       {
         "does": "Opens the stage list as a bottom sheet with all eight stages",

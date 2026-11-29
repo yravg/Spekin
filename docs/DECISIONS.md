@@ -4,6 +4,7 @@ One line per decision, newest first. The owner decides product questions. Agents
 
 | Date | Decision | Where it shows |
 |---|---|---|
+| 29 Nov 2026 | D-OD-1: run OpenDesign's daemon now as the reference engine, and port it to Rust one API group at a time behind a 100% parity gate (owner: "Run OpenDesign's daemon and rewrite the engine in Rust"). The app must work for real, like OpenDesign (owner, 29 Nov). | ADR 0009, docs/handoff/real-app.md |
 | 28 Nov 2026 | D-RESP-1: S30, S32 and S34 get a 1024 layout (owner: "go ahead with all your recommendations"). Built as 1024 band rules in the app, proved by `npm run e2e:reach`; the drawn 1024 board states follow in IMP-71, because board CSS cannot express a viewport band yet. | IMP-70, app.css |
 | 28 Nov 2026 | D-PLAN-1: S04 add-feature draws a Planning artifacts row (Decision log, Pitch, Tickets) and the S05/S06 artifact tabs switch `?artifact=` (owner: "go ahead with all your recommendations"). | S04 F540 |
 | 23 Nov 2026 | PRD files carry no personal names or Drive links: in inputs/Spekin-PRD-v0.2.2.md, v0.2.3.md and the supplement's PRD snapshot, the owner's name is now 'the owner' and Drive IDs and URLs are now 'owner's Drive'. The supplement's SHA-256 values describe the unredacted files. Earlier commits still hold the old text (git history). | Owner, 23 Nov |
