@@ -1017,3 +1017,41 @@ async fn the_file_routes_keep_the_guards() {
         StatusCode::SERVICE_UNAVAILABLE
     );
 }
+
+/// A page on a foreign name that resolves to 127.0.0.1 (DNS rebinding) must not read project
+/// files: every engine route, reads included, needs a loopback Host (lead fix on OD-B3).
+#[tokio::test]
+async fn a_read_with_a_foreign_host_is_refused() {
+    let data = tempfile::tempdir().expect("temp");
+    let app = app(data.path());
+    let base = project(&app, "rebind").await;
+    write(&app, &base, "index.html", PAGE).await;
+    for host in [
+        "attacker.example",
+        "attacker.example:8787",
+        "127.0.0.1.attacker.example",
+    ] {
+        for route in ["raw/index.html", "files/index.html", "files"] {
+            let read = call(
+                &app,
+                Method::GET,
+                &format!("{base}/{route}"),
+                &[("host", host)],
+                Vec::new(),
+            )
+            .await;
+            assert_eq!(read.status, StatusCode::FORBIDDEN, "{host} {route}");
+        }
+    }
+    for host in ["127.0.0.1:8787", "localhost:8787", "[::1]:8787"] {
+        let read = call(
+            &app,
+            Method::GET,
+            &format!("{base}/raw/index.html"),
+            &[("host", host)],
+            Vec::new(),
+        )
+        .await;
+        assert_eq!(read.status, StatusCode::OK, "{host}");
+    }
+}

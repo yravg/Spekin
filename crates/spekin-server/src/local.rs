@@ -1,11 +1,13 @@
 //! The guard on the engine's routes (OD-B1, OD-B2): they run programs and keep files on this
 //! computer, so another web page must not reach them. A foreign `Origin` is refused as the engine
-//! refuses it, and a request that changes something must also name this computer as its host.
+//! refuses it, and every request must name this computer as its host: since OD-B3 these routes
+//! read project files, so a DNS-rebinding page (a foreign name resolving to 127.0.0.1) must not
+//! read them either.
 
 use axum::{
     Json,
     extract::{Request, State},
-    http::{HeaderMap, Method, StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -54,8 +56,7 @@ pub(crate) async fn local_only(
         let body = json!({"error": "Cross-origin requests are not allowed"});
         return (StatusCode::FORBIDDEN, Json(body)).into_response();
     }
-    let reads = [Method::GET, Method::HEAD, Method::OPTIONS].contains(request.method());
-    if !reads && !header_text(headers, header::HOST).is_some_and(is_local_host) {
+    if !header_text(headers, header::HOST).is_some_and(is_local_host) {
         let body = json!({"error": {
             "code": "FORBIDDEN",
             "message": "request host must be a loopback daemon address",
