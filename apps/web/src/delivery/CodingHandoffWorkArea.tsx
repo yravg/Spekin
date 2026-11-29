@@ -992,7 +992,7 @@ export function CodingHandoffWorkArea(props: {
                       label="Re-finalize (spec is stale)"
                       sm
                       cls="ink"
-                      does="Regenerates DESIGN.md from the accepted frames, with a spinner and Cancel; marks it fresh when done"
+                      does="Rebuilds DESIGN.md from the accepted frames, with a spinner and Cancel, into a new fixed manifest of accepted revisions only; never changes a revision"
                       feature="F271"
                       onClick={() => recordIntent('F271:refinalize')}
                     />
@@ -1006,7 +1006,7 @@ export function CodingHandoffWorkArea(props: {
                     <Btn
                       label="Re-finalize"
                       sm
-                      does="Regenerates DESIGN.md from the accepted frames only; changes no frame"
+                      does="Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision"
                       feature="F271"
                       onClick={() => recordIntent('F271:refinalize')}
                     />
@@ -1237,8 +1237,8 @@ export function CodingHandoffWorkArea(props: {
                   <div className="del-fin">
                     <DeliveryIcon name="refresh" size={16} />
                     <p>
-                      Re-finalize rebuilds DESIGN.md from the accepted frames only. It shows a spinner with Cancel and
-                      changes no frame.
+                      Re-finalize rebuilds DESIGN.md from the accepted frames into a new fixed manifest of accepted
+                      revisions only. It shows a spinner with Cancel and never changes a revision.
                     </p>
                   </div>
                 </>

@@ -42,8 +42,8 @@ export function boards(K) {
 <div class="del-lf">${btn('Select all accepted' + hint('⌘A'), { sm: true, does: 'Ticks every accepted revision; drafts, takes and references are never ticked', f: 'F263' })}${btn('Clear', { sm: true, cls: 'plain', does: 'Unticks everything', f: 'F262' })}<span class="sp-fill"></span><span>${foot}</span></div></section>`;
   const FWS = S.DELIVERY_FRAMEWORKS;
   const fwRow = (cur, chip) => `<div class="del-meta"><span class="del-fwl">Code framework</span><div class="sp-seg" role="group" aria-label="Code framework">${FWS.map(([id, n]) => `<button type="button" aria-pressed="${id === cur}" data-does="Writes ${n} into GUIDE.md and the pasted prompt; the frame files do not change" data-feature="F267">${n}</button>`).join('')}</div><span class="sp-fill"></span>${chip}</div>`;
-  const finFresh = `<span class="del-chip seal">${ic('check', 12, 2.5)}DESIGN.md r3 fresh</span>${btn('Re-finalize', { sm: true, does: 'Regenerates DESIGN.md from the accepted frames only; changes no frame', f: 'F271' })}`;
-  const finStale = `<span class="del-chip warn">${ic('alert', 12)}DESIGN.md r3 stale</span>${btn('Re-finalize (spec is stale)', { sm: true, cls: 'ink', does: 'Regenerates DESIGN.md from the accepted frames, with a spinner and Cancel; marks it fresh when done', f: 'F271' })}`;
+  const finFresh = `<span class="del-chip seal">${ic('check', 12, 2.5)}DESIGN.md r3 fresh</span>${btn('Re-finalize', { sm: true, does: 'Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision', f: 'F271' })}`;
+  const finStale = `<span class="del-chip warn">${ic('alert', 12)}DESIGN.md r3 stale</span>${btn('Re-finalize (spec is stale)', { sm: true, cls: 'ink', does: 'Rebuilds DESIGN.md from the accepted frames, with a spinner and Cancel, into a new fixed manifest of accepted revisions only; never changes a revision', f: 'F271' })}`;
   const rtabs = (cur, count, fin) => `<div class="del-rt"><div class="tabs" role="tablist">${[['Manifest', 'F264', count], ['Files', 'F266', ''], ['Agent prompt', 'F269', '']].map(([t, f, c]) => `<button type="button" role="tab" aria-selected="${t === cur}" data-does="Shows the ${t.toLowerCase()} of this hand-off" data-feature="${f}">${t}${c !== '' ? `<span class="c">${c}</span>` : ''}</button>`).join('')}</div><span class="sp-fill"></span><div class="fin">${fin}</div></div>`;
   const COLS = [124, 38, 90, 86, 74, 86, 132];
   const mhead = `<thead><tr>${['Frame', 'Rev', 'Size', 'sha256', 'HTML', 'Screenshot', 'Guide file'].map((h, i) => `<th style="width:${COLS[i]}px">${h}</th>`).join('')}</tr></thead>`;
@@ -149,7 +149,7 @@ ${sub('After the fix', 'what changes')}${mtable(mrow(F03, { cls: 'fresh' }))}</d
     const right = rtabs('Manifest', 2, finStale) + `<div class="del-rb">${fwRow('react', `<span class="del-chip">Manifest <b>m-0008</b> · draft</span>`)}
 ${mtable(mrow(F01) + mrow(F03n, { cls: 'fresh' }) + `<tr class="gone"><td colspan="7">DESIGN.md r3 left out until it is re-finalized</td></tr>`)}
 ${sub('Changed since m-0007', 'exported 12:47, unchanged')}<div class="del-blk"><div class="it"><b>F-03</b><span class="rv">r6 → r7</span><span>Accepted 12:52. New sha256 <code>${S.DELIVERY_STALE.sha.slice(0, 8)}…</code></span>${pill(['warn', 'New in m-0008'])}</div><div class="it"><b>DESIGN.md</b><span class="rv">r3</span><span>Finalized 12:24, before F-03 r7. Re-finalize to rebuild it.</span>${pill(['warn', 'Stale'])}</div></div>
-<div class="del-fin">${ic('refresh', 16)}<p>Re-finalize rebuilds DESIGN.md from the accepted frames only. It shows a spinner with Cancel and changes no frame.</p></div></div>`;
+<div class="del-fin">${ic('refresh', 16)}<p>Re-finalize rebuilds DESIGN.md from the accepted frames into a new fixed manifest of accepted revisions only. It shows a spinner with Cancel and never changes a revision.</p></div></div>`;
     return app34({ stage: 'design', save: ['ok', 'Saved 12:53'], chat: chat34('F-03 r7 is accepted. Hand off again.', 'F-03 r7 is in. DESIGN.md r3 no longer matches the frames, so I left it out. Re-finalize it and I will add it back.', chk([[true, 'Only accepted revisions', ['ok', 'Yes']], [false, 'DESIGN.md matches the frames', ['warn', 'Stale r3']], [true, 'No keys, .env or private references', ['ok', 'Clear']]], ['warn', '1 to fix'], 'Checked 12:53 on the server'), ['Re-finalize DESIGN.md', 'Compare m-0007 and m-0008']), main: main34({ banner, left, right, foot: act34('2 frames · guide · DESIGN.md left out', '≈ 0.5 MB · spec r14 · React · makes m-0008') }) });
   })();
 
@@ -268,7 +268,7 @@ ${code([['{ "items": [', ''], ['  { "package_id": "P-03", "variance_pct": "6.40"
     s5a: note('<b>Pick r6</b> swaps the stale revision for the accepted one. <b>Remove</b> only unticks; the draft stays as it is.', 'left:36px;top:648px;max-width:280px'),
     s5b: note('<b>Disabled buttons</b> carry the reason in words under the summary, not in a popup that vanishes.', 'left:768px;top:668px;max-width:290px'),
     s6a: note('<b>Accept F-03 r7</b> in review and DESIGN.md turns stale at once. Spekin never regenerates it unasked.', 'left:36px;top:660px;max-width:280px'),
-    s6b: note('<b>Re-finalize</b> shows a spinner with Cancel, then marks DESIGN.md fresh. No frame changes while it runs.', 'left:768px;top:708px;max-width:290px'),
+    s6b: note('<b>Re-finalize</b> shows a spinner with Cancel, then marks DESIGN.md fresh in a new fixed manifest of accepted revisions only. No revision changes.', 'left:768px;top:708px;max-width:290px'),
     t1a: note('<b>Click a contract</b>: it opens in its own tab with versions and checks. Status words are never colour alone.', 'left:376px;top:808px;max-width:290px'),
     t1b: note('<b>Upstream change</b>: accepting spec r14 marks linked contracts Needs review. Older evidence is kept, not reused.', 'left:768px;top:808px;max-width:290px'),
     t2a: note('<b>Evidence link</b> opens that run in the pack, pinned to its build. No link means no evidence.', 'left:376px;top:716px;max-width:290px'),
@@ -305,7 +305,7 @@ ${code([['{ "items": [', ''], ['  { "package_id": "P-03", "variance_pct": "6.40"
         'Download or Copy seals manifest m-0007. A later edit to a frame never changes it; the next hand-off is a new manifest.',
         'Copy for a coding agent puts one text block on the clipboard and a toast names what went in.',
         'A hand-off is not an execution command and does not replace the whole-spec export (S25).',
-        'DESIGN.md turns stale when an accepted frame changes; Re-finalize rebuilds it from accepted frames only.',
+        'DESIGN.md turns stale when an accepted frame changes; Re-finalize makes a new fixed manifest from accepted revisions only and never changes a revision.',
       ],
       motion: [
         ['Tick a row', 'Checkbox fills in 120 ms (spring-ui); the manifest row rises 4 px and fades in over 160 ms.'],
@@ -326,7 +326,7 @@ ${code([['{ "items": [', ''], ['  { "package_id": "P-03", "variance_pct": "6.40"
         ['F268', 'new', 'Confirmation toast that says what was copied; fades, hover keeps it (FR-43).', 'Paraframe'],
         ['F269', 'new', 'Pasted bundle preview: per-frame ID, size, files and hashes, plus a separate guide (FR-44, FR-45).', 'Paraframe'],
         ['F270', 'new', 'Blocked state when a draft or stale revision is ticked: reasons, Pick r6, Remove, buttons off (R-WS-8, R-WF-4, R-EVD-4).', 'PRD'],
-        ['F271', 'new', 'Finalize design package: DESIGN.md regenerated from accepted frames, marked stale when frames change (FinalizeDesignButton).', 'OpenDesign'],
+        ['F271', 'new', 'Finalize design package: DESIGN.md regenerated from accepted frames, marked stale when frames change; Re-finalize makes a new fixed manifest from accepted revisions only and never changes a revision (FinalizeDesignButton).', 'OpenDesign'],
         ['F272', 'new', 'Whole-spec export stays in S25; hand-off links to it and never replaces it (R-WS-8, `7.16).', 'PRD'],
         ['F273', 'new', 'Hand-off check card in the chat before a file is made: keys, .env and private references stay out (R-SEC-2, R-SEC-4).', 'Onlook'],
         ['F274', 'new', 'Export record: actor, action, manifest, time; hand-off history never changes (R-SEC-5, R-EVD-4).', 'PRD'],

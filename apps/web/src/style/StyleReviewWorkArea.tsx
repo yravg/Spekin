@@ -368,8 +368,8 @@ export function StyleReviewWorkArea(props: {
         <>
           <IconBtn
             icon="check"
-            label={`Accept ${t.name}`}
-            does="Accepts this token into the style draft; the spec stays unchanged until you promote"
+            label={`Accept ${t.name} to draft`}
+            does="Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal"
             sm
             feature="F186"
             onClick={() => recordIntent('F186:accept:' + t.id)}
@@ -871,7 +871,7 @@ export function StyleReviewWorkArea(props: {
         {mode === 'review' ? (
           <div className="sty-rule sty-pad6">
             <Icon name="lock" size={14} />
-            <span>Inferred tokens stay drafts. They never replace a confirmed token, and the spec changes only when S08 accepts a proposal.</span>
+            <span>Accepting adds a token to the draft only: no revision, and nothing is in the spec until S08 accepts a proposal. An Inferred token never replaces a confirmed one.</span>
           </div>
         ) : null}
         {mode === 'accepted' ? (
@@ -1357,7 +1357,7 @@ export function StyleReviewWorkArea(props: {
                 {C4.ok} tokens accepted · {C4.inf} inferred waiting · accent kept confirmed, card radius now 16.
               </div>
               <div className="ft">
-                <span className="s">One accept, one Revision</span>
+                <span className="s">One S08 accept, one Revision</span>
                 <Btn
                   label="History"
                   sm
@@ -1470,8 +1470,8 @@ export function StyleReviewWorkArea(props: {
       return (
         <>
           <OffBtn
-            label="Accept inferred"
-            why="Available when learning ends, so you review the whole draft once"
+            label="Accept to draft"
+            why="Available when learning ends, so you review the whole draft once. Accepting adds to the draft only"
             feature="F186"
           />
           <OffBtn
@@ -1491,9 +1491,9 @@ export function StyleReviewWorkArea(props: {
             <Icon name="alert" size={12} />2 to decide
           </span>
           <Btn
-            label={`Accept ${C0.inf} inferred`}
+            label={`Accept ${C0.inf} to draft`}
             icon="check"
-            does="Accepts every Inferred token into the style draft (not the spec); conflicts stay open"
+            does="Adds every Inferred token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal; conflicts stay open"
             feature="F186"
             onClick={() => recordIntent('F186:accept-all')}
           />
@@ -1567,9 +1567,9 @@ export function StyleReviewWorkArea(props: {
           <kbd className="sty-kbd">A</kbd> accept <kbd className="sty-kbd">X</kbd> dismiss
         </span>
         <Btn
-          label={`Accept ${C0.inf} inferred`}
+          label={`Accept ${C0.inf} to draft`}
           icon="check"
-          does="Accepts every Inferred token into the style draft (not the spec); conflicts stay open"
+          does="Adds every Inferred token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal; conflicts stay open"
           feature="F186"
           onClick={() => recordIntent('F186:accept-all')}
         />

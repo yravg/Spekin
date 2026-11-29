@@ -31,7 +31,7 @@ export function boards(K) {
   const meta = (t) => (t.st === 'ok' ? (t.kept ? 'confirmed r3 kept' : t.rev) : `${t.refs.join(' + ')} · ${t.seen}`);
   let ACT = true;
   const actions = (t) => (!ACT ? '' : t.st === 'inf'
-    ? ib('check', `Accept ${t.name}`, { does: 'Accepts this token into the style draft; the spec stays unchanged until you promote', sm: true, f: 'F186' }) + ib('x', `Dismiss ${t.name}`, { does: 'Dismisses this inferred token; a later reference may infer it again', sm: true, f: 'F186' })
+    ? ib('check', `Accept ${t.name} to draft`, { does: 'Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal', sm: true, f: 'F186' }) + ib('x', `Dismiss ${t.name}`, { does: 'Dismisses this inferred token; a later reference may infer it again', sm: true, f: 'F186' })
     : t.st === 'cf' ? btn('Resolve', { sm: true, cls: 'ink', does: 'Opens the conflict card: keep the confirmed token or propose the inferred one', f: 'F187' }) : '');
   const colorRow = (t, sel) => {
     const sw = t.st === 'cf' ? `<span class="sty-c split" style="--a:${t.v.css};--b:${t.alt.css}"></span>` : `<span class="sty-c" style="--c:${t.v.css}"></span>`;
@@ -92,7 +92,7 @@ ${comps(T, mode === 'accepted')}</div>`;
   const filt = (C, cur = 'all') => `<div class="sty-flt" role="group" aria-label="Filter tokens">${[['all', 'All', C.all], ['ok', 'Accepted', C.ok], ['inf', 'Inferred', C.inf], ['cf', 'Conflict', C.cf]].map(([k, l, n]) => `<button type="button" aria-pressed="${k === cur}" data-does="Shows only ${l.toLowerCase()} tokens in the module stack" data-feature="F185">${l} <b>${n}</b></button>`).join('')}</div>`;
   const modeBar = (mdTab, C, right, cur) => `<div class="sty-bar b2"><div class="sty-mt isnew" role="tablist" aria-label="Style view" data-feature="F184">${NT}<button type="button" role="tab" aria-selected="${!mdTab}" data-does="Shows the visual summary: colours, type, spacing, radii, icons, sample controls" data-feature="F184">${ic('grid', 14)}Visual</button><button type="button" role="tab" aria-selected="${!!mdTab}" data-does="Shows DESIGN.md as editable Markdown; it is the same draft as the Visual tab" data-feature="F188">${ic('doc', 14)}Markdown</button></div>${filt(C, cur)}<span class="sp-fill"></span>${right}</div>`;
   const promoBtn = btn('Promote to spec', { cls: 'ink', icon: 'diff', does: 'Opens the diff proposal for DESIGN.md r3 to r4; nothing is written until you accept it in S08', f: 'F189' });
-  const acceptAll = (n) => btn(`Accept ${n} inferred`, { icon: 'check', does: 'Accepts every Inferred token into the style draft (not the spec); conflicts stay open', f: 'F186' });
+  const acceptAll = (n) => btn(`Accept ${n} to draft`, { icon: 'check', does: 'Adds every Inferred token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal; conflicts stay open', f: 'F186' });
   const hintAX = `<span class="sty-hint">${kbd('A')} accept ${kbd('X')} dismiss</span>`;
 
   // ---------------------------------------------------------------- S30 inspector bodies
@@ -112,7 +112,7 @@ ${comps(T, mode === 'accepted')}</div>`;
     const job = mode === 'learning' ? `<div class="sp-sec"><h4>Learning job<span>real telemetry</span></h4><div class="sty-rule">${ic('spark', 14)}<span>Sonnet 5.5 · Hosted · 6.1k tokens · 41 s so far · 9 credits reserved. Stop keeps what was read as a draft.</span></div>${btn('Stop learning', { sm: true, does: 'Stops the job; tokens already read stay as an Inferred draft, nothing is accepted', f: 'F183' })}</div>` : '';
     const extra = mode === 'accepted' ? `<div class="sty-ref"><span class="sty-th" aria-hidden="true"><u class="a"></u><u class="s"></u><u class="s"></u><u></u></span><div><div class="t">${S.STYLE_NEWREF.name}<span>${S.STYLE_NEWREF.id}</span></div><small>${S.STYLE_NEWREF.kind} · ${S.STYLE_NEWREF.at}</small><small>${ic('spark', 11, 2.2)} 1 new Inferred token · r4 unchanged</small></div></div>` : '';
     return `<div class="sp-sec"><h4>References<span>${mode === 'accepted' ? 3 : 2}</span></h4>${S.STYLE_REFS.map((r) => refCard(r, mode)).join('')}${extra}</div>
-${job}${stateBlock}${mode === 'review' ? `<div class="sty-rule sty-pad6">${ic('lock', 14)}<span>Inferred tokens stay drafts. They never replace a confirmed token, and the spec changes only when S08 accepts a proposal.</span></div>` : ''}`;
+${job}${stateBlock}${mode === 'review' ? `<div class="sty-rule sty-pad6">${ic('lock', 14)}<span>Accepting adds a token to the draft only: no revision, and nothing is in the spec until S08 accepts a proposal. An Inferred token never replaces a confirmed one.</span></div>` : ''}`;
   };
   const inspS30 = (mode, body, pillv, sub, tabsv) => insp({ title: 'Style references', pillv: pillv || ['mute', '2 references'], sub: sub || 'Images you imported in S28. They stay in this project.', tabsv: tabsv || [['References', 1], ['Tokens'], ['History']], body: body || refsBody(mode) });
 
@@ -137,7 +137,7 @@ ${tabs30(false)}${srcBar(srcStatus)}${modeB}${banner}<div class="sp-work">${work
   const learnMsgs = `<div class="sp-ub">Learn the style from my two references.</div>${ai('Reading REF-02 and REF-03. Design requests wait until the style is ready, so every new frame uses it.', learnTodo, 'Sonnet 5.5 · 41 s so far')}`;
   const vLearning = app({ stage: 'design', save: ['ok', 'Saved 12:34'], chat: chat30(learnMsgs), main: main30({
     srcStatus: stBusy('Learning · 1 of 2 references'),
-    modeB: modeBar(false, palOnly, off('Accept inferred', 'Available when learning ends, so you review the whole draft once', 'F186') + off('Promote to spec', 'Available after you review the learned tokens', 'F189', { cls: 'ink', icon: 'diff' }), 'all'),
+    modeB: modeBar(false, palOnly, off('Accept to draft', 'Available when learning ends, so you review the whole draft once. Accepting adds to the draft only', 'F186') + off('Promote to spec', 'Available after you review the learned tokens', 'F189', { cls: 'ink', icon: 'diff' }), 'all'),
     banner: `<div class="sp-banner sty-info" role="status">${ic('spark', 16)}<p><b>Style is still learning.</b> New designs wait until it ends, so they use the finished style. Chat, frames and review keep working.</p></div>`,
     work: visual('learning') + inspS30('learning'),
   }) });
@@ -224,7 +224,7 @@ ${tabs30(false)}${srcBar(stOk('Up to date with 2 references'))}${modeBar(false, 
 
   // 6 Accepted: DESIGN.md r4 in the spec; a new reference adds Inferred tokens only
   const histBody = refsBody('accepted') + `<div class="sp-sec"><h4>History<span>2</span></h4><div class="sp-row"><span class="id">r4</span><span class="nm">DESIGN.md from P-021<small>Accepted 12:58 · Rina (sample)</small></span>${pill(['ok', 'Current'])}</div><div class="sp-row"><span class="id">r3</span><span class="nm">DESIGN.md<small>Accepted earlier</small></span>${btn('Revert', { sm: true, does: 'Creates a new revision that restores r3; r4 stays in the history', f: 'F191' })}</div></div>`;
-  const accMsgs = `${ai('DESIGN.md r4 is accepted. New designs use it. REF-04 arrived at 13:05, so Keep learning added one Inferred token. Nothing in r4 changed.', `<div class="sp-gc"><div class="k">${ic('check', 12)}Accepted<span class="tag">${pill(['ok', 'r4'])}</span></div><div class="tt">Style is in the spec</div><div class="bd">${C4.ok} tokens accepted · ${C4.inf} inferred waiting · accent kept confirmed, card radius now 16.</div><div class="ft"><span class="s">One accept, one Revision</span>${btn('History', { sm: true, does: 'Opens the revision list of DESIGN.md', f: 'F191' })}</div></div>`, 'Sonnet 5.5 · 3 s · 2 cr')}
+  const accMsgs = `${ai('DESIGN.md r4 is accepted. New designs use it. REF-04 arrived at 13:05, so Keep learning added one Inferred token. Nothing in r4 changed.', `<div class="sp-gc"><div class="k">${ic('check', 12)}Accepted<span class="tag">${pill(['ok', 'r4'])}</span></div><div class="tt">Style is in the spec</div><div class="bd">${C4.ok} tokens accepted · ${C4.inf} inferred waiting · accent kept confirmed, card radius now 16.</div><div class="ft"><span class="s">One S08 accept, one Revision</span>${btn('History', { sm: true, does: 'Opens the revision list of DESIGN.md', f: 'F191' })}</div></div>`, 'Sonnet 5.5 · 3 s · 2 cr')}
 ${sugg([['Review the new Inferred token', 'Puts this prompt in the composer; nothing runs until Send', 'F192']])}`;
   const vAccepted = app({ stage: 'design', save: ['ok', 'Saved 13:06'], chat: chat30(accMsgs), main: main30({
     srcStatus: stOk('Up to date with 3 references'),
@@ -321,7 +321,7 @@ ${nextRows([['Send the gap to review in S08', 'Adds GAP-07 to S08 review with it
   const n = (html, x, y, w = 280) => note(html, `left:${x}px;top:${y}px;max-width:${w}px`);
   const NS = {
     learning: [n('<b>Per-block reveal</b>: Palette is finished and shown. Type is still being written, so it is a skeleton built from the names already known, with aria-busy on. No percentage: only real steps.', 14, 606, 316), n('<b>Designs wait</b>: new frames start after learning ends so they use the finished style. Stop keeps what was read as an Inferred draft.', 14, 696, 316)],
-    review: [n('<b>Inferred never replaces confirmed</b>: 9 new tokens are Inferred. Accepting adds them to the draft only; the spec changes when S08 accepts a proposal (R-WS-5).', 14, 654, 316), n('<b>Keys</b>: A accepts the focused token, X dismisses it, arrow keys move. Several accepts make one undo step.', 1136, 700, 284)],
+    review: [n('<b>Inferred never replaces confirmed</b>: 9 new tokens are Inferred. Accepting adds them to the draft only: no revision, and nothing is in the spec until S08 accepts a proposal (R-WS-5).', 14, 654, 316), n('<b>Keys</b>: A adds the focused token to the draft, X dismisses it, arrow keys move. Several accepts make one undo step.', 1136, 700, 284)],
     conflict: [n('<b>Keep confirmed</b> is the default: it is what the spec says today. Propose the inferred one only adds a hunk for S08.', 14, 678, 316), n('<b>Contrast</b> is shown for both values, so the choice is not only about taste.', 1136, 760, 284)],
     markdown: [n('<b>One draft, two views</b>: an edit here updates the Visual tab at once. Edited lines get an amber bar and stay unaccepted.', 14, 582, 316), n('<b>Paste surface</b>: a pasted style guide is read into tokens that arrive as Inferred, never as accepted (R-DS-7).', 14, 680, 316)],
     promote: [n('<b>Per-hunk choice</b>: untick a hunk to leave it out. Nothing is written here; S08 shows this exact diff and accepts it as one Revision (R-EDT-2, R-EDT-3).', 14, 576, 316), n('<b>Stale guard</b>: if DESIGN.md moves past r3 before you send, this turns Stale and must be rebased (R-EDT-4).', 14, 676, 316)],
@@ -356,6 +356,7 @@ ${nextRows([['Send the gap to review in S08', 'Adds GAP-07 to S08 review with it
           'Visual and Markdown are one draft. An edit in one shows in the other at once.',
           'Every token row carries a state in words and an icon: Inferred, Accepted or Conflict.',
           'An Inferred token never replaces a confirmed one. A conflict shows both values and contrast; Keep confirmed is the default.',
+          'Accept on a token only adds it to the style draft: no revision, and nothing is in the spec until S08 accepts a proposal.',
           'Promote to spec makes a diff proposal with a per-hunk include box. Nothing is written here; S08 accepts it as one Revision.',
           'Learning shows real steps per reference and a Stop. No estimated percentage. New designs wait for it to finish.',
         ],
@@ -373,7 +374,7 @@ ${nextRows([['Send the gap to review in S08', 'Adds GAP-07 to S08 review with it
           ['F183', 'new', 'Learning job with real steps per reference, Stop that keeps what was read, and designs that wait (R-GUI-11, FR-14).', 'Paraframe'],
           ['F184', 'new', 'Visual tab: module stack of cover, palette, type, spacing, radii and icons, sample controls (R-DS-1, FR-15).', 'OpenDesign'],
           ['F185', 'new', 'State on every token row, with filters and counts: Inferred, Accepted, Conflict (R-WS-5, AC-56).', 'Onlook'],
-          ['F186', 'new', 'Accept or dismiss Inferred tokens one by one or together, keys A and X (R-WS-5, R-EDT-1).', 'PRD'],
+          ['F186', 'new', 'Accept to the style draft or dismiss Inferred tokens, one by one or together, keys A and X: no revision, and nothing is in the spec until S08 accepts a proposal (R-WS-5, R-EDT-1).', 'PRD'],
           ['F187', 'new', 'Conflict card: confirmed against inferred with contrast; keep confirmed or propose the inferred one (R-WS-5, AC-56).', 'Onlook'],
           ['F188', 'new', 'Markdown tab: DESIGN.md as the same draft, edited-line marks, paste surface (R-DS-1, FR-16).', 'Paraframe'],
           ['F189', 'new', 'Promote to spec: diff proposal with per-hunk include, sent to S08 (R-EDT-1 to R-EDT-4, R-DS-7).', 'PRD'],

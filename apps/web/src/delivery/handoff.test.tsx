@@ -119,4 +119,19 @@ describe('S34 Coding handoff (IMP-16)', () => {
     expect(tag).toContain('data-later=');
     expect(tag).toContain('disabled');
   });
+
+  it('C-03: Re-finalize makes a new fixed manifest from accepted revisions only and changes no revision', () => {
+    const fresh = renderToStaticMarkup(<CodingHandoffWorkArea initialMode="manifest" />);
+    expect(fresh).toContain(
+      'data-does="Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision"',
+    );
+
+    const stale = renderToStaticMarkup(<CodingHandoffWorkArea initialMode="stale" />);
+    expect(stale).toContain(
+      'data-does="Rebuilds DESIGN.md from the accepted frames, with a spinner and Cancel, into a new fixed manifest of accepted revisions only; never changes a revision"',
+    );
+    expect(stale).toContain(
+      'Re-finalize rebuilds DESIGN.md from the accepted frames into a new fixed manifest of accepted revisions only. It shows a spinner with Cancel and never changes a revision.',
+    );
+  });
 });
