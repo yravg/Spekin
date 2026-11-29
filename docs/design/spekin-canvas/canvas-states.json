@@ -15960,7 +15960,7 @@
   },
   {
     "board": "S30-style-review.dc.html",
-    "hash": "c2b8f2469466bf32",
+    "hash": "fb62a80c2f803a54",
     "screen": "S30",
     "features": [
       "F181",
@@ -16207,7 +16207,7 @@
         "feature": "F185"
       },
       {
-        "does": "Available when learning ends, so you review the whole draft once",
+        "does": "Available when learning ends, so you review the whole draft once. Accepting adds to the draft only",
         "feature": "F186"
       },
       {
@@ -16455,7 +16455,7 @@
         "feature": "F185"
       },
       {
-        "does": "Accepts every Inferred token into the style draft (not the spec); conflicts stay open",
+        "does": "Adds every Inferred token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal; conflicts stay open",
         "feature": "F186"
       },
       {
@@ -16471,7 +16471,7 @@
         "feature": "F187"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16479,7 +16479,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16487,7 +16487,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16499,7 +16499,7 @@
         "feature": "F184"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16511,7 +16511,7 @@
         "feature": "F184"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16519,7 +16519,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16535,7 +16535,7 @@
         "feature": "F187"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16767,7 +16767,7 @@
         "feature": "F185"
       },
       {
-        "does": "Accepts every Inferred token into the style draft (not the spec); conflicts stay open",
+        "does": "Adds every Inferred token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal; conflicts stay open",
         "feature": "F186"
       },
       {
@@ -16783,7 +16783,7 @@
         "feature": "F187"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16791,7 +16791,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16799,7 +16799,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16811,7 +16811,7 @@
         "feature": "F184"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16823,7 +16823,7 @@
         "feature": "F184"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16831,7 +16831,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -16847,7 +16847,7 @@
         "feature": "F187"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -17571,7 +17571,7 @@
         "feature": "F184"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -17583,7 +17583,7 @@
         "feature": "F184"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -22358,7 +22358,7 @@
   },
   {
     "board": "S34-coding-handoff.dc.html",
-    "hash": "6213371cb7ac0294",
+    "hash": "f6e73f58b127d830",
     "screen": "S34",
     "features": [
       "F261",
@@ -22634,7 +22634,7 @@
         "feature": "F269"
       },
       {
-        "does": "Regenerates DESIGN.md from the accepted frames only; changes no frame",
+        "does": "Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision",
         "feature": "F271"
       },
       {
@@ -22886,7 +22886,7 @@
         "feature": "F269"
       },
       {
-        "does": "Regenerates DESIGN.md from the accepted frames only; changes no frame",
+        "does": "Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision",
         "feature": "F271"
       },
       {
@@ -23142,7 +23142,7 @@
         "feature": "F269"
       },
       {
-        "does": "Regenerates DESIGN.md from the accepted frames only; changes no frame",
+        "does": "Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision",
         "feature": "F271"
       },
       {
@@ -23386,7 +23386,7 @@
         "feature": "F269"
       },
       {
-        "does": "Regenerates DESIGN.md from the accepted frames only; changes no frame",
+        "does": "Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision",
         "feature": "F271"
       },
       {
@@ -23638,7 +23638,7 @@
         "feature": "F269"
       },
       {
-        "does": "Regenerates DESIGN.md from the accepted frames only; changes no frame",
+        "does": "Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision",
         "feature": "F271"
       },
       {
@@ -23898,7 +23898,7 @@
         "feature": "F269"
       },
       {
-        "does": "Regenerates DESIGN.md from the accepted frames, with a spinner and Cancel; marks it fresh when done",
+        "does": "Rebuilds DESIGN.md from the accepted frames, with a spinner and Cancel, into a new fixed manifest of accepted revisions only; never changes a revision",
         "feature": "F271"
       },
       {
@@ -30821,7 +30821,7 @@
   },
   {
     "board": "T02-desktop-1024.dc.html",
-    "hash": "79ad5079cf6e498c",
+    "hash": "c5215f96bf8d5e62",
     "screen": "T02",
     "features": [
       "F543",
@@ -31077,7 +31077,7 @@
         "feature": "F185"
       },
       {
-        "does": "Accepts every Inferred token into the style draft (not the spec); conflicts stay open",
+        "does": "Adds every Inferred token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal; conflicts stay open",
         "feature": "F186"
       },
       {
@@ -31093,7 +31093,7 @@
         "feature": "F187"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -31101,7 +31101,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -31109,7 +31109,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -31121,7 +31121,7 @@
         "feature": "F184"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -31133,7 +31133,7 @@
         "feature": "F184"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -31141,7 +31141,7 @@
         "feature": "F186"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -31157,7 +31157,7 @@
         "feature": "F187"
       },
       {
-        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "does": "Adds this token to the style draft only: no revision, and nothing is in the spec until S08 accepts a proposal",
         "feature": "F186"
       },
       {
@@ -31665,7 +31665,7 @@
         "feature": "F269"
       },
       {
-        "does": "Regenerates DESIGN.md from the accepted frames only; changes no frame",
+        "does": "Makes a new fixed manifest from accepted revisions only, with DESIGN.md rebuilt from the accepted frames; never changes a revision",
         "feature": "F271"
       },
       {
