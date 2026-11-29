@@ -66,9 +66,13 @@ jobs:
         run: |
           npm run dev -w @spekin/web &
           npx --yes wait-on@8 http://127.0.0.1:5173/ --timeout 60000
-          # Warm the dev server: compile every screen's modules once before the timed click paths run.
-          for r in / /p/meranti-yard/design; do curl -s -o /dev/null http://127.0.0.1:5173$r; done
-          GATE=checked npm run harness
+          # Warm the dev server: requesting the entry module makes Vite transform it and pre-transform
+          # its whole static import graph (every screen), so the first timed click path does not pay
+          # for compiling it. Fetching HTML pages alone compiled nothing (S36:source timed out twice).
+          curl -s -o /dev/null http://127.0.0.1:5173/src/main.tsx
+          npx --yes wait-on@8 http://127.0.0.1:5173/src/models/ModelsUsageWorkArea.tsx --timeout 120000
+          # The 2-core runner is slower than a laptop: allow 30 s per step (15 s locally).
+          GATE=checked HARNESS_STEP_MS=30000 npm run harness
       - uses: actions/upload-artifact@v4
         if: always()
         with:
