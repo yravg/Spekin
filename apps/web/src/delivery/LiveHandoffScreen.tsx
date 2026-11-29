@@ -10,7 +10,7 @@ import { liveBundle, type LiveBundle } from './live-bundle';
 // manifest the Rust server makes of the ticked ones, the zip and the text for a coding agent. A
 // draft or take is listed with the reason and cannot be ticked. Sample mode never draws this.
 
-const FRAMEWORKS: [HandoffFramework, string][] = [
+export const FRAMEWORKS: [HandoffFramework, string][] = [
   ['react', 'React'],
   ['vue', 'Vue.js'],
   ['svelte', 'Svelte'],
@@ -66,7 +66,7 @@ function Row({ item, onToggle }: { item: BundleItem; onToggle: () => void }) {
   );
 }
 
-function ManifestPane({ manifest }: { manifest: Manifest }) {
+export function ManifestPane({ manifest }: { manifest: Manifest }) {
   return (
     <>
       <table className="sp-tbl del-mt" data-feature="F264">

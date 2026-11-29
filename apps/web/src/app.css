@@ -328,3 +328,84 @@ button.mod-agr.mod-live:disabled { cursor: default; }
 .ap-live-token .pill { justify-self: start; }
 .ap-live-doc .meta .pill + span { overflow-wrap: anywhere; }
 .sp-tool .sp-btn:disabled, .sp-banner .sp-btn:disabled, .int-dz .sp-btn:disabled { opacity: .45; cursor: default; }
+
+/* OD-A9: T01 for a real project below 1024 px (live mode only). The board classes draw it; these
+   rules size it to the screen, keep every control at 44 px and text fields at 16 px, and stack the
+   screens that have no phone drawing of their own. */
+.ap-live-t01 button, .ap-live-t01 select, .ap-live-t01 [role="tab"] { min-height: 44px; min-width: 44px; }
+.ap-live-t01 input:not([type="file"]), .ap-live-t01 textarea, .ap-live-t01 select { font-size: 16px; }
+.ap-live-t01 input:not([type="file"]):not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+.ap-live-t01 > * { flex-shrink: 0; }
+.ap-live-t01 > .mod-pb, .ap-live-t01 > .mod-bd, .ap-live-t01 > .ap-t01-desk { flex: 1 1 0; }
+.ap-live-t01 .mod-pb > *, .ap-live-t01 .mod-pn > *, .ap-live-t01 .mod-vw > *, .ap-live-t01 .mod-rail > * { flex-shrink: 0; }
+.ap-live-t01 .mod-pb { padding-bottom: 14px; }
+.ap-live-t01 .mod-rail, .ap-live-t01 .mod-pn, .ap-live-t01 .mod-vw { min-height: 0; padding-bottom: 12px; }
+.ap-live-t01 .mod-vh { flex-wrap: wrap; }
+.ap-live-t01 .mod-vh h3, .ap-live-t01 .mod-sh h4, .ap-live-t01 .mod-fnd h4 { min-width: 0; overflow-wrap: anywhere; }
+.ap-live-t01 .mod-ah .pj, .ap-live-t01 .ap-t01-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ap-live-t01 .mod-pa .ttl { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ap-live-t01 .mod-chb, .ap-live-t01 .mod-mtr { flex: none; justify-content: center; }
+.ap-live-t01 .mod-chb:disabled, .ap-live-t01 .mod-b:disabled, .ap-live-t01 .mod-tg button:disabled, .ap-live-t01 .mod-ib:disabled { opacity: .45; }
+.ap-live-t01 .mod-chb[aria-pressed="true"], .ap-live-t01 .mod-chb[aria-checked="true"], .ap-live-t01 .mod-rv[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-ink); }
+/* The frame picture sits over the row button, so a tap on it opens the frame too. */
+.ap-live-t01 .mod-pr .mod-th, .ap-live-t01 .mod-fr .mod-th { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.ap-live-t01 .mod-pr[data-frame] button.go, .ap-live-t01 .mod-fr button.go { padding-left: 90px; }
+.ap-live-t01 .mod-th iframe, .ap-live-t01 .mod-pvw iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--surface); }
+.ap-live-t01 .mod-th iframe { pointer-events: none; }
+.ap-live-t01 .mod-ck2 .mod-th { position: relative; }
+.ap-live-t01 .mod-pvw { width: 100%; flex: none; }
+.ap-live-t01 .mod-pr .tx, .ap-live-t01 .mod-fr .tx, .ap-live-t01 .mod-ck2 .tx, .ap-live-t01 .mod-it b, .ap-live-t01 .mod-meta b, .ap-live-t01 .mod-kvs b, .ap-live-t01 .mod-kvs span, .ap-live-t01 .mod-bun, .ap-live-t01 .ap-mod-callout, .ap-live-t01 .mod-bun .fl2 span { min-width: 0; overflow-wrap: anywhere; }
+.ap-live-t01 .mod-kvs { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+.ap-live-t01 .mod-tg { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.ap-t01-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ap-t01-grow { flex: 1; min-width: 0; }
+.ap-t01-notices { display: flex; flex-direction: column; gap: 8px; padding: 0 16px; }
+.ap-t01-notices > * { margin-top: 8px; }
+.ap-t01-idea { display: flex; padding: 10px 12px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.ap-t01-manifest { display: flex; flex-direction: column; gap: 10px; max-width: 100%; overflow-wrap: anywhere; }
+.ap-t01-manifest > * { flex-shrink: 0; }
+.ap-t01-manifest table { width: 100%; table-layout: fixed; }
+.ap-live-t01 .ap-t01-manifest td, .ap-live-t01 .ap-t01-manifest th { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.ap-live-t01 .ap-t01-manifest .del-chips { flex-wrap: wrap; }
+/* Hashes and version strings wrap instead of running off the screen. */
+.ap-live-t01 code { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* Sheets and the chat. */
+.ap-live-t01 .mod-sh { max-height: 92%; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.ap-live-t01 .mod-sh > * { flex-shrink: 0; }
+.ap-live-t01 .mod-sh.ap-t01-chatsheet { height: 92%; overflow: hidden; padding-left: 0; padding-right: 0; }
+.ap-t01-chatsheet > .mod-rh { padding: 0 16px; }
+.ap-live-t01 .mod-sh.ap-t01-chatsheet > .sp-chat { flex: 1 1 0; }
+.ap-live-t01 .sp-chat { width: 100%; min-height: 0; border: 0; }
+.ap-live-t01 .mod-pn.ap-t01-chat > .sp-chat { flex: 1 1 0; }
+.ap-live-t01 .sp-rsz { display: none; }
+.ap-live-t01 .sp-comp .ta { font-size: 16px; min-height: 48px; }
+.ap-live-t01 .sp-comp .row { flex-wrap: wrap; }
+.ap-live-t01 .sp-send { margin-left: auto; }
+/* Screens drawn for the desktop (planning, style, references, design system, export, usage). */
+.ap-t01-desk { min-height: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; margin-top: 8px; }
+.ap-t01-desk > * { flex: none; width: 100%; min-width: 0; }
+/* The chat of a stacked screen shows only in its sheet. */
+.ap-t01-desk > .sp-chat { display: none; }
+.ap-live-t01 .mod-sh.ap-t01-chatsheet.ap-t01-desk { margin: 0; }
+.ap-t01-desk.ap-t01-chatsheet > :not(.mod-rh, .sp-chat) { display: none; }
+.ap-t01-desk.ap-t01-chatsheet > .sp-chat { display: flex; flex: 1 1 0; }
+.ap-live-t01 .mod-ags { grid-template-columns: minmax(0, 1fr); }
+.ap-live-t01 .mod-ag:nth-child(2) { border-top: 1px solid var(--line); }
+.ap-t01-desk .sp-main { display: flex; flex-direction: column; overflow: visible; }
+.ap-t01-desk .sp-tabs, .ap-t01-desk .sp-tool, .ap-t01-desk .del-h, .ap-t01-desk .del-act { flex-wrap: wrap; height: auto; min-height: 44px; overflow: visible; }
+.ap-t01-desk .sp-work { flex: none; display: flex; flex-direction: column; overflow: visible; min-height: 0; }
+.ap-t01-desk .sp-work > * { flex: none; width: 100%; min-width: 0; max-width: 100%; }
+.ap-t01-desk .sp-doc, .ap-t01-desk .ap-live-usage { overflow: visible; max-width: 100%; padding-left: 16px; padding-right: 16px; overflow-wrap: anywhere; }
+.ap-t01-desk .sp-cv { position: relative; min-height: 320px; }
+.ap-t01-desk .sp-btn { height: auto; padding-block: 8px; white-space: normal; }
+/* Messages of a real project (deleted, unreadable) on a small screen. */
+@media (max-width: 1023px) {
+  .ap-live-message { padding: 16px; }
+  .ap-live-message a, .ap-live-message button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ap-live-t01 .mod-sh { animation: ap-t01-rise 220ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .ap-live-t01 .mod-scrim { animation: ap-t01-fade 160ms ease; }
+}
+@keyframes ap-t01-rise { from { transform: translateY(100%); } }
+@keyframes ap-t01-fade { from { opacity: 0; } }
