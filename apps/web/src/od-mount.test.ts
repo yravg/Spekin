@@ -1,7 +1,7 @@
 // OD-C1 to OD-C7: rules of the OpenDesign mount (vite-od.ts). OpenDesign's code is never edited; these
 // rewrites are the only changes, so each one is pinned here.
+// @ts-ignore - node:fs has no type declarations in this web tsconfig (same as mobile/mobile.test.tsx)
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { applyFileRewrites, FILE_REWRITES, isOdPage, rebrandText, rewriteDaemonPaths } from '../od-app/rules';
 
@@ -56,12 +56,12 @@ describe('OD-C13 Delete dialog signed out', () => {
 
 // A rewrite whose text is gone (after an OpenDesign update) would do nothing silently; this catches it
 // wherever vendor/open-design is checked out (npm run app, local runs).
-const VENDOR_SRC = join(__dirname, '../../../vendor/open-design/apps/web/src');
+const VENDOR_SRC = decodeURIComponent(new URL('../../../vendor/open-design/apps/web/src/', import.meta.url).pathname);
 describe.skipIf(!existsSync(VENDOR_SRC))('every rewrite still matches the pinned OpenDesign code', () => {
   for (const [file, pairs] of Object.entries(FILE_REWRITES)) {
     it(file, () => {
       // Same order as vite-od.ts transform(): daemon paths, then brand, then these rewrites.
-      const code = rebrandText(rewriteDaemonPaths(readFileSync(join(VENDOR_SRC, file), 'utf8')));
+      const code = rebrandText(rewriteDaemonPaths(readFileSync(VENDOR_SRC + file, 'utf8')));
       for (const [from] of pairs) expect(code.includes(from), from).toBe(true);
     });
   }
