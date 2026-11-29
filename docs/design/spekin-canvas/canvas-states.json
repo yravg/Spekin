@@ -30300,6 +30300,230 @@
     "later": []
   },
   {
+    "board": "S42-create.dc.html",
+    "hash": "20d5e4e2dededb31",
+    "screen": "S42",
+    "features": [
+      "F545",
+      "F546",
+      "F547",
+      "F548",
+      "F549",
+      "F550"
+    ],
+    "states": [
+      {
+        "state": "home",
+        "entry": "Rail › Home.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "working_directory",
+        "entry": "Home › Working directory.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "more_kinds",
+        "entry": "Home › More.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "prototype",
+        "entry": "Home › Prototype.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S43-design-systems.dc.html",
+    "hash": "b72e86b52553f564",
+    "screen": "S43",
+    "features": [
+      "F551",
+      "F552",
+      "F553",
+      "F554"
+    ],
+    "states": [
+      {
+        "state": "empty",
+        "entry": "Rail › Design systems.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "presets",
+        "entry": "Design systems › Official presets.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "detail",
+        "entry": "Official presets › Airbnb.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "menu",
+        "entry": "Preset detail › ... (top right).",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S44-plugins.dc.html",
+    "hash": "be04286661473db5",
+    "screen": "S44",
+    "features": [
+      "F555",
+      "F556",
+      "F557",
+      "F558"
+    ],
+    "states": [
+      {
+        "state": "expert_suites",
+        "entry": "Rail › Plugins.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "kind_filter",
+        "entry": "Plugins › Slides chip.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "skills",
+        "entry": "Plugins › Skills.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "add",
+        "entry": "Plugins › Add.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S45-settings-a.dc.html",
+    "hash": "32e2f54cccfb56d7",
+    "screen": "S45",
+    "features": [
+      "F559",
+      "F560",
+      "F561",
+      "F562",
+      "F563"
+    ],
+    "states": [
+      {
+        "state": "models_cli",
+        "entry": "Rail › Settings › Models & providers › Local CLI.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "available_clis",
+        "entry": "Models & providers › Available CLIs (expand).",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "api_providers",
+        "entry": "Models & providers › API providers.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "general",
+        "entry": "Settings › General.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "instructions",
+        "entry": "Settings › Instructions & rules.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S46-settings-b.dc.html",
+    "hash": "36b98fa5a376b143",
+    "screen": "S46",
+    "features": [
+      "F564",
+      "F565",
+      "F566",
+      "F567",
+      "F568"
+    ],
+    "states": [
+      {
+        "state": "memory",
+        "entry": "Settings › Memory.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "media",
+        "entry": "Settings › Media providers.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "mcp",
+        "entry": "Settings › Spekin MCP.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "privacy",
+        "entry": "Settings › Privacy.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "about",
+        "entry": "Settings › About.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S47-community-search.dc.html",
+    "hash": "cf3631825b1eea58",
+    "screen": "S47",
+    "features": [
+      "F569",
+      "F570",
+      "F571",
+      "F572"
+    ],
+    "states": [
+      {
+        "state": "gallery",
+        "entry": "Rail › Community.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "item",
+        "entry": "Community › Try it now.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "search",
+        "entry": "Rail › Search (or the shortcut), type a word.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      },
+      {
+        "state": "rail_folded",
+        "entry": "First open, or the sidebar button.",
+        "data": "Live mode: OpenDesign daemon (:8790) and its own web app, captured by tools/canvas/capture-od.mjs. Sample workspace: none signed in, so no person or workspace name shows."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
     "board": "T01-tablet-phone.dc.html",
     "hash": "5316b6ba283e3919",
     "screen": "T01",

@@ -1,0 +1,11 @@
+{
+  "reason": "These boards show OpenDesign's own screens (vendor/open-design), mounted unchanged in live mode (npm run app) and captured from the running app by tools/canvas/capture-od.mjs (card OD-C9). Sample mode, the harness and CI never load them, so the sample-mode state gate has nothing to compare. Their live proof is tools/e2e/live/od-c.mjs. A board listed here is skipped, not passed: the report names every skipped state.",
+  "boards": [
+    "S42-create.dc.html",
+    "S43-design-systems.dc.html",
+    "S44-plugins.dc.html",
+    "S45-settings-a.dc.html",
+    "S46-settings-b.dc.html",
+    "S47-community-search.dc.html"
+  ]
+}

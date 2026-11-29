@@ -8,7 +8,7 @@
  "S31-alternatives": 3553,
  "S34-coding-handoff": 3616,
  "S37-build-contracts": 3803,
- "F00-feature-map": 12300,
+ "F00-feature-map": 19736,
  "R00-references-engine": 2359,
  "S27-projects": 4270,
  "S28-reference-intake": 3983,
@@ -31,5 +31,11 @@
  "S05-decision-log": 2577,
  "S06-pitch": 2940,
  "S41-enhance-prompt": 3234,
- "T02-desktop-1024": 1571
+ "T02-desktop-1024": 1571,
+ "S42-create": 2028,
+ "S43-design-systems": 1751,
+ "S44-plugins": 1732,
+ "S45-settings-a": 1870,
+ "S46-settings-b": 1851,
+ "S47-community-search": 1737
 }
