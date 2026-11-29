@@ -68,6 +68,10 @@ async fn main() {
         println!("real projects are kept under {}", projects.root().display());
         state = state.with_projects(projects);
     }
+    // Reference images are handed to the engine (OD-A5).
+    if let Ok(url) = std::env::var("SPEKIN_OD_URL") {
+        state = state.with_engine(url);
+    }
     let addr = bind_addr();
     if !is_loopback(&addr) {
         eprintln!(

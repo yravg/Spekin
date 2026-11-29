@@ -1,0 +1,99 @@
+// Fakes shared by the live reference and style tests (card OD-A5).
+import type { AcceptDesignRequest, AddReferenceRequest, DesignView, Reference, TokenState } from '@spekin/contracts';
+import { ApiError } from '../data/api';
+import { fakeChat, fakeEngine } from '../planning/fakes.testutil';
+import { createLiveStyle, type StyleServer } from '../style/live-style';
+import { createLiveReferences, type ReferencesServer } from './live-references';
+
+export const MB = 1024 * 1024;
+
+/** A file of a given size and type; its bytes are not what the browser checks. */
+export function picked(name: string, size = 12, type = 'image/png'): File {
+  const file = new File(['x'], name, { type });
+  Object.defineProperty(file, 'size', { value: size });
+  return file;
+}
+
+export const reference = (name: string, batch = 'b-1'): Reference => ({
+  path: 'references/' + name,
+  name,
+  mime: 'image/png',
+  bytes: 2048,
+  batch,
+  sha256: name,
+  added_at: 1,
+});
+
+/** The server: keeps what it was sent; `answers` refuses a file once, by name. */
+export function referenceServer(kept: Reference[] = [], answers: Record<string, Error> = {}) {
+  const sent: AddReferenceRequest[] = [];
+  const server: ReferencesServer = {
+    list: async () => ({ references: [...kept], max_bytes: 10 * MB, max_per_batch: 30 }),
+    add: async (_id, request) => {
+      sent.push(request);
+      const refusal = answers[request.name];
+      if (refusal) {
+        delete answers[request.name];
+        throw refusal;
+      }
+      const made = reference(request.name, request.batch);
+      kept.push(made);
+      return made;
+    },
+  };
+  return { server, sent, kept };
+}
+
+export const refused = (status: number, message: string, code = 'x') => new ApiError('http', message, { url: 'x', status, code });
+
+export function referencesWith(kept: Reference[] = [], answers: Record<string, Error> = {}) {
+  const server = referenceServer(kept, answers);
+  let batch = 0;
+  const references = createLiveReferences('p-1', { server: server.server, newId: () => 'batch-' + ++batch, encode: async (file) => 'b64:' + file.name });
+  return { references, server };
+}
+
+/** Colour values of the fictional style, built so no test file holds a raw hex colour. */
+export const BLUE = '#' + '1f5fbf';
+export const BLACK = '#' + '000000';
+export const TOKENS: [string, string][] = [
+  ['color.primary', BLUE],
+  ['font.body', 'Inter, sans-serif'],
+];
+export const designMd = (tokens: [string, string][] = TOKENS, title = 'Design system') =>
+  '# ' + title + '\n\n## Tokens\n\n| Token | Value | Use | Source |\n|---|---|---|---|\n' + tokens.map(([n, v]) => '| ' + n + ' | ' + v + ' | use | a.png |').join('\n') + '\n';
+
+const rows = (text: string) => [...text.matchAll(/^\| ([a-z][a-z0-9.-]*) \| ([^|]+?) \|/gm)].map((m) => [m[1]!, m[2]!] as [string, string]);
+
+/** A stand-in for the Rust rules, enough for the screens: states by comparing rows. */
+export function styleServer() {
+  let accepted: { n: number; content: string } | null = null;
+  const requests: AcceptDesignRequest[] = [];
+  const view = (draft: string | null): DesignView => {
+    const had = new Map(rows(accepted?.content ?? ''));
+    const tokens = rows(draft ?? accepted?.content ?? '').map(([name, value]) => {
+      const state: TokenState = !had.has(name) ? 'inferred' : had.get(name) === value ? 'accepted' : 'conflict';
+      return { token: { name, value, usage: 'use', source: 'a.png' }, state, accepted_value: state === 'conflict' ? had.get(name)! : null };
+    });
+    return { accepted: accepted ? { ...accepted } : null, tokens };
+  };
+  const server: StyleServer = {
+    review: async (_id, request) => view(request.draft),
+    accept: async (_id, request) => {
+      requests.push(request);
+      if (request.base !== (accepted?.n ?? 0)) throw refused(409, 'the design system moved on', 'stale_revision');
+      const content = request.token ? designMd(rows(request.draft).filter(([n]) => n === request.token)) : request.draft;
+      accepted = { n: request.base + 1, content };
+      return { ...accepted };
+    },
+  };
+  return { server, requests, accepted: () => accepted };
+}
+
+export function styleWith(files: Record<string, string> = {}, onSend?: (text: string) => Promise<boolean>) {
+  const chat = fakeChat(onSend);
+  const engine = fakeEngine({ ...files });
+  const server = styleServer();
+  const style = createLiveStyle('p-1', { engine: engine.engine, server: server.server, chat: chat.chat });
+  return { style, chat, engine, server };
+}

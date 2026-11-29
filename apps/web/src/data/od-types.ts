@@ -114,6 +114,10 @@ export interface OdRunRequest {
   assistantMessageId?: string;
   clientRequestId?: string;
   sessionMode?: 'design';
+  /** The caller's own instructions: the engine puts them in the run's system prompt. */
+  systemPrompt?: string;
+  /** Project-relative files the run is given. */
+  attachments?: string[];
   /** Elements the person marked in a preview (OpenDesign's comments): the engine scopes the run to them. */
   commentAttachments?: OdCommentAttachment[];
 }

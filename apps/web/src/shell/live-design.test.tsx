@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markAutoSend, type ChatState, type LiveChat } from '../data/chat';
 import type { LiveProject } from '../data/live';
+import { learnPrompt } from '../style/style-prompts';
 import { LiveDesign } from './LiveDesign';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -155,6 +156,22 @@ describe('the Design chat', () => {
     expect(q('.sp-run')?.textContent).toContain('Recording the run');
     expect(q('.sp-run')?.textContent).toContain("Billed by your agent's plan");
     expect(text()).not.toContain('Holding');
+  });
+
+  it('shows the words that were asked, not a prompt Spekin wrote, and sends the real prompt again', async () => {
+    const learn = learnPrompt(['references/a.png']);
+    const { chat } = fake({
+      ...idle,
+      turns: [
+        { id: 'u1', role: 'user', text: 'Change the title\n\n[spekin:edit]\nCSS path: body > h1', steps: [] },
+        { id: 'u2', role: 'user', text: learn, steps: [] },
+      ],
+      problem: { kind: 'run-failed', title: 'The run failed', detail: 'Send the message again.' },
+    });
+    await draw(chat);
+    expect([...container.querySelectorAll('.ap-live-words')].map((e) => e.textContent)).toEqual(['Change the title', 'Learn style from 1 reference']);
+    await click(button('Send again'));
+    expect(chat.send).toHaveBeenCalledWith(learn);
   });
 
   it('sends the idea once when Home asked for it', async () => {

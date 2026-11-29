@@ -19,6 +19,8 @@ serde.workspace = true
 serde_json.workspace = true
 reqwest.workspace = true
 futures-util.workspace = true
+# Reference images arrive as base64 (OD-A5); already in the tree. Licence: MIT OR Apache-2.0.
+base64 = "0.22"
 # Object-safe async `Store` trait (ADR 0008). Licence: MIT OR Apache-2.0.
 async-trait = "0.1"
 # Random bytes for the ids the server creates (OD-B2); already in the tree. Licence: MIT OR Apache-2.0.

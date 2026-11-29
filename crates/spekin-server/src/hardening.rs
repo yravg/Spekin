@@ -23,6 +23,8 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 
 /// 1 MB request body ceiling.
 pub const BODY_LIMIT_BYTES: usize = 1024 * 1024;
+/// `POST …/references` carries one image of at most 10 MB as base64 (OD-A5), about 14 MB.
+pub const UPLOAD_LIMIT_BYTES: usize = 15 * 1024 * 1024;
 /// A request that is still running after this long gets a typed 504.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 /// `GET /api/agents` waits on other programs: up to eight copies of a CLI, each with its own
@@ -140,7 +142,14 @@ async fn streaming_body_limit(
     next: Next,
 ) -> Response {
     let (parts, body) = req.into_parts();
-    match axum::body::to_bytes(body, cfg.body_limit).await {
+    let upload =
+        parts.uri.path().starts_with("/api/projects/") && parts.uri.path().ends_with("/references");
+    let limit = if upload {
+        UPLOAD_LIMIT_BYTES
+    } else {
+        cfg.body_limit
+    };
+    match axum::body::to_bytes(body, limit).await {
         Ok(bytes) => {
             next.run(Request::from_parts(parts, Body::from(bytes)))
                 .await
@@ -150,7 +159,11 @@ async fn streaming_body_limit(
             typed_error(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "payload_too_large",
-                "request body exceeds the 1 MB limit",
+                if upload {
+                    "an image can be at most 10 MB"
+                } else {
+                    "request body exceeds the 1 MB limit"
+                },
             )
         }
         Err(_) => {

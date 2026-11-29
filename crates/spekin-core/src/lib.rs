@@ -11,6 +11,7 @@ pub mod bundle;
 pub mod cloud;
 pub mod context;
 pub mod contracts;
+pub mod design_system;
 pub mod frames;
 pub mod genui;
 pub mod github_source;
@@ -21,6 +22,7 @@ pub mod model_source;
 pub mod planning;
 pub mod project;
 pub mod proposal;
+pub mod references;
 pub mod restore;
 pub mod revision;
 pub mod skill_library;
@@ -51,6 +53,10 @@ pub use contracts::{
     Check, CheckKind, Contract, ContractStatus, Evidence, EvidenceError, EvidenceResult,
     GateResult, MAX_LOG_BYTES, MatrixRow, OwnerLane, check_status, gate, matrix, sample_contracts,
     sample_evidence, sample_matrix, status,
+};
+pub use design_system::{
+    AcceptDesignRequest, AcceptedDesign, DESIGN_ARTIFACT, DESIGN_FILE, DesignError, DesignRequest,
+    DesignToken, DesignTokenView, DesignView, TokenState, accept_design, design_view, parse_tokens,
 };
 pub use frames::{
     AcceptFrameRequest, FRAME_MAX_BYTES, FRAME_PATH_MAX, FrameError, FrameRevisions, FramesView,
@@ -95,6 +101,10 @@ pub use planning::{
 };
 pub use project::{Fixture, FixtureError, Project};
 pub use proposal::{Hunk, Proposal, ProposalError, Rejection, accept, reject, revert};
+pub use references::{
+    AddReferenceRequest, ImageType, Intake, REFERENCE_BATCH_MAX, REFERENCE_DIR,
+    REFERENCE_MAX_BYTES, Reference, ReferenceError, ReferencesView, check_reference,
+};
 pub use restore::{
     ProjectEntry, RESTORE_WINDOW_DAYS, RestoreError, SECONDS_PER_DAY, Timestamp, WINDOW_SECONDS,
     days_left, delete, purge_due, restore, window_close,

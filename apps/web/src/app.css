@@ -251,7 +251,7 @@ body { background: var(--ground); }
 .ap-live-preview { flex: 1; min-width: 0; display: flex; background: var(--surface); }
 .ap-live-preview iframe { flex: 1; width: 100%; height: 100%; border: 0; }
 .ap-live-pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
-.ap-live-pick [aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink); }
+.ap-live-pick [aria-pressed="true"], .ap-live-seg [aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink); }
 .ap-live-source { margin: 0; padding: 12px; border-radius: 8px; background: var(--canvas); font: 500 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* OD-A4: change one element, takes and compare. */
 .sp-tool .sp-btn:disabled, .ap-live-takes .sp-btn:disabled, .ap-live-review .sp-btn:disabled, .ap-live-pending .sp-btn:disabled { opacity: .45; cursor: default; }
@@ -295,3 +295,25 @@ body { background: var(--ground); }
 .ap-live-history li { display: flex; align-items: center; gap: 10px; }
 button.mod-agr.mod-live { cursor: pointer; width: 100%; }
 button.mod-agr.mod-live:disabled { cursor: default; }
+
+/* OD-A5: S28, S30 and S14 of a real project. */
+.ap-live-refs { position: absolute; inset: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px; align-content: start; padding: 52px 24px 24px; }
+.ap-live-ref { position: static; min-width: 0; margin: 0; }
+.ap-live-ref .sp-frl b { overflow: hidden; text-overflow: ellipsis; }
+.ap-live-ref .sp-frb { height: 150px; }
+.ap-live-ref img { width: 100%; height: 100%; object-fit: contain; }
+.ap-live-pb { overflow-y: auto; }
+.ap-live-pb > * { flex: none; }
+.ap-live-upload .th img { width: 100%; height: 100%; object-fit: cover; }
+.ap-live-upload .nm small { white-space: normal; overflow-wrap: anywhere; }
+.ap-live-side { width: 220px; }
+@media (max-width: 1279px) { .ap-live-side { display: none; } }
+.ap-live-tokengroup { display: flex; flex-direction: column; gap: 4px; max-width: 820px; }
+.ap-live-token { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 80px 68px; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.ap-live-token .sw { width: 24px; height: 24px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ap-live-token .nm, .ap-live-token .vl { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ap-live-token small { color: var(--ink-dim); }
+.ap-live-token code { font-family: var(--mono); }
+.ap-live-token .pill { justify-self: start; }
+.ap-live-doc .meta .pill + span { overflow-wrap: anywhere; }
+.sp-tool .sp-btn:disabled, .sp-banner .sp-btn:disabled, .int-dz .sp-btn:disabled { opacity: .45; cursor: default; }

@@ -14,14 +14,15 @@ import { LivePlanningScreen } from '../planning/LivePlanningScreen';
 import { DOMAINS } from '../projects/ProjectsHome';
 import { Btn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
-import { LiveDesign } from './LiveDesign';
+import { LiveDesignStage } from './LiveDesignStage';
 import { NavMark } from './NavMark';
 import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
 
 // S35 for a real project in live mode (cards OD-A2, OD-A3 and OD-A7): the project's own name and
 // eight stages, from the engine and the Rust server; on Planning and Specification the artifacts a
-// planning run writes (S04 to S07), on Design the chat that runs an agent with its frames. A stage
+// planning run writes (S04 to S07), on Design the chat that runs an agent with its frames and the
+// style screens (S28, S30, S14; card OD-A5). A stage
 // with no live data yet says so and offers the next action; nothing here comes from the sample.
 
 export type LiveView = 'stage' | 'usage';
@@ -276,7 +277,7 @@ export function LiveProjectShell({
           ) : stage.id === 'spec' && pathname.endsWith('/spec/export') ? (
             <LiveExportScreen key={project.id} projectId={project.id} banner={banner} />
           ) : stage.id === 'design' ? (
-            <LiveDesign key={project.id} project={project} chat={chat} banner={banner} />
+            <LiveDesignStage key={project.id} project={project} chat={chat} banner={banner} />
           ) : planned ? (
             <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />
           ) : (
