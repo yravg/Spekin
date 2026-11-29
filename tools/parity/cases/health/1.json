@@ -1,0 +1,21 @@
+{
+  "method": "GET",
+  "path": "/api/health",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "ok": true,
+    "version": "0.27.3",
+    "amrTerminalReporter": {
+      "status": "active",
+      "pending": 0,
+      "delivered": 0,
+      "unsupported": 0,
+      "terminalFailed": 0,
+      "oldestPendingAgeMs": null
+    }
+  }
+}

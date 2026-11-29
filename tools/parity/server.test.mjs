@@ -1,0 +1,244 @@
+// Tests for the recorder proxy and the gate's replay (card OD-B0), against small fake servers on
+// free loopback ports. Run with: node --test tools/parity/server.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, request } from 'node:http';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRedactor, saveCase } from './lib.mjs';
+import { createRecorder, recorderConfig } from './record.mjs';
+import { runGate } from './gate.mjs';
+
+const redactor = createRedactor({ home: '/Users/sam', repo: '/Users/sam/spekin', data: '/tmp/spk-data' });
+const tmp = (t) => {
+  const d = mkdtempSync(join(tmpdir(), 'spekin-parity-'));
+  t.after(() => rmSync(d, { recursive: true, force: true }));
+  return d;
+};
+
+async function fake(t, handler) {
+  const server = createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => handler(req, res, Buffer.concat(chunks).toString()));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  return server.address().port;
+}
+const json = (res, status, value) => {
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(value));
+};
+
+/** A raw request, so the test controls Host and Origin. */
+const send = (port, path, { method = 'GET', headers = {}, body } = {}) =>
+  new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port, path, method, headers }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: Buffer.concat(chunks).toString() }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+
+async function recorder(t, upstreamPort, rules = {}) {
+  const casesDir = tmp(t);
+  const logs = [];
+  const rec = createRecorder({ upstreamPort, casesDir, redactor, rules, log: (s) => logs.push(s) });
+  const port = await rec.listen(0);
+  t.after(() => rec.close());
+  const read = (name) => JSON.parse(readFileSync(join(casesDir, name), 'utf8'));
+  return { rec, port, casesDir, read, logs };
+}
+const until = async (f) => {
+  for (let i = 0; i < 200; i++) {
+    if (f()) return;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error('timed out');
+};
+
+test('the recorder passes a request through and saves the pair, redacted', async (t) => {
+  const seen = [];
+  const up = await fake(t, (req, res, body) => {
+    seen.push({ method: req.method, url: req.url, host: req.headers.host, origin: req.headers.origin, enc: req.headers['accept-encoding'], body });
+    json(res, 201, { path: '/Users/sam/x', apiKey: 'abc' });
+  });
+  const { port, read } = await recorder(t, up);
+  const res = await send(port, '/api/projects?dir=%2FUsers%2Fsam%2Fp', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://127.0.0.1:5185', authorization: 'Bearer nope12345678', 'accept-encoding': 'gzip' },
+    body: JSON.stringify({ baseDir: '/Users/sam/p', token: 't' }),
+  });
+  assert.equal(res.status, 201);
+  assert.deepEqual(JSON.parse(res.text), { path: '/Users/sam/x', apiKey: 'abc' }, 'the client gets the real answer');
+  assert.deepEqual(seen, [{ method: 'POST', url: '/api/projects?dir=%2FUsers%2Fsam%2Fp', host: '127.0.0.1:' + up, origin: 'http://127.0.0.1:5185', enc: 'identity', body: '{"baseDir":"/Users/sam/p","token":"t"}' }]);
+    assert.deepEqual(read('projects/1.json'), {
+    method: 'POST', path: '/api/projects', query: 'dir=~%2Fp', headers: { 'content-type': 'application/json' }, body: { baseDir: '~/p', token: '[redacted]' },
+    status: 201, kind: 'json', response: { path: '~/x', apiKey: '[redacted]' },
+  });
+});
+
+test('a foreign Origin is kept in the case, because the Rust server must refuse it too', async (t) => {
+  const up = await fake(t, (req, res) => json(res, 403, { error: 'origin' }));
+  const { port, read } = await recorder(t, up);
+  await send(port, '/api/agents', { headers: { origin: 'https://example.invalid' } });
+  assert.deepEqual(read('agents/1.json').headers, { origin: 'https://example.invalid' });
+});
+
+test('the recorder serves this computer only and records /api only', async (t) => {
+  let hits = 0;
+  const up = await fake(t, (req, res) => (hits++, json(res, 200, {})));
+  const { port, casesDir } = await recorder(t, up);
+  assert.equal((await send(port, '/api/agents', { headers: { host: 'evil.example:' + port } })).status, 404);
+  assert.equal((await send(port, '/api/agents', { headers: { 'x-forwarded-for': '100.64.0.1' } })).status, 404);
+  assert.equal(hits, 0);
+  assert.equal((await send(port, '/artifacts/a.html', { headers: { host: 'localhost:' + port } })).status, 200);
+  assert.equal(hits, 1);
+  assert.deepEqual(readdirSync(casesDir), []);
+});
+
+test('the recorder listens on loopback only and answers 502 when the engine is down', async (t) => {
+  const gone = createServer();
+  await new Promise((r) => gone.listen(0, '127.0.0.1', r));
+  const dead = gone.address().port;
+  await new Promise((r) => gone.close(r));
+  const { rec, port, casesDir } = await recorder(t, dead);
+  assert.equal(rec.server.address().address, '127.0.0.1');
+  assert.equal((await send(port, '/api/health')).status, 502);
+  assert.deepEqual(readdirSync(casesDir), []);
+});
+
+test('a body over the size limit passes through and is not saved', async (t) => {
+  const up = await fake(t, (req, res) => json(res, 200, { big: 'x'.repeat(1_100_000) }));
+  const { port, casesDir, logs } = await recorder(t, up);
+  const res = await send(port, '/api/artifacts');
+  assert.equal(res.text.length > 1_100_000, true);
+  assert.deepEqual(readdirSync(casesDir), []);
+  assert.match(logs.join('\n'), /not saved.*too large/);
+});
+
+test('a stream reaches the client as it comes and is saved as an event list', async (t) => {
+  let finish;
+  const up = await fake(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('event: start\ndata: {"cwd":"/Users/sam/p"}\n\n');
+    finish = () => res.end('event: end\ndata: {}\n\n');
+  });
+  const { port, read, casesDir } = await recorder(t, up);
+  const text = await new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port, path: '/api/runs/r1/events' }, (res) => {
+      let got = '';
+      res.on('data', (c) => {
+        if (!got) finish(); // the first event arrived before the stream ended
+        got += c;
+      });
+      res.on('end', () => resolve(got));
+    }).on('error', reject).end();
+  });
+  assert.match(text, /event: start[\s\S]*event: end/);
+  await until(() => existsSync(join(casesDir, 'runs/1.json')));
+  const c = read('runs/1.json');
+  assert.deepEqual([c.kind, c.ended, c.events], ['events', true, [{ event: 'start', data: { cwd: '~/p' } }, { event: 'end', data: {} }]]);
+});
+
+test('a stream the client leaves is saved as not ended, and the engine is let go', async (t) => {
+  let closed = false;
+  const up = await fake(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('data: 1\n\n');
+    res.on('close', () => (closed = true));
+  });
+  const { port, read, casesDir } = await recorder(t, up);
+  const req = request({ host: '127.0.0.1', port, path: '/api/events' }, (res) => res.once('data', () => req.destroy()));
+  req.on('error', () => {});
+  req.end();
+  await until(() => closed && existsSync(join(casesDir, 'events/1.json')));
+  assert.deepEqual([read('events/1.json').ended, read('events/1.json').events], [false, [{ data: 1 }]]);
+});
+
+test('closing the recorder saves a stream that is still open', async (t) => {
+  const up = await fake(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('data: 1\n\n');
+  });
+  const { rec, port, casesDir } = await recorder(t, up);
+  let got = false;
+  const req = request({ host: '127.0.0.1', port, path: '/api/events' }, (res) => res.on('data', () => (got = true)));
+  req.on('error', () => {});
+  req.end();
+  await until(() => got);
+  await rec.close();
+  assert.equal(existsSync(join(casesDir, 'events/1.json')), true);
+});
+
+test('recorder ports: engine from SPEKIN_OD_PORT (8790), recorder from SPEKIN_RECORD_PORT (8791)', () => {
+  const a = recorderConfig({}, '/Users/sam');
+  assert.deepEqual([a.upstreamPort, a.port, a.data], [8790, 8791, join('/Users/sam', '.spekin')]);
+  const b = recorderConfig({ SPEKIN_OD_PORT: '9186', SPEKIN_RECORD_PORT: '9187', SPEKIN_DATA: '/tmp/d' }, '/Users/sam');
+  assert.deepEqual([b.upstreamPort, b.port, b.data], [9186, 9187, '/tmp/d']);
+  assert.throws(() => recorderConfig({ SPEKIN_OD_PORT: 'x' }, '/h'), /SPEKIN_OD_PORT/);
+  assert.throws(() => recorderConfig({ SPEKIN_OD_PORT: '8791' }, '/h'), /must differ/);
+});
+
+const c = (path, extra = {}) => ({ method: 'GET', path, query: '', headers: {}, body: null, status: 200, kind: 'json', response: { ok: true }, ...extra });
+function cases(t, list) {
+  const d = tmp(t);
+  for (const x of list) saveCase(d, x, {});
+  return d;
+}
+
+test('the gate replays each case and reports every group', async (t) => {
+  const seen = [];
+  const rust = await fake(t, (req, res, body) => {
+    seen.push([req.method, req.url, body, req.headers.origin ?? null]);
+    if (req.url.startsWith('/api/health')) return json(res, 200, { ok: true, version: 'rust' });
+    if (req.url.startsWith('/api/projects')) return json(res, 200, { dir: '/Users/sam/p', ok: req.method === 'POST' });
+    res.writeHead(404).end();
+  });
+  const casesDir = cases(t, [
+    c('/api/health', { response: { ok: true, version: 'node' } }),
+    c('/api/projects', { method: 'POST', query: 'd=~%2Fq', headers: { 'content-type': 'application/json', origin: 'https://example.invalid' }, body: { baseDir: '~/p' }, response: { dir: '~/p', ok: true } }),
+    c('/api/projects', { response: { dir: '~/p', ok: true } }),
+    c('/api/agents'),
+  ]);
+  const out = await runGate({ casesDir, port: rust, rules: { groups: { health: { ignore: ['$.version'] } } }, ported: [], redactor });
+  assert.deepEqual(Object.fromEntries(Object.entries(out.groups).map(([k, v]) => [k, v.label])), { agents: 'not ported', health: 'ported 100%', projects: 'ported 1/2 (diffs listed)' });
+  assert.equal(out.exitCode, 0);
+  assert.deepEqual(seen.find((s) => s[0] === 'POST'), ['POST', '/api/projects?d=%2FUsers%2Fsam%2Fq', '{"baseDir":"/Users/sam/p"}', 'https://example.invalid']);
+  assert.equal((await runGate({ casesDir, port: rust, rules: {}, ported: ['agents'], redactor })).exitCode, 1);
+});
+
+test('the gate replays a stream: it stops after the recorded events when the recording was cut', async (t) => {
+  const rust = await fake(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('data: 1\n\n');
+    if (req.url.startsWith('/api/runs')) res.end('data: 2\n\n');
+  });
+  const casesDir = cases(t, [
+    c('/api/events', { kind: 'events', response: undefined, events: [{ data: 1 }], ended: false }),
+    c('/api/runs', { kind: 'events', response: undefined, events: [{ data: 1 }, { data: 2 }], ended: true }),
+    c('/api/hang', { kind: 'events', response: undefined, events: [{ data: 1 }], ended: true }),
+  ]);
+  const out = await runGate({ casesDir, port: rust, rules: {}, ported: [], redactor, timeoutMs: 300 });
+  assert.deepEqual([out.groups.events.state, out.groups.runs.state, out.groups.hang.state], ['ported', 'ported', 'partial']);
+  assert.deepEqual(out.groups.hang.results[0].diffs.map((d) => d.path), ['stream ended']);
+});
+
+test('a request that gets no answer in time is a difference, not a hang', async (t) => {
+  const rust = await fake(t, () => {});
+  const out = await runGate({ casesDir: cases(t, [c('/api/health')]), port: rust, rules: {}, ported: [], redactor, timeoutMs: 200 });
+  assert.equal(out.groups.health.results[0].diffs[0].path, 'status');
+  assert.match(out.groups.health.results[0].diffs[0].actual, /no answer/);
+});
+
+test('a Rust server that is not running is an error, not a report of "not ported"', async (t) => {
+  const gone = createServer();
+  await new Promise((r) => gone.listen(0, '127.0.0.1', r));
+  const dead = gone.address().port;
+  await new Promise((r) => gone.close(r));
+  await assert.rejects(runGate({ casesDir: cases(t, [c('/api/health')]), port: dead, rules: {}, ported: [], redactor }), /not answering.*SPK_API_PORT/);
+});
