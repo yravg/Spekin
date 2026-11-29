@@ -1,0 +1,42 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "planning/idea.md",
+    "content": "# Idea\n"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "planning/idea.md",
+      "path": "planning/idea.md",
+      "size": 7,
+      "mtime": 1795985935995.9194,
+      "kind": "text",
+      "mime": "text/markdown; charset=utf-8",
+      "artifactKind": "markdown-document",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "markdown-document",
+        "title": "planning/idea.md",
+        "entry": "planning/idea.md",
+        "renderer": "markdown",
+        "status": "complete",
+        "exports": [
+          "md",
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    }
+  }
+}

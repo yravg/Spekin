@@ -1,0 +1,56 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "pitch-deck.html",
+    "content": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Pitch</h1></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "pitch-deck.html",
+      "path": "pitch-deck.html",
+      "size": 91,
+      "mtime": 1795985936432.1763,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "deck",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "deck",
+        "title": "pitch-deck.html",
+        "entry": "pitch-deck.html",
+        "renderer": "deck-html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "dd1e8ca3-5634-4043-bbb0-f4757395c397",
+      "fileName": "pitch-deck.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795985936432,
+      "source": "manual",
+      "prompt": null,
+      "size": 91,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "74790d6b73a2cc786f57f4f8803609e3a76efca723a12c0da69bb42c38f9db19"
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "screens/berth.html",
+    "content": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Berth</h1></body></html>",
+    "source": "ai"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "screens/berth.html",
+      "path": "screens/berth.html",
+      "size": 91,
+      "mtime": 1795985936497.5159,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "screens/berth.html",
+        "entry": "screens/berth.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "e4236bfa-dd14-462e-bbbe-0dd0c4306892",
+      "fileName": "screens/berth.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795985936497,
+      "source": "ai",
+      "prompt": null,
+      "size": 91,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "contentDigest": "8eab02ec9070143bbf8730ea608af5e4d9ec8364a2dbc1da964de7a08b0678d3"
+    }
+  }
+}

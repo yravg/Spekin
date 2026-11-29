@@ -1,0 +1,15 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/files/missing.html/versions",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "FILE_NOT_FOUND",
+      "message": "file not found"
+    }
+  }
+}

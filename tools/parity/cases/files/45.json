@@ -1,0 +1,10 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/raw/index.html",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "text",
+  "response": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Gate log, night shift</h1></body></html>"
+}

@@ -91,15 +91,45 @@ async function requireEmpty(group, { fresh }, mount, options) {
   }
 }
 
+/** The groups in name order, except that a group comes after those its rules name in `after`. */
+function inOrder(cases, rules) {
+  const done = new Map();
+  const visit = (group) => {
+    if (done.has(group) || !cases[group]) return;
+    done.set(group, null);
+    for (const first of rulesFor(rules, group).after ?? []) visit(first);
+    done.delete(group);
+    done.set(group, cases[group]);
+  };
+  for (const group of Object.keys(cases)) visit(group);
+  return [...done];
+}
+
+/**
+ * The requests a group's cases need to have happened first, such as making the project whose files
+ * they read. They are not compared (the group that owns them does that), but each must succeed.
+ */
+async function setUp(group, { setup = [] }, mount, options) {
+  for (const step of setup) {
+    const body = step.body ?? null;
+    const headers = body === null ? {} : { 'content-type': 'application/json' };
+    const answer = await replay({ method: step.method, path: mount + step.path, query: '', headers, body }, options);
+    if (answer.status < 200 || answer.status > 299) {
+      throw new Error('the "' + group + '" setup request ' + step.method + ' ' + mount + step.path + ' answered ' + (answer.error ?? answer.status) + ': the group needs an empty data folder (npm run gate:od:fixture gives one)');
+    }
+  }
+}
+
 /** `engine`: the target is OpenDesign's daemon itself, which has the recorded paths (no mount). */
 export async function runGate({ casesDir, port: target, rules, ported, redactor, timeoutMs = TIMEOUT_MS, engine = false }) {
   const groups = {};
   const options = { port: target, redactor, timeoutMs };
   // One at a time, in recorded order: later cases may depend on what earlier ones changed.
-  for (const [group, list] of Object.entries(loadCases(casesDir))) {
+  for (const [group, list] of inOrder(loadCases(casesDir), rules)) {
     const groupRules = rulesFor(rules, group);
     const mount = engine ? '' : (groupRules.mount ?? '');
     if (groupRules.stateful) await requireEmpty(group, groupRules, mount, options);
+    await setUp(group, groupRules, mount, options);
     const ids = createIdMap(groupRules.capture);
     const results = [];
     for (const recorded of list) {

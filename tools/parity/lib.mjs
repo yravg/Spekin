@@ -21,10 +21,17 @@ export function dataRoot(env, home, root) {
   return isAbsolute(env.SPEKIN_DATA) ? env.SPEKIN_DATA : resolve(root, env.SPEKIN_DATA);
 }
 
-/** The case group: the first path segment after /api. It names a folder, so odd segments have none. */
-export function groupOf(path) {
+/**
+ * The case group: the first group in rules.json whose `routes` pattern matches the path (OD-B3:
+ * the file routes under a project are their own group), else the first path segment after /api.
+ * It names a folder, so odd segments have none.
+ */
+export function groupOf(path, rulesFile) {
   const clean = path.split('?')[0];
   if (!clean.startsWith('/api/') || clean.split('/').includes('..')) return null;
+  for (const [group, rules] of Object.entries(rulesFile?.groups ?? {})) {
+    if (rules.routes && new RegExp(rules.routes).test(clean)) return group;
+  }
   const first = clean.split('/')[2];
   return /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(first) ? first : null;
 }
@@ -273,7 +280,7 @@ export function rulesFor(file, group) {
   const own = file?.groups?.[group] ?? {};
   const list = (kind) => [...(file?.all?.[kind] ?? []), ...(own[kind] ?? [])];
   const rules = { ignore: list('ignore'), unordered: list('unordered'), private: list('private') };
-  for (const key of ['stateful', 'mount', 'capture', 'fresh']) if (own[key] !== undefined) rules[key] = own[key];
+  for (const key of ['stateful', 'mount', 'capture', 'fresh', 'after', 'setup']) if (own[key] !== undefined) rules[key] = own[key];
   return rules;
 }
 
@@ -292,7 +299,7 @@ const isMillis = (v) => Number.isSafeInteger(v) && v >= 1e12;
 
 /**
  * The ids a replay has learnt: recorded id -> the id this server created. `learn` reads one answer at
- * the capture paths; `swap` puts the new ids into anything recorded (later requests and expected
+ * the capture paths (a path, or `{ path, match }` to take a pattern's first group from the value); `swap` puts the new ids into anything recorded (later requests and expected
  * answers). An id is learnt once, only from an id of the same shape, and no new id stands for two
  * recorded ones, so a server that mixes records up still shows as a difference. A captured time
  * stamp (milliseconds) is carried the same way, as an exact number.
@@ -302,9 +309,11 @@ export function createIdMap(paths = []) {
   const taken = new Set();
   const times = new Map();
   const learn = (recorded, actual) => {
-    for (const path of paths) {
-      const was = valueAt(recorded, path);
-      const now = valueAt(actual, path);
+    for (const rule of paths) {
+      const { path, match } = typeof rule === 'string' ? { path: rule } : rule;
+      const part = (v) => (match === undefined ? v : typeof v === 'string' ? new RegExp(match).exec(v)?.[1] : undefined);
+      const was = part(valueAt(recorded, path));
+      const now = part(valueAt(actual, path));
       if (isMillis(was) && isMillis(now) && !times.has(was)) times.set(was, now);
       if (typeof was !== 'string' || typeof now !== 'string' || !was || !now) continue;
       if (ids.has(was) || taken.has(now) || UUID.test(was) !== UUID.test(now)) continue;
@@ -446,7 +455,7 @@ export function loadCases(casesDir) {
  * A stateful group keeps every pair: its cases are a script, replayed in order.
  */
 export function saveCase(casesDir, record, rulesFile) {
-  const group = groupOf(record.path);
+  const group = groupOf(record.path, rulesFile);
   if (!group) return null;
   const rules = rulesFor(rulesFile, group);
   // Answers only: a request body is replayed as it was.

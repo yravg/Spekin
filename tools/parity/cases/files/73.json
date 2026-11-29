@@ -1,0 +1,15 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/files/index.html/versions/not-a-version",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "VERSION_NOT_FOUND",
+      "message": "version not found"
+    }
+  }
+}

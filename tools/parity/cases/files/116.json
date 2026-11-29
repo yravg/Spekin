@@ -1,0 +1,23 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/upload",
+  "query": "",
+  "headers": {
+    "content-type": "multipart/form-data; boundary=spekin-parity-form"
+  },
+  "body": "LS1zcGVraW4tcGFyaXR5LWZvcm0NCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZGlyIg0KDQpyZWZlcmVuY2VzDQotLXNwZWtpbi1wYXJpdHktZm9ybQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJmaWxlcyI7IGZpbGVuYW1lPSJ5YXJkLnBuZyINCkNvbnRlbnQtVHlwZTogYXBwbGljYXRpb24vb2N0ZXQtc3RyZWFtDQoNColQTkcNChoKAAAADUlIRFIAAAABAAAAAQgGAAAAHxXEiQAAAA1JREFUeNpjZPjPUA8AA4YBgFo0fWsAAAAASUVORK5CYIINCi0tc3Bla2luLXBhcml0eS1mb3JtLS0NCg==",
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "files": [
+      {
+        "name": "references/yard.png",
+        "path": "references/yard.png",
+        "size": 70,
+        "mtime": 1795985939874.6816,
+        "originalName": "yard.png"
+      }
+    ]
+  },
+  "bodyKind": "base64"
+}

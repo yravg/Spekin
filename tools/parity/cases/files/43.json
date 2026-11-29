@@ -1,0 +1,292 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/files",
+  "query": "since=nothing",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "files": [
+      {
+        "name": "Form-page.html",
+        "path": "Form-page.html",
+        "localPath": "<data>/od/projects/meranti-files/Form-page.html",
+        "type": "file",
+        "size": 16,
+        "mtime": 1795985937039.7786,
+        "kind": "html",
+        "mime": "text/html; charset=utf-8",
+        "artifactKind": "html",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "html",
+          "title": "Form-page.html",
+          "entry": "Form-page.html",
+          "renderer": "html",
+          "status": "complete",
+          "exports": [
+            "html",
+            "pdf",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      },
+      {
+        "name": "notes/from-form.md",
+        "path": "notes/from-form.md",
+        "localPath": "<data>/od/projects/meranti-files/notes/from-form.md",
+        "type": "file",
+        "size": 7,
+        "mtime": 1795985937002.7932,
+        "kind": "text",
+        "mime": "text/markdown; charset=utf-8",
+        "artifactKind": "markdown-document",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "markdown-document",
+          "title": "notes/from-form.md",
+          "entry": "notes/from-form.md",
+          "renderer": "markdown",
+          "status": "complete",
+          "exports": [
+            "md",
+            "html",
+            "pdf",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      },
+      {
+        "name": "screens/berth.html",
+        "path": "screens/berth.html",
+        "localPath": "<data>/od/projects/meranti-files/screens/berth.html",
+        "type": "file",
+        "size": 99,
+        "mtime": 1795985936560.7485,
+        "kind": "html",
+        "mime": "text/html; charset=utf-8",
+        "artifactKind": "html",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "html",
+          "title": "screens/berth.html",
+          "entry": "screens/berth.html",
+          "renderer": "html",
+          "status": "complete",
+          "exports": [
+            "html",
+            "pdf",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      },
+      {
+        "name": "icons/gate.svg",
+        "path": "icons/gate.svg",
+        "localPath": "<data>/od/projects/meranti-files/icons/gate.svg",
+        "type": "file",
+        "size": 41,
+        "mtime": 1795985936465.406,
+        "kind": "sketch",
+        "mime": "image/svg+xml",
+        "artifactKind": "svg",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "svg",
+          "title": "icons/gate.svg",
+          "entry": "icons/gate.svg",
+          "renderer": "svg",
+          "status": "complete",
+          "exports": [
+            "svg",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      },
+      {
+        "name": "pitch-deck.html",
+        "path": "pitch-deck.html",
+        "localPath": "<data>/od/projects/meranti-files/pitch-deck.html",
+        "type": "file",
+        "size": 91,
+        "mtime": 1795985936432.1763,
+        "kind": "html",
+        "mime": "text/html; charset=utf-8",
+        "artifactKind": "deck",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "deck",
+          "title": "pitch-deck.html",
+          "entry": "pitch-deck.html",
+          "renderer": "deck-html",
+          "status": "complete",
+          "exports": [
+            "html",
+            "pdf",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      },
+      {
+        "name": "references/Gate-photo-_1_.png",
+        "path": "references/Gate-photo-_1_.png",
+        "localPath": "<data>/od/projects/meranti-files/references/Gate-photo-_1_.png",
+        "type": "file",
+        "size": 70,
+        "mtime": 1795985936399.3423,
+        "kind": "image",
+        "mime": "image/png",
+        "artifactManifest": null
+      },
+      {
+        "name": "data/trucks.json",
+        "path": "data/trucks.json",
+        "localPath": "<data>/od/projects/meranti-files/data/trucks.json",
+        "type": "file",
+        "size": 14,
+        "mtime": 1795985936365.5215,
+        "kind": "code",
+        "mime": "application/json; charset=utf-8",
+        "artifactManifest": null
+      },
+      {
+        "name": "styles/site.css",
+        "path": "styles/site.css",
+        "localPath": "<data>/od/projects/meranti-files/styles/site.css",
+        "type": "file",
+        "size": 20,
+        "mtime": 1795985936332.2097,
+        "kind": "code",
+        "mime": "text/css; charset=utf-8",
+        "artifactManifest": null
+      },
+      {
+        "name": "DESIGN.md",
+        "path": "DESIGN.md",
+        "localPath": "<data>/od/projects/meranti-files/DESIGN.md",
+        "type": "file",
+        "size": 25,
+        "mtime": 1795985936297.4058,
+        "kind": "text",
+        "mime": "text/markdown; charset=utf-8",
+        "artifactKind": "markdown-document",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "markdown-document",
+          "title": "DESIGN.md",
+          "entry": "DESIGN.md",
+          "renderer": "markdown",
+          "status": "complete",
+          "exports": [
+            "md",
+            "html",
+            "pdf",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      },
+      {
+        "name": "planning/spec.md",
+        "path": "planning/spec.md",
+        "localPath": "<data>/od/projects/meranti-files/planning/spec.md",
+        "type": "file",
+        "size": 47,
+        "mtime": 1795985936265.7498,
+        "kind": "text",
+        "mime": "text/markdown; charset=utf-8",
+        "artifactKind": "markdown-document",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "markdown-document",
+          "title": "planning/spec.md",
+          "entry": "planning/spec.md",
+          "renderer": "markdown",
+          "status": "complete",
+          "exports": [
+            "md",
+            "html",
+            "pdf",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      },
+      {
+        "name": "index.html",
+        "path": "index.html",
+        "localPath": "<data>/od/projects/meranti-files/index.html",
+        "type": "file",
+        "size": 107,
+        "mtime": 1795985936231.556,
+        "kind": "html",
+        "mime": "text/html; charset=utf-8",
+        "artifactKind": "html",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "html",
+          "title": "index.html",
+          "entry": "index.html",
+          "renderer": "html",
+          "status": "complete",
+          "exports": [
+            "html",
+            "pdf",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      },
+      {
+        "name": "planning/idea.md",
+        "path": "planning/idea.md",
+        "localPath": "<data>/od/projects/meranti-files/planning/idea.md",
+        "type": "file",
+        "size": 7,
+        "mtime": 1795985935995.9194,
+        "kind": "text",
+        "mime": "text/markdown; charset=utf-8",
+        "artifactKind": "markdown-document",
+        "artifactManifest": {
+          "version": 1,
+          "kind": "markdown-document",
+          "title": "planning/idea.md",
+          "entry": "planning/idea.md",
+          "renderer": "markdown",
+          "status": "complete",
+          "exports": [
+            "md",
+            "html",
+            "pdf",
+            "zip"
+          ],
+          "metadata": {
+            "inferred": true
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/search",
+  "query": "q=nothing-here",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "query": "nothing-here",
+    "matches": []
+  }
+}

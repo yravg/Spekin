@@ -1,0 +1,70 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/files/plain.html/versions",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "buffer": {
+        "type": "Buffer",
+        "data": [
+          60,
+          112,
+          62,
+          112,
+          108,
+          97,
+          105,
+          110,
+          60,
+          47,
+          112,
+          62
+        ]
+      },
+      "name": "plain.html",
+      "path": "plain.html",
+      "size": 12,
+      "mtime": 1795985939286.6602,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "plain.html",
+        "entry": "plain.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "versions": [
+      {
+        "id": "e0b83a67-e42b-4688-9838-4701f6c1f88e",
+        "fileName": "plain.html",
+        "version": 1,
+        "label": "Version 1",
+        "createdAt": 1795985939407,
+        "source": "manual",
+        "prompt": null,
+        "size": 12,
+        "mime": "text/html; charset=utf-8",
+        "kind": "html",
+        "current": true,
+        "promptSource": "manual",
+        "contentDigest": "2218a98671fd32765bf52408c60b59a994a67ee00025c505c362138083a9c560"
+      }
+    ]
+  }
+}

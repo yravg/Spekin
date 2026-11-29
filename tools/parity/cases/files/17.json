@@ -1,0 +1,42 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "DESIGN.md",
+    "content": "# Design\n\nTeal on paper.\n"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "DESIGN.md",
+      "path": "DESIGN.md",
+      "size": 25,
+      "mtime": 1795985936297.4058,
+      "kind": "text",
+      "mime": "text/markdown; charset=utf-8",
+      "artifactKind": "markdown-document",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "markdown-document",
+        "title": "DESIGN.md",
+        "entry": "DESIGN.md",
+        "renderer": "markdown",
+        "status": "complete",
+        "exports": [
+          "md",
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    }
+  }
+}

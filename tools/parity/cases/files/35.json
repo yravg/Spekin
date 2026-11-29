@@ -1,0 +1,20 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": ".file-versions/x.html",
+    "content": "x"
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "FILE_NOT_FOUND",
+      "message": "file not found"
+    }
+  }
+}

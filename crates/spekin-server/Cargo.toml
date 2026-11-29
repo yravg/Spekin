@@ -9,7 +9,8 @@ license.workspace = true
 spekin-core = { path = "../spekin-core" }
 spekin-store-fs = { path = "../spekin-store-fs" }
 spekin-store-pg = { path = "../spekin-store-pg" }
-axum.workspace = true
+# `multipart`: the engine's upload routes take forms (OD-B3).
+axum = { workspace = true, features = ["multipart"] }
 # Agent probes (OD-B1) start processes and read their output.
 tokio = { workspace = true, features = ["process", "io-util", "fs"] }
 # Version and sign-in output patterns, as the engine writes them (OD-B1). Licence: MIT OR Apache-2.0.
@@ -23,6 +24,10 @@ futures-util.workspace = true
 base64 = "0.22"
 # Object-safe async `Store` trait (ADR 0008). Licence: MIT OR Apache-2.0.
 async-trait = "0.1"
+# The engine's page versions are named by a hash of the file (OD-B3); already in the tree.
+sha2.workspace = true
+# `Last-Modified` dates on project files (OD-B3); already in the tree. Licence: MIT OR Apache-2.0.
+httpdate = "1"
 # Random bytes for the ids the server creates (OD-B2); already in the tree. Licence: MIT OR Apache-2.0.
 getrandom = "0.4"
 # Buffer the request body under a hard byte cap, including chunked bodies. Licence: MIT.

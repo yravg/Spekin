@@ -1,0 +1,20 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "/etc/outside.txt",
+    "content": "x"
+  },
+  "status": 500,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "INTERNAL_ERROR",
+      "message": "upload failed"
+    }
+  }
+}

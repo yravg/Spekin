@@ -1,0 +1,23 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/upload",
+  "query": "",
+  "headers": {
+    "content-type": "multipart/form-data; boundary=spekin-parity-form"
+  },
+  "body": "--spekin-parity-form\r\nContent-Disposition: form-data; name=\"files\"; filename=\"top level.txt\"\r\nContent-Type: application/octet-stream\r\n\r\ntop\r\n--spekin-parity-form--\r\n",
+  "bodyKind": "text",
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "files": [
+      {
+        "name": "top-level.txt",
+        "path": "top-level.txt",
+        "size": 3,
+        "mtime": 1795985939958.0188,
+        "originalName": "top level.txt"
+      }
+    ]
+  }
+}

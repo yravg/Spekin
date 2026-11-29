@@ -1,0 +1,14 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/preview/4ed522a7-337b-4de7-946b-189824f271ec/renew",
+  "query": "",
+  "headers": {
+    "x-od-preview-scope-renewal": "1"
+  },
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "expiresAt": 1795989541281
+  }
+}

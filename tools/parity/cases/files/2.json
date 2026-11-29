@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/folders",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "folders": []
+  }
+}

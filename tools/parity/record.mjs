@@ -27,7 +27,8 @@ const fromThisComputer = (headers) =>
 /** The request headers that can change the answer. A loopback Origin differs per run and is left out. */
 function keptHeaders(headers) {
   const kept = {};
-  for (const name of ['content-type', 'last-event-id', 'origin']) {
+  // The last one lets a preview address be renewed (OD-B3).
+  for (const name of ['content-type', 'last-event-id', 'origin', 'x-od-preview-scope-renewal']) {
     const value = headers[name];
     if (value !== undefined && !(name === 'origin' && LOCAL_ORIGIN.test(value))) kept[name] = value;
   }

@@ -1,0 +1,17 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/index.html/versions/not-a-version/restore",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {},
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "VERSION_NOT_FOUND",
+      "message": "version not found"
+    }
+  }
+}

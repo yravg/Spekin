@@ -1,0 +1,19 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/search",
+  "query": "q=gate&pattern=*.md&max=1",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "query": "gate",
+    "matches": [
+      {
+        "file": "planning/spec.md",
+        "line": 3,
+        "snippet": "The yard logs every truck at the gate."
+      }
+    ]
+  }
+}

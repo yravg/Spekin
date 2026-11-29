@@ -1,0 +1,18 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/upload",
+  "query": "",
+  "headers": {
+    "content-type": "multipart/form-data; boundary=spekin-parity-form"
+  },
+  "body": "--spekin-parity-form\r\nContent-Disposition: form-data; name=\"dir\"\r\n\r\n..\r\n--spekin-parity-form\r\nContent-Disposition: form-data; name=\"files\"; filename=\"a.txt\"\r\nContent-Type: application/octet-stream\r\n\r\nx\r\n--spekin-parity-form--\r\n",
+  "bodyKind": "text",
+  "status": 500,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "INTERNAL_ERROR",
+      "message": "upload failed"
+    }
+  }
+}

@@ -6,8 +6,9 @@
 //! shape (OD-A2, the `live` module). The switch is therefore a proxy target, with no rewrite.
 //!
 //! Served: list, create, read, update, delete, workspace scope, tabs and the share state the
-//! delete dialog reads. Everything else under a project (files, conversations, events,
-//! duplicate) stays with the engine until its group is ported.
+//! delete dialog reads. A project's files are the `files` module's (OD-B3). Everything else
+//! under a project (conversations, events, duplicate) stays with the engine until its group
+//! is ported.
 //!
 //! The engine's `DELETE` is permanent, and so is this one. Spekin's screens never send it:
 //! the OD-C12 guard turns their delete into Spekin's soft delete.
@@ -34,9 +35,8 @@ use serde_json::{Map, Value, json};
 
 use crate::AppState;
 use crate::local::local_only;
-use refusal::Refusal;
-pub(crate) use store::EngineProjects;
-use store::ProjectDoc;
+pub(crate) use refusal::Refusal;
+pub(crate) use store::{EngineProjects, ProjectDoc};
 
 type Answer = Result<Json<Value>, Refusal>;
 
@@ -65,14 +65,14 @@ fn save(store: &EngineProjects, id: &str, doc: &ProjectDoc) -> Result<(), Refusa
 }
 
 /// Milliseconds since 1970, the engine's time stamps.
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// A random (version 4) UUID, the shape of the engine's ids.
-fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     let mut b = [0_u8; 16];
     getrandom::fill(&mut b).expect("the system gives random bytes");
     b[6] = (b[6] & 0x0f) | 0x40;
