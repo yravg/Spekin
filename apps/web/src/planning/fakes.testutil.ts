@@ -21,18 +21,20 @@ export function fakeChat(onSend?: (text: string) => Promise<boolean>) {
     for (const l of listeners) l();
   };
   const sent: string[] = [];
+  const attached: (string[] | undefined)[] = [];
   const chat: LiveChat = {
     state: () => state,
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
     load: async () => {},
     checkAgent: async () => {},
-    send: async (text) => {
+    send: async (text, options) => {
       sent.push(text);
+      attached.push(options?.attachments);
       return onSend ? onSend(text) : true;
     },
     stop: async () => {},
   };
-  return { chat, change, sent };
+  return { chat, change, sent, attached };
 }
 
 /** The engine's project folder: file name to text. */

@@ -185,8 +185,8 @@ impl Manifest {
 }
 
 /// Lowercase 64-character SHA-256 hex digest of `content`.
-pub fn sha256_hex(content: &str) -> String {
-    let digest = Sha256::digest(content.as_bytes());
+pub fn sha256_hex(content: impl AsRef<[u8]>) -> String {
+    let digest = Sha256::digest(content.as_ref());
     let mut out = String::with_capacity(64);
     for byte in digest {
         let _ = write!(&mut out, "{byte:02x}");

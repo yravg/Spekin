@@ -21,7 +21,7 @@ const html = (name: string, mtime: number): OdFile => ({ name, path: name, type:
 
 type Script = (emit: (e: OdRunEvent) => void, cancelled: Promise<void>) => Promise<void> | void;
 
-function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?: Script[]; messages?: OdMessage[]; files?: OdFile[]; active?: OdRun[]; holds?: string[]; hostedHolds?: string[]; keepFails?: boolean; refuseReserve?: ApiError; refuseStart?: OdError } = {}) {
+function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?: Script[]; messages?: OdMessage[]; files?: OdFile[]; active?: OdRun[]; holds?: string[]; hostedHolds?: string[]; keepFails?: boolean; refuseReserve?: ApiError; refuseStart?: OdError; instructions?: () => Promise<string | null> } = {}) {
   const log: string[] = [];
   const started: OdRunRequest[] = [];
   const settled: SettleRunRequest[] = [];
@@ -109,7 +109,7 @@ function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?
     },
   };
   let n = 0;
-  const chat = createLiveChat('p', { engine, ledger, newId: () => 'id-' + ++n, wait: async () => {} });
+  const chat = createLiveChat('p', { engine, ledger, newId: () => 'id-' + ++n, wait: async () => {}, ...(options.instructions ? { instructions: options.instructions } : {}) });
   return { chat, log, started, settled, holds, stored, afters, setFiles: (next: OdFile[]) => (files = next), setRevision: (next: number) => (revision = next), setOnDisk: (next: number) => (onDisk = next) };
 }
 
@@ -520,5 +520,47 @@ describe('load', () => {
     });
     await broken.load();
     expect(broken.state()).toMatchObject({ at: 'failed', failure: 'no answer' });
+  });
+});
+
+describe('the accepted design system (OD-A5)', () => {
+  const quick: Script = (emit) => void [start, delta('Drew it.'), end('succeeded')].forEach(emit);
+  const design = '## Active design system\n\n| color.primary | blue |';
+
+  it('goes with a design run as its system prompt, and never into the words the user said', async () => {
+    const w = world({ scripts: [quick], instructions: async () => design });
+    expect(await w.chat.send('Draw a screen')).toBe(true);
+    expect(w.started[0]!.systemPrompt).toBe(design);
+    expect(w.started[0]!.currentPrompt).toBe('Draw a screen');
+    expect(w.started[0]!.message).not.toContain('Active design system');
+  });
+
+  it('is not sent when nothing is accepted, nor with a run Spekin writes the prompt of', async () => {
+    let asked = 0;
+    const none = world({ scripts: [quick], instructions: async () => null });
+    await none.chat.send('Draw a screen');
+    expect('systemPrompt' in none.started[0]!).toBe(false);
+    const planning = world({ scripts: [quick], instructions: async () => (asked++, design) });
+    await planning.chat.send('[spekin:planning:start] Start planning');
+    expect('systemPrompt' in planning.started[0]!).toBe(false);
+    expect(asked).toBe(0);
+  });
+
+  it('stops the run when it cannot be read: nothing is recorded or sent', async () => {
+    const w = world({
+      scripts: [quick],
+      instructions: async () => {
+        throw new Error('the server did not answer');
+      },
+    });
+    expect(await w.chat.send('Draw a screen')).toBe(false);
+    expect(w.chat.state().problem).toMatchObject({ kind: 'ledger', title: 'The design system could not be read' });
+    expect(w.log.filter((l) => l.startsWith('reserve') || l === 'start')).toEqual([]);
+  });
+
+  it('attaches the files a run is given, as OpenDesign attaches project files', async () => {
+    const w = world({ scripts: [quick] });
+    await w.chat.send('[spekin:style:learn] Learn style', { attachments: ['references/a.png'] });
+    expect(w.started[0]!.attachments).toEqual(['references/a.png']);
   });
 });
