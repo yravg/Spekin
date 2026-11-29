@@ -1,6 +1,6 @@
 // OD-C12: OpenDesign's mounted screens respect Spekin's soft delete (od-app/projects-guard.ts).
 import { describe, expect, it } from 'vitest';
-import { fromOdScreens, guard, guardRoute, liveIds, withoutDeleted, type GuardDeps } from '../od-app/projects-guard';
+import { fromOdScreens, guard, guardRoute, liveIds, neverShared, withoutDeleted, type GuardDeps } from '../od-app/projects-guard';
 
 const API = 'http://api';
 const OD = 'http://od';
@@ -99,5 +99,30 @@ describe('open and delete', () => {
     const d = deps({ ['GET ' + API + '/api/projects']: [500, {}] });
     for (const [m, u] of [['GET', '/od/api/projects'], ['DELETE', '/od/api/projects/p-live'], ['GET', '/od/api/projects/p-live']] as const) expect((await guard(req(m, u), d))?.status, m + ' ' + u).toBe(503);
     expect(d.calls.every((c) => c.url.startsWith(API))).toBe(true);
+  });
+});
+
+describe("OD-C13: the Delete dialog's share check", () => {
+  const url = '/od/api/projects/p-live/share-state';
+  it('is guarded as its own route', () => {
+    expect(guardRoute('GET', url)).toEqual({ route: 'share-state', id: 'p-live' });
+    expect(guardRoute('POST', url)).toBeNull();
+  });
+  it('answers "never shared" when the engine needs a cloud sign-in', async () => {
+    const d = deps({ ['GET ' + OD + '/api/projects/p-live/share-state']: [409, { error: 'WORKSPACE_IDENTITY_REQUIRED', message: 'sign in' }] });
+    const r = await guard(req('GET', url), d);
+    expect(r?.status).toBe(200);
+    expect(JSON.parse(r?.body ?? '{}')).toEqual(neverShared('p-live'));
+    // The same shape OpenDesign's isProjectShareHistory() accepts.
+    expect(neverShared('p-live')).toMatchObject({ projectId: 'p-live', hasEverShared: false, bindingExists: false, publications: [] });
+  });
+  it('passes every other answer through unchanged, and does not read the Rust list', async () => {
+    for (const [status, body] of [[200, { projectId: 'p-live', hasEverShared: true, bindingExists: true, publications: [] }], [409, { error: 'OTHER' }], [503, { error: 'SHARE_STATE_UNAVAILABLE' }]] as const) {
+      const d = deps({ ['GET ' + OD + '/api/projects/p-live/share-state']: [status, body] });
+      const r = await guard(req('GET', url), d);
+      expect(r?.status).toBe(status);
+      expect(JSON.parse(r?.body ?? '{}')).toEqual(body);
+      expect(d.calls.map((c) => c.url)).toEqual([OD + '/api/projects/p-live/share-state']);
+    }
   });
 });

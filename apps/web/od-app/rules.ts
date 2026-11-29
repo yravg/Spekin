@@ -32,6 +32,15 @@ export const FILE_REWRITES: Record<string, [string, string][]> = {
     ["'https://github.com/nexu-io/open-design'", "'https://github.com/yravg/Spekin'"],
     ["GITHUB_STARS_FALLBACK_LABEL = '40K+'", "GITHUB_STARS_FALLBACK_LABEL = 'Star'"],
   ],
+  // OD-C13 (found by the OD-B2 worker): signed out, OpenDesign has no workspace context, so its Delete dialog
+  // reports the public-share check as failed without asking and Delete can never be confirmed. Public links
+  // need a signed-in workspace, Spekin cannot publish them yet (Share to community is OD-C8 phase 2), and
+  // Spekin's delete is a soft delete (OD-C12) that keeps the engine project, so "no workspace" means 0 links.
+  // Remove these two lines when OD-C8 phase 2 adds sharing (same switch: SPEKIN_CAN_SHARE in projects-guard.ts).
+  'components/project-actions/useProjectDeleteFlow.ts': [
+    ["const shareReadStatus = target && !workspaceContext ? 'error' : status;", "const shareReadStatus = target && !workspaceContext ? 'ready' : status;"],
+    ['const activeShareCount = history ? ', 'const activeShareCount = target && !workspaceContext ? 0 : history ? '],
+  ],
 };
 export const applyFileRewrites = (rel: string, code: string) => (FILE_REWRITES[rel] ?? []).reduce((c, [a, b]) => c.split(a).join(b), code);
 

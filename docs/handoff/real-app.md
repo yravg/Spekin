@@ -304,7 +304,7 @@ Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-B0 (#98), OD-B1 (#10
 
 Next, in this order:
 1. **OD-A3b** (lead decision, follows ADR 0005): local CLI runs record tokens as usage but charge no Spekin credits; the chat renders Markdown; a run stopped or failed after writing a file gets the right revision number.
-2. **OD-C13** (od-parity track, handed over by spekin-87): branch `od-c13-delete-dialog` (dc3789a, not merged). To do: fix the typecheck in `apps/web/src/od-mount.test.ts` (node:path and __dirname types), then re-run `tools/e2e/live/od-c12.mjs` against a running `npm run app`. That script does not start the app: start it on free ports and pass `APP_URL`.
+2. **OD-C13** (od-parity track, handed over by spekin-87): done by spekin-87, see the OD-C13 row in docs/handoff/opendesign-parity.md.
 3. OD-A4 to OD-A7, then OD-B3 onward (runs and artifacts groups).
 
 Lead notes: `merge-green` = merge only when every check exists and passed (the 30 Nov #94 merge went in before CI started; main CI was green after). Workers ran as `claude -p` with `--settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` (Code Mode only turns on through --settings), Sonnet 5.5 at high effort, one worktree each.
