@@ -7,7 +7,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | | Count |
 |---|---|
 | npm packages | 198 |
-| crates | 253 |
+| crates | 257 |
 | copyleft, allowed | 0 |
 | copyleft, not allowed | 0 |
 | unclassified | 0 |
@@ -220,6 +220,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 
 | Crate | Version | Licence |
 |---|---|---|
+| aho-corasick | 1.1.5 | Unlicense OR MIT |
 | allocator-api2 | 0.2.21 | MIT OR Apache-2.0 |
 | argon2 | 0.5.3 | MIT OR Apache-2.0 |
 | async-trait | 0.1.92 | MIT OR Apache-2.0 |
@@ -347,6 +348,8 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | rand_xorshift | 0.5.0 | MIT OR Apache-2.0 |
 | redox_syscall | 0.5.18 | MIT |
 | redox_syscall | 0.9.5 | MIT |
+| regex | 1.13.2 | MIT OR Apache-2.0 |
+| regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
 | reqwest | 0.12.28 | MIT OR Apache-2.0 |
 | ring | 0.17.14 | Apache-2.0 AND ISC |
@@ -367,6 +370,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | serde_urlencoded | 0.7.1 | MIT/Apache-2.0 |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
+| signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 |
 | slab | 0.4.12 | MIT |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |

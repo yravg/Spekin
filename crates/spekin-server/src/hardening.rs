@@ -25,6 +25,9 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 pub const BODY_LIMIT_BYTES: usize = 1024 * 1024;
 /// A request that is still running after this long gets a typed 504.
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+/// `GET /api/agents` waits on other programs: up to eight copies of a CLI, each with its own
+/// probe timeout of up to 15 s.
+pub const DETECTION_TIMEOUT: Duration = Duration::from_secs(150);
 /// The GitHub adapter has its own, independent client timeout.
 pub const GITHUB_TIMEOUT: Duration = Duration::from_secs(20);
 /// The only web origin CORS is allowed to reflect.
@@ -56,6 +59,8 @@ impl Log {
 pub struct HardeningConfig {
     pub body_limit: usize,
     pub timeout: Duration,
+    /// The longer limit for `GET /api/agents`.
+    pub detection_timeout: Duration,
     pub web_origin: String,
     pub log: Log,
 }
@@ -65,6 +70,7 @@ impl Default for HardeningConfig {
         Self {
             body_limit: BODY_LIMIT_BYTES,
             timeout: REQUEST_TIMEOUT,
+            detection_timeout: DETECTION_TIMEOUT,
             web_origin: DEFAULT_WEB_ORIGIN.to_owned(),
             log: Log::default(),
         }
@@ -168,7 +174,11 @@ async fn json_only(State(cfg): State<HardeningConfig>, req: Request, next: Next)
             .headers()
             .get(header::CONTENT_TYPE)
             .and_then(|value| value.to_str().ok());
-        let has_body = req.headers().contains_key(header::CONTENT_LENGTH)
+        // Browsers and Node send `Content-Length: 0` on a POST that has no body.
+        let has_body = req
+            .headers()
+            .get(header::CONTENT_LENGTH)
+            .is_some_and(|length| length != "0")
             || req.headers().contains_key(header::TRANSFER_ENCODING);
         let is_json = content_type.is_some_and(|value| {
             value
@@ -192,7 +202,12 @@ async fn json_only(State(cfg): State<HardeningConfig>, req: Request, next: Next)
 /// A request that runs too long gets a typed 504, and the handler future is
 /// dropped with it.
 async fn request_timeout(State(cfg): State<HardeningConfig>, req: Request, next: Next) -> Response {
-    match tokio::time::timeout(cfg.timeout, next.run(req)).await {
+    let limit = if req.uri().path() == "/api/agents" {
+        cfg.detection_timeout
+    } else {
+        cfg.timeout
+    };
+    match tokio::time::timeout(limit, next.run(req)).await {
         Ok(res) => res,
         Err(_) => {
             cfg.log.record("request rejected: timeout");

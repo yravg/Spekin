@@ -10,7 +10,10 @@ spekin-core = { path = "../spekin-core" }
 spekin-store-fs = { path = "../spekin-store-fs" }
 spekin-store-pg = { path = "../spekin-store-pg" }
 axum.workspace = true
-tokio.workspace = true
+# Agent probes (OD-B1) start processes and read their output.
+tokio = { workspace = true, features = ["process", "io-util", "fs"] }
+# Version and sign-in output patterns, as the engine writes them (OD-B1). Licence: MIT OR Apache-2.0.
+regex = "1"
 tower-http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -23,6 +26,8 @@ http-body-util = "0.1"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+# Temporary homes for agent detection tests (OD-B1). Licence: MIT OR Apache-2.0.
+tempfile = "3"
 # Live HTTP smoke test (IMP-42) reuses the workspace HTTP client and JSON types
 # already in the dependency tree; no new crate. Licences: MIT OR Apache-2.0.
 reqwest.workspace = true
