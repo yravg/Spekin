@@ -47,6 +47,10 @@ import type {
   UpdateCheck,
   UsageSnapshot,
   AcceptArtifactRequest,
+  AcceptFrameRequest,
+  FramesView,
+  RejectFrameRequest,
+  RevertFrameRequest,
   PlanningArtifact,
   PlanningReport,
   PlanningView,
@@ -680,6 +684,51 @@ export async function acceptArtifact(
     throw new ApiError('shape', `API accept body is not a Revision: ${url}`, { url });
   }
   return value;
+}
+
+function isFramesView(v: unknown): v is FramesView {
+  return (
+    isRecord(v) &&
+    Array.isArray(v.frames) &&
+    v.frames.every((f: unknown) => isRecord(f) && isString(f.path) && Array.isArray(f.revisions) && f.revisions.every(isRevision)) &&
+    Array.isArray(v.log) &&
+    v.log.every((e: unknown) => isRecord(e) && isString(e.action) && isString(e.reason) && isString(e.target_id))
+  );
+}
+
+function framesView(value: unknown, url: string): FramesView {
+  if (!isFramesView(value)) throw new ApiError('shape', `API frames body is not a FramesView: ${url}`, { url });
+  return value;
+}
+
+/** A real project's accepted frame revisions and review decisions (OD-A4). */
+export async function fetchFrames(projectId: string, options: ApiOptions = {}): Promise<FramesView> {
+  const url = `${projectUrl(projectId, options)}/frames`;
+  const result = await getJson(url, options.signal);
+  if (!result.found) throw new ApiError('http', `API has no frames for this project: ${url}`, { url, status: 404 });
+  return framesView(result.value, url);
+}
+
+async function frameRevision(url: string, body: unknown, signal?: AbortSignal): Promise<Revision> {
+  const value = await postJson(url, body, signal);
+  if (!isRevision(value)) throw new ApiError('shape', `API frame body is not a Revision: ${url}`, { url });
+  return value;
+}
+
+/** A person's Accept of one draft page: its next revision. */
+export async function acceptFrame(projectId: string, req: AcceptFrameRequest, options: ApiOptions = {}): Promise<Revision> {
+  return frameRevision(`${projectUrl(projectId, options)}/frames/accept`, req, options.signal);
+}
+
+/** A person's Reject of one draft page: an audit entry, no revision. */
+export async function rejectFrame(projectId: string, req: RejectFrameRequest, options: ApiOptions = {}): Promise<FramesView> {
+  const url = `${projectUrl(projectId, options)}/frames/reject`;
+  return framesView(await postJson(url, req, options.signal), url);
+}
+
+/** A person's Revert: a new revision holding an older one. */
+export async function revertFrame(projectId: string, req: RevertFrameRequest, options: ApiOptions = {}): Promise<Revision> {
+  return frameRevision(`${projectUrl(projectId, options)}/frames/revert`, req, options.signal);
 }
 
 /** Accept a pending proposal against the project's current revision (IMP-04). */

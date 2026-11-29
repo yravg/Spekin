@@ -1,28 +1,33 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { takeAutoSend, type ChatFrame, type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
+import { frameWork, type FrameWork, type PendingEdit } from '../data/frame-edit';
+import { frameReview, type FrameReview } from '../data/frame-review';
 import type { LiveProject } from '../data/live';
 import { odRunClient } from '../data/od-run';
+import { takeName } from '../data/takes';
 import { useWorkspace } from '../state/workspace';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Markdown } from '../ui/Markdown';
 import { Pill } from '../ui/Pill';
 import { ChatPanel } from './ChatPanel';
+import { CELL, PAGE, SANDBOX, ZOOM } from './live-frame';
+import { LivePreview } from './LiveElement';
+import { LiveReview } from './LiveReview';
+import { LiveTakes } from './LiveTakes';
 import { ViewSwitch } from './ViewSwitch';
 
 // The Design stage of a real project (card OD-A3): the S35 chat that runs a local agent through the
 // engine, and the S29 canvas with one live frame per HTML file the agent wrote. A frame runs the
 // agent's page, so it is sandboxed (scripts only, no origin) and it is a draft: only a person
-// accepts. Same classes as the boards; sample mode never draws this.
+// accepts. OD-A4 adds changing one element (S32, in Preview), takes of a page (S31) and the Compare
+// view with Accept, Reject and Revert (S33). Same classes as the boards; sample mode never draws this.
 
-type View = 'Canvas' | 'Preview' | 'Document';
-const VIEWS: View[] = ['Canvas', 'Preview', 'Document'];
-const SANDBOX = 'allow-scripts';
-// A frame is the page at 1280 x 900, drawn at a quarter size on the board.
-const PAGE = { w: 1280, h: 900 };
-const ZOOM = 0.25;
-const CELL = { w: PAGE.w * ZOOM, h: PAGE.h * ZOOM };
+type View = 'Canvas' | 'Preview' | 'Document' | 'Compare';
+const VIEWS: View[] = ['Canvas', 'Preview', 'Document', 'Compare'];
+/** What is accepted of a frame, and whether the page on disk is that revision. */
+type Accepted = Record<string, { n: number; current: boolean }>;
 const GAP = { x: 32, y: 36, head: 29, top: 52, left: 32 };
 
 const number = (n: number) => n.toLocaleString('en-US');
@@ -96,7 +101,74 @@ function useClock(on: boolean) {
   return now;
 }
 
-function Frames({ frames, selected, onSelect, onOpen }: { frames: ChatFrame[]; selected: string; onSelect: (path: string) => void; onOpen: (path: string) => void }) {
+/** Compares each accepted frame's page on disk with its current revision, once per change. */
+function useAccepted(frames: ChatFrame[], revisions: { path: string; revisions: { n: number; content: string }[] }[], read: (path: string) => Promise<string>): Accepted {
+  const [same, setSame] = useState<Record<string, boolean>>({});
+  const reading = useRef(read);
+  reading.current = read;
+  const wanted = frames.flatMap((frame) => {
+    const current = revisions.find((f) => f.path === frame.path)?.revisions.at(-1);
+    return current ? [{ frame, current, key: frame.path + '@' + frame.mtime + '@r' + current.n }] : [];
+  });
+  const keys = wanted.map((w) => w.key).join('\n');
+  useEffect(() => {
+    let live = true;
+    for (const { frame, current, key } of wanted) {
+      if (same[key] !== undefined) continue;
+      reading.current(frame.path).then(
+        (text) => live && setSame((kept) => ({ ...kept, [key]: text === current.content })),
+        () => {
+          // Unread, the frame stays marked as a draft.
+        },
+      );
+    }
+    return () => {
+      live = false;
+    };
+    // The keys name everything the comparison reads.
+  }, [keys]);
+  return Object.fromEntries(wanted.map(({ frame, current, key }) => [frame.path, { n: current.n, current: same[key] === true }]));
+}
+
+function Pending({ edit, busy, running, onApply, onDismiss }: { edit: PendingEdit; busy: boolean; running: boolean; onApply: () => void; onDismiss: () => void }) {
+  const waiting = edit.after === null;
+  return (
+    <div className="sp-banner ap-live-pending" data-pending={edit.path} role="status">
+      <p>
+        <b>{waiting ? 'Changing ' + edit.label + ' in ' + edit.path + '…' : edit.path + ': draft r' + edit.after + ' from your edit.'}</b> “{edit.instruction}”
+        {waiting ? '' : ' Nothing is accepted.'}
+      </p>
+      {waiting ? null : (
+        <div className="ap-live-actions">
+          <button type="button" className="sp-btn ink sm" disabled={busy} data-does={'Keeps draft r' + edit.after + ' of ' + edit.path} data-feature="F229" onClick={onApply}>
+            Apply
+          </button>
+          <button type="button" className="sp-btn ghost sm" disabled={busy || running} data-does={'Puts draft r' + edit.before.version + ' of ' + edit.path + ' back'} data-feature="F229" onClick={onDismiss}>
+            Dismiss
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Frames({
+  frames,
+  accepted,
+  takes,
+  selected,
+  onSelect,
+  onOpen,
+  onTakes,
+}: {
+  frames: ChatFrame[];
+  accepted: Accepted;
+  takes: Map<string, number>;
+  selected: string;
+  onSelect: (path: string) => void;
+  onOpen: (path: string) => void;
+  onTakes: (path: string) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(2);
   useEffect(() => {
@@ -123,8 +195,14 @@ function Frames({ frames, selected, onSelect, onOpen }: { frames: ChatFrame[]; s
               <b>{f.title}</b>
               {f.title === f.path ? null : <span className="t">{f.path}</span>}
               {f.revision ? <span className="r">r{f.revision}</span> : null}
-              <span className="dt">Draft</span>
+              <span className={'dt' + (accepted[f.path]?.current ? ' ok' : '')}>{accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}</span>
+              {accepted[f.path] && !accepted[f.path]!.current ? <span className="t">r{accepted[f.path]!.n} accepted</span> : null}
               <span className="can-fill" />
+              {takes.get(f.path) ? (
+                <button type="button" className="sp-btn ghost sm" aria-label={'Open takes of ' + f.title} data-does={'Shows the takes of ' + f.path + ' beside its current draft'} data-feature="F201" onClick={() => onTakes(f.path)}>
+                  {takes.get(f.path)} takes
+                </button>
+              ) : null}
               <IconBtn icon="eye" label={'Open ' + f.title} sm does={'Opens ' + f.path + ' in the Preview view'} feature="F105" onClick={() => onOpen(f.path)} />
             </div>
             <div className="can-fb" style={{ width: CELL.w + 'px', height: CELL.h + 'px' }}>
@@ -147,7 +225,7 @@ function Frames({ frames, selected, onSelect, onOpen }: { frames: ChatFrame[]; s
   );
 }
 
-function Source({ frame, read }: { frame: ChatFrame; read: (path: string) => Promise<string> }) {
+function Source({ frame, accepted, read }: { frame: ChatFrame; accepted: Accepted[string] | undefined; read: (path: string) => Promise<string> }) {
   const [source, setSource] = useState<{ of: string; text: string | null; error: string | null }>({ of: '', text: null, error: null });
   const reading = useRef(read);
   reading.current = read;
@@ -166,7 +244,7 @@ function Source({ frame, read }: { frame: ChatFrame; read: (path: string) => Pro
   return (
     <div className="sp-doc ap-live-doc">
       <div className="meta">
-        <Pill tone="warn" label="Draft" />
+        {accepted?.current ? <Pill tone="ok" label={'Accepted r' + accepted.n} /> : <Pill tone="warn" label="Draft" />}
         <span>
           {frame.path} · {size(frame.size)}
           {frame.revision ? ' · r' + frame.revision : ''} · changed {when(frame.mtime)}
@@ -188,12 +266,20 @@ function Source({ frame, read }: { frame: ChatFrame; read: (path: string) => Pro
 export function LiveDesign({
   project,
   chat,
+  work: givenWork,
+  review: givenReview,
   readSource,
+  readPickable,
   banner,
 }: {
   project: LiveProject;
   chat: LiveChat;
+  /** The project's element edits and takes, and its frame review; the app's own unless a test gives them. */
+  work?: FrameWork;
+  review?: FrameReview;
   readSource?: (path: string) => Promise<string>;
+  /** A page with the engine's element selection bridge. */
+  readPickable?: (path: string) => Promise<string>;
   /** The shell's own banner for the work area (stage readiness). */
   banner?: ReactNode;
 }) {
@@ -206,10 +292,28 @@ export function LiveDesign({
   const [picked, setPicked] = useState<string | null>(null);
   const [allSteps, setAllSteps] = useState(false);
   const now = useClock(state.run !== null);
+  const work = givenWork ?? frameWork(project.id, chat);
+  const working = useSyncExternalStore(work.subscribe, work.state, work.state);
+  const review = givenReview ?? frameReview(project.id, chat);
+  const reviewed = useSyncExternalStore(review.subscribe, review.state, review.state);
+  const [picking, setPicking] = useState(false);
+  const [takesOpen, setTakesOpen] = useState(false);
+  const read = readSource ?? ((path: string) => odRunClient.fileText(project.id, path));
+
+  useEffect(() => {
+    void review.load();
+  }, [review]);
+  // An edit whose run ended while no page was watching gets its Apply or Dismiss. Only once the chat
+  // has read the project: by then it has joined a run that is still going.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (loaded && !state.run) void work.resume();
+  }, [work, loaded, state.run]);
 
   useEffect(() => {
     void chat.load().then(() => {
       const { at, turns } = chat.state();
+      setLoaded(at === 'ready');
       // The Home composer's request starts as the first message, once.
       if (at === 'ready' && takeAutoSend(project.id) && !turns.length && project.idea) void chat.send(project.idea);
     });
@@ -233,9 +337,30 @@ export function LiveDesign({
   const usage = () => navigate('/p/' + encodeURIComponent(project.id) + '/usage');
   const open = (path: string) => {
     setPicked(path);
+    setPicking(false);
+    setTakesOpen(false);
     setView('Preview');
   };
+  const openTakes = (path: string) => {
+    setPicked(path);
+    setPicking(false);
+    setTakesOpen(true);
+  };
+  const accepted = useAccepted(state.frames, reviewed.view.frames, read);
+  const acceptedNow = state.frames.filter((f) => accepted[f.path]?.current).length;
+  const takes = new Map<string, number>();
+  for (const take of state.takes) {
+    const base = takeName(take.path)!.base;
+    takes.set(base, (takes.get(base) ?? 0) + 1);
+  }
+  const mine = frame ? state.takes.filter((t) => takeName(t.path)!.base === frame.path) : [];
+  const busy = running || working.busy !== null;
   const drafts = state.frames.length + (state.frames.length === 1 ? ' draft frame' : ' draft frames');
+  const boardLine = !state.frames.length
+    ? 'Drafts appear here'
+    : acceptedNow
+      ? state.frames.length + (state.frames.length === 1 ? ' frame · ' : ' frames · ') + acceptedNow + ' accepted'
+      : drafts + ' · nothing is accepted';
 
   return (
     <>
@@ -294,14 +419,60 @@ export function LiveDesign({
       <section className="sp-main" aria-label="Work area">
         {banner}
         <div className="sp-tool">
-          <ViewSwitch current={view} only={VIEWS} onChange={(v) => setView(v as View)} />
+          <ViewSwitch
+            current={view}
+            only={VIEWS}
+            onChange={(v) => {
+              setPicking(false);
+              setTakesOpen(false);
+              setView(v as View);
+            }}
+          />
           <span className="sp-crumb">
             Design
             <Icon name="chevR" size={12} />
-            <b>{view !== 'Canvas' && frame ? frame.title : 'Design frames'}</b>
+            <b>{(view !== 'Canvas' || takesOpen) && frame ? frame.title + (takesOpen ? ' · takes' : '') : 'Design frames'}</b>
           </span>
           <span className="sp-fill" />
+          {view === 'Preview' && frame && !takesOpen ? (
+            <button
+              type="button"
+              className="sp-btn ghost sm"
+              aria-pressed={picking}
+              disabled={busy || !!working.pending[frame.path]}
+              data-does="Lets you click one part of the page and say what should change about it"
+              data-feature="F221"
+              onClick={() => setPicking((on) => !on)}
+            >
+              Edit element
+            </button>
+          ) : null}
+          {frame ? (
+            <button
+              type="button"
+              className="sp-btn ghost sm"
+              aria-pressed={takesOpen}
+              data-does={'Shows the takes of ' + frame.path + ', where you can ask for new ones'}
+              data-feature="F201"
+              onClick={() => (takesOpen ? setTakesOpen(false) : openTakes(frame.path))}
+            >
+              {mine.length ? 'Takes (' + mine.length + ')' : 'Takes'}
+            </button>
+          ) : null}
         </div>
+        {working.problem ? (
+          <div className="sp-banner bad" role="alert">
+            <p>{working.problem}</p>
+          </div>
+        ) : null}
+        {working.notice ? (
+          <div className="sp-banner" role="status">
+            <p>{working.notice}</p>
+          </div>
+        ) : null}
+        {Object.values(working.pending).map((edit) => (
+          <Pending key={edit.path} edit={edit} busy={working.busy !== null} running={running} onApply={() => work.apply(edit.path)} onDismiss={() => void work.dismiss(edit.path)} />
+        ))}
         {state.framesProblem ? (
           <div className="sp-banner bad" role="alert">
             <p>
@@ -309,7 +480,7 @@ export function LiveDesign({
             </p>
           </div>
         ) : null}
-        {view !== 'Canvas' && state.frames.length > 1 ? (
+        {(view !== 'Canvas' || takesOpen) && state.frames.length > 1 ? (
           <div className="ap-live-pick" role="group" aria-label="Frame">
             {state.frames.map((f) => (
               <button
@@ -327,13 +498,22 @@ export function LiveDesign({
           </div>
         ) : null}
         <div className="sp-work">
-          {view === 'Canvas' || !frame ? (
+          {takesOpen && frame ? (
+            <LiveTakes
+              key={frame.path}
+              frame={frame}
+              takes={mine}
+              disabled={busy}
+              onMake={(count, note) => void work.makeTakes(frame.path, count, note)}
+              onPick={(take) => void work.pickTake(take)}
+            />
+          ) : view === 'Canvas' || !frame ? (
             <div className="sp-cv" aria-label="Board: Design frames">
               <div className="sp-cvt">
-                Design frames<span>{state.frames.length ? drafts + ' · nothing is accepted' : 'Drafts appear here'}</span>
+                Design frames<span>{boardLine}</span>
               </div>
               {frame ? (
-                <Frames frames={state.frames} selected={frame.path} onSelect={setPicked} onOpen={open} />
+                <Frames frames={state.frames} accepted={accepted} takes={takes} selected={frame.path} onSelect={setPicked} onOpen={open} onTakes={openTakes} />
               ) : (
                 <div className="ap-live-none">
                   <b>No frames yet.</b>
@@ -342,11 +522,20 @@ export function LiveDesign({
               )}
             </div>
           ) : view === 'Preview' ? (
-            <div className="ap-live-preview">
-              <iframe key={frame.src} title={'Preview of ' + frame.title} sandbox={SANDBOX} src={frame.src} />
-            </div>
+            <LivePreview
+              key={frame.path}
+              frame={frame}
+              picking={picking && !busy}
+              pickable={readPickable ?? ((path) => odRunClient.pickablePage(project.id, path))}
+              onSend={(element, instruction) => {
+                setPicking(false);
+                void work.edit(frame.path, element, instruction);
+              }}
+            />
+          ) : view === 'Compare' ? (
+            <LiveReview key={frame.path} frame={frame} review={review} running={running} />
           ) : (
-            <Source frame={frame} read={readSource ?? ((path) => odRunClient.fileText(project.id, path))} />
+            <Source frame={frame} accepted={accepted[frame.path]} read={read} />
           )}
         </div>
       </section>

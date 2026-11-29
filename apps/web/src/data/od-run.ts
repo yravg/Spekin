@@ -4,13 +4,24 @@
 import { createOdCall, OD_BASE, OdError, odFailure, type Fetch } from './od';
 import type { OdConversation, OdFile, OdMessage, OdRun, OdRunCreated, OdRunRequest } from './od-types';
 
-export type { OdConversation, OdFile, OdMessage, OdRun, OdRunCreated, OdRunRequest, OdRunStatus, OdStoredEvent, OdStrategyTask } from './od-types';
+export type { OdCommentAttachment, OdConversation, OdFile, OdMessage, OdRun, OdRunCreated, OdRunRequest, OdRunStatus, OdStoredEvent, OdStrategyTask } from './od-types';
 
 /** One server-sent event of a run: `start`, `agent`, `stdout`, `stderr`, `error`, `end`, and others. */
 export interface OdRunEvent {
   id?: string;
   event: string;
   data: Record<string, unknown>;
+}
+
+/** One version the engine keeps of a file: a draft revision of a frame. */
+export interface OdFileVersion {
+  id: string;
+  version: number;
+  current?: boolean;
+  /** Who wrote it: "ai", "manual" or "restore". */
+  source?: string;
+  /** Milliseconds. */
+  createdAt?: number;
 }
 
 export interface OdRunClient {
@@ -34,6 +45,18 @@ export interface OdRunClient {
    */
   keepFileVersion(projectId: string, name: string): Promise<number>;
   fileText(projectId: string, name: string): Promise<string>;
+  /** The versions the engine keeps of an HTML file, oldest first; none are made by asking. */
+  fileVersions(projectId: string, name: string): Promise<OdFileVersion[]>;
+  versionText(projectId: string, name: string, versionId: string): Promise<string>;
+  /** Writes an older version back over the file, as a new version; resolves that version's number. */
+  restoreVersion(projectId: string, name: string, versionId: string): Promise<number>;
+  /** Writes a file of the project, replacing what is there. */
+  writeFile(projectId: string, name: string, content: string): Promise<void>;
+  /**
+   * A page with the engine's own element selection bridge, to put in a sandboxed frame's srcdoc. Its
+   * relative files load from the engine's preview scope.
+   */
+  pickablePage(projectId: string, name: string): Promise<string>;
   /** An address for a sandboxed preview of one file, with its relative assets. */
   previewUrl(projectId: string, name: string): Promise<{ src: string; expiresAt: number }>;
   /** The agent saved in the engine's settings; OpenDesign's own Settings writes the same one. */
@@ -53,6 +76,7 @@ const isFile = (v: unknown): v is OdFile =>
 
 type Version = { id?: string; version: number; current?: boolean };
 const isVersion = (v: unknown): v is Version => isObject(v) && typeof v.version === 'number';
+const isFileVersion = (v: unknown): v is OdFileVersion => isVersion(v) && typeof v.id === 'string';
 /** The version the engine marks current, else the highest. */
 const currentOf = (versions: Version[]) => versions.find((v) => v.current) ?? [...versions].sort((a, b) => b.version - a.version)[0];
 /** The text reader drops a byte order mark; a kept version still has it. */
@@ -91,6 +115,19 @@ export function createOdRunClient(fetchImpl: Fetch = (url, init) => fetch(url, i
   }
   const versionsPath = (id: string, name: string) => project(id) + '/files/' + segments(name) + '/versions';
   const versionsOf = (id: string, name: string) => list(versionsPath(id, name) + '?bootstrap=0', 'versions', isVersion);
+  /** The text a raw file route answers, never a cached one. */
+  async function rawText(path: string): Promise<string> {
+    let res: Response;
+    let text: string;
+    try {
+      res = await fetchImpl(base + path, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+      text = await res.text();
+    } catch (error) {
+      throw new OdError('down', error instanceof Error ? error.message : String(error));
+    }
+    if (!res.ok) throw odFailure(res.status, text);
+    return text;
+  }
   const client: OdRunClient = {
     conversations: (id) => list(project(id) + '/conversations', 'conversations', isConversation),
     async createConversation(id) {
@@ -159,18 +196,33 @@ export function createOdRunClient(fetchImpl: Fetch = (url, init) => fetch(url, i
       if (!isObject(made) || !isVersion(made.version)) throw invalid(path);
       return made.version.version;
     },
-    async fileText(id, name) {
-      const url = base + project(id) + '/raw/' + segments(name);
-      let res: Response;
-      let text: string;
-      try {
-        res = await fetchImpl(url, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
-        text = await res.text();
-      } catch (error) {
-        throw new OdError('down', error instanceof Error ? error.message : String(error));
-      }
-      if (!res.ok) throw odFailure(res.status, text);
-      return text;
+    async fileVersions(id, name) {
+      const versions = await list(versionsPath(id, name) + '?bootstrap=0', 'versions', isFileVersion);
+      return [...versions].sort((a, b) => a.version - b.version);
+    },
+    async versionText(id, name, versionId) {
+      const path = versionsPath(id, name) + '/' + encodeURIComponent(versionId);
+      const body = await call(path);
+      if (!isObject(body) || typeof body.content !== 'string') throw invalid(path);
+      return body.content;
+    },
+    async restoreVersion(id, name, versionId) {
+      const path = versionsPath(id, name) + '/' + encodeURIComponent(versionId) + '/restore';
+      const body = await call(path, { method: 'POST', body: {} });
+      if (!isObject(body) || !isVersion(body.version)) throw invalid(path);
+      return body.version.version;
+    },
+    async writeFile(id, name, content) {
+      const path = project(id) + '/files';
+      const body = await call(path, { method: 'POST', body: { name, content } });
+      if (!isObject(body) || !isObject(body.file)) throw invalid(path);
+    },
+    fileText: (id, name) => rawText(project(id) + '/raw/' + segments(name)),
+    async pickablePage(id, name) {
+      const html = await rawText(project(id) + '/raw/' + segments(name) + '?odPreviewBridge=selection');
+      if (!html.includes('data-od-url-selection-bridge')) throw new OdError('invalid', name + ' cannot be picked from: the engine added no selection script, as for a very large page');
+      // The engine writes its base without our proxy's prefix; "/api" alone is Spekin's own server.
+      return html.replace(/(<base href=")(\/api\/projects\/)/, '$1' + base + '$2');
     },
     async previewUrl(id, name) {
       const path = project(id) + '/preview-url?' + new URLSearchParams({ file: name }).toString();

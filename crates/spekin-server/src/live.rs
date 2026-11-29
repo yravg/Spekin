@@ -17,7 +17,7 @@ use spekin_store_fs::FsStore;
 
 use crate::{AppState, ServerError, Target, audit_event, map_store_error};
 
-fn projects(s: &AppState) -> Result<&FsStore, ServerError> {
+pub(crate) fn projects(s: &AppState) -> Result<&FsStore, ServerError> {
     s.projects.as_ref().ok_or_else(|| {
         ServerError::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -106,7 +106,7 @@ pub(crate) async fn init(
 
 // ── Planning artifacts (card OD-A7) ──
 
-fn real_project(store: &FsStore, id: &str) -> Result<ProjectRecord, ServerError> {
+pub(crate) fn real_project(store: &FsStore, id: &str) -> Result<ProjectRecord, ServerError> {
     store.get(id).map_err(map_store_error)?.ok_or_else(|| {
         ServerError::not_found("project_not_found", format!("unknown project: {id}"))
     })

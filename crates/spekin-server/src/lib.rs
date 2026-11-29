@@ -13,6 +13,7 @@ pub mod agents;
 pub mod hardening;
 mod health;
 mod live;
+mod live_frames;
 mod local;
 mod projects;
 pub mod seed;
@@ -504,6 +505,19 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/revisions/{artifact}/accept",
             post(live::accept_revision),
+        )
+        .route("/api/projects/{id}/frames", get(live_frames::frames))
+        .route(
+            "/api/projects/{id}/frames/accept",
+            post(live_frames::accept),
+        )
+        .route(
+            "/api/projects/{id}/frames/reject",
+            post(live_frames::reject),
+        )
+        .route(
+            "/api/projects/{id}/frames/revert",
+            post(live_frames::revert),
         )
         .route("/api/projects/{id}", get(project))
         .route("/api/projects/{id}/stages", get(stages))

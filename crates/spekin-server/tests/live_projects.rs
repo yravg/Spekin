@@ -554,3 +554,125 @@ async fn planning_refuses_other_artifacts_unknown_projects_and_the_sample() {
     .await;
     assert!(status.is_client_error());
 }
+
+#[tokio::test]
+async fn frames_accept_reject_and_revert_make_revisions_only_where_they_should() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    let frames = format!("/api/projects/{ID}/frames");
+    let to = |verb: &str| format!("/api/projects/{ID}/frames/{verb}");
+
+    let (status, view) = get(&state, &frames).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view, json!({ "frames": [], "log": [] }));
+
+    let accept = |base: u32, content: &str| {
+        Some(json!({ "path": "index.html", "base": base, "content": content }))
+    };
+    let (status, r1) = post(&state, &to("accept"), accept(0, "<h1>one</h1>")).await;
+    assert_eq!(status, StatusCode::OK, "{r1}");
+    assert_eq!(r1, json!({ "n": 1, "content": "<h1>one</h1>" }));
+    let (_, r2) = post(&state, &to("accept"), accept(1, "<h1>two</h1>")).await;
+    assert_eq!(r2["n"], 2);
+
+    let (status, rejected) = post(
+        &state,
+        &to("reject"),
+        Some(json!({ "path": "index.html", "base": 2, "draft": 3 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{rejected}");
+    assert_eq!(
+        rejected["frames"][0]["revisions"].as_array().unwrap().len(),
+        2
+    );
+
+    let (status, r3) = post(
+        &state,
+        &to("revert"),
+        Some(json!({ "path": "index.html", "base": 2, "to": 1 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{r3}");
+    assert_eq!(r3, json!({ "n": 3, "content": "<h1>one</h1>" }));
+
+    // A restarted server keeps the history and the decisions.
+    let again = app(&dir, NOW + 1);
+    let (_, view) = get(&again, &frames).await;
+    assert_eq!(
+        view["frames"],
+        json!([{ "path": "index.html", "revisions": [
+            { "n": 1, "content": "<h1>one</h1>" },
+            { "n": 2, "content": "<h1>two</h1>" },
+            { "n": 3, "content": "<h1>one</h1>" }
+        ] }])
+    );
+    let decisions: Vec<(&str, &str)> = view["log"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| (e["action"].as_str().unwrap(), e["reason"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        decisions,
+        vec![
+            ("accept", "accepted index.html as r1"),
+            ("accept", "accepted index.html as r2"),
+            (
+                "reject",
+                "rejected draft r3 of index.html; no revision made"
+            ),
+            ("revert", "reverted index.html to the text of r1, as r3"),
+        ]
+    );
+    // Frame decisions are not planning artifacts.
+    let (_, planning) = get(&again, &format!("/api/projects/{ID}/planning")).await;
+    assert_eq!(planning["accepted"], json!([]));
+}
+
+#[tokio::test]
+async fn frame_decisions_are_refused_when_stale_unknown_or_not_a_frame() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    let to = |verb: &str| format!("/api/projects/{ID}/frames/{verb}");
+    let body =
+        |path: &str, base: u32| Some(json!({ "path": path, "base": base, "content": "<p>x</p>" }));
+
+    for (path, code) in [
+        ("../escape.html", "invalid_frame_path"),
+        ("notes.md", "invalid_frame_path"),
+        ("index.take-ab12-1.html", "take_not_accepted"),
+    ] {
+        let (status, error) = post(&state, &to("accept"), body(path, 0)).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{path} {error}");
+        assert_eq!(error["code"], code, "{path}");
+    }
+    let (status, error) = post(&state, &to("accept"), body("index.html", 4)).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{error}");
+    assert_eq!(error["code"], "stale_revision");
+    let (status, error) = post(
+        &state,
+        &to("revert"),
+        Some(json!({ "path": "index.html", "base": 0, "to": 1 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{error}");
+    assert_eq!(error["code"], "revision_not_found");
+    let (_, view) = get(&state, &format!("/api/projects/{ID}/frames")).await;
+    assert_eq!(
+        view,
+        json!({ "frames": [], "log": [] }),
+        "a refusal writes nothing"
+    );
+
+    for uri in [
+        "/api/projects/nope/frames/accept".to_string(),
+        "/api/projects/meranti-yard/frames/accept".to_string(),
+    ] {
+        let (status, error) = post(&state, &uri, body("index.html", 0)).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri} {error}");
+        assert_eq!(error["code"], "project_not_found", "{uri}");
+    }
+}

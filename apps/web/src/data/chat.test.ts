@@ -522,3 +522,60 @@ describe('load', () => {
     expect(broken.state()).toMatchObject({ at: 'failed', failure: 'no answer' });
   });
 });
+
+// OD-A4: a message about one element, and takes that are not frames.
+describe('a run about one part of a page', () => {
+  it('sends the context and the marked element to the agent, and keeps the person\'s words as the message', async () => {
+    const w = world({
+      scripts: [
+        (emit) => {
+          emit(tokens(10, 5));
+          emit(end('succeeded'));
+        },
+        (emit) => {
+          emit(end('succeeded'));
+        },
+      ],
+    });
+    await w.chat.load();
+    const comment = { id: 'c-1', order: 1, filePath: 'index.html', elementId: 'title', selector: '[data-od-id="title"]', label: 'h1', comment: 'Say Budget', currentText: 'Old', pagePosition: { x: 0, y: 0, width: 10, height: 10 }, htmlHint: '<h1>' };
+    expect(await w.chat.send('Change the title', { context: '[spekin:edit]\nCSS path: body > h1', comments: [comment] })).toBe(true);
+    // A resumed agent session gets the latest prompt alone, so the context rides in it too.
+    expect(w.started[0]).toMatchObject({
+      currentPrompt: 'Change the title\n\n[spekin:edit]\nCSS path: body > h1',
+      message: '## user\nChange the title\n\n[spekin:edit]\nCSS path: body > h1',
+      commentAttachments: [comment],
+    });
+    expect(w.chat.state().turns[0]?.text).toBe('Change the title');
+    // The context belongs to that one message: the next transcript does not repeat it.
+    await w.chat.send('And again');
+    expect(w.started[1]?.message).not.toContain('[spekin:edit]');
+    expect(w.started[1]).not.toHaveProperty('commentAttachments');
+  });
+
+  it('keeps take files off the board and reads the files again on request', async () => {
+    const w = world({ files: [html('index.html', 1), html('index.take-ab12-1.html', 2), html('home/index.take-ab12-2.html', 3)] });
+    await w.chat.load();
+    expect(w.chat.state().frames.map((f) => f.path)).toEqual(['index.html']);
+    expect(w.chat.state().takes.map((f) => f.path)).toEqual(['home/index.take-ab12-2.html', 'index.take-ab12-1.html']);
+    w.setFiles([html('index.html', 4)]);
+    await w.chat.refresh();
+    expect(w.chat.state().takes).toEqual([]);
+    expect(w.chat.state().frames[0]?.mtime).toBe(4);
+  });
+});
+
+describe('a stored message with instructions for the agent', () => {
+  it('shows only the words of the person after a reload, and never repeats the instructions', async () => {
+    const stored: OdMessage[] = [
+      { id: 'u', role: 'user', content: 'Change the title\n\n[spekin:edit]\nCSS path: body > h1' },
+      { id: 't', role: 'user', content: 'Make 3 takes of index.html\n\n[spekin:takes]\nPage: index.html' },
+      { id: 'q', role: 'user', content: 'Keep this:\n\n[spekin:other] as typed' },
+    ];
+    const w = world({ messages: stored, scripts: [(emit) => emit(end('succeeded'))] });
+    await w.chat.load();
+    expect(w.chat.state().turns.map((t) => t.text)).toEqual(['Change the title', 'Make 3 takes of index.html', 'Keep this:\n\n[spekin:other] as typed']);
+    await w.chat.send('Next');
+    expect(w.started[0]?.message).not.toContain('CSS path');
+  });
+});
