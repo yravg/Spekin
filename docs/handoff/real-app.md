@@ -25,7 +25,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A3 | **Chat and generation.** The S35 chat sends to the daemon's run API with the local claude CLI, streams the reply, has Stop, and settles credits in the Rust ledger. Artifacts the run writes appear on the S29 canvas as sandboxed live previews (Preview and Document views work). | OD-A2 | done, part open (branch `od-a3-generation`; evidence and what is open: [OD-A3 evidence](#od-a3-evidence-30-nov-2026)) |
 | OD-A3b | **Follow-ups to OD-A3.** A run on the user's own agent (or API key) records its tokens and costs no Spekin credits; the chat draws the reply's Markdown; a run stopped or failed after writing a file leaves the frame at the revision of what is on disk. | OD-A3 | done, part open (branch `od-a3b-credits-markdown`, code `6cb1dc1`, no pull request; evidence and what is open: [OD-A3b evidence](#od-a3b-evidence-30-nov-2026)) |
 | OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | done, part open (branch `od-a4-edit-review`, no pull request; evidence and what is open: [OD-A4 evidence](#od-a4-evidence-30-nov-2026)) |
-| OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | open |
+| OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | done, part open (branch `od-a5-refs-style`, OD-A4 merged in at `6641fc5`: gate exit 0, e2e:live 6 of 6, harness and sweep 163/163; no pull request; evidence and what is open: [OD-A5 evidence](#od-a5-evidence-30-nov-2026)) |
 | OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | open |
 | OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) |
 
@@ -210,6 +210,61 @@ Live mode only. No board generator was edited, so the sample app and every board
 - A page with relative assets in the picking preview and in Compare (the mock page has none).
 - A reload while an edit run is still going (unit tests only; the browser proof reloads with the edit already waiting), a stopped or failed edit or takes run in the browser, two windows at once.
 - 1024 px for these views, keyboard-only use, screen readers, a very long diff, Postgres, Linux.
+### OD-A5 evidence (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```text
+Repo github.com/yravg/Spekin, branch od-a5-refs-style (card OD-A5, with main up to #111 (OD-A4) merged in, pushed, no pull request yet; the lead opens and merges). Read AGENTS.md, then the "OD-A5 evidence" section of docs/handoff/real-app.md. Next step: the lead opens the pull request and reads its GitHub checks. If main moved again, merge origin/main and keep both sides; what a chat shows is decided in one place, spekinLabel (apps/web/src/style/style-prompts.ts). Checks that must pass: npm ci; git submodule update --init; npm run gate; npm run e2e:live; with SPK_WEB_PORT=5213 npm run dev running: APP_URL=http://127.0.0.1:5213 npm run harness (163/163) and APP_URL=http://127.0.0.1:5213 npm run e2e:sweep (163/163).
+```
+
+Live mode only; sample mode is drawn as before. No board generator changed.
+
+**What works**
+
+- The Design stage of a real project has four tabs: Design frames, References (S28, `design?artifact=references`), Style (S30, `design?artifact=style`) and Design system (S14, `design/system`). A reload keeps the tab.
+- S28: PNG, JPEG or WebP images, 10 MB each, 30 per batch, after a consent tick; chosen or dropped, with preview, status, reason, Retry and Clear. The browser checks type and size; the Rust server checks consent, name, batch, size and the type by the file's first bytes (`spekin-core/src/references.rs`), then stores the file in the engine project under `references/` through OpenDesign's own upload route (`POST /api/projects/{id}/upload`, multipart). The same bytes again add nothing. The server keeps the list in the project's `references.json`.
+- S30: Learn style runs the user's agent with the images attached; it writes `DESIGN.md` in the project as a draft with a token table. The server reads the tokens (`spekin-core/src/design_system.rs`): only plain names and plain values are tokens, so `url()` and markup are not. Each token is Inferred, Accepted or Conflict. The chat asks for a change to the draft.
+- Accept is a person's click, on one token or on the whole draft. Each makes one Rust revision (`design`, rN) and one audit entry; a stale base is refused; nothing is accepted while a run is going. A model writes only the draft.
+- S14: the accepted DESIGN.md (`Accepted rN`, saying when the draft differs), or the draft marked "Draft — not accepted", or an empty state.
+- A design run sends the accepted DESIGN.md as the run's `systemPrompt`, in OpenDesign's active-design-system wording. If it cannot be read, nothing is sent and the chat says so. A draft is never sent. The chat shows the typed words.
+- Local runs cost no Spekin credits (ADR 0005). Model text is drawn as Markdown without HTML; a colour swatch is drawn only for a plain colour.
+
+**Checks** (macOS, Node 26.13.0)
+
+- `node tools/e2e/live/od-a5.mjs` (ports 5215, 9215, 9216; `OD_A5_*_PORT` to move them): 57 checks pass with the mock claude: two images added and a third of 10 MB + 1 byte refused; server 413, 422 `not_an_image`, 400 without consent, 404; the stored bytes equal the sent ones; Learn style gives 5 Inferred tokens and no accepted revision; accept one token (r1), then the draft (r2, byte for byte); S14 shows r2; the next design run's prompt holds r2; a reload keeps references, style, frame and chat and starts no run; no sideways scroll at 1024; 0 failed requests, 0 page errors, 0 console errors.
+- `npm run e2e:live` (before the OD-A4 merge): od-a1, a2, a3, a5 and a7 pass.
+- `npm run gate` (before the merge): exit 0 (455 vitest, 485 Rust).
+- On the dev server at port 5203 (before the merge): `npm run harness` 163/163 (26 live-only states skipped), `npm run e2e:sweep` 163/163.
+
+**Merged with OD-A4** (main at `9489b7b`, #111; merge commit `6641fc5`; macOS)
+
+- Both cards' routes, modules, store methods, types, API client functions, chat options and mock claude markers are kept. In the mock, the latest of the planning, style, edit, takes and `[mock:…]` markers picks the run.
+- One rule for what a chat shows: `spekinLabel` now also leaves out the `[spekin:edit]` and `[spekin:takes]` instructions, and both chats draw through it. `shell/spokenChat.ts` and the regex in `data/chat.ts` are gone. The chat state keeps a message as the engine stored it, so Send again sends it unchanged; a later run's transcript drops the added instructions. New tests: the rule, the Design chat drawing by it, and one element change carrying both the design system and the instructions.
+- `npm run gate` exit 0 (vitest 58 files, 503 tests; Rust 500 passed; 35 boards pass the lint, 189 states; contract types current).
+- `npm run e2e:live`: all 6 proofs pass (checks: od-a1 24, a2 62, a3 80, a4 66, a5 57, a7 62; 0 failed).
+- Dev server on port 5213: `npm run harness` 163/163 (26 live-only states skipped), `npm run e2e:sweep` 163/163. No board generator and no sample screen changed in the merge fixes. Looked at: `od-a5-frames.png` and `od-a4-pending.png` (both chats show the asked words only).
+- Not checked after the merge: an edit or takes run with an accepted design system in a browser (vitest only), a real agent, Linux, Windows, GitHub CI.
+
+**Found by the proof, fixed**
+
+- The Design frames chat showed the whole style prompt as the user's message. It now shows what was asked (`spekinLabel`), and Send again still sends the prompt. This also closes OD-A7's open item about the planning prompt there.
+- Tokens that are no colour had an empty swatch box; the Tokens / DESIGN.md buttons showed no selection.
+
+**Open**
+
+- References cannot be removed; nothing deletes them after 30 days; no personal-data check (F151); no paste with preview (F145, F152).
+- The card asks for a revision on Accept, so live S30 records one. The S30 board (F186, IMP-75) says a local accept makes no revision: the owner decides which stays. Recommendation: keep the revision, it is what S14 and the design runs read.
+- A Conflict token shows the accepted value and Accept replaces it; there is no side-by-side resolve.
+- The live screens are not drawn on boards, and the consent sentence differs from the board's (it says what really happens here).
+- A body past the server's 15 MiB cap sent through the vite proxy shows as a proxy 500, not the server's 413. The browser refuses such a file before sending.
+- The planning screen's run line now says "Recording the run" (shared with the style screen in `shell/LiveChatParts.tsx`).
+- `AGENTS.md` was not updated for OD-A5 (lead's file).
+
+**Not checked**
+
+- A run with a real agent: whether a real model reads the images, keeps the token table, and follows DESIGN.md. For the style run the engine logs `[od-next-task] completion evidence rejected … no_artifact` (it expects a screen); the run still ended as succeeded with the mock.
+- Linux, Windows, Postgres, keyboard-only use, screen readers, drag and drop (no automated test; only the file picker is driven), 30 files in one real batch (Rust and vitest tests only), two windows accepting at once (Rust test of the stale refusal only), GitHub CI (no pull request).
 
 ## Phase B: the same engine in Rust
 

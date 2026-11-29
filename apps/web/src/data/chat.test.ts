@@ -2,6 +2,7 @@
 // show the files as frames, and say in words what went wrong.
 import { describe, expect, it } from 'vitest';
 import type { Reservation, SettleRunRequest, UsageSnapshot } from '@spekin/contracts';
+import { spekinLabel } from '../style/style-prompts';
 import { ApiError } from './api';
 import { createLiveChat, replyText, type ChatEngine, type ChatLedger } from './chat';
 import { OdError, type AgentInfo } from './od';
@@ -21,7 +22,7 @@ const html = (name: string, mtime: number): OdFile => ({ name, path: name, type:
 
 type Script = (emit: (e: OdRunEvent) => void, cancelled: Promise<void>) => Promise<void> | void;
 
-function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?: Script[]; messages?: OdMessage[]; files?: OdFile[]; active?: OdRun[]; holds?: string[]; hostedHolds?: string[]; keepFails?: boolean; refuseReserve?: ApiError; refuseStart?: OdError } = {}) {
+function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?: Script[]; messages?: OdMessage[]; files?: OdFile[]; active?: OdRun[]; holds?: string[]; hostedHolds?: string[]; keepFails?: boolean; refuseReserve?: ApiError; refuseStart?: OdError; instructions?: () => Promise<string | null> } = {}) {
   const log: string[] = [];
   const started: OdRunRequest[] = [];
   const settled: SettleRunRequest[] = [];
@@ -109,7 +110,7 @@ function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?
     },
   };
   let n = 0;
-  const chat = createLiveChat('p', { engine, ledger, newId: () => 'id-' + ++n, wait: async () => {} });
+  const chat = createLiveChat('p', { engine, ledger, newId: () => 'id-' + ++n, wait: async () => {}, ...(options.instructions ? { instructions: options.instructions } : {}) });
   return { chat, log, started, settled, holds, stored, afters, setFiles: (next: OdFile[]) => (files = next), setRevision: (next: number) => (revision = next), setOnDisk: (next: number) => (onDisk = next) };
 }
 
@@ -523,6 +524,58 @@ describe('load', () => {
   });
 });
 
+describe('the accepted design system (OD-A5)', () => {
+  const quick: Script = (emit) => void [start, delta('Drew it.'), end('succeeded')].forEach(emit);
+  const design = '## Active design system\n\n| color.primary | blue |';
+
+  it('goes with a design run as its system prompt, and never into the words the user said', async () => {
+    const w = world({ scripts: [quick], instructions: async () => design });
+    expect(await w.chat.send('Draw a screen')).toBe(true);
+    expect(w.started[0]!.systemPrompt).toBe(design);
+    expect(w.started[0]!.currentPrompt).toBe('Draw a screen');
+    expect(w.started[0]!.message).not.toContain('Active design system');
+  });
+
+  it('is not sent when nothing is accepted, nor with a run Spekin writes the prompt of', async () => {
+    let asked = 0;
+    const none = world({ scripts: [quick], instructions: async () => null });
+    await none.chat.send('Draw a screen');
+    expect('systemPrompt' in none.started[0]!).toBe(false);
+    const planning = world({ scripts: [quick], instructions: async () => (asked++, design) });
+    await planning.chat.send('[spekin:planning:start] Start planning');
+    expect('systemPrompt' in planning.started[0]!).toBe(false);
+    expect(asked).toBe(0);
+  });
+
+  it('stops the run when it cannot be read: nothing is recorded or sent', async () => {
+    const w = world({
+      scripts: [quick],
+      instructions: async () => {
+        throw new Error('the server did not answer');
+      },
+    });
+    expect(await w.chat.send('Draw a screen')).toBe(false);
+    expect(w.chat.state().problem).toMatchObject({ kind: 'ledger', title: 'The design system could not be read' });
+    expect(w.log.filter((l) => l.startsWith('reserve') || l === 'start')).toEqual([]);
+  });
+
+  it('attaches the files a run is given, as OpenDesign attaches project files', async () => {
+    const w = world({ scripts: [quick] });
+    await w.chat.send('[spekin:style:learn] Learn style', { attachments: ['references/a.png'] });
+    expect(w.started[0]!.attachments).toEqual(['references/a.png']);
+  });
+});
+
+// OD-A4 with OD-A5: both add to one run.
+describe('a change to one element of a project with an accepted design system', () => {
+  it('carries the design system as the system prompt and the element instructions with the words', async () => {
+    const w = world({ scripts: [(emit) => emit(end('succeeded'))], instructions: async () => '## Active design system' });
+    expect(await w.chat.send('Change the title', { context: '[spekin:edit]\nCSS path: body > h1' })).toBe(true);
+    expect(w.started[0]).toMatchObject({ systemPrompt: '## Active design system', currentPrompt: 'Change the title\n\n[spekin:edit]\nCSS path: body > h1' });
+    expect(w.chat.state().turns.map((t) => spekinLabel(t.text))[0]).toBe('Change the title');
+  });
+});
+
 // OD-A4: a message about one element, and takes that are not frames.
 describe('a run about one part of a page', () => {
   it('sends the context and the marked element to the agent, and keeps the person\'s words as the message', async () => {
@@ -566,7 +619,7 @@ describe('a run about one part of a page', () => {
 });
 
 describe('a stored message with instructions for the agent', () => {
-  it('shows only the words of the person after a reload, and never repeats the instructions', async () => {
+  it('shows only the words of the person after a reload, and never repeats the instructions to a later run', async () => {
     const stored: OdMessage[] = [
       { id: 'u', role: 'user', content: 'Change the title\n\n[spekin:edit]\nCSS path: body > h1' },
       { id: 't', role: 'user', content: 'Make 3 takes of index.html\n\n[spekin:takes]\nPage: index.html' },
@@ -574,7 +627,7 @@ describe('a stored message with instructions for the agent', () => {
     ];
     const w = world({ messages: stored, scripts: [(emit) => emit(end('succeeded'))] });
     await w.chat.load();
-    expect(w.chat.state().turns.map((t) => t.text)).toEqual(['Change the title', 'Make 3 takes of index.html', 'Keep this:\n\n[spekin:other] as typed']);
+    expect(w.chat.state().turns.map((t) => spekinLabel(t.text))).toEqual(['Change the title', 'Make 3 takes of index.html', 'Keep this:\n\n[spekin:other] as typed']);
     await w.chat.send('Next');
     expect(w.started[0]?.message).not.toContain('CSS path');
   });

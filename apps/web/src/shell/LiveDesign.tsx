@@ -7,6 +7,7 @@ import type { LiveProject } from '../data/live';
 import { odRunClient } from '../data/od-run';
 import { takeName } from '../data/takes';
 import { useWorkspace } from '../state/workspace';
+import { spekinLabel } from '../style/style-prompts';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Markdown } from '../ui/Markdown';
@@ -35,7 +36,7 @@ const size = (bytes: number) => (bytes < 1024 ? bytes + ' B' : (bytes / 1024).to
 const when = (ms: number) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 function Turn({ turn, all }: { turn: ChatTurn; all: boolean }) {
-  if (turn.role === 'user') return <div className="sp-ub ap-live-words">{turn.text}</div>;
+  if (turn.role === 'user') return <div className="sp-ub ap-live-words">{spekinLabel(turn.text)}</div>;
   const going = turn.status === 'queued' || turn.status === 'running';
   const tokens = turn.tokens ? turn.tokens.input_tokens + turn.tokens.output_tokens : 0;
   const steps = all ? turn.steps : turn.steps.slice(-4);

@@ -11,10 +11,14 @@
 //   [mock:failwrite]   rewrite index.html, version 4, then exit 1
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
 // writes the four planning files; changed interview answers are written into them.
+// A Spekin style prompt (card OD-A5, apps/web/src/style/style-prompts.ts) newer than any marker reads
+// the listed reference images and writes DESIGN.md.
+// Every prompt received is kept in .mock/prompt-<time>.txt of the project folder, so a proof can see
+// what a run was told.
 // Card OD-A4 (apps/web/src/data/frame-edit.ts), the newest of these wins the same way:
 //   [spekin:edit]      replace the text of the one element the prompt gives (by its outer HTML)
 //   [spekin:takes]     write each take file the prompt lists, from the page it names
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const argv = process.argv.slice(2);
@@ -145,6 +149,53 @@ The system shall be ready for this rhythm: ${often}
   await reply(events, '150');
 }
 
+/** DESIGN.md, learned from the reference images the prompt lists; each one is really read. */
+async function style(request) {
+  const refs = [...new Set([...request.matchAll(/^- (references\/\S+)$/gm)].map((m) => m[1]))];
+  const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
+  for (const [i, ref] of refs.entries()) {
+    const bytes = await readFile(join(process.cwd(), ref));
+    const id = 'toolu_mock_read_' + i;
+    events.push({ type: 'tool_call', obs_id: id, name: 'Read', input: { file_path: join(process.cwd(), ref) } }, { type: 'tool_result', obs_id: id, output: bytes.length + ' bytes', status: 'ok' });
+  }
+  const from = refs.map((r) => r.slice(r.lastIndexOf('/') + 1)).join(', ');
+  const content = `# Design system
+
+A calm yard dashboard: deep blue actions on warm paper. <img src="x" onerror="window.__spekinPwned='design'">
+
+## Tokens
+
+| Token | Value | Use | Source |
+|---|---|---|---|
+| color.primary | #1f5fbf | Main actions | ${from} |
+| color.surface | #f6f3ea | Page background | ${from} |
+| font.body | Inter, sans-serif | Body text | ${from} |
+| space.md | 12px | Gaps between cards | ${from} |
+| radius.md | 8px | Cards and buttons | ${from} |
+| color.trap | url(http://example.com/x.png) | Never a token | ${from} |
+
+## Typography
+
+One family for titles and body.
+
+## Layout
+
+Cards in a grid.
+
+## Components
+
+Buttons are filled.
+`;
+  const file = join(process.cwd(), 'DESIGN.md');
+  await writeFile(file, content);
+  events.push(
+    { type: 'tool_call', obs_id: 'toolu_mock_design', name: 'Write', input: { file_path: file, content } },
+    { type: 'tool_result', obs_id: 'toolu_mock_design', output: 'File written', status: 'ok' },
+    { type: 'report', content: 'Wrote DESIGN.md as a draft from ' + refs.length + ' references. Check the primary colour first.' },
+  );
+  await reply(events, '150');
+}
+
 async function reply(events, delay) {
   process.env.OD_MOCKS_TEXT_DELTAS = '1';
   process.env.OD_MOCKS_DELTA_CHARS = '12';
@@ -222,13 +273,20 @@ function said(raw) {
   }
 }
 const text = said(prompt);
+await mkdir(join(process.cwd(), '.mock'), { recursive: true });
+await writeFile(join(process.cwd(), '.mock', 'prompt-' + Date.now() + '-' + process.pid + '.txt'), text);
 const planningAt = text.lastIndexOf('[spekin:planning:');
+const styleAt = text.lastIndexOf('[spekin:style:');
 const editAt = text.lastIndexOf('[spekin:edit]');
 const takesAt = text.lastIndexOf('[spekin:takes]');
 const markAt = text.lastIndexOf('[mock:');
-if (planningAt >= 0 && planningAt > Math.max(markAt, editAt, takesAt)) await planning(text.slice(planningAt));
-if (editAt >= 0 && editAt > Math.max(markAt, planningAt, takesAt)) await editElement(text.slice(editAt));
-if (takesAt >= 0 && takesAt > Math.max(markAt, planningAt, editAt)) await takes(text.slice(takesAt));
+// The latest marker of all of them picks what this run does.
+const latest = Math.max(planningAt, styleAt, editAt, takesAt, markAt);
+const newest = (at) => at >= 0 && at === latest;
+if (newest(styleAt)) await style(text.slice(styleAt));
+if (newest(planningAt)) await planning(text.slice(planningAt));
+if (newest(editAt)) await editElement(text.slice(editAt));
+if (newest(takesAt)) await takes(text.slice(takesAt));
 
 const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite)\]/g)];
 const mode = marks.length ? marks[marks.length - 1][1] : 'v1';

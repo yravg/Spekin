@@ -5,6 +5,7 @@
 //! projects/<id>/project.json   the record (name, domain, idea, eight stages)
 //! projects/<id>/state.json     the project state (ledger, audit) and its revisions
 //! projects/<id>/entry.json     the delete/restore entry
+//! projects/<id>/references.json  the reference images the engine keeps (OD-A5)
 //! library.json                 the skills library (written only by a seed or a save)
 //! skills-audit.json            the skills audit chain and its head (the same)
 //! ```
@@ -35,8 +36,8 @@ use async_trait::async_trait;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use spekin_core::{
-    AuditLog, GENESIS_HASH, Project, ProjectEntry, ProjectRecord, ProjectState, Revision,
-    SkillLibrary, Stage, Store, StoreError, StoreSeed, is_project_id,
+    AuditLog, GENESIS_HASH, Project, ProjectEntry, ProjectRecord, ProjectState, Reference,
+    Revision, SkillLibrary, Stage, Store, StoreError, StoreSeed, is_project_id,
 };
 
 mod docs;
@@ -48,6 +49,7 @@ const STATE_FILE: &str = "state.json";
 const ENTRY_FILE: &str = "entry.json";
 const LIBRARY_FILE: &str = "library.json";
 const SKILLS_AUDIT_FILE: &str = "skills-audit.json";
+const REFERENCES_FILE: &str = "references.json";
 
 /// `state.json`: one file, so a revision and the state commit together.
 #[derive(Serialize, Deserialize)]
@@ -171,6 +173,24 @@ impl FsStore {
             .read_state(id)?
             .map(|file| file.revisions)
             .unwrap_or_default())
+    }
+
+    /// The reference images of a project (OD-A5), in the order added.
+    pub fn references(&self, id: &str) -> Result<Vec<Reference>, StoreError> {
+        let _guard = self.guard();
+        Ok(self.read_in(id, REFERENCES_FILE)?.unwrap_or_default())
+    }
+
+    /// Record one more reference image of a stored project.
+    pub fn add_reference(&self, id: &str, reference: &Reference) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let path = self.writable_dir(id)?.join(REFERENCES_FILE);
+        if self.read_record(id)?.is_none() {
+            return Err(StoreError::NotFound(format!("project: {id}")));
+        }
+        let mut kept: Vec<Reference> = self.read(&path)?.unwrap_or_default();
+        kept.push(reference.clone());
+        self.write(&path, &kept)
     }
 
     /// The accepted revisions of every artifact of a project, oldest first.

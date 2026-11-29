@@ -54,6 +54,12 @@ import type {
   PlanningArtifact,
   PlanningReport,
   PlanningView,
+  AcceptDesignRequest,
+  AddReferenceRequest,
+  DesignRequest,
+  DesignView,
+  Reference,
+  ReferencesView,
 } from '@spekin/contracts';
 // ts-rs exports the contract types, not the enum values; the value lists come from Rust (IMP-44).
 import { STAGE_IDS, STAGE_TONES } from '@spekin/contracts';
@@ -684,6 +690,74 @@ export async function acceptArtifact(
     throw new ApiError('shape', `API accept body is not a Revision: ${url}`, { url });
   }
   return value;
+}
+
+// ── Reference images and the design system (OD-A5) ──
+
+const TOKEN_STATES: readonly string[] = ['inferred', 'accepted', 'conflict'];
+
+function isReference(v: unknown): v is Reference {
+  return isRecord(v) && isString(v.path) && isString(v.name) && isString(v.mime) && isNumber(v.bytes) && isString(v.batch) && isString(v.sha256) && isNumber(v.added_at);
+}
+
+function isReferencesView(v: unknown): v is ReferencesView {
+  return isRecord(v) && Array.isArray(v.references) && v.references.every(isReference) && isNumber(v.max_bytes) && isNumber(v.max_per_batch);
+}
+
+function isDesignView(v: unknown): v is DesignView {
+  if (!isRecord(v) || !Array.isArray(v.tokens)) return false;
+  const accepted = v.accepted;
+  if (accepted !== null && !(isRecord(accepted) && isNumber(accepted.n) && isString(accepted.content))) return false;
+  return v.tokens.every(
+    (t: unknown) =>
+      isRecord(t) &&
+      TOKEN_STATES.includes(t.state as string) &&
+      (t.accepted_value === null || isString(t.accepted_value)) &&
+      isRecord(t.token) &&
+      isString(t.token.name) &&
+      isString(t.token.value) &&
+      isString(t.token.usage) &&
+      isString(t.token.source),
+  );
+}
+
+function shaped<T>(value: unknown, is: (v: unknown) => v is T, what: string, url: string): T {
+  if (!is(value)) throw new ApiError('shape', `API body is not ${what}: ${url}`, { url });
+  return value;
+}
+
+async function readShaped<T>(url: string, is: (v: unknown) => v is T, what: string, signal: AbortSignal | undefined): Promise<T> {
+  const result = await getJson(url, signal);
+  if (!result.found) throw new ApiError('http', `API has no ${what} for this project: ${url}`, { url, status: 404 });
+  return shaped(result.value, is, what, url);
+}
+
+/** The reference images of a real project, with the limits. */
+export function fetchReferences(projectId: string, options: ApiOptions = {}): Promise<ReferencesView> {
+  return readShaped(`${projectUrl(projectId, options)}/references`, isReferencesView, 'a ReferencesView', options.signal);
+}
+
+/** Hand one image to the server, which checks it and gives it to the engine. */
+export async function addReference(projectId: string, req: AddReferenceRequest, options: ApiOptions = {}): Promise<Reference> {
+  const url = `${projectUrl(projectId, options)}/references`;
+  return shaped(await postJson(url, req, options.signal), isReference, 'a Reference', url);
+}
+
+/** The accepted design system of a real project. */
+export function fetchDesignSystem(projectId: string, options: ApiOptions = {}): Promise<DesignView> {
+  return readShaped(`${projectUrl(projectId, options)}/design-system`, isDesignView, 'a DesignView', options.signal);
+}
+
+/** The tokens of the draft, each with its state. Accepts nothing. */
+export async function reviewDesignSystem(projectId: string, req: DesignRequest, options: ApiOptions = {}): Promise<DesignView> {
+  const url = `${projectUrl(projectId, options)}/design-system`;
+  return shaped(await postJson(url, req, options.signal), isDesignView, 'a DesignView', url);
+}
+
+/** A person's Accept of the draft DESIGN.md, or of one token of it: the next revision. */
+export async function acceptDesignSystem(projectId: string, req: AcceptDesignRequest, options: ApiOptions = {}): Promise<Revision> {
+  const url = `${projectUrl(projectId, options)}/design-system/accept`;
+  return shaped(await postJson(url, req, options.signal), isRevision, 'a Revision', url);
 }
 
 function isFramesView(v: unknown): v is FramesView {

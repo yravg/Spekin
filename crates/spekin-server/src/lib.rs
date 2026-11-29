@@ -10,6 +10,7 @@
 //! writes that store with the real clock.
 
 pub mod agents;
+mod design;
 pub mod hardening;
 mod health;
 mod live;
@@ -26,7 +27,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{DefaultBodyLimit, Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post, put},
@@ -245,6 +246,10 @@ pub struct AppState {
     pub config: HardeningConfig,
     /// OD-B1: the computer agent detection looks at (a fake one in tests).
     agents: Arc<agents::AgentHost>,
+    /// OD-A5: where the engine listens; reference images are handed to it.
+    engine_url: Option<String>,
+    /// OD-A5: one reference upload at a time.
+    uploads: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl AppState {
@@ -271,7 +276,15 @@ impl AppState {
             engine_projects: None,
             config: HardeningConfig::from_env(),
             agents: Arc::new(agents::AgentHost::from_process()),
+            engine_url: None,
+            uploads: Arc::default(),
         }
+    }
+
+    /// Hand reference images to the engine at this address (`SPEKIN_OD_URL`).
+    pub fn with_engine(mut self, url: impl Into<String>) -> Self {
+        self.engine_url = Some(url.into());
+        self
     }
 
     /// Detect agents on the given computer (tests: a temporary home and a fake prober).
@@ -505,6 +518,20 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/revisions/{artifact}/accept",
             post(live::accept_revision),
+        )
+        .route(
+            "/api/projects/{id}/references",
+            get(design::references)
+                .post(design::add_reference)
+                .layer(DefaultBodyLimit::max(hardening::UPLOAD_LIMIT_BYTES)),
+        )
+        .route(
+            "/api/projects/{id}/design-system",
+            get(design::design_system).post(design::review_design),
+        )
+        .route(
+            "/api/projects/{id}/design-system/accept",
+            post(design::accept),
         )
         .route("/api/projects/{id}/frames", get(live_frames::frames))
         .route(

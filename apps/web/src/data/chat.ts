@@ -5,7 +5,8 @@
 // conversation and the files; this object only reads them back, so a reload shows the same chat.
 // Framework-free: the screens subscribe to it, and a run goes on while the user is elsewhere.
 import type { ModelSourceKind, Reservation, ReserveRunRequest, RunTokens, SettleRunRequest, UsageSnapshot } from '@spekin/contracts';
-import { ApiError, fetchActiveRuns, fetchUsage, reserveRun, settleRun } from './api';
+import { designInstructions, withoutInstructions } from '../style/style-prompts';
+import { ApiError, fetchActiveRuns, fetchDesignSystem, fetchUsage, reserveRun, settleRun } from './api';
 import { odClient, OdError, type AgentInfo, type OdClient } from './od';
 import { odRunClient, type OdCommentAttachment, type OdFile, type OdMessage, type OdRun, type OdRunClient, type OdRunEvent, type OdRunStatus, type OdStoredEvent } from './od-run';
 import { isTakePath } from './takes';
@@ -92,8 +93,10 @@ export interface ChatState {
   usage: UsageSnapshot | null;
 }
 
-/** What goes to the agent with one message and is not shown as the person's words. */
+/** What goes with one message and is not shown as the person's words. */
 export interface SendOptions {
+  /** Files of the project the run is given, as OpenDesign attaches them. */
+  attachments?: string[];
   /** Instructions for the agent about this message, after the person's words; begins with `[spekin:`. */
   context?: string;
   /** Elements the person marked in a preview. */
@@ -121,6 +124,12 @@ export interface LiveChatOptions {
   now?: () => number;
   /** The pause before another connection to a run's stream. */
   wait?: (ms: number) => Promise<void>;
+  /**
+   * What every design run is told besides the person's words: the project's accepted design system
+   * (card OD-A5), as the run's system prompt. Null when there is none. Prompts Spekin writes
+   * itself (planning, style) start with `[spekin:` and do not get it.
+   */
+  instructions?: () => Promise<string | null>;
 }
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -196,10 +205,6 @@ function storedTokens(events: OdStoredEvent[] | undefined): RunTokens | undefine
 
 const settlement = (runId: string, tokens: RunTokens | undefined, note = 'the agent reported no token usage'): SettleRunRequest =>
   tokens ? { run_id: runId, actual: 0, tokens } : { run_id: runId, actual: 0, note };
-
-// Instructions Spekin adds to a message for the agent (data/frame-edit.ts). The engine stores them
-// with the person's words, so the chat leaves them out when it shows the message.
-const INSTRUCTIONS_RE = /\n\n\[spekin:(?:edit|takes)\][\s\S]*$/;
 
 /** The agent a message goes to, or why none can take it. */
 export function pickAgent(agents: AgentInfo[], choice: string | null): { agent: AgentInfo; problem: null } | { agent: AgentInfo | null; problem: ChatProblem } {
@@ -475,7 +480,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
     return {
       id: m.id,
       role: m.role,
-      text: m.role === 'assistant' ? replyText(m.content) : m.content.replace(INSTRUCTIONS_RE, ''),
+      text: m.role === 'assistant' ? replyText(m.content) : m.content,
       steps,
       ...(m.runStatus ? { status: m.runStatus } : {}),
       ...(m.agentId ? { agentName: names.get(m.agentId) ?? m.agentId } : {}),
@@ -573,7 +578,7 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
         // The next send reports it.
       }
     },
-    async send(text, options = {}) {
+    async send(text, sendOptions = {}) {
       const prompt = text.trim();
       if (!prompt || busy) return false;
       busy = true;
@@ -598,6 +603,16 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
         }
         const agent = picked.agent;
         setRun({ agentName: agent.name });
+        let design: string | null = null;
+        if (options.instructions && !prompt.startsWith('[spekin:')) {
+          try {
+            design = await options.instructions();
+          } catch (error) {
+            // A run that ignored the accepted design system would draw the wrong thing.
+            set({ problem: { kind: 'ledger', title: 'The design system could not be read', detail: sentence(said(error)) + ' Check that npm run app is still running, then send again.' } });
+            return false;
+          }
+        }
         const userId = newId();
         const messageId = newId();
         try {
@@ -618,9 +633,10 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
         });
         setRun({ phase: 'starting' });
         void readUsage();
-        const earlier = transcript(before);
+        // What Spekin added for one run is not part of the conversation a later run reads.
+        const earlier = transcript(before.map((t) => (t.role === 'user' ? { ...t, text: withoutInstructions(t.text) } : t)));
         // The latest turn as the agent gets it: a resumed session is sent this alone.
-        const asked = options.context ? prompt + '\n\n' + options.context : prompt;
+        const asked = sendOptions.context ? prompt + '\n\n' + sendOptions.context : prompt;
         let runId: string;
         try {
           const created = await engine.startRun({
@@ -634,7 +650,9 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
             assistantMessageId: messageId,
             clientRequestId: messageId,
             sessionMode: 'design',
-            ...(options.comments?.length ? { commentAttachments: options.comments } : {}),
+            ...(design ? { systemPrompt: design } : {}),
+            ...(sendOptions.attachments?.length ? { attachments: sendOptions.attachments } : {}),
+            ...(sendOptions.comments?.length ? { commentAttachments: sendOptions.comments } : {}),
           });
           runId = created.runId;
         } catch (error) {
@@ -681,7 +699,11 @@ const chats = new Map<string, LiveChat>();
 export function liveChat(projectId: string): LiveChat {
   let chat = chats.get(projectId);
   if (!chat) {
-    chat = createLiveChat(projectId, { engine: { ...odRunClient, agents: () => odClient.agents() }, ledger });
+    chat = createLiveChat(projectId, {
+      engine: { ...odRunClient, agents: () => odClient.agents() },
+      ledger,
+      instructions: async () => designInstructions(await fetchDesignSystem(projectId)),
+    });
     chats.set(projectId, chat);
   }
   return chat;

@@ -1,0 +1,392 @@
+// OD-A5 "References, style, design system": the live proof (docs/handoff/real-app.md). Starts
+// `npm run app` itself on free ports with a temporary data folder and the mock claude CLI first on
+// PATH, then drives the real flow in a headless browser: create a project, add two images and one
+// that is too big, learn the style, accept a token and then the draft, see it on the design system
+// screen, run a design with it, reload. The images are small fictional ones made here.
+// Run with: node tools/e2e/live/od-a5.mjs   (needs: npx playwright install chromium; no real agent)
+import { execFileSync, spawn } from 'node:child_process';
+import { createWriteStream, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test');
+const { PNG } = createRequire(join(ROOT, 'package.json'))('pngjs');
+const OUT = join(ROOT, 'tools/e2e/out');
+const MOCKS = join(ROOT, 'tools/e2e/live/mock');
+const PORTS = { web: Number(process.env.OD_A5_WEB_PORT || 5215), api: Number(process.env.OD_A5_API_PORT || 9215), od: Number(process.env.OD_A5_OD_PORT || 9216) };
+const WEB = 'http://127.0.0.1:' + PORTS.web;
+const READY_MS = 20 * 60 * 1000; // the first run installs and builds the engine and the Rust server
+const IDEA = 'Track steel tonnage against budget for every package at Meranti Yard.';
+const MB = 1024 * 1024;
+
+/** A small fictional screenshot: a bar of one colour over a page of another. */
+function screenshot(bar, page) {
+  const png = new PNG({ width: 160, height: 100 });
+  for (let y = 0; y < png.height; y += 1) {
+    for (let x = 0; x < png.width; x += 1) {
+      const [r, g, b] = y < 22 ? bar : page;
+      png.data.set([r, g, b, 255], (png.width * y + x) * 4);
+    }
+  }
+  return PNG.sync.write(png);
+}
+const DASHBOARD = screenshot([31, 95, 191], [246, 243, 234]);
+const TRACKER = screenshot([10, 125, 85], [232, 241, 251]);
+const IMAGE = (name, buffer) => ({ name, mimeType: 'image/png', buffer });
+// One byte over the limit, with a PNG's first bytes: only its size is wrong.
+const TOO_BIG = Buffer.concat([DASHBOARD, Buffer.alloc(10 * MB + 1 - DASHBOARD.length)]);
+
+const pass = (s) => console.log('PASS  ' + s);
+function check(ok, what) {
+  if (!ok) throw new Error(what);
+  pass(what);
+}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(what, ok, ms = 60_000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await ok();
+      if (last) return pass(what);
+    } catch (error) {
+      last = error.message;
+    }
+    await sleep(200);
+  }
+  throw new Error('timed out: ' + what + ' (last: ' + JSON.stringify(last) + ')');
+}
+const listening = (port) =>
+  new Promise((resolve) => {
+    const s = connect({ port, host: '127.0.0.1' });
+    s.once('connect', () => (s.destroy(), resolve(true)));
+    s.once('error', () => resolve(false));
+  });
+const processes = () =>
+  execFileSync('ps', ['-A', '-o', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 1 << 24 })
+    .split('\n')
+    .map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l))
+    .filter(Boolean)
+    .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] }));
+function descendants(root) {
+  const all = processes();
+  const found = [];
+  const add = (pid) => {
+    for (const p of all.filter((x) => x.ppid === pid)) {
+      found.push(p);
+      add(p.pid);
+    }
+  };
+  add(root);
+  return found;
+}
+
+
+for (const [name, port] of Object.entries(PORTS)) {
+  if (await listening(port)) {
+    console.error('FAIL  port ' + port + ' (' + name + ') is in use; stop what is on it or set OD_A5_' + name.toUpperCase() + '_PORT');
+    process.exit(1);
+  }
+}
+
+mkdirSync(OUT, { recursive: true });
+const data = mkdtempSync(join(tmpdir(), 'spekin-od-a5-'));
+const logFile = join(OUT, 'od-a5-app.log');
+const log = createWriteStream(logFile);
+const env = {
+  ...process.env,
+  PATH: MOCKS + delimiter + process.env.PATH,
+  SPEKIN_DATA: data,
+  SPK_WEB_PORT: String(PORTS.web),
+  SPK_API_PORT: String(PORTS.api),
+  SPEKIN_OD_PORT: String(PORTS.od),
+  SPEKIN_CLOUD: 'off',
+};
+delete env.DATABASE_URL;
+delete env.CLAUDE_BIN;
+let output = '';
+let running = null;
+
+async function startApp() {
+  const started = Date.now();
+  const child = spawn('npm', ['run', 'app'], { cwd: ROOT, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', (chunk) => {
+      output += chunk;
+      log.write(chunk);
+    });
+  }
+  const app = { child, ended: null, tree: [] };
+  app.exited = new Promise((resolve) => child.on('exit', (code, signal) => ((app.ended = { code, signal }), resolve())));
+  running = app;
+  while (!output.includes('Spekin is running in live mode')) {
+    if (app.ended) throw new Error('npm run app ended before it was ready');
+    if (Date.now() - started > READY_MS) throw new Error('npm run app was not ready in time');
+    await sleep(250);
+  }
+  pass('npm run app is ready after ' + Math.round((Date.now() - started) / 1000) + ' s');
+}
+
+/** Ctrl+C, then no process of its tree and no listener may be left. */
+async function stopApp() {
+  const app = running;
+  if (!app) return;
+  running = null;
+  if (!app.ended) {
+    app.tree = descendants(app.child.pid);
+    process.kill(-app.child.pid, 'SIGINT');
+  }
+  await Promise.race([app.exited, sleep(30_000)]);
+  await sleep(500);
+  const alive = new Set(processes().map((p) => p.pid));
+  const left = app.tree.filter((p) => alive.has(p.pid));
+  const open = [];
+  for (const port of Object.values(PORTS)) if (await listening(port)) open.push(port);
+  for (const p of left) {
+    console.error('left over: ' + p.pid + ' ' + p.command);
+    try {
+      process.kill(p.pid, 'SIGKILL');
+    } catch {
+      // gone meanwhile
+    }
+  }
+  check(left.length === 0 && open.length === 0, 'Ctrl+C leaves no process of the ' + app.tree.length + ' and ports ' + Object.values(PORTS).join(', ') + ' are free');
+}
+
+const api = async (path) => {
+  const res = await fetch(WEB + path, { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(path + ' answered ' + res.status);
+  return res.json();
+};
+/** A direct upload, past the browser's own check: what the server answers. */
+const upload = async (id, name, bytes, extra = {}, base = WEB) => {
+  const res = await fetch(base + '/api/projects/' + id + '/references', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, batch: 'direct', consent: true, content: bytes.toString('base64'), ...extra }),
+  });
+  return [res.status, (await res.json()).code];
+};
+/** Every prompt the mock claude received, oldest first. */
+function prompts(folder) {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (dir.endsWith('.mock') && entry.name.startsWith('prompt-')) found.push(path);
+    }
+  };
+  walk(folder);
+  return found.sort((a, b) => statSync(a).mtimeMs - statSync(b).mtimeMs).map((p) => readFileSync(p, 'utf8'));
+}
+
+let browser;
+let failure = null;
+let diagnose = async () => {};
+try {
+  console.log('npm run app  (web ' + PORTS.web + ', api ' + PORTS.api + ', engine ' + PORTS.od + ', data ' + data + ', mock claude first on PATH)');
+  await startApp();
+  const claude = (await api('/od/api/agents')).agents.find((a) => a.id === 'claude');
+  // Never let a proof spend a real agent's tokens.
+  check(claude?.available === true && claude.path === join(MOCKS, 'claude'), 'the engine runs the mock claude: ' + claude?.path);
+
+  browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  const calls = [];
+  const failed = [];
+  const outside = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
+  page.on('request', (r) => {
+    const host = new URL(r.url()).hostname;
+    // The app's own web fonts are the one thing it asks the network for.
+    if (r.url().startsWith('http') && !['127.0.0.1', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(host)) outside.push(r.url());
+  });
+  page.on('response', (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path.startsWith('/od/') || path.startsWith('/api/')) calls.push([r.request().method(), path, r.status()]);
+  });
+  // A reload drops the open event stream; the browser reports that as aborted.
+  page.on('requestfailed', (r) => r.failure()?.errorText !== 'net::ERR_ABORTED' && failed.push(r.url() + ' ' + r.failure()?.errorText));
+  diagnose = async () => {
+    await page.screenshot({ path: join(OUT, 'od-a5-fail.png') });
+    console.error('page: ' + page.url());
+    console.error('chat: ' + (await page.locator('.sp-chat').innerText().catch(() => '')).slice(-1200));
+    console.error('work: ' + (await page.locator('section.sp-main').innerText().catch(() => '')).slice(0, 1500));
+    console.error('last calls: ' + JSON.stringify(calls.slice(-12)));
+    console.error('page errors: ' + JSON.stringify(pageErrors) + ' console: ' + JSON.stringify(consoleErrors));
+  };
+
+  const work = page.locator('section.sp-main');
+  const screen = (id) => page.locator('section.sp-main[data-screen="' + id + '"]');
+  const tab = (name) => work.getByRole('tab', { name, exact: true });
+  const token = (name) => work.locator('[data-token="' + name + '"]');
+  const tokenState = (name) => token(name).getAttribute('data-state');
+  const states = async () => Object.fromEntries(await work.locator('[data-token]').evaluateAll((rows) => rows.map((r) => [r.dataset.token, r.dataset.state])));
+  const replies = page.locator('.sp-msgs .sp-ai[data-turn]');
+  const ended = async () => (await replies.last().getAttribute('data-turn')) === 'succeeded' && (await page.locator('.sp-run').count()) === 0;
+  const drawnImages = () => work.locator('.ap-live-ref img').evaluateAll((imgs) => imgs.map((i) => (i.complete ? i.naturalWidth : 0)));
+  const noSideways = async (where) => {
+    const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    check(scroll <= inner + 2, where + ': no sideways scroll (' + scroll + ' <= ' + inner + ')');
+  };
+  const shot = (name) => page.screenshot({ path: join(OUT, 'od-a5-' + name + '.png') });
+
+  // 1. A new project, then References on its Design stage.
+  await page.goto(WEB + '/', { waitUntil: 'networkidle' });
+  await page.locator('.int-sc', { hasText: 'Project control' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New project' });
+  await dialog.locator('textarea').fill(IDEA);
+  await dialog.locator('button', { hasText: 'Create project' }).click();
+  await page.waitForURL(/\/p\/[^/]+\/planning$/);
+  const id = page.url().split('/p/')[1].split('/')[0];
+  const base = WEB + '/p/' + id + '/';
+  await page.goto(base + 'design', { waitUntil: 'networkidle' });
+  await tab('References').click();
+  await until('S28 starts with no references', async () => (await screen('S28').innerText()).includes('No references yet.'));
+  check(page.url() === base + 'design?artifact=references', 'References has its own link');
+  check((await screen('S28').innerText()).includes('10 MB each · 30 per batch'), 'it says the limits');
+  await shot('s28-empty');
+
+  // 2. Two images and one that is too big, through the file picker.
+  const chooser = page.waitForEvent('filechooser');
+  await work.getByRole('button', { name: 'Choose files' }).click();
+  await (await chooser).setFiles([IMAGE('meranti-dashboard.png', DASHBOARD), IMAGE('meranti-tracker.png', TRACKER), IMAGE('meranti-scan.png', TOO_BIG)]);
+  await until('two images are added', async () => (await work.locator('[data-upload="added"]').count()) === 2);
+  check((await work.locator('[data-upload="refused"]').innerText()).includes('meranti-scan.png is 10.1 MB; the limit is 10 MB per image.'), 'the too-big file is refused with the reason');
+  check((await work.getByRole('alert').innerText()).includes('meranti-scan.png'), 'and named in the refusal band');
+  await until('both references are drawn from the real files', async () => JSON.stringify(await drawnImages()) === '[160,160]');
+  const listed = await api('/api/projects/' + id + '/references');
+  check(listed.references.map((r) => r.path).join() === 'references/meranti-dashboard.png,references/meranti-tracker.png', 'the server lists the two: ' + listed.references.map((r) => r.path).join(', '));
+  check(listed.max_bytes === 10 * MB && listed.max_per_batch === 30, 'with the limits of docs/DECISIONS.md');
+  const stored = Buffer.from(await (await fetch(WEB + '/od/api/projects/' + id + '/raw/references/meranti-dashboard.png')).arrayBuffer());
+  check(stored.equals(DASHBOARD), 'the engine holds the exact bytes (' + stored.length + ')');
+  const engineFiles = async () => (await api('/od/api/projects/' + id + '/files')).files.map((f) => f.name).filter((n) => n.startsWith('references/')).sort();
+  check((await engineFiles()).length === 2, 'and nothing else under references/');
+  await shot('s28-added');
+
+  // 3. The server checks on its own: size, type by the bytes, consent.
+  check(String(await upload(id, 'scan.png', TOO_BIG)) === '413,file_too_large', 'server: over 10 MB is 413 file_too_large');
+  // Past the server's byte cap it answers before the body has arrived, so this one asks it directly.
+  const huge = await upload(id, 'huge.png', Buffer.alloc(12 * MB), {}, 'http://127.0.0.1:' + PORTS.api);
+  check(String(huge) === '413,payload_too_large', 'server: a body past the cap is 413 payload_too_large');
+  check(String(await upload(id, 'page.png', Buffer.from('<html><script>1</script></html>'))) === '422,not_an_image', 'server: text named .png is 422 not_an_image');
+  check(String(await upload(id, 'a.png', TRACKER, { consent: false })) === '400,consent_required', 'server: without consent 400');
+  check(String(await upload('no-such-project', 'a.png', TRACKER)) === '404,project_not_found', 'server: unknown project 404');
+  check((await upload(id, 'again.png', TRACKER))[0] === 200 && (await engineFiles()).length === 2, 'server: the same bytes again add nothing');
+
+  // 4. Learn style: a run writes DESIGN.md; every token is Inferred; nothing is accepted.
+  await work.getByRole('button', { name: 'Learn style from 2 references' }).click();
+  await until('S30 opens and the chat shows what was asked', async () => (await screen('S30').count()) === 1 && (await page.locator('.sp-ub').first().innerText()) === 'Learn style from 2 references');
+  await until('the run ended', async () => (await replies.last().innerText()).includes('Wrote DESIGN.md as a draft from 2 references') && (await ended()));
+  check((await replies.last().innerText()).includes('Read meranti-tracker.png'), 'the agent read the references');
+  await until('S30 shows the five tokens as Inferred', async () => JSON.stringify(await states()) === JSON.stringify({ 'color.primary': 'inferred', 'color.surface': 'inferred', 'font.body': 'inferred', 'radius.md': 'inferred', 'space.md': 'inferred' }) || JSON.stringify(await states()));
+  check((await token('color.primary').innerText()).includes('#1f5fbf') && (await token('color.trap').count()) === 0, 'with their real values; a url() value is no token');
+  const learned = prompts(data).at(-1);
+  check(learned.includes('[spekin:style:learn]') && learned.includes('references/meranti-dashboard.png') && !learned.includes('Active design system'), 'the style run was told the references');
+  const before = await api('/api/projects/' + id + '/design-system');
+  check(before.accepted === null, 'the model accepted nothing');
+  await shot('s30-inferred');
+  await work.getByRole('button', { name: 'DESIGN.md', exact: true }).click();
+  await until('the DESIGN.md text shows its markup as words', async () => (await work.innerText()).includes('<img src="x" onerror='));
+  check((await work.locator('.ap-live-doc img').count()) === 0 && (await page.evaluate(() => window.__spekinPwned)) === undefined, 'and runs nothing');
+  await shot('s30-markdown');
+  await work.getByRole('button', { name: 'Tokens', exact: true }).click();
+
+  // 5. A person accepts one token, then the whole draft.
+  await work.getByRole('button', { name: 'Accept color.primary' }).click();
+  await until('color.primary is accepted, the rest stay Inferred', async () => (await tokenState('color.primary')) === 'accepted' && (await tokenState('font.body')) === 'inferred');
+  const r1 = (await api('/api/projects/' + id + '/design-system')).accepted;
+  check(r1.n === 1 && r1.content.includes('color.primary') && !r1.content.includes('font.body'), 'the server keeps r1 with that token only');
+  await work.getByRole('button', { name: 'Accept as r2' }).click();
+  await until('the whole draft is accepted as r2', async () => Object.values(await states()).every((s) => s === 'accepted') && (await screen('S30').innerText()).includes('Accepted r2'));
+  const draft = await (await fetch(WEB + '/od/api/projects/' + id + '/raw/DESIGN.md')).text();
+  const r2 = (await api('/api/projects/' + id + '/design-system')).accepted;
+  check(r2.n === 2 && r2.content === draft, 'r2 is the DESIGN.md that was shown, exactly');
+  const audit = JSON.stringify(await api('/api/projects/' + id + '/audit'));
+  check(audit.includes('accepted token color.primary as r1') && audit.includes('accepted DESIGN.md as r2'), 'the audit trail names both accepts');
+  await shot('s30-accepted');
+
+  // 6. S14 shows the accepted design system.
+  await tab('Design system').click();
+  await until('S14 shows DESIGN.md r2', async () => (await screen('S14').locator('[data-design="accepted"]').innerText()).includes('Accepted r2'));
+  check(page.url() === base + 'design/system' && (await screen('S14').innerText()).includes('Design runs follow r2.'), 'it says design runs follow it');
+  check((await screen('S14').locator('[data-token]').count()) === 5 && (await screen('S14').locator('table td', { hasText: 'Inter, sans-serif' }).count()) === 1, 'with its tokens and text');
+  await shot('s14');
+
+  // 7. The next design run is told the accepted DESIGN.md; the chat shows only the typed words.
+  await tab('Design frames').click();
+  await until('the frames tab is open', async () => (await work.innerText()).includes('No frames yet.') && page.url() === base + 'design');
+  const asked = 'Draw the package overview [mock:v2]';
+  await page.getByRole('textbox', { name: 'Message composer' }).fill(asked);
+  await page.getByRole('button', { name: 'Send' }).click();
+  await until('the design run draws a frame', async () => (await page.locator('[data-frame="index.html"]').count()) === 1 && (await ended()));
+  const told = prompts(data).at(-1);
+  check(told.includes(asked) && told.includes('## Active design system — accepted DESIGN.md r2') && told.includes('| color.primary | #1f5fbf |') && told.includes('| radius.md | 8px |'), 'the run prompt holds the accepted DESIGN.md r2');
+  check((await page.locator('.sp-ub').last().innerText()) === asked, 'the chat shows the typed words only');
+  check((await page.locator('.sp-ub').first().innerText()) === 'Learn style from 2 references', 'and the style run by what was asked, not its prompt');
+  await shot('frames');
+
+  // 8. A reload keeps everything.
+  await page.reload({ waitUntil: 'networkidle' });
+  await until('after a reload the frame is there and the message is as typed', async () => (await page.locator('[data-frame="index.html"]').count()) === 1 && (await page.locator('.sp-ub').last().innerText()) === asked);
+  await tab('References').click();
+  await until('the two references are still listed and drawn', async () => JSON.stringify(await drawnImages()) === '[160,160]');
+  await page.goto(base + 'design?artifact=style', { waitUntil: 'networkidle' });
+  await until('the style is still accepted r2', async () => (await screen('S30').innerText()).includes('Accepted r2') && Object.values(await states()).length === 5);
+  await page.goto(base + 'design/system', { waitUntil: 'networkidle' });
+  await until('S14 still shows r2', async () => (await screen('S14').locator('[data-design="accepted"]').innerText()).includes('Accepted r2'));
+  check((await api('/od/api/runs?projectId=' + id)).runs.length >= 2 && (await page.locator('.sp-ub').count()) === 2, 'the reloads sent nothing again');
+
+  // 9. At 1024 nothing runs past the edge.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await noSideways('S14 at 1024');
+  await shot('s14-1024');
+  for (const [screenId, path] of [['S28', 'design?artifact=references'], ['S30', 'design?artifact=style']]) {
+    await page.goto(base + path, { waitUntil: 'networkidle' });
+    await screen(screenId).waitFor();
+    await sleep(500);
+    await noSideways(screenId + ' at 1024');
+    await shot(screenId.toLowerCase() + '-1024');
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  check((await api('/api/projects/' + id + '/runs/active')).length === 0, 'the ledger holds nothing open');
+  check((await api('/api/projects/' + id + '/usage')).used === 0, 'local runs cost no Spekin credits');
+
+  // 10. Nothing went wrong underneath.
+  // 304: the browser asked again for an image it already had.
+  const bad = calls.filter(([, path, status]) => status !== 200 && status !== 202 && !(status === 304 && path.includes('/raw/references/')));
+  check(calls.length > 0 && bad.length === 0, calls.length + ' browser calls to /od and /api, all answered 200 or 202 (a cached image 304)' + (bad.length ? ': ' + JSON.stringify(bad) : ''));
+  check(outside.length === 0, 'the text of DESIGN.md made no request outside this computer' + (outside.length ? ': ' + outside.join(' ') : ''));
+  check(failed.length === 0, '0 failed requests' + (failed.length ? ': ' + failed.join(' | ') : ''));
+  check(pageErrors.length === 0, '0 page errors' + (pageErrors.length ? ': ' + pageErrors.join(' | ') : ''));
+  check(consoleErrors.length === 0, '0 console errors' + (consoleErrors.length ? ': ' + consoleErrors.join(' | ') : ''));
+} catch (error) {
+  failure = error;
+  await diagnose().catch(() => {});
+} finally {
+  await browser?.close();
+  try {
+    await stopApp();
+  } catch (error) {
+    failure ??= error;
+  }
+  log.end();
+  rmSync(data, { recursive: true, force: true });
+}
+
+if (failure) {
+  console.error('FAIL  ' + failure.message);
+  console.error('app log: ' + logFile);
+  console.error(output.split('\n').slice(-30).join('\n'));
+  process.exit(1);
+}
+console.log('OD-A5 live proof passed. Screenshots and the app log are in tools/e2e/out/.');

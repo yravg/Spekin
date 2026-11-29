@@ -89,7 +89,7 @@ export function cloudEnv(base, cfg) {
 
 export function serverEnv(base, cfg) {
   // SPEKIN_DATA is absolute here: the server keeps real projects in `projects/` beside the daemon's `od/`.
-  return { ...base, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data };
+  return { ...base, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort };
 }
 
 export function webEnv(base, cfg) {
