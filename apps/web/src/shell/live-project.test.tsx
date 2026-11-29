@@ -4,8 +4,10 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChatState, LiveChat } from '../data/chat';
 import type { LiveOpened, LiveProject, LiveProjects } from '../data/live';
 import type { OdClient } from '../data/od';
+import type { OdRunClient } from '../data/od-run';
 import { isLiveProject, LiveProjectShell, type LiveView } from './LiveProjectShell';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,8 +61,31 @@ function Where() {
   return null;
 }
 
-async function draw(path: string, projects: LiveProjects) {
-  const page = (view: LiveView) => <LiveProjectShell view={view} projects={projects} engine={engine} />;
+function fakeChat() {
+  let state: ChatState = { at: 'ready', failure: null, turns: [], run: null, problem: null, frames: [], framesProblem: null, agent: null, usage: null };
+  const listeners = new Set<() => void>();
+  const chat: LiveChat = {
+    state: () => state,
+    subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
+    load: vi.fn(async () => {}),
+    checkAgent: vi.fn(async () => {}),
+    send: vi.fn(async () => true),
+    stop: vi.fn(async () => {}),
+  };
+  const change = (patch: Partial<ChatState>) =>
+    act(async () => {
+      state = { ...state, ...patch };
+      for (const l of listeners) l();
+    });
+  return { chat, change };
+}
+const noChoices = { agentChoice: async () => null, chooseAgent: async () => {} };
+
+async function draw(path: string, projects: LiveProjects, chats: (id: string) => LiveChat = (() => {
+  const { chat } = fakeChat();
+  return () => chat;
+})(), client: OdClient = engine, choices: Pick<OdRunClient, 'agentChoice' | 'chooseAgent'> = noChoices) {
+  const page = (view: LiveView) => <LiveProjectShell view={view} projects={projects} engine={client} chats={chats} choices={choices} />;
   await act(async () =>
     root.render(
       <MemoryRouter initialEntries={[path]}>
@@ -109,14 +134,50 @@ describe('S35 live project (OD-A2)', () => {
 
   it('switches stages in place, each with an empty state and a next action', async () => {
     await draw('/p/p-1/planning', fake([ready]));
-    await click(stageButtons()[2]);
-    expect(at).toBe('/p/p-1/design');
-    expect(container.querySelector('.sp-doc h2')?.textContent).toBe('Design');
+    await click(stageButtons()[1]);
+    expect(at).toBe('/p/p-1/spec');
+    expect(container.querySelector('.sp-doc h2')?.textContent).toBe('Specification');
     expect(text()).toContain('Nothing here yet');
     await click(button('Go to Planning'));
     expect(at).toBe('/p/p-1/planning');
+    await click(button('Go to Design'));
+    expect(at).toBe('/p/p-1/design');
+    await click(stageButtons()[0]);
     await click(button('See the agents on this computer'));
     expect(at).toBe('/p/p-1/usage');
+  });
+
+  it('draws the chat and the frames on Design, and the meter follows the credits of each run', async () => {
+    const chat = fakeChat();
+    await draw('/p/p-1/design', fake([ready]), () => chat.chat);
+    expect(container.querySelector('aside.sp-chat textarea')).not.toBeNull();
+    expect(container.querySelector('.sp-cv')?.textContent).toContain('No frames yet');
+    expect(container.querySelector('.sp-meter')?.textContent).toContain('0 of 5,000');
+    await chat.change({ usage: { used: 15, reserved: 0, pending: 0, committed: 15, cap: 5000, left: 4985, severity: 'calm' } });
+    expect(container.querySelector('.sp-meter')?.textContent).toContain('15 of 5,000');
+    expect(text()).not.toMatch(NO_SAMPLE);
+  });
+
+  it('lets the user pick the agent that runs, claude until then', async () => {
+    const chat = fakeChat();
+    const choices = { agentChoice: vi.fn(async () => null), chooseAgent: vi.fn(async () => {}) };
+    const two: OdClient = {
+      ...engine,
+      agents: async () => [
+        { id: 'claude', name: 'Claude Code', bin: 'claude', available: true },
+        { id: 'codex', name: 'Codex CLI', bin: 'codex', available: true },
+        { id: 'qwen', name: 'Qwen', bin: 'qwen', available: false },
+      ],
+    };
+    await draw('/p/p-1/usage', fake([ready]), () => chat.chat, two, choices);
+    const radio = (id: string) => container.querySelector<HTMLButtonElement>('[data-agent="' + id + '"] [role="radio"]');
+    expect(radio('claude')?.getAttribute('aria-checked')).toBe('true');
+    expect(radio('codex')?.getAttribute('aria-checked')).toBe('false');
+    expect(radio('qwen')?.disabled).toBe(true);
+    await click(radio('codex'));
+    expect(choices.chooseAgent).toHaveBeenCalledWith('codex');
+    expect(radio('codex')?.getAttribute('aria-checked')).toBe('true');
+    expect(chat.chat.checkAgent).toHaveBeenCalled();
   });
 
   it("shows the engine's agents and the real ledger on the usage view", async () => {

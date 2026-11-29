@@ -148,6 +148,26 @@ pub struct UsageSnapshot {
     pub severity: UsageSeverity,
 }
 
+/// The token usage a real run reports (OD-A3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RunTokens {
+    pub input_tokens: u32,
+    pub output_tokens: u32,
+}
+
+/// How many reported tokens one credit buys.
+pub const TOKENS_PER_CREDIT: u64 = 1_000;
+
+/// The charge for a run's reported usage: one credit per [`TOKENS_PER_CREDIT`] tokens (input plus
+/// output), rounded up, and never more than the hold the run reserved.
+pub fn usage_credits(tokens: RunTokens, reserved: u32) -> u32 {
+    let total = u64::from(tokens.input_tokens) + u64::from(tokens.output_tokens);
+    u32::try_from(total.div_ceil(TOKENS_PER_CREDIT))
+        .unwrap_or(u32::MAX)
+        .min(reserved)
+}
+
 /// Why a ledger operation was refused. A refused operation never mutates the ledger.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, thiserror::Error)]
 #[ts(export)]
@@ -413,6 +433,31 @@ impl Ledger {
                 attempted: 0,
             }),
         }
+    }
+
+    /// The holds still open: runs reserved and not yet settled or cancelled, by run id.
+    pub fn active_reservations(&self) -> Vec<Reservation> {
+        self.reservations
+            .values()
+            .filter(|r| r.status == ReservationStatus::Active)
+            .cloned()
+            .collect()
+    }
+
+    /// Settle a run at the charge its reported token usage comes to (see [`usage_credits`]).
+    pub fn settle_usage(
+        &mut self,
+        run_id: &str,
+        tokens: RunTokens,
+    ) -> Result<Settlement, LedgerError> {
+        let reserved = self
+            .reservations
+            .get(run_id)
+            .ok_or_else(|| LedgerError::NoReservation {
+                run_id: run_id.to_string(),
+            })?
+            .reserved;
+        self.settle(run_id, usage_credits(tokens, reserved))
     }
 
     /// Settle an active reservation with the actual credits consumed, refunding the remainder.

@@ -59,7 +59,7 @@ describe('OpenDesign daemon client (OD-A1)', () => {
     expect(await client.project('gone')).toBeNull();
     expect(await client.createProject({ id: 'p-1', name: 'Yard', pendingPrompt: 'the idea' })).toEqual(project);
     expect(sent.map((s) => s.method + ' ' + s.url)).toEqual(['GET /od/api/projects', 'GET /od/api/projects/p-1', 'GET /od/api/projects/gone', 'POST /od/api/projects']);
-    expect(sent[3]).toMatchObject({ type: 'application/json', body: { id: 'p-1', name: 'Yard', pendingPrompt: 'the idea', metadata: { kind: 'prototype' } } });
+    expect(sent[3]).toMatchObject({ type: 'application/json', body: { id: 'p-1', name: 'Yard', pendingPrompt: 'the idea', metadata: { kind: 'prototype' }, skipDiscoveryBrief: true } });
   });
 
   it('refuses a project list that is not the contract (OD-A2)', async () => {
