@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DESIGN_RUN_ESTIMATE, NOT_LOCAL_AGENTS } from '../data/chat';
 import { OdError, odClient, type AgentInfo, type OdClient } from '../data/od';
+import { odRunClient, type OdRunClient } from '../data/od-run';
 import { Btn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { Pill } from '../ui/Pill';
 
-// S36 Local CLI in live mode (card OD-A1): the agents the engine really detects on this computer.
-// Same card and row classes as the drawn "Agents on this computer" card (F296). Choosing an agent
-// for a run is not here yet, so the rows are facts, not controls.
-
-// Entries of the engine's list that are not a command-line agent on this computer: OpenDesign's
-// hosted service, and its own bring-your-own-key mode (Spekin has its Hosted and API sources).
-const NOT_LOCAL = new Set(['amr', 'byok-opencode']);
+// S36 Local CLI in live mode (cards OD-A1 and OD-A3): the agents the engine really detects on this
+// computer, and the one the next design run uses. Same card and row classes as the drawn "Agents on
+// this computer" card (F296). The choice is saved in the engine's settings, as OpenDesign does.
 
 type State =
   | { at: 'loading' }
@@ -27,33 +26,83 @@ function failed(error: unknown): State {
 
 const SIGN_IN = { ok: 'Signed in', missing: 'Needs a sign-in', unknown: 'Sign-in not checked' } as const;
 
-function AgentRow({ agent }: { agent: AgentInfo }) {
+function AgentRow({ agent, picked, onPick }: { agent: AgentInfo; picked: boolean; onPick: () => void }) {
   const dot = !agent.available ? 'ring' : agent.authStatus === 'ok' ? 'ok' : agent.authStatus === 'missing' ? 'warn' : 'half';
   const about = !agent.available
     ? 'Not found on this computer'
     : SIGN_IN[agent.authStatus ?? 'unknown'] + (agent.path ? ' · ' + agent.path : '');
+  const blocked = !agent.available || agent.authStatus === 'missing';
+  const does = !agent.available
+    ? agent.name + ' is not found on this computer, so it cannot be used'
+    : blocked
+      ? agent.name + ' needs a sign-in first, so it cannot be used yet'
+      : 'Uses ' + agent.name + ' for new runs on this computer; its own plan bills';
   return (
     <div className="mod-ag" role="listitem" data-agent={agent.id} data-found={agent.available ? 'yes' : 'no'}>
-      <div className={'mod-agr mod-live' + (agent.available ? '' : ' off')}>
-        <span className={'dot ' + dot} aria-hidden="true" />
+      <button
+        type="button"
+        role="radio"
+        aria-checked={picked}
+        className={'mod-agr mod-live' + (agent.available ? '' : ' off')}
+        disabled={blocked}
+        data-does={does}
+        data-feature="F296"
+        onClick={onPick}
+      >
+        <span className={'mod-rad' + (picked ? ' on' : '')} aria-hidden="true" />
         <span className="nm">
           <span className="mod-cut" title={agent.version ?? undefined}>
             {agent.name}
             {agent.available && agent.version ? <code>{agent.version}</code> : null}
           </span>
           <small>
+            <span className={'dot ' + dot} aria-hidden="true" />
             <span className="mod-cut" title={about}>
               {about}
             </span>
           </small>
         </span>
-      </div>
+      </button>
+      <span className="ac">{picked ? <Pill tone="acc" label="In use" /> : null}</span>
     </div>
   );
 }
 
-export function LiveAgentsCard({ client = odClient }: { client?: OdClient }) {
+export function LiveAgentsCard({
+  client = odClient,
+  choices = odRunClient,
+  onChosen,
+}: {
+  client?: OdClient;
+  choices?: Pick<OdRunClient, 'agentChoice' | 'chooseAgent'>;
+  onChosen?: () => void;
+}) {
   const [state, setState] = useState<State>({ at: 'loading' });
+  // Claude is used until the user picks another (card OD-A3).
+  const [choice, setChoice] = useState<string | null>(null);
+  const [choiceError, setChoiceError] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    choices.agentChoice().then(
+      (saved) => current && setChoice(saved),
+      // The card already says when the engine does not answer; claude stays the choice shown.
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [choices]);
+  const pick = (id: string) => {
+    setChoiceError(null);
+    choices.chooseAgent(id).then(
+      () => {
+        setChoice(id);
+        onChosen?.();
+      },
+      (error: unknown) => setChoiceError(error instanceof Error ? error.message : String(error)),
+    );
+  };
+  const used = choice && !NOT_LOCAL_AGENTS.has(choice) ? choice : 'claude';
   // Only the newest scan may draw: an older, slower answer is dropped.
   const scan = useRef(0);
 
@@ -63,7 +112,7 @@ export function LiveAgentsCard({ client = odClient }: { client?: OdClient }) {
     Promise.all([client.health(), client.agents()]).then(
       ([health, agents]) => {
         if (mine !== scan.current) return;
-        const local = agents.filter((a) => !NOT_LOCAL.has(a.id));
+        const local = agents.filter((a) => !NOT_LOCAL_AGENTS.has(a.id));
         // Found agents first; the engine's order otherwise.
         local.sort((a, b) => Number(b.available) - Number(a.available));
         setState({ at: 'ready', agents: local, engine: health.version ?? 'unknown version' });
@@ -113,9 +162,14 @@ export function LiveAgentsCard({ client = odClient }: { client?: OdClient }) {
           ) : null}
           <div className="mod-ags" role="list" aria-label="Agents">
             {state.agents.map((agent) => (
-              <AgentRow key={agent.id} agent={agent} />
+              <AgentRow key={agent.id} agent={agent} picked={agent.available && agent.id === used} onPick={() => pick(agent.id)} />
             ))}
           </div>
+          {choiceError ? (
+            <p className="mod-p" role="alert">
+              <b>The choice of agent was not saved.</b> {choiceError}
+            </p>
+          ) : null}
           <p className="mod-p">Detected by the Spekin engine {state.engine}, running on this computer.</p>
         </>
       )}
@@ -123,13 +177,14 @@ export function LiveAgentsCard({ client = odClient }: { client?: OdClient }) {
   );
 }
 
-/** The side column in live mode: nothing has run through a local agent yet. */
-export function LiveCliUsageCard() {
+/** The side column in live mode: what a run through a local agent costs, and what the ledger records. */
+export function LiveCliUsageCard({ used = 0 }: { used?: number }) {
   return (
     <div className="mod-r mod-card" data-feature="F299">
       <div className="mod-h">Local CLI</div>
       <p className="mod-p">
-        <b>No local runs recorded yet.</b> Runs through your own agent are billed by that agent&apos;s plan and use no Spekin credits.
+        <b>{used ? used.toLocaleString('en-US') + ' credits recorded in this project.' : 'No local runs recorded yet.'}</b> Your own agent&apos;s plan bills each run. Spekin also
+        records it in this project&apos;s ledger: it holds up to {DESIGN_RUN_ESTIMATE.reserve} credits, then settles at one credit per 1,000 tokens the run reports.
       </p>
     </div>
   );

@@ -278,6 +278,88 @@ async fn the_ledger_of_a_real_project_is_its_own_and_durable() {
 }
 
 #[tokio::test]
+async fn a_run_settles_with_the_tokens_the_agent_reports_and_open_holds_are_listed() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    let reserve = |run: &str| {
+        json!({
+            "run_id": run, "person_id": "local", "idempotency_key": run,
+            "estimate": { "min": 18, "max": 30, "reserve": 36 }
+        })
+    };
+    let uri = format!("/api/projects/{ID}/runs/reserve");
+    assert_eq!(
+        post(&state, &uri, Some(reserve("run-1"))).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        post(&state, &uri, Some(reserve("run-2"))).await.0,
+        StatusCode::OK
+    );
+
+    let active = format!("/api/projects/{ID}/runs/active");
+    let (status, body) = get(&state, &active).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body.as_array().map(Vec::len), Some(2), "{body}");
+    assert_eq!(body[0]["run_id"], "run-1");
+    assert_eq!(body[0]["reserved"], 36);
+
+    let settle = format!("/api/projects/{ID}/runs/settle");
+    let (status, body) = post(
+        &state,
+        &settle,
+        Some(json!({ "run_id": "run-1", "actual": 0, "tokens": { "input_tokens": 12000, "output_tokens": 3000 } })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        (body["charged"].as_u64(), body["refunded"].as_u64()),
+        (Some(15), Some(21))
+    );
+    let (status, body) = post(
+        &state,
+        &settle,
+        Some(
+            json!({ "run_id": "run-2", "actual": 0, "note": "the agent reported no token usage" }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["charged"], 0);
+
+    let again = app(&dir, NOW);
+    assert_eq!(get(&again, &active).await.1, json!([]));
+    assert_eq!(
+        get(&again, &format!("/api/projects/{ID}/usage")).await.1["used"],
+        15
+    );
+    let (_, audit) = get(&again, &format!("/api/projects/{ID}/audit")).await;
+    let said = audit.to_string();
+    assert!(
+        said.contains("settled run run-1 at 15 cr (12000 input + 3000 output tokens)"),
+        "{said}"
+    );
+    assert!(
+        said.contains("settled run run-2 at 0 cr (the agent reported no token usage)"),
+        "{said}"
+    );
+
+    let (status, _) = get(&state, "/api/projects/no-such-project/runs/active").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, body) = post(
+        &state,
+        &settle,
+        Some(json!({ "run_id": "run-1", "actual": 0, "note": "x".repeat(201) })),
+    )
+    .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("note_too_long"))
+    );
+}
+
+#[tokio::test]
 async fn init_refuses_bad_ids_bad_bodies_and_the_sample() {
     let dir = TempDir::new();
     let state = app(&dir, NOW);

@@ -1,19 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { liveChat, type LiveChat } from '../data/chat';
 import { liveProjects, type LiveOpened, type LiveProject, type LiveProjects } from '../data/live';
 import { odClient, type OdClient } from '../data/od';
+import { odRunClient, type OdRunClient } from '../data/od-run';
 import { isStageId, SAMPLE_PROJECT_ID, type DataMode, type SampleStage, type StageId } from '../data/source';
 import { LiveAgentsCard, LiveCliUsageCard } from '../models/LiveAgents';
 import { DOMAINS } from '../projects/ProjectsHome';
 import { Btn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
+import { LiveDesign } from './LiveDesign';
 import { NavMark } from './NavMark';
 import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
 
-// S35 for a real project in live mode (card OD-A2): the project's own name and eight stages, from
-// the engine and the Rust server. A stage with no live data yet says so and offers the next action;
-// nothing here comes from the sample.
+// S35 for a real project in live mode (cards OD-A2 and OD-A3): the project's own name and eight
+// stages, from the engine and the Rust server, and on Design the chat that runs an agent with its
+// frames. A stage with no live data yet says so and offers the next action; nothing here comes from
+// the sample.
 
 export type LiveView = 'stage' | 'usage';
 
@@ -24,10 +28,11 @@ export const isLiveProject = (mode: DataMode, id: string) => mode === 'api' && i
 const EMPTY: Record<StageId, { what: string; next: string }> = {
   planning: {
     what: 'The planning interview, the decision log and the pitch will be written from your idea.',
-    next: 'Writing them needs generation, which is not connected in this version. Check which agent on this computer is ready for it.',
+    next: 'Planning runs are not connected in this version. Design runs are: open Design and describe a screen, or check which agent on this computer is ready.',
   },
   spec: { what: 'The specification is written from accepted planning decisions.', next: 'Planning comes first.' },
-  design: { what: 'References, frames and reviews appear here.', next: 'Design runs are not connected in this version. Planning comes first.' },
+  // Design has its own view (LiveDesign); this stays for the type.
+  design: { what: 'Frames appear here.', next: 'Describe a screen in the Design chat.' },
   frontend: { what: 'Frontend build contracts and their evidence appear here.', next: 'Planning comes first.' },
   backend: { what: 'Backend build contracts and their evidence appear here.', next: 'Planning comes first.' },
   integration: { what: 'Integration checks and release readiness appear here.', next: 'Planning comes first.' },
@@ -53,7 +58,7 @@ function Message({ screen, title, children }: { screen: string; title: string; c
   );
 }
 
-function Stage({ stage, project, onPlanning, onAgents }: { stage: SampleStage; project: LiveProject; onPlanning: () => void; onAgents: () => void }) {
+function Stage({ stage, project, onPlanning, onDesign, onAgents }: { stage: SampleStage; project: LiveProject; onPlanning: () => void; onDesign: () => void; onAgents: () => void }) {
   const empty = EMPTY[stage.id];
   return (
     <div className="sp-doc ap-live-doc">
@@ -76,12 +81,14 @@ function Stage({ stage, project, onPlanning, onAgents }: { stage: SampleStage; p
       <h3>Next</h3>
       <p>{empty.next}</p>
       <div className="ap-live-actions">
-        {stage.id === 'planning' ? null : (
+        {stage.id === 'planning' ? (
+          <Btn label="Go to Design" cls="ink" does="Opens the Design stage of this project, where your agent draws screens" feature="F102" onClick={onDesign} />
+        ) : (
           <Btn label="Go to Planning" cls="ink" does="Opens the Planning stage of this project" feature="F102" onClick={onPlanning} />
         )}
         <Btn
           label="See the agents on this computer"
-          cls={stage.id === 'planning' ? 'ink' : 'ghost'}
+          cls="ghost"
           does="Opens Models and usage: the agents the engine found and the credits of this project"
           feature="F111"
           onClick={onAgents}
@@ -96,12 +103,16 @@ export function LiveProjectShell({
   stage: fixedStage,
   projects = liveProjects,
   engine = odClient,
+  chats = liveChat,
+  choices = odRunClient,
 }: {
   view?: LiveView;
   /** The stage of a route that has no `:stage` segment. */
   stage?: StageId;
   projects?: LiveProjects;
   engine?: OdClient;
+  chats?: (projectId: string) => LiveChat;
+  choices?: Pick<OdRunClient, 'agentChoice' | 'chooseAgent'>;
 }) {
   const { project: id = '', stage: stageParam } = useParams();
   const navigate = useNavigate();
@@ -128,6 +139,9 @@ export function LiveProjectShell({
   }, [read]);
 
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  // The project's chat: once it has read the ledger, its numbers are the newest.
+  const chat = chats(id);
+  const chatUsage = useSyncExternalStore(chat.subscribe, () => chat.state().usage);
 
   // Loading draws nothing, as the sample shell does.
   if (state.at === 'loading') return null;
@@ -163,7 +177,8 @@ export function LiveProjectShell({
     );
   }
 
-  const { project, usage } = opened;
+  const { project } = opened;
+  const usage = chatUsage ?? opened.usage;
   const current = fixedStage ?? stageParam ?? 'planning';
   if (!isStageId(project.stages, current)) return <NotFound />;
   const stage = project.stages.find((s) => s.id === current)!;
@@ -172,6 +187,13 @@ export function LiveProjectShell({
   const cap = usage?.cap ?? 0;
   const pct = cap ? Math.round((used / cap) * 100) : 0;
   const domain = DOMAINS.find((d) => d.id === project.domain)?.name ?? 'Project';
+  const banner = readiness ? (
+    <div className="sp-banner" role="status" data-feature="F101">
+      <p>
+        <b>{stage.name} readiness: {stage.text.toLowerCase()}.</b> No artifacts, approvals or evidence yet.
+      </p>
+    </div>
+  ) : null;
 
   return (
     <div className="ap-root" data-screen={view === 'usage' ? 'S36' : 'S35'}>
@@ -223,20 +245,16 @@ export function LiveProjectShell({
                     This project has used {used.toLocaleString('en-US')} of {cap.toLocaleString('en-US')} credits.
                   </p>
                 ) : null}
-                <LiveAgentsCard client={engine} />
-                <LiveCliUsageCard />
+                <LiveAgentsCard client={engine} choices={choices} onChosen={() => void chat.checkAgent()} />
+                <LiveCliUsageCard used={used} />
               </div>
             </section>
+          ) : stage.id === 'design' ? (
+            <LiveDesign key={project.id} project={project} chat={chat} banner={banner} />
           ) : (
             <section className="sp-main" aria-label="Work area">
-              {readiness ? (
-                <div className="sp-banner" role="status" data-feature="F101">
-                  <p>
-                    <b>{stage.name} readiness: {stage.text.toLowerCase()}.</b> No artifacts, approvals or evidence yet.
-                  </p>
-                </div>
-              ) : null}
-              <Stage stage={stage} project={project} onPlanning={() => navigate(base + 'planning')} onAgents={() => navigate(base + 'usage')} />
+              {banner}
+              <Stage stage={stage} project={project} onPlanning={() => navigate(base + 'planning')} onDesign={() => navigate(base + 'design')} onAgents={() => navigate(base + 'usage')} />
             </section>
           )}
         </div>

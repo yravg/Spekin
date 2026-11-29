@@ -23,11 +23,14 @@ export type OdErrorKind = 'down' | 'refused' | 'invalid';
 export class OdError extends Error {
   readonly kind: OdErrorKind;
   readonly status: number | undefined;
-  constructor(kind: OdErrorKind, message: string, status?: number) {
+  /** The engine's own error code, such as `AGENT_UNAVAILABLE`, when it sends one. */
+  readonly code: string | undefined;
+  constructor(kind: OdErrorKind, message: string, status?: number, code?: string) {
     super(message);
     this.name = 'OdError';
     this.kind = kind;
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -48,12 +51,16 @@ export interface OdProjectClient {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** The daemon's error body is `{ error: "…" }` or `{ error: { message: "…" } }`. */
+/** The daemon's error body is `{ error: "…" }` or `{ error: { code, message: "…" } }`. */
 function errorText(body: unknown): string | null {
   if (!isObject(body)) return null;
   const error = body.error;
   if (typeof error === 'string') return error;
   return isObject(error) && typeof error.message === 'string' ? error.message : null;
+}
+function errorCode(body: unknown): string | undefined {
+  const error = isObject(body) ? body.error : undefined;
+  return isObject(error) && typeof error.code === 'string' ? error.code : undefined;
 }
 
 const isAgent = (v: unknown): v is AgentInfo =>
@@ -62,40 +69,51 @@ const isAgent = (v: unknown): v is AgentInfo =>
 const isProject = (v: unknown): v is OdProject =>
   isObject(v) && typeof v.id === 'string' && typeof v.name === 'string' && typeof v.createdAt === 'number' && typeof v.updatedAt === 'number';
 
-type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export function createOdClient(fetchImpl: Fetch = (url, init) => fetch(url, init), base: string = OD_BASE): OdClient & OdProjectClient {
-  const get = (path: string) => call(path);
-  async function call(path: string, post?: unknown): Promise<unknown> {
+/** The error a failed answer stands for. */
+export function odFailure(status: number, text: string): OdError {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = undefined;
+  }
+  const said = errorText(body);
+  // A 5xx with no error body is the proxy saying it cannot reach the daemon.
+  if (!said && status >= 500) return new OdError('down', 'no answer from the engine (HTTP ' + status + ')', status);
+  return new OdError('refused', said ?? 'HTTP ' + status, status, errorCode(body));
+}
+
+/** One JSON request to the engine; `send` adds a method and a JSON body. */
+export function createOdCall(fetchImpl: Fetch, base: string) {
+  return async function call(path: string, send?: { method: 'POST' | 'PUT'; body: unknown }): Promise<unknown> {
     let res: Response;
     let text: string;
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (post !== undefined) headers['Content-Type'] = 'application/json';
+    if (send) headers['Content-Type'] = 'application/json';
     try {
       res = await fetchImpl(base + path, {
         headers,
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        ...(post !== undefined ? { method: 'POST', body: JSON.stringify(post) } : {}),
+        ...(send ? { method: send.method, body: JSON.stringify(send.body) } : {}),
       });
       text = await res.text();
     } catch (error) {
       throw new OdError('down', error instanceof Error ? error.message : String(error));
     }
-    let body: unknown;
+    if (!res.ok) throw odFailure(res.status, text);
     try {
-      body = JSON.parse(text);
+      return JSON.parse(text) as unknown;
     } catch {
-      body = undefined;
+      throw new OdError('invalid', 'the engine answered with something that is not JSON', res.status);
     }
-    if (!res.ok) {
-      const said = errorText(body);
-      // A 5xx with no error body is the proxy saying it cannot reach the daemon.
-      if (!said && res.status >= 500) throw new OdError('down', 'no answer from the engine (HTTP ' + res.status + ')', res.status);
-      throw new OdError('refused', said ?? 'HTTP ' + res.status, res.status);
-    }
-    if (body === undefined) throw new OdError('invalid', 'the engine answered with something that is not JSON', res.status);
-    return body;
-  }
+  };
+}
+
+export function createOdClient(fetchImpl: Fetch = (url, init) => fetch(url, init), base: string = OD_BASE): OdClient & OdProjectClient {
+  const call = createOdCall(fetchImpl, base);
+  const get = (path: string) => call(path);
   const invalid = (path: string) => new OdError('invalid', 'unexpected answer from ' + base + path);
   return {
     async health() {
@@ -131,8 +149,13 @@ export function createOdClient(fetchImpl: Fetch = (url, init) => fetch(url, init
       return (body as unknown as OdProjectResponse).project;
     },
     async createProject({ id, name, pendingPrompt }) {
-      // `prototype` is the engine's plain design project.
-      const body = await call('/api/projects', { id, name, pendingPrompt, metadata: { kind: 'prototype' } });
+      // `prototype` is the engine's plain design project. `skipDiscoveryBrief` (the engine's own
+      // option) tells the agent to build from the idea instead of first asking the user a form
+      // that Spekin does not draw: Spekin's questions belong to the Planning stage.
+      const body = await call('/api/projects', {
+        method: 'POST',
+        body: { id, name, pendingPrompt, metadata: { kind: 'prototype' }, skipDiscoveryBrief: true },
+      });
       if (!isObject(body) || !isProject(body.project)) throw invalid('/api/projects');
       return (body as unknown as OdProjectResponse).project;
     },

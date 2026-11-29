@@ -690,6 +690,19 @@ export async function reserveRun(
   return value;
 }
 
+/** The project's holds not settled yet (OD-A3). */
+export async function fetchActiveRuns(
+  projectId: string,
+  options: ApiOptions = {},
+): Promise<Reservation[]> {
+  const url = `${projectUrl(projectId, options)}/runs/active`;
+  const result = await getJson(url, options.signal);
+  if (!result.found || !Array.isArray(result.value) || !result.value.every(isReservation)) {
+    throw new ApiError('shape', `API active runs body is not a list of Reservations: ${url}`, { url });
+  }
+  return result.value;
+}
+
 /** Current hosted credit usage snapshot for a project (IMP-09). `null` on 404. */
 export async function fetchUsage(
   projectId: string,

@@ -178,3 +178,26 @@ body { background: var(--ground); }
 .mod-agr.mod-live.off small { color: var(--ink-faint); }
 .mod-agr.mod-live .nm .mod-cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mod-agr.mod-live .nm small { min-width: 0; }
+
+/* OD-A3: the live Design stage (chat, frames, Preview, Document). */
+.ap-live-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ap-live-wait { margin: 0; color: var(--ink-dim); }
+.ap-live-state { margin: 0; color: var(--ink-dim); font-weight: 600; }
+.ap-live-state.bad { color: var(--danger); }
+.ap-live-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.ap-live-steps li { color: var(--ink-dim); font: 500 11.5px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-live-problem { flex-direction: column; align-items: flex-start; }
+.ap-live-frames { position: absolute; inset: 0; overflow: auto; }
+.ap-live-frames .can-world { position: relative; }
+.ap-live-page { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--surface); }
+.ap-live-hit { position: absolute; inset: 0; z-index: 2; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.ap-live-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ap-live-none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; color: var(--ink-dim); }
+.ap-live-none b { color: var(--ink); }
+.ap-live-preview { flex: 1; min-width: 0; display: flex; background: var(--surface); }
+.ap-live-preview iframe { flex: 1; width: 100%; height: 100%; border: 0; }
+.ap-live-pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+.ap-live-pick [aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink); }
+.ap-live-source { margin: 0; padding: 12px; border-radius: 8px; background: var(--canvas); font: 500 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+button.mod-agr.mod-live { cursor: pointer; width: 100%; }
+button.mod-agr.mod-live:disabled { cursor: default; }

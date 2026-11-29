@@ -7,8 +7,8 @@ use ts_rs::TS;
 
 use crate::{
     ArtifactRevisionRecord, AuditEntry, AuditError, BoardSnapshot, ContextChip, Contract, Evidence,
-    ManifestSelection, MatrixRow, ProjectEntry, RequiredInput, Revision, RunEstimate, SkillEdit,
-    SkillManifest, StageId, UpdatePolicy,
+    ManifestSelection, MatrixRow, ProjectEntry, RequiredInput, Revision, RunEstimate, RunTokens,
+    SkillEdit, SkillManifest, StageId, UpdatePolicy,
 };
 
 /// Typed error body returned by `spekin-server` on 4xx/5xx responses.
@@ -67,8 +67,20 @@ pub struct RevertRevisionRequest {
 #[ts(export)]
 pub struct SettleRunRequest {
     pub run_id: String,
+    /// Credits to charge. Not read when `tokens` is sent.
     pub actual: u32,
+    /// The usage the run reported (OD-A3): the server then works out the charge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tokens: Option<RunTokens>,
+    /// Why the charge is what it is, kept in the audit log. At most [`SETTLE_NOTE_MAX`] characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
 }
+
+/// The longest note a settlement keeps.
+pub const SETTLE_NOTE_MAX: usize = 200;
 
 /// Request body for `POST /api/projects/{id}/context`.
 /// When `board` is omitted, the server uses the project's seeded board snapshot.

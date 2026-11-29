@@ -22,7 +22,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 |---|---|---|---|
 | OD-A1 | **Engine runs.** `vendor/open-design` git submodule pinned at `556ccc524a80` (NOTICE entry). `npm run app` installs and builds the daemon once (`npx pnpm@10.33.2`), starts it on loopback (`SPEKIN_OD_PORT`, default 8790, its data under `SPEKIN_DATA`, default `~/.spekin`), starts the Rust server and the web app in api mode; Ctrl+C stops all three. The vite proxy sends `/od/*` to the daemon. Typed client `apps/web/src/data/od.ts` (types from OpenDesign's `packages/contracts`). S36 shows the agents the daemon detects (claude found, version). | – | done (branch `od-a1-engine`; evidence and what was not checked: [OD-A1 evidence](#od-a1-evidence-29-nov-2026)) |
 | OD-A2 | **Projects are real.** S27 lists, creates (four domain choices plus idea), deletes and restores projects through the daemon; the Rust server creates the project's eight stages keyed on the daemon's id. Opening a project shows S35 with its real stages. Reload keeps everything. | OD-A1 | done, part open (branch `od-a2-projects`; evidence and what is open: [OD-A2 evidence](#od-a2-evidence-29-nov-2026)) |
-| OD-A3 | **Chat and generation.** The S35 chat sends to the daemon's run API with the local claude CLI, streams the reply, has Stop, and settles credits in the Rust ledger. Artifacts the run writes appear on the S29 canvas as sandboxed live previews (Preview and Document views work). | OD-A2 | open |
+| OD-A3 | **Chat and generation.** The S35 chat sends to the daemon's run API with the local claude CLI, streams the reply, has Stop, and settles credits in the Rust ledger. Artifacts the run writes appear on the S29 canvas as sandboxed live previews (Preview and Document views work). | OD-A2 | done, part open (branch `od-a3-generation`; evidence and what is open: [OD-A3 evidence](#od-a3-evidence-30-nov-2026)) |
 | OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | open |
 | OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | open |
 | OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | open |
@@ -52,6 +52,50 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 - **Live S27 and S35 states are not drawn:** the empty stage, loading, failed and deleted states have no board. Live mode has no palette, filters, rename, archive, tablet or phone shell, or EN/ID switch. `/new/interview` and `/skills` go to `/`.
 - **Open:** typing `/p/meranti-yard/…` in live mode still shows the server's seeded sample (the older proofs use it). OpenDesign's own All projects screen (OD-C mount) reads the engine, so it also lists projects deleted in Spekin, and its Delete is permanent. Nothing purges a project after 30 days.
 - **Not checked:** live screens at 1024 and phone widths, keyboard and screen reader, `od-c.mjs`, `od-c8.mjs`, `npm run gate:od`, reach, PgStore against a real Postgres, two servers on one data folder, a full disk, the default `~/.spekin`, Node 24, Windows and Linux, GitHub CI (no pull request).
+
+### OD-A3 evidence (30 Nov 2026)
+
+Live mode only. The sample app and every board are unchanged; no board generator was edited.
+
+**What works**
+
+- **Home composer** (`LiveProjectsHome.tsx`): creates the project, opens `/p/<id>/design` and sends the idea as the first design run, once. As OpenDesign's Home does, the idea travels in a session flag, so a reload never sends it again. The New project dialog still only creates.
+- **Chat** (`data/chat.ts`, `shell/LiveDesign.tsx`): the engine's own routes (`/api/runs`, its event stream, cancel, conversations and messages), with OpenDesign's transcript format. The engine stores the conversation, so a reload shows it and joins a run that is still going. A task the engine carries into a further run is followed. Agent missing, not signed in, credits refused, start failed, run failed, lost connection and settle failed are each said in words with a next action.
+- **Agent:** claude unless the user picks another on Models and usage (saved in the engine's settings).
+- **Credits:** the Rust ledger holds 36 credits (the drawn S36 estimate) before a run and settles with the tokens the run reports: 1 credit per 1,000 input plus output tokens, rounded up, capped at the hold. No report, stopped or failed to start: 0 with a note in the audit trail. A hold left by a closed tab is settled at the next read of the project. New: `GET /api/projects/{id}/runs/active`; `runs/settle` also takes `tokens` and `note`.
+- **Frames:** every HTML file of the project is a frame on the Design board, an `iframe sandbox="allow-scripts"` on the engine's preview address; Preview and Document views show the same file. Revision numbers are the engine's file versions, read without creating any. Frames are drafts; nothing is accepted.
+
+**Checks** (after merging `origin/main` with OD-C12 and OD-B1; macOS, Node 26.13.0)
+
+- `npm run gate` exit 0 (vitest 45 files, 358 tests; Rust 417 passed; 35 boards pass the lint, 189 states).
+- `npm run harness` 163/163, `npm run e2e:sweep` 163/163, `npm run e2e:offline` pass. The `S29:chat` app and board pictures were looked at.
+- `npm run e2e:live` passes od-a1, od-a2 and od-a3 (137 checks, 51 of them od-a3). Two ports of od-a2 were in use by another worktree, so the run set `OD_A2_*_PORT` and `OD_A3_*_PORT`.
+- `od-a3.mjs` runs OpenDesign's mock stream renderer through a mock claude on PATH (`tools/e2e/live/mock/`; it also writes the file it says it wrote, which OpenDesign's replay mocks do not). It checks: streamed reply, sandboxed frame with no origin, 3 credits settled, Preview and Document, reload, a second message that changes the frame (r1 to r2), Stop, rejoin after reload and Stop, a failed run, 0 page errors, 0 console errors, no process left. `od-a2.mjs` now follows the composer to Design on the same mock.
+- **One real run** with claude CLI 2.1.332 through `npm run app` (a one-screen budget tracker): succeeded in **143 s** (first step 9 s, first words 29 s, first frame 132 s; two engine runs, plan then production). One working page, `index.html` r1 Draft; 8 input and 15,096 output tokens reported; 16 credits settled; a reload kept the chat and the frame; 0 page and console errors. Pictures: `tools/e2e/out/od-a3-real.png` and `od-a3-real-preview.png` (not committed).
+
+**Found by the proofs, fixed**
+
+- A frame kept its old revision number: the engine records a version after the file is written, so revisions are read again when a run ends.
+- The real run showed a raw `<od-done …/>` tag in the chat; OpenDesign's control markers are now removed as its own chat does.
+
+**Decisions for the owner**
+
+- **Local runs are charged to the ledger.** This card asked for it, but [ADR 0005](../adr/0005-model-sources.md) says Local CLI uses no Spekin credits. Recommendation: keep recording the tokens, but as usage that does not count against the paid cap, and amend ADR 0005, before any billing is real.
+- Cache tokens are not counted (the real run reported 8 input tokens). Recommendation: keep so while credits are a record only.
+
+**Open**
+
+- The chat shows the reply as plain text: Markdown marks (`**bold**`, lists) are visible.
+- The engine passes a reply on a whole line at a time (OpenDesign does the same).
+- A task of two engine runs reads as one reply while it runs and as two after a reload.
+- Chat is on the Design stage only. Not in live mode: attach, mention, context list, history, new chat, collapse, Compare, board tools, moving or resizing frames, accepting a frame. The stage bar still says "Not started" with drafts on the board.
+- New projects skip the engine's discovery questions (`skipDiscoveryBrief`); there is no question form in Spekin's chat. Projects made before this card ask in plain words.
+- An install with no project has no Home composer (the first-run view); its first project comes from the dialog.
+- A run that was stopped or failed after writing a file keeps the engine's older revision number.
+- Settling leftover holds reads the latest conversation only; two open tabs can race (the second settle is refused and ignored).
+- Live chat, frame and error states are not drawn on any board.
+
+**Not checked:** a real run's Stop, failure or second turn (mock only); real Codex or any agent but claude; agent not signed in against a real CLI; 1024 and phone widths, keyboard and screen reader on the live screens; two tabs; a project with many or non-root HTML files; a preview address expiring after a long idle; `od-c` proofs, `gate:od`, reach, PgStore on a real Postgres, Node 24, Windows and Linux, GitHub CI (no pull request opened).
 
 ## Phase B: the same engine in Rust
 

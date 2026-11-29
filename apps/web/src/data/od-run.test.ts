@@ -1,0 +1,112 @@
+// OD-A3: the engine's run, stream, stop and file routes, as OpenDesign's own web app calls them.
+import { describe, expect, it } from 'vitest';
+import { createOdRunClient, parseSseFrame, type OdRunEvent } from './od-run';
+import { OdError } from './od';
+
+type Call = { url: string; method: string; body: unknown };
+
+function fake(answer: (call: Call) => Response | Promise<Response>) {
+  const calls: Call[] = [];
+  const fetchImpl = async (url: string, init?: RequestInit) => {
+    const call = { url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined };
+    calls.push(call);
+    return answer(call);
+  };
+  return { calls, client: createOdRunClient(fetchImpl, '/od') };
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+/** A stream cut into the given chunks, as the network delivers it. */
+const stream = (chunks: string[]) =>
+  new Response(
+    new ReadableStream({
+      start(c) {
+        for (const chunk of chunks) c.enqueue(new TextEncoder().encode(chunk));
+        c.close();
+      },
+    }),
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
+
+describe('parseSseFrame', () => {
+  it('reads the event name, id and JSON data, and ignores comments', () => {
+    expect(parseSseFrame('id: 4\nevent: agent\ndata: {"type":"text_delta","delta":"Hi"}')).toEqual({
+      id: '4',
+      event: 'agent',
+      data: { type: 'text_delta', delta: 'Hi' },
+    });
+    expect(parseSseFrame(': keepalive')).toBeNull();
+    expect(parseSseFrame('event: agent\ndata: not json')).toBeNull();
+  });
+});
+
+describe('createOdRunClient', () => {
+  it('starts a run with a JSON POST to /api/runs', async () => {
+    const { client, calls } = fake(() => json({ runId: 'r-1', conversationId: 'c-1' }, 202));
+    const started = await client.startRun({ agentId: 'claude', projectId: 'p', conversationId: 'c-1', message: '## user\nHi', currentPrompt: 'Hi' });
+    expect(started.runId).toBe('r-1');
+    expect(calls[0]).toMatchObject({ url: '/od/api/runs', method: 'POST' });
+    expect(calls[0]!.body).toMatchObject({ agentId: 'claude', currentPrompt: 'Hi' });
+  });
+
+  it('keeps the error code of a refused run so the screen can say what to do', async () => {
+    const { client } = fake(() => json({ error: { code: 'AGENT_UNAVAILABLE', message: 'agent has no binary' } }, 400));
+    const error = await client.startRun({ agentId: 'x', projectId: 'p', conversationId: 'c', message: 'm', currentPrompt: 'm' }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OdError);
+    expect(error).toMatchObject({ kind: 'refused', status: 400, code: 'AGENT_UNAVAILABLE', message: 'agent has no binary' });
+  });
+
+  it('hands over every event of a stream, however the bytes are cut, and resumes after an id', async () => {
+    const { client, calls } = fake(() =>
+      stream(['id: 1\nevent: start\ndata: {"bin":"claude"}\n\n: keep', 'alive\n\nid: 2\nevent: agent\ndata: {"type":"text_', 'delta","delta":"Hi"}\r\n\r\nid: 3\nevent: end\ndata: {"status":"succeeded","code":0}\n\n']),
+    );
+    const seen: OdRunEvent[] = [];
+    await client.runEvents('r 1', (e) => seen.push(e), { after: '7' });
+    expect(calls[0]!.url).toBe('/od/api/runs/r%201/events?after=7');
+    expect(seen.map((e) => e.event)).toEqual(['start', 'agent', 'end']);
+    expect(seen[1]!.data).toEqual({ type: 'text_delta', delta: 'Hi' });
+  });
+
+  it('stops a run with POST /api/runs/:id/cancel', async () => {
+    const { client, calls } = fake(() => json({ ok: true }));
+    await client.cancelRun('r-1');
+    expect(calls[0]).toMatchObject({ url: '/od/api/runs/r-1/cancel', method: 'POST' });
+  });
+
+  it('reads conversations, messages, active runs, files and a file revision', async () => {
+    const { client, calls } = fake(({ url }) => {
+      if (url.endsWith('/conversations')) return json({ conversations: [{ id: 'c-1', projectId: 'p', title: null, createdAt: 1, updatedAt: 1 }] });
+      if (url.endsWith('/messages')) return json({ messages: [{ id: 'm', role: 'user', content: 'Hi' }] });
+      if (url.startsWith('/od/api/runs?')) return json({ runs: [{ id: 'r', status: 'running', conversationId: 'c-1', assistantMessageId: 'a' }] });
+      if (url.endsWith('/files')) return json({ files: [{ name: 'a/index.html', path: 'a/index.html', type: 'file', kind: 'html', size: 3, mtime: 5 }] });
+      return json({ file: {}, versions: [{ version: 1, current: false }, { version: 2, current: true }] });
+    });
+    expect((await client.conversations('p'))[0]!.id).toBe('c-1');
+    expect((await client.messages('p', 'c-1'))[0]!.content).toBe('Hi');
+    expect((await client.activeRuns('p'))[0]!.assistantMessageId).toBe('a');
+    expect((await client.files('p'))[0]!.name).toBe('a/index.html');
+    expect(await client.fileRevision('p', 'a/index.html')).toBe(2);
+    expect(calls.map((c) => c.url)).toEqual([
+      '/od/api/projects/p/conversations',
+      '/od/api/projects/p/conversations/c-1/messages',
+      '/od/api/runs?projectId=p&status=active',
+      '/od/api/projects/p/files',
+      // A passive read: the engine must not create a version because the app looked.
+      '/od/api/projects/p/files/a/index.html/versions?bootstrap=0',
+    ]);
+  });
+
+  it('takes a preview address only inside this project', async () => {
+    const good = fake(() => json({ url: '/api/projects/p/preview/scope-123456/index.html', expiresAt: 9 }));
+    expect(await good.client.previewUrl('p', 'index.html')).toEqual({ src: '/od/api/projects/p/preview/scope-123456/index.html', expiresAt: 9 });
+    expect(good.calls[0]!.url).toBe('/od/api/projects/p/preview-url?file=index.html');
+    const bad = fake(() => json({ url: 'https://elsewhere.example/x', expiresAt: 9 }));
+    await expect(bad.client.previewUrl('p', 'index.html')).rejects.toMatchObject({ kind: 'invalid' });
+  });
+
+  it('reads and saves the agent the user picked in the engine settings', async () => {
+    const { client, calls } = fake(({ method }) => json({ config: method === 'GET' ? { agentId: 'codex' } : {} }));
+    expect(await client.agentChoice()).toBe('codex');
+    await client.chooseAgent('claude');
+    expect(calls[1]).toMatchObject({ url: '/od/api/app-config', method: 'PUT', body: { agentId: 'claude' } });
+  });
+});

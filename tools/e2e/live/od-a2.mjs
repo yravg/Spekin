@@ -7,12 +7,14 @@ import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test');
 const OUT = join(ROOT, 'tools/e2e/out');
+// The Home composer starts a design run (card OD-A3), so the mock claude is first on PATH.
+const MOCKS = join(ROOT, 'tools/e2e/live/mock');
 const PORTS = { web: Number(process.env.OD_A2_WEB_PORT || 5189), api: Number(process.env.OD_A2_API_PORT || 9189), od: Number(process.env.OD_A2_OD_PORT || 9190), cloud: Number(process.env.OD_A2_CLOUD_PORT || 9191) };
 const WEB = 'http://127.0.0.1:' + PORTS.web;
 const READY_MS = 20 * 60 * 1000; // the first run installs and builds the engine and the Rust server
@@ -63,8 +65,9 @@ mkdirSync(OUT, { recursive: true });
 const data = mkdtempSync(join(tmpdir(), 'spekin-od-a2-'));
 const logFile = join(OUT, 'od-a2-app.log');
 const log = createWriteStream(logFile);
-const env = { ...process.env, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od), SPEKIN_CLOUD_PORT: String(PORTS.cloud) };
+const env = { ...process.env, PATH: MOCKS + delimiter + process.env.PATH, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od), SPEKIN_CLOUD_PORT: String(PORTS.cloud) };
 delete env.DATABASE_URL;
+delete env.CLAUDE_BIN;
 let output = '';
 let running = null;
 
@@ -219,15 +222,15 @@ try {
   // 3. Another stage: an honest empty state, then the real agents and ledger.
   await page.locator('[data-stage="design"]').click();
   await page.waitForURL(/\/design$/);
-  // The URL changes before the screen does, and Planning says "Nothing here yet" too: wait for the
-  // Design heading itself.
-  await page.locator('.sp-doc h2', { hasText: /^Design$/ }).waitFor();
-  check(((await page.locator('.sp-doc').textContent()) ?? '').includes('Nothing here yet'), 'Design says nothing is there yet');
+  // The URL changes before the screen does: wait for the Design board itself.
+  await page.locator('.ap-live-none', { hasText: 'No frames yet.' }).waitFor({ timeout: 60_000 });
+  check((await page.locator('aside.sp-chat .sp-ub').count()) === 0, 'Design shows an empty chat and an empty board: nothing ran yet');
   check((await page.locator('button.sp-stage[aria-current="page"]').getAttribute('data-stage')) === 'design', 'the stage bar marks Design');
-  check(await page.getByRole('button', { name: 'Go to Planning' }).isVisible(), 'and offers the next action');
+  check(await page.getByRole('textbox', { name: 'Message composer' }).isVisible(), 'and offers the next action: the composer');
   await noSample('the Design stage');
+  await noSideways('the Design stage');
   await page.screenshot({ path: join(OUT, 'od-a2-design.png') });
-  await page.getByRole('button', { name: 'See the agents on this computer' }).click();
+  await page.locator('.sp-meter').click();
   await page.locator('[data-screen="S36"] [data-live="ready"]').waitFor({ timeout: 60_000 });
   check(((await page.locator('.ap-live-usage').textContent()) ?? '').includes('used 0 of 5,000 credits'), 'Models and usage shows the new ledger');
   await noSample('Models and usage');
@@ -241,8 +244,17 @@ try {
   check((await titles()).join('|') === nameOne, 'Projects home lists the project');
   await page.locator('.int-chip', { hasText: 'Finance and stock' }).click();
   await page.locator('.int-comp textarea').fill(IDEA_TWO);
+  const engine = await (await fetch(WEB + '/od/api/agents')).json();
+  const claude = engine.agents.find((a) => a.id === 'claude');
+  // Never let a proof spend a real agent's tokens.
+  check(claude?.available === true && claude.path === join(MOCKS, 'claude'), 'the engine runs the mock claude: ' + claude?.path);
   await page.getByRole('button', { name: 'Start' }).click();
-  await page.waitForURL(/\/p\/[^/]+\/planning$/);
+  await page.waitForURL(/\/p\/[^/]+\/design$/);
+  // Its design run ends and is settled before the flow goes on (od-a3 proves the run itself).
+  await page.locator('.sp-ai[data-turn="succeeded"]').waitFor({ timeout: 90_000 });
+  await page.locator('.can-fr[data-frame="index.html"]').waitFor({ timeout: 60_000 });
+  await page.locator('.sp-meter', { hasText: /3\s*of 5,000/ }).waitFor({ timeout: 60_000 });
+  pass('the composer started a design run: its reply, its frame and 3 settled credits');
   const idTwo = new URL(page.url()).pathname.split('/')[2];
   await shell.waitFor();
   const nameTwo = (await page.locator('.sp-proj b').textContent()) ?? '';
@@ -314,9 +326,9 @@ try {
   await shell.waitFor();
   await checkStages('after restore');
 
-  // 9. Every call answered 200, and the browser logged nothing.
-  const bad = calls.filter(([, , status]) => status !== 200);
-  check(calls.length > 0 && bad.length === 0, calls.length + ' browser calls to /od and /api, all 200' + (bad.length ? ': ' + JSON.stringify(bad) : ''));
+  // 9. Every call answered 200 (202 when the engine accepts a run), and the browser logged nothing.
+  const bad = calls.filter(([, , status]) => status !== 200 && status !== 202);
+  check(calls.length > 0 && bad.length === 0, calls.length + ' browser calls to /od and /api, all 200 or 202' + (bad.length ? ': ' + JSON.stringify(bad) : ''));
   check(calls.some(([m, p]) => m === 'POST' && p === '/od/api/projects') && calls.some(([m, p]) => m === 'POST' && p.endsWith('/init')), 'projects were created in the engine, then initialised on the server');
   check(!calls.some(([m]) => m === 'DELETE'), 'the engine was never asked to delete (its delete is permanent)');
   check(failed.length === 0, '0 failed requests' + (failed.length ? ': ' + failed.join(' | ') : ''));

@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { takeAutoSend } from '../data/chat';
 import type { LiveList, LiveProject, LiveProjects } from '../data/live';
 import { LiveProjectsHome } from './LiveProjectsHome';
 
@@ -132,16 +133,22 @@ describe('S27 Projects home, live (OD-A2)', () => {
     await click(create());
     expect(projects.create).toHaveBeenCalledWith('dashboard', IDEA);
     expect(container.querySelector('[data-where]')?.textContent).toBe('/p/made-1/planning');
+    // The dialog creates only: "Creating it costs no credits".
+    expect(takeAutoSend('made-1')).toBe(false);
   });
 
-  it('creates from the composer on Home with the chosen domain', async () => {
+  it('creates from the composer on Home with the chosen domain and starts its design run', async () => {
+    sessionStorage.clear();
     const projects = fake({ live: [project('a', 'Yard', 1)], deleted: [] });
     await draw(projects);
     await click(all('.int-chip').find((c) => c.textContent === 'Finance and stock'));
     await type(IDEA);
     await click(button('Start'));
     expect(projects.create).toHaveBeenCalledWith('finance', IDEA);
-    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/made-1/planning');
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/made-1/design');
+    // As OpenDesign's Home: the project screen sends the request, once.
+    expect(takeAutoSend('made-1')).toBe(true);
+    expect(takeAutoSend('made-1')).toBe(false);
   });
 
   it('keeps the idea and says why when creating fails', async () => {

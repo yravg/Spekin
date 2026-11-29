@@ -1,5 +1,6 @@
 // Types of OpenDesign's daemon API, copied from nexu-io/open-design at commit 556ccc524a80
-// (packages/contracts/src/api/registry.ts, version.ts and projects.ts).
+// (packages/contracts/src/api/registry.ts, version.ts, projects.ts, chat.ts, files.ts and
+// src/sse/chat.ts).
 //
 // Copyright the OpenDesign authors. Licensed under the Apache License, Version 2.0; you may not use
 // this file except in compliance with the License: http://www.apache.org/licenses/LICENSE-2.0
@@ -61,4 +62,91 @@ export interface OdProjectsResponse {
 
 export interface OdProjectResponse {
   project: OdProject;
+}
+export type OdRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled';
+
+export interface OdConversation {
+  id: string;
+  projectId: string;
+  title: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** One step of a reply as the daemon keeps it on the message. */
+export interface OdStoredEvent {
+  kind: string;
+  /** `text` and `thinking`. */
+  text?: string;
+  /** `status`. */
+  label?: string;
+  detail?: string;
+  /** `tool_use`. */
+  name?: string;
+  input?: unknown;
+  /** `usage`: the run's totals. */
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
+export interface OdMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  agentId?: string;
+  runId?: string;
+  runStatus?: OdRunStatus;
+  events?: OdStoredEvent[];
+  startedAt?: number;
+  endedAt?: number;
+}
+
+/** `POST /api/runs`: the fields Spekin sends. */
+export interface OdRunRequest {
+  agentId: string;
+  /** The conversation as one transcript: command-line agents take a single prompt. */
+  message: string;
+  currentPrompt: string;
+  priorTranscript?: string;
+  projectId: string;
+  conversationId: string;
+  userMessageId?: string;
+  assistantMessageId?: string;
+  clientRequestId?: string;
+  sessionMode?: 'design';
+}
+
+export interface OdRun {
+  id: string;
+  status: OdRunStatus;
+  conversationId: string | null;
+  assistantMessageId: string | null;
+  createdAt?: number;
+  error?: string | null;
+  errorCode?: string | null;
+  /** A task the daemon carries over several runs; `terminal` false means another run follows. */
+  strategyTask?: OdStrategyTask;
+}
+
+export interface OdStrategyTask {
+  terminal?: boolean;
+  activeRunId?: string;
+  nextRunId?: string;
+}
+
+export interface OdRunCreated {
+  runId: string;
+  conversationId?: string | null;
+}
+
+export interface OdFile {
+  /** Project-relative path. */
+  name: string;
+  path?: string;
+  type?: 'file' | 'dir';
+  kind: string;
+  size: number;
+  /** Milliseconds. */
+  mtime: number;
+  artifactManifest?: { title?: string };
 }

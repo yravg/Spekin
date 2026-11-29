@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { markAutoSend } from '../data/chat';
 import { liveProjects, type LiveList, type LiveProject, type LiveProjects } from '../data/live';
 import { Icon } from '../ui/Icon';
 import { IntakeIcon } from './IntakeIcon';
@@ -150,12 +151,17 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
 
   const open = (id: string) => navigate('/p/' + encodeURIComponent(id) + '/planning');
 
-  async function create() {
+  /** `run`: the Home composer, which starts a design run from the idea as OpenDesign's Home does.
+   *  The New project dialog only creates ("Creating it costs no credits"). */
+  async function create(run = false) {
     if (creating || !ideaFits(idea)) return;
     setCreating(true);
     setActionError(null);
     try {
-      open(await projects.create(domain, idea.trim()));
+      const id = await projects.create(domain, idea.trim());
+      if (!run) return open(id);
+      markAutoSend(id);
+      navigate('/p/' + encodeURIComponent(id) + '/design');
     } catch (error) {
       setActionError({ title: 'The project was not created', detail: said(error) });
       setCreating(false);
@@ -180,13 +186,13 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
   const showDeleted = view === 'restore';
   const shown = showDeleted ? deleted : live;
 
-  const ideaKeys = (e: React.KeyboardEvent) => {
+  const ideaKeys = (run: boolean) => (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
-      void create();
+      void create(run);
     }
   };
-  const ideaBox = (rows: number) => (
+  const ideaBox = (rows: number, run = false) => (
     <textarea
       className="ap-live-idea"
       aria-label="What do you want to build?"
@@ -195,7 +201,7 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
       maxLength={IDEA_MAX}
       value={idea}
       onChange={(e) => setIdea(e.target.value)}
-      onKeyDown={ideaKeys}
+      onKeyDown={ideaKeys(run)}
     />
   );
   const card = (p: LiveProject) => (
@@ -350,7 +356,7 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
                   <h1 className="int-h1">Describe what you want to build</h1>
                   <p className="int-sub">Spekin turns the idea into a spec, a design and a coding hand-off. Nothing is approved until you review it.</p>
                   <div className="int-comp" data-feature="F122">
-                    <div className="ta">{ideaBox(3)}</div>
+                    <div className="ta">{ideaBox(3, true)}</div>
                     <div className="int-cr">
                       <span className="int-cnt">{ideaLength(idea)} / 4,000</span>
                       <button
@@ -358,9 +364,9 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
                         className="sp-send"
                         aria-label="Start"
                         disabled={creating || !ideaFits(idea)}
-                        data-does="Creates the project from this idea; enabled from 20 characters"
+                        data-does="Creates the project from this idea and starts a design run with your agent; enabled from 20 characters"
                         data-feature="F122"
-                        onClick={() => void create()}
+                        onClick={() => void create(true)}
                       >
                         <Icon name="up" size={15} stroke={2} />
                       </button>

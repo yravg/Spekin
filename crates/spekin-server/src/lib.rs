@@ -40,7 +40,7 @@ use spekin_core::{
     GenUiValidation, GitHubSourceError, LedgerError, LibrarySkill, Manifest, ManifestError,
     MemoryStore, ModelCapability, Project, ProjectEntry, ProjectState, ProposalError,
     RejectProposalRequest, Rejection, RejectionReason, RequestContext, Reservation,
-    ReserveRunRequest, RestoreError, RevertRevisionRequest, Revision, RunEstimate,
+    ReserveRunRequest, RestoreError, RevertRevisionRequest, Revision, RunEstimate, SETTLE_NOTE_MAX,
     SettleRunRequest, Settlement, SkillCheckRequest, SkillHistoryEntry, SkillLibrary,
     SkillLibraryError, SkillSourceKind, SkillUpdateOutcome, SkillsResponse, Stage, Store,
     StoreError, UpdateCheck, UsageSnapshot, accept, build_context, build_manifest, check_update,
@@ -514,6 +514,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/projects/{id}/runs/estimate", post(estimate_run))
         .route("/api/projects/{id}/runs/reserve", post(reserve_run))
         .route("/api/projects/{id}/runs/settle", post(settle_run))
+        .route("/api/projects/{id}/runs/active", get(active_runs))
         .route("/api/projects/{id}/usage", get(project_usage))
         .route("/api/projects/{id}/audit", get(project_audit))
         .route("/api/projects/{id}/contracts", get(project_contracts))
@@ -762,25 +763,57 @@ async fn settle_run(
     Path(id): Path<String>,
     Json(req): Json<SettleRunRequest>,
 ) -> Result<Json<Settlement>, ServerError> {
+    let note = req.note.as_deref().map(str::trim).filter(|n| !n.is_empty());
+    if note.is_some_and(|n| n.chars().count() > SETTLE_NOTE_MAX) {
+        return Err(ServerError::bad_request(
+            "note_too_long",
+            format!("a settlement note is at most {SETTLE_NOTE_MAX} characters"),
+        ));
+    }
     let Target { store, stamp, .. } = s.target(&id);
     let mut state = load_state(&store, &id).await?;
-    let settlement = state
-        .ledger
-        .settle(&req.run_id, req.actual)
-        .map_err(map_ledger_error)?;
+    let settlement = match req.tokens {
+        Some(tokens) => state.ledger.settle_usage(&req.run_id, tokens),
+        None => state.ledger.settle(&req.run_id, req.actual),
+    }
+    .map_err(map_ledger_error)?;
+    let why: Vec<String> = req
+        .tokens
+        .map(|t| {
+            format!(
+                "{} input + {} output tokens",
+                t.input_tokens, t.output_tokens
+            )
+        })
+        .into_iter()
+        .chain(note.map(str::to_owned))
+        .collect();
+    let mut summary = format!("settled run {} at {} cr", req.run_id, settlement.charged);
+    if !why.is_empty() {
+        summary = format!("{summary} ({})", why.join("; "));
+    }
     audit_event(
         &mut state,
         stamp,
         AuditAction::Settle,
         &req.run_id,
         None,
-        format!("settled run {} at {} cr", req.run_id, req.actual),
+        summary,
     );
     store
         .save_state(&id, &state)
         .await
         .map_err(map_store_error)?;
     Ok(Json(settlement))
+}
+
+/// The project's open holds (OD-A3): after a reload, live mode settles the ones whose run has ended.
+async fn active_runs(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<Reservation>>, ServerError> {
+    let state = load_state(&s.target(&id).store, &id).await?;
+    Ok(Json(state.ledger.active_reservations()))
 }
 
 async fn project_usage(
