@@ -14,9 +14,9 @@ const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test
 const OUT = join(ROOT, 'tools/e2e/out');
 mkdirSync(OUT, { recursive: true });
 const APP = (process.env.APP_URL || 'http://127.0.0.1:5173').replace(/\/$/, '');
-// These may answer with an error by design: vela/status is 503 with SPEKIN_CLOUD=off, the AMR model
+// These may answer with an error by design: vela/status (503) and the cloud message center (502) with SPEKIN_CLOUD=off, the AMR model
 // catalog is empty in OD-C8 phase 1, and /api/github/spekin is OD-C10. OD-C8 has its own proof: od-c8.mjs.
-const ALLOWED_HTTP = [/\/od\/api\/integrations\/vela\/status$/, /\/od\/api\/amr\/models$/, /\/api\/github\/spekin$/];
+const ALLOWED_HTTP = [/\/od\/api\/integrations\/vela\/status$/, /\/od\/api\/integrations\/vela\/message-center-public\/messages$/, /\/od\/api\/amr\/models$/, /\/api\/github\/spekin$/];
 
 let failed = 0;
 const check = (ok, what) => {
