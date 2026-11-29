@@ -26,7 +26,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A3b | **Follow-ups to OD-A3.** A run on the user's own agent (or API key) records its tokens and costs no Spekin credits; the chat draws the reply's Markdown; a run stopped or failed after writing a file leaves the frame at the revision of what is on disk. | OD-A3 | done, part open (branch `od-a3b-credits-markdown`, code `6cb1dc1`, no pull request; evidence and what is open: [OD-A3b evidence](#od-a3b-evidence-30-nov-2026)) |
 | OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | done, part open (branch `od-a4-edit-review`, no pull request; evidence and what is open: [OD-A4 evidence](#od-a4-evidence-30-nov-2026)) |
 | OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | open |
-| OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | open |
+| OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | done, part open (branch `od-a6-handoff`, no pull request; evidence and what is open: [OD-A6 evidence](#od-a6-evidence-30-nov-2026)) |
 | OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
@@ -210,6 +210,45 @@ Live mode only. No board generator was edited, so the sample app and every board
 - A page with relative assets in the picking preview and in Compare (the mock page has none).
 - A reload while an edit run is still going (unit tests only; the browser proof reloads with the edit already waiting), a stopped or failed edit or takes run in the browser, two windows at once.
 - 1024 px for these views, keyboard-only use, screen readers, a very long diff, Postgres, Linux.
+
+### OD-A6 evidence (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```text
+Repo github.com/yravg/Spekin, branch od-a6-handoff (card OD-A6, pushed, no pull request; the lead opens and merges). Read AGENTS.md, then the "OD-A6 evidence" section of docs/handoff/real-app.md. Next step: merge origin/main once OD-A5 is in it (a trial merge with origin/od-a5-refs-style at 5091866 had no conflict and passed typecheck, tests, build and clippy), replace DESIGN_KEY in crates/spekin-core/src/bundle.rs with DESIGN_ARTIFACT, and add an accepted DESIGN.md step to tools/e2e/live/od-a6.mjs. Checks that must pass: npm ci; npm run gate; npm run e2e:live; with npm run dev on SPK_WEB_PORT=5215: APP_URL=http://127.0.0.1:5215 npm run harness (163/163) and npm run e2e:sweep (163/163).
+```
+
+Live mode only. The sample app and every board are unchanged; no board generator was edited. No dependency was added.
+
+**What works**
+
+- **S34** (`/p/<id>/design?artifact=handoff`, button **Hand off** on the Design stage; `delivery/LiveHandoffScreen.tsx`): the project's accepted frames (and DESIGN.md when accepted) can be ticked; a never accepted page, a newer draft and a take are listed with the reason and cannot be bundled. The manifest preview comes from Rust: exact revisions, sha256 per file, left-out items, inputs by name (`PRD: missing`). Download zip holds `GUIDE.md` (for React, Vue 3, Svelte, Next.js or JavaScript), `MANIFEST.json` and `frames/<page>-r<n>.html`. Copy for a coding agent copies the guide, the manifest id and the accepted files as one text. After a later accept or revert the screen says what changed since the exported manifest; Re-finalize ticks the accepted revisions as they are now and shows the new manifest. No link is made (R-WS-3).
+- **S25** (`/p/<id>/spec/export`, button **Export** on the planning screens; `export/LiveExportScreen.tsx`): the accepted interview, decision log, pitch, specification and DESIGN.md as a zip of Markdown with its own `MANIFEST.json`; drafts are listed as left out.
+- **Rules in Rust** (`crates/spekin-core/src/bundle.rs`, on top of `handoff::build_manifest`): the manifest id is derived from the manifest (`m-`/`x-` plus 12 hex of its sha256), so the same selection makes the same bytes and any change makes a new id. The zip is stored (not compressed), in name order, dated 1980-01-01. The server bundles only revisions it holds; the app reports which engine files differ, which only adds left-out lines (names that are not project pages are dropped, so a file name cannot add lines to the guide).
+- **Routes** (`crates/spekin-server/src/live_bundle.rs`, real projects only): `POST /api/projects/{id}/handoff`, `…/handoff/zip`, `…/handoff/copied`, `…/export`, `…/export/zip`. A preview records nothing; a download or copy writes one audit entry (new action `export`). A manifest that changed since it was shown is refused with `409 manifest_changed`; a draft id with `422 draft_not_accepted`.
+
+**Checks** (macOS, Node 26.13.0)
+
+- `npm run gate` exit 0 (vitest 56 files, 477 tests; Rust 500 passed; 35 boards pass the lint, 189 states).
+- `npm run harness` 163/163 and `npm run e2e:sweep` 163/163 (port 5215). No sample screen changed, so no board picture was compared by eye.
+- `npm run e2e:live` passes od-a1, a2, a3, a4, a6 and a7 (367 checks, 73 of them od-a6).
+- `tools/e2e/live/od-a6.mjs` (mock claude): frame drawn and accepted, newer draft and a never accepted page left out with their reason, two downloads byte-identical, every file matches its manifest sha256, the page is the accepted r1, clipboard holds the real prompt, accept r2 then re-finalize gives a new manifest and r2 zip, reload, S25 two identical exports of the accepted Markdown, new manifest after another accept, S34 and S25 at 1440 and 1024 without sideways scroll or overlapping columns, 315 calls to `/od` and `/api` all 200, 202 or 304, 0 page errors, 0 console errors, no process left. The `od-a6-*.png` pictures were looked at (not committed); at 1024 the status pill covered the revision in the S34 list, fixed and now checked.
+- Trial merge with `origin/od-a5-refs-style` (`5091866`) in a temporary folder: no conflict; typecheck, vitest 513 passed (2 skipped), build, Rust 529 passed, clippy clean. The live proofs were not run on the merged tree.
+
+**Open**
+
+- A page's relative files (images, stylesheets) are not in the zip; only the HTML page is.
+- No screenshots are made, and there is no live PRD: both are listed as missing.
+- The check for keys and secret values before a file is made (F273) is not built.
+- S34 shows only the last export, not the history list; no keyboard shortcuts. S25 has the Markdown zip only: no yravgbuilder bundle and no status import (F524, F529).
+- The accepted specification is named in the hand-off as an input but is not one of its files (the board leaves the whole spec to S25). Recommendation: keep.
+- The manifest lists what was left out, so a new draft also changes the manifest id. Recommendation: keep; an exported manifest is never rewritten.
+- An accepted DESIGN.md needs OD-A5; until it is merged live mode cannot accept one.
+- The live S34 and S25 screens are not drawn on any board.
+- `AGENTS.md` was not changed (the lead's file).
+
+**Not checked:** a real agent; an accepted DESIGN.md in the browser (Rust tests only); keyboard only, screen readers, phone width; a large project or a page near the 700,000 byte limit; the app on a plain `http` address other than loopback (comparing drafts needs a secure context); unzip tools other than macOS `unzip`; `e2e:offline`, `gate:od`, PgStore, Node 22 and 24, Linux, Windows, GitHub CI (no pull request).
 
 ## Phase B: the same engine in Rust
 
