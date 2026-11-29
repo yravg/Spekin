@@ -1,0 +1,37 @@
+// Pure rules of the OpenDesign mount (OD-C1 to OD-C7), kept free of Node imports so the web tests and
+// typecheck can load them. vite-od.ts applies them; src/od-mount.test.ts pins them.
+
+/** URL paths that open OpenDesign's screens in live mode. The first path part decides. */
+export const OD_PAGES = ['create', 'onboarding', 'design-systems', 'brands', 'automations', 'tasks', 'plugins', 'marketplace', 'library', 'integrations', 'settings', 'community', 'drafts', 'all-projects', 'members', 'board', 'workspace-settings'];
+/**
+ * `home: false` (default, reversible): Spekin's S27 keeps "/" and "/projects"; OpenDesign's Home opens at
+ * "/create" (OpenDesign's router shows Home for any path it does not know) and its project pages at
+ * "/projects/<id>". `home: true` (SPEKIN_OD_HOME=1, owner decision D-OD-2 option a): OpenDesign's Home
+ * takes "/" and its All projects takes "/projects".
+ */
+export const isOdPage = (url: string, o: { home?: boolean } = {}) => {
+  const path = url.split(/[?#]/)[0] ?? '/';
+  const parts = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+  const first = parts[0] ?? '';
+  if (first === '') return o.home === true;
+  if (first === 'projects') return o.home === true || parts.length > 1;
+  return OD_PAGES.includes(first);
+};
+
+/** '/api/x' -> '/od/api/x' inside string and template literals only. */
+export const rewriteDaemonPaths = (code: string) => code.replace(/(['"`])\/(api|artifacts|frames)(?=[/'"`?$])/g, '$1/od/$2');
+
+/** UI text: the OpenDesign name becomes Spekin. Identifiers (openDesign, @open-design/...) are untouched. */
+export const rebrandText = (code: string) => code.replace(/\bOpen ?Design\b(?![A-Za-z])/g, 'Spekin');
+
+/** Exact rewrites in named OpenDesign files, where a value is OpenDesign's own and not a path or a name. */
+export const FILE_REWRITES: Record<string, [string, string][]> = {
+  // The GitHub badge counts Spekin's repository, not OpenDesign's, and never shows a made-up fallback.
+  'components/useGithubStars.ts': [
+    ["'/od/api/github/open-design'", "'/api/github/spekin'"],
+    ["'https://github.com/nexu-io/open-design'", "'https://github.com/yravg/Spekin'"],
+    ["GITHUB_STARS_FALLBACK_LABEL = '40K+'", "GITHUB_STARS_FALLBACK_LABEL = 'Star'"],
+  ],
+};
+export const applyFileRewrites = (rel: string, code: string) => (FILE_REWRITES[rel] ?? []).reduce((c, [a, b]) => c.split(a).join(b), code);
+
