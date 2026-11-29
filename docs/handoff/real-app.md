@@ -23,6 +23,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A1 | **Engine runs.** `vendor/open-design` git submodule pinned at `556ccc524a80` (NOTICE entry). `npm run app` installs and builds the daemon once (`npx pnpm@10.33.2`), starts it on loopback (`SPEKIN_OD_PORT`, default 8790, its data under `SPEKIN_DATA`, default `~/.spekin`), starts the Rust server and the web app in api mode; Ctrl+C stops all three. The vite proxy sends `/od/*` to the daemon. Typed client `apps/web/src/data/od.ts` (types from OpenDesign's `packages/contracts`). S36 shows the agents the daemon detects (claude found, version). | – | done (branch `od-a1-engine`; evidence and what was not checked: [OD-A1 evidence](#od-a1-evidence-29-nov-2026)) |
 | OD-A2 | **Projects are real.** S27 lists, creates (four domain choices plus idea), deletes and restores projects through the daemon; the Rust server creates the project's eight stages keyed on the daemon's id. Opening a project shows S35 with its real stages. Reload keeps everything. | OD-A1 | done, part open (branch `od-a2-projects`; evidence and what is open: [OD-A2 evidence](#od-a2-evidence-29-nov-2026)) |
 | OD-A3 | **Chat and generation.** The S35 chat sends to the daemon's run API with the local claude CLI, streams the reply, has Stop, and settles credits in the Rust ledger. Artifacts the run writes appear on the S29 canvas as sandboxed live previews (Preview and Document views work). | OD-A2 | done, part open (branch `od-a3-generation`; evidence and what is open: [OD-A3 evidence](#od-a3-evidence-30-nov-2026)) |
+| OD-A3b | **Follow-ups to OD-A3.** A run on the user's own agent (or API key) records its tokens and costs no Spekin credits; the chat draws the reply's Markdown; a run stopped or failed after writing a file leaves the frame at the revision of what is on disk. | OD-A3 | done, part open (branch `od-a3b-credits-markdown`, code `6cb1dc1`, no pull request; evidence and what is open: [OD-A3b evidence](#od-a3b-evidence-30-nov-2026)) |
 | OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | open |
 | OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | open |
 | OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | open |
@@ -78,25 +79,50 @@ Live mode only. The sample app and every board are unchanged; no board generator
 - A frame kept its old revision number: the engine records a version after the file is written, so revisions are read again when a run ends.
 - The real run showed a raw `<od-done …/>` tag in the chat; OpenDesign's control markers are now removed as its own chat does.
 
-**Decisions for the owner**
+**Decisions for the owner** (the first is decided and built: [OD-A3b](#od-a3b-evidence-30-nov-2026))
 
 - **Local runs are charged to the ledger.** This card asked for it, but [ADR 0005](../adr/0005-model-sources.md) says Local CLI uses no Spekin credits. Recommendation: keep recording the tokens, but as usage that does not count against the paid cap, and amend ADR 0005, before any billing is real.
 - Cache tokens are not counted (the real run reported 8 input tokens). Recommendation: keep so while credits are a record only.
 
 **Open**
 
-- The chat shows the reply as plain text: Markdown marks (`**bold**`, lists) are visible.
+- ~~The chat shows the reply as plain text.~~ Fixed in OD-A3b.
 - The engine passes a reply on a whole line at a time (OpenDesign does the same).
 - A task of two engine runs reads as one reply while it runs and as two after a reload.
 - Chat is on the Design stage only. Not in live mode: attach, mention, context list, history, new chat, collapse, Compare, board tools, moving or resizing frames, accepting a frame. The stage bar still says "Not started" with drafts on the board.
 - New projects skip the engine's discovery questions (`skipDiscoveryBrief`); there is no question form in Spekin's chat. Projects made before this card ask in plain words.
 - An install with no project has no Home composer (the first-run view); its first project comes from the dialog.
-- A run that was stopped or failed after writing a file keeps the engine's older revision number.
+- ~~A run that was stopped or failed after writing a file keeps the engine's older revision number.~~ Fixed in OD-A3b.
 - Settling leftover holds reads the latest conversation only; two open tabs can race (the second settle is refused and ignored).
 - Live chat, frame and error states are not drawn on any board.
 
 **Not checked:** a real run's Stop, failure or second turn (mock only); real Codex or any agent but claude; agent not signed in against a real CLI; 1024 and phone widths, keyboard and screen reader on the live screens; two tabs; a project with many or non-root HTML files; a preview address expiring after a long idle; `od-c` proofs, `gate:od`, reach, PgStore on a real Postgres, Node 24, Windows and Linux, GitHub CI (no pull request opened).
 
+### OD-A3b evidence (30 Nov 2026)
+
+Live mode only. No board generator was edited, so the sample app and every board are unchanged. No dependency was added.
+
+**What changed**
+
+- **Credits** (lead decision, ADR 0005): a ledger run now carries its source. Only `hosted` holds and spends credits. A `local_cli` or `api_provider` run (`Ledger::reserve_for`, `runs/reserve` with `source`) holds 0, can only be settled at 0, is refused by no cap, takes no concurrency slot, and keeps its tokens on the run and its ledger entry. `GET /api/projects/{id}/usage` adds `outside` (runs, input and output tokens). The audit says who bills. Ledgers saved before this read as Hosted. A hold the OD-A3 app left open is released at 0 credits, with its tokens in the note.
+- **Where it shows:** the top-bar meter reads "0 of 5,000 cr · N tokens, billed by your agent's plan" (below 1280 px the phrase leaves the bar and stays in the button's tooltip); S36 usage lists runs, tokens in / out ("not reported" when none) and "Spekin credits used: none"; the composer says "no Spekin credits".
+- **Markdown** (`ui/Markdown.tsx`): headings, paragraphs, lists (nested), quotes, rules, code, bold, italics, links. It builds React elements only, so raw HTML stays visible words; links only to `http`, `https` and `mailto`, new tab, `rel="noopener noreferrer"`; images are links, never loaded; searches and nesting are bounded.
+- **Revision after stop or failure:** the engine records file versions only for a successful run. After any other end (also found at the next read of the project) the app compares each HTML file with the engine's current version and, when they differ, records one (`POST …/files/{name}/versions`, source `ai`). If that fails the frame shows no number rather than an old one.
+
+**Checks** (macOS; all rerun after merging `origin/main` with OD-C13)
+
+- `npm run e2e:live`: od-a1, od-a2 and od-a3 pass, 166 checks, 80 of them od-a3. od-a3 now checks: 0 credits and the mock's tokens in meter, ledger, audit and S36; a Markdown reply drawn as `<strong>`, `<li>` and one safe link, with its `<script>` and `<img onerror>` shown as words and not run; stop after a write gives r3 (engine text equal to disk, no further version on reload); failure after a write gives r4; the meter at 1024 px; 0 page and console errors; no process left. od-a2 now expects 0 credits and 2,424 tokens.
+- `npm run harness` 163/163 and `npm run e2e:sweep` 163/163 (port 5197). `npm run gate` exit 0 (vitest 46 files, 390 tests; Rust 442 passed; 35 boards pass the lint, 189 states). The live run set `OD_A3_*_PORT` because another worktree held 5199.
+- The Markdown, 1024 px and usage-card screenshots in `tools/e2e/out/` were looked at (not committed).
+
+**Open**
+
+- No live screen starts a Hosted or API provider run yet: the live chat always sends `local_cli`. The API provider rule is proven in Rust and the server tests only.
+- The live meter, usage card and Markdown reply are not drawn on any board.
+- Markdown tables show as plain lines.
+- The caps and the "used 0 of 5,000 credits" line still show, although local runs never move them.
+
+**Not checked:** a real claude run (mock only); other agents; a leftover pre-change hold on real data (unit test only); two tabs ending the same run (each may record the same text as a version); a Vite-style project, whose raw read may differ from disk and so record a version again; many or non-root HTML files (an HTML file with no version gets r1 after a stopped or failed run); Design stage at 1024 px, phone width, keyboard and screen reader; `e2e:offline`, `gate:od`, `od-c` proofs, reach, PgStore on a real Postgres, Node 24, Windows and Linux, GitHub CI (no pull request).
 ### OD-A7 evidence (30 Nov 2026)
 
 **Continue prompt** (paste into any agent):
@@ -303,7 +329,7 @@ Drive the real flow in a headless browser against `npm run app`: 0 page errors, 
 Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-B0 (#98), OD-B1 (#105), OD-B2 (#106). `npm run app` is usable: create a project from an idea, a real local claude run streams into the chat, and the HTML it writes shows as draft frames on the Design canvas (a real run took 143 s).
 
 Next, in this order:
-1. **OD-A3b** (lead decision, follows ADR 0005): local CLI runs record tokens as usage but charge no Spekin credits; the chat renders Markdown; a run stopped or failed after writing a file gets the right revision number.
+1. **OD-A3b** is built on branch `od-a3b-credits-markdown` and waits for the lead to merge ([evidence](#od-a3b-evidence-30-nov-2026)).
 2. **OD-C13** (od-parity track, handed over by spekin-87): done by spekin-87, see the OD-C13 row in docs/handoff/opendesign-parity.md.
 3. OD-A4 to OD-A7, then OD-B3 onward (runs and artifacts groups).
 

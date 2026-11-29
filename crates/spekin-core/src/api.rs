@@ -7,8 +7,8 @@ use ts_rs::TS;
 
 use crate::{
     ArtifactRevisionRecord, AuditEntry, AuditError, BoardSnapshot, ContextChip, Contract, Evidence,
-    ManifestSelection, MatrixRow, ProjectEntry, RequiredInput, Revision, RunEstimate, RunTokens,
-    SkillEdit, SkillManifest, StageId, UpdatePolicy,
+    ManifestSelection, MatrixRow, ModelSourceKind, ProjectEntry, RequiredInput, Revision,
+    RunEstimate, RunTokens, SkillEdit, SkillManifest, StageId, UpdatePolicy,
 };
 
 /// Typed error body returned by `spekin-server` on 4xx/5xx responses.
@@ -43,6 +43,10 @@ pub struct ReserveRunRequest {
     pub person_id: String,
     pub idempotency_key: String,
     pub estimate: RunEstimate,
+    /// Who bills the run; Hosted when absent. Any other source holds no credits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source: Option<ModelSourceKind>,
 }
 
 /// Request body for `POST /api/skills/check-update`.

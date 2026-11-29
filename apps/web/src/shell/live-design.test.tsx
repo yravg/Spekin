@@ -137,6 +137,24 @@ describe('the Design chat', () => {
     expect(chat.stop).toHaveBeenCalled();
   });
 
+  it("draws the reply's Markdown, never its HTML, and says who bills the run", async () => {
+    const reply = '**Done.**\n\n- one\n- see [docs](https://example.com)\n\n<script>window.pwned = 1</script>';
+    const { chat, change } = fake({ ...idle, turns: [{ id: 'u1', role: 'user', text: '**mine** stays as typed', steps: [] }, { id: 'a1', role: 'assistant', text: reply, steps: [], status: 'succeeded' }] });
+    await draw(chat);
+    expect(q('.sp-ai strong')?.textContent).toBe('Done.');
+    expect(container.querySelectorAll('.sp-ai li')).toHaveLength(2);
+    expect(q('.sp-ai a')?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(q('.sp-ai a')?.getAttribute('target')).toBe('_blank');
+    expect(q('.sp-ai script')).toBeNull();
+    expect(q('.sp-ai')?.textContent).toContain('<script>window.pwned = 1</script>');
+    expect(q('.sp-ub')?.textContent).toBe('**mine** stays as typed');
+    expect(q('.sp-est')?.textContent).toBe('no Spekin credits');
+    await change({ run: { phase: 'reserving', runId: null, startedAt: Date.now(), step: '', agentName: 'Claude Code', tokens: 0 } });
+    expect(q('.sp-run')?.textContent).toContain('Recording the run');
+    expect(q('.sp-run')?.textContent).toContain("Billed by your agent's plan");
+    expect(text()).not.toContain('Holding');
+  });
+
   it('sends the idea once when Home asked for it', async () => {
     markAutoSend('p-1');
     const { chat } = fake({ ...idle, turns: [], frames: [] });

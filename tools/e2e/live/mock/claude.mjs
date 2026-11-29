@@ -2,10 +2,13 @@
 // OpenDesign's own mock renderer (vendor/open-design/mocks/lib/format-claude.mjs, zero tokens) and,
 // unlike OpenDesign's replay mocks, writes the file it says it wrote, so the artifact path is real.
 // The latest marker in the prompt picks the behaviour:
-//   (none)       write index.html, version 1
-//   [mock:v2]    rewrite index.html, version 2
-//   [mock:slow]  talk for a minute, write nothing (for Stop)
-//   [mock:fail]  exit 1 with an error on stderr
+//   (none)             write index.html, version 1
+//   [mock:v2]          rewrite index.html, version 2
+//   [mock:md]          answer in Markdown with raw HTML in it, write nothing
+//   [mock:slow]        talk for a minute, write nothing (for Stop)
+//   [mock:stopwrite]   rewrite index.html, version 3, then talk for a minute (for Stop)
+//   [mock:fail]        exit 1 with an error on stderr, write nothing
+//   [mock:failwrite]   rewrite index.html, version 4, then exit 1
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
 // writes the four planning files; changed interview answers are written into them.
 import { writeFile } from 'node:fs/promises';
@@ -177,29 +180,53 @@ const text = said(prompt);
 const planningAt = text.lastIndexOf('[spekin:planning:');
 if (planningAt >= 0 && planningAt > text.lastIndexOf('[mock:')) await planning(text.slice(planningAt));
 
-const marks = [...prompt.matchAll(/\[mock:(v2|slow|fail)\]/g)];
+const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite)\]/g)];
 const mode = marks.length ? marks[marks.length - 1][1] : 'v1';
+const file = join(process.cwd(), 'index.html');
 
-if (mode === 'fail') {
+if (mode === 'fail' || mode === 'failwrite') {
+  if (mode === 'failwrite') await writeFile(file, page(4));
   console.error('mock claude: the upstream request failed');
   process.exit(1);
 }
 
+const slow = mode === 'slow' || mode === 'stopwrite';
+
 const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
-if (mode === 'slow') {
-  // One sentence a line: the engine passes the reply on a whole line at a time.
-  events.push({ type: 'report', content: 'Still working on it.\n'.repeat(100) });
-} else {
-  const version = mode === 'v2' ? 2 : 1;
-  const file = join(process.cwd(), 'index.html');
+const write = async (version) => {
   await writeFile(file, page(version));
   events.push(
     { type: 'tool_call', obs_id: 'toolu_mock_write_' + version, name: 'Write', input: { file_path: file, content: page(version) } },
     { type: 'tool_result', obs_id: 'toolu_mock_write_' + version, output: 'File written', status: 'ok' },
-    {
-      type: 'report',
-      content: version === 1 ? 'Drew the budget tracker as index.html. It is a draft for you to review.' : 'Changed the budget tracker: new background and the new spent figure.',
-    },
   );
+};
+// One sentence a line: the engine passes the reply on a whole line at a time.
+const talk = () => events.push({ type: 'report', content: 'Still working on it.\n'.repeat(100) });
+const MARKDOWN = [
+  '## What changed',
+  '',
+  'The **spent figure** is the *only* number that moved; see [the notes](https://example.com/notes).',
+  '',
+  '- first item with `code`',
+  '- second item',
+  '',
+  "<script>window.__spekinPwned = 'script'</script>",
+  '<img src="x" onerror="window.__spekinPwned = \'img\'">',
+  '[a trap](javascript:window.__spekinPwned=1)',
+  '',
+].join('\n');
+
+if (mode === 'slow') talk();
+else if (mode === 'stopwrite') {
+  await write(3);
+  talk();
+} else if (mode === 'md') events.push({ type: 'report', content: MARKDOWN });
+else {
+  const version = mode === 'v2' ? 2 : 1;
+  await write(version);
+  events.push({
+    type: 'report',
+    content: version === 1 ? 'Drew the budget tracker as index.html. It is a draft for you to review.' : 'Changed the budget tracker: new background and the new spent figure.',
+  });
 }
-await reply(events, mode === 'slow' ? '600' : '20');
+await reply(events, slow ? '600' : '20');

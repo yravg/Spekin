@@ -110,3 +110,45 @@ describe('createOdRunClient', () => {
     expect(calls[1]).toMatchObject({ url: '/od/api/app-config', method: 'PUT', body: { agentId: 'claude' } });
   });
 });
+
+describe('keepFileVersion (OD-A3b): a version of what is on disk, for a run the engine recorded none for', () => {
+  const base = '/od/api/projects/p/files/a/index.html/versions';
+  const engineWith = (versions: unknown[], kept: string, disk: string) =>
+    fake((call) => {
+      if (call.url.includes('/raw/')) return new Response(disk);
+      if (call.method === 'POST') return json({ version: { id: 'v-new', version: versions.length + 1, current: true } });
+      if (call.url.endsWith('?bootstrap=0')) return json({ file: {}, versions });
+      return json({ version: { id: 'v-2', version: 2, current: true }, content: kept });
+    });
+  const two = [{ id: 'v-1', version: 1, current: false }, { id: 'v-2', version: 2, current: true }];
+
+  it('records nothing when the current version is what is on disk', async () => {
+    const { client, calls } = engineWith(two, '<h1>same</h1>', '<h1>same</h1>');
+    expect(await client.keepFileVersion('p', 'a/index.html')).toBe(2);
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
+    expect(calls.map((c) => c.url)).toContain(base + '/v-2');
+  });
+
+  it('records the file as a new version when it changed', async () => {
+    const { client, calls } = engineWith(two, '<h1>old</h1>', '<h1>new</h1>');
+    expect(await client.keepFileVersion('p', 'a/index.html')).toBe(3);
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([{ url: base, method: 'POST', body: { source: 'ai' } }]);
+  });
+
+  it('records the first version of a file that has none', async () => {
+    const { client, calls } = engineWith([], '', '<h1>new</h1>');
+    expect(await client.keepFileVersion('p', 'a/index.html')).toBe(1);
+    expect(calls.map((c) => c.method)).toEqual(['GET', 'POST']);
+  });
+
+  it('is not misled by a byte order mark the text reader drops', async () => {
+    const { client, calls } = engineWith(two, '\uFEFF<h1>same</h1>', '<h1>same</h1>');
+    expect(await client.keepFileVersion('p', 'a/index.html')).toBe(2);
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([]);
+  });
+
+  it('fails on an answer that is not a version', async () => {
+    const { client } = fake((call) => (call.method === 'POST' ? json({}) : json({ file: {}, versions: [] })));
+    await expect(client.keepFileVersion('p', 'a/index.html')).rejects.toThrow(OdError);
+  });
+});

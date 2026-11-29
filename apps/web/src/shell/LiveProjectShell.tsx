@@ -192,6 +192,9 @@ export function LiveProjectShell({
   const used = usage?.used ?? 0;
   const cap = usage?.cap ?? 0;
   const pct = cap ? Math.round((used / cap) * 100) : 0;
+  // Runs on the user's own agent: measured in tokens, never charged.
+  const outside = usage?.outside;
+  const tokens = outside ? outside.input_tokens + outside.output_tokens : 0;
   const domain = DOMAINS.find((d) => d.id === project.domain)?.name ?? 'Project';
   const banner = readiness ? (
     <div className="sp-banner" role="status" data-feature="F101">
@@ -224,8 +227,9 @@ export function LiveProjectShell({
               type="button"
               className="sp-meter"
               aria-pressed={view === 'usage'}
-              data-does="Opens Models and usage: the credits of this project and the agents on this computer"
+              data-does="Opens Models and usage: the credits and agent tokens of this project and the agents on this computer"
               data-feature="F111"
+              title={tokens ? "Credits, and the tokens of runs billed by your agent's plan" : undefined}
               onClick={() => navigate(base + 'usage')}
             >
               Credits
@@ -233,6 +237,14 @@ export function LiveProjectShell({
                 <u style={{ width: pct + '%' }} />
               </i>
               <b>{used.toLocaleString('en-US')}</b> of {cap.toLocaleString('en-US')} cr
+              {tokens ? (
+                <span className="ap-live-tokens">
+                  <b>{tokens.toLocaleString('en-US')}</b>{' '}
+                  <span>
+                    tokens<span className="by">, billed by your agent&apos;s plan</span>
+                  </span>
+                </span>
+              ) : null}
             </button>
           ) : null}
         </header>
@@ -253,7 +265,7 @@ export function LiveProjectShell({
                   </p>
                 ) : null}
                 <LiveAgentsCard client={engine} choices={choices} onChosen={() => void chat.checkAgent()} />
-                <LiveCliUsageCard used={used} />
+                <LiveCliUsageCard usage={outside} />
               </div>
             </section>
           ) : stage.id === 'design' ? (

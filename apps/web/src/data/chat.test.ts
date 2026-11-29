@@ -9,7 +9,7 @@ import type { OdFile, OdMessage, OdRun, OdRunEvent, OdRunRequest } from './od-ru
 
 const claude: AgentInfo = { id: 'claude', name: 'Claude Code', bin: 'claude', available: true, authStatus: 'ok' };
 const codex: AgentInfo = { id: 'codex', name: 'Codex CLI', bin: 'codex', available: true };
-const usageOf = (used: number, reserved = 0): UsageSnapshot => ({ used, reserved, pending: 0, committed: used, cap: 5000, left: 5000 - used - reserved, severity: 'calm' });
+const usageOf = (outside?: UsageSnapshot['outside']): UsageSnapshot => ({ used: 0, reserved: 0, pending: 0, committed: 0, cap: 5000, left: 5000, severity: 'calm', ...(outside ? { outside } : {}) });
 
 const delta = (text: string): OdRunEvent => ({ event: 'agent', data: { type: 'text_delta', delta: text } });
 const tool = (name: string, path: string): OdRunEvent => ({ event: 'agent', data: { type: 'tool_use', id: 't-' + path, name, input: { file_path: path } } });
@@ -21,15 +21,17 @@ const html = (name: string, mtime: number): OdFile => ({ name, path: name, type:
 
 type Script = (emit: (e: OdRunEvent) => void, cancelled: Promise<void>) => Promise<void> | void;
 
-function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?: Script[]; messages?: OdMessage[]; files?: OdFile[]; active?: OdRun[]; holds?: string[]; refuseReserve?: ApiError; refuseStart?: OdError } = {}) {
+function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?: Script[]; messages?: OdMessage[]; files?: OdFile[]; active?: OdRun[]; holds?: string[]; hostedHolds?: string[]; keepFails?: boolean; refuseReserve?: ApiError; refuseStart?: OdError } = {}) {
   const log: string[] = [];
   const started: OdRunRequest[] = [];
   const settled: SettleRunRequest[] = [];
-  const holds = new Set<string>(options.holds ?? []);
+  const holds = new Map<string, Reservation['source']>([...(options.holds ?? []).map((id) => [id, 'local_cli'] as const), ...(options.hostedHolds ?? []).map((id) => [id, 'hosted'] as const)]);
   const stored = [...(options.messages ?? [])];
   let files = options.files ?? [];
-  let used = 0;
+  let outside: UsageSnapshot['outside'];
   let revision = 1;
+  /** The revision the engine records when it is asked to keep what is on disk. */
+  let onDisk: number | null = null;
   let conversations = stored.length ? 1 : 0;
   const cancels = new Map<string, () => void>();
   const cancelled = (id: string) => new Promise<void>((resolve) => cancels.set(id, resolve));
@@ -77,29 +79,38 @@ function world(options: { agents?: AgentInfo[]; choice?: string | null; scripts?
     },
     files: async () => files,
     fileRevision: async () => revision,
+    async keepFileVersion(_id, name) {
+      log.push('keep ' + name);
+      if (options.keepFails) throw new OdError('down', 'no answer');
+      revision = onDisk ?? revision;
+      return revision;
+    },
     previewUrl: async (_id, name) => ({ src: '/od/preview/' + name, expiresAt: Number.MAX_SAFE_INTEGER }),
   };
   const ledger: ChatLedger = {
-    usage: async () => usageOf(used, holds.size * 36),
-    activeRuns: async () => [...holds].map((run_id) => ({ run_id }) as Reservation),
-    estimate: async (_id, req) => req,
+    usage: async () => usageOf(outside),
+    activeRuns: async () => [...holds].map(([run_id, source]) => ({ run_id, source }) as Reservation),
     async reserve(_id, req) {
       if (options.refuseReserve) throw options.refuseReserve;
-      log.push('reserve ' + req.run_id + ' ' + req.estimate.reserve);
-      holds.add(req.run_id);
+      log.push('reserve ' + req.run_id + ' ' + req.source + ' ' + req.estimate.reserve);
+      holds.set(req.run_id, req.source ?? 'hosted');
       return {} as Reservation;
     },
     async settle(_id, req) {
       log.push('settle');
       settled.push(req);
       holds.delete(req.run_id);
-      if (req.tokens) used += Math.ceil((req.tokens.input_tokens + req.tokens.output_tokens) / 1000);
+      outside = {
+        runs: (outside?.runs ?? 0) + 1,
+        input_tokens: (outside?.input_tokens ?? 0) + (req.tokens?.input_tokens ?? 0),
+        output_tokens: (outside?.output_tokens ?? 0) + (req.tokens?.output_tokens ?? 0),
+      };
       return {};
     },
   };
   let n = 0;
   const chat = createLiveChat('p', { engine, ledger, newId: () => 'id-' + ++n, wait: async () => {} });
-  return { chat, log, started, settled, holds, stored, afters, setFiles: (next: OdFile[]) => (files = next), setRevision: (next: number) => (revision = next) };
+  return { chat, log, started, settled, holds, stored, afters, setFiles: (next: OdFile[]) => (files = next), setRevision: (next: number) => (revision = next), setOnDisk: (next: number) => (onDisk = next) };
 }
 
 const reply = (state: ReturnType<ReturnType<typeof world>['chat']['state']>) => state.turns.filter((t) => t.role === 'assistant').at(-1);
@@ -126,7 +137,7 @@ describe('what the chat shows of a reply', () => {
 });
 
 describe('a design run', () => {
-  it('reserves first, starts claude by default, streams the reply and settles with the reported tokens', async () => {
+  it('records the run first with no credit hold, streams the reply of claude and settles with the reported tokens', async () => {
     const seen: string[] = [];
     const w = world({
       scripts: [
@@ -147,7 +158,8 @@ describe('a design run', () => {
     await w.chat.send('  A one-screen budget tracker  ');
 
     const state = w.chat.state();
-    expect(w.log).toEqual(['createConversation', 'reserve id-2 36', 'start', 'settle']);
+    // The engine records a successful run's file versions itself.
+    expect(w.log).toEqual(['createConversation', 'reserve id-2 local_cli 0', 'start', 'settle']);
     expect(w.started[0]).toMatchObject({
       agentId: 'claude',
       projectId: 'p',
@@ -168,7 +180,7 @@ describe('a design run', () => {
     expect(w.settled).toEqual([{ run_id: 'id-2', actual: 0, tokens: { input_tokens: 12_000, output_tokens: 3_000 } }]);
     expect(state.run).toBeNull();
     expect(state.problem).toBeNull();
-    expect(state.usage?.used).toBe(15);
+    expect(state.usage).toMatchObject({ used: 0, outside: { runs: 1, input_tokens: 12_000, output_tokens: 3_000 } });
     expect(state.frames).toEqual([{ path: 'index.html', title: 'index.html', mtime: 5, size: 10, revision: 1, src: '/od/preview/index.html?v=5' }]);
   });
 
@@ -337,11 +349,11 @@ describe('what went wrong, in words', () => {
     expect(w.log).toEqual([]);
   });
 
-  it('the ledger refuses the hold: no run starts', async () => {
-    const refuseReserve = new ApiError('http', 'project cap exceeded', { url: 'u', status: 422, code: 'project_cap_exceeded' });
+  it('the ledger refuses the record: no run starts', async () => {
+    const refuseReserve = new ApiError('http', 'run id-2 already exists', { url: 'u', status: 409, code: 'duplicate_run' });
     const w = world({ refuseReserve });
     expect(await w.chat.send('Hello there')).toBe(false);
-    expect(w.chat.state().problem).toMatchObject({ kind: 'credits', detail: expect.stringContaining('project cap exceeded') });
+    expect(w.chat.state().problem).toMatchObject({ kind: 'ledger', title: 'The run could not be recorded', detail: expect.stringContaining('already exists') });
     expect(w.started).toHaveLength(0);
     expect(w.chat.state().run).toBeNull();
   });
@@ -369,6 +381,64 @@ describe('what went wrong, in words', () => {
     expect(w.chat.state().problem).toMatchObject({ kind: 'run-failed', title: 'The run failed', detail: expect.stringContaining('the upstream request failed') });
     expect(reply(w.chat.state())?.status).toBe('failed');
     expect(w.settled).toHaveLength(1);
+  });
+});
+
+// The engine records a file version only for a run that succeeded (OD-A3b).
+describe('a run that is stopped or fails after it has written a file', () => {
+  const wrote = (w: () => ReturnType<typeof world>, status: 'canceled' | 'failed'): Script => async (emit, cancelled) => {
+    emit(start);
+    w().setFiles([html('index.html', 9)]);
+    w().setOnDisk(2);
+    emit(tool('Write', '/x/index.html'));
+    emit(toolDone('/x/index.html'));
+    if (status === 'canceled') await cancelled;
+    emit(end(status));
+  };
+
+  it('stopped: the frame shows the new revision of what is on disk', async () => {
+    const w: ReturnType<typeof world> = world({ scripts: [wrote(() => w, 'canceled')] });
+    const done = w.chat.send('Change it');
+    await until(() => w.chat.state().frames.length === 1);
+    expect(w.chat.state().frames[0]?.revision).toBe(1);
+    await w.chat.stop();
+    await done;
+    expect(w.log).toContain('keep index.html');
+    expect(w.chat.state().frames[0]).toMatchObject({ mtime: 9, revision: 2 });
+  });
+
+  it('failed: the frame shows the new revision of what is on disk', async () => {
+    const w: ReturnType<typeof world> = world({ scripts: [wrote(() => w, 'failed')] });
+    await w.chat.send('Change it');
+    expect(reply(w.chat.state())?.status).toBe('failed');
+    expect(w.log).toContain('keep index.html');
+    expect(w.chat.state().frames[0]).toMatchObject({ mtime: 9, revision: 2 });
+  });
+
+  it('shows no revision rather than an old one when the engine cannot keep the version', async () => {
+    const w: ReturnType<typeof world> = world({ keepFails: true, scripts: [wrote(() => w, 'failed')] });
+    await w.chat.send('Change it');
+    expect(w.chat.state().frames[0]).toMatchObject({ mtime: 9, revision: null });
+    expect(w.chat.state().run).toBeNull();
+  });
+
+  it('ended while no page was open: the next read keeps the version', async () => {
+    const messages: OdMessage[] = [
+      { id: 'u0', role: 'user', content: 'A tracker' },
+      { id: 'a0', role: 'assistant', content: 'Dre', runStatus: 'failed' },
+    ];
+    const w = world({ messages, files: [html('index.html', 9)] });
+    w.setOnDisk(2);
+    await w.chat.load();
+    await until(() => w.chat.state().frames[0]?.revision === 2);
+    expect(w.log).toEqual(['keep index.html']);
+  });
+
+  it('after a run that succeeded, a read writes nothing in the engine', async () => {
+    const w = world({ messages: [{ id: 'a0', role: 'assistant', content: 'Drew it.', runStatus: 'succeeded' }], files: [html('index.html', 9)] });
+    await w.chat.load();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(w.log).toEqual([]);
   });
 });
 
@@ -407,6 +477,13 @@ describe('load', () => {
       { run_id: 'a0', actual: 0, tokens: { input_tokens: 4000, output_tokens: 1000 } },
       { run_id: 'ghost', actual: 0, note: 'the run never started' },
     ]);
+  });
+
+  it('releases a hold made before local runs stopped costing credits without charging it', async () => {
+    const w = world({ messages: stored, hostedHolds: ['a0'] });
+    await w.chat.load();
+    await until(() => w.settled.length === 1);
+    expect(w.settled).toEqual([{ run_id: 'a0', actual: 0, note: 'held before local runs stopped costing credits; 4000 input + 1000 output tokens' }]);
   });
 
   it('joins a run that is still going, leaves its hold alone and settles it at the end', async () => {

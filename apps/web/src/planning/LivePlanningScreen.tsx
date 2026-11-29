@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { PlanningArtifact } from '@spekin/contracts';
-import { DESIGN_RUN_ESTIMATE, type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
+import { type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
 import type { LiveProject } from '../data/live';
 import { DOMAINS } from '../projects/ProjectsHome';
 import { ChatPanel } from '../shell/ChatPanel';
@@ -53,9 +53,9 @@ function Problem({ problem, onModels, onResend, onCheck }: { problem: ChatProble
       </p>
       <div className="ap-live-actions">
         {problem.kind === 'agent-signin' ? <Btn label="Check again" sm cls="ink" does="Asks the engine again whether the agent is signed in" feature="F296" onClick={onCheck} /> : null}
-        {resend ? <Btn label="Send again" sm cls="ink" does="Sends your last message again; its run reserves credits first" feature="F114" onClick={resend} /> : null}
+        {resend ? <Btn label="Send again" sm cls="ink" does="Sends your last message again as a new run of your agent" feature="F114" onClick={resend} /> : null}
         {reload ? <Btn label="Reload" sm cls="ink" does="Reloads the page and reads the conversation again" feature="F114" onClick={() => window.location.reload()} /> : null}
-        {agent || resend || problem.kind === 'credits' ? (
+        {agent || resend || problem.kind === 'ledger' ? (
           <Btn label="Models and usage" sm does="Opens Models and usage: the agents on this computer and the credits of this project" feature="F111" onClick={onModels} />
         ) : null}
       </div>
@@ -65,7 +65,7 @@ function Problem({ problem, onModels, onResend, onCheck }: { problem: ChatProble
 
 function runLine(run: NonNullable<ChatState['run']>, now: number): [string, string, string] {
   const title = { reserving: 'Reserving credits', starting: 'Starting ' + run.agentName, working: run.agentName + ' is working', stopping: 'Stopping' }[run.phase];
-  const step = run.phase === 'reserving' ? 'Holding up to ' + DESIGN_RUN_ESTIMATE.reserve + ' cr' : run.step || 'Writing the reply';
+  const step = run.phase === 'reserving' ? "Billed by your agent's plan" : run.step || 'Writing the reply';
   const seconds = Math.max(0, Math.round((now - run.startedAt) / 1000));
   return [title, step, (run.tokens ? run.tokens.toLocaleString('en-US') + ' tokens · ' : '') + seconds + ' s'];
 }
@@ -191,7 +191,7 @@ export function LivePlanningScreen({
         sub={busy ? 'Working' : written.length ? written.length + ' of ' + ARTIFACTS.length + ' written' : 'Nothing written yet'}
         placeholder={written.length ? 'Ask for a change to the plan…' : 'Add something the plan should consider…'}
         draft={draft}
-        model={{ source: 'Local', name: talk.agent?.name ?? 'Looking for an agent…', est: 'holds ' + DESIGN_RUN_ESTIMATE.reserve + ' cr' }}
+        model={{ source: 'Local', name: talk.agent?.name ?? 'Looking for an agent…', est: 'no Spekin credits' }}
         width={chatWidth}
         onResize={(delta) => setChatWidth((chatWidth ?? 344) + delta)}
         {...(talk.run ? { run: runLine(talk.run, now) } : {})}

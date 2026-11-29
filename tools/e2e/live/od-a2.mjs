@@ -253,8 +253,8 @@ try {
   // Its design run ends and is settled before the flow goes on (od-a3 proves the run itself).
   await page.locator('.sp-ai[data-turn="succeeded"]').waitFor({ timeout: 90_000 });
   await page.locator('.can-fr[data-frame="index.html"]').waitFor({ timeout: 60_000 });
-  await page.locator('.sp-meter', { hasText: /3\s*of 5,000/ }).waitFor({ timeout: 60_000 });
-  pass('the composer started a design run: its reply, its frame and 3 settled credits');
+  await page.locator('.sp-meter', { hasText: /0\s*of 5,000 cr.*2,424\s*tokens/s }).waitFor({ timeout: 60_000 });
+  pass("the composer started a design run: its reply, its frame, 2,424 tokens billed by the agent's plan and no credits");
   const idTwo = new URL(page.url()).pathname.split('/')[2];
   await shell.waitFor();
   const nameTwo = (await page.locator('.sp-proj b').textContent()) ?? '';

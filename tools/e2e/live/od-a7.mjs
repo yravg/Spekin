@@ -227,7 +227,10 @@ try {
   const stored = await api('/api/projects/' + id + '/stages');
   check(stored[0].text === 'Ready for review' && stored[1].text === 'Draft to review', 'the stages are the Rust server\'s');
   check((await api('/api/projects/' + id + '/planning')).accepted.length === 0, 'the model accepted nothing');
-  await until('the top-bar meter shows the settled credits', async () => (await meter()).includes('3 of 5,000'));
+  // OD-A3b (ADR 0005): a local agent run records its tokens and charges no Spekin credits.
+  await until('the top-bar meter shows 0 credits and the planning run\'s tokens', async () => { const m = await meter(); return m.includes('0 of 5,000') && /[1-9][\d,]* tokens/.test(m); });
+  const tokensOf = (m) => Number((m.match(/([\d,]+) tokens/) || [, '0'])[1].replace(/,/g, ''));
+  const firstTokens = tokensOf(await meter());
 
   // 3. S04, S05, S06 and S07 show the real files.
   await until('S04 shows the interview questions with the proposed answers', async () =>
@@ -267,7 +270,7 @@ try {
   await until('the decision log follows it', async () => (await screen('S05').innerText()).includes(ANSWER));
   await tab('Spec').click();
   await until('the specification follows it', async () => (await screen('S07').innerText()).includes(ANSWER));
-  await until('the second run is settled too', async () => (await meter()).includes('6 of 5,000'));
+  await until('the second run is settled too: more tokens, still 0 credits', async () => { const m = await meter(); return m.includes('0 of 5,000') && tokensOf(m) > firstTokens; });
 
   // 5. Accept is the person's action and makes a Rust revision.
   await tab('Pitch').click();
