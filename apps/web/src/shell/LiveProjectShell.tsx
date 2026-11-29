@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { PlanningArtifact } from '@spekin/contracts';
 import { liveChat, type LiveChat } from '../data/chat';
 import { liveProjects, type LiveOpened, type LiveProjects } from '../data/live';
 import { odClient, type OdClient } from '../data/od';
 import { odRunClient, type OdRunClient } from '../data/od-run';
 import { isStageId, SAMPLE_PROJECT_ID, type DataMode, type SampleStage, type StageId } from '../data/source';
+import { LiveHandoffScreen } from '../delivery/LiveHandoffScreen';
+import { LiveExportScreen } from '../export/LiveExportScreen';
 import { LiveAgentsCard, LiveCliUsageCard } from '../models/LiveAgents';
 import { ARTIFACTS, livePlanning, type LivePlanning } from '../planning/live-planning';
 import { LivePlanningScreen } from '../planning/LivePlanningScreen';
@@ -142,6 +144,7 @@ export function LiveProjectShell({
     if (openedId === id) void planning.load();
   }, [planning, openedId, id]);
   const [search] = useSearchParams();
+  const { pathname } = useLocation();
 
   // Loading draws nothing, as the sample shell does.
   if (state.at === 'loading') return null;
@@ -268,6 +271,10 @@ export function LiveProjectShell({
                 <LiveCliUsageCard usage={outside} />
               </div>
             </section>
+          ) : stage.id === 'design' && asked === 'handoff' ? (
+            <LiveHandoffScreen key={project.id} projectId={project.id} banner={banner} />
+          ) : stage.id === 'spec' && pathname.endsWith('/spec/export') ? (
+            <LiveExportScreen key={project.id} projectId={project.id} banner={banner} />
           ) : stage.id === 'design' ? (
             <LiveDesign key={project.id} project={project} chat={chat} banner={banner} />
           ) : planned ? (

@@ -261,6 +261,7 @@ export function LivePlanningScreen({
             </button>
           ))}
           <span className="sp-fill" />
+          <Btn label="Export" sm icon="download" does="Opens the export: the accepted planning files and DESIGN.md as a zip of Markdown" feature="F521" onClick={() => navigate(base + 'spec/export')} />
         </div>
         {ready && state.readProblem ? (
           <div className="sp-banner bad ap-live-problem" role="alert">

@@ -7,6 +7,7 @@
 
 pub mod api;
 pub mod audit;
+pub mod bundle;
 pub mod cloud;
 pub mod context;
 pub mod contracts;
@@ -36,6 +37,11 @@ pub use api::{
 pub use audit::{
     AuditAction, AuditEntry, AuditError, AuditEvent, AuditLog, GENESIS_HASH, head_hash, verify,
     verify_with_head,
+};
+pub use bundle::{
+    Bundle, BundleEntry, BundleError, BundleItem, BundleSource, BundleView, DESIGN_KEY, ExportOf,
+    ExportRequest, HandoffFramework, HandoffRequest, LastExport, SealExportRequest,
+    SealHandoffRequest, crc32, export_bundle, handoff_bundle, last_export, zip_store,
 };
 pub use context::{
     BoardArtifact, BoardSnapshot, ContextChip, ContextItemStatus, RequestContext,

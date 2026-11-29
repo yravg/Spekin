@@ -459,6 +459,15 @@ export function LiveDesign({
               {mine.length ? 'Takes (' + mine.length + ')' : 'Takes'}
             </button>
           ) : null}
+          <Btn
+            label="Hand off"
+            sm
+            cls="ink"
+            icon="download"
+            does="Opens the coding hand-off: the accepted frames as a zip or as text for a coding agent"
+            feature="F261"
+            onClick={() => navigate('/p/' + encodeURIComponent(project.id) + '/design?artifact=handoff')}
+          />
         </div>
         {working.problem ? (
           <div className="sp-banner bad" role="alert">
