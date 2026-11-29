@@ -1,0 +1,14 @@
+{
+  "method": "DELETE",
+  "path": "/api/projects/meranti-gate-log",
+  "query": "",
+  "headers": {
+    "origin": "https://example.invalid"
+  },
+  "body": null,
+  "status": 403,
+  "kind": "json",
+  "response": {
+    "error": "Cross-origin requests are not allowed"
+  }
+}

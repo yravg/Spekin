@@ -1,0 +1,24 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-bad",
+    "name": "x",
+    "metadata": {
+      "kind": "deck"
+    },
+    "automaticStrategyTaskProfile": "prototype"
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "automaticStrategyTaskProfile does not match this automatic Design route"
+    }
+  }
+}

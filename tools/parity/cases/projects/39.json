@@ -1,0 +1,27 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-yard-note",
+  "query": "ensureDir=1",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-yard-note",
+      "name": "Yard Note",
+      "skillId": null,
+      "designSystemId": null,
+      "pendingPrompt": "A note for the yard office",
+      "metadata": {
+        "kind": "other",
+        "nameSource": "prompt"
+      },
+      "createdAt": 1795971355006,
+      "updatedAt": 1795971355006,
+      "lastUserQueryAt": null,
+      "workspaceId": null
+    },
+    "resolvedDir": "<data>/od/projects/meranti-yard-note"
+  }
+}

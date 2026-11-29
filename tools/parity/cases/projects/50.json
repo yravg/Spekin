@@ -1,0 +1,19 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-bad",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "x"
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "PROJECT_NOT_FOUND",
+      "message": "not found"
+    }
+  }
+}

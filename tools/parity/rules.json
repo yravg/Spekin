@@ -11,6 +11,13 @@
     "agents": {
       "unordered": ["$"],
       "private": ["$.agents[*].diagnostics[*].searchedDirs", "$[*].data.diagnostics[*].searchedDirs"]
+    },
+    "projects": {
+      "stateful": true,
+      "mount": "/od",
+      "fresh": { "path": "/api/projects", "empty": "$.projects" },
+      "capture": ["$.conversationId", "$.appliedPluginSnapshotId", "$.project.metadata.scenarioBinding.boundAt", "$.project.metadata.strategyBinding.boundAt"],
+      "ignore": ["$..boundAt"]
     }
   }
 }

@@ -1,0 +1,33 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-chat",
+    "name": "Chat only",
+    "metadata": {
+      "kind": "prototype"
+    },
+    "conversationMode": "chat"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-chat",
+      "name": "Chat only",
+      "skillId": null,
+      "designSystemId": null,
+      "metadata": {
+        "kind": "prototype"
+      },
+      "createdAt": 1795971355447,
+      "updatedAt": 1795971355447,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "83d1b067-26fa-4a24-80b7-fd82bcf9026c"
+  }
+}

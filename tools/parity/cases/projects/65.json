@@ -1,0 +1,13 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-gate-log/share-state",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 409,
+  "kind": "json",
+  "response": {
+    "error": "WORKSPACE_IDENTITY_REQUIRED",
+    "message": "Publishing a public link needs a signed-in workspace. Sign in to OpenDesign Cloud, or use Deploy to publish this file without one."
+  }
+}

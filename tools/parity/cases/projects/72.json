@@ -1,0 +1,18 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-gate-log/tabs",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "tabs": [
+      1
+    ]
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": "tabs must be string[]"
+  }
+}

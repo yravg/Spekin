@@ -1,0 +1,44 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-gate-log",
+    "name": "Meranti gate log",
+    "pendingPrompt": "A gate log for the Meranti Yard",
+    "metadata": {
+      "kind": "prototype"
+    }
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-gate-log",
+      "name": "Meranti gate log",
+      "skillId": null,
+      "designSystemId": null,
+      "pendingPrompt": "A gate log for the Meranti Yard",
+      "metadata": {
+        "kind": "prototype",
+        "scenarioBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "pluginId": "example-web-prototype",
+          "snapshotId": "20284d70-7264-4be8-8a6d-ff0bdfe81675",
+          "taskProfile": "prototype",
+          "boundAt": 1795971354912
+        }
+      },
+      "appliedPluginSnapshotId": "20284d70-7264-4be8-8a6d-ff0bdfe81675",
+      "createdAt": 1795971354844,
+      "updatedAt": 1795971354844,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "661eef05-218f-4894-8b03-7967ecf94e24",
+    "appliedPluginSnapshotId": "20284d70-7264-4be8-8a6d-ff0bdfe81675"
+  }
+}

@@ -20,6 +20,9 @@
 //!
 //! One lock guards the read-check-write steps inside one process. Two servers on the
 //! same data folder are not supported.
+//!
+//! [`DocStore`] keeps other records in the same way, one JSON file per id (OD-B2: the
+//! engine's projects, under `engine/projects/`).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -35,6 +38,9 @@ use spekin_core::{
     AuditLog, GENESIS_HASH, Project, ProjectEntry, ProjectRecord, ProjectState, Revision,
     SkillLibrary, Stage, Store, StoreError, StoreSeed, is_project_id,
 };
+
+mod docs;
+pub use docs::DocStore;
 
 const PROJECTS: &str = "projects";
 const PROJECT_FILE: &str = "project.json";
@@ -212,35 +218,12 @@ impl FsStore {
 
     /// Read a JSON file; `None` when it does not exist.
     fn read<T: DeserializeOwned>(&self, path: &Path) -> Result<Option<T>, StoreError> {
-        let bytes = match fs::read(path) {
-            Ok(bytes) => bytes,
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(io_error(&format!("read {}", self.name_of(path)), &e)),
-        };
-        serde_json::from_slice(&bytes)
-            .map(Some)
-            .map_err(|e| StoreError::Backend(format!("{} is damaged: {e}", self.name_of(path))))
+        read_json(path, &self.name_of(path))
     }
 
     /// Write a JSON file atomically: a temporary file beside it, synced, then renamed.
     fn write<T: Serialize>(&self, path: &Path, value: &T) -> Result<(), StoreError> {
-        let name = self.name_of(path);
-        let bytes = serde_json::to_vec_pretty(value)
-            .map_err(|e| StoreError::Backend(format!("cannot encode {name}: {e}")))?;
-        let temp = path.with_file_name(temp_name(
-            &path.file_name().unwrap_or_default().to_string_lossy(),
-        ));
-        let result = (|| {
-            let mut file = fs::File::create(&temp)?;
-            file.write_all(&bytes)?;
-            file.sync_all()?;
-            fs::rename(&temp, path)?;
-            sync_dir(path.parent())
-        })();
-        result.map_err(|e| {
-            let _ = fs::remove_file(&temp);
-            io_error(&format!("write {name}"), &e)
-        })
+        write_json(path, &self.name_of(path), value)
     }
 
     fn read_record(&self, id: &str) -> Result<Option<ProjectRecord>, StoreError> {
@@ -291,6 +274,38 @@ impl FsStore {
         }
         Ok(file)
     }
+}
+
+/// Read a JSON file; `None` when it does not exist. `name` is how an error names it.
+fn read_json<T: DeserializeOwned>(path: &Path, name: &str) -> Result<Option<T>, StoreError> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(io_error(&format!("read {name}"), &e)),
+    };
+    serde_json::from_slice(&bytes)
+        .map(Some)
+        .map_err(|e| StoreError::Backend(format!("{name} is damaged: {e}")))
+}
+
+/// Write a JSON file atomically: a temporary file beside it, synced, then renamed.
+fn write_json<T: Serialize>(path: &Path, name: &str, value: &T) -> Result<(), StoreError> {
+    let bytes = serde_json::to_vec_pretty(value)
+        .map_err(|e| StoreError::Backend(format!("cannot encode {name}: {e}")))?;
+    let temp = path.with_file_name(temp_name(
+        &path.file_name().unwrap_or_default().to_string_lossy(),
+    ));
+    let result = (|| {
+        let mut file = fs::File::create(&temp)?;
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        fs::rename(&temp, path)?;
+        sync_dir(path.parent())
+    })();
+    result.map_err(|e| {
+        let _ = fs::remove_file(&temp);
+        io_error(&format!("write {name}"), &e)
+    })
 }
 
 /// The folder an id is kept in: `~` marks each capital letter.

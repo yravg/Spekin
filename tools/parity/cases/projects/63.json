@@ -1,0 +1,17 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-gate-log/workspace-scope",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "scope": {
+      "kind": "unbound",
+      "projectId": "meranti-gate-log",
+      "workspaceId": null,
+      "context": null
+    }
+  }
+}

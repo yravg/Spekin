@@ -26,6 +26,11 @@ reused unit must be listed here with its source, version and licence before it i
     app-config.ts, routes/static-resource.ts and daemon.ts, and packages/platform/src/toolchain.ts), changed
     by Spekin (rewritten in Rust; only version, sign-in and profile probes are run). Its agent table,
     definitions.json, is the daemon's own definitions and sign-in messages, copied by tools/parity/agent-defs.mjs.
+  * crates/spekin-server/src/projects: the daemon's project routes ported to Rust (apps/daemon/src/routes/
+    project/index.ts, db.ts, projects.ts, linked-dirs.ts, plugins/{resolve-snapshot,apply,scenario-binding,
+    strategy-binding}.ts and packages/contracts/src/plugins/scenario-defaults.ts), changed by Spekin (rewritten
+    in Rust; file storage instead of SQLite; only the routes listed in the module). Its catalog.json (skill and
+    design system ids, default scenario inputs) is copied by tools/parity/project-catalog.mjs.
   The Apache-2.0 licence text is in LICENSE. It grants no right to OpenDesign's names, logos or marks.
 - Onlook (Apache-2.0): reference for the canvas engine ideas (frames on an infinite canvas, an operation log).
   No Onlook source files are included at this time.

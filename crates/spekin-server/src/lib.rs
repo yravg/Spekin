@@ -13,6 +13,8 @@ pub mod agents;
 pub mod hardening;
 mod health;
 mod live;
+mod local;
+mod projects;
 pub mod seed;
 pub mod skills;
 pub mod stars;
@@ -236,6 +238,8 @@ pub struct AppState {
     projects: Option<FsStore>,
     /// A fixed clock for real projects (tests); `None` reads the system clock.
     live_now: Option<i64>,
+    /// OD-B2: the engine's `projects` records, in the same data folder.
+    engine_projects: Option<projects::EngineProjects>,
     /// IMP-32 hardening values and the redacted rejection log.
     pub config: HardeningConfig,
     /// OD-B1: the computer agent detection looks at (a fake one in tests).
@@ -263,6 +267,7 @@ impl AppState {
             now: DEFAULT_NOW,
             projects: None,
             live_now: None,
+            engine_projects: None,
             config: HardeningConfig::from_env(),
             agents: Arc::new(agents::AgentHost::from_process()),
         }
@@ -307,6 +312,7 @@ impl AppState {
 
     /// Keep real projects in this file store (OD-A2). The sample is unchanged.
     pub fn with_projects(mut self, projects: FsStore) -> Self {
+        self.engine_projects = projects::EngineProjects::under(projects.root()).ok();
         self.projects = Some(projects);
         self
     }
@@ -487,6 +493,7 @@ pub fn router(state: AppState) -> Router {
     let app = Router::new()
         .route("/api/health", get(health::health))
         .merge(agents::routes(&state))
+        .merge(projects::routes(&state))
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))

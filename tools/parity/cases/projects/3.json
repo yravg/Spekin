@@ -1,0 +1,53 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-berth-board",
+    "name": "Berth board",
+    "skillId": null,
+    "designSystemId": "default",
+    "metadata": {
+      "kind": "prototype",
+      "platform": "responsive",
+      "platformTargets": [
+        "responsive"
+      ],
+      "fidelity": "high-fidelity",
+      "nameSource": "user"
+    },
+    "automaticStrategyTaskProfile": "prototype"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-berth-board",
+      "name": "Berth board",
+      "skillId": null,
+      "designSystemId": "default",
+      "metadata": {
+        "kind": "prototype",
+        "platform": "responsive",
+        "platformTargets": [
+          "responsive"
+        ],
+        "fidelity": "high-fidelity",
+        "nameSource": "user",
+        "strategyBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "taskProfile": "prototype",
+          "boundAt": 1795971354976
+        }
+      },
+      "createdAt": 1795971354976,
+      "updatedAt": 1795971354976,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "b890efe7-87ff-45f2-af95-1d18fbd1ac40"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-gate-log",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "metadata": {
+      "kind": "prototype",
+      "linkedDirs": [
+        "relative"
+      ]
+    }
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "INVALID_LINKED_DIR",
+      "message": "linked dir must be an absolute path: relative"
+    }
+  }
+}

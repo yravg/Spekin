@@ -264,10 +264,68 @@ export function normalise(value, rules = {}) {
   return holder.root;
 }
 
-/** The rules for one group: those for all groups plus the group's own. */
+/**
+ * The rules for one group: those for all groups plus the group's own. A stateful group also says
+ * where this server mounts it (`mount`), which values the server creates (`capture`) and how to see
+ * that its data folder is empty (`fresh`).
+ */
 export function rulesFor(file, group) {
-  const list = (kind) => [...(file?.all?.[kind] ?? []), ...(file?.groups?.[group]?.[kind] ?? [])];
-  return { ignore: list('ignore'), unordered: list('unordered'), private: list('private') };
+  const own = file?.groups?.[group] ?? {};
+  const list = (kind) => [...(file?.all?.[kind] ?? []), ...(own[kind] ?? [])];
+  const rules = { ignore: list('ignore'), unordered: list('unordered'), private: list('private') };
+  for (const key of ['stateful', 'mount', 'capture', 'fresh']) if (own[key] !== undefined) rules[key] = own[key];
+  return rules;
+}
+
+// ---- Stateful groups: ids the server creates (card OD-B2) ----
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The value at a rule path, or undefined. A path with wildcards gives its first match. */
+export function valueAt(value, path) {
+  const [found] = matches({ root: value }, parsePath(path));
+  return found?.parent[found.key];
+}
+
+/** A millisecond timestamp (after 2001): large enough that no count or size is mistaken for one. */
+const isMillis = (v) => Number.isSafeInteger(v) && v >= 1e12;
+
+/**
+ * The ids a replay has learnt: recorded id -> the id this server created. `learn` reads one answer at
+ * the capture paths; `swap` puts the new ids into anything recorded (later requests and expected
+ * answers). An id is learnt once, only from an id of the same shape, and no new id stands for two
+ * recorded ones, so a server that mixes records up still shows as a difference. A captured time
+ * stamp (milliseconds) is carried the same way, as an exact number.
+ */
+export function createIdMap(paths = []) {
+  const ids = new Map();
+  const taken = new Set();
+  const times = new Map();
+  const learn = (recorded, actual) => {
+    for (const path of paths) {
+      const was = valueAt(recorded, path);
+      const now = valueAt(actual, path);
+      if (isMillis(was) && isMillis(now) && !times.has(was)) times.set(was, now);
+      if (typeof was !== 'string' || typeof now !== 'string' || !was || !now) continue;
+      if (ids.has(was) || taken.has(now) || UUID.test(was) !== UUID.test(now)) continue;
+      ids.set(was, now);
+      taken.add(now);
+    }
+  };
+  const swapText = (text) => {
+    if (!ids.size) return text;
+    // One pass over the text, so swapped pairs do not chain.
+    const pattern = new RegExp([...ids.keys()].sort((a, b) => b.length - a.length).map(literal).join('|'), 'g');
+    return text.replace(pattern, (id) => ids.get(id));
+  };
+  const swap = (value) => {
+    if (typeof value === 'string') return swapText(value);
+    if (typeof value === 'number') return times.get(value) ?? value;
+    if (Array.isArray(value)) return value.map(swap);
+    if (value === null || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [swapText(k), swap(v)]));
+  };
+  return { learn, swap };
 }
 
 const emptied = (v) => (Array.isArray(v) ? [] : isObject(v) ? {} : typeof v === 'string' ? '[redacted]' : typeof v === 'number' ? 0 : typeof v === 'boolean' ? false : null);
@@ -385,6 +443,7 @@ export function loadCases(casesDir) {
 /**
  * Write one recorded pair as the group's next case. Returns the file, or null when the group already
  * holds the same request with the same answer (ignored values aside), so recording again adds nothing.
+ * A stateful group keeps every pair: its cases are a script, replayed in order.
  */
 export function saveCase(casesDir, record, rulesFile) {
   const group = groupOf(record.path);
@@ -397,7 +456,7 @@ export function saveCase(casesDir, record, rulesFile) {
   const same = ({ n, file, response, events, ...request }) => stableStringify({ ...request, response: normalise(response, rules), events: normalise(events, rules) });
   const existing = loadCases(casesDir)[group] ?? [];
   const wanted = same(record);
-  if (existing.some((c) => same(c) === wanted)) return null;
+  if (!rules.stateful && existing.some((c) => same(c) === wanted)) return null;
   const file = join(casesDir, group, (existing.at(-1)?.n ?? 0) + 1 + '.json');
   mkdirSync(join(casesDir, group), { recursive: true });
   writeFileSync(file, JSON.stringify(record, null, 2) + '\n', { flag: 'wx' });

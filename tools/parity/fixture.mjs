@@ -87,7 +87,7 @@ export function createAgentsFixture(root) {
   return root;
 }
 
-const PASSED = /^(SPK_API_PORT|SPK_WEB_PORT|SPEKIN_OD_PORT|SPEKIN_RECORD_PORT|SPEKIN_CLOUD|SPEKIN_CLOUD_PORT|CARGO_TARGET_DIR|CI|TERM|LANG)$/;
+const PASSED = /^(SPK_API_PORT|SPK_WEB_PORT|SPEKIN_OD_PORT|SPEKIN_RECORD_PORT|SPEKIN_CLOUD|SPEKIN_CLOUD_PORT|SPEKIN_PARITY_TARGET|CARGO_TARGET_DIR|CI|TERM|LANG)$/;
 
 /** The whole environment of a process in the fixture: nothing else is inherited from `base`. */
 export function fixtureEnv(root, base = process.env) {

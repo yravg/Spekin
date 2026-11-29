@@ -1,0 +1,279 @@
+{
+  "method": "GET",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "projects": [
+      {
+        "id": "meranti-crane-poster",
+        "name": "Crane poster again",
+        "skillId": null,
+        "designSystemId": null,
+        "createdAt": 1795971357960,
+        "updatedAt": 1795971357960,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti.plain_1",
+        "name": "Plain",
+        "skillId": null,
+        "designSystemId": null,
+        "pendingPrompt": "",
+        "createdAt": 1795971355750,
+        "updatedAt": 1795971356900,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-berth-board",
+        "name": "Berth board",
+        "skillId": "open-design-landing",
+        "designSystemId": null,
+        "metadata": {
+          "kind": "prototype",
+          "strategyBinding": {
+            "schemaVersion": 1,
+            "provenance": "automatic_default",
+            "taskProfile": "prototype",
+            "boundAt": 1795971354976
+          }
+        },
+        "customInstructions": "Berths first.",
+        "createdAt": 1795971354976,
+        "updatedAt": 1795971356843,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-gate-log",
+        "name": "Meranti gate log, west",
+        "skillId": null,
+        "designSystemId": null,
+        "pendingPrompt": "A gate log for the Meranti Yard",
+        "metadata": {
+          "kind": "prototype",
+          "platform": "desktop",
+          "scenarioBinding": {
+            "schemaVersion": 1,
+            "provenance": "automatic_default",
+            "pluginId": "example-web-prototype",
+            "snapshotId": "20284d70-7264-4be8-8a6d-ff0bdfe81675",
+            "taskProfile": "prototype",
+            "boundAt": 1795971354912
+          }
+        },
+        "appliedPluginSnapshotId": "20284d70-7264-4be8-8a6d-ff0bdfe81675",
+        "createdAt": 1795971354844,
+        "updatedAt": 1795971356758,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-yard-note",
+        "name": "Yard Note",
+        "skillId": null,
+        "designSystemId": null,
+        "metadata": {
+          "kind": "other",
+          "nameSource": "prompt"
+        },
+        "createdAt": 1795971355006,
+        "updatedAt": 1795971356697,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-alias",
+        "name": "Alias skill",
+        "skillId": "open-design-landing",
+        "designSystemId": null,
+        "metadata": {
+          "skipDiscoveryBrief": true
+        },
+        "createdAt": 1795971355720,
+        "updatedAt": 1795971355720,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-motion",
+        "name": "Motion",
+        "skillId": null,
+        "designSystemId": null,
+        "metadata": {
+          "kind": "video",
+          "intent": "motion-design"
+        },
+        "createdAt": 1795971355591,
+        "updatedAt": 1795971355591,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-marketing",
+        "name": "Launch page",
+        "skillId": null,
+        "designSystemId": null,
+        "metadata": {
+          "kind": "prototype",
+          "intent": "marketing",
+          "strategyBinding": {
+            "schemaVersion": 1,
+            "provenance": "automatic_default",
+            "taskProfile": "marketing",
+            "boundAt": 1795971355561
+          }
+        },
+        "createdAt": 1795971355561,
+        "updatedAt": 1795971355561,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-clone",
+        "name": "Clone",
+        "skillId": null,
+        "designSystemId": null,
+        "pendingPrompt": "Copy https://example.invalid/yard",
+        "metadata": {
+          "kind": "prototype",
+          "intent": "web-clone",
+          "skipDiscoveryBrief": true,
+          "scenarioBinding": {
+            "schemaVersion": 1,
+            "provenance": "automatic_default",
+            "pluginId": "example-web-clone",
+            "snapshotId": "8282e00f-a355-4fc6-ba78-d6e8b9c2b147",
+            "boundAt": 1795971355531
+          }
+        },
+        "appliedPluginSnapshotId": "8282e00f-a355-4fc6-ba78-d6e8b9c2b147",
+        "createdAt": 1795971355476,
+        "updatedAt": 1795971355476,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-chat",
+        "name": "Chat only",
+        "skillId": null,
+        "designSystemId": null,
+        "metadata": {
+          "kind": "prototype"
+        },
+        "createdAt": 1795971355447,
+        "updatedAt": 1795971355447,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-new-generation",
+        "name": "Template run",
+        "skillId": null,
+        "designSystemId": null,
+        "metadata": {
+          "kind": "template",
+          "scenarioBinding": {
+            "schemaVersion": 1,
+            "provenance": "automatic_default",
+            "pluginId": "od-new-generation",
+            "snapshotId": "c780b5e6-94b8-43a4-8c39-97b38a4dbd65",
+            "boundAt": 1795971355417
+          }
+        },
+        "appliedPluginSnapshotId": "c780b5e6-94b8-43a4-8c39-97b38a4dbd65",
+        "createdAt": 1795971355361,
+        "updatedAt": 1795971355361,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-crane-photo",
+        "name": "Crane photo",
+        "skillId": null,
+        "designSystemId": null,
+        "metadata": {
+          "kind": "image",
+          "scenarioBinding": {
+            "schemaVersion": 1,
+            "provenance": "automatic_default",
+            "pluginId": "od-media-generation",
+            "snapshotId": "8f415f66-dbb6-44d9-9231-58ab441b56fb",
+            "boundAt": 1795971355331
+          }
+        },
+        "appliedPluginSnapshotId": "8f415f66-dbb6-44d9-9231-58ab441b56fb",
+        "createdAt": 1795971355274,
+        "updatedAt": 1795971355274,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      },
+      {
+        "id": "meranti-yard-deck",
+        "name": "Yard deck",
+        "skillId": null,
+        "designSystemId": null,
+        "metadata": {
+          "kind": "deck",
+          "scenarioBinding": {
+            "schemaVersion": 1,
+            "provenance": "automatic_default",
+            "pluginId": "example-simple-deck",
+            "snapshotId": "2f70efd8-1a6d-4482-af77-882c328625a4",
+            "taskProfile": "ppt",
+            "boundAt": 1795971355158
+          }
+        },
+        "appliedPluginSnapshotId": "2f70efd8-1a6d-4482-af77-882c328625a4",
+        "createdAt": 1795971355091,
+        "updatedAt": 1795971355091,
+        "lastUserQueryAt": null,
+        "workspaceId": null,
+        "status": {
+          "value": "not_started"
+        }
+      }
+    ]
+  }
+}
