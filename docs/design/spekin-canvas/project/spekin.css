@@ -1961,10 +1961,18 @@ a.sp-mark{text-decoration:none}
 .mod-tt{min-height:44px;min-width:44px}
 /* tablet and phone controls (design px, scaled by the device wrapper) */
 .mod-ah{height:60px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
-.mod-ah .mk{width:32px;height:32px;border-radius:9px;background:var(--ink);color:var(--on-ink);display:grid;place-items:center;font:700 16px/1 var(--font);flex:none}
 .mod-ah .pj{display:flex;flex-direction:column;gap:2px;font:600 16px/1.1 var(--font);min-width:0}
 .mod-ah .pj span{font:500 13px/1.1 var(--font);color:var(--ink-dim)}
 .mod-ah .fl{flex:1}
+/* Home and Back (F544): 44 px targets. The transparent border keeps the mark at its drawn size (32 px tablet, 30 px phone). */
+.mod-nav{gap:0;margin-left:-6px}
+.mod-nav a.sp-mark{width:44px;height:44px;border:6px solid transparent;border-radius:15px;background-clip:padding-box;font:700 16px/1 var(--font)}
+.mod-nav .sp-ibtn{width:44px;height:44px;border-radius:12px}
+.mod-pa .mod-nav{margin-left:-7px}
+.mod-pa .mod-nav a.sp-mark{border-width:7px;border-radius:16px;font:700 15px/1 var(--font)}
+/* Phone: tighter chip sides so the project name fits at 390 px beside Home and Back; both stay 44 px tall. */
+.mod-pa .mod-chb{padding:0 10px;gap:6px}
+.mod-pa .mod-mtr{padding:0 4px}
 .mod-chb{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line);font:500 15px/1 var(--font);color:var(--ink)}
 .mod-chb b{font:600 14px/1 var(--mono)}
 .mod-mtr{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 12px;border:0;border-radius:12px;background:transparent;font:500 14px/1 var(--font);color:var(--ink-dim)}
@@ -2023,8 +2031,8 @@ a.sp-mark{text-decoration:none}
 .mod-it span{font:500 13px/1.3 var(--font);color:var(--ink-dim)}
 /* phone */
 .mod-pa{height:56px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px 0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
-.mod-pa .mk{width:30px;height:30px;border-radius:9px;background:var(--ink);color:var(--on-ink);display:grid;place-items:center;font:700 15px/1 var(--font)}
 .mod-pa b{font:600 17px/1.1 var(--font);margin-left:4px}
+.mod-pa>b{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mod-pa .fl{flex:1}
 .mod-pa .ttl{font:600 17px/1.1 var(--font);text-align:center;flex:1}
 .mod-pb{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px 16px 0;position:relative}

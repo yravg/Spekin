@@ -225,7 +225,7 @@ export function boards(K) {
   const strip = (head, cur) => '<div class="mod-stage"></div><div class="mod-st"><b>' + head[0] + '</b>' + head[1] + '<span class="sp-fill"></span>' + ['≥ 1024 · desktop canvas (S29)', '768–1023 · list and frame', 'under 768 · list, frame, sheet'].map((t, i) => '<span class="mod-bp"' + (i === cur ? ' aria-current="true"' : '') + '>' + t + '</span>').join('') + '</div>';
 
   // ---- tablet pieces (design px, 820 x 1180)
-  const tHead = '<div class="mod-sbar"><span>12:41</span><i></i></div><div class="mod-ah"><span class="mk">S</span><div class="pj">Meranti Yard<span>Inc. 2 · Spec r14</span></div><span class="fl"></span>' +
+  const tHead = '<div class="mod-sbar"><span>12:41</span><i></i></div><div class="mod-ah">' + K.navMark('F544', { touch: true }) + '<div class="pj">Meranti Yard<span>Inc. 2 · Spec r14</span></div><span class="fl"></span>' +
     '<button type="button" class="mod-chb" data-does="Opens the stage list as a sheet: all eight stages with a text status; choosing one switches in place" data-feature="F356">Design' + ic('chev', 14) + '</button>' +
     '<button type="button" class="mod-mtr" data-does="Opens Models and usage (S36): used, reserved and cap" data-feature="F355">Hosted<i><u style="width:25%"></u></i><b>1,240</b></button><span class="mod-avt">RS</span></div>';
   const tab4 = (cur, badge) => '<div class="mod-t4" role="tablist" aria-label="Frame workspace">' + TAB4.map(([l, i, d]) => '<button type="button" role="tab"' + (l === cur ? ' aria-current="page"' : '') + ' data-does="' + d + '; a tab never approves anything" data-feature="F344">' + mic(i, 18) + l + (l === 'Review' && badge ? '<span class="bd">' + badge + '</span>' : '') + '</button>').join('') + '</div>';
@@ -255,7 +255,7 @@ export function boards(K) {
 
   // ---- phone pieces (design px, 390 x 844)
   const pStatus = '<div class="mod-ph-bar"><span>12:41</span><i></i></div>';
-  const pHead = '<div class="mod-pa"><span class="mk">S</span><b>Meranti Yard</b><span class="fl"></span>' +
+  const pHead = '<div class="mod-pa">' + K.navMark('F544', { touch: true }) + '<b>Meranti Yard</b><span class="fl"></span>' +
     '<button type="button" class="mod-chb" data-does="Opens the stage list as a bottom sheet with all eight stages" data-feature="F356">Design' + ic('chev', 14) + '</button>' +
     '<button type="button" class="mod-mtr" data-does="Opens Models and usage (S36)" data-feature="F355"><b>1,240</b></button></div>';
   const pTabs = (cur) => '<div class="mod-tb" role="tablist" aria-label="Frame workspace">' + TAB4.map(([l, i, d]) => '<button type="button" role="tab"' + (l === cur ? ' aria-current="page"' : '') + ' data-does="' + d + '; a tab never approves anything" data-feature="F344">' + mic(i, 22) + l + (l === 'Review' ? '<span class="bd">3</span>' : '') + '</button>').join('') + '</div><div class="mod-hb ph"></div>';
@@ -437,6 +437,7 @@ export function boards(K) {
           ['F353', 'new', 'Bottom sheet with grabber and scrim in place of popovers and menus on touch (Momo drawer pattern, OpenDesign mobile layout).', 'OpenDesign'],
           ['F355', 'new', 'Compact usage chip in the app bar opens Models and usage (R-MOD-10, S36).', 'PRD'],
           ['F356', 'new', 'The eight-stage header becomes one stage chip that opens a sheet listing all stages with their status (R-WF-1, R-WF-2).', 'PRD'],
+          ['F544', 'new', 'Home and Back on the tablet and phone header, 44 px each: the Spekin mark opens Projects home; Back returns to the previous screen in this tab, or Projects home on a first visit.', 'PRD'],
         ],
         where: '<span><b>Route:</b> the same as desktop (<code>/p/:project/:stage</code>). Width decides the layout through container queries, not the user agent. Below 768 px free-position canvas editing is not offered (R-WS-4).</span><span><b>UI (TS/React):</b> OpenDesign responsive layout (Apache-2.0, <code>e033aad</code>) for stacked panels and sheets; Momo (no licence) drawer, <code>hover:none</code> branch and safe-area insets as patterns only. Frame list, viewer, review bar and hand-off list are Spekin components over the same core calls as desktop.</span><span><b>Core (Rust):</b> the same review, revision and manifest calls as desktop. The hand-off snapshot is built once and pinned (R-WS-8).</span><span><b>Open for Enrico:</b> bottom tab bar (drawn) or top tabs as in the wireframe · whether Style is read-only on a phone · tablet landscape (drawn portrait only).</span>',
       },

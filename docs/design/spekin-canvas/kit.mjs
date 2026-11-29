@@ -70,7 +70,8 @@ export const pill = ([k, t]) => `<span class="pill ${k}">${t}</span>`;
 // ---------------------------------------------------------------- the Spekin app shell (1440 x 900)
 const STAGEDOES = (s) => `Switches the main workspace to ${s.name} in place, no reload; restores that stage's tabs, viewport, selection and drafts`;
 // Home (the Spekin mark opens Projects) and Back, on every header that shows the mark.
-export const navMark = (f) => `<div class="isnew sp-nav" data-feature="${f}">${NT}<a class="sp-mark" href="/" aria-label="Spekin home: all projects" data-does="Goes to Projects home; your work keeps its saved state" data-feature="${f}">S</a>${ib('back', 'Back', { sm: true, does: 'Goes back to the previous screen in this tab; drafts stay saved', f })}</div>`;
+// `touch` is the T01 tablet and phone size: 44 px targets (css/models.css, .mod-nav).
+export const navMark = (f, { touch = false } = {}) => `<div class="isnew sp-nav${touch ? ' mod-nav' : ''}" data-feature="${f}">${NT}<a class="sp-mark" href="/" aria-label="Spekin home: all projects" data-does="Goes to Projects home; your work keeps its saved state" data-feature="${f}">S</a>${ib('back', 'Back', { sm: !touch, s: touch ? 20 : 16, does: 'Goes back to the previous screen in this tab; drafts stay saved', f })}</div>`;
 export function top({ save = ['ok', 'Saved 12:41'], busy = null } = {}) {
   const [sk, st] = save;
   const pct = Math.round(S.USAGE.used / S.USAGE.cap * 100), sev = pct >= 90 ? ' crit' : pct >= 70 ? ' warn' : '';
