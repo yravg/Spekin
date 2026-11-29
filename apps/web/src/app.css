@@ -191,6 +191,22 @@ body { background: var(--ground); }
 .ap-live-frames .can-world { position: relative; }
 .ap-live-page { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--surface); }
 .ap-live-hit { position: absolute; inset: 0; z-index: 2; border: 0; padding: 0; background: transparent; cursor: pointer; }
+
+/* OD-A7: planning artifacts (S04 to S07) in live mode: model Markdown and the interview answers. */
+.ap-live-doc > * { flex: none; }
+.ap-live-actions .sp-btn:disabled { opacity: .45; cursor: default; }
+.ap-live-md { display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+.ap-live-md h4 { margin: 4px 0 0; font: 600 13px/1.3 var(--font); }
+.ap-live-md ul, .ap-live-md ol { margin: 0; padding-left: 22px; max-width: 720px; font-size: 13px; line-height: 1.55; }
+.ap-live-md blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--ink-dim); }
+.ap-live-md hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
+.ap-live-md code { font-family: var(--mono); }
+.ap-live-table { max-width: 100%; overflow-x: auto; }
+.ap-live-table table { border-collapse: collapse; font-size: 12.5px; }
+.ap-live-table th, .ap-live-table td { padding: 5px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.ap-live-q { display: flex; flex-direction: column; gap: 6px; max-width: 720px; }
+.ap-live-q textarea { width: 100%; padding: 8px 10px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-family: inherit; font-size: inherit; line-height: 1.5; }
+.ap-live-q textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ap-live-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ap-live-none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; color: var(--ink-dim); }
 .ap-live-none b { color: var(--ink); }

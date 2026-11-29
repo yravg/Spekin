@@ -16,6 +16,7 @@ pub mod handoff;
 pub mod ledger;
 pub mod live;
 pub mod model_source;
+pub mod planning;
 pub mod project;
 pub mod proposal;
 pub mod restore;
@@ -74,6 +75,10 @@ pub use model_source::{
     ApiKeyStatus, CapabilityCheckResult, CapabilityError, CapabilityRegistry, ConnectorStatus,
     JobRequirements, LocalCliSource, ModelAvailability, ModelCapability, ModelSource,
     ModelSourceKind, PricePerUnit,
+};
+pub use planning::{
+    ARTIFACT_MAX_BYTES, AcceptArtifactRequest, AcceptedArtifact, PlanningArtifact, PlanningError,
+    PlanningReport, PlanningView, accept_artifact, planning_stages,
 };
 pub use project::{Fixture, FixtureError, Project};
 pub use proposal::{Hunk, Proposal, ProposalError, Rejection, accept, reject, revert};

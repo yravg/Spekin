@@ -415,3 +415,142 @@ async fn without_a_data_folder_the_new_routes_say_so_and_the_sample_still_works(
     );
     assert_eq!(get(&state, "/api/projects/deleted").await.0, StatusCode::OK);
 }
+
+// OD-A7: planning drafts are reported, a person accepts them one by one, and the stage bar follows.
+
+async fn report(state: &AppState, uri: &str, body: Value) -> (StatusCode, Value) {
+    post(state, uri, Some(body)).await
+}
+
+fn stage<'a>(view: &'a Value, id: &str) -> &'a Value {
+    view["stages"]
+        .as_array()
+        .expect("stages")
+        .iter()
+        .find(|s| s["id"] == id)
+        .expect("stage")
+}
+
+#[tokio::test]
+async fn planning_reports_move_the_stage_bar_and_survive_a_restart() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    let uri = format!("/api/projects/{ID}/planning");
+
+    let (status, view) = get(&state, &uri).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(view["accepted"], json!([]));
+    assert_eq!(stage(&view, "planning")["text"], "Not started");
+
+    let (status, view) = report(&state, &uri, json!({ "running": true, "drafts": [] })).await;
+    assert_eq!(status, StatusCode::OK, "{view}");
+    assert_eq!(stage(&view, "planning")["text"], "In progress");
+
+    let all = json!(["interview", "decisions", "pitch", "spec"]);
+    let (_, view) = report(&state, &uri, json!({ "running": false, "drafts": all })).await;
+    assert_eq!(stage(&view, "planning")["text"], "Ready for review");
+    assert_eq!(stage(&view, "spec")["text"], "Draft to review");
+
+    // The same stages come from the project list and the stages route after a restart.
+    let again = app(&dir, NOW + 1);
+    let (_, stages) = get(&again, &format!("/api/projects/{ID}/stages")).await;
+    assert_eq!(stages[0]["text"], "Ready for review");
+}
+
+#[tokio::test]
+async fn only_accept_makes_a_revision_and_it_is_audited() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    let planning = format!("/api/projects/{ID}/planning");
+    let pitch = format!("/api/projects/{ID}/revisions/pitch/accept");
+    report(
+        &state,
+        &planning,
+        json!({ "running": false, "drafts": ["pitch"] }),
+    )
+    .await;
+    let (_, view) = get(&state, &planning).await;
+    assert_eq!(view["accepted"], json!([]), "a report accepts nothing");
+
+    let (status, r1) = post(
+        &state,
+        &pitch,
+        Some(json!({ "base": 0, "content": "# Pitch" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{r1}");
+    assert_eq!(r1, json!({ "n": 1, "content": "# Pitch" }));
+
+    let (status, error) = post(
+        &state,
+        &pitch,
+        Some(json!({ "base": 0, "content": "# Other" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{error}");
+    assert_eq!(error["code"], "stale_revision");
+    let (status, error) = post(
+        &state,
+        &pitch,
+        Some(json!({ "base": 1, "content": "# Pitch" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{error}");
+    assert_eq!(error["code"], "already_accepted");
+    let (status, error) = post(&state, &pitch, Some(json!({ "base": 1, "content": " " }))).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{error}");
+
+    let (_, r2) = post(
+        &state,
+        &pitch,
+        Some(json!({ "base": 1, "content": "# Pitch v2" })),
+    )
+    .await;
+    assert_eq!(r2["n"], 2);
+
+    let again = app(&dir, NOW + 1);
+    let (_, view) = get(&again, &planning).await;
+    assert_eq!(
+        view["accepted"],
+        json!([{ "artifact": "pitch", "n": 2, "content": "# Pitch v2" }])
+    );
+    let (_, audit) = get(&again, &format!("/api/projects/{ID}/audit")).await;
+    let accepted = audit.to_string().matches("accepted pitch.md").count();
+    assert_eq!(accepted, 2, "{audit}");
+}
+
+#[tokio::test]
+async fn planning_refuses_other_artifacts_unknown_projects_and_the_sample() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    let body = Some(json!({ "base": 0, "content": "x" }));
+    let (status, error) = post(
+        &state,
+        &format!("/api/projects/{ID}/revisions/tickets/accept"),
+        body.clone(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{error}");
+    assert_eq!(error["code"], "artifact_not_found");
+    for id in ["no-such", "meranti-yard"] {
+        let (status, error) = get(&state, &format!("/api/projects/{id}/planning")).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{error}");
+        let (status, _) = post(
+            &state,
+            &format!("/api/projects/{id}/revisions/pitch/accept"),
+            body.clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    let (status, _) = report(
+        &state,
+        &format!("/api/projects/{ID}/planning"),
+        json!({ "running": false, "drafts": ["tickets"] }),
+    )
+    .await;
+    assert!(status.is_client_error());
+}

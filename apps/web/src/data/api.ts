@@ -46,6 +46,10 @@ import type {
   Stage,
   UpdateCheck,
   UsageSnapshot,
+  AcceptArtifactRequest,
+  PlanningArtifact,
+  PlanningReport,
+  PlanningView,
 } from '@spekin/contracts';
 // ts-rs exports the contract types, not the enum values; the value lists come from Rust (IMP-44).
 import { STAGE_IDS, STAGE_TONES } from '@spekin/contracts';
@@ -629,6 +633,51 @@ export async function initProject(id: string, req: InitProjectRequest, options: 
   const value = await postJson(url, req, options.signal);
   if (!isLiveProjectView(value)) {
     throw new ApiError('shape', `API init body is not a LiveProjectView: ${url}`, { url });
+  }
+  return value;
+}
+
+const PLANNING_ARTIFACTS: readonly string[] = ['interview', 'decisions', 'pitch', 'spec'] satisfies PlanningArtifact[];
+
+function isPlanningView(v: unknown): v is PlanningView {
+  return (
+    isRecord(v) &&
+    isStages(v.stages) &&
+    Array.isArray(v.accepted) &&
+    v.accepted.every((a: unknown) => isRecord(a) && PLANNING_ARTIFACTS.includes(a.artifact as string) && typeof a.n === 'number' && isString(a.content))
+  );
+}
+
+function planningView(value: unknown, url: string): PlanningView {
+  if (!isPlanningView(value)) throw new ApiError('shape', `API planning body is not a PlanningView: ${url}`, { url });
+  return value;
+}
+
+/** A real project's stages and accepted planning revisions (OD-A7). */
+export async function fetchPlanning(projectId: string, options: ApiOptions = {}): Promise<PlanningView> {
+  const url = `${projectUrl(projectId, options)}/planning`;
+  const result = await getJson(url, options.signal);
+  if (!result.found) throw new ApiError('http', `API has no planning for this project: ${url}`, { url, status: 404 });
+  return planningView(result.value, url);
+}
+
+/** Tell the server what the engine holds; it keeps the stages that follow. Accepts nothing. */
+export async function reportPlanning(projectId: string, report: PlanningReport, options: ApiOptions = {}): Promise<PlanningView> {
+  const url = `${projectUrl(projectId, options)}/planning`;
+  return planningView(await postJson(url, report, options.signal), url);
+}
+
+/** A person's Accept of one planning draft: its next revision. */
+export async function acceptArtifact(
+  projectId: string,
+  artifact: PlanningArtifact,
+  req: AcceptArtifactRequest,
+  options: ApiOptions = {},
+): Promise<Revision> {
+  const url = `${projectUrl(projectId, options)}/revisions/${encodeURIComponent(artifact)}/accept`;
+  const value = await postJson(url, req, options.signal);
+  if (!isRevision(value)) {
+    throw new ApiError('shape', `API accept body is not a Revision: ${url}`, { url });
   }
   return value;
 }

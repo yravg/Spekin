@@ -30,6 +30,7 @@ import type {
 import fixture from '../../../../fixtures/meranti-yard.json';
 import {
   ApiError,
+  acceptArtifact,
   acceptProposal,
   addGithubSkill,
   buildHandoffManifest,
@@ -44,6 +45,7 @@ import {
   fetchContracts,
   fetchDeletedProjects,
   fetchModels,
+  fetchPlanning,
   fetchProject,
   fetchSkillHistory,
   fetchSkills,
@@ -52,6 +54,7 @@ import {
   fetchUsage,
   rejectProposal,
   rollbackSkill,
+  reportPlanning,
   reserveRun,
   restoreProject,
   revertRevision,
@@ -739,5 +742,37 @@ describe('Skills audit API (IMP-43)', () => {
     const error = await fetchSkillsAudit().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).kind).toBe('network');
+  });
+});
+
+describe('Planning API (OD-A7)', () => {
+  const view = {
+    stages: STAGES,
+    accepted: [{ artifact: 'pitch', n: 2, content: '# Pitch' }],
+  };
+
+  it('reads and reports the planning view, and accepts one artifact', async () => {
+    const calls: [string, string | undefined, string | undefined][] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      calls.push([url, init.method, init.body as string | undefined]);
+      return json(url.endsWith('/accept') ? { n: 3, content: '# Pitch 3' } : view);
+    });
+    expect((await fetchPlanning('p 1')).accepted[0]?.n).toBe(2);
+    await reportPlanning('p 1', { running: true, drafts: ['pitch'] });
+    expect(await acceptArtifact('p 1', 'pitch', { base: 2, content: '# Pitch 3' })).toEqual({ n: 3, content: '# Pitch 3' });
+    expect(calls.map(([url, method]) => (method ?? 'GET') + ' ' + url.replace(/^.*\/api\//, ''))).toEqual([
+      'GET projects/p%201/planning',
+      'POST projects/p%201/planning',
+      'POST projects/p%201/revisions/pitch/accept',
+    ]);
+    expect(JSON.parse(calls[1]![2]!)).toEqual({ running: true, drafts: ['pitch'] });
+    expect(JSON.parse(calls[2]![2]!)).toEqual({ base: 2, content: '# Pitch 3' });
+  });
+
+  it('refuses an unexpected view, and an unknown project is an error', async () => {
+    mockFetch(json({ stages: [], accepted: [{ artifact: 'tickets', n: 1, content: 'x' }] }));
+    await expect(fetchPlanning('p-1')).rejects.toMatchObject({ kind: 'shape' });
+    mockFetch(json({ code: 'project_not_found', message: 'unknown project' }, 404));
+    await expect(fetchPlanning('p-1')).rejects.toBeInstanceOf(ApiError);
   });
 });
