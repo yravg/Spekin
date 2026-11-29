@@ -1,0 +1,47 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "yard.svg",
+    "content": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"/>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "yard.svg",
+      "path": "yard.svg",
+      "size": 59,
+      "mtime": 1795989894462.226,
+      "kind": "sketch",
+      "mime": "image/svg+xml",
+      "artifactKind": "svg",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "svg",
+        "title": "yard.svg",
+        "entry": "yard.svg",
+        "renderer": "svg",
+        "status": "complete",
+        "exports": [
+          "svg",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

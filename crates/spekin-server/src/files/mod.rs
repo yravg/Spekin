@@ -3,11 +3,14 @@
 //! under `SPEKIN_DATA/od/projects/<id>`. Routes are under `/od/api/projects/{id}`, as the
 //! `projects` group's are.
 //!
-//! Not ported, so refused: preview bridge scripts (`odPreviewBridge`, `odMotionPreview`), the
-//! workspace rewrite of a page's asset links, the swap of a Vite entry page for its build, and
-//! writing artifact manifests (501). Not served (404): text, powered and document previews,
-//! comment identities, design token suggestions, the package audit, archive and export.
+//! OD-B4 (`bridges.rs`): a page asked with `odPreviewBridge` or `odMotionPreview=1` gets the
+//! engine's preview scripts, and a Vite entry page is sent as its built copy.
+//!
+//! Not ported, so refused: the workspace rewrite of a page's asset links, and writing artifact
+//! manifests (501). Not served (404): text, powered and document previews, comment identities,
+//! design token suggestions, the package audit, archive and export.
 
+mod bridges;
 mod disk;
 mod fail;
 mod manifest;
@@ -35,7 +38,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::AppState;
-use crate::local::local_only;
+use crate::local::{foreign_host, local_only};
 use crate::projects::{ProjectDoc, Refusal, new_id, now};
 use fail::Fail;
 
@@ -402,21 +405,29 @@ fn send_media(found: &disk::Found, headers: &HeaderMap) -> Answer {
     Ok(response)
 }
 
-/// A page the engine would swap for its built copy is refused: that swap is not ported.
-fn no_vite_entry(dir: &std::path::Path, relative: &str, page: &[u8]) -> Result<(), Refusal> {
-    if !manifest::is_vite_dev_page(&String::from_utf8_lossy(page)) {
-        return Ok(());
+/// The built copy the engine shows instead of a Vite entry page, when there is one it may read.
+fn built_page(dir: &std::path::Path, relative: &str, page: &str) -> Option<String> {
+    if !bridges::is_vite_entry(page) {
+        return None;
     }
     let built = match relative.rsplit_once('/') {
         Some((folder, _)) => format!("{folder}/dist/index.html"),
         None => "dist/index.html".to_owned(),
     };
-    match disk::find(dir, &built) {
-        Ok(found) if found.meta.is_file() => {
-            Err(Refusal::not_ported("showing a Vite app's built page"))
-        }
-        _ => Ok(()),
-    }
+    let found = disk::find(dir, &built).ok().filter(|f| f.meta.is_file())?;
+    let bytes = disk::read_bytes(&found.real).ok()?;
+    Some(bridges::rewrite_vite_assets(&String::from_utf8_lossy(
+        &bytes,
+    )))
+}
+
+fn is_page(mime: &str) -> bool {
+    mime == "text/html" || mime.starts_with("text/html;")
+}
+
+/// Bytes as the engine reads text: what is not UTF-8 becomes U+FFFD.
+fn into_text(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }
 
 /// Whether the caller's copy, named by `If-None-Match` or dated, is still right.
@@ -435,11 +446,13 @@ fn is_fresh(headers: &HeaderMap, tag: &str, changed_secs: u64) -> bool {
         .is_some_and(|since| changed_secs <= since.as_secs())
 }
 
-/// A project file as it is stored, with the headers a browser needs to keep a copy.
+/// A project file as it is stored, with the headers a browser needs to keep a copy. A page may be
+/// changed on the way out, as the engine changes it: see [`page_as_previewed`].
 async fn raw(
     State(state): State<AppState>,
     Path((id, _)): Path<(String, String)>,
-    Query(query): Params,
+    Query(query): Query<Vec<(String, String)>>,
+    method: Method,
     uri: Uri,
     headers: HeaderMap,
 ) -> Answer {
@@ -448,56 +461,110 @@ async fn raw(
     let project = project(&state, &id)?;
     let found = disk::find(&project.dir, &name).map_err(unreadable)?;
     let mime = found.mime();
-    let page = mime.starts_with("text/html");
-    if page {
-        let set = |key: &str| query.contains_key(key);
-        if set("odPreviewBridge") || query.get("odMotionPreview").is_some_and(|v| v == "1") {
-            return Err(Refusal::not_ported(
-                "adding a preview bridge script to a page",
-            ));
-        }
-        if set("workspaceId") && set("workspaceMemberId") {
-            return Err(Refusal::not_ported(
-                "rewriting a page's links for a workspace",
-            ));
-        }
-    }
     let changed = (disk::mtime_ms(&found.meta) / 1000.0) as u64;
-    let mut tag = format!(
+    let large = found.meta.len() > bridges::MAX_BRIDGED_BYTES;
+    // A large page is not changed: it goes out as stored, in the parts asked for.
+    if is_page(mime) && !large {
+        let bytes = disk::read_bytes(&found.real).map_err(unreadable)?;
+        let (page, motion) = page_as_previewed(&state, &project, &id, &name, &query, bytes)?;
+        let digest = Sha256::digest(page.as_bytes());
+        let hex: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
+        // The engine names a page's copy by the bytes sent; a date alone does not make it current.
+        let tag = format!("W/\"{hex}\"");
+        let mut response = if has_tag(&headers, &tag) {
+            StatusCode::NOT_MODIFIED.into_response()
+        } else {
+            typed(mime, StatusCode::OK, page.into_bytes())
+        };
+        set(&mut response, MOTION_OUTPUT, motion);
+        return Ok(cacheable(response, &tag, changed));
+    }
+    let tag = format!(
         "W/\"{:x}-{:x}\"",
         found.meta.len(),
         disk::mtime_ms(&found.meta) as u64
     );
-    let mut body = None;
-    if page {
-        // The engine names a page's copy by its content.
-        let bytes = disk::read_bytes(&found.real).map_err(unreadable)?;
-        no_vite_entry(&project.dir, &name, &bytes)?;
-        let digest = Sha256::digest(&bytes);
-        let hex: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
-        tag = format!("W/\"{hex}\"");
-        body = Some(bytes);
-    }
     let mut response = if found.meta.is_file() && is_fresh(&headers, &tag, changed) {
         StatusCode::NOT_MODIFIED.into_response()
-    } else if is_media(mime) {
+    } else if is_media(mime) || is_page(mime) {
         send_media(&found, &headers)?
     } else {
-        let bytes = match body {
-            Some(bytes) => bytes,
-            None => disk::read_bytes(&found.real).map_err(unreadable)?,
-        };
+        let bytes = disk::read_bytes(&found.real).map_err(unreadable)?;
         typed(mime, StatusCode::OK, bytes)
     };
-    set(&mut response, header::ETAG, &tag);
+    if is_page(mime) && method == Method::HEAD {
+        let bytes = disk::read_bytes(&found.real).map_err(unreadable)?;
+        set(
+            &mut response,
+            MOTION_OUTPUT,
+            bridges::motion_output(&into_text(bytes)),
+        );
+    }
+    Ok(cacheable(response, &tag, changed))
+}
+
+const MOTION_OUTPUT: header::HeaderName = header::HeaderName::from_static("x-od-motion-output");
+
+fn cacheable(mut response: Response, tag: &str, changed_secs: u64) -> Response {
+    set(&mut response, header::ETAG, tag);
     set(&mut response, header::CACHE_CONTROL, "no-cache");
-    let modified = UNIX_EPOCH + Duration::from_secs(changed);
+    let modified = UNIX_EPOCH + Duration::from_secs(changed_secs);
     set(
         &mut response,
         header::LAST_MODIFIED,
         &httpdate::fmt_http_date(modified),
     );
-    Ok(response)
+    response
+}
+
+/// The page `raw` sends, and what it is for a motion preview: the built copy of a Vite entry page,
+/// the bridges asked for, and, when `odPreviewBridge` is there at all, a `<base>` on a preview scope.
+fn page_as_previewed(
+    state: &AppState,
+    project: &Project,
+    id: &str,
+    name: &str,
+    query: &[(String, String)],
+    stored: Vec<u8>,
+) -> Result<(String, &'static str), Refusal> {
+    let values = |key: &str| {
+        query
+            .iter()
+            .filter(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .collect::<Vec<_>>()
+    };
+    let given = |key: &str| matches!(values(key).as_slice(), [one] if !one.is_empty());
+    if given("workspaceId") && given("workspaceMemberId") {
+        return Err(Refusal::not_ported(
+            "rewriting a page's links for a workspace",
+        ));
+    }
+    let mut page = into_text(stored);
+    if let Some(built) = built_page(&project.dir, name, &page) {
+        page = built;
+    }
+    let motion = bridges::motion_output(&page);
+    let asked = values("odPreviewBridge");
+    let still = values("odMotionPreview") == ["1"];
+    if let Some(bridged) = bridges::apply(&page, &asked, still) {
+        page = bridged;
+    }
+    if !asked.is_empty() {
+        let (scope, ends) = state.engine_files.scopes.acquire(id, now(), new_id);
+        if let Some(based) = bridges::with_preview_base(&page, id, name, &scope, ends) {
+            page = based;
+        }
+    }
+    Ok((page, motion))
+}
+
+/// Whether `If-None-Match` names this copy.
+fn has_tag(headers: &HeaderMap, tag: &str) -> bool {
+    headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|tags| tags.split(',').any(|t| t.trim() == tag))
 }
 
 /// A file for reading, without the preview's headers.
@@ -669,13 +736,16 @@ async fn previewed(
     let mut response = if is_media(found.mime()) {
         send_media(&found, &headers)?
     } else {
-        let bytes = disk::read_bytes(&found.real).map_err(unreadable)?;
-        if found.mime().starts_with("text/html") {
-            no_vite_entry(&project.dir, &name, &bytes)?;
+        let mut bytes = disk::read_bytes(&found.real).map_err(unreadable)?;
+        if is_page(found.mime())
+            && let Some(built) = built_page(&project.dir, &name, &String::from_utf8_lossy(&bytes))
+        {
+            bytes = built.into_bytes();
         }
         typed(found.mime(), StatusCode::OK, bytes)
     };
     set(&mut response, header::CACHE_CONTROL, "no-store");
+    set(&mut response, header::X_CONTENT_TYPE_OPTIONS, "nosniff");
     set(&mut response, header::CONTENT_SECURITY_POLICY, preview::CSP);
     Ok(response)
 }
@@ -724,10 +794,13 @@ async fn files_guard(State(state): State<AppState>, request: Request, next: Next
     if !sandboxed {
         return local_only(State(state), request, next).await;
     }
+    if let Some(refused) = foreign_host(request.headers()) {
+        return refused;
+    }
     let mut response = next.run(request).await;
     response.headers_mut().insert(
         header::ACCESS_CONTROL_ALLOW_ORIGIN,
-        HeaderValue::from_static("null"),
+        HeaderValue::from_static("*"),
     );
     response
 }

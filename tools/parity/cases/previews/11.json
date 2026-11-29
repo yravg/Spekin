@@ -1,0 +1,32 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "site.css",
+    "content": "h1 { font-weight: 600 }"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "site.css",
+      "path": "site.css",
+      "size": 23,
+      "mtime": 1795989894456.9844,
+      "kind": "code",
+      "mime": "text/css; charset=utf-8",
+      "artifactManifest": null
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

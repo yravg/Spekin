@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "moves.html",
+    "content": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Moves</title></head><body><script>if (!location.hash) location.replace(\"#berths\");</script></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "moves.html",
+      "path": "moves.html",
+      "size": 171,
+      "mtime": 1795989894423.4602,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "moves.html",
+        "entry": "moves.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "ebb490ad-f965-4605-9114-526c2cf28713",
+      "fileName": "moves.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894423,
+      "source": "manual",
+      "prompt": null,
+      "size": 171,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "f0e8d6ef193153dba7dc576e070c7cae5ef93b7575e760528379b2b7ddf57fe9"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

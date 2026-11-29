@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "drawing.html",
+    "content": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Drawing</title></head><body><svg><foreignObject><div><base href=\"https://example.invalid/art/\"></div></foreignObject></svg></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "drawing.html",
+      "path": "drawing.html",
+      "size": 203,
+      "mtime": 1795989894434.7327,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "drawing.html",
+        "entry": "drawing.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "b2393993-61ec-44a0-8ef7-41a3b0ee94da",
+      "fileName": "drawing.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894435,
+      "source": "manual",
+      "prompt": null,
+      "size": 203,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "fe2e15ff1fd418f61c434c10e5cf50883f7493794c987b0cfc57f5f763b9b56e"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

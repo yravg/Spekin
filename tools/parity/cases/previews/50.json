@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview-berth/preview/b78aa66b-c73f-4046-9794-06e74f851a42/index.html",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "PREVIEW_SCOPE_NOT_FOUND",
+      "message": "preview scope not found"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

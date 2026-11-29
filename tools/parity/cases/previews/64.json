@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/raw/missing.html",
+  "query": "odPreviewBridge=selection",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "FILE_NOT_FOUND",
+      "message": "Error: ENOENT: no such file or directory, stat '<data>/od/projects/meranti-preview/missing.html'"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

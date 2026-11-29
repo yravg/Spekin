@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "based.html",
+    "content": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Based</title><base href=\"https://example.invalid/\"></head><body><p>own base</p></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "based.html",
+      "path": "based.html",
+      "size": 159,
+      "mtime": 1795989894445.638,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "based.html",
+        "entry": "based.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "93474421-4597-4b79-91e2-0569908b0e5c",
+      "fileName": "based.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894445,
+      "source": "manual",
+      "prompt": null,
+      "size": 159,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "33e0b070044b826efd421c6a9eee69fa7bca7a1e8df3abd3fd6deda093a11c3e"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

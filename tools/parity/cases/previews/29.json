@@ -1,0 +1,17 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/raw/index.html",
+  "query": "odPreviewBridge=",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "text",
+  "response": "<!doctype html><html lang=\"en\"><head><base href=\"/api/projects/meranti-preview/preview/b78aa66b-c73f-4046-9794-06e74f851a42/\" data-od-project-preview-base><script data-od-preview-base-bridge>(function(){\n  if (window.__odPreviewBaseBridge) return;\n  window.__odPreviewBaseBridge = true;\n  var initialScope = {\"href\":\"/api/projects/meranti-preview/preview/b78aa66b-c73f-4046-9794-06e74f851a42/\",\"expiresAt\":1795993494487};\n  function announce(){\n    if (!initialScope) return;\n    try {\n      window.parent.postMessage({\n        type: 'od:preview-base-scope',\n        href: initialScope.href,\n        expiresAt: initialScope.expiresAt\n      }, '*');\n    } catch (_) {}\n  }\n  window.addEventListener('message', function(ev){\n    if (ev.source !== window.parent) return;\n    var data = ev && ev.data;\n    if (data && data.type === 'od:preview-base-scope-probe') {\n      announce();\n      return;\n    }\n    if (!data || data.type !== 'od:preview-base-update' || typeof data.href !== 'string') return;\n    try {\n      var current = new URL(document.baseURI);\n      var next = new URL(data.href, current);\n      var sameOrigin = next.origin !== 'null' || current.origin !== 'null'\n        ? next.origin === current.origin\n        : next.protocol === current.protocol && next.host === current.host;\n      if (!sameOrigin) return;\n      var parts = next.pathname.split('/');\n      if (parts[1] !== 'api' || parts[2] !== 'projects' || !parts[3] || parts[4] !== 'preview' || !parts[5]) return;\n      if (next.pathname.charAt(next.pathname.length - 1) !== '/') return;\n      var base = document.querySelector('base[data-od-project-preview-base]');\n      if (!base) return;\n      base.setAttribute('href', next.href);\n      window.parent.postMessage({\n        type: 'od:preview-base-updated',\n        requestId: typeof data.requestId === 'string' ? data.requestId : '',\n        href: next.href\n      }, '*');\n    } catch (_) {}\n  });\n  announce();\n})();</script><meta charset=\"utf-8\"><title>~$Gate: #1 / yard &amp; berth &eacute;</title><link rel=\"stylesheet\" href=\"site.css\"></head><body><h1 data-od-id=\"head\">Gate log</h1><script>var t = \"</body></head>\";</script><img src=\"yard.svg\" alt=\"\"></body></html>",
+  "responseHeaders": {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-cache",
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": "html"
+  }
+}

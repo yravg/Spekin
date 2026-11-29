@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { LOOPBACK, compareCase, createEventParser, createIdMap, gateExitCode, groupStatus, isEventStream, loadCases, localRedactor, parseBody, port, readPorted, reportMarkdown, rulesFor, valueAt } from './lib.mjs';
+import { LOOPBACK, compareCase, createEventParser, createIdMap, gateExitCode, groupStatus, isEventStream, loadCases, localRedactor, parseBody, pickHeaders, port, readPorted, reportMarkdown, rulesFor, valueAt } from './lib.mjs';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
@@ -42,9 +42,11 @@ function replay(recorded, { port: target, redactor, timeoutMs }) {
       const chunks = [];
       const events = [];
       let size = 0;
+      // Only the headers the case holds are read.
+      const heads = recorded.responseHeaders ? { responseHeaders: redactor.redact(pickHeaders(res.headers, Object.keys(recorded.responseHeaders))) } : {};
       const answer = (ended) => {
         const wanted = recorded.ended === false ? recorded.events.length : events.length;
-        done({ status: res.statusCode, kind: 'events', events: redactor.redact(events.slice(0, wanted)), ended });
+        done({ status: res.statusCode, ...heads, kind: 'events', events: redactor.redact(events.slice(0, wanted)), ended });
       };
       if (stream) settle = () => answer(false);
       res.on('data', (chunk) => {
@@ -61,7 +63,7 @@ function replay(recorded, { port: target, redactor, timeoutMs }) {
           return answer(true);
         }
         const parsed = parseBody(Buffer.concat(chunks), type);
-        done({ status: res.statusCode, kind: parsed.kind, response: parsed.kind === 'base64' ? parsed.value : redactor.redact(parsed.value) });
+        done({ status: res.statusCode, ...heads, kind: parsed.kind, response: parsed.kind === 'base64' ? parsed.value : redactor.redact(parsed.value) });
       });
       res.on('error', (error) => settle(error.message));
     });

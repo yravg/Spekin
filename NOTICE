@@ -37,6 +37,17 @@ reused unit must be listed here with its source, version and licence before it i
     (apps/daemon/src/prompts/system.ts), changed by Spekin. The reference upload (crates/spekin-server/src/
     design.rs) calls the engine's own project upload route as its web app does (apps/web/src/providers/registry.ts);
     no code of it is copied.
+  * crates/spekin-server/src/files/bridges: the daemon's preview bridge scripts, copied unmodified as data by
+    tools/parity/preview-bridges.mjs from apps/daemon/src/routes/project/index.ts (the scroll, selection and
+    snapshot bridges, with the helpers they include from packages/contracts/src/runtime/annotated-selector.ts,
+    comment-identity-helpers.ts and preview-runtime-state.ts) and from packages/contracts/src/runtime/
+    preview-guards.ts, preview-observability.ts, preview-build-focus.ts and motion-source-player.ts
+    (base-bridge.html has one placeholder for the preview scope). Copyright the OpenDesign authors, Apache-2.0.
+  * crates/spekin-server/src/files/bridges.rs and bridges/html.rs: how the daemon adds those scripts, rewrites a
+    page's title, adds the preview base and shows a built Vite page (apps/daemon/src/routes/project/index.ts,
+    motion-source-player.ts and packages/contracts/src/runtime/html-injection-points.ts), changed by Spekin
+    (rewritten in Rust). crates/spekin-server/tests/fixtures/preview_golden.json holds those functions' answers
+    to made-up pages.
   The Apache-2.0 licence text is in LICENSE. It grants no right to OpenDesign's names, logos or marks.
 - Onlook (Apache-2.0): reference for the canvas engine ideas (frames on an infinite canvas, an operation log).
   No Onlook source files are included at this time.

@@ -1,0 +1,47 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "app/dist/index.html",
+    "content": "<!doctype html><html><head><script type=\"module\" crossorigin src=\"/assets/main.js\"></script><link rel=\"stylesheet\" href=\"/assets/main.css\"></head><body><div id=\"root\"></div></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "app/dist/index.html",
+      "path": "app/dist/index.html",
+      "size": 187,
+      "mtime": 1795989894760.1372,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactManifest": null
+    },
+    "version": {
+      "id": "84d05368-1f0f-4dd2-bc40-232ca5648a00",
+      "fileName": "app/dist/index.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894760,
+      "source": "manual",
+      "prompt": null,
+      "size": 187,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "2dea23abd61cd9efca114647efc6a0e57c73d0d2bb96e70eec190f99243e8a07"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

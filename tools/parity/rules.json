@@ -12,6 +12,25 @@
       "unordered": ["$"],
       "private": ["$.agents[*].diagnostics[*].searchedDirs", "$[*].data.diagnostics[*].searchedDirs"]
     },
+    "previews": {
+      "stateful": true,
+      "mount": "/od",
+      "after": ["files"],
+      "routes": "^/api/projects/meranti-preview[^/]*/",
+      "setup": [
+        { "method": "POST", "path": "/api/projects", "body": { "id": "meranti-preview", "name": "Meranti previews", "metadata": { "kind": "prototype" } } },
+        { "method": "POST", "path": "/api/projects", "body": { "id": "meranti-preview-berth", "name": "Meranti berth", "metadata": { "kind": "prototype" } } }
+      ],
+      "headers": ["content-type", "cache-control", "content-security-policy", "access-control-allow-origin", "x-od-motion-output"],
+      "stricter": { "cache-control": "no-store" },
+      "capture": [
+        "$.version.id",
+        { "path": "$.url", "match": "/preview/([^/]+)/" },
+        { "path": "$", "match": "/preview/([0-9a-f-]{36})/" },
+        { "path": "$", "match": "\"expiresAt\":([0-9]+)" }
+      ],
+      "ignore": ["$..mtime", "$..expiresAt"]
+    },
     "files": {
       "stateful": true,
       "mount": "/od",

@@ -1,0 +1,17 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/raw/motion.html",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "text",
+  "response": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Motion</title><meta name=\"od-motion-output\" content=\"video\"></head><body><div data-composition-id=\"yard\" data-width=\"640\" data-height=\"360\"></div></body></html>",
+  "responseHeaders": {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-cache",
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": "video"
+  }
+}
