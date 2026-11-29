@@ -566,6 +566,16 @@ describe('the accepted design system (OD-A5)', () => {
   });
 });
 
+// OD-A4 with OD-A5: both add to one run.
+describe('a change to one element of a project with an accepted design system', () => {
+  it('carries the design system as the system prompt and the element instructions with the words', async () => {
+    const w = world({ scripts: [(emit) => emit(end('succeeded'))], instructions: async () => '## Active design system' });
+    expect(await w.chat.send('Change the title', { context: '[spekin:edit]\nCSS path: body > h1' })).toBe(true);
+    expect(w.started[0]).toMatchObject({ systemPrompt: '## Active design system', currentPrompt: 'Change the title\n\n[spekin:edit]\nCSS path: body > h1' });
+    expect(w.chat.state().turns.map((t) => spekinLabel(t.text))[0]).toBe('Change the title');
+  });
+});
+
 // OD-A4: a message about one element, and takes that are not frames.
 describe('a run about one part of a page', () => {
   it('sends the context and the marked element to the agent, and keeps the person\'s words as the message', async () => {
