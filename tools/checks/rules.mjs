@@ -47,7 +47,9 @@ for (const f of ['packages/design/spekin.css', 'packages/design/icons.json', 'fi
 const manifest = JSON.parse(read('docs/design/spekin-canvas/canvas-states.json'));
 const paths = {};
 for (const f of readdirSync(ROOT + 'tools/harness/paths').filter((x) => x.endsWith('.json'))) { const j = JSON.parse(read('tools/harness/paths/' + f)); paths[j.board] = j.states; }
-const unmapped = manifest.flatMap((b) => b.states.filter((s) => !paths[b.board]?.[s.state]).map((s) => b.screen + ':' + s.state));
+const liveOnly = JSON.parse(read('tools/harness/live-only.json')).boards; // OD-C9: live-mode boards have no sample-mode path
+for (const b of liveOnly) { if (!manifest.some((m) => m.board === b)) fail('R9 live-only', b, 'is not a board in canvas-states.json'); if (paths[b]) fail('R9 live-only', b, 'has a click path, so it is not live-only'); }
+const unmapped = manifest.filter((b) => !liveOnly.includes(b.board)).flatMap((b) => b.states.filter((s) => !paths[b.board]?.[s.state]).map((s) => b.screen + ':' + s.state));
 // Not a failure yet: boards get their paths when their task card starts. Reported so nobody forgets.
 console.log('info  ' + unmapped.length + ' board state(s) have no app click path yet (added by each task card).');
 

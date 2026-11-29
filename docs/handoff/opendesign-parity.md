@@ -5,7 +5,7 @@
 > Repo yravg/Spekin, branch main. Read AGENTS.md, then this file, then docs/research/opendesign-copy-audit.md.
 > OpenDesign source: `~/Developer/github/nexu-io/open-design` at `556ccc524a80` (the audit says how to clone it).
 > Goal: everything in OpenDesign's app is in Spekin, copied from OpenDesign's code (owner: "don't reinvent the wheel"), except the items in audit sections B and C.
-> Next step: OD-C8 (Spekin cloud), OD-C9 (canvas boards from the live screens), OD-C10 (star count). OD-C1 to OD-C7 are mounted on branch od-c-mount; the owner answers D-OD-2 and D-OD-GSAP.
+> Next step: OD-C8 (Spekin cloud; then capture the Invite dialog and Share to community with `node tools/canvas/capture-od.mjs`), OD-C10 (star count). OD-C9 (canvas boards S42 to S47) is done. OD-C1 to OD-C7 are mounted on branch od-c-mount; the owner answers D-OD-2 and D-OD-GSAP.
 > Checks: `npm run gate` exit 0; `npm test` (web) passes; with `npm run app` running, `node tools/e2e/live/od-c.mjs` prints "all checks passed".
 
 ## Status
@@ -16,7 +16,7 @@
 | What we can and cannot copy | done | docs/research/opendesign-copy-audit.md |
 | D-OD-1 engine decision | done (owner, 29 Nov): OpenDesign daemon now, Rust port behind a parity gate | docs/adr/0009-opendesign-engine.md, docs/handoff/real-app.md (cards OD-A, OD-B) |
 | Mount OpenDesign's screens (OD-C1 to OD-C7) | done, part open (see cards) | branch od-c-mount on od-a1-engine; apps/web/vite-od.ts, od.html, od-app/; live proof tools/e2e/live/od-c.mjs: all checks pass, 0 page errors |
-| Canvas boards for the mounted screens | open | OD-C9 below; the hand-drawn attempt was dropped (owner, 29 Nov: use OpenDesign directly) |
+| Canvas boards for the mounted screens | done, part open | OD-C9 below: boards S42 to S47, 26 captured states; the hand-drawn attempt was dropped (owner, 29 Nov: use OpenDesign directly) |
 
 ## Gap list: OpenDesign items Spekin does not have yet
 
@@ -56,7 +56,7 @@ D-OD-1 is ADR 0009 (owner, 29 Nov): OpenDesign's daemon runs now as the engine (
 | OD-C6 | Community page and Share to community, on Spekin's own store (audit B3) | CommunityView, share-to-community/ | OD-A1, a Spekin community API | done, part open: gallery reads OpenDesign's registry; Spekin's own registry (OD_MARKETPLACE_REGISTRY_BASE_URL) and Share are OD-C8 |
 | OD-C7 | Search palette and quick switcher across projects, design systems, plugins, settings | ProjectSearchModal, QuickSwitcher | OD-C1 | mounted (OpenDesign's search and quick switcher); not checked by the live proof |
 | OD-C8 | Spekin cloud, "our version" of OpenDesign's (owner item 4): sign-in (device flow), workspaces and invites, credits, Share to community. OpenDesign reaches its cloud through a closed-source CLI (VELA_BIN); Spekin replaces that CLI with its own shim and service. Protocol: docs/research/opendesign-cloud-protocol.md | daemon parsers in apps/daemon/src/integrations/vela*.ts | OD-C1 | open |
-| OD-C9 | Canvas: one board per mounted screen, its states captured from the live app (no hand drawing), with a sample workspace name (never the owner's) | tools/e2e/out/od-c-*.png show the states | OD-C1..C7 | open |
+| OD-C9 | Canvas: one board per mounted screen, its states captured from the live app (no hand drawing), with a sample workspace name (never the owner's) | tools/e2e/out/od-c-*.png show the states | OD-C1..C7 | done, part open (PR od-c9-canvas): boards S42 Create (4 states), S43 Design systems (4), S44 Plugins (4), S45 and S46 Settings (5 + 5), S47 Community and search (4) = 26 states, F545 to F572, PNGs in docs/design/spekin-canvas/project/od/. Capture tool tools/canvas/capture-od.mjs (isolated HOME so no cloud session; every PNG scanned for names, e-mail, home path, tokens; this machine's home folder in the Spekin MCP command becomes ~). Live-only states are skipped by the sample harness via tools/harness/live-only.json (R9 in check:rules guards it). Not captured: the Invite dialog and Share to community (need a signed-in workspace, OD-C8), Recent folders (needs a used folder), the real workspace name (no cloud, so none shows; there is nothing to rename) |
 | OD-C10 | GET /api/github/spekin in the Rust server: OpenDesignGithubRepoResponse for yravg/Spekin, cached hourly | packages/contracts/src/api/github.ts | none | open |
 
 Canvas: each card ends with its board drawn from the ported screen (states from OpenDesign's own UI), so the canvas never runs ahead of the code with a design of our own.

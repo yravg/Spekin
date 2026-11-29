@@ -1,0 +1,158 @@
+[
+  {
+    "screen": "S42",
+    "state": "home",
+    "label": "Home",
+    "file": "S42-home.png"
+  },
+  {
+    "screen": "S42",
+    "state": "working-directory",
+    "label": "Working directory menu",
+    "file": "S42-working-directory.png"
+  },
+  {
+    "screen": "S42",
+    "state": "more-kinds",
+    "label": "More kinds",
+    "file": "S42-more-kinds.png"
+  },
+  {
+    "screen": "S42",
+    "state": "prototype",
+    "label": "Prototype chosen",
+    "file": "S42-prototype.png"
+  },
+  {
+    "screen": "S43",
+    "state": "empty",
+    "label": "Your systems, empty",
+    "file": "S43-empty.png"
+  },
+  {
+    "screen": "S43",
+    "state": "presets",
+    "label": "Official presets",
+    "file": "S43-presets.png"
+  },
+  {
+    "screen": "S43",
+    "state": "detail",
+    "label": "Preset detail",
+    "file": "S43-detail.png"
+  },
+  {
+    "screen": "S43",
+    "state": "menu",
+    "label": "The ... menu",
+    "file": "S43-menu.png"
+  },
+  {
+    "screen": "S44",
+    "state": "expert-suites",
+    "label": "Expert suites",
+    "file": "S44-expert-suites.png"
+  },
+  {
+    "screen": "S44",
+    "state": "kind-filter",
+    "label": "Kind chip: Slides",
+    "file": "S44-kind-filter.png"
+  },
+  {
+    "screen": "S44",
+    "state": "skills",
+    "label": "Skills tab",
+    "file": "S44-skills.png"
+  },
+  {
+    "screen": "S44",
+    "state": "add",
+    "label": "Add dialog",
+    "file": "S44-add.png"
+  },
+  {
+    "screen": "S45",
+    "state": "models-cli",
+    "label": "Models & providers, Local CLI",
+    "file": "S45-models-cli.png"
+  },
+  {
+    "screen": "S45",
+    "state": "available-clis",
+    "label": "Available CLIs expanded",
+    "file": "S45-available-clis.png"
+  },
+  {
+    "screen": "S45",
+    "state": "api-providers",
+    "label": "API providers",
+    "file": "S45-api-providers.png"
+  },
+  {
+    "screen": "S45",
+    "state": "general",
+    "label": "General",
+    "file": "S45-general.png"
+  },
+  {
+    "screen": "S45",
+    "state": "instructions",
+    "label": "Instructions & rules",
+    "file": "S45-instructions.png"
+  },
+  {
+    "screen": "S46",
+    "state": "memory",
+    "label": "Memory",
+    "file": "S46-memory.png"
+  },
+  {
+    "screen": "S46",
+    "state": "media",
+    "label": "Media providers",
+    "file": "S46-media.png"
+  },
+  {
+    "screen": "S46",
+    "state": "mcp",
+    "label": "Spekin MCP",
+    "file": "S46-mcp.png"
+  },
+  {
+    "screen": "S46",
+    "state": "privacy",
+    "label": "Privacy",
+    "file": "S46-privacy.png"
+  },
+  {
+    "screen": "S46",
+    "state": "about",
+    "label": "About",
+    "file": "S46-about.png"
+  },
+  {
+    "screen": "S47",
+    "state": "gallery",
+    "label": "Community gallery",
+    "file": "S47-gallery.png"
+  },
+  {
+    "screen": "S47",
+    "state": "item",
+    "label": "A community item",
+    "file": "S47-item.png"
+  },
+  {
+    "screen": "S47",
+    "state": "search",
+    "label": "Search and quick switcher",
+    "file": "S47-search.png"
+  },
+  {
+    "screen": "S47",
+    "state": "rail-folded",
+    "label": "Rail folded (first-run default)",
+    "file": "S47-rail-folded.png"
+  }
+]

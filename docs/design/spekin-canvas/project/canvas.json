@@ -21,7 +21,7 @@
    "x": 2020,
    "y": 300,
    "w": 1900,
-   "h": 12300,
+   "h": 19736,
    "title": "F00 · Feature map",
    "is_interactive": true
   },
@@ -34,7 +34,7 @@
   },
   "S35-project-shell.dc.html": {
    "x": 0,
-   "y": 13020,
+   "y": 20456,
    "w": 1900,
    "h": 3572,
    "title": "S35 · Project shell: eight stages, artifacts, chat and canvas",
@@ -42,7 +42,7 @@
   },
   "S41-enhance-prompt.dc.html": {
    "x": 0,
-   "y": 17012,
+   "y": 24448,
    "w": 1900,
    "h": 3234,
    "title": "S41 · Enhance prompt",
@@ -50,7 +50,7 @@
   },
   "S02-sign-in.dc.html": {
    "x": 0,
-   "y": 20666,
+   "y": 28102,
    "w": 1900,
    "h": 2486,
    "title": "S02 · Sign-in and legal pages",
@@ -58,7 +58,7 @@
   },
   "S04-interview.dc.html": {
    "x": 2020,
-   "y": 20666,
+   "y": 28102,
    "w": 1900,
    "h": 3104,
    "title": "S04 · Interview",
@@ -66,7 +66,7 @@
   },
   "S05-decision-log.dc.html": {
    "x": 0,
-   "y": 23890,
+   "y": 31326,
    "w": 1900,
    "h": 2577,
    "title": "S05 · Decision log",
@@ -74,7 +74,7 @@
   },
   "S06-pitch.dc.html": {
    "x": 2020,
-   "y": 23890,
+   "y": 31326,
    "w": 1900,
    "h": 2940,
    "title": "S06 · Pitch (Simple)",
@@ -82,7 +82,7 @@
   },
   "S27-projects.dc.html": {
    "x": 0,
-   "y": 27250,
+   "y": 34686,
    "w": 1900,
    "h": 4270,
    "title": "S27 · Projects home: home, all projects, switcher, create",
@@ -90,7 +90,7 @@
   },
   "S28-reference-intake.dc.html": {
    "x": 2020,
-   "y": 27250,
+   "y": 34686,
    "w": 1900,
    "h": 3983,
    "title": "S28 · Reference intake: drop, pick, paste screenshots",
@@ -98,7 +98,7 @@
   },
   "S29-frames-canvas.dc.html": {
    "x": 0,
-   "y": 31940,
+   "y": 39376,
    "w": 1900,
    "h": 4307,
    "title": "S29 · Frames canvas: board, frames, prompt bar and jobs",
@@ -106,7 +106,7 @@
   },
   "S31-alternatives.dc.html": {
    "x": 2020,
-   "y": 31940,
+   "y": 39376,
    "w": 1900,
    "h": 3553,
    "title": "S31 · Alternatives: takes stack and compare with the baseline",
@@ -114,7 +114,7 @@
   },
   "S07-spec-depth.dc.html": {
    "x": 0,
-   "y": 36667,
+   "y": 44103,
    "w": 1900,
    "h": 3034,
    "title": "S07 · Spec document at every depth",
@@ -122,7 +122,7 @@
   },
   "S14-design-system.dc.html": {
    "x": 2020,
-   "y": 36667,
+   "y": 44103,
    "w": 1900,
    "h": 2847,
    "title": "S14 · Design system: kit and GAP register",
@@ -130,7 +130,7 @@
   },
   "S19-adrs-glossary.dc.html": {
    "x": 0,
-   "y": 39821,
+   "y": 47257,
    "w": 1900,
    "h": 2878,
    "title": "S19 · ADRs and glossary",
@@ -138,7 +138,7 @@
   },
   "S15-ticket-board.dc.html": {
    "x": 0,
-   "y": 43119,
+   "y": 50555,
    "w": 1900,
    "h": 3374,
    "title": "S15 · Ticket board: trust-ladder order, slices and locks",
@@ -146,7 +146,7 @@
   },
   "S16-ticket-detail.dc.html": {
    "x": 2020,
-   "y": 43119,
+   "y": 50555,
    "w": 1900,
    "h": 3082,
    "title": "S16 · Ticket detail: criteria and copyable prompt",
@@ -154,7 +154,7 @@
   },
   "S21-canvas-step.dc.html": {
    "x": 0,
-   "y": 46613,
+   "y": 54049,
    "w": 1900,
    "h": 3259,
    "title": "S21 · Canvas step: approval and sandboxed preview",
@@ -162,7 +162,7 @@
   },
   "S30-style-review.dc.html": {
    "x": 0,
-   "y": 50292,
+   "y": 57728,
    "w": 1900,
    "h": 3490,
    "title": "S30 · Style review: tokens learned from references",
@@ -170,7 +170,7 @@
   },
   "S38-genui-panel.dc.html": {
    "x": 2020,
-   "y": 50292,
+   "y": 57728,
    "w": 1900,
    "h": 3973,
    "title": "S38 · Contextual GenUI panel in chat",
@@ -178,7 +178,7 @@
   },
   "S18-review-report.dc.html": {
    "x": 0,
-   "y": 54685,
+   "y": 62121,
    "w": 1900,
    "h": 2895,
    "title": "S18 · Verification and review report",
@@ -186,7 +186,7 @@
   },
   "S20-agent-inbox.dc.html": {
    "x": 2020,
-   "y": 54685,
+   "y": 62121,
    "w": 1900,
    "h": 2702,
    "title": "S20 · Agent inbox",
@@ -194,7 +194,7 @@
   },
   "S25-export.dc.html": {
    "x": 0,
-   "y": 57700,
+   "y": 65136,
    "w": 1900,
    "h": 2658,
    "title": "S25 · Export (Markdown, zip, yravgbuilder)",
@@ -202,7 +202,7 @@
   },
   "S32-targeted-change.dc.html": {
    "x": 0,
-   "y": 60778,
+   "y": 68214,
    "w": 1900,
    "h": 4311,
    "title": "S32 · Targeted change: select a part, instruct, review in place",
@@ -210,7 +210,7 @@
   },
   "S33-review-accept.dc.html": {
    "x": 2020,
-   "y": 60778,
+   "y": 68214,
    "w": 1900,
    "h": 4393,
    "title": "S33 · Review and accept: nitpick pins, stale items and the S08 exact diff",
@@ -218,7 +218,7 @@
   },
   "S34-coding-handoff.dc.html": {
    "x": 0,
-   "y": 65591,
+   "y": 73027,
    "w": 1900,
    "h": 3616,
    "title": "S34 · Coding hand-off",
@@ -226,7 +226,7 @@
   },
   "S37-build-contracts.dc.html": {
    "x": 2020,
-   "y": 65591,
+   "y": 73027,
    "w": 1900,
    "h": 3803,
    "title": "S37 · Build contracts and release readiness",
@@ -234,7 +234,7 @@
   },
   "T02-desktop-1024.dc.html": {
    "x": 0,
-   "y": 69814,
+   "y": 77250,
    "w": 1900,
    "h": 1571,
    "title": "T02 · Desktop at 1024: the same screens in a smaller window",
@@ -242,7 +242,7 @@
   },
   "S36-models-usage.dc.html": {
    "x": 2020,
-   "y": 69814,
+   "y": 77250,
    "w": 1900,
    "h": 5060,
    "title": "S36 · Models and usage: source, local CLI, API key, estimate, ledger and caps",
@@ -250,7 +250,7 @@
   },
   "T01-tablet-phone.dc.html": {
    "x": 0,
-   "y": 74994,
+   "y": 82430,
    "w": 1900,
    "h": 3543,
    "title": "T01 · Tablet and phone: frame list, review and hand off",
@@ -258,10 +258,58 @@
   },
   "S40-skills-library.dc.html": {
    "x": 0,
-   "y": 78957,
+   "y": 86393,
    "w": 1900,
    "h": 3087,
    "title": "S40 · Skills library: free templates, your own copies, GitHub sources that update",
+   "is_interactive": true
+  },
+  "S42-create.dc.html": {
+   "x": 0,
+   "y": 89900,
+   "w": 1900,
+   "h": 2028,
+   "title": "S42 · Create: Home composer, Working directory, kinds",
+   "is_interactive": true
+  },
+  "S43-design-systems.dc.html": {
+   "x": 2020,
+   "y": 89900,
+   "w": 1900,
+   "h": 1751,
+   "title": "S43 · Design systems: your systems, official presets, detail",
+   "is_interactive": true
+  },
+  "S44-plugins.dc.html": {
+   "x": 0,
+   "y": 92048,
+   "w": 1900,
+   "h": 1732,
+   "title": "S44 · Plugins: expert suites, skills, kind filter, Add",
+   "is_interactive": true
+  },
+  "S45-settings-a.dc.html": {
+   "x": 2020,
+   "y": 92048,
+   "w": 1900,
+   "h": 1870,
+   "title": "S45 · Settings (1 of 2): Models & providers, General, Instructions",
+   "is_interactive": true
+  },
+  "S46-settings-b.dc.html": {
+   "x": 0,
+   "y": 94038,
+   "w": 1900,
+   "h": 1851,
+   "title": "S46 · Settings (2 of 2): Memory, Media providers, Spekin MCP, Privacy, About",
+   "is_interactive": true
+  },
+  "S47-community-search.dc.html": {
+   "x": 2020,
+   "y": 94038,
+   "w": 1900,
+   "h": 1737,
+   "title": "S47 · Community, search and the folded rail",
    "is_interactive": true
   }
  },
@@ -297,97 +345,110 @@
   "T02-desktop-1024.dc.html",
   "S36-models-usage.dc.html",
   "T01-tablet-phone.dc.html",
-  "S40-skills-library.dc.html"
+  "S40-skills-library.dc.html",
+  "S42-create.dc.html",
+  "S43-design-systems.dc.html",
+  "S44-plugins.dc.html",
+  "S45-settings-a.dc.html",
+  "S46-settings-b.dc.html",
+  "S47-community-search.dc.html"
  ],
  "notes": {
   "t0": {
    "x": 0,
-   "y": 12720,
+   "y": 20156,
    "text": "Shell: project context, eight stages, artifacts, chat",
    "kind": "title1",
    "maxW": 1600
   },
   "t1": {
    "x": 0,
-   "y": 16712,
+   "y": 24148,
    "text": "Enhance prompt",
    "kind": "title1",
    "maxW": 1600
   },
   "t2": {
    "x": 0,
-   "y": 20366,
+   "y": 27802,
    "text": "Start: sign-in, interview, decisions and pitch",
    "kind": "title1",
    "maxW": 1600
   },
   "t3": {
    "x": 0,
-   "y": 26950,
+   "y": 34386,
    "text": "Start: projects and reference intake",
    "kind": "title1",
    "maxW": 1600
   },
   "t4": {
    "x": 0,
-   "y": 31640,
+   "y": 39076,
    "text": "Frames: board canvas and alternatives",
    "kind": "title1",
    "maxW": 1600
   },
   "t5": {
    "x": 0,
-   "y": 36367,
+   "y": 43803,
    "text": "Living spec: depth, design system, ADRs and glossary",
    "kind": "title1",
    "maxW": 1600
   },
   "t6": {
    "x": 0,
-   "y": 42819,
+   "y": 50255,
    "text": "Build plan: tickets, ticket detail, canvas step",
    "kind": "title1",
    "maxW": 1600
   },
   "t7": {
    "x": 0,
-   "y": 49992,
+   "y": 57428,
    "text": "Style and contextual GenUI",
    "kind": "title1",
    "maxW": 1600
   },
   "t8": {
    "x": 0,
-   "y": 54385,
+   "y": 61821,
    "text": "Delivery: review report, agent inbox, export",
    "kind": "title1",
    "maxW": 1600
   },
   "t9": {
    "x": 0,
-   "y": 60478,
+   "y": 67914,
    "text": "Change: targeted edit and review",
    "kind": "title1",
    "maxW": 1600
   },
   "t10": {
    "x": 0,
-   "y": 65291,
+   "y": 72727,
    "text": "Delivery: hand-off and build contracts",
    "kind": "title1",
    "maxW": 1600
   },
   "t11": {
    "x": 0,
-   "y": 69514,
+   "y": 76950,
    "text": "Models, usage and devices",
    "kind": "title1",
    "maxW": 1600
   },
   "t12": {
    "x": 0,
-   "y": 78657,
+   "y": 86093,
    "text": "Skills library",
+   "kind": "title1",
+   "maxW": 1600
+  },
+  "t13": {
+   "x": 0,
+   "y": 89600,
+   "text": "OpenDesign screens (live mode)",
    "kind": "title1",
    "maxW": 1600
   }
