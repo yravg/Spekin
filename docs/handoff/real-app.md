@@ -109,10 +109,10 @@ Live mode only. No board generator was edited, so the sample app and every board
 - **Markdown** (`ui/Markdown.tsx`): headings, paragraphs, lists (nested), quotes, rules, code, bold, italics, links. It builds React elements only, so raw HTML stays visible words; links only to `http`, `https` and `mailto`, new tab, `rel="noopener noreferrer"`; images are links, never loaded; searches and nesting are bounded.
 - **Revision after stop or failure:** the engine records file versions only for a successful run. After any other end (also found at the next read of the project) the app compares each HTML file with the engine's current version and, when they differ, records one (`POST …/files/{name}/versions`, source `ai`). If that fails the frame shows no number rather than an old one.
 
-**Checks** (macOS)
+**Checks** (macOS; all rerun after merging `origin/main` with OD-C13)
 
 - `npm run e2e:live`: od-a1, od-a2 and od-a3 pass, 166 checks, 80 of them od-a3. od-a3 now checks: 0 credits and the mock's tokens in meter, ledger, audit and S36; a Markdown reply drawn as `<strong>`, `<li>` and one safe link, with its `<script>` and `<img onerror>` shown as words and not run; stop after a write gives r3 (engine text equal to disk, no further version on reload); failure after a write gives r4; the meter at 1024 px; 0 page and console errors; no process left. od-a2 now expects 0 credits and 2,424 tokens.
-- `npm run harness` 163/163 and `npm run e2e:sweep` 163/163 (port 5197). `npm run gate` exit 0 (vitest 46 files, 384 tests; Rust 442 passed; 35 boards pass the lint, 189 states).
+- `npm run harness` 163/163 and `npm run e2e:sweep` 163/163 (port 5197). `npm run gate` exit 0 (vitest 46 files, 390 tests; Rust 442 passed; 35 boards pass the lint, 189 states). The live run set `OD_A3_*_PORT` because another worktree held 5199.
 - The Markdown, 1024 px and usage-card screenshots in `tools/e2e/out/` were looked at (not committed).
 
 **Open**
@@ -286,7 +286,7 @@ Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-B0 (#98), OD-B1 (#10
 
 Next, in this order:
 1. **OD-A3b** is built on branch `od-a3b-credits-markdown` and waits for the lead to merge ([evidence](#od-a3b-evidence-30-nov-2026)).
-2. **OD-C13** (od-parity track, handed over by spekin-87): branch `od-c13-delete-dialog` (dc3789a, not merged). To do: fix the typecheck in `apps/web/src/od-mount.test.ts` (node:path and __dirname types), then re-run `tools/e2e/live/od-c12.mjs` against a running `npm run app`. That script does not start the app: start it on free ports and pass `APP_URL`.
+2. **OD-C13** (od-parity track, handed over by spekin-87): done by spekin-87, see the OD-C13 row in docs/handoff/opendesign-parity.md.
 3. OD-A4 to OD-A7, then OD-B3 onward (runs and artifacts groups).
 
 Lead notes: `merge-green` = merge only when every check exists and passed (the 30 Nov #94 merge went in before CI started; main CI was green after). Workers ran as `claude -p` with `--settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` (Code Mode only turns on through --settings), Sonnet 5.5 at high effort, one worktree each.
