@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
-import { odServe } from './vite-od';
+import { odProjectsGuard, odServe } from './vite-od';
 
 // The sample data and the design CSS live in the repo outside apps/web (one source with the canvas).
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -32,7 +32,7 @@ const odOpts = {
 };
 
 export default defineConfig({
-  plugins: [react(), odServe(odOpts)],
+  plugins: [react(), odServe(odOpts), odProjectsGuard({ api, od, live: odOpts.live, allowed: fromThisComputer })],
   // Tailnet preview (owner): tailscale serve proxies *.ts.net to this loopback-only server.
   server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: ['.ts.net'], fs: { allow: [repoRoot] }, proxy: { '/api': api, '^/od/': { target: od, changeOrigin: true, rewrite: (path) => path.replace(/^\/od/, ''), bypass: (req) => (fromThisComputer(req.headers) ? undefined : false) } } },
   preview: { host: '127.0.0.1', port, strictPort: true, allowedHosts: ['.ts.net'] },

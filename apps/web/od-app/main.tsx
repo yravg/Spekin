@@ -9,6 +9,26 @@ import { I18nProvider } from '../../../vendor/open-design/apps/web/src/i18n';
 import { AnalyticsProvider } from '../../../vendor/open-design/apps/web/src/analytics/provider';
 import { App } from '../../../vendor/open-design/apps/web/src/App';
 
+// OD-C12: tag OpenDesign's own calls to the engine, so the soft-delete guard in front of the /od proxy
+// (od-app/projects-guard.ts) acts on these screens only. Spekin's own pages never send the header.
+const SURFACE = 'x-spekin-surface';
+const sameOriginOd = (u: string) => {
+  try {
+    const url = new URL(u, location.href);
+    return url.origin === location.origin && url.pathname.startsWith('/od/');
+  } catch {
+    return false;
+  }
+};
+const plainFetch = window.fetch.bind(window);
+window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (!sameOriginOd(url)) return plainFetch(input, init);
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+  headers.set(SURFACE, 'od');
+  return plainFetch(input, { ...init, headers });
+};
+
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
