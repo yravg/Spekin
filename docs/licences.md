@@ -7,7 +7,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | | Count |
 |---|---|
 | npm packages | 198 |
-| crates | 246 |
+| crates | 252 |
 | copyleft, allowed | 0 |
 | copyleft, not allowed | 0 |
 | unclassified | 0 |
@@ -221,6 +221,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | Crate | Version | Licence |
 |---|---|---|
 | allocator-api2 | 0.2.21 | MIT OR Apache-2.0 |
+| argon2 | 0.5.3 | MIT OR Apache-2.0 |
 | async-trait | 0.1.92 | MIT OR Apache-2.0 |
 | atoi | 2.0.0 | MIT |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
@@ -229,9 +230,11 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | axum-core | 0.5.6 | MIT |
 | base64 | 0.22.1 | MIT OR Apache-2.0 |
 | base64 | 0.23.1 | MIT OR Apache-2.0 |
+| base64ct | 1.8.3 | Apache-2.0 OR MIT |
 | bit-set | 0.11.1 | Apache-2.0 OR MIT |
 | bit-vec | 0.10.2 | Apache-2.0 OR MIT |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
+| blake2 | 0.10.6 | MIT OR Apache-2.0 |
 | block-buffer | 0.10.4 | MIT OR Apache-2.0 |
 | borsh | 1.8.1 | MIT OR Apache-2.0 |
 | borsh-derive | 1.8.1 | Apache-2.0 |
@@ -320,6 +323,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | parking | 2.2.1 | Apache-2.0 OR MIT |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
+| password-hash | 0.5.0 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
 | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT |
 | plain | 0.2.3 | MIT/Apache-2.0 |
@@ -366,9 +370,11 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | slab | 0.4.12 | MIT |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
+| spekin-cloud | 0.1.0 | Apache-2.0 |
 | spekin-core | 0.1.0 | Apache-2.0 |
 | spekin-server | 0.1.0 | Apache-2.0 |
 | spekin-store-pg | 0.1.0 | Apache-2.0 |
+| spekin-vela | 0.1.0 | Apache-2.0 |
 | sqlx | 0.8.6 | MIT OR Apache-2.0 |
 | sqlx-core | 0.8.6 | MIT OR Apache-2.0 |
 | sqlx-macros | 0.8.6 | MIT OR Apache-2.0 |

@@ -7,6 +7,7 @@
 
 pub mod api;
 pub mod audit;
+pub mod cloud;
 pub mod context;
 pub mod contracts;
 pub mod genui;
