@@ -312,7 +312,8 @@ Live mode only. The sample app and every board are unchanged; no board generator
 | OD-B0 | `npm run gate:od`: records requests and responses from the daemon, replays them against the Rust server, and diffs (ignoring ids, timestamps and versions by rule). See [How the parity gate works](#how-the-parity-gate-works). | OD-A2 (not needed for the tool) | done, part open (branch `od-b0-parity-gate`): recorder, gate, rules and first cases (`health`, `agents`) built. Open: recording by itself during `npm run e2e:live` (ids and order for stateful groups: done in OD-B2). |
 | OD-B1 | The `health` and `agents` groups in Rust (`crates/spekin-server/src/{health.rs,agents/}`): find the CLIs, read version and sign-in state, same paths and answers. See [OD-B1](#od-b1-health-and-agents-in-rust-29-nov-2026). | OD-B0 | done, part open (branch `od-b1-port-health-agents`, code `957da4d`, no pull request): both groups 100% in `ported.json`, checked in `npm run gate:od:fixture` and CI. Open: model lists that need the CLI run beyond its probes; the two action routes' real work; the switch of the web app. |
 | OD-B2 | The `projects` group in Rust (`crates/spekin-server/src/projects/`): list, create, read, update, delete, workspace scope, tabs, share state; the gate handles stateful groups. See [OD-B2](#od-b2-projects-in-rust-30-nov-2026). | OD-B0 | done, part open (branch `od-b2-port-projects`, code `01a1754`, no pull request): `projects` 100% on 85 cases and listed in `ported.json`. Open: the sub-resources of a project (files, conversations, events, duplicate), plugin and workspace creation, the switch of the web app. |
-| OD-B3… | One card per further API group, in the order Spekin uses them (runs and streaming, artifacts, uploads, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
+| OD-B3 | The `files` group in Rust (`crates/spekin-server/src/files/`): list, read, write, upload, delete, rename, folders, search, page versions and preview addresses of a project's files, on the engine's own folders. See [OD-B3](#od-b3-project-files-in-rust-30-nov-2026). | OD-B2 | done, part open (branch `od-b3-port-files`, code `b8caa40`, no pull request): `files` 100% on 156 cases and listed in `ported.json`. Open: preview bridge scripts (Spekin's element picking needs one), artifact manifest writes, text, powered and document previews, the switch of the web app. |
+| OD-B4… | One card per further API group, in the order Spekin uses them (preview bridges, conversations, runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
 
 Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (project create in core, WIP) and `ra-2a-runner` (Rust runner for claude CLI, API key and a fake, WIP).
 
@@ -320,7 +321,7 @@ Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (
 
 `tools/parity/` (Node only, card OD-B0).
 
-- **Record.** `node tools/parity/record.mjs` is a loopback proxy in front of the daemon (`SPEKIN_OD_PORT`, default 8790; it listens on `SPEKIN_RECORD_PORT`, default 8791). Send requests to its port: every `/api/*` pair becomes `cases/<group>/<n>.json`, where the group is the first path segment after `/api`. Server-sent events and NDJSON are saved as an event list. A pair already recorded (ignored values aside) is not saved twice. Delete a group's folder to record it again. Bodies over 1 MB pass through unsaved.
+- **Record.** `node tools/parity/record.mjs` is a loopback proxy in front of the daemon (`SPEKIN_OD_PORT`, default 8790; it listens on `SPEKIN_RECORD_PORT`, default 8791). Send requests to its port: every `/api/*` pair becomes `cases/<group>/<n>.json`, where the group is the first path segment after `/api`, unless a group in `rules.json` claims the path with `routes` (a pattern; `files` claims the file routes under a project). Server-sent events and NDJSON are saved as an event list. A pair already recorded (ignored values aside) is not saved twice. Delete a group's folder to record it again. Bodies over 1 MB pass through unsaved.
 - **Redaction (cases are public).** The data folder, the repo and home folders become `<data>`, `<repo>` and `~`; secrets (by key name and by shape), email addresses, the account name and the computer name are replaced; `private` paths in `rules.json` are saved empty (the PATH folders agent detection searched). Binary bodies are saved as base64 and are **not** redacted. Read new cases before you commit them.
 - **Record in a clean environment**, or the cases describe your computer (installed agents, live model lists). `PATH` needs only `node`, `npm`, `npx` (links in a folder of their own), cargo and the system folders; record against an engine that is already built:
 
@@ -341,6 +342,7 @@ clean SPK_API_PORT=9185 npm run gate:od   # the Rust server
 - **Rules** (`rules.json`, `all` plus per group). Paths: `$`, `.key`, `['a.b']`, `[0]`, `[*]`, `..key`; a streamed answer's root is the event list. `ignore` compares only the type (a missing key still shows). `unordered` marks arrays compared in any order (`"$.list"` or `{ "path": "$.list", "by": "id" }`); none is marked yet. `private` is never saved and compared by type.
 - **Result per group:** `ported 100%`, `ported N/M (diffs listed)`, or `not ported` (the Rust server answers 404 to all of them). Exit 1 only when a group listed in `ported.json` is below 100% or has no cases; other groups are report-only. Exit 2 when the gate cannot run (no server, broken file).
 - **Switching a group to Rust:** add its name to `ported.json` in the same change.
+- **A group that needs another (OD-B3).** `after` lists the groups replayed before it. `setup` lists requests (such as making a project) the gate sends first, on the mount path; they are not compared, and each must answer 2xx. A `capture` entry may be `{ "path", "match" }`, which learns the pattern's first group of the value (the scope inside a preview URL).
 - **Stateful groups (OD-B2).** `rules.json` marks them `"stateful": true`. Their cases are a script: every pair is saved (repeats too) and replayed in number order on an **empty data folder**; `fresh` names the check, and the gate stops (exit 2) if the server already holds records. `capture` lists the paths of values the server creates (ids, binding time stamps): the gate learns the new value from each answer and puts it into later requests and expected answers. An id is learnt once, only from the same shape (UUID or not), and one new id never stands for two recorded ones. `mount` is a path prefix this server serves the group under. To check the daemon against its own cases, add `SPEKIN_PARITY_TARGET=engine` (no mount).
 
 **Fixture environment (OD-B1).** `health` and `agents` are recorded and replayed in a made-up computer, `tools/parity/fixture.mjs`: an empty home, a minimal PATH, `OD_AGENT_HOME` (so no Homebrew or `/usr/local` CLI is found), fake agent CLIs that answer only the version and sign-in probes, one `*_BIN` override from the environment and one from Settings (`app-config.json`). Their cases cover found, not found, fallback names, both overrides, a broken or non-executable install, signed in, signed out, unknown sign-in, a harness profile and the two model files. The agents rules compare paths and versions, because the fixture makes them the same everywhere; `searchedDirs` stays private.
@@ -360,6 +362,9 @@ curl -s -X POST http://127.0.0.1:9187/api/agents/claude/companion/install
 # projects (stateful): record on a new fixture folder, so delete $SPK_PARITY_ROOT before terminal 1
 rm -rf tools/parity/cases/projects
 SPEKIN_RECORD_PORT=9187 node tools/parity/scenarios/projects.mjs                    # terminal 3, recorder running
+# files (stateful, makes its own two projects): also on a new fixture folder
+rm -rf tools/parity/cases/files
+SPEKIN_RECORD_PORT=9187 node tools/parity/fixture.mjs run -- node tools/parity/scenarios/files.mjs
 # self-check: the daemon against its own cases, 100%. For projects restart terminal 1 on a new folder first.
 SPK_API_PORT=9186 SPEKIN_PARITY_TARGET=engine node tools/parity/fixture.mjs run -- npm run gate:od
 node tools/parity/fixture.mjs run -- npm run gate:od                     # the Rust server of npm run app
@@ -372,7 +377,7 @@ Cases of 29 Nov 2026 (engine 0.27.3): `health` 1, `agents` 4. Engine against its
 **Open:**
 - Traffic of `npm run e2e:live` is not recorded by itself: the web app's `/od` proxy uses the daemon's own port. It needs a small switch in `tools/app` to point the proxy at the recorder.
 - `gate:od` needs a running server. CI runs `gate:od:fixture` in its `rust` job (OD-B1); `npm run gate` runs the tool's tests, not the replay, and GitHub CI does not run the tool's tests. A later group whose cases do not depend on the fixture still replays inside it.
-- Replay goes group by group (A to Z), then by case number. A group that depends on another group's records is not handled yet (runs will need projects).
+- Replay goes group by group (A to Z, a group after those it names in `after`), then by case number.
 - A redacted value in a request is replayed as `[redacted]`. WebSocket upgrades are not proxied.
 
 ### OD-B1: health and agents in Rust (29 Nov 2026)
@@ -450,6 +455,58 @@ Repo github.com/yravg/Spekin, branch od-b2-port-projects. Read AGENTS.md, then d
 ("How the parity gate works" and "OD-B2"). Run: git submodule update --init vendor/open-design && npm ci
 && npm run gate && npm run gate:od:fixture (both exit 0). Next step: the lead confirms the /od/api/projects
 path and merges; then the next group card (runs and streaming). Do not edit catalog.json by hand.
+```
+
+### OD-B3: project files in Rust (30 Nov 2026)
+
+**Where:** `crates/spekin-server/src/files/` (`names.rs` path rules, `disk.rs` files and folders, `versions.rs` page history, `manifest.rs`, `preview.rs` scopes, `write.rs` and `upload.rs` routes, `mod.rs` the rest), `spekin_store_fs::write_atomic`. `spekin-core` is unchanged.
+
+**Served**, under `/od/api/projects/{id}` (the same prefix as OD-B2):
+
+| Route | Spekin calls it for |
+|---|---|
+| `GET` and `POST files` (JSON `{name, content, encoding}` or a form with `file`) | file lists; frames, takes, planning files, `DESIGN.md` |
+| `GET raw/{path}`, `GET files/{path}` | frame and file text, reference pictures |
+| `GET` and `POST files/{name}/versions`, `GET …/versions/{id}`, `POST …/{id}/restore` | revisions of a page |
+| `GET preview-url`, `GET preview/{scope}/{path}`, `POST preview/{scope}/renew` | sandboxed frames |
+| `POST upload` (form: `dir`, then up to 12 `files`) | reference uploads |
+| `DELETE raw/{path}`, `DELETE files/{name}`, `POST files/rename`, `GET`, `POST`, `DELETE folders`, `GET search` | no Spekin screen yet; the engine's screens and CLI |
+
+**Storage:** the engine's own folders, `$SPEKIN_DATA/od/projects/<id>`, and its version stores (`.file-versions/<hash>/manifest.json`), in the same format. Checked by hand with both servers on one folder: the same versions and file list from each, and an engine restore of a version Rust made read back through Rust. Every write is a temporary file, synced, then renamed. One lock covers changes in this process; the engine writing at the same moment is not covered.
+
+**Paths:** a name with `..`, a leading `/`, a drive letter, a NUL or a reserved folder is refused. A link that leads outside the project is not read, written, deleted, renamed or uploaded into, a link that leads nowhere is refused (the engine would write through it), and a version store that is a link is refused. Tests: `crates/spekin-server/tests/engine_files.rs`, seen to fail with each of the three guards removed.
+
+**Evidence (macOS, Node 26.13.0):** 156 cases recorded in the fixture with `tools/parity/scenarios/files.mjs`, scanned for private data (only `<data>` paths, `example.invalid`, a 70-byte made-up PNG). Daemon against its own cases: all four groups 100%. `npm run gate:od:fixture` and `npm run gate:od` (against `npm run app` in the fixture): `health`, `agents`, `projects`, `files` 100%. The gate was seen to fail on two deliberate breaks (a changed message: 155/156; a deleted page's history kept for the new file: 154/156). `npm run gate` exit 0 (vitest 60 files, 515 tests; Rust 555 passed; parity tool and app tests 95); `cargo clippy --workspace --all-targets -- -D warnings` clean.
+
+**Differences from the engine** (none shows in the recorded cases):
+
+- `501 NOT_IMPLEMENTED`: a page asked with `odPreviewBridge` or `odMotionPreview=1` (scripts the engine adds), or with both workspace query values; a write with `artifactManifest` or `artifact: true`; a Vite entry page whose built copy exists.
+- Not served (404): `text-preview`, `powered`, `files/{name}/preview` (document preview), `comment-identities`, `design-token-suggestions`, `design-system-package-audit`, archive and export.
+- An upload request is at most 32 MB (engine: 200 MB a file). One file by the write route (20 MB) and a JSON body (4 MB) match. Uploaded files are saved one after another.
+- `Origin: null` is accepted on `preview/…` only (the engine also accepts it on `raw`), answered `Access-Control-Allow-Origin: null`; preflights are answered by this server's CORS layer.
+- A version's prompt can only be the project's first prompt (messages are not ported); a stored `origin` is kept, none is added. Renaming a file with comments is not refused (comments are not ported). Workspace headers are ignored.
+- Folder order only approximates the engine's locale order. A page's `ETag` differs. Texts of rare system errors and of a broken JSON body differ. Other `POST`s under `files/…` take JSON only (`415`).
+
+**What the switch needs** (not done; the web app still uses the engine):
+
+1. Port the preview bridges first, at least `selection` (`pickablePage`, element change). A bridged page's `<base>` points at a preview scope held by the server that made it, so until bridges are ported, `preview-url`, `preview/*` and `raw?odPreviewBridge=…` must all stay on the engine.
+2. Switch `projects` (and import the engine's projects) first or together: Rust answers 404 for a project it has no record of.
+3. Proxy (`apps/web` vite `/od`): send `/od/api/projects/{id}/(files|folders|search|raw|upload|preview-url|preview)` to the Rust server without rewrite, with a loopback `Host` and `Origin`; keep everything else on the engine, including the 404 list above.
+4. Do not let both servers record versions for one project while runs stay on the engine, or accept that the two locks do not see each other.
+5. CORS allows `GET` and `POST` only: fine behind the proxy, not for a direct cross-origin `DELETE`.
+6. Spekin's own server still hands reference uploads to `SPEKIN_OD_URL`; it can keep doing so, or write them itself.
+
+**Not checked:** GitHub CI (no pull request), Linux and Windows (one engine answer depends on whether the data folder is reached through a link, so the cases avoid it), Node 22 and 24, `npm run harness` and the sweep (no UI change, skipped by the card), `e2e:live`, any screen against the Rust routes, a full disk, two servers writing one project at the same moment, uploads near the size limits against the engine.
+
+**Seen, not changed:** like OD-B2, reads under `/od` check a foreign `Origin` but not the `Host` header. Worth closing before the switch, now that file contents are readable.
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b3-port-files. Read AGENTS.md, then docs/handoff/real-app.md
+("How the parity gate works" and "OD-B3"). Run: git submodule update --init vendor/open-design && npm ci
+&& npm run gate && npm run gate:od:fixture (both exit 0). Next step: the lead merges; then the card for
+the preview bridges (selection first), which the files switch waits for.
 ```
 
 ### Proof for every card
