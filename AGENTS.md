@@ -10,7 +10,7 @@ Spekin takes an idea through eight stages to working software, using one living 
 - **Gap build (28 Nov):** the 13 gap boards and S41 (cards IMP-54 to IMP-67, PRs #71–#84) are built and merged into main through integration PR #85. 28 boards, **160/160 states pass**; `npm run gate` exit 0. The five Planning boards share `/p/:project/planning` and are picked by `?artifact=` (S04 when bare). D-PLAN-1 is built: S04 links to S05, S06 and S15 (F540).
 - **1024 px band (28 Nov, IMP-68 to IMP-70):** `npm run e2e:sweep` passes **160/160** (errors, no sideways scroll at 1024, reduced motion). Report-only `npm run e2e:reach`: 23 controls in 9 states remain covered at 1024, all by design (open popovers, canvas content, the transient copied toast on S34).
 - **T02 Desktop at 1024 (29 Nov, IMP-71):** the 1024 band is a container query (`@container spk`: `#root` in the app, `.sp-dframe` on a board). Board-class rules live in `docs/design/spekin-canvas/css/zz-band-1024.css`. T02 draws S30, S32 and S34 at 1024. **29 boards, 163/163 states** (harness and sweep). IMP-73 (Back on the T01 header) is done, #91.
-- **Real app (29 Nov, owner; D-OD-1, ADR 0009):** the app must work for real, like OpenDesign. Phase A runs OpenDesign's daemon as the engine; Phase B ports it to Rust behind a 100% parity gate. Cards OD-A1 to OD-A7 and OD-B: [docs/handoff/real-app.md](docs/handoff/real-app.md). Sample mode stays for the boards and CI; `npm run app` is the live mode.
+- **Real app (29 Nov, owner; D-OD-1, ADR 0009):** the app must work for real, like OpenDesign. Phase A runs OpenDesign's daemon as the engine; Phase B ports it to Rust behind a 100% parity gate. Cards OD-A1 to OD-A7 and OD-B: [docs/handoff/real-app.md](docs/handoff/real-app.md). Sample mode stays for the boards and CI; `npm run app` is the live mode. **OD-A2 "Projects are real"** is done, part open, on branch `od-a2-projects` (waiting for the lead's merge): live S27 and S35 show real projects; evidence and open points in real-app.md. Next card: OD-A3.
 - **OpenDesign screens Spekin is missing (29 Nov):** Design systems, Plugins, Settings, Community, composer kinds, Working directory and more, copied from OpenDesign on top of ADR 0009. Gap list and cards: [docs/handoff/opendesign-parity.md](docs/handoff/opendesign-parity.md). What we cannot copy and why: [docs/research/opendesign-copy-audit.md](docs/research/opendesign-copy-audit.md).
 - **Read first:** [docs/handoff/implementation.md](docs/handoff/implementation.md). It has the continue prompts, the file ownership, the canvas-to-app contract and the task cards.
 - Then read [docs/GLOSSARY.md](docs/GLOSSARY.md), the [ADRs](docs/adr/README.md), [docs/DECISIONS.md](docs/DECISIONS.md) and your lane file in `docs/handoff/lanes/`.
@@ -23,9 +23,10 @@ npm ci                     # Node 22+, Rust stable. No Python.
 npm run dev                # app  http://127.0.0.1:5173   (SPK_WEB_PORT to change)
 npm run server             # API  http://127.0.0.1:8787
 npm run app                # live mode: OpenDesign engine :8790, API :8787, app :5173 (api mode); Ctrl+C stops all three
-                           # SPEKIN_OD_PORT, SPK_API_PORT, SPK_WEB_PORT change ports; data in $SPEKIN_DATA/od (default ~/.spekin/od).
+                           # SPEKIN_OD_PORT, SPK_API_PORT, SPK_WEB_PORT change ports; data in $SPEKIN_DATA/od (default ~/.spekin/od)
+                           # and $SPEKIN_DATA/projects (Spekin's stages, state and ledger). `npm run server` needs SPEKIN_DATA set for real projects.
                            # The first run builds vendor/open-design (needs network; uses npx pnpm@10.33.2). Engine telemetry is off.
-npm run e2e:live           # live proofs tools/e2e/live/od-a*.mjs: they start the app themselves on 5179/9179/9180 (needs chromium and claude)
+npm run e2e:live           # live proofs tools/e2e/live/od-a*.mjs: they start the app themselves (od-a1 5179/9179/9180, od-a2 5189/9189/9190; needs chromium and claude)
 tailscale serve --bg --https=8447 http://127.0.0.1:5173   # owner's Mac: tailnet preview https://<mac>.ts.net:8447 (vite allows *.ts.net)
 npm run canvas:serve       # boards http://127.0.0.1:5180
 npm run gate               # rules, design/fixture sync, board lint, types, tests, build, Rust fmt/clippy/test, contracts

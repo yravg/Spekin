@@ -15,7 +15,8 @@ reused unit must be listed here with its source, version and licence before it i
     bundled skills, design systems, fonts and other third-party material keep their own terms. `npm run app`
     builds and runs its daemon on the user's computer.
   * apps/web/src/data/od-types.ts: daemon API types copied from packages/contracts/src/api/registry.ts and
-    version.ts, changed by Spekin (trimmed; comments rewritten), with the licence header kept in the file.
+    version.ts and projects.ts, changed by Spekin (trimmed; comments rewritten), with the licence header kept in
+    the file.
   * OpenDesign's web screens (vendor/open-design/apps/web/src) are compiled unmodified into Spekin's live-mode
     workspace page (apps/web/od.html, apps/web/vite-od.ts). At build time Spekin changes them only by rewriting
     daemon paths to /od, replacing the OpenDesign name and logos in the interface with Spekin's, and pointing
