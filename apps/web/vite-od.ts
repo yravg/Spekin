@@ -11,6 +11,7 @@
 //   4. in live mode only, sends OpenDesign's workspace URLs to that page. Sample mode, the harness and CI
 //      never see it, and Spekin's own build is unchanged.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, normalize, sep } from 'node:path';
@@ -22,6 +23,7 @@ export const OD_BASE = '/od-web/';
 
 export { OD_PAGES, isOdPage, rewriteDaemonPaths, rebrandText, FILE_REWRITES, applyFileRewrites } from './od-app/rules';
 import { isOdPage, rewriteDaemonPaths, rebrandText, applyFileRewrites } from './od-app/rules';
+import { fromOdScreens, guard, guardRoute } from './od-app/projects-guard';
 
 // OpenDesign's own marks (audit C1) are replaced by Spekin's mark; everything else in public/ is served as is.
 const BRAND_FILES = new Set(['/logo.svg', '/logo-mark.svg', '/logo-scan.svg', '/logo-tiles.svg', '/logo-03.svg', '/brand-icon.svg', '/app-icon.svg', '/auth-symbol.svg', '/official_badge.svg']);
@@ -71,7 +73,9 @@ export const odReady = (repoRoot: string) => existsSync(join(WEB(repoRoot), 'nod
 /** Builds OpenDesign's page into outDir unless it was already built for this OpenDesign commit. */
 export async function buildOdWeb(o: { repoRoot: string; webRoot: string; mark: string; outDir: string; react: () => PluginOption }) {
   const stamp = join(o.outDir, '.commit');
-  const commit = odCommit(o.repoRoot) + ':' + readFileSync(join(o.webRoot, 'vite-od.ts'), 'utf8').length;
+  // Rebuild when OpenDesign's commit or any of Spekin's mount files change.
+  const mine = ['vite-od.ts', 'od.html', 'od-app/main.tsx', 'od-app/rules.ts'].map((f) => readFileSync(join(o.webRoot, f), 'utf8')).join('\n');
+  const commit = odCommit(o.repoRoot) + ':' + createHash('sha256').update(mine).digest('hex').slice(0, 16);
   if (isFile(stamp) && readFileSync(stamp, 'utf8') === commit) return false;
   const { build } = await import('vite');
   const cfg: InlineConfig = {
@@ -110,6 +114,42 @@ export function odServe(o: { repoRoot: string; webRoot: string; mark: string; ou
       const built = await buildOdWeb(o);
       server.config.logger.info(`[od] OpenDesign screens ${built ? 'built' : 'up to date'} at ${odCommit(o.repoRoot).slice(0, 12)}`);
       server.middlewares.use(serve);
+    },
+  };
+}
+
+/**
+ * OD-C12: Spekin's soft delete in front of the /od proxy (live mode only). See od-app/projects-guard.ts.
+ * Vite runs configureServer middlewares before its proxy, so OpenDesign's project list, open and delete
+ * calls reach this first. Same loopback-only rule as the proxy: anything else gets a 404.
+ */
+export function odProjectsGuard(o: { api: string; od: string; live: boolean; allowed: (headers: Record<string, unknown>) => boolean }): Plugin {
+  return {
+    name: 'spekin-opendesign-projects-guard',
+    configureServer(server) {
+      if (!o.live) return;
+      server.middlewares.use((req, res, next) => {
+        const method = req.method ?? 'GET';
+        const url = req.url ?? '/';
+        if (!fromOdScreens(req.headers) || !guardRoute(method, url)) return next();
+        if (!o.allowed(req.headers)) {
+          res.statusCode = 404;
+          return res.end();
+        }
+        const headers = Object.fromEntries(Object.entries(req.headers).filter((e): e is [string, string] => typeof e[1] === 'string'));
+        guard({ method, url, headers }, { fetch: (u, init) => fetch(u, init), api: o.api, od: o.od })
+          .then((r) => {
+            if (!r) return next();
+            res.statusCode = r.status;
+            res.setHeader('Content-Type', r.type);
+            res.end(r.body);
+          })
+          .catch((e: unknown) => {
+            res.statusCode = 502;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ code: 'spekin_guard_failed', message: String(e) }));
+          });
+      });
     },
   };
 }
