@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { markAutoSend } from '../data/chat';
 import { liveProjects, type LiveList, type LiveProject, type LiveProjects } from '../data/live';
+import { useLayoutTier } from '../mobile/layoutTier';
+import { LiveMobileHome } from '../mobile/LiveMobileHome';
 import { Icon } from '../ui/Icon';
 import { IntakeIcon } from './IntakeIcon';
 import { DOMAINS, IntakeBtn, IntakeIconBtn, ProjectThumb, TXT, type CreateDomain } from './ProjectsHome';
@@ -118,6 +120,7 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
   const [idea, setIdea] = useState('');
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
+  const tier = useLayoutTier();
 
   // Only the newest read may draw: an older, slower answer is dropped.
   const reading = useRef(0);
@@ -235,6 +238,43 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
       ))}
     </div>
   );
+
+  if (tier !== 'desktop') {
+    const failedWrite = actionError ? <Alert title={actionError.title} detail={actionError.detail} /> : null;
+    const alerts = (
+      <>
+        {loadError ? <Alert title="Your projects could not be read" detail={loadError + ' Check that npm run app is still running.'} onRetry={() => void read()} /> : null}
+        {dialog ? null : failedWrite}
+      </>
+    );
+    return (
+      <LiveMobileHome
+        tier={tier}
+        status={list ? 'ready' : loadError ? 'failed' : 'loading'}
+        live={live}
+        deleted={deleted}
+        showDeleted={showDeleted}
+        alerts={alerts}
+        dialogAlert={failedWrite}
+        idea={idea}
+        ideaCount={ideaLength(idea) + ' / 4,000'}
+        canCreate={!creating && ideaFits(idea)}
+        domain={domain}
+        dialog={dialog}
+        menu={menu}
+        ideaBox={ideaBox}
+        domainName={domainName}
+        onDomain={setDomain}
+        onDialog={setDialog}
+        onMenu={setMenu}
+        onShowDeleted={(show) => setView(show ? 'restore' : 'home')}
+        onCreate={(run) => void create(run)}
+        onOpen={open}
+        onDelete={(p) => void write('The project was not deleted', () => projects.remove(p))}
+        onRestore={(p) => void write('The project was not restored', () => projects.restore(p.id))}
+      />
+    );
+  }
 
   return (
     <div className="ap-root" data-screen="S27" data-live-home={list ? 'ready' : loadError ? 'failed' : 'loading'}>

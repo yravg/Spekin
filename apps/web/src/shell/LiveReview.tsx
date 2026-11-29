@@ -12,9 +12,9 @@ import { SANDBOX } from './live-frame';
 
 const attribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 /** The folder of a preview address, so a revision's own relative files load. */
-const folder = (src: string) => src.split('?')[0]!.replace(/[^/]*$/, '');
+export const folder = (src: string) => src.split('?')[0]!.replace(/[^/]*$/, '');
 
-function withBase(html: string, base: string): string {
+export function withBase(html: string, base: string): string {
   const tag = '<base href="' + attribute(base) + '">';
   const head = /<head(\s[^>]*)?>/i.exec(html);
   return head ? html.slice(0, head.index + head[0].length) + tag + html.slice(head.index + head[0].length) : tag + html;

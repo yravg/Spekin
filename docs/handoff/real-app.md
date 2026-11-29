@@ -29,6 +29,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | done, part open (merged as #113; evidence and what is open: [OD-A6 evidence](#od-a6-evidence-30-nov-2026)) |
 | OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) (merged as #109) |
 | OD-A8 | **Live polish.** The hand-off zip carries a page's linked local files; references can be removed and expire after 30 days; Markdown tables; a sample project id in live mode says so; an oversize upload answers 413. | OD-A4, OD-A5, OD-A6 | done, part open (branch `od-a8-live-polish`, no pull request; evidence and what is open: [OD-A8 evidence](#od-a8-evidence-30-nov-2026)) |
+| OD-A9 | **Live mode on tablet and phone.** Below 1024 px a real project and Projects home use the T01 layouts: frame list and one sandboxed frame, the chat in a sheet (phone) or in place of the list (tablet), review with Apply behind a confirmation, hand off with a ready sheet; 44 px targets, no sideways scroll. | OD-A4, OD-A6 | done, part open (branch `od-a9-live-tablet-phone`, no pull request; evidence and what is open: [OD-A9 evidence](#od-a9-evidence-30-nov-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -342,6 +343,43 @@ Live mode only. The sample app and every board are unchanged; no board generator
 
 **Not checked:** a real agent; keyboard only beyond the remove dialog, screen readers, tablet and phone width; `od-c*` proofs; the live `gate:od` against a running daemon; PgStore, Node 22 and 24, Linux, Windows, GitHub CI (no pull request).
 
+### OD-A9 evidence (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```text
+Repo github.com/yravg/Spekin, branch od-a9-live-tablet-phone (card OD-A9, pushed, no pull request; the lead opens and merges). Read AGENTS.md, then the "OD-A9 evidence" section of docs/handoff/real-app.md. Next step: the lead reviews and merges (origin/main with OD-B4 is already merged in). Checks that must pass: git submodule update --init vendor/open-design; npm ci; npm run gate; npm run e2e:live (set SPEKIN_CLOUD_PORT if 8791 is taken); with SPK_WEB_PORT=5227 npm run dev running: APP_URL=http://127.0.0.1:5227 npm run harness (163/163) and npm run e2e:sweep (163/163).
+```
+
+Live mode only. No board generator was edited, no dependency added, nothing in `crates/`, `tools/parity` or `apps/web/od-app` touched. The sample T01 shell now shares its tab bar and stage sheet with the live one (`mobile/T01Parts.tsx`) and passes the same five boards. `apps/web/index.html` gained `viewport-fit=cover` so the safe-area insets T01 already uses are real on a phone.
+
+| Item | Status | What changed | Proof |
+|---|---|---|---|
+| Projects home | done | Composer, project rows, Recently deleted with Restore, row actions and New project in sheets (`mobile/LiveMobileHome.tsx`). | `live-mobile.test.tsx`, `od-a9.mjs` 1 and 7 |
+| Frames | done | Tablet: list beside one frame, with revisions, Compare and Propose change. Phone: list, one frame, sheets; search and status filter. The page is scaled from 1280 x 900 in a sandboxed frame (scripts only, no origin). | `od-a9.mjs` 2 |
+| Chat | done | Phone: bottom sheet. Tablet: in place of the frame list. On planning and style screens it is a sheet on both, and the run or problem line stays visible while it is closed. | `od-a9.mjs` 3 and 7 |
+| Review | done, part open | Queue, Original and Changed, Dismiss, Apply with a confirm sheet (Cancel is the default), revert, take pick, Apply or Dismiss of an element edit. | `od-a9.mjs` 4 and 5 (accept, dismiss); revert, take and edit answer in `live-mobile.test.tsx` only |
+| Hand off | done | Accepted revisions only with the reason for the rest, framework, manifest and agent prompt, ready sheet, Retry, zip and copy. | `od-a9.mjs` 6 |
+| Style, planning, export, usage | done, part open | The desktop screens stacked in one column with 44 px targets and 16 px fields; no phone drawing of their own. | `od-a9.mjs` 7 (layout only) |
+
+**Checks** (macOS; code `8e8dbd6`, merge of `origin/main` with #117 `08b63b1`, all on the merged tree):
+
+- `npm run gate` exit 0 (vitest 560 in 62 files, Rust 591, 35 boards, 189 states).
+- `npm run e2e:live`: all 8 proofs pass with `SPEKIN_CLOUD_PORT=9391` (8791 was taken by another running app). The first run on the merged tree failed once in `od-a3.mjs` at "with Send again and Models and usage"; the second run passed all 8.
+- `od-a9.mjs` at 820x1180 and 390x844: 26 and 27 screens measured, each with no sideways scroll, no element past either edge, every visible control at least 44 x 44, fields at 16 px and no two controls overlapping; 229 and 227 calls to `/od` and `/api` all 200, 202 or 304; 0 failed requests, 0 page errors, 0 console errors.
+- `npm run harness` 163/163 and `npm run e2e:sweep` 163/163 (`SPK_WEB_PORT=5227`).
+
+**Open:**
+
+- On desktop only, as T01 says: the canvas, picking an element, asking for new takes, and the Document (source) view. The screens say so.
+- The Review count on the Style and Hand off tabs is the last one counted; after a reload on those tabs there is no badge until Frames or Review is opened.
+- The T01 board draws reorder, duplicate and "import a reference" in the frame list; the engine has no order or copy for pages, so live mode leaves the first two out, and references are added on Style.
+- The live tablet and phone states are not drawn on any board; the controls reuse existing feature ids.
+- Flaky check in `od-a3.mjs`: `data/chat.ts` shows a failed run's banner before it clears the run, and "Send again" appears only after that. Recommendation: have the proof wait for the button.
+- `AGENTS.md` was not changed (the lead's file).
+
+**Not checked:** a real agent; a real phone or tablet, iOS Safari, the on-screen keyboard and the safe-area insets; widths other than 390 and 820 (320, 767/768, landscape); long file names or many frames on a small screen; keyboard only (sheets do not trap focus), screen readers; a planning run, a reference upload, a style run and the S25 download driven from a phone (those screens were measured, not used); `gate:od:fixture`, `e2e:offline`, `od-c*` proofs, PgStore, Node 22 and 24, Linux, Windows, GitHub CI (no pull request).
+
 ## Phase B: the same engine in Rust
 
 | Card | What | Needs | Status |
@@ -647,7 +685,7 @@ Step B, the rest: `files`, `folders`, `search`, `upload`, after artifact manifes
 Next, in this order:
 1. **Owner decision S30:** OD-A5 makes a Rust revision when one style token is accepted; the S30 board (C-03 wording) says a local accept makes none. Lead recommends following the board: a token joins the draft; only Accept whole draft makes a revision.
 2. **Phase B ports** (one API group per card, 100% parity before the switch): runs and streaming, project files and artifacts, uploads, conversations. Then switch the web proxy group by group from the daemon to Rust.
-3. **Live polish found by the cards:** OD-A8 (branch `od-a8-live-polish`, waiting for the lead to merge) did the linked files in the zip, removing and expiring references, Markdown tables, the honest page for /p/meranti-yard in live mode, and the 413 on an oversize upload ([OD-A8 evidence](#od-a8-evidence-30-nov-2026)). Still open: draw the live states (empty, running, failed, deleted, Markdown reply, usage meter, and OD-A8's) on the canvas; tablet and phone in live mode.
+3. **Live polish found by the cards:** OD-A8 (branch `od-a8-live-polish`, waiting for the lead to merge) did the linked files in the zip, removing and expiring references, Markdown tables, the honest page for /p/meranti-yard in live mode, and the 413 on an oversize upload ([OD-A8 evidence](#od-a8-evidence-30-nov-2026)). OD-A9 (branch `od-a9-live-tablet-phone`, waiting for the lead to merge) did tablet and phone in live mode ([OD-A9 evidence](#od-a9-evidence-30-nov-2026)). Still open: draw the live states (empty, running, failed, deleted, Markdown reply, usage meter, OD-A8's and the live tablet and phone ones) on the canvas.
 4. **Owner decision tailnet:** the /od proxy answers loopback only, so agent runs work on the Mac itself, not over the tailnet preview.
 
 Reminders:

@@ -353,7 +353,8 @@ try {
     const said = await alert.innerText();
     return said.includes('The run failed') && said.includes('the upstream request failed') && said.includes('Send the message again');
   });
-  check((await alert.getByRole('button', { name: 'Send again' }).count()) === 1 && (await alert.getByRole('button', { name: 'Models and usage' }).count()) === 1, 'with Send again and Models and usage');
+  // The banner shows before the run is cleared; Send again appears only after that, so wait for it.
+  await until('with Send again and Models and usage', async () => (await alert.getByRole('button', { name: 'Send again' }).count()) === 1 && (await alert.getByRole('button', { name: 'Models and usage' }).count()) === 1);
   await until('the failed run is settled', async () => (await api('/api/projects/' + id + '/runs/active')).length === 0);
   check((await usageOf(id)).used === 0, 'after every run the project has used 0 credits');
   await page.screenshot({ path: join(OUT, 'od-a3-failed.png') });

@@ -28,7 +28,7 @@ import { ViewSwitch } from './ViewSwitch';
 type View = 'Canvas' | 'Preview' | 'Document' | 'Compare';
 const VIEWS: View[] = ['Canvas', 'Preview', 'Document', 'Compare'];
 /** What is accepted of a frame, and whether the page on disk is that revision. */
-type Accepted = Record<string, { n: number; current: boolean }>;
+export type Accepted = Record<string, { n: number; current: boolean }>;
 const GAP = { x: 32, y: 36, head: 29, top: 52, left: 32 };
 
 const number = (n: number) => n.toLocaleString('en-US');
@@ -83,7 +83,7 @@ function Problem({ problem, onModels, onResend, onCheck }: { problem: ChatProble
   );
 }
 
-function runLine(run: NonNullable<ChatState['run']>, now: number): [string, string, string] {
+export function runLine(run: NonNullable<ChatState['run']>, now: number): [string, string, string] {
   const title = { reserving: 'Recording the run', starting: 'Starting ' + run.agentName, working: run.agentName + ' is working', stopping: 'Stopping' }[run.phase];
   const step = run.phase === 'reserving' ? "Billed by your agent's plan" : run.step || 'Writing the reply';
   const seconds = Math.max(0, Math.round((now - run.startedAt) / 1000));
@@ -91,7 +91,7 @@ function runLine(run: NonNullable<ChatState['run']>, now: number): [string, stri
 }
 
 /** Ticks once a second while `on`, for the run's elapsed time. */
-function useClock(on: boolean) {
+export function useClock(on: boolean) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!on) return;
@@ -103,7 +103,7 @@ function useClock(on: boolean) {
 }
 
 /** Compares each accepted frame's page on disk with its current revision, once per change. */
-function useAccepted(frames: ChatFrame[], revisions: { path: string; revisions: { n: number; content: string }[] }[], read: (path: string) => Promise<string>): Accepted {
+export function useAccepted(frames: ChatFrame[], revisions: { path: string; revisions: { n: number; content: string }[] }[], read: (path: string) => Promise<string>): Accepted {
   const [same, setSame] = useState<Record<string, boolean>>({});
   const reading = useRef(read);
   reading.current = read;
@@ -131,7 +131,7 @@ function useAccepted(frames: ChatFrame[], revisions: { path: string; revisions: 
   return Object.fromEntries(wanted.map(({ frame, current, key }) => [frame.path, { n: current.n, current: same[key] === true }]));
 }
 
-function Pending({ edit, busy, running, onApply, onDismiss }: { edit: PendingEdit; busy: boolean; running: boolean; onApply: () => void; onDismiss: () => void }) {
+export function Pending({ edit, busy, running, onApply, onDismiss }: { edit: PendingEdit; busy: boolean; running: boolean; onApply: () => void; onDismiss: () => void }) {
   const waiting = edit.after === null;
   return (
     <div className="sp-banner ap-live-pending" data-pending={edit.path} role="status">
@@ -264,6 +264,114 @@ function Source({ frame, accepted, read }: { frame: ChatFrame; accepted: Accepte
   );
 }
 
+/** The Design chat's own state: the conversation, what is typed, and the run. The desktop stage and
+ *  the tablet and phone shell (card OD-A9) both use it, so the Home composer's first message is sent
+ *  on whichever is showing. */
+export function useDesignChat(project: LiveProject, chat: LiveChat) {
+  const state = useSyncExternalStore(chat.subscribe, chat.state, chat.state);
+  const [draft, setDraft] = useState('');
+  const [allSteps, setAllSteps] = useState(false);
+  const now = useClock(state.run !== null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    void chat.load().then(() => {
+      const { at, turns } = chat.state();
+      setLoaded(at === 'ready');
+      // The Home composer's request starts as the first message, once.
+      if (at === 'ready' && takeAutoSend(project.id) && !turns.length && project.idea) void chat.send(project.idea);
+    });
+  }, [chat, project.id, project.idea]);
+
+  const running = state.run !== null;
+  const submit = async (text: string) => {
+    if (running || !text.trim()) return;
+    setDraft('');
+    if (!(await chat.send(text))) setDraft((now) => now || text);
+  };
+  const lastAsked = [...state.turns].reverse().find((t) => t.role === 'user')?.text;
+  return { state, draft, setDraft, allSteps, setAllSteps, now, loaded, running, submit, lastAsked };
+}
+
+export function DesignChat({
+  project,
+  chat,
+  talk,
+  sub,
+  width,
+  onResize,
+}: {
+  project: LiveProject;
+  chat: LiveChat;
+  talk: ReturnType<typeof useDesignChat>;
+  sub: string;
+  width: number | null;
+  onResize: (delta: number) => void;
+}) {
+  const { state, draft, setDraft, allSteps, setAllSteps, now, running, submit, lastAsked } = talk;
+  const navigate = useNavigate();
+  const usage = () => navigate('/p/' + encodeURIComponent(project.id) + '/usage');
+  const end = useRef<HTMLDivElement>(null);
+  const last = state.turns.at(-1);
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'end' });
+  }, [state.turns.length, last?.text, last?.steps.length]);
+  return (
+    <ChatPanel
+      title="Design chat"
+      sub={sub}
+      placeholder={state.turns.length ? 'Ask for a change…' : 'Describe a screen to design…'}
+      draft={draft}
+      model={{ source: 'Local', name: state.agent?.name ?? 'Looking for an agent…', est: 'no Spekin credits' }}
+      width={width}
+      onResize={onResize}
+      {...(state.run ? { run: runLine(state.run, now) } : {})}
+      onShowSteps={() => setAllSteps((all) => !all)}
+      onStopRun={() => void chat.stop()}
+      onDraftChange={setDraft}
+      onComposerKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          void submit(draft);
+        }
+      }}
+      onOpenModel={usage}
+      onSend={() => void submit(draft)}
+      sendDisabled={running || !draft.trim()}
+      beforeComposer={
+        state.problem ? (
+          <Problem problem={state.problem} onModels={usage} onCheck={() => void chat.checkAgent()} onResend={lastAsked && !running ? () => void chat.send(lastAsked) : null} />
+        ) : null
+      }
+    >
+      {state.at === 'loading' ? (
+        <p className="ap-live-wait" role="status">
+          Reading the conversation…
+        </p>
+      ) : state.at === 'failed' ? (
+        <div className="sp-banner bad ap-live-problem" role="alert">
+          <p>
+            <b>The conversation could not be read.</b> {state.failure} Check that npm run app is still running.
+          </p>
+          <div className="ap-live-actions">
+            <Btn label="Try again" sm cls="ink" does="Reads the conversation again" feature="F114" onClick={() => void chat.load()} />
+          </div>
+        </div>
+      ) : state.turns.length ? (
+        state.turns.map((turn) => <Turn key={turn.id} turn={turn} all={allSteps} />)
+      ) : (
+        <div className="sp-ai">
+          <div className="h">
+            <span className="av">S</span>Spekin
+          </div>
+          <p>Describe a screen. Your own agent draws it as a page on this computer; it appears on the board as a draft.</p>
+        </div>
+      )}
+      <div ref={end} />
+    </ChatPanel>
+  );
+}
+
 export function LiveDesign({
   project,
   chat,
@@ -284,15 +392,13 @@ export function LiveDesign({
   /** The shell's own banner for the work area (stage readiness). */
   banner?: ReactNode;
 }) {
-  const state = useSyncExternalStore(chat.subscribe, chat.state, chat.state);
+  const talk = useDesignChat(project, chat);
+  const { state, running, loaded } = talk;
   const navigate = useNavigate();
   const chatWidth = useWorkspace((s) => s.chatWidth);
   const setChatWidth = useWorkspace((s) => s.setChatWidth);
-  const [draft, setDraft] = useState('');
   const [view, setView] = useState<View>('Canvas');
   const [picked, setPicked] = useState<string | null>(null);
-  const [allSteps, setAllSteps] = useState(false);
-  const now = useClock(state.run !== null);
   const work = givenWork ?? frameWork(project.id, chat);
   const working = useSyncExternalStore(work.subscribe, work.state, work.state);
   const review = givenReview ?? frameReview(project.id, chat);
@@ -306,36 +412,12 @@ export function LiveDesign({
   }, [review]);
   // An edit whose run ended while no page was watching gets its Apply or Dismiss. Only once the chat
   // has read the project: by then it has joined a run that is still going.
-  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (loaded && !state.run) void work.resume();
   }, [work, loaded, state.run]);
 
-  useEffect(() => {
-    void chat.load().then(() => {
-      const { at, turns } = chat.state();
-      setLoaded(at === 'ready');
-      // The Home composer's request starts as the first message, once.
-      if (at === 'ready' && takeAutoSend(project.id) && !turns.length && project.idea) void chat.send(project.idea);
-    });
-  }, [chat, project.id, project.idea]);
-
-  const end = useRef<HTMLDivElement>(null);
-  const last = state.turns.at(-1);
-  useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' });
-  }, [state.turns.length, last?.text, last?.steps.length]);
-
-  const running = state.run !== null;
-  const submit = async (text: string) => {
-    if (running || !text.trim()) return;
-    setDraft('');
-    if (!(await chat.send(text))) setDraft((now) => now || text);
-  };
-  const lastAsked = [...state.turns].reverse().find((t) => t.role === 'user')?.text;
   // The picked frame, or the one changed last.
   const frame = state.frames.find((f) => f.path === picked) ?? [...state.frames].sort((a, b) => b.mtime - a.mtime)[0];
-  const usage = () => navigate('/p/' + encodeURIComponent(project.id) + '/usage');
   const open = (path: string) => {
     setPicked(path);
     setPicking(false);
@@ -365,58 +447,14 @@ export function LiveDesign({
 
   return (
     <>
-      <ChatPanel
-        title="Design chat"
+      <DesignChat
+        project={project}
+        chat={chat}
+        talk={talk}
         sub={frame ? frame.title + ' selected' : 'No frames yet'}
-        placeholder={state.turns.length ? 'Ask for a change…' : 'Describe a screen to design…'}
-        draft={draft}
-        model={{ source: 'Local', name: state.agent?.name ?? 'Looking for an agent…', est: 'no Spekin credits' }}
         width={chatWidth}
         onResize={(delta) => setChatWidth((chatWidth ?? 344) + delta)}
-        {...(state.run ? { run: runLine(state.run, now) } : {})}
-        onShowSteps={() => setAllSteps((all) => !all)}
-        onStopRun={() => void chat.stop()}
-        onDraftChange={setDraft}
-        onComposerKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            void submit(draft);
-          }
-        }}
-        onOpenModel={usage}
-        onSend={() => void submit(draft)}
-        sendDisabled={running || !draft.trim()}
-        beforeComposer={
-          state.problem ? (
-            <Problem problem={state.problem} onModels={usage} onCheck={() => void chat.checkAgent()} onResend={lastAsked && !running ? () => void chat.send(lastAsked) : null} />
-          ) : null
-        }
-      >
-        {state.at === 'loading' ? (
-          <p className="ap-live-wait" role="status">
-            Reading the conversation…
-          </p>
-        ) : state.at === 'failed' ? (
-          <div className="sp-banner bad ap-live-problem" role="alert">
-            <p>
-              <b>The conversation could not be read.</b> {state.failure} Check that npm run app is still running.
-            </p>
-            <div className="ap-live-actions">
-              <Btn label="Try again" sm cls="ink" does="Reads the conversation again" feature="F114" onClick={() => void chat.load()} />
-            </div>
-          </div>
-        ) : state.turns.length ? (
-          state.turns.map((turn) => <Turn key={turn.id} turn={turn} all={allSteps} />)
-        ) : (
-          <div className="sp-ai">
-            <div className="h">
-              <span className="av">S</span>Spekin
-            </div>
-            <p>Describe a screen. Your own agent draws it as a page on this computer; it appears on the board as a draft.</p>
-          </div>
-        )}
-        <div ref={end} />
-      </ChatPanel>
+      />
       <section className="sp-main" aria-label="Work area">
         {banner}
         <div className="sp-tool">
