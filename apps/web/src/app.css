@@ -151,3 +151,10 @@ body { background: var(--ground); }
 }
 @keyframes sp-rise { from { opacity: 0; translate: 0 6px; } }
 @keyframes sp-fade { from { opacity: 0; } }
+
+/* S36 Local CLI in live mode (OD-A1): rows are facts, not controls; long versions and paths are cut. */
+.mod-agr.mod-live .dot { justify-self: center; }
+.mod-agr.mod-live.off { color: var(--ink-faint); }
+.mod-agr.mod-live.off small { color: var(--ink-faint); }
+.mod-agr.mod-live .nm .mod-cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-agr.mod-live .nm small { min-width: 0; }

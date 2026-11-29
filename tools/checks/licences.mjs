@@ -299,12 +299,16 @@ export function renderLicences(result) {
 
 // ---------------------------------------------------------------- IO (the CLI)
 
-function walk(dir, acc = []) {
+// `vendor/` at the repository root holds pinned third-party submodules (vendor/open-design, ADR 0009):
+// they are not Spekin source, keep their own licences (NOTICE) and are not in the npm or Cargo
+// inventory. A folder called vendor anywhere else is ours and is checked.
+export function walk(dir, acc = [], root = ROOT) {
   for (const entry of readdirSync(dir)) {
     if (SKIP.has(entry)) continue;
     const path = join(dir, entry);
+    if (path === join(root, 'vendor')) continue;
     const stat = statSync(path);
-    if (stat.isDirectory()) walk(path, acc);
+    if (stat.isDirectory()) walk(path, acc, root);
     else acc.push(path);
   }
   return acc;
