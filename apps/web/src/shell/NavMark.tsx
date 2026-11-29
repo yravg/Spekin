@@ -1,17 +1,20 @@
 import { useInRouterContext, useNavigate } from 'react-router';
 import { IconBtn } from '../ui/Button';
 
+type NavMarkProps = { feature: string; touch?: boolean };
+
 // Mirrors kit.mjs navMark(f): Home (the Spekin mark opens Projects) and Back, on every header that shows the mark.
-export function NavMark({ feature }: { feature: string }) {
+// `touch` is the T01 tablet and phone size (44 px targets).
+export function NavMark(props: NavMarkProps) {
   const inRouter = useInRouterContext();
-  return inRouter ? <RoutedNavMark feature={feature} /> : <NavMarkView feature={feature} />;
+  return inRouter ? <RoutedNavMark {...props} /> : <NavMarkView {...props} />;
 }
 
-function RoutedNavMark({ feature }: { feature: string }) {
+function RoutedNavMark(props: NavMarkProps) {
   const navigate = useNavigate();
   return (
     <NavMarkView
-      feature={feature}
+      {...props}
       onHome={() => navigate('/')}
       // A first visit has nothing to go back to inside Spekin, so Back goes to Projects home.
       onBack={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate('/'))}
@@ -19,10 +22,10 @@ function RoutedNavMark({ feature }: { feature: string }) {
   );
 }
 
-function NavMarkView(props: { feature: string; onHome?: () => void; onBack?: () => void }) {
-  const { feature, onHome, onBack } = props;
+function NavMarkView(props: NavMarkProps & { onHome?: () => void; onBack?: () => void }) {
+  const { feature, touch, onHome, onBack } = props;
   return (
-    <div className="sp-nav" data-feature={feature}>
+    <div className={'sp-nav' + (touch ? ' mod-nav' : '')} data-feature={feature}>
       <a
         className="sp-mark"
         href="/"
@@ -40,7 +43,8 @@ function NavMarkView(props: { feature: string; onHome?: () => void; onBack?: () 
       <IconBtn
         icon="back"
         label="Back"
-        sm
+        sm={!touch}
+        size={touch ? 20 : 16}
         does="Goes back to the previous screen in this tab; drafts stay saved"
         feature={feature}
         onClick={() => (onBack ? onBack() : window.history.back())}

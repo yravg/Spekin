@@ -3,6 +3,7 @@ import { sampleData, type SampleDeviceBundlePick, type SampleDeviceFrame, type S
 const { MODELS_BUNDLE, MODELS_DEVICE_FRAMES, MODELS_FINDING, STYLE_TOKENS } = sampleData;
 import { useWorkspace } from '../state/workspace';
 import { MiniDashboard } from '../shell/MiniDashboard';
+import { NavMark } from '../shell/NavMark';
 import { Pill } from '../ui/Pill';
 import { DeviceIcon, type DeviceIconName } from './DeviceIcon';
 
@@ -731,7 +732,7 @@ export function ResponsiveProjectShell(props: {
       <div className="ap-root" data-screen="T01" data-tier="tablet">
         <div className="sp-app mod-dsc ap-t01" data-feature="F352">
           <header className="mod-ah">
-            <span className="mk">S</span>
+            <NavMark feature="F544" touch />
             <div className="pj">
               {project.name}
               <span>
@@ -1178,7 +1179,7 @@ export function ResponsiveProjectShell(props: {
         ) : (
           <>
             <header className="mod-pa">
-              <span className="mk">S</span>
+              <NavMark feature="F544" touch />
               <b>{project.name}</b>
               <span className="fl" />
               <button

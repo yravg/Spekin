@@ -9,6 +9,7 @@
 | [0005](0005-model-sources.md) | Three model sources: Hosted, Local CLI, API provider | accepted |
 | [0006](0006-apache-2.md) | Apache-2.0 for the repository | accepted |
 | [0007](0007-skills-library.md) | Free skills library: templates, user copies, GitHub sources that update | accepted |
+| [0009](0009-opendesign-engine.md) | Engine: OpenDesign daemon now, Rust port behind a parity gate | accepted |
 
 New ADR: copy the shape of 0002, take the next number, add a row here.
 - [0008 Persistence: Postgres behind a storage trait](0008-persistence.md)
