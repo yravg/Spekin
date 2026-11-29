@@ -5,6 +5,7 @@ const { CTX_DESIGN, MODELS_AGENT_RUN, MODELS_AGENTS, MODELS_API, MODELS_CAPS, MO
 import { Icon, type IconName } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
+import { LiveAgentsCard, LiveCliUsageCard } from './LiveAgents';
 
 // S36 Models and usage. Board: docs/design/spekin-canvas/project/S36-models-usage.dc.html (data-screen="S36").
 // Each card mirrors boards-models.mjs: same classes, text, order and data-feature ids. Credits are fixture units.
@@ -1606,7 +1607,19 @@ export function ModelsUsageWorkArea(props: {
   );
 
   let main: ReactNode;
-  if (section === 'models' && source === 'cli') {
+  if (section === 'models' && source === 'cli' && data.mode === 'api') {
+    // Live mode never shows sample data here: no connector, run settings or figures from the board.
+    main = page({
+      lf: 'F296',
+      left: (
+        <>
+          {sourceCards('cli', true)}
+          <LiveAgentsCard />
+        </>
+      ),
+      side: <LiveCliUsageCard />,
+    });
+  } else if (section === 'models' && source === 'cli') {
     main = page({
       lf: 'F296',
       left: (

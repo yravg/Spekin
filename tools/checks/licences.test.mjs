@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { audit, classifyLicence, npmInventory, renderLicences, scanBuildText } from './licences.mjs';
+import { audit, classifyLicence, npmInventory, renderLicences, scanBuildText, walk } from './licences.mjs';
 
 const npmPkg = (name, licence, extra = {}) => ({ name, version: '1.0.0', licence, source: 'npm', scope: 'dev', ...extra });
 const crate = (name, licence, extra = {}) => ({ name, version: '1.0.0', licence, source: 'crate', ...extra });
@@ -175,6 +175,18 @@ test('workspace link entries resolve licence without node_modules and fall back 
 
     const res = audit({ npm: entries.filter((e) => e.name !== 'third-party'), crates: [] });
     assert.equal(res.ok, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the walk skips the vendored engine at the repository root and nothing else called vendor', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spekin-walk-'));
+  try {
+    for (const sub of ['vendor/open-design/skills', 'apps/web/src/vendor']) mkdirSync(join(dir, sub), { recursive: true });
+    writeFileSync(join(dir, 'vendor/open-design/skills/track.py'), '');
+    writeFileSync(join(dir, 'apps/web/src/vendor/ours.ts'), '');
+    assert.deepEqual(walk(dir, [], dir), [join(dir, 'apps/web/src/vendor/ours.ts')]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

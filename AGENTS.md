@@ -22,6 +22,10 @@ Spekin takes an idea through eight stages to working software, using one living 
 npm ci                     # Node 22+, Rust stable. No Python.
 npm run dev                # app  http://127.0.0.1:5173   (SPK_WEB_PORT to change)
 npm run server             # API  http://127.0.0.1:8787
+npm run app                # live mode: OpenDesign engine :8790, API :8787, app :5173 (api mode); Ctrl+C stops all three
+                           # SPEKIN_OD_PORT, SPK_API_PORT, SPK_WEB_PORT change ports; data in $SPEKIN_DATA/od (default ~/.spekin/od).
+                           # The first run builds vendor/open-design (needs network; uses npx pnpm@10.33.2). Engine telemetry is off.
+npm run e2e:live           # live proofs tools/e2e/live/od-a*.mjs: they start the app themselves on 5179/9179/9180 (needs chromium and claude)
 tailscale serve --bg --https=8447 http://127.0.0.1:5173   # owner's Mac: tailnet preview https://<mac>.ts.net:8447 (vite allows *.ts.net)
 npm run canvas:serve       # boards http://127.0.0.1:5180
 npm run gate               # rules, design/fixture sync, board lint, types, tests, build, Rust fmt/clippy/test, contracts
