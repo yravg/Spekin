@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ArtifactRevisionRecord, AuditLog, BoardSnapshot, GENESIS_HASH, Ledger, Project, ProjectEntry,
-    Proposal, Rejection, RequiredInput, Revision, SkillLibrary, Stage,
+    ProjectRecord, Proposal, Rejection, RequiredInput, Revision, SkillLibrary, Stage,
 };
 
 /// A typed persistence error. `StaleRevision` is the concurrency conflict: a
@@ -31,6 +31,8 @@ pub enum StoreError {
     StaleState { base: u64, current: u64 },
     #[error("store backend error: {0}")]
     Backend(String),
+    #[error("already exists: {0}")]
+    AlreadyExists(String),
 }
 
 /// The mutable, per-project state the server persists (ADR 0008).
@@ -77,7 +79,18 @@ pub struct StoreSeed {
 /// routes run on an in-memory store and on Postgres.
 #[async_trait]
 pub trait Store: Send + Sync {
-    // --- projects and stages (immutable seed) ---
+    // --- projects and stages ---
+    /// Every project the store holds, deleted ones included (the caller filters
+    /// with [`crate::live_projects`]). Order is not promised.
+    async fn projects(&self) -> Result<Vec<ProjectRecord>, StoreError>;
+    /// Add one project with its first state and its live deletion entry, all or
+    /// nothing. An id that is already taken is refused with
+    /// [`StoreError::AlreadyExists`] and nothing is changed.
+    async fn create_project(
+        &self,
+        record: &ProjectRecord,
+        state: &ProjectState,
+    ) -> Result<(), StoreError>;
     async fn project(&self, id: &str) -> Result<Option<Project>, StoreError>;
     async fn stages(&self, id: &str) -> Result<Option<Vec<Stage>>, StoreError>;
 
@@ -124,6 +137,19 @@ pub trait Store: Send + Sync {
     async fn save_skills_audit(&self, log: &AuditLog, head: &str) -> Result<(), StoreError>;
 }
 
+/// The record a seeded (not created) project is listed with: no domain, no idea,
+/// and older than anything a person creates.
+pub fn seeded_record(id: String, project: Project, stages: Vec<Stage>) -> ProjectRecord {
+    ProjectRecord {
+        id,
+        project,
+        stages,
+        domain: None,
+        idea: String::new(),
+        created_at: 0,
+    }
+}
+
 /// The in-memory implementation used by default and by every test. All state sits
 /// behind one mutex, exactly as the server did before the store existed, so the
 /// behaviour of every route is unchanged.
@@ -133,9 +159,7 @@ pub struct MemoryStore {
 }
 
 struct MemoryInner {
-    project_id: String,
-    project: Project,
-    stages: Vec<Stage>,
+    projects: BTreeMap<String, ProjectRecord>,
     revisions: BTreeMap<String, BTreeMap<String, Revision>>,
     states: BTreeMap<String, ProjectState>,
     entries: BTreeMap<String, ProjectEntry>,
@@ -152,11 +176,10 @@ impl MemoryStore {
         revs.insert(project_id.clone(), seed.revisions);
         let mut states = BTreeMap::new();
         states.insert(project_id.clone(), seed.state);
+        let record = seeded_record(project_id.clone(), seed.project, seed.stages);
         Self {
             inner: Arc::new(Mutex::new(MemoryInner {
-                project_id,
-                project: seed.project,
-                stages: seed.stages,
+                projects: BTreeMap::from([(project_id, record)]),
                 revisions: revs,
                 states,
                 entries: seed.entries,
@@ -220,22 +243,34 @@ fn write_state(inner: &mut MemoryInner, id: &str, state: &ProjectState) -> Resul
 
 #[async_trait]
 impl Store for MemoryStore {
+    async fn projects(&self) -> Result<Vec<ProjectRecord>, StoreError> {
+        let inner = self.inner.lock().expect("memory store lock");
+        Ok(inner.projects.values().cloned().collect())
+    }
+
+    async fn create_project(
+        &self,
+        record: &ProjectRecord,
+        state: &ProjectState,
+    ) -> Result<(), StoreError> {
+        let mut inner = self.inner.lock().expect("memory store lock");
+        if inner.projects.contains_key(&record.id) || inner.entries.contains_key(&record.id) {
+            return Err(StoreError::AlreadyExists(format!("project: {}", record.id)));
+        }
+        inner.projects.insert(record.id.clone(), record.clone());
+        inner.states.insert(record.id.clone(), state.clone());
+        inner.entries.insert(record.id.clone(), record.new_entry());
+        Ok(())
+    }
+
     async fn project(&self, id: &str) -> Result<Option<Project>, StoreError> {
         let inner = self.inner.lock().expect("memory store lock");
-        if id == inner.project_id {
-            Ok(Some(inner.project.clone()))
-        } else {
-            Ok(None)
-        }
+        Ok(inner.projects.get(id).map(|r| r.project.clone()))
     }
 
     async fn stages(&self, id: &str) -> Result<Option<Vec<Stage>>, StoreError> {
         let inner = self.inner.lock().expect("memory store lock");
-        if id == inner.project_id {
-            Ok(Some(inner.stages.clone()))
-        } else {
-            Ok(None)
-        }
+        Ok(inner.projects.get(id).map(|r| r.stages.clone()))
     }
 
     async fn revision(&self, id: &str, artifact: &str) -> Result<Option<Revision>, StoreError> {
@@ -357,8 +392,9 @@ pub mod test_support {
 
     use super::{ProjectState, Store, StoreError, StoreSeed};
     use crate::{
-        AuditAction, AuditEvent, AuditLog, BoardSnapshot, GENESIS_HASH, Ledger, LedgerCaps,
-        Project, ProjectEntry, Proposal, Revision, SkillLibrary, Stage, StageId, StageTone,
+        AuditAction, AuditEvent, AuditLog, BoardSnapshot, CreateProjectRequest, GENESIS_HASH,
+        Ledger, LedgerCaps, Project, ProjectDomain, ProjectEntry, Proposal, Revision, SkillLibrary,
+        Stage, StageId, StageTone, new_project, new_project_state, next_created_at,
     };
 
     /// A minimal, deterministic seed that exercises every store method.
@@ -605,5 +641,61 @@ pub mod test_support {
         let (saved_log, saved_head) = store.skills_audit().await.unwrap();
         assert_eq!(saved_log, log);
         assert_eq!(saved_head, entry.hash);
+
+        // many projects (RA-1): the seeded one is listed, a second one is created
+        // beside it with its own stages, state and deletion entry.
+        let before = store.projects().await.unwrap();
+        assert_eq!(before.len(), 1);
+        assert_eq!(before[0].id, id);
+        assert_eq!(before[0].stages, seed.stages);
+
+        let record = new_project(
+            &CreateProjectRequest {
+                domain: ProjectDomain::Finance,
+                idea: "Track stock levels and warn before an item runs out.".to_owned(),
+                name: Some("Stock watch".to_owned()),
+            },
+            next_created_at(1_735_689_600_000, &before),
+            |id| before.iter().any(|r| r.id == id),
+        )
+        .unwrap();
+        store
+            .create_project(&record, &new_project_state())
+            .await
+            .unwrap();
+        assert_eq!(
+            store.project(&record.id).await.unwrap(),
+            Some(record.project.clone())
+        );
+        assert_eq!(
+            store.stages(&record.id).await.unwrap(),
+            Some(record.stages.clone())
+        );
+        let state = store.load_state(&record.id).await.unwrap().expect("state");
+        assert_eq!(state, new_project_state());
+        let mut listed = store.projects().await.unwrap();
+        listed.sort_by_key(|r| r.created_at);
+        assert_eq!(listed.last(), Some(&record));
+        assert_eq!(listed.len(), 2);
+        let entry = store.entries().await.unwrap()[&record.id].clone();
+        assert_eq!(entry.project, record.project);
+        assert!(!entry.is_deleted());
+        assert_eq!(entry.changed_at, record.created_at / 1000);
+
+        // The same id is never overwritten, and the first project is untouched.
+        let mut clash = record.clone();
+        clash.project.name = "Someone else".to_owned();
+        assert!(matches!(
+            store.create_project(&clash, &new_project_state()).await,
+            Err(StoreError::AlreadyExists(_))
+        ));
+        assert_eq!(
+            store.project(&record.id).await.unwrap(),
+            Some(record.project.clone())
+        );
+        assert_eq!(
+            store.project(&id).await.unwrap(),
+            Some(seed.project.clone())
+        );
     }
 }

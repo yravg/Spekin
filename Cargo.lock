@@ -1454,6 +1454,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "spekin-store-fs"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
+ "spekin-core",
+ "tokio",
+]
+
+[[package]]
 name = "spekin-store-pg"
 version = "0.1.0"
 dependencies = [

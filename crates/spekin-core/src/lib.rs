@@ -9,6 +9,7 @@ pub mod api;
 pub mod audit;
 pub mod context;
 pub mod contracts;
+pub mod create;
 pub mod genui;
 pub mod github_source;
 pub mod handoff;
@@ -41,6 +42,11 @@ pub use contracts::{
     Check, CheckKind, Contract, ContractStatus, Evidence, EvidenceError, EvidenceResult,
     GateResult, MAX_LOG_BYTES, MatrixRow, OwnerLane, check_status, gate, matrix, sample_contracts,
     sample_evidence, sample_matrix, status,
+};
+pub use create::{
+    CreateProjectError, CreateProjectRequest, IDEA_MAX_CHARS, IDEA_MIN_CHARS, NAME_MAX_CHARS,
+    ProjectDomain, ProjectRecord, is_project_id, live_projects, new_project, new_project_state,
+    next_created_at,
 };
 pub use genui::{
     AllowedActionKind, ChecklistItem, ChecklistStatus, ComparisonOption, GenUiAction, GenUiCard,
@@ -85,4 +91,4 @@ pub use skills::{
     UpdateDecision, UpdatePolicy, check_update, classify_update, enforce, parse_skill_md,
 };
 pub use stage::{Stage, StageId, StageTone};
-pub use store::{MemoryStore, ProjectState, Store, StoreError, StoreSeed};
+pub use store::{MemoryStore, ProjectState, Store, StoreError, StoreSeed, seeded_record};

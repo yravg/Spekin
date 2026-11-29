@@ -1,0 +1,442 @@
+//! File implementation of [`spekin_core::Store`] (RA-D2): many projects as JSON
+//! files under one data folder (`SPEKIN_DATA`, default `~/.spekin`).
+//!
+//! ```text
+//! projects/<id>/project.json   the project record (name, stages, idea)
+//! projects/<id>/state.json     the project state and its revisions
+//! projects/<id>/entry.json     the delete/restore entry
+//! library.json                 the skills library
+//! skills-audit.json            the skills audit chain and its head
+//! ```
+//!
+//! Every write goes to a temporary file that is then renamed over the old one, so a
+//! reader sees the old file or the new one, never half of either. A new project is
+//! built in a hidden folder and renamed into place, so it appears complete or not
+//! at all. The revision and the state share `state.json`, which makes
+//! [`Store::update_revision_and_state`] one rename.
+//!
+//! One lock guards the read-check-write steps inside one process. Two servers on
+//! the same data folder are not supported.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs;
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use async_trait::async_trait;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use spekin_core::{
+    AuditLog, GENESIS_HASH, Project, ProjectEntry, ProjectRecord, ProjectState, Revision,
+    SkillLibrary, Stage, Store, StoreError, StoreSeed, is_project_id, seeded_record,
+};
+
+const PROJECTS: &str = "projects";
+const PROJECT_FILE: &str = "project.json";
+const STATE_FILE: &str = "state.json";
+const ENTRY_FILE: &str = "entry.json";
+const LIBRARY_FILE: &str = "library.json";
+const SKILLS_AUDIT_FILE: &str = "skills-audit.json";
+
+/// The data folder: `SPEKIN_DATA` when it is set and not empty, otherwise
+/// `.spekin` in the home folder. Pure, so the server passes the two variables in.
+pub fn data_dir(
+    spekin_data: Option<OsString>,
+    home: Option<OsString>,
+) -> Result<PathBuf, StoreError> {
+    let set = |v: Option<OsString>| v.filter(|v| !v.is_empty()).map(PathBuf::from);
+    set(spekin_data)
+        .or_else(|| set(home).map(|home| home.join(".spekin")))
+        .ok_or_else(|| {
+            StoreError::Backend("set SPEKIN_DATA: there is no home folder to default to".to_owned())
+        })
+}
+
+/// `state.json`: one file, so a revision and the state commit together.
+#[derive(Serialize, Deserialize)]
+struct StateFile {
+    state: Option<ProjectState>,
+    #[serde(default)]
+    revisions: BTreeMap<String, Revision>,
+}
+
+/// `skills-audit.json`: the chain, with its head held apart from it.
+#[derive(Serialize, Deserialize)]
+struct SkillsAuditFile {
+    log: AuditLog,
+    head: String,
+}
+
+/// The file store. Cloning shares the same folder and lock.
+#[derive(Clone)]
+pub struct FsStore {
+    root: Arc<PathBuf>,
+    lock: Arc<Mutex<()>>,
+}
+
+impl FsStore {
+    /// Open a data folder, creating it if it is not there yet.
+    pub fn open(root: impl Into<PathBuf>) -> Result<Self, StoreError> {
+        let root = root.into();
+        let projects = root.join(PROJECTS);
+        fs::create_dir_all(&projects).map_err(|e| io_error("create the data folder", &e))?;
+        Ok(Self {
+            root: Arc::new(root),
+            lock: Arc::new(Mutex::new(())),
+        })
+    }
+
+    /// The data folder this store reads and writes.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Write one project's seed (used by the shared store suite). Overwrites that
+    /// project, the library and the skills audit.
+    pub fn seed(&self, project_id: &str, seed: &StoreSeed) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let dir = self.writable_dir(project_id)?;
+        let record = seeded_record(
+            project_id.to_owned(),
+            seed.project.clone(),
+            seed.stages.clone(),
+        );
+        self.write(&dir.join(PROJECT_FILE), &record)?;
+        self.write(
+            &dir.join(STATE_FILE),
+            &StateFile {
+                state: Some(seed.state.clone()),
+                revisions: seed.revisions.clone(),
+            },
+        )?;
+        for (id, entry) in &seed.entries {
+            self.write(&self.writable_dir(id)?.join(ENTRY_FILE), entry)?;
+        }
+        self.write(&self.root.join(LIBRARY_FILE), &seed.library)?;
+        self.write(
+            &self.root.join(SKILLS_AUDIT_FILE),
+            &SkillsAuditFile {
+                log: AuditLog::new(),
+                head: GENESIS_HASH.to_owned(),
+            },
+        )
+    }
+
+    fn guard(&self) -> MutexGuard<'_, ()> {
+        // The lock protects no in-memory data, so a panic elsewhere leaves nothing
+        // half-changed behind it.
+        self.lock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The folder of a project id, or `None` when the id could not name one. This
+    /// check is what keeps every path inside the data folder.
+    fn project_dir(&self, id: &str) -> Option<PathBuf> {
+        is_project_id(id).then(|| self.root.join(PROJECTS).join(id))
+    }
+
+    /// The project's folder, created if needed.
+    fn writable_dir(&self, id: &str) -> Result<PathBuf, StoreError> {
+        let dir = self
+            .project_dir(id)
+            .ok_or_else(|| StoreError::NotFound(format!("project: {id}")))?;
+        fs::create_dir_all(&dir).map_err(|e| io_error("create a project folder", &e))?;
+        Ok(dir)
+    }
+
+    /// How a file is named in errors: relative to the data folder, never the full path.
+    fn name_of(&self, path: &Path) -> String {
+        path.strip_prefix(self.root.as_path())
+            .unwrap_or(path)
+            .display()
+            .to_string()
+    }
+
+    /// Read a JSON file; `None` when it does not exist.
+    fn read<T: DeserializeOwned>(&self, path: &Path) -> Result<Option<T>, StoreError> {
+        let bytes = match fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(io_error(&format!("read {}", self.name_of(path)), &e)),
+        };
+        serde_json::from_slice(&bytes)
+            .map(Some)
+            .map_err(|e| StoreError::Backend(format!("{} is damaged: {e}", self.name_of(path))))
+    }
+
+    /// Write a JSON file atomically: a temporary file beside it, synced, then renamed.
+    fn write<T: Serialize>(&self, path: &Path, value: &T) -> Result<(), StoreError> {
+        let name = self.name_of(path);
+        let bytes = serde_json::to_vec_pretty(value)
+            .map_err(|e| StoreError::Backend(format!("cannot encode {name}: {e}")))?;
+        let temp = path.with_file_name(temp_name(
+            &path.file_name().unwrap_or_default().to_string_lossy(),
+        ));
+        let result = (|| {
+            let mut file = fs::File::create(&temp)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            fs::rename(&temp, path)?;
+            sync_dir(path.parent())
+        })();
+        result.map_err(|e| {
+            let _ = fs::remove_file(&temp);
+            io_error(&format!("write {name}"), &e)
+        })
+    }
+
+    fn read_project(&self, id: &str) -> Result<Option<ProjectRecord>, StoreError> {
+        match self.project_dir(id) {
+            Some(dir) => self.read(&dir.join(PROJECT_FILE)),
+            None => Ok(None),
+        }
+    }
+
+    fn read_state(&self, id: &str) -> Result<Option<StateFile>, StoreError> {
+        match self.project_dir(id) {
+            Some(dir) => self.read(&dir.join(STATE_FILE)),
+            None => Ok(None),
+        }
+    }
+
+    /// The ids that have a folder. Hidden folders (unfinished creations) and
+    /// anything else that is not a project id are skipped.
+    fn folder_ids(&self) -> Result<Vec<String>, StoreError> {
+        let fail = |e: std::io::Error| io_error("list the projects folder", &e);
+        let mut ids = Vec::new();
+        for item in fs::read_dir(self.root.join(PROJECTS)).map_err(fail)? {
+            let item = item.map_err(fail)?;
+            if let Some(id) = item.file_name().to_str()
+                && is_project_id(id)
+                && item.path().is_dir()
+            {
+                ids.push(id.to_owned());
+            }
+        }
+        ids.sort();
+        Ok(ids)
+    }
+
+    /// The state file with the artifact checked to still be at `base`.
+    fn checked_revision(
+        &self,
+        id: &str,
+        artifact: &str,
+        base: u32,
+    ) -> Result<StateFile, StoreError> {
+        let missing = || StoreError::NotFound(format!("artifact: {artifact}"));
+        let file = self.read_state(id)?.ok_or_else(missing)?;
+        let current = file.revisions.get(artifact).ok_or_else(missing)?.n;
+        if current != base {
+            return Err(StoreError::StaleRevision { base, current });
+        }
+        Ok(file)
+    }
+}
+
+/// Replace the state, refusing a stale version and bumping it on success (IMP-40).
+fn advance_state(file: &mut StateFile, state: &ProjectState) -> Result<(), StoreError> {
+    if let Some(current) = &file.state
+        && current.version != state.version
+    {
+        return Err(StoreError::StaleState {
+            base: state.version,
+            current: current.version,
+        });
+    }
+    let mut next = state.clone();
+    next.version = state.version.saturating_add(1);
+    file.state = Some(next);
+    Ok(())
+}
+
+/// A hidden name no other write of this process or of an earlier one is using.
+fn temp_name(name: &str) -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    format!(
+        ".{name}.{}-{}.tmp",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// Make a rename durable. Only Unix lets a folder be opened and synced.
+fn sync_dir(dir: Option<&Path>) -> std::io::Result<()> {
+    #[cfg(unix)]
+    if let Some(dir) = dir {
+        fs::File::open(dir)?.sync_all()?;
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
+    Ok(())
+}
+
+/// A backend error without the data folder's path (it reaches API clients).
+fn io_error(what: &str, e: &std::io::Error) -> StoreError {
+    StoreError::Backend(format!("cannot {what}: {}", e.kind()))
+}
+
+#[async_trait]
+impl Store for FsStore {
+    async fn projects(&self) -> Result<Vec<ProjectRecord>, StoreError> {
+        let _guard = self.guard();
+        let mut records = Vec::new();
+        for id in self.folder_ids()? {
+            if let Some(record) = self.read_project(&id)? {
+                records.push(record);
+            }
+        }
+        Ok(records)
+    }
+
+    async fn create_project(
+        &self,
+        record: &ProjectRecord,
+        state: &ProjectState,
+    ) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let dir = self
+            .project_dir(&record.id)
+            .ok_or_else(|| StoreError::Backend("that is not a project id".to_owned()))?;
+        if dir.exists() {
+            return Err(StoreError::AlreadyExists(format!("project: {}", record.id)));
+        }
+        // Build the folder out of sight, then rename it into place.
+        let staging = self.root.join(PROJECTS).join(temp_name(&record.id));
+        let built = (|| {
+            fs::create_dir(&staging).map_err(|e| io_error("create a project folder", &e))?;
+            self.write(&staging.join(PROJECT_FILE), record)?;
+            self.write(
+                &staging.join(STATE_FILE),
+                &StateFile {
+                    state: Some(state.clone()),
+                    revisions: BTreeMap::new(),
+                },
+            )?;
+            self.write(&staging.join(ENTRY_FILE), &record.new_entry())?;
+            fs::rename(&staging, &dir)
+                .and_then(|()| sync_dir(dir.parent()))
+                .map_err(|e| io_error("put the new project in place", &e))
+        })();
+        if built.is_err() {
+            let _ = fs::remove_dir_all(&staging);
+        }
+        built
+    }
+
+    async fn project(&self, id: &str) -> Result<Option<Project>, StoreError> {
+        let _guard = self.guard();
+        Ok(self.read_project(id)?.map(|r| r.project))
+    }
+
+    async fn stages(&self, id: &str) -> Result<Option<Vec<Stage>>, StoreError> {
+        let _guard = self.guard();
+        Ok(self.read_project(id)?.map(|r| r.stages))
+    }
+
+    async fn revision(&self, id: &str, artifact: &str) -> Result<Option<Revision>, StoreError> {
+        let _guard = self.guard();
+        Ok(self
+            .read_state(id)?
+            .and_then(|mut file| file.revisions.remove(artifact)))
+    }
+
+    async fn update_revision(
+        &self,
+        id: &str,
+        artifact: &str,
+        base: u32,
+        next: &Revision,
+    ) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let mut file = self.checked_revision(id, artifact, base)?;
+        file.revisions.insert(artifact.to_owned(), next.clone());
+        self.write(&self.writable_dir(id)?.join(STATE_FILE), &file)
+    }
+
+    async fn update_revision_and_state(
+        &self,
+        id: &str,
+        artifact: &str,
+        base: u32,
+        next: &Revision,
+        state: &ProjectState,
+    ) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        // Both checks come before the one write, so a refusal changes nothing.
+        let mut file = self.checked_revision(id, artifact, base)?;
+        advance_state(&mut file, state)?;
+        file.revisions.insert(artifact.to_owned(), next.clone());
+        self.write(&self.writable_dir(id)?.join(STATE_FILE), &file)
+    }
+
+    async fn load_state(&self, id: &str) -> Result<Option<ProjectState>, StoreError> {
+        let _guard = self.guard();
+        Ok(self.read_state(id)?.and_then(|file| file.state))
+    }
+
+    async fn save_state(&self, id: &str, state: &ProjectState) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let mut file = self.read_state(id)?.unwrap_or_else(|| StateFile {
+            state: None,
+            revisions: BTreeMap::new(),
+        });
+        advance_state(&mut file, state)?;
+        self.write(&self.writable_dir(id)?.join(STATE_FILE), &file)
+    }
+
+    async fn entries(&self) -> Result<BTreeMap<String, ProjectEntry>, StoreError> {
+        let _guard = self.guard();
+        let mut entries = BTreeMap::new();
+        for id in self.folder_ids()? {
+            let path = self.root.join(PROJECTS).join(&id).join(ENTRY_FILE);
+            if let Some(entry) = self.read::<ProjectEntry>(&path)? {
+                entries.insert(id, entry);
+            }
+        }
+        Ok(entries)
+    }
+
+    async fn put_entry(&self, entry: &ProjectEntry) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let dir = self.writable_dir(&entry.id)?;
+        self.write(&dir.join(ENTRY_FILE), entry)
+    }
+
+    async fn library(&self) -> Result<SkillLibrary, StoreError> {
+        let _guard = self.guard();
+        Ok(self
+            .read(&self.root.join(LIBRARY_FILE))?
+            .unwrap_or_else(SkillLibrary::empty))
+    }
+
+    async fn save_library(&self, library: &SkillLibrary) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        self.write(&self.root.join(LIBRARY_FILE), library)
+    }
+
+    async fn skills_audit(&self) -> Result<(AuditLog, String), StoreError> {
+        let _guard = self.guard();
+        Ok(self
+            .read::<SkillsAuditFile>(&self.root.join(SKILLS_AUDIT_FILE))?
+            .map_or_else(
+                || (AuditLog::new(), GENESIS_HASH.to_owned()),
+                |file| (file.log, file.head),
+            ))
+    }
+
+    async fn save_skills_audit(&self, log: &AuditLog, head: &str) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        self.write(
+            &self.root.join(SKILLS_AUDIT_FILE),
+            &SkillsAuditFile {
+                log: log.clone(),
+                head: head.to_owned(),
+            },
+        )
+    }
+}

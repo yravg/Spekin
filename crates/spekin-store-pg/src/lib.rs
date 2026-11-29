@@ -10,13 +10,16 @@ use std::collections::BTreeMap;
 use async_trait::async_trait;
 use serde::Deserialize;
 use spekin_core::{
-    AuditLog, GENESIS_HASH, Project, ProjectEntry, ProjectState, Revision, SkillLibrary, Stage,
-    Store, StoreError, StoreSeed,
+    AuditLog, GENESIS_HASH, Project, ProjectEntry, ProjectRecord, ProjectState, Revision,
+    SkillLibrary, Stage, Store, StoreError, StoreSeed,
 };
 use sqlx::Row;
 
 /// The plain SQL migrations (ADR 0008), applied directly on connect.
-const MIGRATIONS: &str = include_str!("../migrations/0001_init.sql");
+const MIGRATIONS: &str = concat!(
+    include_str!("../migrations/0001_init.sql"),
+    include_str!("../migrations/0002_projects.sql"),
+);
 
 /// A transaction-scoped advisory lock key ("SPEKIN"), so concurrent `connect`
 /// calls (for example several test binaries, or a multi-instance deploy)
@@ -197,6 +200,90 @@ async fn upsert_state(
 
 #[async_trait]
 impl Store for PgStore {
+    async fn projects(&self) -> Result<Vec<ProjectRecord>, StoreError> {
+        let rows = sqlx::query(
+            "SELECT id, project, stages, domain, idea, created_at FROM spekin_projects ORDER BY id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(backend)?;
+        rows.into_iter()
+            .map(|row| {
+                let project: String = row.try_get("project").map_err(backend)?;
+                let stages: String = row.try_get("stages").map_err(backend)?;
+                let domain: Option<String> = row.try_get("domain").map_err(backend)?;
+                Ok(ProjectRecord {
+                    id: row.try_get("id").map_err(backend)?,
+                    project: decode(&project)?,
+                    stages: decode(&stages)?,
+                    domain: domain.as_deref().map(decode).transpose()?,
+                    idea: row.try_get("idea").map_err(backend)?,
+                    created_at: row.try_get("created_at").map_err(backend)?,
+                })
+            })
+            .collect()
+    }
+
+    async fn create_project(
+        &self,
+        record: &ProjectRecord,
+        state: &ProjectState,
+    ) -> Result<(), StoreError> {
+        let project = serde_json::to_string(&record.project).map_err(backend_json)?;
+        let stages = serde_json::to_string(&record.stages).map_err(backend_json)?;
+        let domain = record
+            .domain
+            .map(|d| serde_json::to_string(&d))
+            .transpose()
+            .map_err(backend_json)?;
+        let state = serde_json::to_string(state).map_err(backend_json)?;
+        let entry = serde_json::to_string(&record.new_entry()).map_err(backend_json)?;
+        let taken = || StoreError::AlreadyExists(format!("project: {}", record.id));
+
+        // One transaction: dropping it on any early return rolls every insert back.
+        let mut tx = self.pool.begin().await.map_err(backend)?;
+        let inserted = sqlx::query(
+            "INSERT INTO spekin_projects (id, project, stages, domain, idea, created_at) \
+             VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING",
+        )
+        .bind(&record.id)
+        .bind(&project)
+        .bind(&stages)
+        .bind(&domain)
+        .bind(&record.idea)
+        .bind(record.created_at)
+        .execute(&mut *tx)
+        .await
+        .map_err(backend)?;
+        if inserted.rows_affected() == 0 {
+            return Err(taken());
+        }
+        for (sql, value) in [
+            (
+                "INSERT INTO spekin_states (project_id, state) VALUES ($1, $2) \
+                 ON CONFLICT (project_id) DO NOTHING",
+                &state,
+            ),
+            (
+                "INSERT INTO spekin_entries (id, entry) VALUES ($1, $2) \
+                 ON CONFLICT (id) DO NOTHING",
+                &entry,
+            ),
+        ] {
+            let inserted = sqlx::query(sql)
+                .bind(&record.id)
+                .bind(value)
+                .execute(&mut *tx)
+                .await
+                .map_err(backend)?;
+            if inserted.rows_affected() == 0 {
+                return Err(taken());
+            }
+        }
+        tx.commit().await.map_err(backend)?;
+        Ok(())
+    }
+
     async fn project(&self, id: &str) -> Result<Option<Project>, StoreError> {
         let row = sqlx::query("SELECT project FROM spekin_projects WHERE id = $1")
             .bind(id)
