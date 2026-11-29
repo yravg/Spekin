@@ -1710,6 +1710,7 @@ a.sp-mark{text-decoration:none}
 .sp-gc.isnew > .newtag{right:4px}
 .int-file .th .tk{padding:5px;gap:3px}
 .int-rcs.d4{grid-template-columns:repeat(4,1fr)}
+.int-st3.d4{grid-template-columns:repeat(4,1fr)}
 .int-lang{border:0;background:transparent;padding:0;font:inherit;color:var(--accent-ink);text-decoration:underline;cursor:pointer}
 
 /* ---- css/models.css */
@@ -2837,6 +2838,9 @@ input.rev-in::placeholder{color:var(--ink-faint)}
 .sp-dframe{container:spk/inline-size;position:absolute;overflow:hidden;background:var(--ground);box-shadow:var(--shadow-win)}
 @container spk (min-width: 1024px) and (max-width: 1439px) {
   .int-app, .int-body { min-width: 0; }
+  /* IMP-74: the 940px first-run block cut off the fourth domain card; fit it beside the rail. */
+  .int-first { width: auto; max-width: 940px; margin-left: 16px; margin-right: 16px; }
+  .int-first .int-st3 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   /* IMP-51: keep controls clear of overlays at 1024-1439 (1440 and T01 are untouched).
      S28: the 560px empty-state card is wider than the narrow canvas, so centring it
      pushed "Choose files" out of the canvas under the chat pane; fit it inside. */

@@ -338,9 +338,17 @@ export function SwitchPalette(props: {
   );
 }
 
-// Mirrors boards-intake.mjs createModal (S27:create, C-01).
 export type CreateDomain = 'dashboard' | 'engineering' | 'control' | 'finance';
 
+// The four domain choices (R-ONB-1, C-01), as DOMAINS in boards-intake.mjs: create dialog, first-run cards and Home chips.
+const DOMAINS: { id: CreateDomain; icon: 'grid' | 'layers' | 'flag' | 'db'; name: string; sub: string; go: string }[] = [
+  { id: 'dashboard', icon: 'grid', name: 'Dashboard', sub: 'Reports and KPIs from your own data', go: 'Start a dashboard' },
+  { id: 'engineering', icon: 'layers', name: 'Engineering', sub: 'Drawings, models and IFC (CAD/BIM)', go: 'Start in Engineering' },
+  { id: 'control', icon: 'flag', name: 'Project control', sub: 'Schedule, cost, progress and EAC', go: 'Start in Project control' },
+  { id: 'finance', icon: 'db', name: 'Finance and stock', sub: 'Budgets, invoices and stock levels', go: 'Start in Finance and stock' },
+];
+
+// Mirrors boards-intake.mjs createModal (S27:create, C-01).
 export function CreateProjectModal(props: {
   idea: string;
   domain: CreateDomain;
@@ -365,66 +373,24 @@ export function CreateProjectModal(props: {
             What is it for?<span>Picks the questions and the specialist pack</span>
           </div>
           <div className="int-rcs d4" role="radiogroup" aria-label="What is it for">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={domain === 'dashboard'}
-              className="int-rc"
-              data-does="Sets the domain to Dashboard: the interview uses its question bank and pack"
-              data-feature="F130"
-              onClick={() => onDomain('dashboard')}
-            >
-              <b>
-                <Icon name="grid" size={14} />
-                Dashboard
-              </b>
-              Reports and KPIs from your own data
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={domain === 'engineering'}
-              className="int-rc"
-              data-does="Sets the domain to Engineering: the interview uses its question bank and pack"
-              data-feature="F130"
-              onClick={() => onDomain('engineering')}
-            >
-              <b>
-                <Icon name="layers" size={14} />
-                Engineering
-              </b>
-              Drawings, models and IFC (CAD/BIM)
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={domain === 'control'}
-              className="int-rc"
-              data-does="Sets the domain to Project control: the interview uses its question bank and pack"
-              data-feature="F130"
-              onClick={() => onDomain('control')}
-            >
-              <b>
-                <Icon name="flag" size={14} />
-                Project control
-              </b>
-              Schedule, cost, progress and EAC
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={domain === 'finance'}
-              className="int-rc"
-              data-does="Sets the domain to Finance and stock: the interview uses its question bank and pack"
-              data-feature="F130"
-              onClick={() => onDomain('finance')}
-            >
-              <b>
-                <Icon name="db" size={14} />
-                Finance and stock
-              </b>
-              Budgets, invoices and stock levels
-            </button>
+            {DOMAINS.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="radio"
+                aria-checked={domain === d.id}
+                className="int-rc"
+                data-does={`Sets the domain to ${d.name}: the interview uses its question bank and pack`}
+                data-feature="F130"
+                onClick={() => onDomain(d.id)}
+              >
+                <b>
+                  <Icon name={d.icon} size={14} />
+                  {d.name}
+                </b>
+                {d.sub}
+              </button>
+            ))}
           </div>
         </div>
         <div className="int-fl">
@@ -493,7 +459,6 @@ export function ProjectsHome({ initialView = 'home' }: { initialView?: 'home' | 
   const deletedNow = deletedView ?? deleted;
   const [lang, setLang] = useState<'en' | 'id'>('en');
   const [ideaLang, setIdeaLang] = useState<'id' | 'en'>('en');
-  const [startChip, setStartChip] = useState<'idea' | 'refs' | 'spec'>('idea');
   const [activeFilterTab, setActiveFilterTab] = useState('Recently opened');
   const [layout, setLayout] = useState<'cards' | 'list'>('cards');
   const [createUiLang, setCreateUiLang] = useState<'id' | 'en'>('en');
@@ -781,68 +746,34 @@ export function ProjectsHome({ initialView = 'home' }: { initialView?: 'home' | 
             <section className="int-main" aria-label="Start">
               <div className="int-first" data-feature="F132">
                 <h1 className="int-h1">Start your first project</h1>
-                <p className="int-sub">Pick the way in that matches what you already have. You can add the others later.</p>
-                <div className="int-st3">
-                  <button
-                    type="button"
-                    className="int-sc lead"
-                    data-does="Opens the Create project dialog on An idea"
-                    data-feature="F132"
-                    onClick={() => {
-                      setView('all');
-                      setOverlay('create');
-                    }}
-                  >
-                    <span className="tile">
-                      <Icon name="spark" size={18} />
-                    </span>
-                    <b>Describe an idea</b>
-                    Write a few sentences. Spekin asks short questions, then writes a pitch you can edit.
-                    <span className="go">
-                      Start with an idea
-                      <IntakeIcon name="arrow" size={14} />
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="int-sc"
-                    data-does="Opens the Create project dialog on Reference screenshots; the project opens on the Design stage import (S28)"
-                    data-feature="F132"
-                    onClick={() => {
-                      setView('all');
-                      setOverlay('create');
-                    }}
-                  >
-                    <span className="tile">
-                      <Icon name="image" size={18} />
-                    </span>
-                    <b>Add reference screenshots</b>
-                    Drop or paste screenshots of an app you like. Spekin learns its look before it draws.
-                    <span className="go">
-                      Add screenshots
-                      <IntakeIcon name="arrow" size={14} />
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="int-sc"
-                    data-does="Opens the Create project dialog on An existing spec"
-                    data-feature="F132"
-                    onClick={() => {
-                      setView('all');
-                      setOverlay('create');
-                    }}
-                  >
-                    <span className="tile">
-                      <Icon name="doc" size={18} />
-                    </span>
-                    <b>Bring an existing spec</b>
-                    Paste or upload a spec you already wrote. Spekin reads it as revision r1.
-                    <span className="go">
-                      Import a spec
-                      <IntakeIcon name="arrow" size={14} />
-                    </span>
-                  </button>
+                <p className="int-sub">
+                  Pick what it is for: that chooses the questions and the specialist pack. Screenshots and existing specs are added later.
+                </p>
+                <div className="int-st3 d4">
+                  {DOMAINS.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      className={d.id === 'control' ? 'int-sc lead' : 'int-sc'}
+                      data-does={`Opens the Create project dialog with ${d.name} already chosen`}
+                      data-feature="F132"
+                      onClick={() => {
+                        setCreateDomain(d.id);
+                        setView('all');
+                        setOverlay('create');
+                      }}
+                    >
+                      <span className="tile">
+                        <Icon name={d.icon} size={18} />
+                      </span>
+                      <b>{d.name}</b>
+                      {d.sub}
+                      <span className="go">
+                        {d.go}
+                        <IntakeIcon name="arrow" size={14} />
+                      </span>
+                    </button>
+                  ))}
                 </div>
                 <div className="int-low">
                   <div className="int-lw">
@@ -946,39 +877,20 @@ export function ProjectsHome({ initialView = 'home' }: { initialView?: 'home' | 
                 </div>
                 <div className="int-chips" data-feature="F123">
                   <span className="lb">Start from</span>
-                  <button
-                    type="button"
-                    className="int-chip"
-                    aria-pressed={startChip === 'idea'}
-                    data-does="Starts from a written idea: Spekin asks short questions, then writes a pitch"
-                    data-feature="F123"
-                    onClick={() => setStartChip('idea')}
-                  >
-                    <Icon name="spark" size={14} />
-                    An idea
-                  </button>
-                  <button
-                    type="button"
-                    className="int-chip"
-                    aria-pressed={startChip === 'refs'}
-                    data-does="Starts from screenshots: creates the project and opens the Design stage import (S28)"
-                    data-feature="F123"
-                    onClick={() => setStartChip('refs')}
-                  >
-                    <Icon name="image" size={14} />
-                    Reference screenshots
-                  </button>
-                  <button
-                    type="button"
-                    className="int-chip"
-                    aria-pressed={startChip === 'spec'}
-                    data-does="Starts from a spec you already have: pasted or uploaded, read as revision r1"
-                    data-feature="F123"
-                    onClick={() => setStartChip('spec')}
-                  >
-                    <Icon name="doc" size={14} />
-                    An existing spec
-                  </button>
+                  {DOMAINS.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      className="int-chip"
+                      aria-pressed={createDomain === d.id}
+                      data-does={`Sets the domain of the new project to ${d.name}: the interview uses its question bank and pack`}
+                      data-feature="F123"
+                      onClick={() => setCreateDomain(d.id)}
+                    >
+                      <Icon name={d.icon} size={14} />
+                      {d.name}
+                    </button>
+                  ))}
                 </div>
               </div>
               <div className="int-strip" data-feature="F124">
@@ -1147,7 +1059,7 @@ export function ProjectsHome({ initialView = 'home' }: { initialView?: 'home' | 
                 >
                   <IntakeIcon name="plus" size={20} />
                   <b>New project</b>
-                  Name it, describe the idea, pick a start
+                  Pick a domain, then describe the idea
                 </button>
               </div>
             </section>

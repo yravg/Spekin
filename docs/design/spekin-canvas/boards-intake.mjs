@@ -87,7 +87,14 @@ ${recent}
 <button type="button" class="sp-model" data-does="Opens the model source picker: Hosted, BYOK, Local agent (deferred)" data-feature="F122"><span class="src">${S.MODEL.source}</span>${S.MODEL.name}${ic('chev', 12)}</button><span class="sp-est">${S.MODEL.est}</span>
 <span class="int-cnt">${S.INTAKE_COMPOSER.len} / 4,000</span>
 <button type="button" class="sp-send" aria-label="Start" data-does="Creates the project from this idea and starts the first interview question; enabled from 20 characters" data-feature="F122">${ic('up', 15, 2)}</button></div></div>`;
-  const chipsHome = `<div class="int-chips isnew" data-feature="F123">${NT}<span class="lb">Start from</span><button type="button" class="int-chip" aria-pressed="true" data-does="Starts from a written idea: Spekin asks short questions, then writes a pitch" data-feature="F123">${ic('spark', 14)}An idea</button><button type="button" class="int-chip" aria-pressed="false" data-does="Starts from screenshots: creates the project and opens the Design stage import (S28)" data-feature="F123">${ic('image', 14)}Reference screenshots</button><button type="button" class="int-chip" aria-pressed="false" data-does="Starts from a spec you already have: pasted or uploaded, read as revision r1" data-feature="F123">${ic('doc', 14)}An existing spec</button></div>`;
+  // The four domain choices (R-ONB-1, C-01): Home chips, create dialog and first-run cards all draw this list.
+  const DOMAINS = [
+    { ic: 'grid', name: 'Dashboard', sub: 'Reports and KPIs from your own data', go: 'Start a dashboard' },
+    { ic: 'layers', name: 'Engineering', sub: 'Drawings, models and IFC (CAD/BIM)', go: 'Start in Engineering' },
+    { ic: 'flag', name: 'Project control', sub: 'Schedule, cost, progress and EAC', go: 'Start in Project control', on: true },
+    { ic: 'db', name: 'Finance and stock', sub: 'Budgets, invoices and stock levels', go: 'Start in Finance and stock' },
+  ];
+  const chipsHome = `<div class="int-chips isnew" data-feature="F123">${NT}<span class="lb">Start from</span>${DOMAINS.map((d) => `<button type="button" class="int-chip" aria-pressed="${!!d.on}" data-does="Sets the domain of the new project to ${d.name}: the interview uses its question bank and pack" data-feature="F123">${ic(d.ic, 14)}${d.name}</button>`).join('')}</div>`;
   const homeMain = `<section class="int-main" aria-label="Home"><div class="int-hero">
 <h1 class="int-h1">Describe what you want to build</h1>
 <p class="int-sub">Spekin turns the idea into a spec, a design and a coding hand-off. Nothing is approved until you review it.</p>
@@ -103,7 +110,7 @@ ${B('Last opened', { icon: 'sort', does: 'Changes the order: Last opened, Name o
 <div class="sp-seg" role="group" aria-label="Layout"><button type="button" aria-pressed="true" data-does="Shows projects as cards" data-feature="F125">${gi('grid', 14)}Cards</button><button type="button" aria-pressed="false" data-does="Shows projects as a compact list" data-feature="F125">${gi('list', 14)}List</button></div>
 ${B('New project', { cls: 'ink', icon: 'plus', does: 'Opens the Create project dialog', f: 'F130' })}</div>
 ${tabsRow}
-<div class="int-grid isnew" data-feature="F125">${NT}${P.map((p) => card(p, { gone: o.gone === p.id })).join('')}<button type="button" class="int-new" data-does="Opens the Create project dialog" data-feature="F130">${gi('plus', 20)}<b>New project</b>Name it, describe the idea, pick a start</button></div></section>`;
+<div class="int-grid isnew" data-feature="F125">${NT}${P.map((p) => card(p, { gone: o.gone === p.id })).join('')}<button type="button" class="int-new" data-does="Opens the Create project dialog" data-feature="F130">${gi('plus', 20)}<b>New project</b>Pick a domain, then describe the idea</button></div></section>`;
   const restoreBanner = `<div class="sp-banner warn isnew" role="alert" data-feature="F134">${NT}<span class="ib">${ic('alert', 16)}</span><p><b>${pj('kenari-fleet').name} was deleted in another session</b> (${DEL.by}, ${DEL.at}). Restore it to bring back its specs, boards and history.</p>${B('Restore project', { sm: true, cls: 'ink', does: 'Restores Kenari Fleet with all revisions; it returns to the list in its last-opened place', f: 'F134' })}${B('Dismiss', { sm: true, cls: 'plain', does: 'Hides this banner; the project stays under Recently deleted', f: 'F134' })}</div>`;
   function pj(id) { return P.find((p) => p.id === id); }
 
@@ -122,18 +129,16 @@ ${rows}
   const createModal = `<div class="int-mod isnew" role="dialog" aria-label="New project" data-feature="F130">${NT}
 <div class="int-mh"><b>New project</b><span>Creating it costs no credits</span><span class="sp-fill"></span>${IB('x', 'Close', { does: 'Closes the dialog without creating anything', f: 'F130' })}</div>
 <div class="int-mb">
-<div class="int-fl"><div class="lb">What is it for?<span>Picks the questions and the specialist pack</span></div><div class="int-rcs d4" role="radiogroup" aria-label="What is it for"><button type="button" role="radio" aria-checked="false" class="int-rc" data-does="Sets the domain to Dashboard: the interview uses its question bank and pack" data-feature="F130"><b>${ic('grid', 14)}Dashboard</b>Reports and KPIs from your own data</button><button type="button" role="radio" aria-checked="false" class="int-rc" data-does="Sets the domain to Engineering: the interview uses its question bank and pack" data-feature="F130"><b>${ic('layers', 14)}Engineering</b>Drawings, models and IFC (CAD/BIM)</button><button type="button" role="radio" aria-checked="true" class="int-rc" data-does="Sets the domain to Project control: the interview uses its question bank and pack" data-feature="F130"><b>${ic('flag', 14)}Project control</b>Schedule, cost, progress and EAC</button><button type="button" role="radio" aria-checked="false" class="int-rc" data-does="Sets the domain to Finance and stock: the interview uses its question bank and pack" data-feature="F130"><b>${ic('db', 14)}Finance and stock</b>Budgets, invoices and stock levels</button></div></div>
+<div class="int-fl"><div class="lb">What is it for?<span>Picks the questions and the specialist pack</span></div><div class="int-rcs d4" role="radiogroup" aria-label="What is it for">${DOMAINS.map((d) => `<button type="button" role="radio" aria-checked="${!!d.on}" class="int-rc" data-does="Sets the domain to ${d.name}: the interview uses its question bank and pack" data-feature="F130"><b>${ic(d.ic, 14)}${d.name}</b>${d.sub}</button>`).join('')}</div></div>
 <div class="int-fl"><div class="lb">What do you want to build?<span>20 to 4,000 characters</span></div><div class="int-fi ta foc">${nw.idea}<i class="int-caret"></i></div><div class="int-fh"><span>${nw.ideaLen} / 4,000</span>${pill(['ok', 'Long enough to start'])}</div></div>
 </div>
 <div class="int-mf"><span class="int-hint">The name comes from your pitch; change it any time. Shown in English · <button type="button" class="int-lang" data-does="Switches the UI to Bahasa Indonesia at once; the idea you typed is kept" data-feature="F131">Bahasa Indonesia</button></span><span class="sp-fill"></span>${B('Cancel', { cls: 'plain', does: 'Closes the dialog without creating anything', f: 'F130' })}${B('Create project', { cls: 'ink', kbd: '⌘↵', does: 'Creates the project and asks the first question; disabled until a domain is picked and the idea has 20 characters', f: 'F130' })}</div></div>`;
 
   const firstMain = `<section class="int-main" aria-label="Start"><div class="int-first isnew" data-feature="F132">${NT}
 <h1 class="int-h1">Start your first project</h1>
-<p class="int-sub">Pick the way in that matches what you already have. You can add the others later.</p>
-<div class="int-st3">
-<button type="button" class="int-sc lead" data-does="Opens the Create project dialog on An idea" data-feature="F132"><span class="tile">${ic('spark', 18)}</span><b>Describe an idea</b>Write a few sentences. Spekin asks short questions, then writes a pitch you can edit.<span class="go">Start with an idea${gi('arrow', 14)}</span></button>
-<button type="button" class="int-sc" data-does="Opens the Create project dialog on Reference screenshots; the project opens on the Design stage import (S28)" data-feature="F132"><span class="tile">${ic('image', 18)}</span><b>Add reference screenshots</b>Drop or paste screenshots of an app you like. Spekin learns its look before it draws.<span class="go">Add screenshots${gi('arrow', 14)}</span></button>
-<button type="button" class="int-sc" data-does="Opens the Create project dialog on An existing spec" data-feature="F132"><span class="tile">${ic('doc', 18)}</span><b>Bring an existing spec</b>Paste or upload a spec you already wrote. Spekin reads it as revision r1.<span class="go">Import a spec${gi('arrow', 14)}</span></button></div>
+<p class="int-sub">Pick what it is for: that chooses the questions and the specialist pack. Screenshots and existing specs are added later.</p>
+<div class="int-st3 d4">
+${DOMAINS.map((d) => `<button type="button" class="int-sc${d.on ? ' lead' : ''}" data-does="Opens the Create project dialog with ${d.name} already chosen" data-feature="F132"><span class="tile">${ic(d.ic, 18)}</span><b>${d.name}</b>${d.sub}<span class="go">${d.go}${gi('arrow', 14)}</span></button>`).join('\n')}</div>
 <div class="int-low"><div class="int-lw">${gi('plug', 18)}<span><b>Connect a local agent</b>Run models through an agent on your own computer.</span><button type="button" class="sp-btn ghost sm" data-later="Local agent as a model source is deferred (R-MOD-1)" disabled>Connect${LT}</button></div>
 <div class="int-lw">${gi('folder', 18)}<span><b>Look around first</b>Open the Meranti Yard sample, read only.</span>${B('Open sample', { sm: true, does: 'Opens the Meranti Yard sample project read only, so nothing you do is saved', f: 'F133' })}</div></div>
 <p class="int-priv">${gi('lock', 13)}Everything you add is private to you until you share it.</p></div></section>`;
@@ -253,7 +258,7 @@ ${pastedBar}`, '2 references · 1 pasted preview');
   // ================================================================ notes (navy callouts sit on empty board space and never cover a control)
   const N = {
     h1: note('<b>Type 20 or more characters</b>: Start turns on. Below 20 it stays off and says how many are missing. Nothing is created yet.', 'left:1222px;top:196px;max-width:198px'),
-    h2: note('<b>Pick a chip</b>: the starting point is set before the project exists. Reference screenshots opens the Design import (S28).', 'left:1222px;top:330px;max-width:198px'),
+    h2: note('<b>Pick a chip</b>: the domain is set before the project exists. Screenshots go in with the plus button and open the Design import (S28).', 'left:1222px;top:330px;max-width:198px'),
     h3: note('<b>Click a recent card</b>: the project opens where you left it, with its stage, tab, zoom and selection.', 'left:352px;top:792px;max-width:330px'),
     h4: note('<b>Press ⌘K</b> (Ctrl+K on Windows) on any page: the switch palette opens over what you are doing.', 'left:716px;top:792px;max-width:330px'),
     a1: note('<b>Resize the window</b>: columns reflow and never drop below 220 px. Thumbnails keep the 273:140 ratio. At this width: 4 columns.', 'left:252px;top:742px;max-width:300px'),
@@ -267,7 +272,7 @@ ${pastedBar}`, '2 references · 1 pasted preview');
     c3: note('<b>Bahasa Indonesia is the default.</b> This review is drawn in English. One click switches; what you typed is kept.', 'left:1050px;top:430px;max-width:300px'),
     f1: note('<b>No project yet</b>: the top bar shows no project, increment or spec revision, and the meter reads 0. Nothing is invented.', 'left:236px;top:660px;max-width:300px'),
     f2: note('<b>Connect a local agent</b> is shown, off and tagged LATER. It cannot be focused into a half-working state.', 'left:560px;top:660px;max-width:300px'),
-    f3: note('<b>Click a card</b>: the Create dialog opens with that start already chosen. Open sample is read only.', 'left:884px;top:660px;max-width:300px'),
+    f3: note('<b>Click a card</b>: the Create dialog opens with that domain already chosen. Open sample is read only.', 'left:884px;top:660px;max-width:300px'),
     r1: note('<b>Restore</b>: brings the project back with every revision and its stage marks; it returns to its place in the list. Nothing is merged or rewritten.', 'left:252px;top:742px;max-width:330px'),
     r2: note('<b>Dismiss</b> hides the banner only. The project stays under Recently deleted for 30 days (proposed, to be confirmed).', 'left:606px;top:742px;max-width:310px'),
     r3: note('<b>Open a link to a deleted project</b>: you land on this prompt, not on a blank error page.', 'left:940px;top:742px;max-width:290px'),
@@ -317,13 +322,13 @@ ${pastedBar}`, '2 references · 1 pasted preview');
       ],
       side: {
         must: [
-          'Home is one composer and the way back in: describe what you want to build, pick a start, or reopen a recent project. Nothing is created before Start.',
+          'Home is one composer and the way back in: describe what you want to build, pick a domain, or reopen a recent project. Nothing is created before Start.',
           'Start stays off until the idea has 20 characters and a name can be made; the counter says how many are missing (R-ONB-2).',
           'All projects is a fluid grid: 220 px column floor, thumbnail 273:140. Each card shows thumbnail, product, increment, 8 stage marks with a count, last opened and owner.',
           'The stage marks use the same five tones as the stage header, and every mark has a text label for screen readers.',
           'Cmd or Ctrl+K switches project from anywhere: type to filter, ordered by last opened, rename in place with Enter and Esc.',
-          'Create asks only for a name, the idea, the UI language and where to start. Language default is Bahasa Indonesia; the spec follows the idea’s language.',
-          'First run shows three start cards and nothing invented. Connect a local agent is visible but off, tagged LATER.',
+          'Create asks only for a domain (four choices) and the idea. The name comes from the pitch. Language default is Bahasa Indonesia with a one-click switch; the spec follows the idea’s language.',
+          'First run shows the same four domain choices as cards and nothing invented. Connect a local agent is visible but off, tagged LATER.',
           'A project deleted in another session shows a restore banner, not a blank error or a silent disappearance.',
         ],
         motion: [
@@ -337,7 +342,7 @@ ${pastedBar}`, '2 references · 1 pasted preview');
         stories: [
           ['F121', 'new', 'Navigation rail: Home, Projects, Usage, Settings, recent projects by last opened, collapse. Usage opens S36 (R-WS-1, R-MOD-10).', 'OpenDesign'],
           ['F122', 'new', 'Hero composer “Describe what you want to build”: idea text, idea language, model source with estimate, Start from 20 characters (R-ONB-1, R-ONB-2, R-MOD-3).', 'OpenDesign'],
-          ['F123', 'new', 'Starting chips: an idea, reference screenshots, an existing spec. Screenshots lead to the Design import (BW-01, R-ONB-1, R-WS-2).', 'OpenDesign'],
+          ['F123', 'new', 'Start from chips: the four domain choices. Screenshots go in with the composer’s plus button and lead to the Design import (BW-01, R-ONB-1, R-WS-2).', 'OpenDesign'],
           ['F124', 'new', 'Recent projects strip, newest first; a click restores stage, tab, zoom and selection (BW-01, R-WF-11).', 'OpenDesign'],
           ['F125', 'new', 'All projects fluid grid: 220 px floor, thumbnail ratio 273:140, cards or list (BW-01).', 'Onlook'],
           ['F126', 'new', 'Project card: thumbnail, name, product, increment, 8 stage marks with count, last opened, owner (R-WF-1, R-WF-6).', 'Onlook'],
@@ -346,7 +351,7 @@ ${pastedBar}`, '2 references · 1 pasted preview');
           ['F129', 'new', 'Inline rename: Enter saves, Esc cancels, an empty name is refused, the link keeps working (BW-01).', 'Paraframe'],
           ['F130', 'new', 'Create project: four domain choices and one idea box (20 to 4,000 characters); no name or language step, the name comes from the pitch; creating costs nothing (R-ONB-1, R-ONB-2; review REV-03).', 'OpenDesign'],
           ['F131', 'new', 'UI language EN and ID: default Bahasa Indonesia, typed text and interview state kept on switch, spec in the idea’s language (R-ONB-8, R-LANG-1, R-LANG-2).', 'PRD'],
-          ['F132', 'new', 'First run: three start cards, empty rail, top bar without a project, meter at 0 (BW-01, R-ONB-1).', 'OpenDesign'],
+          ['F132', 'new', 'First run: four domain cards, empty rail, top bar without a project, meter at 0 (BW-01, R-ONB-1).', 'OpenDesign'],
           ['F133', 'new', 'Look-around option: open the Meranti Yard sample read only; nothing you do is saved (BW-01).', 'PRD'],
           ['F134', 'new', 'Restore: banner when another session deletes a project, Recently deleted list, a link to a deleted project lands on the prompt (R-SEC-6, R-CAN-6).', 'Paraframe'],
           ['F135', 'new', 'Card menu: Open, Rename, Archive, Delete for owners; Open only for viewers (R-SEC-1).', 'Onlook'],
@@ -357,7 +362,7 @@ ${pastedBar}`, '2 references · 1 pasted preview');
       refs: {
         note: 'OpenDesign and Onlook (Apache-2.0) are pattern references. Paraframe is proprietary and Momo has no licence: behaviour and layout ideas only, no wording, names or assets.',
         shots: [
-          { img: 'od-home.png', cap: '<b>OpenDesign Home.</b> One hero line, one composer, starting chips below. Spekin keeps the single composer and swaps the chips for ways to start.' },
+          { img: 'od-home.png', cap: '<b>OpenDesign Home.</b> One hero line, one composer, starting chips below. Spekin keeps the single composer and swaps the chips for the four domains.' },
           { img: 'od-home-workspace.png', cap: '<b>OpenDesign Home with the rail.</b> Home, All projects and Recent projects in a left rail. Spekin’s rail adds Usage and Recently deleted.' },
           { img: 'od-all-projects.png', cap: '<b>OpenDesign All projects.</b> Tabs, thumbnail cards with owner and age. Spekin adds the increment and the 8 stage marks.' },
           { img: 'od-entry-view.png', cap: '<b>OpenDesign entry view.</b> A new-project panel beside the project list. Spekin’s Create dialog follows the same fields-then-create flow.' },
