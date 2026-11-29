@@ -350,7 +350,8 @@ Live mode only. The sample app and every board are unchanged; no board generator
 | OD-B1 | The `health` and `agents` groups in Rust (`crates/spekin-server/src/{health.rs,agents/}`): find the CLIs, read version and sign-in state, same paths and answers. See [OD-B1](#od-b1-health-and-agents-in-rust-29-nov-2026). | OD-B0 | done, part open (branch `od-b1-port-health-agents`, code `957da4d`, no pull request): both groups 100% in `ported.json`, checked in `npm run gate:od:fixture` and CI. Open: model lists that need the CLI run beyond its probes; the two action routes' real work; the switch of the web app. |
 | OD-B2 | The `projects` group in Rust (`crates/spekin-server/src/projects/`): list, create, read, update, delete, workspace scope, tabs, share state; the gate handles stateful groups. See [OD-B2](#od-b2-projects-in-rust-30-nov-2026). | OD-B0 | done, part open (branch `od-b2-port-projects`, code `01a1754`, no pull request): `projects` 100% on 85 cases and listed in `ported.json`. Open: the sub-resources of a project (files, conversations, events, duplicate), plugin and workspace creation, the switch of the web app. |
 | OD-B3 | The `files` group in Rust (`crates/spekin-server/src/files/`): list, read, write, upload, delete, rename, folders, search, page versions and preview addresses of a project's files, on the engine's own folders. See [OD-B3](#od-b3-project-files-in-rust-30-nov-2026). | OD-B2 | done, part open (branch `od-b3-port-files`, code `b8caa40`, no pull request): `files` 100% on 156 cases and listed in `ported.json`. Open: preview bridge scripts (Spekin's element picking needs one), artifact manifest writes, text, powered and document previews, the switch of the web app. |
-| OD-B4… | One card per further API group, in the order Spekin uses them (preview bridges, conversations, runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
+| OD-B4 | The `previews` group in Rust (`crates/spekin-server/src/files/{bridges.rs,bridges/}`): the preview bridge scripts the engine adds to a page, the preview base and scopes, the Vite built-page swap, and the engine's headers on them. See [OD-B4](#od-b4-preview-routes-and-bridge-scripts-in-rust-30-nov-2026), which holds the switch plan for `files` and `previews`. | OD-B3 | done, part open (branch `od-b4-port-preview`, code `c874395`, no pull request): `previews` 100% on 69 cases and listed in `ported.json`. Open: powered and text previews, the workspace link rewrite, artifact manifest writes, the switch of the web app. |
+| OD-B5… | One card per further API group, in the order Spekin uses them (conversations, runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
 
 Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (project create in core, WIP) and `ra-2a-runner` (Rust runner for claude CLI, API key and a fake, WIP).
 
@@ -380,6 +381,7 @@ clean SPK_API_PORT=9185 npm run gate:od   # the Rust server
 - **Result per group:** `ported 100%`, `ported N/M (diffs listed)`, or `not ported` (the Rust server answers 404 to all of them). Exit 1 only when a group listed in `ported.json` is below 100% or has no cases; other groups are report-only. Exit 2 when the gate cannot run (no server, broken file).
 - **Switching a group to Rust:** add its name to `ported.json` in the same change.
 - **A group that needs another (OD-B3).** `after` lists the groups replayed before it. `setup` lists requests (such as making a project) the gate sends first, on the mount path; they are not compared, and each must answer 2xx. A `capture` entry may be `{ "path", "match" }`, which learns the pattern's first group of the value (the scope inside a preview URL).
+- **Headers (OD-B4).** A group may list response headers in `headers`: the recorder saves them (`responseHeaders`, `null` for one the engine did not send) and the gate compares them. `stricter` names a value this server may add where the engine sends none (`previews`: `Cache-Control: no-store`).
 - **Stateful groups (OD-B2).** `rules.json` marks them `"stateful": true`. Their cases are a script: every pair is saved (repeats too) and replayed in number order on an **empty data folder**; `fresh` names the check, and the gate stops (exit 2) if the server already holds records. `capture` lists the paths of values the server creates (ids, binding time stamps): the gate learns the new value from each answer and puts it into later requests and expected answers. An id is learnt once, only from the same shape (UUID or not), and one new id never stands for two recorded ones. `mount` is a path prefix this server serves the group under. To check the daemon against its own cases, add `SPEKIN_PARITY_TARGET=engine` (no mount).
 
 **Fixture environment (OD-B1).** `health` and `agents` are recorded and replayed in a made-up computer, `tools/parity/fixture.mjs`: an empty home, a minimal PATH, `OD_AGENT_HOME` (so no Homebrew or `/usr/local` CLI is found), fake agent CLIs that answer only the version and sign-in probes, one `*_BIN` override from the environment and one from Settings (`app-config.json`). Their cases cover found, not found, fallback names, both overrides, a broken or non-executable install, signed in, signed out, unknown sign-in, a harness profile and the two model files. The agents rules compare paths and versions, because the fixture makes them the same everywhere; `searchedDirs` stays private.
@@ -402,6 +404,9 @@ SPEKIN_RECORD_PORT=9187 node tools/parity/scenarios/projects.mjs                
 # files (stateful, makes its own two projects): also on a new fixture folder
 rm -rf tools/parity/cases/files
 SPEKIN_RECORD_PORT=9187 node tools/parity/fixture.mjs run -- node tools/parity/scenarios/files.mjs
+# previews (stateful, makes its own two projects): also on a new fixture folder
+rm -rf tools/parity/cases/previews
+SPEKIN_RECORD_PORT=9187 node tools/parity/fixture.mjs run -- node tools/parity/scenarios/previews.mjs
 # self-check: the daemon against its own cases, 100%. For projects restart terminal 1 on a new folder first.
 SPK_API_PORT=9186 SPEKIN_PARITY_TARGET=engine node tools/parity/fixture.mjs run -- npm run gate:od
 node tools/parity/fixture.mjs run -- npm run gate:od                     # the Rust server of npm run app
@@ -549,6 +554,84 @@ the preview bridges (selection first), which the files switch waits for.
 ### Proof for every card
 
 Drive the real flow in a headless browser against `npm run app`: 0 page errors, the expected calls return 200, and after a reload the result is still there. Use OpenDesign's mock CLIs (`vendor/open-design/mocks`, a PATH overlay) for deterministic runs in tests and CI, and the real claude CLI once by hand on the owner's Mac. Save each script as `tools/e2e/live/od-a<n>.mjs`; `npm run e2e:live` runs them all, so each card re-checks the earlier ones.
+
+### OD-B4: preview routes and bridge scripts in Rust (30 Nov 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b4-port-preview. Read AGENTS.md, then docs/handoff/real-app.md
+("How the parity gate works" and "OD-B4"). Run: git submodule update --init vendor/open-design && npm ci
+&& npm run gate && npm run gate:od:fixture (both exit 0). Next step: the lead opens and merges the pull
+request; then the switch card, which starts with the prerequisites in "Switch plan" of OD-B4.
+```
+
+**Where:** `crates/spekin-server/src/files/`: `bridges.rs` (which scripts a query asks for and where they go, the title rewrite, the motion player, the preview base, the Vite swap), `bridges/html.rs` (where a real tag starts), `bridges/*.html` (the engine's scripts, copied as data; Apache-2.0, in `NOTICE`), `preview.rs` (scopes), `mod.rs` (the routes). `apps/web`, `tools/app` and `tools/e2e/live` are unchanged: the web app still uses the engine.
+
+**Served**, under `/od/api/projects/{id}`:
+
+| Route | What it does |
+|---|---|
+| `GET raw/{path}?odPreviewBridge=…` | the page with the scripts asked for (`selection`, `scroll`, `snapshot`, `observability`, `buildfocus`, `sandbox`, `focus`, `redirect`, and the engine's other names for them) and, when the parameter is there at all, a `<base>` on a preview scope shared by the project's bridged pages |
+| `GET raw/{path}?odMotionPreview=1` | the same guards and the motion player, no base |
+| `GET`, `HEAD raw/{path}` | as stored, except what the engine changes: a Vite entry page becomes its built copy; `x-od-motion-output`; a page over 2 MB is sent as stored, in ranges |
+| `GET preview-url`, `GET preview/{scope}/{path}`, `POST preview/{scope}/renew` | OD-B3's routes, now with the Vite swap and the engine's `Content-Security-Policy`, sandbox words, `nosniff` and `Access-Control-Allow-Origin: *` for `Origin: null` |
+
+**Copies and parity.** `node tools/parity/preview-bridges.mjs` copies the 12 scripts from the engine's source; `preview-golden.mjs` writes the engine's own functions' answers to 369 made-up pages (`tests/fixtures/preview_golden.json`), which a Rust test compares. `npm run gate` fails when a copy or the golden file differs from the engine's source. After the engine moves: both scripts, then record the cases again.
+
+**Fixed from OD-B3:** a `preview/…` request with `Origin: null` skipped the loopback `Host` check. Every engine route now needs a loopback `Host` (`local.rs`, `foreign_host`).
+
+**Evidence (macOS, Node 26.13.0):** 69 cases recorded in the fixture with `tools/parity/scenarios/previews.mjs`, made-up pages only; scanned for the account and computer names, home paths and email addresses (none; the only addresses are `example.invalid` and `w3.org`). Daemon against its own cases: all five groups 100%. `npm run gate:od:fixture`: `health`, `agents`, `projects`, `files`, `previews` 100%. The gate was seen to fail on four deliberate breaks (one word of the CSP: 61/69; one byte of the selection script: 54/69; a scope not shared: 45/69; a changed `Access-Control-Allow-Origin`: 67/69). One-off differential runs of about 100,000 random pages against the engine's functions: no difference. `npm run gate` exit 0; `cargo clippy --workspace --all-targets -- -D warnings` clean.
+
+**Differences from the engine** (none shows in the recorded cases; OD-B3's list still holds, except its bridge, motion and Vite refusals):
+
+- **`Origin: null` on `raw/…` is refused (403)**; the engine answers it with `*`. See the open decision below.
+- A page asked with both workspace query values is still `501` (the link rewrite and the membership check are not ported).
+- Not served (404): `powered/…`, `text-preview/…`, `files/{name}/preview`. A powered page runs with its own origin, and the engine guards every other route against it; that guard is not ported, so the route stays on the engine.
+- Every answer also carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`; errors and writes carry `Cache-Control: no-store`.
+- A page's `ETag` differs; `preview/…` sends none (so no 304 there). A large page ignores `If-Range`.
+- A `<base>` hidden inside `<svg>` or `<math>` is found by the scanner, not by a full HTML parser: a page the scan gives up on (for example a stray `</p>` inside `<svg>`) that also has such a base would get ours too.
+- The `odPreviewBridge[]=` spelling of the parameter is not read.
+
+**Switch plan (`files` and `previews`; not done).**
+
+Before any of it:
+
+1. **Projects.** Rust answers 404 for a project it has no record of, and runs still make projects in the engine. Switch `projects` first (importing the engine's records), or have Rust read the engine's records. Nothing below works for an engine-made project until then.
+2. **Workspace pages.** Signed in to Spekin cloud, OpenDesign's screens add `workspaceId` and `workspaceMemberId` to `raw` addresses. Those pages answer 501 in Rust, and they cannot be routed back to the engine one by one: the scope in a page lives in the server that made it. Port the rewrite (`rewriteWorkspaceScopedHtmlAssetUrls`) first.
+3. **One server per scope.** `raw?odPreviewBridge`, `preview-url`, `preview/…` and `renew` must move together, both addresses of `preview/…` included.
+
+Step A, reads and previews (writes stay on the engine; both servers read the same folders). In `apps/web/vite.config.ts`, behind a switch that is off by default (suggested `SPEKIN_RUST_FILES=1`), these entries **before** `'^/od/'` and `'/api'`:
+
+| Proxy pattern | Target | Rewrite |
+|---|---|---|
+| `^/od/api/projects/[^/]+/raw/` | the Rust server (`SPK_API_PORT`) | none (Rust serves `/od`) |
+| `^/od/api/projects/[^/]+/preview-url(\?\|$)` | Rust | none |
+| `^/od/api/projects/[^/]+/preview/` | Rust | none |
+| `^/api/projects/[^/]+/preview/` | Rust | add `/od` in front |
+
+Each entry needs `changeOrigin: true` (so `Host` is loopback) **and** the same `fromThisComputer` bypass as `/od`: with `changeOrigin` the Rust `Host` check always passes, so the bypass is what keeps a tailnet or forwarded request out. `Origin` goes through unchanged. `raw/` also takes `DELETE`, which Rust serves: then both servers write version records, and neither lock sees the other.
+
+How preview addresses made by Rust are served: `preview-url` answers the engine's path, `/api/projects/{id}/preview/{scope}/{path}`, and a bridged page's `<base>` is `/api/projects/{id}/preview/{scope}/{folder}/`. Spekin's client puts `/od` in front of both (`data/od-run.ts`, `previewUrl` and `pickablePage`), so they reach row 3. Anything that uses the address as written (a bridged page opened by URL, the base bridge's renewal) asks `/api/…`, which vite sends to Spekin's own API: row 4 is for that. Spekin's API has no such route of its own. Whether OpenDesign's screens resolve these today against the engine was not checked.
+
+Step B, the rest: `files`, `folders`, `search`, `upload`, after artifact manifest writes are ported (OpenDesign's screens send them; Rust answers 501). Always left on the engine: `powered/`, `text-preview/`, `files/{name}/preview`, comment identities, design token suggestions, the package audit, archive and export. Spekin's `versions?bootstrap=0` writes nothing; `versions` without it creates a version, so it belongs to step B.
+
+**What `e2e:live` must test with the switch on** (and again with it off):
+
+1. Routing: each pattern is answered by Rust (assert a header only Rust sends, e.g. `Referrer-Policy: no-referrer`, after confirming the engine does not send it); `powered/` and `text-preview/` are still the engine's.
+2. All existing proofs `od-a*.mjs` pass.
+3. Frames: the S32 frame loads `/od/api/projects/{id}/preview/…` from Rust with the engine's CSP; its relative CSS and picture load (`Origin: null`); 0 page errors and 0 console errors.
+4. Element pick (OD-A4): the bridged page arrives, `od:url-selection-bridge-ready` is heard, a click gives `od:comment-target`, its relative assets load, and the change runs.
+5. After a run changes a page, the frame and the picker show the new bytes (Rust reads what the engine wrote); take review and version restore still work.
+6. Restart the Rust server with a page open: old scopes answer 404 and the screen asks for a new address.
+7. OpenDesign's own project screen: URL-loaded preview with bridges and relative assets, inspect and comment modes, screenshot, project cover thumbnails (`odMotionPreview=1`), a page over 2 MB, a Vite project, a sandboxed (`srcdoc`) preview with a web font and a module script, 0 failed requests.
+8. Signed in to Spekin cloud (`od-c8.mjs`): no 501.
+9. Under another `Host` (tailnet name) and with `X-Forwarded-For`, all four patterns answer 404.
+10. A powered preview cannot read project files through the Rust patterns.
+
+**Open decision:** `Origin: null` on `raw/…`. The engine allows it, so any web page can read a project's files through a sandboxed frame if it knows the ids. Recommendation: keep refusing; if e2e check 7 shows a broken `srcdoc` preview, allow it only for `GET` with a `Referer` on this computer's app, and test that a foreign page is still refused.
+
+**Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24, `npm run harness` and the sweep (no UI change, skipped by the card), `e2e:live`, any screen against the Rust routes, the proxy rules above (not applied), the scripts running in a browser from Rust (they are byte-equal copies), a page over 1 MB against the engine (the recorder does not save it; Rust tests only), the engine's workspace and powered paths.
 
 ## Not checked yet
 
