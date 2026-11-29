@@ -187,6 +187,16 @@ test('the committed rules file parses and every path in it is valid', () => {
   }
 });
 
+test('the committed agents rules check which binary was picked, and take the stream in any order', () => {
+  const rules = rulesFor(JSON.parse(readFileSync(new URL('./rules.json', import.meta.url), 'utf8')), 'agents');
+  const answer = (path, version) => ({ status: 200, kind: 'json', response: { agents: [{ id: 'qoder', path, version }] } });
+  const c = { ...answer('~/override/qoder', '2.0.0'), method: 'GET', path: '/api/agents', query: '' };
+  assert.deepEqual(compareCase(c, answer('~/bin/qodercli', '1.0.0'), rules).map((d) => d.path), ['$.agents[0].path', '$.agents[0].version']);
+  const event = (id, dirs) => ({ event: 'agent', data: { id, diagnostics: [{ searchedDirs: dirs }] } });
+  const stream = (events) => ({ status: 200, kind: 'events', events, ended: true });
+  assert.deepEqual(compareCase(stream([event('claude', []), event('codex', [])]), stream([event('codex', ['/usr/bin']), event('claude', [])]), rules), []);
+});
+
 const recorded = (extra = {}) => ({ method: 'GET', path: '/api/health', query: '', headers: {}, body: null, status: 200, kind: 'json', response: { ok: true, version: '1' }, ...extra });
 
 test('a case passes when status and normalised body are the same', () => {

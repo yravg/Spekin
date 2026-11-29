@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/api/agents/claude/companion/install",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "This agent has no OpenDesign connection component."
+    }
+  }
+}

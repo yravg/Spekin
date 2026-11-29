@@ -72,6 +72,10 @@
             "label": "Default (CLI config)"
           },
           {
+            "id": "fixture-route-model",
+            "label": "fixture-route-model"
+          },
+          {
             "id": "sonnet",
             "label": "Sonnet (alias)"
           },
@@ -112,28 +116,11 @@
             "label": "claude-haiku-4-5"
           }
         ],
-        "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Claude Code (`claude`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "CLAUDE_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ],
+        "modelsSource": "live",
+        "available": true,
+        "path": "~/bin/openclaude",
+        "version": "2.1.0 (Claude Code)",
+        "authStatus": "ok",
         "installUrl": "https://docs.anthropic.com/en/docs/claude-code/setup",
         "docsUrl": "https://docs.anthropic.com/en/docs/claude-code"
       },
@@ -235,20 +222,20 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
+        "available": true,
+        "path": "~/bin/codex",
+        "version": "codex-cli 0.99.0",
+        "authStatus": "missing",
+        "authMessage": "Codex CLI appears to be installed but is not authenticated. Sign in with the CLI in a terminal, then rescan. If OpenDesign was launched outside an interactive shell, your shell rc files (e.g. ~/.zshrc) may not be loaded into its environment.",
         "diagnostics": [
           {
-            "reason": "not-on-path",
+            "reason": "auth-missing",
             "severity": "error",
-            "message": "Codex CLI (`codex`) was not found on your PATH.",
-            "searchedDirs": [],
+            "message": "Codex CLI appears to be installed but is not authenticated. Sign in with the CLI in a terminal, then rescan. If OpenDesign was launched outside an interactive shell, your shell rc files (e.g. ~/.zshrc) may not be loaded into its environment.",
+            "detail": "Not logged in",
             "fixActions": [
               {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "CODEX_BIN"
+                "kind": "openDocs"
               },
               {
                 "kind": "rescan"
@@ -371,27 +358,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "OpenCode (`opencode-cli`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "OPENCODE_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ],
+        "available": true,
+        "path": "~/bin/opencode",
+        "version": "1.4.0",
         "installUrl": "https://opencode.ai/docs",
         "docsUrl": "https://github.com/sst/opencode"
       },
@@ -414,27 +383,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "BYOK OpenCode (`opencode-cli`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "OPENCODE_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ]
+        "available": true,
+        "path": "~/bin/opencode",
+        "version": "1.4.0"
       },
       {
         "id": "hermes",
@@ -481,27 +432,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Hermes (`hermes`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "HERMES_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ],
+        "available": true,
+        "path": "~/bin/hermes",
+        "version": null,
         "installUrl": "https://github.com/nexu-io/open-design/blob/main/docs/agent-adapters.md",
         "docsUrl": "https://hermes-agent.nousresearch.com/docs/"
       },
@@ -655,27 +588,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Kimi CLI (`kimi`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "KIMI_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ],
+        "available": true,
+        "path": "~/bin2/kimi",
+        "version": "kimi 1.0.0",
         "installUrl": "https://github.com/MoonshotAI/kimi-cli",
         "docsUrl": "https://www.kimi.com/code/docs/en/kimi-cli/guides/getting-started.html?aff=open-design"
       },
@@ -712,20 +627,20 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
+        "available": true,
+        "path": "~/bin/cursor-agent",
+        "version": "2026.11.01-fixture",
+        "authStatus": "unknown",
+        "authMessage": "Cursor Agent authentication status could not be verified with `cursor-agent status`.",
         "diagnostics": [
           {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Cursor Agent (`cursor-agent`) was not found on your PATH.",
-            "searchedDirs": [],
+            "reason": "auth-unknown",
+            "severity": "warning",
+            "message": "Cursor Agent authentication status could not be verified with `cursor-agent status`.",
+            "detail": "status service did not answer",
             "fixActions": [
               {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "CURSOR_AGENT_BIN"
+                "kind": "openDocs"
               },
               {
                 "kind": "rescan"
@@ -751,6 +666,14 @@
             "label": "Default (CLI config)"
           },
           {
+            "id": "fixture-qwen-model",
+            "label": "fixture-qwen-model"
+          },
+          {
+            "id": "fixture-selected",
+            "label": "fixture-selected"
+          },
+          {
             "id": "qwen3-coder-plus",
             "label": "qwen3-coder-plus"
           },
@@ -759,28 +682,10 @@
             "label": "qwen3-coder-flash"
           }
         ],
-        "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Qwen Code (`qwen`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "QWEN_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ],
+        "modelsSource": "live",
+        "available": true,
+        "path": "~/bin/qwen",
+        "version": "0.1.2",
         "installUrl": "https://github.com/QwenLM/qwen-code",
         "docsUrl": "https://qwenlm.github.io/qwen-code-docs/en/index"
       },
@@ -820,27 +725,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Qoder CLI (`qodercli`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "QODER_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ],
+        "available": true,
+        "path": "~/override/qoder-from-env",
+        "version": "qoder-from-env 2.0.0",
         "installUrl": "https://qoder.com/download",
         "docsUrl": "https://docs.qoder.com/"
       },
@@ -868,27 +755,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "GitHub Copilot CLI (`copilot`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "COPILOT_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ],
+        "available": true,
+        "path": "~/override/copilot-from-settings",
+        "version": "copilot-from-settings 2.0.0",
         "installUrl": "https://github.com/github/copilot-cli",
         "docsUrl": "https://docs.github.com/en/copilot/how-tos/use-copilot-extensions/use-in-cli"
       },
@@ -1012,27 +881,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Pi (`pi`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "PI_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ],
+        "available": true,
+        "path": "~/bin/pi",
+        "version": null,
         "installUrl": "https://github.com/nexu-io/open-design/blob/main/docs/agent-adapters.md",
         "docsUrl": "https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/README.md"
       },
@@ -1056,16 +907,17 @@
         "available": false,
         "diagnostics": [
           {
-            "reason": "not-on-path",
+            "reason": "configured-bin-invalid",
             "severity": "error",
-            "message": "Kiro CLI (`kiro-cli`) was not found on your PATH.",
-            "searchedDirs": [],
+            "message": "Kiro CLI's configured binary (KIRO_BIN) was not found or is not executable.",
+            "detail": "~/override/missing-kiro",
             "fixActions": [
               {
-                "kind": "openInstall"
+                "kind": "setEnv",
+                "envKey": "KIRO_BIN"
               },
               {
-                "kind": "setEnv",
+                "kind": "clearEnv",
                 "envKey": "KIRO_BIN"
               },
               {
@@ -1134,19 +986,20 @@
         ],
         "modelsSource": "fallback",
         "available": false,
+        "path": "~/bin/vibe-acp",
         "diagnostics": [
           {
-            "reason": "not-on-path",
+            "reason": "shim-broken",
             "severity": "error",
-            "message": "Mistral Vibe CLI (`vibe-acp`) was not found on your PATH.",
-            "searchedDirs": [],
+            "message": "Mistral Vibe CLI was found but could not be launched — its wrapper or shim points at a missing target.",
+            "detail": "~/bin/vibe-acp",
             "fixActions": [
-              {
-                "kind": "openInstall"
-              },
               {
                 "kind": "setEnv",
                 "envKey": "VIBE_BIN"
+              },
+              {
+                "kind": "openDocs"
               },
               {
                 "kind": "rescan"
@@ -1181,16 +1034,14 @@
         ],
         "modelsSource": "fallback",
         "available": false,
+        "path": "~/bin/deepseek",
         "diagnostics": [
           {
-            "reason": "not-on-path",
+            "reason": "not-executable",
             "severity": "error",
-            "message": "DeepSeek TUI (`deepseek`) was not found on your PATH.",
-            "searchedDirs": [],
+            "message": "DeepSeek TUI was found but is not executable. Restore its execute permission or choose a different binary, then rescan.",
+            "detail": "~/bin/deepseek",
             "fixActions": [
-              {
-                "kind": "openInstall"
-              },
               {
                 "kind": "setEnv",
                 "envKey": "DEEPSEEK_BIN"
@@ -1223,20 +1074,21 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
+        "available": true,
+        "path": "~/bin/dsh",
+        "version": "9.9.9",
         "diagnostics": [
           {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "DeepSeek Harness (`dsh`) was not found on your PATH.",
-            "searchedDirs": [],
+            "reason": "untested-version",
+            "severity": "warning",
+            "message": "DeepSeek Harness 9.9.9 has not been tested with this OpenDesign build.",
+            "detail": "Tested versions: 0.1.0-rc.8, 0.1.1-rc.2, 0.1.2-rc.1.",
             "fixActions": [
               {
-                "kind": "openInstall"
+                "kind": "openDocs"
               },
               {
-                "kind": "setEnv",
-                "envKey": "DSH_BIN"
+                "kind": "openInstall"
               },
               {
                 "kind": "rescan"
@@ -1280,27 +1132,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Aider (`aider`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "AIDER_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ]
+        "available": true,
+        "path": "~/bin/aider",
+        "version": "aider 0.80.0"
       },
       {
         "id": "antigravity",
@@ -1473,27 +1307,9 @@
           }
         ],
         "modelsSource": "fallback",
-        "available": false,
-        "diagnostics": [
-          {
-            "reason": "not-on-path",
-            "severity": "error",
-            "message": "Codebuddy Code (`codebuddy`) was not found on your PATH.",
-            "searchedDirs": [],
-            "fixActions": [
-              {
-                "kind": "openInstall"
-              },
-              {
-                "kind": "setEnv",
-                "envKey": "CODEBUDDY_BIN"
-              },
-              {
-                "kind": "rescan"
-              }
-            ]
-          }
-        ]
+        "available": true,
+        "path": "~/bin/cbc",
+        "version": "cbc 2.0.0"
       },
       {
         "id": "mimo",
