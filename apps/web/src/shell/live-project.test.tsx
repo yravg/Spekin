@@ -1,0 +1,160 @@
+// @vitest-environment jsdom
+// S35 for a real project (card OD-A2): its own name and eight stages, honest empty states.
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LiveOpened, LiveProject, LiveProjects } from '../data/live';
+import type { OdClient } from '../data/od';
+import { isLiveProject, LiveProjectShell, type LiveView } from './LiveProjectShell';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const IDS = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'] as const;
+const NAMES = ['Planning', 'Specification', 'Design', 'Frontend', 'Backend', 'Integration', 'Testing', 'Deployment'];
+const yard: LiveProject = {
+  id: 'p-1',
+  name: 'Steel tonnage',
+  idea: 'Track steel tonnage against budget for every package.',
+  domain: 'control',
+  createdAt: 1,
+  stages: IDS.map((id, i) => ({ id, n: '0' + (i + 1), name: NAMES[i]!, st: 'ring', text: 'Not started' })),
+  daysLeft: 0,
+};
+const ready: LiveOpened = { state: 'ready', project: yard, usage: { used: 0, reserved: 0, pending: 0, committed: 0, cap: 5000, left: 5000, severity: 'calm' } };
+const engine: OdClient = {
+  health: async () => ({ ok: true, version: '0.27.3' }),
+  version: async () => ({ version: '0.27.3', channel: 'development', packaged: false, platform: 'darwin', arch: 'arm64' }),
+  agents: async () => [{ id: 'claude', name: 'Claude Code', bin: 'claude', available: true }],
+};
+
+function fake(answers: LiveOpened[]) {
+  const projects: LiveProjects = {
+    list: vi.fn(),
+    create: vi.fn(),
+    remove: vi.fn(),
+    restore: vi.fn(async () => {}),
+    open: vi.fn(async () => (answers.length > 1 ? answers.shift()! : answers[0]!)),
+  };
+  return projects;
+}
+
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
+
+let at = '';
+function Where() {
+  at = useLocation().pathname;
+  return null;
+}
+
+async function draw(path: string, projects: LiveProjects) {
+  const page = (view: LiveView) => <LiveProjectShell view={view} projects={projects} engine={engine} />;
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={[path]}>
+        <Where />
+        <Routes>
+          <Route path="/" element={<p>home</p>} />
+          <Route path="/p/:project/usage" element={page('usage')} />
+          <Route path="/p/:project/:stage" element={page('stage')} />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  );
+  await settle();
+}
+
+const text = () => container.textContent ?? '';
+const stageButtons = () => [...container.querySelectorAll('button.sp-stage')];
+const click = async (el: Element | null | undefined) => {
+  expect(el).toBeTruthy();
+  await act(async () => void (el as HTMLElement).click());
+  await settle();
+};
+const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+const NO_SAMPLE = /Meranti|Variance|Rina|Inc\. 2|r14|Saved 12|1 designing/;
+
+describe('S35 live project (OD-A2)', () => {
+  it('is used for every project id but the sample, and only in api mode', () => {
+    expect(isLiveProject('api', 'p-1')).toBe(true);
+    expect(isLiveProject('api', 'meranti-yard')).toBe(false);
+    expect(isLiveProject('sample', 'p-1')).toBe(false);
+  });
+
+  it('shows the real name and the eight stages, all not started, Planning current', async () => {
+    const projects = fake([ready]);
+    await draw('/p/p-1/planning', projects);
+    expect(projects.open).toHaveBeenCalledWith('p-1');
+    expect(container.querySelector('[data-screen="S35"]')).not.toBeNull();
+    expect(container.querySelector('.sp-proj b')?.textContent).toBe('Steel tonnage');
+    expect(stageButtons().map((b) => b.querySelector('.nm')?.textContent)).toEqual(NAMES.map((n, i) => '0' + (i + 1) + n));
+    expect(stageButtons().map((b) => b.querySelector('.ss')?.textContent)).toEqual(Array(8).fill('Not started'));
+    expect(container.querySelector('[aria-current="page"]')?.getAttribute('data-stage')).toBe('planning');
+    expect(text()).toContain(yard.idea);
+    expect(text()).toContain('Nothing here yet');
+    expect(text()).not.toMatch(NO_SAMPLE);
+  });
+
+  it('switches stages in place, each with an empty state and a next action', async () => {
+    await draw('/p/p-1/planning', fake([ready]));
+    await click(stageButtons()[2]);
+    expect(at).toBe('/p/p-1/design');
+    expect(container.querySelector('.sp-doc h2')?.textContent).toBe('Design');
+    expect(text()).toContain('Nothing here yet');
+    await click(button('Go to Planning'));
+    expect(at).toBe('/p/p-1/planning');
+    await click(button('See the agents on this computer'));
+    expect(at).toBe('/p/p-1/usage');
+  });
+
+  it("shows the engine's agents and the real ledger on the usage view", async () => {
+    await draw('/p/p-1/usage', fake([ready]));
+    expect(container.querySelector('[data-screen="S36"]')).not.toBeNull();
+    expect(container.querySelector('[data-agent="claude"]')).not.toBeNull();
+    expect(text()).toContain('0 of 5,000');
+    expect(text()).not.toMatch(NO_SAMPLE);
+  });
+
+  it('fails safely for an unknown stage or project', async () => {
+    await draw('/p/p-1/nonsense', fake([ready]));
+    expect(text()).toContain('This page does not exist');
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await draw('/p/nope/planning', fake([{ state: 'missing' }]));
+    expect(text()).toContain('This page does not exist');
+  });
+
+  it('says a deleted project is deleted and restores it', async () => {
+    const projects = fake([{ state: 'deleted', project: { ...yard, daysLeft: 30 } }, ready]);
+    await draw('/p/p-1/planning', projects);
+    expect(text()).toContain('Steel tonnage is in Recently deleted');
+    expect(stageButtons()).toHaveLength(0);
+    await click(button('Restore project'));
+    expect(projects.restore).toHaveBeenCalledWith('p-1');
+    expect(stageButtons()).toHaveLength(8);
+  });
+
+  it('says what did not answer and tries again', async () => {
+    const projects = fake([ready]);
+    const open = projects.open;
+    let fail = true;
+    projects.open = vi.fn(async (id) => (fail ? Promise.reject(new Error('cannot reach the API')) : open(id)));
+    await draw('/p/p-1/planning', projects);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('cannot reach the API');
+    fail = false;
+    await click(button('Try again'));
+    expect(stageButtons()).toHaveLength(8);
+  });
+});

@@ -57,6 +57,9 @@ test('the server and the web app get the same ports, and the web app runs in api
   const c = appConfig({ SPEKIN_OD_PORT: '9180', SPK_API_PORT: '9179', SPK_WEB_PORT: '5179' }, '/h', '/r');
   const server = serverEnv({}, c);
   assert.equal(server.SPEKIN_BIND, '127.0.0.1:9179');
+  // OD-A2: the server keeps real projects under the same data root as the daemon.
+  assert.equal(server.SPEKIN_DATA, join('/h', '.spekin'));
+  assert.equal(serverEnv({ SPEKIN_DATA: 'data' }, appConfig({ SPEKIN_DATA: 'data' }, '/h', '/r')).SPEKIN_DATA, join('/r', 'data'));
   assert.equal(server.SPEKIN_WEB_ORIGIN, 'http://127.0.0.1:5179');
   const web = webEnv({ VITE_API_BASE: 'http://127.0.0.1:1' }, c);
   assert.equal(web.VITE_SPK_DATA, 'api');

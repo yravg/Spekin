@@ -10,6 +10,7 @@ import type {
   BuildContextRequest,
   BuildManifestRequest,
   Check,
+  CheckProjectRequest,
   CheckSkillUpdateRequest,
   Contract,
   ContractsResponse,
@@ -20,11 +21,14 @@ import type {
   Evidence,
   GenUiValidation,
   HeldUpdate,
+  InitProjectRequest,
   LibrarySkill,
+  LiveProjectView,
   Manifest,
   MatrixRow,
   ModelCapability,
   Project,
+  ProjectDraft,
   ProjectEntry,
   Rejection,
   RequestContext,
@@ -523,12 +527,11 @@ async function postJson(
   body: unknown | undefined,
   signal: AbortSignal | undefined,
 ): Promise<unknown> {
-  const headers: Record<string, string> = { accept: 'application/json' };
+  // Always declared, body or not: a browser sends `Content-Length: 0` with a bodiless POST, and the
+  // server refuses a POST that has a body header and no JSON content type.
+  const headers: Record<string, string> = { accept: 'application/json', 'content-type': 'application/json' };
   const init: RequestInit = { method: 'POST', headers, signal };
-  if (body !== undefined) {
-    headers['content-type'] = 'application/json';
-    init.body = JSON.stringify(body);
-  }
+  if (body !== undefined) init.body = JSON.stringify(body);
   const response = await doFetch(url, init);
   if (!response.ok) {
     const err = await readErrorDetails(response);
@@ -590,6 +593,44 @@ export async function fetchStages(id: string, options: ApiOptions = {}): Promise
     throw new ApiError('shape', `API stages body is not a Stage[]: ${url}`, { url });
   }
   return result.value;
+}
+
+// OD-A2: real projects (live mode). The rules live in spekin-core; these only fetch and check shapes.
+
+function isLiveProjectView(v: unknown): v is LiveProjectView {
+  if (!isRecord(v) || typeof v.deleted !== 'boolean' || !isNumber(v.days_left)) return false;
+  const r = v.record;
+  return isRecord(r) && isString(r.id) && isProject(r.project) && isStages(r.stages) && (r.domain === null || isString(r.domain)) && isString(r.idea);
+}
+
+/** Every real project the server keeps, deleted ones marked. */
+export async function fetchLiveProjects(options: ApiOptions = {}): Promise<LiveProjectView[]> {
+  const url = `${apiBase(options)}/api/projects`;
+  const result = await getJson(url, options.signal);
+  if (!result.found || !Array.isArray(result.value) || !result.value.every(isLiveProjectView)) {
+    throw new ApiError('shape', `API projects body is not a LiveProjectView[]: ${url}`, { url });
+  }
+  return result.value;
+}
+
+/** Check the create dialog's input and name the project, before the engine creates it. */
+export async function checkProject(req: CheckProjectRequest, options: ApiOptions = {}): Promise<ProjectDraft> {
+  const url = `${apiBase(options)}/api/projects/check`;
+  const value = await postJson(url, req, options.signal);
+  if (!isRecord(value) || !isString(value.name) || !isString(value.idea)) {
+    throw new ApiError('shape', `API check body is not a ProjectDraft: ${url}`, { url });
+  }
+  return { name: value.name, idea: value.idea };
+}
+
+/** Keep an engine project's stages, state and ledger (idempotent). */
+export async function initProject(id: string, req: InitProjectRequest, options: ApiOptions = {}): Promise<LiveProjectView> {
+  const url = `${projectUrl(id, options)}/init`;
+  const value = await postJson(url, req, options.signal);
+  if (!isLiveProjectView(value)) {
+    throw new ApiError('shape', `API init body is not a LiveProjectView: ${url}`, { url });
+  }
+  return value;
 }
 
 /** Accept a pending proposal against the project's current revision (IMP-04). */

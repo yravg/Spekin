@@ -1,0 +1,335 @@
+//! OD-A2: the API for real projects: init, list, stages, usage, delete and restore,
+//! kept on disk beside the untouched sample.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use spekin_server::{AppState, router};
+use spekin_store_fs::FsStore;
+use tower::ServiceExt;
+
+const SAMPLE: &str = include_str!("../../../fixtures/meranti-yard.json");
+const IDEA: &str = "Track steel tonnage against budget for every package, weekly.";
+const ID: &str = "0f8e6b1a-2c3d-4e5f-9a0b-1c2d3e4f5a6b";
+const NOW: i64 = 1_800_000_000;
+const DAY: i64 = 86_400;
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "spekin-live-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("temp dir");
+        Self(path)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A server as `npm run app` starts it: the sample in memory plus real projects on disk.
+fn app(dir: &TempDir, now: i64) -> AppState {
+    AppState::from_fixture_json(SAMPLE)
+        .expect("fixture")
+        .with_projects(FsStore::open(&dir.0).expect("open"))
+        .with_now(now)
+}
+
+async fn call(
+    state: &AppState,
+    method: Method,
+    uri: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder().method(method).uri(uri);
+    if body.is_some() {
+        request = request.header("content-type", "application/json");
+    }
+    let request = request
+        .body(body.map_or_else(Body::empty, |b| Body::from(b.to_string())))
+        .expect("request");
+    let response = router(state.clone())
+        .oneshot(request)
+        .await
+        .expect("response");
+    let status = response.status();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    let value = serde_json::from_slice(&bytes)
+        .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(&bytes).into_owned()));
+    (status, value)
+}
+
+async fn get(state: &AppState, uri: &str) -> (StatusCode, Value) {
+    call(state, Method::GET, uri, None).await
+}
+
+async fn post(state: &AppState, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
+    call(state, Method::POST, uri, body).await
+}
+
+async fn init(state: &AppState, id: &str, name: &str) -> (StatusCode, Value) {
+    post(
+        state,
+        &format!("/api/projects/{id}/init"),
+        Some(json!({ "name": name, "domain": "control", "idea": IDEA })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn check_names_the_project_from_the_idea_or_says_why_not() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    let (status, body) = post(
+        &state,
+        "/api/projects/check",
+        Some(json!({ "domain": "dashboard", "idea": IDEA })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["name"], "Track steel tonnage against budget for");
+    assert_eq!(body["idea"], IDEA);
+
+    let (status, body) = post(
+        &state,
+        "/api/projects/check",
+        Some(json!({ "domain": "dashboard", "idea": "too short" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["code"], "idea_too_short");
+}
+
+#[tokio::test]
+async fn init_creates_the_eight_stages_once_and_the_project_routes_serve_them() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    assert_eq!(
+        get(&state, &format!("/api/projects/{ID}")).await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    let (status, first) = init(&state, ID, "Steel tonnage").await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    assert_eq!(first["record"]["id"], ID);
+    assert_eq!(first["record"]["domain"], "control");
+    assert_eq!(first["record"]["created_at"], NOW);
+    assert_eq!(first["deleted"], false);
+
+    // Again, with other words: the stored project is returned unchanged.
+    let (status, again) = init(&state, ID, "Another name").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(again, first);
+
+    let (status, project) = get(&state, &format!("/api/projects/{ID}")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(project["name"], "Steel tonnage");
+    assert_eq!(project["spec"], "");
+
+    let (status, stages) = get(&state, &format!("/api/projects/{ID}/stages")).await;
+    assert_eq!(status, StatusCode::OK);
+    let stages = stages.as_array().expect("array");
+    assert_eq!(stages.len(), 8);
+    assert_eq!(stages[0]["id"], "planning");
+    assert!(
+        stages
+            .iter()
+            .all(|s| s["st"] == "ring" && s["text"] == "Not started")
+    );
+
+    let (status, usage) = get(&state, &format!("/api/projects/{ID}/usage")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        (usage["used"].as_u64(), usage["cap"].as_u64()),
+        (Some(0), Some(5000))
+    );
+
+    // A real project never gets the sample's contracts.
+    let (status, contracts) = get(&state, &format!("/api/projects/{ID}/contracts")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        contracts,
+        json!({ "contracts": [], "evidence": [], "matrix": [] })
+    );
+}
+
+#[tokio::test]
+async fn projects_are_listed_newest_first_and_survive_a_restart() {
+    let dir = TempDir::new();
+    init(&app(&dir, NOW), "older", "Older").await;
+    init(&app(&dir, NOW + 60), "newer", "Newer").await;
+
+    let (status, list) = get(&app(&dir, NOW + 120), "/api/projects").await;
+    assert_eq!(status, StatusCode::OK);
+    let ids: Vec<_> = list
+        .as_array()
+        .expect("array")
+        .iter()
+        .map(|row| row["record"]["id"].as_str().unwrap().to_owned())
+        .collect();
+    // The sample is not a real project and is never in this list.
+    assert_eq!(ids, ["newer", "older"]);
+}
+
+#[tokio::test]
+async fn delete_and_restore_persist_and_are_audited_on_the_project() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    let sample_audit = get(&state, "/api/projects/meranti-yard/audit").await.1;
+
+    let (status, entry) = post(&state, &format!("/api/projects/{ID}/delete"), None).await;
+    assert_eq!(status, StatusCode::OK, "{entry}");
+    assert_eq!(entry["deleted_at"], NOW);
+    let (status, body) = post(&state, &format!("/api/projects/{ID}/delete"), None).await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("already_deleted"))
+    );
+
+    let restarted = app(&dir, NOW + DAY);
+    let row = &get(&restarted, "/api/projects").await.1[0];
+    assert_eq!(row["deleted"], true);
+    assert_eq!(row["days_left"], 29);
+    // Initialising a deleted project does not bring it back.
+    assert_eq!(
+        init(&restarted, ID, "Steel tonnage").await.1["deleted"],
+        true
+    );
+
+    let (status, entry) = post(&restarted, &format!("/api/projects/{ID}/restore"), None).await;
+    assert_eq!(status, StatusCode::OK, "{entry}");
+    assert_eq!(entry["deleted_at"], Value::Null);
+    assert_eq!(
+        get(&app(&dir, NOW + DAY), "/api/projects").await.1[0]["deleted"],
+        false
+    );
+
+    let (_, audit) = get(&restarted, &format!("/api/projects/{ID}/audit")).await;
+    let actions: Vec<_> = audit["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| (e["action"].clone(), e["actor"].clone()))
+        .collect();
+    assert_eq!(actions.len(), 2, "{audit}");
+    assert!(actions.iter().all(|(_, actor)| actor == "local-user"));
+    assert_eq!(audit["error"], Value::Null);
+    assert_eq!(
+        get(&restarted, "/api/projects/meranti-yard/audit").await.1,
+        sample_audit,
+        "the sample's chain is not touched"
+    );
+}
+
+#[tokio::test]
+async fn the_restore_window_closes_after_thirty_days() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    post(&state, &format!("/api/projects/{ID}/delete"), None).await;
+    let (status, body) = post(
+        &app(&dir, NOW + 31 * DAY),
+        &format!("/api/projects/{ID}/restore"),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("window_closed"))
+    );
+}
+
+#[tokio::test]
+async fn the_ledger_of_a_real_project_is_its_own_and_durable() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    init(&state, ID, "Steel tonnage").await;
+    let (status, body) = post(
+        &state,
+        &format!("/api/projects/{ID}/runs/reserve"),
+        Some(json!({
+            "run_id": "run-1", "person_id": "local", "idempotency_key": "k-1",
+            "estimate": { "min": 1, "max": 4, "reserve": 5 }
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (_, usage) = get(&app(&dir, NOW), &format!("/api/projects/{ID}/usage")).await;
+    assert_eq!(usage["reserved"], 5);
+}
+
+#[tokio::test]
+async fn init_refuses_bad_ids_bad_bodies_and_the_sample() {
+    let dir = TempDir::new();
+    let state = app(&dir, NOW);
+    for id in ["meranti-yard", "kenari-fleet"] {
+        let (status, body) = init(&state, id, "Mine now").await;
+        assert_eq!(
+            (status, body["code"].as_str()),
+            (StatusCode::CONFLICT, Some("project_id_reserved")),
+            "{id}"
+        );
+    }
+    let (status, body) = init(&state, ".hidden", "A").await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("invalid_project_id"))
+    );
+    let (status, body) = init(&state, "abc", "   ").await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("name_required"))
+    );
+    let (status, body) = post(
+        &state,
+        "/api/projects/abc/init",
+        Some(json!({ "name": "A", "domain": "control", "idea": "short" })),
+    )
+    .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("idea_too_short"))
+    );
+    assert_eq!(get(&state, "/api/projects").await.1, json!([]));
+}
+
+#[tokio::test]
+async fn without_a_data_folder_the_new_routes_say_so_and_the_sample_still_works() {
+    let state = AppState::from_fixture_json(SAMPLE).expect("fixture");
+    let (status, body) = get(&state, "/api/projects").await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Some("projects_unavailable")
+        )
+    );
+    assert_eq!(
+        init(&state, ID, "A").await.0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(
+        get(&state, "/api/projects/meranti-yard/stages").await.0,
+        StatusCode::OK
+    );
+    assert_eq!(get(&state, "/api/projects/deleted").await.0, StatusCode::OK);
+}

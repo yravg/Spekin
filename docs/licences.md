@@ -7,7 +7,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | | Count |
 |---|---|
 | npm packages | 198 |
-| crates | 246 |
+| crates | 247 |
 | copyleft, allowed | 0 |
 | copyleft, not allowed | 0 |
 | unclassified | 0 |
@@ -368,6 +368,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
 | spekin-core | 0.1.0 | Apache-2.0 |
 | spekin-server | 0.1.0 | Apache-2.0 |
+| spekin-store-fs | 0.1.0 | Apache-2.0 |
 | spekin-store-pg | 0.1.0 | Apache-2.0 |
 | sqlx | 0.8.6 | MIT OR Apache-2.0 |
 | sqlx-core | 0.8.6 | MIT OR Apache-2.0 |

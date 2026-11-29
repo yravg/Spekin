@@ -1,0 +1,125 @@
+// Real projects in live mode (card OD-A2, ADR 0009). The engine owns a project (its id, name and
+// files); the Rust server keeps Spekin's eight stages, state and ledger for the same id, and
+// deletion (the engine's own delete is permanent). This joins the two. Sample mode never calls it.
+import type { CheckProjectRequest, InitProjectRequest, LiveProjectView, ProjectDomain, ProjectDraft, Stage, UsageSnapshot } from '@spekin/contracts';
+import { checkProject, deleteProject, fetchLiveProjects, fetchUsage, initProject, restoreProject } from './api';
+import { odClient, type OdProject, type OdProjectClient } from './od';
+
+/** One project as the screens read it. */
+export interface LiveProject {
+  id: string;
+  /** The engine's name for it. */
+  name: string;
+  idea: string;
+  domain: ProjectDomain | null;
+  /** Milliseconds. */
+  createdAt: number;
+  /** Empty until the server keeps stages for it: nothing has started. */
+  stages: Stage[];
+  /** Whole days left to restore a deleted project; 0 otherwise. */
+  daysLeft: number;
+}
+
+export interface LiveList {
+  live: LiveProject[];
+  deleted: LiveProject[];
+}
+
+export type LiveOpened =
+  | { state: 'ready'; project: LiveProject; usage: UsageSnapshot | null }
+  | { state: 'deleted'; project: LiveProject }
+  | { state: 'missing' };
+
+export interface LiveBackends {
+  engine: OdProjectClient;
+  server: {
+    list(): Promise<LiveProjectView[]>;
+    check(req: CheckProjectRequest): Promise<ProjectDraft>;
+    init(id: string, req: InitProjectRequest): Promise<LiveProjectView>;
+    delete(id: string): Promise<unknown>;
+    restore(id: string): Promise<unknown>;
+    usage(id: string): Promise<UsageSnapshot | null>;
+  };
+  newId?: () => string;
+}
+
+export interface LiveProjects {
+  /** The engine's projects, newest first. */
+  list(): Promise<LiveList>;
+  /** Check, create in the engine, then save the stages. Resolves the new project's id. */
+  create(domain: ProjectDomain, idea: string): Promise<string>;
+  open(id: string): Promise<LiveOpened>;
+  remove(project: Pick<LiveProject, 'id' | 'name'>): Promise<void>;
+  restore(id: string): Promise<void>;
+}
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+function join(p: OdProject, view: LiveProjectView | undefined): LiveProject {
+  return {
+    id: p.id,
+    name: p.name,
+    idea: view?.record.idea || p.pendingPrompt || '',
+    domain: view?.record.domain ?? null,
+    createdAt: p.createdAt,
+    stages: view?.record.stages ?? [],
+    daysLeft: view?.days_left ?? 0,
+  };
+}
+
+export function createLiveProjects({ engine, server, newId = () => crypto.randomUUID() }: LiveBackends): LiveProjects {
+  /** What Spekin is told about a project the engine already has. The stored record wins. */
+  const adopt = (p: Pick<OdProject, 'id' | 'name' | 'pendingPrompt'>) =>
+    server.init(p.id, { name: p.name, ...(p.pendingPrompt ? { idea: p.pendingPrompt } : {}) });
+
+  return {
+    async list() {
+      const [projects, views] = await Promise.all([engine.projects(), server.list()]);
+      const kept = new Map(views.map((v) => [v.record.id, v]));
+      const list: LiveList = { live: [], deleted: [] };
+      for (const p of [...projects].sort((a, b) => b.createdAt - a.createdAt)) {
+        const view = kept.get(p.id);
+        (view?.deleted ? list.deleted : list.live).push(join(p, view));
+      }
+      return list;
+    },
+    async create(domain, idea) {
+      const draft = await server.check({ domain, idea });
+      const created = await engine.createProject({ id: newId(), name: draft.name, pendingPrompt: draft.idea });
+      try {
+        await server.init(created.id, { name: draft.name, domain, idea: draft.idea });
+      } catch (error) {
+        throw new Error('The engine created "' + created.name + '", but its stages were not saved: ' + message(error) + '. Open it from the list to try again.');
+      }
+      return created.id;
+    },
+    async open(id) {
+      const found = await engine.project(id);
+      if (!found) return { state: 'missing' };
+      const view = await adopt(found);
+      const project = join(found, view);
+      if (view.deleted) return { state: 'deleted', project };
+      return { state: 'ready', project, usage: await server.usage(id) };
+    },
+    async remove(project) {
+      // A project Spekin has not seen yet needs its record before it can be marked deleted.
+      await adopt(project);
+      await server.delete(project.id);
+    },
+    async restore(id) {
+      await server.restore(id);
+    },
+  };
+}
+
+export const liveProjects: LiveProjects = createLiveProjects({
+  engine: odClient,
+  server: {
+    list: () => fetchLiveProjects(),
+    check: (req) => checkProject(req),
+    init: (id, req) => initProject(id, req),
+    delete: (id) => deleteProject(id),
+    restore: (id) => restoreProject(id),
+    usage: (id) => fetchUsage(id),
+  },
+});

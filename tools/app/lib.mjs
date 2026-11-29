@@ -28,7 +28,7 @@ export function appConfig(env, home, root) {
   const twice = ports.find((p, i) => ports.indexOf(p) !== i);
   if (twice !== undefined) throw new Error('port ' + twice + ' is set for two services; SPEKIN_OD_PORT, SPK_API_PORT and SPK_WEB_PORT must differ');
   const data = env.SPEKIN_DATA ? (isAbsolute(env.SPEKIN_DATA) ? env.SPEKIN_DATA : resolve(root, env.SPEKIN_DATA)) : join(home, '.spekin');
-  return { root, odDir: join(root, 'vendor', 'open-design'), odDataDir: join(data, 'od'), odPort, apiPort, webPort };
+  return { root, odDir: join(root, 'vendor', 'open-design'), data, odDataDir: join(data, 'od'), odPort, apiPort, webPort };
 }
 
 export function daemonEnv(base, cfg) {
@@ -52,7 +52,8 @@ export function withTelemetryOff(config) {
 }
 
 export function serverEnv(base, cfg) {
-  return { ...base, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort };
+  // SPEKIN_DATA is absolute here: the server keeps real projects in `projects/` beside the daemon's `od/`.
+  return { ...base, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data };
 }
 
 export function webEnv(base, cfg) {

@@ -2,6 +2,7 @@ use spekin_core::MemoryStore;
 use spekin_server::hardening::{bind_addr, is_loopback};
 use spekin_server::seed::seed_from_fixture;
 use spekin_server::{AppState, Backend, DEFAULT_NOW, router};
+use spekin_store_fs::FsStore;
 use spekin_store_pg::PgStore;
 
 fn fixture_path() -> String {
@@ -59,7 +60,14 @@ async fn main() {
         }
     };
 
-    let state = AppState::with_store(store);
+    let mut state = AppState::with_store(store);
+    // Real projects (OD-A2, `npm run app`) are files under SPEKIN_DATA, beside the sample.
+    if let Some(data) = std::env::var_os("SPEKIN_DATA").filter(|v| !v.is_empty()) {
+        let projects = FsStore::open(data)
+            .unwrap_or_else(|e| panic!("cannot open the SPEKIN_DATA folder: {e}"));
+        println!("real projects are kept under {}", projects.root().display());
+        state = state.with_projects(projects);
+    }
     let addr = bind_addr();
     if !is_loopback(&addr) {
         eprintln!(
