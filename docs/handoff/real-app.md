@@ -26,7 +26,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A4 | **Edit, alternatives, review.** S32 targeted change, S31 takes, S33 review and Accept or Revert make real draft and accepted revisions. | OD-A3 | open |
 | OD-A5 | **References, style, design system.** S28 uploads real images; S30 learns tokens through a run; S14 shows the project's real DESIGN.md. | OD-A3 | open |
 | OD-A6 | **Hand off and export.** S34 builds a real zip of accepted revisions with the Rust manifest (sha256 per file) and downloads it; Copy for an agent copies the real prompt. S25 exports the spec. | OD-A4 | open |
-| OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | open |
+| OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -96,6 +96,51 @@ Live mode only. The sample app and every board are unchanged; no board generator
 - Live chat, frame and error states are not drawn on any board.
 
 **Not checked:** a real run's Stop, failure or second turn (mock only); real Codex or any agent but claude; agent not signed in against a real CLI; 1024 and phone widths, keyboard and screen reader on the live screens; two tabs; a project with many or non-root HTML files; a preview address expiring after a long idle; `od-c` proofs, `gate:od`, reach, PgStore on a real Postgres, Node 24, Windows and Linux, GitHub CI (no pull request opened).
+
+### OD-A7 evidence (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```text
+Repo github.com/yravg/Spekin, branch od-a7-planning (card OD-A7, pushed, no pull request yet; the lead opens and merges). Read AGENTS.md, then the "OD-A7 evidence" section of docs/handoff/real-app.md. Next step: merge origin/main (OD-A3b changes the live chat, LiveDesign, the ledger and od-a3.mjs), then show planning prompts by their label in the Design chat (promptLabel in apps/web/src/planning/live-prompts.ts) and share Turn, Problem and runLine between LiveDesign.tsx and planning/LivePlanningScreen.tsx. Checks that must pass: npm ci; npm run gate; npm run e2e:live; with npm run dev on SPK_WEB_PORT=5199: APP_URL=http://127.0.0.1:5199 npm run harness (163/163) and npm run e2e:sweep (163/163).
+```
+
+Live mode only. The sample app and every board are unchanged; no board generator was edited.
+
+**What works**
+
+- **Start planning** (`planning/LivePlanningScreen.tsx`): the empty Planning and Specification stages show the idea and one action. It runs the project's agent as an ordinary chat run (same engine routes, credits hold, Stop and rejoin as OD-A3; `data/chat.ts` is unchanged) with a prompt built from the idea and domain. Every prompt is in `planning/live-prompts.ts`. The agent writes `interview.md`, `decisions.md`, `pitch.md` and `spec.md` (requirements with stable `R-` ids) in the engine's project folder. The planning chat streams the reply and names each step.
+- **S04 to S07** show those files: `/p/<id>/planning` (interview), `?artifact=decisions`, `?artifact=pitch`, `/p/<id>/spec`. Each says Not written, Draft, Accepted r<n> or Draft changed since r<n>. Markdown is drawn as React elements (`planning/Markdown.tsx`): a tag in the text stays text, only web addresses become links, no image loads.
+- **Answers:** S04 edits an answer; Update planning sends the changed answers and the run rewrites the four files. A draft with an unsent change cannot be accepted. A change typed in the planning chat does the same.
+- **Accept** is only the button. It sends the text shown and makes the artifact's next Rust revision with one audit entry. Nothing can be accepted while a run is going.
+- **Stage bar** from the Rust stage state: Planning is Not started, In progress, Ready for review (four drafts) or Ready (four accepted); Specification is Not started, Draft to review or Accepted r<n>.
+
+**New in Rust** (`crates/spekin-core/src/planning.rs`): `GET` and `POST /api/projects/{id}/planning` (stages and accepted revisions; the app reports a running planning run and which draft files exist) and `POST /api/projects/{id}/revisions/{artifact}/accept` `{base, content}`. The second was needed because the proposal and revert routes need a revision that already exists and nothing could make a first one. Both serve real projects only (the file store); the sample and the Postgres store are untouched.
+
+**Checks** (macOS, Node 26.13.0)
+
+- `npm run gate` exit 0 (vitest 49 files, 388 tests; Rust 448 passed; 35 boards pass the lint, 189 states).
+- `npm run harness` 163/163, `npm run e2e:sweep` 163/163. No sample screen changed, so no board picture was compared by eye.
+- `npm run e2e:live` passes od-a1, od-a2, od-a3 and od-a7 (OD-A3's worker held ports 5199, 9199 and 9200, so the run set `OD_A1_*`, `OD_A2_*` and `OD_A3_*` ports).
+- `tools/e2e/live/od-a7.mjs` (62 checks, mock claude, which now writes the four files for a planning prompt): empty state, run in progress, four files, S04 to S07 with the real text and no sample, model HTML shown as text, changed answer carried into the others, accept r1 and r2, audit, reload, all four accepted, 1024 px with no sideways scroll, all calls 200 or 202, 0 failed requests, 0 page errors, 0 console errors. Pictures: `tools/e2e/out/od-a7-*.png` (not committed).
+- od-a3 failed once on this branch at "with Send again and Models and usage": it counts the buttons while the failed run is still settling. The planning now reads only at the start and end of a design run (it had read at every step); od-a3 then passed three times in a row. The timing window is still in that check.
+
+**Open**
+
+- The Design chat shows a planning message as the whole prompt (`LiveDesign.tsx` was OD-A3b's file). The planning chat shows what was asked.
+- The planning chat repeats LiveDesign's turn, problem and run line; share them once OD-A3b is merged.
+- Edited answers that were not sent are lost on reload.
+- No reject, revert, history or diff against the accepted revision in live mode.
+- The stage state follows what the app reports: a tab closed during a planning run leaves In progress until the project is opened again.
+- A project made from the Home composer still starts a design run; planning starts with the button.
+- At 1024 px the stage bar clips the word Specification in the live shell (seen in a picture; not compared with main).
+- Live planning screens are not drawn on any board.
+- `AGENTS.md` was not updated (lead's file, and OD-A3b is working beside this card).
+
+**Not checked**
+
+- A run with a real agent: whether a real model keeps the file format (S04 then shows plain Markdown, without answer boxes) and how OpenDesign's design-mode system prompt treats a request that draws no screen.
+- Postgres, Linux, keyboard-only use, screen readers, a very long artifact, two windows accepting at once (the server refuses the stale one, covered by a Rust test only), restart of the app between accept and read (covered by a Rust test only).
 
 ## Phase B: the same engine in Rust
 
