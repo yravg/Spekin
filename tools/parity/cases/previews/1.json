@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "index.html",
+    "content": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>~$Gate: #1 / yard &amp; berth &eacute;</title><link rel=\"stylesheet\" href=\"site.css\"></head><body><h1 data-od-id=\"head\">Gate log</h1><script>var t = \"</body></head>\";</script><img src=\"yard.svg\" alt=\"\"></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "index.html",
+      "path": "index.html",
+      "size": 282,
+      "mtime": 1795989894377.9539,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "index.html",
+        "entry": "index.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "3381c0b7-0773-41ef-a957-602ae166a366",
+      "fileName": "index.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894378,
+      "source": "manual",
+      "prompt": null,
+      "size": 282,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "96ad918fbd89c1844f2f16b382907f3280509237b3bf6544225e258fca589d4d"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

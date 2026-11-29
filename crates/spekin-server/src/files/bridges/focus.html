@@ -1,0 +1,23 @@
+<script data-od-preview-focus-guard>(function(){
+  var lastTrustedInputAt = 0;
+  function userActivated(){ return Date.now() - lastTrustedInputAt < 1000; }
+  function markTrustedInput(event){ if (event && event.isTrusted) lastTrustedInputAt = Date.now(); }
+  document.addEventListener('pointerdown', function(event){ markTrustedInput(event); }, true);
+  document.addEventListener('keydown', function(event){ markTrustedInput(event); }, true);
+  try {
+    var nativeWindowFocus = window.focus && window.focus.bind(window);
+    Object.defineProperty(window, 'focus', {
+      configurable: true,
+      writable: true,
+      value: function(){ if (userActivated() && nativeWindowFocus) return nativeWindowFocus(); }
+    });
+  } catch (_) {}
+  try {
+    var nativeElementFocus = HTMLElement.prototype.focus;
+    Object.defineProperty(HTMLElement.prototype, 'focus', {
+      configurable: true,
+      writable: true,
+      value: function(options){ if (userActivated()) return nativeElementFocus.call(this, options); }
+    });
+  } catch (_) {}
+})();</script>

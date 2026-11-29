@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/raw/..%2Foutside.html",
+  "query": "odPreviewBridge=selection",
+  "headers": {},
+  "body": null,
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "Error: invalid file name"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

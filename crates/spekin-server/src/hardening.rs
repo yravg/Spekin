@@ -304,6 +304,15 @@ async fn security_headers(req: Request, next: Next) -> Response {
     if is_api && !(is_engine && headers.contains_key(header::CACHE_CONTROL)) {
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
+    // The engine names the character set of its JSON (OD-B4).
+    if is_engine
+        && headers
+            .get(header::CONTENT_TYPE)
+            .is_some_and(|t| t == "application/json")
+    {
+        let named = HeaderValue::from_static("application/json; charset=utf-8");
+        headers.insert(header::CONTENT_TYPE, named);
+    }
     res
 }
 

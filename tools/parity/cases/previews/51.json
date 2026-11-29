@@ -1,0 +1,21 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/preview/b78aa66b-c73f-4046-9794-06e74f851a42/renew",
+  "query": "",
+  "headers": {
+    "x-od-preview-scope-renewal": "1"
+  },
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "expiresAt": 1795993494711
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

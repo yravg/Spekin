@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-preview/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "screens/berth-board.html",
+    "content": "<!-- a fragment --><h1>Berth board</h1><p>Berth 2 is free.</p>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "screens/berth-board.html",
+      "path": "screens/berth-board.html",
+      "size": 62,
+      "mtime": 1795989894405.7273,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "screens/berth-board.html",
+        "entry": "screens/berth-board.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "758ee865-0861-4533-aa54-85c741831cd0",
+      "fileName": "screens/berth-board.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795989894406,
+      "source": "manual",
+      "prompt": null,
+      "size": 62,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "039cdfb71cde25241ebd3b83ddb11df7cef35c98a285cd661cba225f8adc3421"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

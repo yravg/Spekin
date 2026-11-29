@@ -280,7 +280,7 @@ export function rulesFor(file, group) {
   const own = file?.groups?.[group] ?? {};
   const list = (kind) => [...(file?.all?.[kind] ?? []), ...(own[kind] ?? [])];
   const rules = { ignore: list('ignore'), unordered: list('unordered'), private: list('private') };
-  for (const key of ['stateful', 'mount', 'capture', 'fresh', 'after', 'setup']) if (own[key] !== undefined) rules[key] = own[key];
+  for (const key of ['stateful', 'mount', 'capture', 'fresh', 'after', 'setup', 'headers', 'stricter']) if (own[key] !== undefined) rules[key] = own[key];
   return rules;
 }
 
@@ -370,11 +370,21 @@ export function diff(expected, actual, path = '$', out = []) {
   return out;
 }
 
+/** The named headers of an answer, null for one it does not carry. */
+export const pickHeaders = (headers, names) => Object.fromEntries(names.map((name) => [name, headers[name] === undefined ? null : String(headers[name])]));
+
 /** The differences between a recorded case and the Rust server's answer; none means it passes. */
 export function compareCase(recorded, actual, rules) {
   if (actual.error) return [{ path: 'status', expected: String(recorded.status), actual: actual.error }];
   const out = [];
   if (recorded.status !== actual.status) out.push({ path: 'status', expected: String(recorded.status), actual: String(actual.status) });
+  // The headers a group names (OD-B4): null in a case means the engine sent none.
+  for (const [name, value] of Object.entries(recorded.responseHeaders ?? {})) {
+    const now = actual.responseHeaders?.[name] ?? null;
+    // `stricter`: what this server may add where the engine sends nothing.
+    const added = value === null && rules.stricter?.[name] === now;
+    if (value !== now && !added) out.push({ path: 'header.' + name, expected: show(value), actual: show(now) });
+  }
   if (recorded.kind !== actual.kind) return [...out, { path: 'body kind', expected: recorded.kind, actual: actual.kind }];
   const field = recorded.kind === 'events' ? 'events' : 'response';
   diff(normalise(recorded[field], rules), normalise(actual[field], rules), '$', out);

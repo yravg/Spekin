@@ -353,3 +353,37 @@ test('a setup request that fails stops the gate', async (t) => {
   const rules = { groups: { apples: { setup: [{ method: 'GET', path: '/api/none' }] } } };
   await assert.rejects(runGate({ casesDir: dirs, port: server.port, rules, ported: [], redactor }), /apples.*setup.*404/);
 });
+
+test('a group may name response headers: the recorder saves them, absent ones too, and the gate compares them (OD-B4)', async (t) => {
+  const rules = { groups: { pages: { headers: ['content-security-policy', 'x-frame'] } } };
+  const up = await fake(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain', 'content-security-policy': 'sandbox allow-scripts', 'x-other': 'not kept', range: 'x' });
+    res.end('page');
+  });
+  const { port, read, casesDir } = await recorder(t, up, rules);
+  await send(port, '/api/pages/a', { headers: { range: 'bytes=0-1' } });
+  assert.deepEqual(read('pages/1.json').responseHeaders, { 'content-security-policy': 'sandbox allow-scripts', 'x-frame': null });
+  assert.deepEqual(read('pages/1.json').headers, { range: 'bytes=0-1' }, 'a part asked for changes the answer, so it is replayed');
+
+  const same = await runGate({ casesDir, port: up, rules, ported: ['pages'], redactor });
+  assert.equal(same.exitCode, 0, same.report);
+  const loose = await fake(t, (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain', 'content-security-policy': 'sandbox allow-same-origin', 'x-frame': 'new' });
+    res.end('page');
+  });
+  const out = await runGate({ casesDir, port: loose, rules, ported: ['pages'], redactor });
+  assert.equal(out.exitCode, 1);
+  assert.deepEqual(out.groups.pages.results[0].diffs.map((d) => d.path), ['header.content-security-policy', 'header.x-frame']);
+});
+
+test('a rule may let this server add a stricter header where the engine sends none, and nothing else (OD-B4)', async (t) => {
+  const rules = { groups: { pages: { headers: ['cache-control'], stricter: { 'cache-control': 'no-store' } } } };
+  const page = (headers) => fake(t, (req, res) => (res.writeHead(200, { 'content-type': 'text/plain', ...headers }), res.end('page')));
+  const bare = await page({});
+  const { port, casesDir } = await recorder(t, bare, rules);
+  await send(port, '/api/pages/a');
+  const run = (server, using = rules) => runGate({ casesDir, port: server, rules: using, ported: ['pages'], redactor });
+  assert.equal((await run(await page({ 'cache-control': 'no-store' }))).exitCode, 0);
+  assert.equal((await run(await page({ 'cache-control': 'max-age=60' }))).exitCode, 1);
+  assert.equal((await run(await page({ 'cache-control': 'no-store' }), { groups: { pages: {} } })).exitCode, 1, 'only where the rule says so');
+});

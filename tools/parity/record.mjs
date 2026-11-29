@@ -7,7 +7,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { LOOPBACK, createEventParser, dataRoot, isEventStream, localRedactor, parseBody, port, saveCase } from './lib.mjs';
+import { LOOPBACK, createEventParser, dataRoot, groupOf, isEventStream, localRedactor, parseBody, pickHeaders, port, rulesFor, saveCase } from './lib.mjs';
 
 const MAX_BYTES = 1024 * 1024; // cases stay small: a larger body passes through and is not saved
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
@@ -27,8 +27,8 @@ const fromThisComputer = (headers) =>
 /** The request headers that can change the answer. A loopback Origin differs per run and is left out. */
 function keptHeaders(headers) {
   const kept = {};
-  // The last one lets a preview address be renewed (OD-B3).
-  for (const name of ['content-type', 'last-event-id', 'origin', 'x-od-preview-scope-renewal']) {
+  // `x-od-preview-scope-renewal` lets a preview address be renewed (OD-B3); `range` asks for a part.
+  for (const name of ['content-type', 'last-event-id', 'origin', 'range', 'x-od-preview-scope-renewal']) {
     const value = headers[name];
     if (value !== undefined && !(name === 'origin' && LOCAL_ORIGIN.test(value))) kept[name] = value;
   }
@@ -66,11 +66,12 @@ export function createRecorder({ upstreamPort, casesDir, redactor, rules = {}, l
     const record = path.startsWith('/api/');
     const sent = collector(maxBytes);
 
-    function save(status, answer, tooLarge) {
+    function save(status, answer, tooLarge, answered) {
       if (!record) return;
       const what = req.method + ' ' + path;
       if (tooLarge || sent.tooLarge) return log('not saved, body too large: ' + redactor.redact(what));
       const body = parseBody(sent.buffer(), req.headers['content-type']);
+      const named = rulesFor(rules, groupOf(path, rules) ?? '').headers;
       const pair = redactor.redact({
         method: req.method,
         path,
@@ -80,6 +81,7 @@ export function createRecorder({ upstreamPort, casesDir, redactor, rules = {}, l
         ...(body.kind === 'text' ? { bodyKind: 'text' } : {}),
         status,
         ...answer,
+        ...(named ? { responseHeaders: pickHeaders(answered, named) } : {}),
       });
       // Binary bytes are kept as they are: redaction cannot read them (review such cases by hand).
       if (body.kind === 'base64') Object.assign(pair, { body: body.value, bodyKind: 'base64' });
@@ -107,10 +109,10 @@ export function createRecorder({ upstreamPort, casesDir, redactor, rules = {}, l
           open.delete(finish);
           if (stream) {
             if (ended) events.push(...stream.end());
-            save(answer.statusCode, { kind: 'events', events, ended }, got.tooLarge);
+            save(answer.statusCode, { kind: 'events', events, ended }, got.tooLarge, answer.headers);
           } else if (ended) {
             const parsed = parseBody(got.buffer(), type);
-            save(answer.statusCode, { kind: parsed.kind, response: parsed.value }, got.tooLarge);
+            save(answer.statusCode, { kind: parsed.kind, response: parsed.value }, got.tooLarge, answer.headers);
           }
         };
         if (stream) {

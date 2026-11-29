@@ -1,0 +1,17 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/preview/c1230870-6b9d-4de2-ae5d-04a0a4a10bb0/screens/berth-board.html",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "text",
+  "response": "<!-- a fragment --><h1>Berth board</h1><p>Berth 2 is free.</p>",
+  "responseHeaders": {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "content-security-policy": "sandbox allow-scripts allow-forms; default-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'",
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-preview/raw/index.html",
+  "query": "odPreviewBridge=selection",
+  "headers": {
+    "origin": "https://example.invalid"
+  },
+  "body": null,
+  "status": 403,
+  "kind": "json",
+  "response": {
+    "error": "Cross-origin requests are not allowed"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null,
+    "content-security-policy": null,
+    "access-control-allow-origin": null,
+    "x-od-motion-output": null
+  }
+}
