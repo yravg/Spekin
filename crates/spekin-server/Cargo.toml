@@ -9,12 +9,14 @@ license.workspace = true
 spekin-core = { path = "../spekin-core" }
 spekin-store-pg = { path = "../spekin-store-pg" }
 axum.workspace = true
-tokio.workspace = true
+# `process` and `io-util` drive the local `claude` CLI (RA-2a runner).
+tokio = { workspace = true, features = ["process", "io-util"] }
 tower-http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 reqwest.workspace = true
 futures-util.workspace = true
+thiserror.workspace = true
 # Object-safe async `Store` trait (ADR 0008). Licence: MIT OR Apache-2.0.
 async-trait = "0.1"
 # Buffer the request body under a hard byte cap, including chunked bodies. Licence: MIT.

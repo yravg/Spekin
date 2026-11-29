@@ -6,6 +6,7 @@
 //! calls the core.
 
 pub mod hardening;
+pub mod runner;
 pub mod seed;
 pub mod skills;
 
