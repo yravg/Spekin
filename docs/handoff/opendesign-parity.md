@@ -5,8 +5,8 @@
 > Repo yravg/Spekin, branch main. Read AGENTS.md, then this file, then docs/research/opendesign-copy-audit.md.
 > OpenDesign source: `~/Developer/github/nexu-io/open-design` at `556ccc524a80` (the audit says how to clone it).
 > Goal: everything in OpenDesign's app is in Spekin, copied from OpenDesign's code (owner: "don't reinvent the wheel"), except the items in audit sections B and C.
-> Next step: OD-C8 (Spekin cloud; then capture the Invite dialog and Share to community with `node tools/canvas/capture-od.mjs`), OD-C10 (star count). OD-C9 (canvas boards S42 to S47) is done. OD-C1 to OD-C7 are mounted on branch od-c-mount; the owner answers D-OD-2 and D-OD-GSAP.
-> Checks: `npm run gate` exit 0; `npm test` (web) passes; with `npm run app` running, `node tools/e2e/live/od-c.mjs` prints "all checks passed".
+> Next step: OD-C8 phase 2 (workspaces and invites, runs that spend credits, console pages; see the OD-C8 section; then capture the Invite dialog and Share to community with `node tools/canvas/capture-od.mjs`), OD-C10 (star count). OD-C8 phase 1 and OD-C9 (canvas boards S42 to S47) are done. The owner answers D-OD-2 and D-OD-GSAP.
+> Checks: `npm run gate` exit 0; `npm test` (web) passes; with `npm run app` running, `node tools/e2e/live/od-c.mjs` and (with SPEKIN_VELA_OPEN_BROWSER=0) `node tools/e2e/live/od-c8.mjs` print "all checks passed".
 
 ## Status
 
@@ -55,11 +55,50 @@ D-OD-1 is ADR 0009 (owner, 29 Nov): OpenDesign's daemon runs now as the engine (
 | OD-C5 | Settings: Back to home; Models and providers (Local CLI: installed CLIs with version, model, Test, auth hint with copy and rescan; Available CLIs; Memory model; Advanced proxy and custom paths; API providers), General, Instructions and rules, Memory, Media providers, Spekin MCP, Privacy, About. Vendor logos as text (audit C2) | SettingsDialog, AgentDiagnosticRow, MemoryModelInline, MemorySection, McpClientSection, PrivacySection, byok/ | OD-A1 | done (live proof) |
 | OD-C6 | Community page and Share to community, on Spekin's own store (audit B3) | CommunityView, share-to-community/ | OD-A1, a Spekin community API | done, part open: gallery reads OpenDesign's registry; Spekin's own registry (OD_MARKETPLACE_REGISTRY_BASE_URL) and Share are OD-C8 |
 | OD-C7 | Search palette and quick switcher across projects, design systems, plugins, settings | ProjectSearchModal, QuickSwitcher | OD-C1 | mounted (OpenDesign's search and quick switcher); not checked by the live proof |
-| OD-C8 | Spekin cloud, "our version" of OpenDesign's (owner item 4): sign-in (device flow), workspaces and invites, credits, Share to community. OpenDesign reaches its cloud through a closed-source CLI (VELA_BIN); Spekin replaces that CLI with its own shim and service. Protocol: docs/research/opendesign-cloud-protocol.md | daemon parsers in apps/daemon/src/integrations/vela*.ts | OD-C1 | open |
+| OD-C8 | Spekin cloud, "our version" of OpenDesign's (owner item 4): sign-in (device flow), workspaces and invites, credits, Share to community. OpenDesign reaches its cloud through a closed-source CLI (VELA_BIN); Spekin replaces that CLI with its own shim and service. Protocol: docs/research/opendesign-cloud-protocol.md | daemon parsers in apps/daemon/src/integrations/vela*.ts | OD-C1 | done, part open: phase 1 (sign-in by device flow, credits balance, sign-out) works end to end against crates/spekin-cloud through crates/spekin-vela; workspaces beyond one personal workspace, invites, credit spending, console pages and Share to community are phase 2 (section below) |
 | OD-C9 | Canvas: one board per mounted screen, its states captured from the live app (no hand drawing), with a sample workspace name (never the owner's) | tools/e2e/out/od-c-*.png show the states | OD-C1..C7 | done, part open (PR od-c9-canvas): boards S42 Create (4 states), S43 Design systems (4), S44 Plugins (4), S45 and S46 Settings (5 + 5), S47 Community and search (4) = 26 states, F545 to F572, PNGs in docs/design/spekin-canvas/project/od/. Capture tool tools/canvas/capture-od.mjs (isolated HOME so no cloud session; every PNG scanned for names, e-mail, home path, tokens; this machine's home folder in the Spekin MCP command becomes ~). Live-only states are skipped by the sample harness via tools/harness/live-only.json (R9 in check:rules guards it). Not captured: the Invite dialog and Share to community (need a signed-in workspace, OD-C8), Recent folders (needs a used folder), the real workspace name (no cloud, so none shows; there is nothing to rename) |
 | OD-C10 | GET /api/github/spekin in the Rust server: OpenDesignGithubRepoResponse for yravg/Spekin, cached hourly | packages/contracts/src/api/github.ts | none | open |
 
 Canvas: each card ends with its board drawn from the ported screen (states from OpenDesign's own UI), so the canvas never runs ahead of the code with a design of our own.
+
+## OD-C8 Spekin cloud, phase 1 (29 Nov 2026)
+
+Owner, 29 Nov: "Have our version follow how open-design do". OpenDesign's screens are mounted unchanged; only the cloud behind them is Spekin's.
+
+**How it works (Option B of docs/research/opendesign-cloud-protocol.md).** OpenDesign's daemon reaches its cloud through the `vela` CLI named by `VELA_BIN` plus a few direct calls to `VELA_API_URL`. In live mode `VELA_BIN` is `target/debug/spekin-vela` (crates/spekin-vela, a Rust stand-in for the CLI) and `VELA_API_URL` is Spekin cloud (crates/spekin-cloud, its own small Axum service on 127.0.0.1:8791). Rules (user codes, expiry, email and password checks, the balance from the credit ledger) are in `crates/spekin-core/src/cloud.rs`.
+
+| Daemon side (fixed by OpenDesign) | Spekin side |
+|---|---|
+| `POST /api/integrations/vela/login` spawns `<VELA_BIN> login --completion-receipt=stdin-v1`; parses `Open this URL to continue:` / URL / `Code: XXXX-XXXX`; stderr `could not open browser automatically` | spekin-vela asks spekin-cloud `POST /api/v1/cli/device-authorizations`, prints those lines, opens the browser (unless `SPEKIN_VELA_OPEN_BROWSER=0`), polls `POST /api/v1/cli/device-authorizations/{id}/outcome` |
+| completion receipt: `OPEN_DESIGN_AMR_AUTH_COMPLETION\tstdin-v1`, then `...\tcredentials_persisted`, daemon writes `credentials_accepted` / `credentials_rejected` on stdin | spekin-vela writes `$AMR_HOME/config.json` (profile `prod`: controlKey, controlKeyId, runtimeKey, apiUrl, linkUrl, user), mode 0600; puts the old file back on reject; prints `...\tcancelled` when the person refuses |
+| activation page (not in OpenDesign's repo) | `GET/POST /activate` on spekin-cloud: local accounts, email + password (Argon2id), Sign in / Create account / This was not me |
+| `/vela/status` reads the config file, then `<VELA_BIN> billing summary --format json` for `account { plan, balanceUsd }` | `GET /api/v1/billing/summary`: no `membershipTier` (= Free), `balanceUsd` |
+| `/vela/wallet` calls `GET {VELA_API_URL}/api/v1/wallet/balance` with the control key | `{ balanceUsd, updatedAt }` |
+| workspace directory `GET {api}/api/v1/workspaces` (rail and Settings) | one personal workspace per account, role owner |
+| message centre `GET {api}/api/v1/message-center/messages`; referral card `GET {api}/api/v1/referrals/me` | no messages; no referral campaign (`campaignStatus: "ended"`) |
+| `<VELA_BIN> logout --json --expected-app-user-id X --control-key-id Y`, `logout --retry-pending --json` | revokes the key on spekin-cloud (`POST /api/v1/cli/logout`), clears the profile, queues `pendingRevocations` when the cloud is down |
+| `<VELA_BIN> model preset / model list --all --format json`, `--version` | empty catalogs (`{ source, data: [] }`) in phase 1 |
+
+The CLI-to-cloud bodies are Spekin's own (vela's are closed source); only the daemon-to-CLI side has to match OpenDesign, and it does without any change to vendor/.
+
+**Balance (phase 1).** Every account starts with 1000 credits = $10.00 (`STARTING_CREDITS`, `CREDITS_PER_USD = 100` in spekin-core) and reads it through the credit `Ledger` (person cap minus used and held). Nothing spends credits yet, so the balance is that fixed starting amount.
+
+**Why a separate crate and service, not routes in spekin-server.** OpenDesign's cloud is a separate service from its local engine, and Spekin cloud will be hosted on its own later; keeping it apart keeps the cloud's accounts and keys out of the local API (which holds project data and has its own store and hardening), lets `SPEKIN_CLOUD=off` remove it completely, and lets the shim's integration test start the real service in-process.
+
+**Wiring (tools/app/lib.mjs, tested in tools/app/lib.test.mjs).** Live mode builds `spekin-cloud` and `spekin-vela`, starts the cloud (`SPEKIN_CLOUD_PORT`, default 8791; accounts in `$SPEKIN_DATA/cloud/cloud.json`, passwords and keys hashed) and gives the daemon `VELA_BIN`, `VELA_API_URL` and `OD_VELA_WEB_URL` (the console origin) on loopback and `AMR_HOME=$SPEKIN_DATA/cloud/amr`, so the daemon never reads `~/.amr`. Every inherited `VELA_*`, `AMR_HOME`, `OD_VELA_WEB_URL(S)`, `OPEN_DESIGN_AMR_*`, `OD_COLLAB_CLOUD_URL`, `OD_WORKSPACE_CONTEXT_SOURCE` is dropped. `SPEKIN_CLOUD=off`: no cloud and no `VELA_BIN` (vela/status answers 503 `amr-runtime-unavailable`, checked live), and `VELA_API_URL=http://127.0.0.1:9` so a real vela found on PATH has nowhere to go.
+
+**Live proof** (`tools/e2e/live/od-c8.mjs`, 29 Nov, ports 9290/9287/5279/9291, fresh data folder): 25 checks, "all checks passed": vela/status 200 with console origin on loopback; Settings "Sign up / Sign in" -> "Signing in…"; activation page on Spekin cloud with the code filled in; a fictional account created; vela/status authenticated with the new user and `balanceUsd "10.00"`; the callout goes; OpenDesign's account card shows the email, Free and "Allowance $10.00"; vela/wallet available 10.00; /create has no "Account connection interrupted"; Sign out with OpenDesign's confirm dialog signs out; 0 page errors; no unexpected HTTP errors. Screenshots: tools/e2e/out/od-c8-*.png (not committed). Run: `SPEKIN_VELA_OPEN_BROWSER=0 npm run app`, then `APP_URL=http://127.0.0.1:5173 node tools/e2e/live/od-c8.mjs` (claude on PATH for OpenDesign's first-run CLI test).
+
+**Hard-coded in OpenDesign, not re-pointed (vendor is not edited; none needed a rewrite in rules.ts).**
+- `routes/vela.ts:88` `AMR_API_UPSTREAM_ORIGIN = https://amr-api.open-design.ai`, used by `/api/integrations/vela/api-proxy/*`. Only the login proxy fallback uses it, and that fallback is skipped whenever `VELA_API_URL` is set (`withDefaultVelaApiUrl`), which live mode always does. The route itself still exists in the daemon.
+- `integrations/vela.ts` fallbacks to `https://amr-api.open-design.ai` (`readVelaApiContext`, `readRawVelaControlApiContext`, `registrationInviteUsesStoredControlSource`) and the built-in Link URLs per profile: all unused because `VELA_API_URL` is set and the profile stores `apiUrl` and `linkUrl`.
+- `integrations/vela-console-origin.ts` public origins: unused because `OD_VELA_WEB_URL` is set.
+- Web `apps/web/src/runtime/amr-guidance.ts:24` `AMR_CONSOLE_URL = https://open-design.ai/cloud/dashboard`: the fallback when vela/status has no `consoleOrigin`; Spekin always sends one, so links go to Spekin cloud.
+- Marketplace and community data carry open-design.ai `url` fields (OD-C6).
+
+**Phase 2 (open).** Console pages on Spekin cloud (OpenDesign's "Manage" and "Upgrade" open `<cloud>/dashboard` and plan pages, which answer 404 in phase 1); teams, workspace members and invites (`vela team-projects`, `vela collab`, `/api/v1/workspaces/*`); credits that are spent (model catalog, `vela agent run` through Spekin's Link, billing preflight and workspace snapshots: `/od/api/workspace/billing/preflight` answers 503 and `/od/api/amr/models` is an empty catalog); Share to community and Spekin's registry; password reset and email verification; rate limits and TLS before the cloud leaves loopback. The daemon logs "authoritative Team resource listing is unavailable" while signed in (team resource reconciler; phase 2).
+
+**Not checked.** Windows (the shim's browser opening and the 0600 file mode are Unix-tested only); a hosted (non-loopback) cloud; a real vela binary on PATH with `SPEKIN_CLOUD=off` (covered only by the env test).
 
 ## Owner decisions (29 Nov 2026, after the audit)
 

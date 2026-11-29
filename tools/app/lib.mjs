@@ -2,7 +2,15 @@
 import { isAbsolute, join, resolve } from 'node:path';
 
 export const LOOPBACK = '127.0.0.1';
-const DEFAULT_PORTS = { SPEKIN_OD_PORT: 8790, SPK_API_PORT: 8787, SPK_WEB_PORT: 5173 };
+const DEFAULT_PORTS = { SPEKIN_OD_PORT: 8790, SPK_API_PORT: 8787, SPK_WEB_PORT: 5173, SPEKIN_CLOUD_PORT: 8791 };
+
+// Card OD-C8: OpenDesign reaches its cloud (open-design.ai, Vela/AMR) through the vela CLI named by
+// VELA_BIN and a few endpoint variables (docs/research/opendesign-cloud-protocol.md, section 1).
+// None of them may come in from the shell: live mode sets its own, pointing at Spekin cloud.
+const CLOUD_ENV = /^(VELA_.*|AMR_HOME|OD_VELA_WEB_URLS?|OPEN_DESIGN_AMR_.*|OD_COLLAB_CLOUD_URL|OD_WORKSPACE_CONTEXT_SOURCE)$/;
+// SPEKIN_CLOUD=off: no VELA_BIN, so the daemon answers vela/status with 503 amr-runtime-unavailable.
+// It would still find a real vela on PATH; this loopback discard port gives that one nowhere to go.
+const CLOUD_OFF_API = 'http://' + LOOPBACK + ':9';
 
 // OpenDesign's daemon sends nothing home from Spekin (docs/research/opendesign-copy-audit.md, B4:
 // "Spekin keeps telemetry off by default"). A fresh OpenDesign install turns metrics and content ON,
@@ -24,17 +32,37 @@ export function appConfig(env, home, root) {
   const odPort = port(env, 'SPEKIN_OD_PORT');
   const apiPort = port(env, 'SPK_API_PORT');
   const webPort = port(env, 'SPK_WEB_PORT');
-  const ports = [odPort, apiPort, webPort];
+  const cloud = env.SPEKIN_CLOUD !== 'off';
+  const cloudPort = cloud ? port(env, 'SPEKIN_CLOUD_PORT') : null;
+  const ports = [odPort, apiPort, webPort, ...(cloud ? [cloudPort] : [])];
   const twice = ports.find((p, i) => ports.indexOf(p) !== i);
-  if (twice !== undefined) throw new Error('port ' + twice + ' is set for two services; SPEKIN_OD_PORT, SPK_API_PORT and SPK_WEB_PORT must differ');
+  if (twice !== undefined) throw new Error('port ' + twice + ' is set for two services; SPEKIN_OD_PORT, SPK_API_PORT and SPK_WEB_PORT (and SPEKIN_CLOUD_PORT) must differ');
   const data = env.SPEKIN_DATA ? (isAbsolute(env.SPEKIN_DATA) ? env.SPEKIN_DATA : resolve(root, env.SPEKIN_DATA)) : join(home, '.spekin');
-  return { root, odDir: join(root, 'vendor', 'open-design'), odDataDir: join(data, 'od'), odPort, apiPort, webPort };
+  const target = env.CARGO_TARGET_DIR ? (isAbsolute(env.CARGO_TARGET_DIR) ? env.CARGO_TARGET_DIR : resolve(root, env.CARGO_TARGET_DIR)) : join(root, 'target');
+  return {
+    root,
+    odDir: join(root, 'vendor', 'open-design'),
+    odDataDir: join(data, 'od'),
+    odPort,
+    apiPort,
+    webPort,
+    cloud,
+    cloudPort,
+    cloudDataDir: join(data, 'cloud'),
+    velaBin: join(target, 'debug', process.platform === 'win32' ? 'spekin-vela.exe' : 'spekin-vela'),
+  };
 }
 
 export function daemonEnv(base, cfg) {
-  const env = Object.fromEntries(Object.entries(base).filter(([k]) => !TELEMETRY_ENV.test(k)));
+  const env = Object.fromEntries(Object.entries(base).filter(([k]) => !TELEMETRY_ENV.test(k) && !CLOUD_ENV.test(k)));
+  const cloudUrl = cfg.cloud ? 'http://' + LOOPBACK + ':' + cfg.cloudPort : null;
   return {
     ...env,
+    // The vela CLI keeps its sign-in here; OpenDesign would otherwise read ~/.amr.
+    AMR_HOME: join(cfg.cloudDataDir, 'amr'),
+    ...(cloudUrl
+      ? { VELA_BIN: cfg.velaBin, VELA_API_URL: cloudUrl, OD_VELA_WEB_URL: cloudUrl }
+      : { VELA_API_URL: CLOUD_OFF_API }),
     OD_DATA_DIR: cfg.odDataDir,
     OD_PORT: String(cfg.odPort),
     OD_BIND_HOST: LOOPBACK,
@@ -49,6 +77,13 @@ export function daemonEnv(base, cfg) {
 export function withTelemetryOff(config) {
   if (config && config.telemetry !== undefined) return null;
   return { ...config, telemetry: { ...TELEMETRY_OFF } };
+}
+
+/** Spekin cloud (crates/spekin-cloud) on loopback, or null when SPEKIN_CLOUD=off. */
+export function cloudEnv(base, cfg) {
+  if (!cfg.cloud) return null;
+  const url = 'http://' + LOOPBACK + ':' + cfg.cloudPort;
+  return { ...base, SPEKIN_CLOUD_BIND: LOOPBACK + ':' + cfg.cloudPort, SPEKIN_CLOUD_PUBLIC_URL: url, SPEKIN_CLOUD_DATA: cfg.cloudDataDir };
 }
 
 export function serverEnv(base, cfg) {

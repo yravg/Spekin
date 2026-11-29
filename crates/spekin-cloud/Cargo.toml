@@ -1,0 +1,25 @@
+[package]
+name = "spekin-cloud"
+description = "Spekin cloud (card OD-C8): device sign-in, accounts and the credits balance that OpenDesign's screens read through the spekin-vela shim. Small Axum service of its own."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+spekin-core = { path = "../spekin-core" }
+axum.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+# Password hashing (Argon2id, RustCrypto). Licence: MIT OR Apache-2.0.
+argon2 = { version = "0.5", features = ["std"] }
+# Random device codes, user codes, keys and salts from the OS. Licence: MIT OR Apache-2.0.
+getrandom = "0.2"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[lints]
+workspace = true
