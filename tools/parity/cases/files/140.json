@@ -1,0 +1,17 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/preview-url",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "url": "/api/projects/meranti-files/preview/0557058e-feb2-483a-be0d-d12a4c80bd06/index.html",
+    "file": "index.html",
+    "csp": "sandbox allow-scripts allow-forms; default-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'",
+    "iframeSandbox": "allow-scripts allow-forms",
+    "opaqueOrigin": true,
+    "expiresAt": 1795989540838
+  }
+}

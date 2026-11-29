@@ -1,0 +1,19 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/folders",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "../out"
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "invalid file name"
+    }
+  }
+}

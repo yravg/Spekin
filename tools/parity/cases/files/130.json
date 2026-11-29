@@ -1,0 +1,56 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "index.html",
+    "content": "<!doctype html><html><head><title>Gate log</title></head><body><h1>A new start</h1></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "index.html",
+      "path": "index.html",
+      "size": 97,
+      "mtime": 1795985940437.468,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "index.html",
+        "entry": "index.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "f4851d35-8d82-47f6-9f8e-4a3a3426fbd7",
+      "fileName": "index.html",
+      "version": 1,
+      "label": "Version 1",
+      "createdAt": 1795985940440,
+      "source": "manual",
+      "prompt": null,
+      "size": 97,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "ab845888781ffafd4198e34aa7dced2421b8aa1a2c38debb084272e2931cb707"
+    }
+  }
+}

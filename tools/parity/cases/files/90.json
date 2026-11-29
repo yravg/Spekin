@@ -1,0 +1,43 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/rename",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "from": "screens/berth.html",
+    "to": "screens/Berth board.html"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "screens/Berth-board.html",
+      "path": "screens/Berth-board.html",
+      "size": 98,
+      "mtime": 1795985938833.184,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "screens/Berth-board.html",
+        "entry": "screens/Berth-board.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "oldName": "screens/berth.html",
+    "newName": "screens/Berth-board.html"
+  }
+}

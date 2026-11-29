@@ -422,6 +422,24 @@ fn write_json<T: Serialize>(path: &Path, name: &str, value: &T) -> Result<(), St
     })
 }
 
+/// Write a file in one step: a hidden temporary file beside it, synced, then renamed over it
+/// (OD-B3: the engine's project files and their versions). The folder must be there.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    // A short temporary name, so that a long file name still leaves room for it.
+    let temp = path.with_file_name(temp_name("write"));
+    let result = (|| {
+        let mut file = fs::File::create_new(&temp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        fs::rename(&temp, path)?;
+        sync_dir(path.parent())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
 /// The folder an id is kept in: `~` marks each capital letter.
 fn folder_name(id: &str) -> String {
     let mut name = String::with_capacity(id.len());

@@ -1,0 +1,20 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/rename",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "from": "DESIGN.md",
+    "to": "index.html"
+  },
+  "status": 409,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "CONFLICT",
+      "message": "target file already exists"
+    }
+  }
+}

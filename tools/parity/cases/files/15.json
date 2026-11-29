@@ -1,0 +1,56 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "index.html",
+    "content": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Gate log, night shift</h1></body></html>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "index.html",
+      "path": "index.html",
+      "size": 107,
+      "mtime": 1795985936231.556,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "index.html",
+        "entry": "index.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "f5772645-79b5-4e7b-ab4a-ebac2b1f7595",
+      "fileName": "index.html",
+      "version": 2,
+      "label": "Version 2",
+      "createdAt": 1795985936232,
+      "source": "manual",
+      "prompt": null,
+      "size": 107,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "865b1060eecda9495c5b3c19c610db8b35b8028ca73f3f6d93bce7a62d865106"
+    }
+  }
+}

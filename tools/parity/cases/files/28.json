@@ -1,0 +1,21 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "index.html",
+    "content": "x",
+    "source": "robot"
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "invalid source; expected one of: ai, manual, restore"
+    }
+  }
+}

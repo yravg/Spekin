@@ -1,0 +1,57 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files/index.html/versions/6d2e64f6-4cef-43a5-9ef0-342b69bfebf2/restore",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "prompt": "Back to day"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "index.html",
+      "path": "index.html",
+      "size": 94,
+      "mtime": 1795985938626.4219,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "index.html",
+        "entry": "index.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "db95c10b-3a73-4a50-a334-82523957d14d",
+      "fileName": "index.html",
+      "version": 7,
+      "label": "Version 7 · restored from v1",
+      "createdAt": 1795985938627,
+      "source": "restore",
+      "prompt": "Back to day",
+      "size": 94,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "restoreFromVersionId": "6d2e64f6-4cef-43a5-9ef0-342b69bfebf2",
+      "contentDigest": "853744cec93f22eb93db551c11a6139cf247cb6b9a84d16c126089227575314d",
+      "parentVersionId": "6d2e64f6-4cef-43a5-9ef0-342b69bfebf2"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-gone/files/rename",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "from": "a.md",
+    "to": "b.md"
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "PROJECT_NOT_FOUND",
+      "message": "project not found"
+    }
+  }
+}

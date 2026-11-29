@@ -1,0 +1,12 @@
+{
+  "method": "DELETE",
+  "path": "/api/projects/meranti-files/raw/references/yard-1.png",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "ok": true
+  }
+}

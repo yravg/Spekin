@@ -1,0 +1,58 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "name": "screens/berth.html",
+    "content": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Berth, by hand</h1></body></html>",
+    "parentVersionId": "4434a94c-1066-4a4d-9cdc-fcc2f585b78d"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "file": {
+      "name": "screens/berth.html",
+      "path": "screens/berth.html",
+      "size": 100,
+      "mtime": 1795985938786.4282,
+      "kind": "html",
+      "mime": "text/html; charset=utf-8",
+      "artifactKind": "html",
+      "artifactManifest": {
+        "version": 1,
+        "kind": "html",
+        "title": "screens/berth.html",
+        "entry": "screens/berth.html",
+        "renderer": "html",
+        "status": "complete",
+        "exports": [
+          "html",
+          "pdf",
+          "zip"
+        ],
+        "metadata": {
+          "inferred": true
+        }
+      }
+    },
+    "version": {
+      "id": "a8f3cd82-888a-433b-ac5f-cf37793c2e9e",
+      "fileName": "screens/berth.html",
+      "version": 4,
+      "label": "Version 4",
+      "createdAt": 1795985938787,
+      "source": "manual",
+      "prompt": null,
+      "size": 100,
+      "mime": "text/html; charset=utf-8",
+      "kind": "html",
+      "current": true,
+      "promptSource": "manual",
+      "contentDigest": "8b8323046bbac716d679c9bbc3828bd60536611391aacce2eee9e8673b36345c",
+      "parentVersionId": "4434a94c-1066-4a4d-9cdc-fcc2f585b78d"
+    }
+  }
+}

@@ -5,7 +5,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use spekin_core::StoreError;
 
 #[derive(Debug)]
@@ -14,6 +14,7 @@ pub(crate) struct Refusal {
     /// `None` answers `{"error": message}`, as the engine's tab routes do.
     code: Option<&'static str>,
     message: String,
+    details: Option<Value>,
 }
 
 impl Refusal {
@@ -22,6 +23,7 @@ impl Refusal {
             status,
             code: Some(code),
             message: message.into(),
+            details: None,
         }
     }
 
@@ -31,7 +33,14 @@ impl Refusal {
             status,
             code: None,
             message: message.into(),
+            details: None,
         }
+    }
+
+    /// The engine adds what more it knows, as for a refused form (OD-B3).
+    pub fn with_details(mut self, details: Value) -> Self {
+        self.details = Some(details);
+        self
     }
 
     /// The engine's most common refusal.
@@ -66,10 +75,13 @@ impl From<StoreError> for Refusal {
 
 impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
-        let body = match self.code {
+        let mut body = match self.code {
             Some(code) => json!({"error": {"code": code, "message": self.message}}),
             None => json!({"error": self.message}),
         };
+        if let Some(details) = self.details {
+            body["error"]["details"] = details;
+        }
         (self.status, Json(body)).into_response()
     }
 }

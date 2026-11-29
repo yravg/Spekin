@@ -1,0 +1,76 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/folders",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "folders": [
+      {
+        "name": "data",
+        "path": "data",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985936365.4702
+      },
+      {
+        "name": "exports",
+        "path": "exports",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985939448.3816
+      },
+      {
+        "name": "exports/October-pack",
+        "path": "exports/October-pack",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985939448.3782
+      },
+      {
+        "name": "icons",
+        "path": "icons",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985936465.3513
+      },
+      {
+        "name": "notes",
+        "path": "notes",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985937002.688
+      },
+      {
+        "name": "planning",
+        "path": "planning",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985936265.684
+      },
+      {
+        "name": "references",
+        "path": "references",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985936399.2883
+      },
+      {
+        "name": "screens",
+        "path": "screens",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985938876.4746
+      },
+      {
+        "name": "styles",
+        "path": "styles",
+        "type": "dir",
+        "size": 0,
+        "mtime": 1795985936332.1074
+      }
+    ]
+  }
+}

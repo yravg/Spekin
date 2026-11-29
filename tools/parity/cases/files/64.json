@@ -1,0 +1,34 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/search",
+  "query": "q=gate",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "query": "gate",
+    "matches": [
+      {
+        "file": "screens/berth.html",
+        "line": 1,
+        "snippet": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Berth board 2</h1></body></html>"
+      },
+      {
+        "file": "pitch-deck.html",
+        "line": 1,
+        "snippet": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Pitch</h1></body></html>"
+      },
+      {
+        "file": "planning/spec.md",
+        "line": 3,
+        "snippet": "The yard logs every truck at the gate."
+      },
+      {
+        "file": "index.html",
+        "line": 1,
+        "snippet": "<!doctype html><html><head><title>Gate log</title></head><body><h1>Gate log, night shift</h1></body></html>"
+      }
+    ]
+  }
+}

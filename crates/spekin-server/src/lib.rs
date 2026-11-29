@@ -11,6 +11,7 @@
 
 pub mod agents;
 mod design;
+mod files;
 pub mod hardening;
 mod health;
 mod live;
@@ -243,6 +244,8 @@ pub struct AppState {
     live_now: Option<i64>,
     /// OD-B2: the engine's `projects` records, in the same data folder.
     engine_projects: Option<projects::EngineProjects>,
+    /// OD-B3: the write lock and preview scopes of the engine's file routes.
+    engine_files: Arc<files::Files>,
     /// IMP-32 hardening values and the redacted rejection log.
     pub config: HardeningConfig,
     /// OD-B1: the computer agent detection looks at (a fake one in tests).
@@ -275,6 +278,7 @@ impl AppState {
             projects: None,
             live_now: None,
             engine_projects: None,
+            engine_files: Arc::default(),
             config: HardeningConfig::from_env(),
             agents: Arc::new(agents::AgentHost::from_process()),
             engine_url: None,
@@ -522,6 +526,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/health", get(health::health))
         .merge(agents::routes(&state))
         .merge(projects::routes(&state))
+        .merge(files::routes(&state))
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))

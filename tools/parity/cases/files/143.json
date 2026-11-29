@@ -1,0 +1,15 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/preview-url",
+  "query": "file=..%2Foutside.txt",
+  "headers": {},
+  "body": null,
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "Error: invalid file name"
+    }
+  }
+}

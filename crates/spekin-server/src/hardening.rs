@@ -21,6 +21,8 @@ use http_body_util::BodyExt;
 use spekin_core::ApiErrorBody;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
+use crate::files;
+
 /// 1 MB request body ceiling.
 pub const BODY_LIMIT_BYTES: usize = 1024 * 1024;
 /// `POST …/references` carries one image of at most 10 MB as base64 (OD-A5), about 14 MB.
@@ -132,6 +134,24 @@ fn typed_error(status: StatusCode, code: &'static str, message: &'static str) ->
         .into_response()
 }
 
+/// OD-B3: the two routes of the engine's contract that take files.
+#[derive(Clone, Copy)]
+enum EngineFileRoute {
+    /// `POST /od/api/projects/{id}/files`: one file, as JSON or as a form.
+    Write,
+    /// `POST /od/api/projects/{id}/upload`: a form of files.
+    Upload,
+}
+
+fn engine_file_route(path: &str) -> Option<EngineFileRoute> {
+    let rest = path.strip_prefix("/od/api/projects/")?;
+    match rest.split_once('/')?.1 {
+        "files" => Some(EngineFileRoute::Write),
+        "upload" => Some(EngineFileRoute::Upload),
+        _ => None,
+    }
+}
+
 /// Buffer the whole body under the byte cap, then put it back for the handlers. A body over the
 /// cap is read on, up to [`DRAIN_LIMIT_BYTES`] and the request timeout, before the 413.
 ///
@@ -148,10 +168,12 @@ async fn streaming_body_limit(
     let (parts, mut body) = req.into_parts();
     let upload =
         parts.uri.path().starts_with("/api/projects/") && parts.uri.path().ends_with("/references");
-    let limit = if upload {
-        UPLOAD_LIMIT_BYTES
-    } else {
-        cfg.body_limit
+    let engine = engine_file_route(parts.uri.path());
+    let limit = match engine {
+        Some(EngineFileRoute::Write) => files::WRITE_REQUEST_LIMIT,
+        Some(EngineFileRoute::Upload) => files::UPLOAD_REQUEST_LIMIT,
+        None if upload => UPLOAD_LIMIT_BYTES,
+        None => cfg.body_limit,
     };
     let mut kept = Vec::new();
     let mut size = 0_usize;
@@ -179,6 +201,15 @@ async fn streaming_body_limit(
     }
     if size > limit {
         cfg.log.record("request rejected: body too large");
+        if engine.is_some() {
+            // The engine's own words and shape for a file that is too large.
+            let body = serde_json::json!({"error": {
+                "code": "PAYLOAD_TOO_LARGE",
+                "message": "file too large",
+                "details": {"legacyCode": "LIMIT_FILE_SIZE"},
+            }});
+            return (StatusCode::PAYLOAD_TOO_LARGE, Json(body)).into_response();
+        }
         return typed_error(
             StatusCode::PAYLOAD_TOO_LARGE,
             "payload_too_large",
@@ -214,7 +245,11 @@ async fn json_only(State(cfg): State<HardeningConfig>, req: Request, next: Next)
                 .next()
                 .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"))
         });
-        if (has_body || content_type.is_some()) && !is_json {
+        // The engine's two file routes take forms too (OD-B3), and answer any other body as
+        // the engine does: they read JSON and forms only, and their guard refuses a foreign
+        // `Origin`, which is what keeps another site's form out.
+        let engine = engine_file_route(req.uri().path()).is_some();
+        if (has_body || content_type.is_some()) && !is_json && !engine {
             cfg.log
                 .record("request rejected: unsupported media type on POST");
             return typed_error(
@@ -254,6 +289,7 @@ async fn security_headers(req: Request, next: Next) -> Response {
     let path = req.uri().path();
     // `/od/api` is the engine's contract, served here once a group is ported (OD-B2).
     let is_api = path.starts_with("/api") || path.starts_with("/od/api");
+    let is_engine = path.starts_with("/od/api");
     let mut res = next.run(req).await;
     let headers: &mut HeaderMap = res.headers_mut();
     headers.insert(
@@ -264,7 +300,8 @@ async fn security_headers(req: Request, next: Next) -> Response {
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
     );
-    if is_api {
+    // The engine's file routes say how a copy may be kept (OD-B3); the rest keep nothing.
+    if is_api && !(is_engine && headers.contains_key(header::CACHE_CONTROL)) {
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
     res

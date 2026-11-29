@@ -1,0 +1,18 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/files",
+  "query": "",
+  "headers": {
+    "content-type": "text/plain"
+  },
+  "body": "name=a",
+  "bodyKind": "text",
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "name and content required"
+    }
+  }
+}

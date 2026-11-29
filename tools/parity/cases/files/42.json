@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/files",
+  "query": "since=99999999999999",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "files": []
+  }
+}

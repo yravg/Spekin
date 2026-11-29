@@ -1,0 +1,17 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-files/preview/short/renew",
+  "query": "",
+  "headers": {
+    "x-od-preview-scope-renewal": "1"
+  },
+  "body": null,
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "invalid preview scope"
+    }
+  }
+}

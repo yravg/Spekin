@@ -1,0 +1,10 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/raw/references%2FGate-photo-_1_.png",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "base64",
+  "response": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+}

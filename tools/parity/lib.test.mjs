@@ -28,6 +28,40 @@ test('a path outside /api, an empty group or a folder escape has no group', () =
   for (const p of ['/', '/api', '/api/', '/apix/health', '/artifacts/a.html', '/api/../etc', '/api/..%2Fx', '/api/.hidden']) assert.equal(groupOf(p), null, p);
 });
 
+test('a group may claim paths by pattern, so the file routes under a project are their own group (OD-B3)', () => {
+  const rules = { groups: { files: { routes: '^/api/projects/[^/]+/(files|raw|upload)(/|$)' }, projects: {} } };
+  assert.equal(groupOf('/api/projects/p1/files?since=1', rules), 'files');
+  assert.equal(groupOf('/api/projects/p1/raw/a/b.png', rules), 'files');
+  assert.equal(groupOf('/api/projects/p1/upload', rules), 'files');
+  assert.equal(groupOf('/api/projects/p1', rules), 'projects');
+  assert.equal(groupOf('/api/projects/p1/filesystem', rules), 'projects');
+  assert.equal(groupOf('/api/projects/p1/files/../../x', rules), null, 'a folder escape still has no group');
+});
+
+test('saveCase writes a claimed path into its own group', (t) => {
+  const cases = dir(t);
+  const rules = { groups: { files: { stateful: true, routes: '^/api/projects/[^/]+/files$' } } };
+  saveCase(cases, { method: 'GET', path: '/api/projects/p1/files', query: '', headers: {}, body: null, status: 200, kind: 'json', response: { files: [] } }, rules);
+  assert.deepEqual(readdirSync(cases), ['files']);
+});
+
+test('a group says which groups replay before it and what it sets up first', () => {
+  const setup = [{ method: 'POST', path: '/api/projects', body: { id: 'a' } }];
+  const r = rulesFor({ groups: { files: { stateful: true, after: ['projects'], setup, routes: '^x' } } }, 'files');
+  assert.deepEqual([r.after, r.setup], [['projects'], setup]);
+});
+
+test('a capture may take part of a value, so a preview scope is learnt from its URL', () => {
+  const ids = createIdMap([{ path: '$.url', match: '/preview/([^/]+)/' }]);
+  const was = '2f0a2b9e-1111-4222-8333-444455556666';
+  const now = '9c1d7e10-aaaa-4bbb-8ccc-ddddeeeeffff';
+  ids.learn({ url: '/api/projects/p/preview/' + was + '/a.html' }, { url: '/api/projects/p/preview/' + now + '/a.html' });
+  assert.equal(ids.swap('/api/projects/p/preview/' + was + '/renew'), '/api/projects/p/preview/' + now + '/renew');
+  const none = createIdMap([{ path: '$.url', match: '/preview/([^/]+)/' }]);
+  none.learn({ url: '/nothing' }, { url: '/api/projects/p/preview/' + now + '/a.html' });
+  assert.equal(none.swap(was), was);
+});
+
 const redactor = () => createRedactor({ home: '/Users/sam', repo: '/Users/sam/code/spekin', data: '/var/folders/ab/T/spk-1', user: 'samantha', host: 'sams-mac.local' });
 
 test('the home folder, the repo and the data folder are redacted, also in URL-encoded form', () => {

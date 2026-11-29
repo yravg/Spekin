@@ -1,0 +1,15 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-notes/preview/4ed522a7-337b-4de7-946b-189824f271ec/index.html",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "PREVIEW_SCOPE_NOT_FOUND",
+      "message": "preview scope not found"
+    }
+  }
+}

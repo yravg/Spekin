@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-files/preview/4ed522a7-337b-4de7-946b-189824f271ec/references/yard.png",
+  "query": "",
+  "headers": {
+    "origin": "null"
+  },
+  "body": null,
+  "status": 200,
+  "kind": "base64",
+  "response": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+}
