@@ -5,8 +5,8 @@
 > Repo yravg/Spekin, branch main. Read AGENTS.md, then this file, then docs/research/opendesign-copy-audit.md.
 > OpenDesign source: `~/Developer/github/nexu-io/open-design` at `556ccc524a80` (the audit says how to clone it).
 > Goal: everything in OpenDesign's app is in Spekin, copied from OpenDesign's code (owner: "don't reinvent the wheel"), except the items in audit sections B and C.
-> Next step: D-OD-1 is decided (ADR 0009). After OD-A1 (daemon runs, docs/handoff/real-app.md), port the missing screens as cards OD-C1 to OD-C7 below, one per pull request, copying OpenDesign's components; draw each on the canvas from the ported screen.
-> Checks: `npm run gate` exit 0; `npm run harness` all states pass; NOTICE has an OpenDesign entry for every copied file group.
+> Next step: OD-C8 (Spekin cloud), OD-C9 (canvas boards from the live screens), OD-C10 (star count). OD-C1 to OD-C7 are mounted on branch od-c-mount; the owner answers D-OD-2 and D-OD-GSAP.
+> Checks: `npm run gate` exit 0; `npm test` (web) passes; with `npm run app` running, `node tools/e2e/live/od-c.mjs` prints "all checks passed".
 
 ## Status
 
@@ -15,8 +15,8 @@
 | Gap list from the owner's 10 OpenDesign screenshots | done | table below |
 | What we can and cannot copy | done | docs/research/opendesign-copy-audit.md |
 | D-OD-1 engine decision | done (owner, 29 Nov): OpenDesign daemon now, Rust port behind a parity gate | docs/adr/0009-opendesign-engine.md, docs/handoff/real-app.md (cards OD-A, OD-B) |
-| Port the screens | open | next step |
-| Canvas boards for the ported screens | open | waits on the port; the first hand-drawn attempt was dropped (owner, 29 Nov: use OpenDesign directly) |
+| Mount OpenDesign's screens (OD-C1 to OD-C7) | done, part open (see cards) | branch od-c-mount on od-a1-engine; apps/web/vite-od.ts, od.html, od-app/; live proof tools/e2e/live/od-c.mjs: all checks pass, 0 page errors |
+| Canvas boards for the mounted screens | open | OD-C9 below; the hand-drawn attempt was dropped (owner, 29 Nov: use OpenDesign directly) |
 
 ## Gap list: OpenDesign items Spekin does not have yet
 
@@ -48,15 +48,34 @@ D-OD-1 is ADR 0009 (owner, 29 Nov): OpenDesign's daemon runs now as the engine (
 
 | Card | What | OpenDesign source | Needs | State |
 |---|---|---|---|---|
-| OD-C1 | Workspace rail and top bar: search, Home, Community, All projects, Design systems, Plugins, Settings; Recent projects collapsible with run state; invite card; GitHub stars (yravg/Spekin) and Invite | EntryNavRail, entry-nav-rail/, ProjectRunStatusIcon, GithubStarBadge, InviteDialog | OD-A1 | open |
-| OD-C2 | Home composer: "What would you like to create?", rotating placeholder, + menu, design system button, agent chip, Working directory (Choose folder, Recent folders), kinds and More menu, "Let's create X", template chip, examples | HomeView, HomeHero, home-hero/, ComposerPlusMenu, ComposerModePicker, WorkingDirPicker, RecommendedStartRegion, ExamplesTab | OD-A1, OD-C1 | open |
-| OD-C3 | Design systems page: Your systems, presets (style-named only, audit C3), search, Create, empty state, detail and menu | DesignSystemsTab, DesignSystemsSection, DesignSystemCreateHero, DesignKitView, DesignSystemKitPreview | OD-A1 | open |
-| OD-C4 | Plugins page: Expert suites and Skills, official and Personal, kind chips, search, Install or Try it, Add (folder, zip, GitHub, marketplace), detail | PluginsView, plugins-home/, PluginDetailView, MarketplaceView, SkillsSection | OD-A1 | open |
-| OD-C5 | Settings: Back to home; Models and providers (Local CLI: installed CLIs with version, model, Test, auth hint with copy and rescan; Available CLIs; Memory model; Advanced proxy and custom paths; API providers), General, Instructions and rules, Memory, Media providers, Spekin MCP, Privacy, About. Vendor logos as text (audit C2) | SettingsDialog, AgentDiagnosticRow, MemoryModelInline, MemorySection, McpClientSection, PrivacySection, byok/ | OD-A1 | open |
-| OD-C6 | Community page and Share to community, on Spekin's own store (audit B3) | CommunityView, share-to-community/ | OD-A1, a Spekin community API | open |
-| OD-C7 | Search palette and quick switcher across projects, design systems, plugins, settings | ProjectSearchModal, QuickSwitcher | OD-C1 | open |
+| OD-C1 | Workspace rail and top bar: search, Home, Community, All projects, Design systems, Plugins, Settings; Recent projects collapsible with run state; invite card; GitHub stars (yravg/Spekin) and Invite | EntryNavRail, entry-nav-rail/, ProjectRunStatusIcon, GithubStarBadge, InviteDialog | OD-A1 | done, part open: star count needs GET /api/github/spekin (OD-C10); Invite and Sign in need the cloud (OD-C8) |
+| OD-C2 | Home composer: "What would you like to create?", rotating placeholder, + menu, design system button, agent chip, Working directory (Choose folder, Recent folders), kinds and More menu, "Let's create X", template chip, examples | HomeView, HomeHero, home-hero/, ComposerPlusMenu, ComposerModePicker, WorkingDirPicker, RecommendedStartRegion, ExamplesTab | OD-A1, OD-C1 | done (live proof) |
+| OD-C3 | Design systems page: Your systems, presets (style-named only, audit C3), search, Create, empty state, detail and menu | DesignSystemsTab, DesignSystemsSection, DesignSystemCreateHero, DesignKitView, DesignSystemKitPreview | OD-A1 | done (live proof); brand-named presets included (owner, 29 Nov) |
+| OD-C4 | Plugins page: Expert suites and Skills, official and Personal, kind chips, search, Install or Try it, Add (folder, zip, GitHub, marketplace), detail | PluginsView, plugins-home/, PluginDetailView, MarketplaceView, SkillsSection | OD-A1 | done (live proof); skills register and sync: PR #96 |
+| OD-C5 | Settings: Back to home; Models and providers (Local CLI: installed CLIs with version, model, Test, auth hint with copy and rescan; Available CLIs; Memory model; Advanced proxy and custom paths; API providers), General, Instructions and rules, Memory, Media providers, Spekin MCP, Privacy, About. Vendor logos as text (audit C2) | SettingsDialog, AgentDiagnosticRow, MemoryModelInline, MemorySection, McpClientSection, PrivacySection, byok/ | OD-A1 | done (live proof) |
+| OD-C6 | Community page and Share to community, on Spekin's own store (audit B3) | CommunityView, share-to-community/ | OD-A1, a Spekin community API | done, part open: gallery reads OpenDesign's registry; Spekin's own registry (OD_MARKETPLACE_REGISTRY_BASE_URL) and Share are OD-C8 |
+| OD-C7 | Search palette and quick switcher across projects, design systems, plugins, settings | ProjectSearchModal, QuickSwitcher | OD-C1 | mounted (OpenDesign's search and quick switcher); not checked by the live proof |
+| OD-C8 | Spekin cloud, "our version" of OpenDesign's (owner item 4): sign-in (device flow), workspaces and invites, credits, Share to community. OpenDesign reaches its cloud through a closed-source CLI (VELA_BIN); Spekin replaces that CLI with its own shim and service. Protocol: docs/research/opendesign-cloud-protocol.md | daemon parsers in apps/daemon/src/integrations/vela*.ts | OD-C1 | open |
+| OD-C9 | Canvas: one board per mounted screen, its states captured from the live app (no hand drawing), with a sample workspace name (never the owner's) | tools/e2e/out/od-c-*.png show the states | OD-C1..C7 | open |
+| OD-C10 | GET /api/github/spekin in the Rust server: OpenDesignGithubRepoResponse for yravg/Spekin, cached hourly | packages/contracts/src/api/github.ts | none | open |
 
 Canvas: each card ends with its board drawn from the ported screen (states from OpenDesign's own UI), so the canvas never runs ahead of the code with a design of our own.
+
+## Owner decisions (29 Nov 2026, after the audit)
+
+- Audit C2 (vendor logos), C3 (brand-named design systems), C5 (community pets) and C7 (skills without their own licence) may be used.
+- C7: skills sync and update from their upstream sources. Tool: tools/od/sync.mjs (PR #96): status, update, skills --check-updates.
+- C8 (plugin example media): checked in docs/research/opendesign-example-media.md (PR #96): 32 use, 116 use with notice, 234 replace.
+- B (OpenDesign's cloud): build Spekin's own version that works the way OpenDesign's does (OD-C8).
+
+## Open decisions
+
+- **D-OD-2: who owns "/" and "/projects" in live mode.** (a) OpenDesign's Home and All projects (SPEKIN_OD_HOME=1); S27 becomes a Spekin view inside it. (b) Spekin's S27 keeps them and OpenDesign's Home opens at /create. Built as (b) because it is reversible (OD-A1 worker's advice); one setting switches to (a). Recommendation: (a), since Spekin is an upgraded OpenDesign, once OD-A2 is planned around it.
+- **D-OD-GSAP:** 18 plugin examples ship gsap.min.js under GSAP's Standard licence, which bars use in no-code animation tools without Webflow's written consent. Accept the risk, or swap to an MIT animation library before Spekin ships motion examples. Recommendation: swap before shipping.
+
+## How the mount works (any agent)
+
+`npm run app` (live mode) builds OpenDesign's web page once per OpenDesign commit into node_modules/.cache/spekin-od-web and serves it for OpenDesign's URLs (/create, /design-systems, /plugins, /settings, /community, /projects/<id>, ...). OpenDesign's code is never edited; every build-time rewrite is in apps/web/od-app/rules.ts and pinned by apps/web/src/od-mount.test.ts. It runs on OpenDesign's React 18 in its own page; Spekin stays on React 19. Sample mode, the harness and CI never load it. Live proof: run `npm run app`, then `APP_URL=http://127.0.0.1:5173 node tools/e2e/live/od-c.mjs` (needs claude on PATH for OpenDesign's onboarding test).
 
 ## Not checked
 
