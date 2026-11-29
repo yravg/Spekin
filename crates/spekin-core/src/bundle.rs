@@ -16,7 +16,6 @@ use crate::handoff::{
 use crate::planning::PlanningArtifact;
 use crate::{AuditAction, AuditEntry, FrameError, Revision, frame_key, frame_path, is_take_path};
 
-/// The revision key of the accepted design system.
 /// The accepted DESIGN.md artifact key, shared with design_system (OD-A5).
 pub use crate::design_system::DESIGN_ARTIFACT as DESIGN_KEY;
 /// The design system's file, in the engine and in a zip.
