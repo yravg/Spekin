@@ -38,7 +38,8 @@ for (const f of fs.readdirSync(pathsDir).filter((x) => x.endsWith('.json')).sort
   for (const [name, st] of Object.entries(j.states)) {
     if (st.status !== 'checked') continue;
     const isDevice = screen === 'T01' || !!st.viewport;
-    states.push({ id: screen + ':' + name, screen, steps: st.steps, isDevice, vp: st.viewport || { width: 1440, height: 900 } });
+    // T02 draws S30, S32 and S34 at 1024: its path names the screen the app renders (st.screen).
+    states.push({ id: screen + ':' + name, screen, wait: st.screen || screen, steps: st.steps, isDevice, vp: st.viewport || { width: 1440, height: 900 } });
   }
 }
 
@@ -71,7 +72,7 @@ async function runSteps(page, state) {
     else if (s.type) await page.locator(s.type[0]).first().fill(s.type[1], { timeout: 5000 });
     else throw new Error('unknown step ' + JSON.stringify(s));
   }
-  await page.waitForSelector('[data-screen="' + state.screen + '"]', { timeout: 5000 });
+  await page.waitForSelector('[data-screen="' + state.wait + '"]', { timeout: 5000 });
   await page.evaluate(() => document.fonts.ready);
 }
 

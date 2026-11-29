@@ -54,6 +54,11 @@ export const ic = (n, s = 16, sw = 1.75) => `<svg class="ic" width="${s}" height
 export const NT = '<span class="newtag">NEW</span>';
 export const PT = '<span class="parttag">PARTIAL</span>';
 export const LT = '<span class="latertag">LATER</span>';
+// IMP-71: a desktop screen drawn at 1024 x 768 inside the 1440 window. .sp-dframe is the "spk" container,
+// so the 1024 band rules (css/zz-band-1024.css) apply inside it exactly as in the app at a 1024 viewport.
+// Raw screen html (no board notes) that other boards draw again, e.g. T02 at 1024. Filled when a board module runs.
+export const RAW = {};
+export const frame1024 = (inner, screen) => `<div class="sp-dframe" data-screen="${screen}" style="left:24px;top:24px;width:1024px;height:768px" role="group" aria-label="The same screen at 1024 by 768">${inner}</div>`;
 export const note = (html, style, kind = '') => `<div class="note${kind ? ' ' + kind : ''}" style="${style}">${html}</div>`;
 const act = (o) => (o.later ? ` data-later="${o.later}" disabled title="Later: ${o.later}"` : ` data-does="${o.does}"${o.f ? ` data-feature="${o.f}"` : ''}`);
 // text button: o = { does, f, later, cls: ink|ghost|plain, icon, sm }
@@ -165,10 +170,10 @@ ${logic}
 `;
 export const STAT = { built: 'Built', partial: 'Partial', new: 'New' };
 // stories: [id, status, text, src, exists, missing]
-export const aside = ({ must, motion, stories, where }, views, shared = []) => `<div class="aside">
+export const aside = ({ must, motion, stories, where }, views, shared = [], sharedNote = '') => `<div class="aside">
 <div class="card"><span class="lbl">What it must show</span><ul class="must">${must.map((x) => `<li>${x}</li>`).join('')}</ul></div>
 <div class="card"><span class="lbl">Motion</span><div class="motion">${motion.map(([a, b]) => `<div class="m"><span>${a}</span><span>${b}</span></div>`).join('')}</div></div>
-<div class="card"><span class="lbl">Stories</span><div class="stories">${stories.map(([id, st, tx, src, ex, miss]) => `<div class="sto"><div class="sti"><span class="sid">${id}</span><span class="src">${src || 'PRD'}</span><span class="stat ${st}">${STAT[st]}</span></div><span class="stt">${tx}</span>${st === 'partial' ? `<span class="gap"><b>Exists:</b> ${ex} · <b>Missing:</b> ${miss}</span>` : ''}</div>`).join('')}${shared.length ? `<div class="sto shared"><div class="sti"><span class="stt">Shared shell controls on this board, specified on <a href="S35-project-shell.dc.html">S35</a>:</span></div><div class="shf">${shared.map((id) => `<span class="shc"><span class="sid">${id}</span><span class="stat new">New</span></span>`).join('')}</div></div>` : ''}</div></div>
+<div class="card"><span class="lbl">Stories</span><div class="stories">${stories.map(([id, st, tx, src, ex, miss]) => `<div class="sto"><div class="sti"><span class="sid">${id}</span><span class="src">${src || 'PRD'}</span><span class="stat ${st}">${STAT[st]}</span></div><span class="stt">${tx}</span>${st === 'partial' ? `<span class="gap"><b>Exists:</b> ${ex} · <b>Missing:</b> ${miss}</span>` : ''}</div>`).join('')}${shared.length ? `<div class="sto shared"><div class="sti"><span class="stt">${sharedNote || 'Shared shell controls on this board, specified on <a href="S35-project-shell.dc.html">S35</a>:'}</span></div><div class="shf">${shared.map((id) => `<span class="shc"><span class="sid">${id}</span><span class="stat new">New</span></span>`).join('')}</div></div>` : ''}</div></div>
 <div class="card"><span class="lbl">Where it lives</span><div class="where">${where}</div></div>
 <div class="card"><span class="lbl">States</span><ul class="states">${views.map((v) => `<li class="state" data-state="${v.id}"><b>${v.label}</b> · <b>Entry:</b> ${v.entry} · <b>Data:</b> ${v.data}</li>`).join('')}</ul></div>
 </div>`;
@@ -183,14 +188,14 @@ const refsStrip = (r) => (!r ? '' : `<div class="refs"><div class="rh"><b>Refere
 
 export const STORIES = [];
 export const BOARDS = [];
-export function board(R, writeFileSync, heights, { file, code, tier = 'CORE', name, ext, lives, views, side, refs, start }) {
+export function board(R, writeFileSync, heights, { file, code, tier = 'CORE', name, ext, lives, views, side, refs, start, reuses }) {
   const s = start || views[0].id;
   views.forEach((v) => { v.first = v.id === s; });
   side.stories.forEach(([id, st, tx, src, ex, miss]) => STORIES.push({ id, st, t: tx, src, ex, miss, code, file: file + '.dc.html' }));
   const h = heights[file] || 1500;
   const body = `<div class="board" data-screen="${code}">${header(code, tier, name, ext, lives, views)}<div class="rw"><div class="win">
 ${swaps(views)}
-</div>${aside(side, views, code === 'S35' ? [] : [...new Set([...views.map((v) => v.html).join('').matchAll(/data-feature="(F1(?:0[1-9]|1[0-6]))"/g)].map((m) => m[1]))].filter((id) => !side.stories.some((x) => x[0] === id)).sort())}</div>${refsStrip(refs)}</div>`;
+</div>${aside(side, views, code === 'S35' ? [] : [...new Set([...views.map((v) => v.html).join('').matchAll(reuses ? /data-feature="(F\d+)"/g : /data-feature="(F1(?:0[1-9]|1[0-6]))"/g)].map((m) => m[1]))].filter((id) => !side.stories.some((x) => x[0] === id)).sort(), reuses ? 'Controls on this board, specified on their own boards (' + reuses.map(([c, f]) => '<a href="' + f + '.dc.html">' + c + '</a>').join(', ') + '):' : '')}</div>${refsStrip(refs)}</div>`;
   writeFileSync(`${R}/${file}.dc.html`, page(`${code} ${name}`, body, logicOf(views, s), W, h));
   BOARDS.push({ file: file + '.dc.html', title: `${code} · ${name}`, code, tier, name, h });
 }

@@ -160,6 +160,7 @@ ${toolRow('Compare', 'Design' + ic('chevR', 12) + '<b>F-03 Variance table</b>')}
      + N('<b>Related values</b> are not updated under Clip, so a mismatch can appear. The inspector says so before you send.', 585, 668, 195);
 
 
+  K.RAW.S32_applied = v3;
   const s32 = {
     file: 'S32-targeted-change', code: 'S32', tier: 'CHANGE', name: 'Targeted change: select a part, instruct, review in place',
     ext: 'New. Spekin has no built screen yet; the existing Hub Studio is not used as a baseline (owner, 22 Nov 2026). Opens from S29 (shared canvas) inside the S35 shell; accepted later in S33 and S08. Baseline wireframe BW-06.',

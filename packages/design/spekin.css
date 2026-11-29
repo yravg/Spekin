@@ -2828,3 +2828,94 @@ input.rev-in::placeholder{color:var(--ink-faint)}
 .sty-pin .bd{font:12px/1.45 var(--font);color:var(--ink-dim)}
 .sty-pin .ft{display:flex;align-items:center;gap:6px}
 .sty-pin .ft .s{font:500 11px/1 var(--font);color:var(--ink-dim);margin-right:auto}
+
+/* ---- css/zz-band-1024.css */
+/* 1024 band (IMP-46 to IMP-71). The desktop boards are drawn at 1440 px and the T01 layout starts below 1024 px.
+   In the 1024-1439 band the fixed-width chrome would scroll sideways or cover controls; these rules let it give way.
+   They are a container query on the "spk" container: the app root in the app (apps/web/src/app.css) and
+   .sp-dframe on a board, so a board can draw a screen at 1024 inside a 1440 page (IMP-71). Never at 1440 or on T01. */
+.sp-dframe{container:spk/inline-size;position:absolute;overflow:hidden;background:var(--ground);box-shadow:var(--shadow-win)}
+@container spk (min-width: 1024px) and (max-width: 1439px) {
+  .int-app, .int-body { min-width: 0; }
+  /* IMP-51: keep controls clear of overlays at 1024-1439 (1440 and T01 are untouched).
+     S28: the 560px empty-state card is wider than the narrow canvas, so centring it
+     pushed "Choose files" out of the canvas under the chat pane; fit it inside. */
+  .int-start { left: 12px; margin-left: 0; width: calc(100% - 24px); }
+  /* S31: the 450px take is taller than the short grid-stage, so its toolbar (.ut)
+     rode up over the viewer's Grid control; keep the take inside the stage. */
+  .can-vb .can-take { max-height: 100%; }
+  /* S32/S29: the bottom-right zoom pill covered the bottom floating toolbar
+     (Ask on select, and the S32 action buttons) when the canvas shrank. */
+  .sp-zoom { bottom: 52px; }
+  .sp-top > .sp-save, .sp-top > .sp-meter, .sp-top > .sp-busy { flex-shrink: 0; white-space: nowrap; }
+  /* S02 legal pages: contents 230 + article 720 + side 250 ran 114 px past 1024; let the article shrink. */
+  .gpa-legal { padding-left: 24px; padding-right: 24px; gap: 20px; }
+  .gpa-art { flex: 0 1 720px; min-width: 0; }
+  /* S15: the fixed ticket-table columns squeezed the title column to 0 px (locked rows could
+     not be hovered). Keep the title readable; the component and stages columns give way. */
+  .gpc-th, .gpc-tr { grid-template-columns: 44px minmax(110px, 1fr) minmax(60px, 188px) 216px 92px 40px; }
+  /* S07/S19 (.gpb pages): narrow columns wrap taller than the page, and the page clipped
+     (overflow hidden), so S07's PRN-4 hunk was squeezed to 0 px. Let the page scroll and
+     keep every card at its own height. */
+  .gpb-page { overflow-y: auto; }
+  .gpb-two { flex: 1 0 auto; }
+  .gpb-col > * { flex-shrink: 0; }
+  /* 28 Nov reach check (1024 vs 1440): controls clipped or covered at 1024 on the new boards.
+     Panes that clipped taller content now scroll (S04 thread, S05 table, S06 pitch, S16 ticket). */
+  .gpa-th, .sp-doc, .gpc-doc { overflow-y: auto; }
+  .gpa-dt { overflow: auto; }
+  /* Toolbars wider than the work area wrap to a second row (S07 Revisions, S21 Setujui kanvas). */
+  .sp-tool, .gpc-bar { flex-wrap: wrap; height: auto; min-height: 46px; padding-top: 6px; padding-bottom: 6px; row-gap: 6px; }
+  /* S15 popovers carry 1440 board coordinates inline; the right-hand ones ran past the work
+     area. Pin them to its bottom-right corner and keep every popover inside the area. */
+  .gpc-body > .gpc-pop { max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow-y: auto; }
+  .gpc-body > .gpc-pop[data-feature="F473"], .gpc-body > .gpc-pop[data-feature="F475"], .gpc-body > .gpc-pop[data-feature="F476"] { left: auto !important; top: auto !important; right: 12px; bottom: 12px; }
+  /* S41 compare sheet: 690 px wide at left 372 ran past the stage; keep it inside. */
+  .enh-sheet { left: auto; right: 8px; max-width: calc(100% - 16px); max-height: calc(100% - 140px); overflow-y: auto; }
+  /* IMP-69 (older boards at 1024). Chat: messages scroll instead of clipping, nothing in the
+     list is squeezed to 0 px, and suggestion rows stay inside the chat width (S33 S35 S38 S40). */
+  .sp-msgs { overflow-y: auto; }
+  .sp-msgs > * { flex-shrink: 0; }
+  .sp-sugg button { min-width: 0; overflow: hidden; }
+  /* S36 Models and usage: the side column stacks under the caps; the header row wraps. */
+  .mod-cols { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow-y: auto; }
+  .mod-cols > .mod-left > *, .mod-cols > .mod-side > * { flex: none; }
+  .mod-ph { flex-wrap: wrap; height: auto; min-height: 54px; padding-top: 8px; padding-bottom: 8px; row-gap: 8px; }
+  /* S30 Style review: the two token columns stack instead of overlapping. */
+  .sty-cols { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+  /* S29: a bottom edge marker ("F-05 is below") sat under the floating composer. */
+  .sp-cv > .can-edge[style*="bottom"] { bottom: 76px !important; }
+  /* S34 Hand-off: the 424 px file list gives way; the right-hand tab row wraps. */
+  .del-left { flex: 0 1 424px; min-width: 260px; }
+  .del-rt { flex-wrap: wrap; height: auto; min-height: 44px; row-gap: 6px; }
+  /* S31 take viewer: three 294 px takes do not fit; show two per row and scroll. */
+  .can-grid { grid-template-columns: repeat(2, auto); align-content: start; overflow-y: auto; padding: 14px 0; }
+  /* IMP-70 (D-RESP-1, 28 Nov 2026). S30: the module stack scrolls instead of squeezing modules
+     on top of each other, and the five sample controls wrap to the width. */
+  .sty-stack { overflow-y: auto; }
+  .sty-stack > * { flex-shrink: 0; }
+  .sty-cmps { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+  /* S34: the list takes 300 px so the right column fits its framework switch; the copied
+     toast sits over the right column's empty foot instead of across both columns. */
+  .del-left { flex-basis: 300px; min-width: 260px; }
+  .del-toast { left: auto; right: 12px; transform: none; width: min(430px, calc(100% - 324px)); }
+  /* S32 in-place edit: the 600 px edit bar carried 1440 board coordinates and sat on the tool
+     dock. It spans the canvas above the dock and wraps; the inspector gives the canvas 40 px. */
+  .sp-cv > .rev-bar { left: 12px !important; right: 12px; top: auto !important; bottom: 60px !important; width: auto !important; height: auto; min-height: 46px; flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+  [data-screen="S32"] .sp-insp { width: 264px; }
+  /* The 560 px frame at left 64 overflowed the 406 px canvas, so the canvas scrolled sideways and
+     carried the tool dock, zoom and edit bar out of place. Fit the frame to the canvas width. */
+  [data-screen="S32"] .sp-cv > .sp-fr { left: 12px !important; top: 50px !important; zoom: 0.68; }
+  /* Zoom and the tool dock do not fit side by side under the edit bar: zoom moves to the top right. */
+  [data-screen="S32"] .sp-cv > .sp-zoom { top: 8px; bottom: auto; right: 8px; }
+  /* IMP-71: the same top-bar give-way for the board markup (the app's group is .ap-grp, app.css):
+     the project group clips, the project name shrinks with an ellipsis, the Spec chip keeps its size. */
+  .sp-top > div:has(> .sp-proj) { min-width: 0; overflow: hidden; }
+  .sp-top > div:has(> .sp-proj) > .sp-proj, .sp-top > div:has(> .sp-proj) > .sp-chip { min-width: 0; flex-shrink: 1; }
+  .sp-top > div:has(> .sp-proj) > .sp-chip:last-child { flex-shrink: 0; }
+  .sp-top > div:has(> .sp-proj) > .sp-proj > *, .sp-top > div:has(> .sp-proj) > .sp-chip > * { flex-shrink: 0; white-space: nowrap; }
+  .sp-top > div:has(> .sp-proj) > .sp-proj > span:last-of-type { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* IMP-71: inspector bodies taller than a 768 px window (S32 Applied) scroll instead of cutting off their last controls. */
+  .sp-ib { overflow-y: auto; }
+  .sp-ib > * { flex-shrink: 0; }
+}
