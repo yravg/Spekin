@@ -497,6 +497,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))
+        .route(
+            "/api/projects/{id}/planning",
+            get(live::planning).post(live::report_planning),
+        )
+        .route(
+            "/api/projects/{id}/revisions/{artifact}/accept",
+            post(live::accept_revision),
+        )
         .route("/api/projects/{id}", get(project))
         .route("/api/projects/{id}/stages", get(stages))
         .route(

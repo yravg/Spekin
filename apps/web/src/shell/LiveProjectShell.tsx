@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import type { PlanningArtifact } from '@spekin/contracts';
 import { liveChat, type LiveChat } from '../data/chat';
-import { liveProjects, type LiveOpened, type LiveProject, type LiveProjects } from '../data/live';
+import { liveProjects, type LiveOpened, type LiveProjects } from '../data/live';
 import { odClient, type OdClient } from '../data/od';
 import { odRunClient, type OdRunClient } from '../data/od-run';
 import { isStageId, SAMPLE_PROJECT_ID, type DataMode, type SampleStage, type StageId } from '../data/source';
 import { LiveAgentsCard, LiveCliUsageCard } from '../models/LiveAgents';
+import { ARTIFACTS, livePlanning, type LivePlanning } from '../planning/live-planning';
+import { LivePlanningScreen } from '../planning/LivePlanningScreen';
 import { DOMAINS } from '../projects/ProjectsHome';
 import { Btn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
@@ -14,10 +17,10 @@ import { NavMark } from './NavMark';
 import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
 
-// S35 for a real project in live mode (cards OD-A2 and OD-A3): the project's own name and eight
-// stages, from the engine and the Rust server, and on Design the chat that runs an agent with its
-// frames. A stage with no live data yet says so and offers the next action; nothing here comes from
-// the sample.
+// S35 for a real project in live mode (cards OD-A2, OD-A3 and OD-A7): the project's own name and
+// eight stages, from the engine and the Rust server; on Planning and Specification the artifacts a
+// planning run writes (S04 to S07), on Design the chat that runs an agent with its frames. A stage
+// with no live data yet says so and offers the next action; nothing here comes from the sample.
 
 export type LiveView = 'stage' | 'usage';
 
@@ -26,12 +29,9 @@ export const isLiveProject = (mode: DataMode, id: string) => mode === 'api' && i
 
 /** What each stage will hold, and the honest next step today. */
 const EMPTY: Record<StageId, { what: string; next: string }> = {
-  planning: {
-    what: 'The planning interview, the decision log and the pitch will be written from your idea.',
-    next: 'Planning runs are not connected in this version. Design runs are: open Design and describe a screen, or check which agent on this computer is ready.',
-  },
-  spec: { what: 'The specification is written from accepted planning decisions.', next: 'Planning comes first.' },
-  // Design has its own view (LiveDesign); this stays for the type.
+  // Planning, Specification and Design have their own views; these stay for the type.
+  planning: { what: 'The planning artifacts appear here.', next: 'Start planning.' },
+  spec: { what: 'The specification appears here.', next: 'Start planning.' },
   design: { what: 'Frames appear here.', next: 'Describe a screen in the Design chat.' },
   frontend: { what: 'Frontend build contracts and their evidence appear here.', next: 'Planning comes first.' },
   backend: { what: 'Backend build contracts and their evidence appear here.', next: 'Planning comes first.' },
@@ -58,7 +58,7 @@ function Message({ screen, title, children }: { screen: string; title: string; c
   );
 }
 
-function Stage({ stage, project, onPlanning, onDesign, onAgents }: { stage: SampleStage; project: LiveProject; onPlanning: () => void; onDesign: () => void; onAgents: () => void }) {
+function Stage({ stage, onPlanning, onAgents }: { stage: SampleStage; onPlanning: () => void; onAgents: () => void }) {
   const empty = EMPTY[stage.id];
   return (
     <div className="sp-doc ap-live-doc">
@@ -72,20 +72,10 @@ function Stage({ stage, project, onPlanning, onDesign, onAgents }: { stage: Samp
       <p>
         <b>Nothing here yet.</b> {empty.what}
       </p>
-      {stage.id === 'planning' ? (
-        <>
-          <h3>Your idea</h3>
-          <p className="ap-live-quote">{project.idea || 'No idea was recorded for this project.'}</p>
-        </>
-      ) : null}
       <h3>Next</h3>
       <p>{empty.next}</p>
       <div className="ap-live-actions">
-        {stage.id === 'planning' ? (
-          <Btn label="Go to Design" cls="ink" does="Opens the Design stage of this project, where your agent draws screens" feature="F102" onClick={onDesign} />
-        ) : (
-          <Btn label="Go to Planning" cls="ink" does="Opens the Planning stage of this project" feature="F102" onClick={onPlanning} />
-        )}
+        <Btn label="Go to Planning" cls="ink" does="Opens the Planning stage of this project" feature="F102" onClick={onPlanning} />
         <Btn
           label="See the agents on this computer"
           cls="ghost"
@@ -105,6 +95,7 @@ export function LiveProjectShell({
   engine = odClient,
   chats = liveChat,
   choices = odRunClient,
+  plannings = livePlanning,
 }: {
   view?: LiveView;
   /** The stage of a route that has no `:stage` segment. */
@@ -113,6 +104,7 @@ export function LiveProjectShell({
   engine?: OdClient;
   chats?: (projectId: string) => LiveChat;
   choices?: Pick<OdRunClient, 'agentChoice' | 'chooseAgent'>;
+  plannings?: (projectId: string) => LivePlanning;
 }) {
   const { project: id = '', stage: stageParam } = useParams();
   const navigate = useNavigate();
@@ -142,6 +134,14 @@ export function LiveProjectShell({
   // The project's chat: once it has read the ledger, its numbers are the newest.
   const chat = chats(id);
   const chatUsage = useSyncExternalStore(chat.subscribe, () => chat.state().usage);
+  // The project's planning: it keeps the stage bar true on every screen, also while a run goes on.
+  const planning = plannings(id);
+  const plan = useSyncExternalStore(planning.subscribe, planning.state);
+  const openedId = state.at === 'opened' && state.opened.state === 'ready' ? state.opened.project.id : null;
+  useEffect(() => {
+    if (openedId === id) void planning.load();
+  }, [planning, openedId, id]);
+  const [search] = useSearchParams();
 
   // Loading draws nothing, as the sample shell does.
   if (state.at === 'loading') return null;
@@ -180,8 +180,14 @@ export function LiveProjectShell({
   const { project } = opened;
   const usage = chatUsage ?? opened.usage;
   const current = fixedStage ?? stageParam ?? 'planning';
-  if (!isStageId(project.stages, current)) return <NotFound />;
-  const stage = project.stages.find((s) => s.id === current)!;
+  const stages = plan.stages ?? project.stages;
+  if (!isStageId(stages, current)) return <NotFound />;
+  const stage = stages.find((s) => s.id === current)!;
+  const planned = current === 'planning' || current === 'spec';
+  const asked = search.get('artifact');
+  const artifact: PlanningArtifact = current === 'spec' ? 'spec' : asked === 'decisions' || asked === 'pitch' ? asked : 'interview';
+  const drafts = ARTIFACTS.filter((a) => plan.drafts[a.id]).length;
+  const acceptedCount = ARTIFACTS.filter((a) => plan.accepted[a.id]).length;
   const base = '/p/' + encodeURIComponent(project.id) + '/';
   const used = usage?.used ?? 0;
   const cap = usage?.cap ?? 0;
@@ -193,7 +199,8 @@ export function LiveProjectShell({
   const banner = readiness ? (
     <div className="sp-banner" role="status" data-feature="F101">
       <p>
-        <b>{stage.name} readiness: {stage.text.toLowerCase()}.</b> No artifacts, approvals or evidence yet.
+        <b>{stage.name} readiness: {stage.text.toLowerCase()}.</b>{' '}
+        {planned && (drafts || acceptedCount) ? drafts + ' of 4 planning drafts written, ' + acceptedCount + ' accepted.' : 'No artifacts, approvals or evidence yet.'}
       </p>
     </div>
   ) : null;
@@ -242,7 +249,7 @@ export function LiveProjectShell({
           ) : null}
         </header>
         <StageBar
-          stages={project.stages}
+          stages={stages}
           current={stage.id}
           onSwitch={(next) => navigate(base + next)}
           onReadiness={() => setReadiness((open) => !open)}
@@ -263,10 +270,12 @@ export function LiveProjectShell({
             </section>
           ) : stage.id === 'design' ? (
             <LiveDesign key={project.id} project={project} chat={chat} banner={banner} />
+          ) : planned ? (
+            <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />
           ) : (
             <section className="sp-main" aria-label="Work area">
               {banner}
-              <Stage stage={stage} project={project} onPlanning={() => navigate(base + 'planning')} onDesign={() => navigate(base + 'design')} onAgents={() => navigate(base + 'usage')} />
+              <Stage stage={stage} onPlanning={() => navigate(base + 'planning')} onAgents={() => navigate(base + 'usage')} />
             </section>
           )}
         </div>

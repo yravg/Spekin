@@ -8,6 +8,7 @@ import type { ChatState, LiveChat } from '../data/chat';
 import type { LiveOpened, LiveProject, LiveProjects } from '../data/live';
 import type { OdClient } from '../data/od';
 import type { OdRunClient } from '../data/od-run';
+import { planningWith } from '../planning/fakes.testutil';
 import { isLiveProject, LiveProjectShell, type LiveView } from './LiveProjectShell';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -85,7 +86,8 @@ async function draw(path: string, projects: LiveProjects, chats: (id: string) =>
   const { chat } = fakeChat();
   return () => chat;
 })(), client: OdClient = engine, choices: Pick<OdRunClient, 'agentChoice' | 'chooseAgent'> = noChoices) {
-  const page = (view: LiveView) => <LiveProjectShell view={view} projects={projects} engine={client} chats={chats} choices={choices} />;
+  const planning = planningWith().planning;
+  const page = (view: LiveView) => <LiveProjectShell view={view} projects={projects} engine={client} chats={chats} choices={choices} plannings={() => planning} />;
   await act(async () =>
     root.render(
       <MemoryRouter initialEntries={[path]}>
@@ -128,15 +130,15 @@ describe('S35 live project (OD-A2)', () => {
     expect(stageButtons().map((b) => b.querySelector('.ss')?.textContent)).toEqual(Array(8).fill('Not started'));
     expect(container.querySelector('[aria-current="page"]')?.getAttribute('data-stage')).toBe('planning');
     expect(text()).toContain(yard.idea);
-    expect(text()).toContain('Nothing here yet');
+    expect(button('Start planning')).toBeTruthy();
     expect(text()).not.toMatch(NO_SAMPLE);
   });
 
   it('switches stages in place, each with an empty state and a next action', async () => {
     await draw('/p/p-1/planning', fake([ready]));
-    await click(stageButtons()[1]);
-    expect(at).toBe('/p/p-1/spec');
-    expect(container.querySelector('.sp-doc h2')?.textContent).toBe('Specification');
+    await click(stageButtons()[3]);
+    expect(at).toBe('/p/p-1/frontend');
+    expect(container.querySelector('.sp-doc h2')?.textContent).toBe('Frontend');
     expect(text()).toContain('Nothing here yet');
     await click(button('Go to Planning'));
     expect(at).toBe('/p/p-1/planning');

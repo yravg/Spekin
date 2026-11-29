@@ -147,6 +147,51 @@ impl FsStore {
         built.map(|()| record.clone())
     }
 
+    /// Every accepted revision of a project, by artifact.
+    pub fn revisions(&self, id: &str) -> Result<BTreeMap<String, Revision>, StoreError> {
+        let _guard = self.guard();
+        Ok(self
+            .read_state(id)?
+            .map(|file| file.revisions)
+            .unwrap_or_default())
+    }
+
+    /// Replace the stages of a stored project; nothing else in its record changes.
+    pub fn set_stages(&self, id: &str, stages: Vec<Stage>) -> Result<ProjectRecord, StoreError> {
+        let _guard = self.guard();
+        let mut record = self
+            .read_record(id)?
+            .ok_or_else(|| StoreError::NotFound(format!("project: {id}")))?;
+        if record.stages != stages {
+            record.stages = stages;
+            self.write(&self.writable_dir(id)?.join(PROJECT_FILE), &record)?;
+        }
+        Ok(record)
+    }
+
+    /// Store the next revision of an artifact, its first one included (`base` 0), together
+    /// with the state that carries its audit entry. One write: a refusal changes nothing.
+    pub fn commit_revision(
+        &self,
+        id: &str,
+        artifact: &str,
+        base: u32,
+        next: &Revision,
+        state: &ProjectState,
+    ) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let mut file = self
+            .read_state(id)?
+            .ok_or_else(|| StoreError::NotFound(format!("project: {id}")))?;
+        let current = file.revisions.get(artifact).map_or(0, |r| r.n);
+        if current != base {
+            return Err(StoreError::StaleRevision { base, current });
+        }
+        advance_state(&mut file, state)?;
+        file.revisions.insert(artifact.to_owned(), next.clone());
+        self.write(&self.writable_dir(id)?.join(STATE_FILE), &file)
+    }
+
     /// Write one seeded project (used by the shared store suite). Overwrites that
     /// project, the library and the skills audit.
     pub fn seed(&self, project_id: &str, seed: &StoreSeed) -> Result<(), StoreError> {

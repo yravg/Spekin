@@ -9,6 +9,8 @@
 //   [mock:stopwrite]   rewrite index.html, version 3, then talk for a minute (for Stop)
 //   [mock:fail]        exit 1 with an error on stderr, write nothing
 //   [mock:failwrite]   rewrite index.html, version 4, then exit 1
+// A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
+// writes the four planning files; changed interview answers are written into them.
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -45,6 +47,110 @@ function readPrompt() {
   });
 }
 
+/** The four planning files, built from the idea and the answers in the prompt. */
+async function planning(request) {
+  const idea = /"""\n([\s\S]*?)\n"""/.exec(request)?.[1] ?? 'the idea';
+  const given = new Map([...request.matchAll(/^- (Q\d+): (.*)$/gm)].filter((m) => !m[2].startsWith('asks:')).map((m) => [m[1], m[2]]));
+  const kind = /^\[spekin:planning:(\w+)\]/.exec(request)?.[1] ?? 'start';
+  const asked = /The request, in the words of the person:\n([\s\S]*?)\nEnd of the request\./.exec(request)?.[1] ?? '';
+  const who = given.get('Q1') ?? 'The project control lead who runs the weekly cost review.';
+  const often = given.get('Q2') ?? 'Every Friday before the cost review.';
+  const files = {
+    'interview.md': `# Interview
+
+Proposed answers for: ${idea}
+
+## Q1. Who uses it first?
+Answer: ${who}
+Assumption: One lead owns the weekly numbers.
+
+## Q2. How often is it read?
+Answer: ${often}
+Assumption: The review stays weekly.
+
+## Q3. Where do the budgets come from?
+Answer: A spreadsheet export per package.
+Assumption: No system integration in the first version.
+`,
+    'decisions.md': `# Decision log
+
+## D-001: The first user
+Decision: ${who}
+Why: The interview answer to Q1.
+Rejected: Every site user at once.
+From: Q1
+
+## D-002: Rhythm
+Decision: ${often}
+Why: The interview answer to Q2.
+Rejected: A live feed.
+From: Q2
+`,
+    'pitch.md': `# Pitch
+
+## Problem
+Package spend against budget is rebuilt by hand each week.
+
+## For whom
+${who}
+
+## Outcome
+One page that shows **which package is over**.
+
+## Smallest version
+- Import the budget sheet
+- Show spend against budget per package
+
+## Not now
+Forecasting.${asked ? '\n\nAsked: ' + asked : ''}
+
+## Risks
+<script>document.title = 'planted'</script> The sheet changes shape.
+`,
+    'spec.md': `# Specification
+
+## Requirements
+
+### R-001: Package view
+The system shall show spend against budget for every package.
+
+- A package over budget is marked.
+
+### R-002: Reading rhythm
+The system shall be ready for this rhythm: ${often}
+
+- The date of the last import is shown.
+
+| Id | Source |
+|----|--------|
+| R-001 | D-001 |
+| R-002 | D-002 |
+`,
+  };
+  const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
+  for (const [name, content] of Object.entries(files)) {
+    const file = join(process.cwd(), name);
+    await writeFile(file, content);
+    const id = 'toolu_mock_' + kind + '_' + name.replace('.', '_');
+    events.push({ type: 'tool_call', obs_id: id, name: 'Write', input: { file_path: file, content } }, { type: 'tool_result', obs_id: id, output: 'File written', status: 'ok' });
+  }
+  events.push({
+    type: 'report',
+    content: kind === 'start' ? 'Wrote the interview, the decision log, the pitch and the specification as drafts. Check the answer to Q1 first.' : 'Updated the four planning drafts with your changes. Check the pitch first.',
+  });
+  // Slow enough for a person, and the proof, to see the run going.
+  await reply(events, '150');
+}
+
+async function reply(events, delay) {
+  process.env.OD_MOCKS_TEXT_DELTAS = '1';
+  process.env.OD_MOCKS_DELTA_CHARS = '12';
+  process.env.OD_MOCKS_DELTA_MS = delay;
+  const { renderAsClaude } = await import(new URL('../../../../vendor/open-design/mocks/lib/format-claude.mjs', import.meta.url).href);
+  await renderAsClaude(events, { maxSleepMs: 0 });
+  process.exit(0);
+}
+
 export const page = (version) => `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Budget tracker v${version}</title>
@@ -55,6 +161,25 @@ export const page = (version) => `<!doctype html>
 `;
 
 const prompt = await readPrompt();
+
+/** The message text of the stream-json line, or the line itself. */
+function said(raw) {
+  try {
+    const found = [];
+    const walk = (v) => {
+      if (typeof v === 'string') found.push(v);
+      else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+    };
+    walk(JSON.parse(raw.split('\n')[0]));
+    return found.join('\n');
+  } catch {
+    return raw;
+  }
+}
+const text = said(prompt);
+const planningAt = text.lastIndexOf('[spekin:planning:');
+if (planningAt >= 0 && planningAt > text.lastIndexOf('[mock:')) await planning(text.slice(planningAt));
+
 const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite)\]/g)];
 const mode = marks.length ? marks[marks.length - 1][1] : 'v1';
 const file = join(process.cwd(), 'index.html');
@@ -66,10 +191,6 @@ if (mode === 'fail' || mode === 'failwrite') {
 }
 
 const slow = mode === 'slow' || mode === 'stopwrite';
-process.env.OD_MOCKS_TEXT_DELTAS = '1';
-process.env.OD_MOCKS_DELTA_CHARS = '12';
-process.env.OD_MOCKS_DELTA_MS = slow ? '600' : '20';
-const { renderAsClaude } = await import(new URL('../../../../vendor/open-design/mocks/lib/format-claude.mjs', import.meta.url).href);
 
 const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
 const write = async (version) => {
@@ -108,5 +229,4 @@ else {
     content: version === 1 ? 'Drew the budget tracker as index.html. It is a draft for you to review.' : 'Changed the budget tracker: new background and the new spent figure.',
   });
 }
-await renderAsClaude(events, { maxSleepMs: 0 });
-process.exit(0);
+await reply(events, slow ? '600' : '20');
