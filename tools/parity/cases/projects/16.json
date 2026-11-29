@@ -1,0 +1,20 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti/escape",
+    "name": "x"
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "invalid project id"
+    }
+  }
+}

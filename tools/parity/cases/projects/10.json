@@ -1,0 +1,46 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-clone",
+    "name": "Clone",
+    "pendingPrompt": "Copy https://example.invalid/yard",
+    "metadata": {
+      "kind": "prototype",
+      "intent": "web-clone"
+    }
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-clone",
+      "name": "Clone",
+      "skillId": null,
+      "designSystemId": null,
+      "pendingPrompt": "Copy https://example.invalid/yard",
+      "metadata": {
+        "kind": "prototype",
+        "intent": "web-clone",
+        "skipDiscoveryBrief": true,
+        "scenarioBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "pluginId": "example-web-clone",
+          "snapshotId": "8282e00f-a355-4fc6-ba78-d6e8b9c2b147",
+          "boundAt": 1795971355531
+        }
+      },
+      "appliedPluginSnapshotId": "8282e00f-a355-4fc6-ba78-d6e8b9c2b147",
+      "createdAt": 1795971355476,
+      "updatedAt": 1795971355476,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "25bde7ec-5376-4a7d-9693-20432a251e1f",
+    "appliedPluginSnapshotId": "8282e00f-a355-4fc6-ba78-d6e8b9c2b147"
+  }
+}

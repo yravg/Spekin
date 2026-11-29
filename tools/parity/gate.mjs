@@ -2,11 +2,14 @@
 // `npm run gate:od` (card OD-B0, ADR 0009): replays every recorded case against the Rust server and
 // compares status and body by the rules in rules.json. Exit 1 when a group listed in ported.json is
 // below 100%; other groups are report-only. Exit 2 when the gate cannot run.
-// Start the server first (npm run server). SPK_API_PORT (8787) picks its port.
+// Start the server first (npm run server). SPK_API_PORT (8787) picks its port. A stateful group
+// (rules.json, card OD-B2) needs an empty data folder; it is replayed in order, with the ids the
+// server creates carried into later requests, on the group's mount path. SPEKIN_PARITY_TARGET=engine
+// says the target is OpenDesign's daemon (the self-check): recorded paths, no mount.
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { LOOPBACK, compareCase, createEventParser, gateExitCode, groupStatus, isEventStream, loadCases, localRedactor, parseBody, port, readPorted, reportMarkdown, rulesFor } from './lib.mjs';
+import { LOOPBACK, compareCase, createEventParser, createIdMap, gateExitCode, groupStatus, isEventStream, loadCases, localRedactor, parseBody, port, readPorted, reportMarkdown, rulesFor, valueAt } from './lib.mjs';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
@@ -75,15 +78,38 @@ function replay(recorded, { port: target, redactor, timeoutMs }) {
   });
 }
 
-export async function runGate({ casesDir, port: target, rules, ported, redactor, timeoutMs = TIMEOUT_MS }) {
+/**
+ * A stateful group's cases only make sense on a server that holds none of their records. A server
+ * that does not have the group at all (404) is left to the replay, which says "not ported".
+ */
+async function requireEmpty(group, { fresh }, mount, options) {
+  if (!fresh) return;
+  const answer = await replay({ method: 'GET', path: mount + fresh.path, query: '', headers: {}, body: null }, options);
+  const held = valueAt(answer.response, fresh.empty);
+  if (answer.status === 200 && Array.isArray(held) && held.length) {
+    throw new Error('the "' + group + '" cases need an empty data folder, and the server on ' + LOOPBACK + ':' + options.port + ' already holds ' + held.length + ' record(s): start it with a new SPEKIN_DATA (npm run gate:od:fixture does)');
+  }
+}
+
+/** `engine`: the target is OpenDesign's daemon itself, which has the recorded paths (no mount). */
+export async function runGate({ casesDir, port: target, rules, ported, redactor, timeoutMs = TIMEOUT_MS, engine = false }) {
   const groups = {};
+  const options = { port: target, redactor, timeoutMs };
   // One at a time, in recorded order: later cases may depend on what earlier ones changed.
   for (const [group, list] of Object.entries(loadCases(casesDir))) {
     const groupRules = rulesFor(rules, group);
+    const mount = engine ? '' : (groupRules.mount ?? '');
+    if (groupRules.stateful) await requireEmpty(group, groupRules, mount, options);
+    const ids = createIdMap(groupRules.capture);
     const results = [];
     for (const recorded of list) {
-      const actual = await replay(recorded, { port: target, redactor, timeoutMs });
-      const diffs = compareCase(recorded, actual, groupRules);
+      const { path, query, headers, body } = ids.swap({ path: recorded.path, query: recorded.query, headers: recorded.headers, body: recorded.bodyKind === 'base64' ? null : recorded.body });
+      const sent = { ...recorded, path: mount + path, query, headers, body: recorded.bodyKind === 'base64' ? recorded.body : body };
+      const actual = await replay(sent, options);
+      const field = recorded.kind === 'events' ? 'events' : 'response';
+      ids.learn(recorded[field], actual[field]);
+      const expected = recorded.kind === 'base64' ? recorded : { ...recorded, [field]: ids.swap(recorded[field]) };
+      const diffs = compareCase(expected, actual, groupRules);
       results.push({ n: recorded.n, method: recorded.method, path: recorded.path, query: recorded.query, ok: diffs.length === 0, actualStatus: actual.status, diffs });
     }
     groups[group] = { ...groupStatus(results), results };
@@ -96,18 +122,20 @@ async function main() {
   const root = here('../..');
   const target = port(process.env, 'SPK_API_PORT', 8787);
   const ported = readPorted(here('./ported.json'));
+  const engine = process.env.SPEKIN_PARITY_TARGET === 'engine';
   const { groups, exitCode, report } = await runGate({
     casesDir: here('./cases'),
     port: target,
     rules: JSON.parse(readFileSync(here('./rules.json'), 'utf8')),
     ported,
     redactor: localRedactor(process.env, root),
+    engine,
   });
   mkdirSync(here('./out'), { recursive: true });
   writeFileSync(here('./out/report.md'), report);
 
   const names = [...new Set([...Object.keys(groups), ...ported])].sort();
-  console.log('Parity against the Rust server on ' + LOOPBACK + ':' + target);
+  console.log('Parity against ' + (engine ? 'the engine' : 'the Rust server') + ' on ' + LOOPBACK + ':' + target);
   if (!names.length) console.log('  no cases are recorded');
   for (const name of names) console.log('  ' + name.padEnd(16) + (groups[name]?.label ?? 'no cases') + (ported.includes(name) ? '  (required)' : ''));
   console.log('Report: tools/parity/out/report.md');

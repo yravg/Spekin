@@ -1,0 +1,28 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti.plain_1",
+    "name": "  Plain  ",
+    "customInstructions": "Use plain words."
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti.plain_1",
+      "name": "Plain",
+      "skillId": null,
+      "designSystemId": null,
+      "customInstructions": "Use plain words.",
+      "createdAt": 1795971355750,
+      "updatedAt": 1795971355750,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "13c2bbeb-dfee-49f1-af22-03b3cc82f233"
+  }
+}

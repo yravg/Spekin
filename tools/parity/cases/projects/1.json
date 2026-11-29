@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "projects": []
+  }
+}

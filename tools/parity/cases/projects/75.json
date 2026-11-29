@@ -1,0 +1,16 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-bad/tabs",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "tabs": []
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "project not found"
+  }
+}

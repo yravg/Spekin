@@ -242,3 +242,83 @@ test('a Rust server that is not running is an error, not a report of "not ported
   await new Promise((r) => gone.close(r));
   await assert.rejects(runGate({ casesDir: cases(t, [c('/api/health')]), port: dead, rules: {}, ported: [], redactor }), /not answering.*SPK_API_PORT/);
 });
+
+// ---- Stateful groups (card OD-B2) ----
+
+const uuid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const STATEFUL = { groups: { things: { stateful: true, mount: '/od', capture: ['$.thing.id'], fresh: { path: '/api/things', empty: '$.things' } } } };
+
+/** A tiny store that mints its own ids, as the engine does. */
+async function things(t, { first = 100, prefix = '/od' } = {}) {
+  const stored = new Map();
+  const seen = [];
+  let next = first;
+  const port = await fake(t, (req, res, body) => {
+    seen.push(req.method + ' ' + req.url);
+    if (!req.url.startsWith(prefix + '/api/things')) return json(res, 404, {});
+    const id = req.url.slice((prefix + '/api/things').length + 1).split('?')[0];
+    if (req.method === 'POST') {
+      const thing = { id: uuid(next++), name: JSON.parse(body).name, createdAt: Date.now() };
+      stored.set(thing.id, thing);
+      return json(res, 200, { thing });
+    }
+    if (!id) return json(res, 200, { things: [...stored.values()] });
+    const thing = stored.get(id);
+    if (!thing) return json(res, 404, { error: 'not found' });
+    if (req.method === 'DELETE') return json(res, 200, { ok: stored.delete(id) });
+    return json(res, 200, { thing });
+  });
+  return { port, seen, stored };
+}
+
+const flow = (t) => {
+  const d = tmp(t);
+  const at = { createdAt: 1 };
+  const one = { id: uuid(1), name: 'a', ...at };
+  const two = { id: uuid(2), name: 'b', ...at };
+  const step = (method, path, response, extra = {}) => ({ method, path, query: '', headers: {}, body: null, status: 200, kind: 'json', response, ...extra });
+  const post = (thing) => step('POST', '/api/things', { thing }, { headers: { 'content-type': 'application/json' }, body: { name: thing.name } });
+  for (const c of [
+    step('GET', '/api/things', { things: [] }),
+    post(one),
+    post(two),
+    step('GET', '/api/things/' + two.id, { thing: two }),
+    step('DELETE', '/api/things/' + one.id, { ok: true }),
+    step('GET', '/api/things', { things: [two] }),
+    step('DELETE', '/api/things/' + one.id, { error: 'not found' }, { status: 404 }),
+  ]) saveCase(d, c, { groups: { things: { stateful: true, ignore: ['$..createdAt'] } } });
+  return d;
+};
+const gateRules = { all: { ignore: ['$..createdAt'] }, ...STATEFUL };
+
+test('a stateful group replays in order on the mount path with the new ids in later requests and answers', async (t) => {
+  const server = await things(t);
+  const result = await runGate({ casesDir: flow(t), port: server.port, rules: gateRules, ported: ['things'], redactor });
+  assert.equal(result.groups.things.label, 'ported 100%', result.report);
+  assert.equal(result.exitCode, 0);
+  assert.deepEqual(server.seen, [
+    'GET /od/api/things', // the empty-data check
+    'GET /od/api/things', 'POST /od/api/things', 'POST /od/api/things',
+    'GET /od/api/things/' + uuid(101), 'DELETE /od/api/things/' + uuid(100), 'GET /od/api/things', 'DELETE /od/api/things/' + uuid(100),
+  ]);
+});
+
+test('replaying against the engine itself uses the recorded paths', async (t) => {
+  const server = await things(t, { prefix: '' });
+  const result = await runGate({ casesDir: flow(t), port: server.port, rules: gateRules, ported: ['things'], redactor, engine: true });
+  assert.equal(result.groups.things.label, 'ported 100%', result.report);
+});
+
+test('a stateful group refuses a server that already holds data', async (t) => {
+  const server = await things(t);
+  server.stored.set('old', { id: 'old' });
+  await assert.rejects(runGate({ casesDir: flow(t), port: server.port, rules: gateRules, ported: ['things'], redactor }), /things.*empty data folder/);
+  assert.deepEqual(server.seen, ['GET /od/api/things'], 'nothing was replayed over it');
+});
+
+test('a stateful group the server does not have is "not ported", not an error', async (t) => {
+  const port = await fake(t, (req, res) => json(res, 404, {}));
+  const result = await runGate({ casesDir: flow(t), port, rules: gateRules, ported: [], redactor });
+  assert.equal(result.groups.things.label, 'not ported');
+  assert.equal(result.exitCode, 0);
+});

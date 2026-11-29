@@ -1,0 +1,20 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-gate-log",
+    "name": "Second gate log"
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "SqliteError: UNIQUE constraint failed: projects.id"
+    }
+  }
+}

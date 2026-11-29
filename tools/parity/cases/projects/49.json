@@ -1,0 +1,25 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti.plain_1",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "metadata": null
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti.plain_1",
+      "name": "Plain",
+      "skillId": null,
+      "designSystemId": null,
+      "pendingPrompt": "",
+      "createdAt": 1795971355750,
+      "updatedAt": 1795971356900,
+      "lastUserQueryAt": null
+    }
+  }
+}

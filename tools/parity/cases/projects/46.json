@@ -1,0 +1,37 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-berth-board",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "metadata": {
+      "kind": "prototype"
+    },
+    "customInstructions": "Berths first."
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-berth-board",
+      "name": "Berth board",
+      "skillId": null,
+      "designSystemId": "default",
+      "metadata": {
+        "kind": "prototype",
+        "strategyBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "taskProfile": "prototype",
+          "boundAt": 1795971354976
+        }
+      },
+      "customInstructions": "Berths first.",
+      "createdAt": 1795971354976,
+      "updatedAt": 1795971356788,
+      "lastUserQueryAt": null
+    }
+  }
+}

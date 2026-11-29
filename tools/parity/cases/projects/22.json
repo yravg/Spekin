@@ -1,0 +1,24 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-bad",
+    "name": "x",
+    "metadata": {
+      "kind": "prototype",
+      "fromTrustedPicker": true
+    }
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "fromTrustedPicker can only be set via POST /api/import/folder"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-gate-log",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "metadata": {
+      "kind": "prototype",
+      "baseDir": "/tmp"
+    }
+  },
+  "status": 400,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "BAD_REQUEST",
+      "message": "baseDir can only be set via POST /api/import/folder"
+    }
+  }
+}

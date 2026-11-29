@@ -1,0 +1,44 @@
+{
+  "method": "POST",
+  "path": "/api/projects",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-crane-photo",
+    "name": "Crane photo",
+    "metadata": {
+      "kind": "image"
+    },
+    "pluginInputs": {
+      "subject": "A yard crane at dawn"
+    }
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "project": {
+      "id": "meranti-crane-photo",
+      "name": "Crane photo",
+      "skillId": null,
+      "designSystemId": null,
+      "metadata": {
+        "kind": "image",
+        "scenarioBinding": {
+          "schemaVersion": 1,
+          "provenance": "automatic_default",
+          "pluginId": "od-media-generation",
+          "snapshotId": "8f415f66-dbb6-44d9-9231-58ab441b56fb",
+          "boundAt": 1795971355331
+        }
+      },
+      "appliedPluginSnapshotId": "8f415f66-dbb6-44d9-9231-58ab441b56fb",
+      "createdAt": 1795971355274,
+      "updatedAt": 1795971355274,
+      "lastUserQueryAt": null
+    },
+    "conversationId": "9612b9a0-fc0d-4ccb-bed3-5be4ded3e697",
+    "appliedPluginSnapshotId": "8f415f66-dbb6-44d9-9231-58ab441b56fb"
+  }
+}
