@@ -16,6 +16,7 @@ export const BOARD_META = {
   S37: { stage: 'Backend to Deployment', layers: ['core', 'ui'] },
   S38: { stage: 'All stages', layers: ['genui', 'core'] },
   T01: { stage: 'Design review on the go', layers: ['ui'] },
+  T02: { stage: 'Desktop at 1024', layers: ['ui'] },
   S40: { stage: 'All stages', layers: ['ui', 'core', 'agent'] },
 };
 

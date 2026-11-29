@@ -30793,5 +30793,894 @@
       }
     ],
     "later": []
+  },
+  {
+    "board": "T02-desktop-1024.dc.html",
+    "hash": "79ad5079cf6e498c",
+    "screen": "T02",
+    "features": [
+      "F543",
+      "F101",
+      "F102",
+      "F103",
+      "F104",
+      "F105",
+      "F106",
+      "F107",
+      "F108",
+      "F109",
+      "F111",
+      "F112",
+      "F114",
+      "F115",
+      "F116",
+      "F181",
+      "F182",
+      "F184",
+      "F185",
+      "F186",
+      "F187",
+      "F188",
+      "F189",
+      "F193",
+      "F195",
+      "F221",
+      "F227",
+      "F232",
+      "F233",
+      "F261",
+      "F262",
+      "F263",
+      "F264",
+      "F266",
+      "F267",
+      "F268",
+      "F269",
+      "F271",
+      "F272",
+      "F273",
+      "F274"
+    ],
+    "states": [
+      {
+        "state": "s30",
+        "entry": "Projects > Meranti Yard > DESIGN.md (Visual review) with the window at 1024 by 768.",
+        "data": "The S30 Visual review html (sample/parts/style.mjs → STYLE_TOKENS, STYLE_CTX)."
+      },
+      {
+        "state": "s32",
+        "entry": "S32 Applied in place with the window at 1024 by 768.",
+        "data": "The S32 Applied in place html (sample/parts/review.mjs)."
+      },
+      {
+        "state": "s34",
+        "entry": "Hand off > Copy for a coding agent with the window at 1024 by 768.",
+        "data": "The S34 Copied html (sample/parts/delivery.mjs → DELIVERY_PROMPT, DELIVERY_FRAMEWORKS)."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes DESIGN.md from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes REF-02 Site cost report from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes REF-03 Package status page from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Filters the module stack to the Inferred tokens",
+        "feature": "F185"
+      },
+      {
+        "does": "Puts this prompt in the composer; nothing runs until Send",
+        "feature": "F186"
+      },
+      {
+        "does": "Puts this prompt in the composer; nothing runs until Send",
+        "feature": "F193"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Variance flows in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows F-03 Variance table in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows DESIGN.md in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Style · learned in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens S34: downloads only accepted revisions with a fixed revision manifest",
+        "feature": "F195"
+      },
+      {
+        "does": "Uses the style learned from the imported references",
+        "feature": "F181"
+      },
+      {
+        "does": "Designs with no learned style: only the yravg default tokens from DESIGN.md apply",
+        "feature": "F181"
+      },
+      {
+        "does": "Opens the list of saved styles of this project (2) to apply one",
+        "feature": "F181"
+      },
+      {
+        "does": "When on, every new reference adds Inferred tokens to this style; nothing confirmed is replaced",
+        "feature": "F182"
+      },
+      {
+        "does": "Shows the visual summary: colours, type, spacing, radii, icons, sample controls",
+        "feature": "F184"
+      },
+      {
+        "does": "Shows DESIGN.md as editable Markdown; it is the same draft as the Visual tab",
+        "feature": "F188"
+      },
+      {
+        "does": "Shows only all tokens in the module stack",
+        "feature": "F185"
+      },
+      {
+        "does": "Shows only accepted tokens in the module stack",
+        "feature": "F185"
+      },
+      {
+        "does": "Shows only inferred tokens in the module stack",
+        "feature": "F185"
+      },
+      {
+        "does": "Shows only conflict tokens in the module stack",
+        "feature": "F185"
+      },
+      {
+        "does": "Accepts every Inferred token into the style draft (not the spec); conflicts stay open",
+        "feature": "F186"
+      },
+      {
+        "does": "Opens the diff proposal for DESIGN.md r3 to r4; nothing is written until you accept it in S08",
+        "feature": "F189"
+      },
+      {
+        "does": "Collapses the Palette module; the draft is unchanged",
+        "feature": "F184"
+      },
+      {
+        "does": "Opens the conflict card: keep the confirmed token or propose the inferred one",
+        "feature": "F187"
+      },
+      {
+        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "feature": "F186"
+      },
+      {
+        "does": "Dismisses this inferred token; a later reference may infer it again",
+        "feature": "F186"
+      },
+      {
+        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "feature": "F186"
+      },
+      {
+        "does": "Dismisses this inferred token; a later reference may infer it again",
+        "feature": "F186"
+      },
+      {
+        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "feature": "F186"
+      },
+      {
+        "does": "Dismisses this inferred token; a later reference may infer it again",
+        "feature": "F186"
+      },
+      {
+        "does": "Collapses the Spacing module; the draft is unchanged",
+        "feature": "F184"
+      },
+      {
+        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "feature": "F186"
+      },
+      {
+        "does": "Dismisses this inferred token; a later reference may infer it again",
+        "feature": "F186"
+      },
+      {
+        "does": "Collapses the Type module; the draft is unchanged",
+        "feature": "F184"
+      },
+      {
+        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "feature": "F186"
+      },
+      {
+        "does": "Dismisses this inferred token; a later reference may infer it again",
+        "feature": "F186"
+      },
+      {
+        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "feature": "F186"
+      },
+      {
+        "does": "Dismisses this inferred token; a later reference may infer it again",
+        "feature": "F186"
+      },
+      {
+        "does": "Collapses the Radii and icons module; the draft is unchanged",
+        "feature": "F184"
+      },
+      {
+        "does": "Opens the conflict card: keep the confirmed token or propose the inferred one",
+        "feature": "F187"
+      },
+      {
+        "does": "Accepts this token into the style draft; the spec stays unchanged until you promote",
+        "feature": "F186"
+      },
+      {
+        "does": "Dismisses this inferred token; a later reference may infer it again",
+        "feature": "F186"
+      },
+      {
+        "does": "Collapses the Sample controls module; the draft is unchanged",
+        "feature": "F184"
+      },
+      {
+        "does": "Opens frame actions: duplicate, compare, hand off",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the References of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Tokens of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the History of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Opens this reference in S28 to see the original image and its crop",
+        "feature": "F193"
+      },
+      {
+        "does": "Opens this reference in S28 to see the original image and its crop",
+        "feature": "F193"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes F-03 · Forecast cell P-03 from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes F-03 Variance table from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes DESIGN.md from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes R-DASH-014 from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Puts this prompt in the composer; nothing runs until Send",
+        "feature": "F114"
+      },
+      {
+        "does": "Puts this prompt in the composer; nothing runs until Send",
+        "feature": "F114"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Variance flows in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows F-03 Variance table in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows F-04 Alert drawer in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows DESIGN.md in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Spec §3 in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens S34: downloads only accepted revisions with a fixed revision manifest",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows the selected artifact as Canvas",
+        "feature": "F105"
+      },
+      {
+        "does": "Shows the selected artifact as Preview",
+        "feature": "F105"
+      },
+      {
+        "does": "Shows the selected artifact as Document",
+        "feature": "F105"
+      },
+      {
+        "does": "Shows the selected artifact as Compare",
+        "feature": "F105"
+      },
+      {
+        "does": "Undoes the last draft edit on this board",
+        "feature": "F116"
+      },
+      {
+        "does": "Redoes the last undone draft edit",
+        "feature": "F116"
+      },
+      {
+        "does": "Opens the revision list of the selected artifact",
+        "feature": "F108"
+      },
+      {
+        "does": "Reopens the popover on this part with the last instruction, to refine it or to ask a question about it",
+        "feature": "F227"
+      },
+      {
+        "does": "Hold to show the original of the whole frame in place; release to return to the change",
+        "feature": "F232"
+      },
+      {
+        "does": "Undoes this change and its related values in one step",
+        "feature": "F233"
+      },
+      {
+        "does": "Keeps the change as a draft and closes this bar; it is accepted later in the review (S33)",
+        "feature": "F227"
+      },
+      {
+        "does": "Selects frames; with Ask on select on, a click inside a frame selects a part",
+        "feature": "F221"
+      },
+      {
+        "does": "Pans the board; Space-drag does the same",
+        "feature": "F221"
+      },
+      {
+        "does": "Starts an empty frame",
+        "feature": "F221"
+      },
+      {
+        "does": "Adds a text note to the board",
+        "feature": "F221"
+      },
+      {
+        "does": "Drops a numbered nitpick pin on a frame region, for review in S33",
+        "feature": "F221"
+      },
+      {
+        "does": "Imports a PNG, JPEG or WebP the user picks as a reference image",
+        "feature": "F221"
+      },
+      {
+        "does": "When on, selecting a part of a frame opens the change popover; nothing is sent until Send",
+        "feature": "F221"
+      },
+      {
+        "does": "Zooms the board out; UI text keeps its size",
+        "feature": "F221"
+      },
+      {
+        "does": "Zooms the board in",
+        "feature": "F221"
+      },
+      {
+        "does": "Fits the selected frame in view",
+        "feature": "F221"
+      },
+      {
+        "does": "Opens frame actions: duplicate, compare, hand off",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Changes of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Part of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Links of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Opens Compare: the original F-03 r6 beside the draft, every differing value marked",
+        "feature": "F232"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes F-01 Portfolio overview from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes F-03 Variance table from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes DESIGN.md from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Shows the check as a plain table",
+        "feature": "F273"
+      },
+      {
+        "does": "Puts this prompt in the composer; nothing runs until Send",
+        "feature": "F273"
+      },
+      {
+        "does": "Puts this prompt in the composer; nothing runs until Send",
+        "feature": "F273"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Variance flows in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows F-03 Variance table in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Hand off in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "This screen is already open; the button reopens it with your last selection",
+        "feature": "F261"
+      },
+      {
+        "does": "Opens S25, which exports the whole living spec. A hand-off does not replace it",
+        "feature": "F272"
+      },
+      {
+        "does": "Lists earlier hand-offs: manifest, who, when. They never change",
+        "feature": "F274"
+      },
+      {
+        "does": "Shows every item",
+        "feature": "F263"
+      },
+      {
+        "does": "Shows only accepted revisions",
+        "feature": "F263"
+      },
+      {
+        "does": "Shows drafts, takes and references",
+        "feature": "F263"
+      },
+      {
+        "does": "Removes F-01 r4 from the hand-off; the manifest on the right updates at once",
+        "feature": "F262"
+      },
+      {
+        "does": "Removes F-03 r6 from the hand-off; the manifest on the right updates at once",
+        "feature": "F262"
+      },
+      {
+        "does": "Removes DESIGN.md r3 from the hand-off; the manifest on the right updates at once",
+        "feature": "F262"
+      },
+      {
+        "does": "Cannot be ticked. Draft, not accepted. Accept it in review first.",
+        "feature": "F263"
+      },
+      {
+        "does": "Cannot be ticked. Pending alternatives are never bundled. Accept one take first.",
+        "feature": "F263"
+      },
+      {
+        "does": "Cannot be ticked. Reference image, not a design frame.",
+        "feature": "F263"
+      },
+      {
+        "does": "Ticks every accepted revision; drafts, takes and references are never ticked",
+        "feature": "F263"
+      },
+      {
+        "does": "Unticks everything",
+        "feature": "F262"
+      },
+      {
+        "does": "Shows the manifest of this hand-off",
+        "feature": "F264"
+      },
+      {
+        "does": "Shows the files of this hand-off",
+        "feature": "F266"
+      },
+      {
+        "does": "Shows the agent prompt of this hand-off",
+        "feature": "F269"
+      },
+      {
+        "does": "Regenerates DESIGN.md from the accepted frames only; changes no frame",
+        "feature": "F271"
+      },
+      {
+        "does": "Writes React into GUIDE.md and the pasted prompt; the frame files do not change",
+        "feature": "F267"
+      },
+      {
+        "does": "Writes Vue.js into GUIDE.md and the pasted prompt; the frame files do not change",
+        "feature": "F267"
+      },
+      {
+        "does": "Writes Svelte into GUIDE.md and the pasted prompt; the frame files do not change",
+        "feature": "F267"
+      },
+      {
+        "does": "Writes Next.js into GUIDE.md and the pasted prompt; the frame files do not change",
+        "feature": "F267"
+      },
+      {
+        "does": "Writes JS into GUIDE.md and the pasted prompt; the frame files do not change",
+        "feature": "F267"
+      },
+      {
+        "does": "Runs the privacy check, seals the manifest, then saves the zip; the server records who exported what",
+        "feature": "F266"
+      },
+      {
+        "does": "Copies the same text again; the manifest stays m-0007",
+        "feature": "F267"
+      },
+      {
+        "does": "Dismisses the toast; the clipboard keeps the text",
+        "feature": "F268"
+      }
+    ],
+    "later": [
+      "Share and comment links (deferred in the browser MVP, R-WS-3)",
+      "Share and comment links (deferred in the browser MVP, R-WS-3)",
+      "Share and comment links (deferred in the browser MVP, R-WS-3)",
+      "A single expiring link instead of the long text; expiry must be checked on the server (LATER)"
+    ]
   }
 ]

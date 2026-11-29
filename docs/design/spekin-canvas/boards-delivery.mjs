@@ -283,6 +283,7 @@ ${code([['{ "items": [', ''], ['  { "package_id": "P-03", "variance_pct": "6.40"
     t6b: note('<b>Export</b> records actor, pack and time. Secrets are masked and private references stay out.', 'left:768px;top:768px;max-width:290px'),
   };
 
+  K.RAW.S34_copied = v4;
   const V = (id, label, html, entry, data) => ({ id, label, html, entry, data });
   const P34 = 'sample/parts/delivery.mjs → ';
   return [{

@@ -78,13 +78,13 @@ for (const b of manifest) {
     const sb = bp.locator('.vw button[data-state="' + st.state + '"]');
     if (await sb.count()) await sb.first().click();
     await bp.evaluate(() => document.fonts.ready);
-    // Device boards (T01) draw each screen at its design size inside a scaled frame (.mod-dsc). A path state with
+    // Device boards draw each screen at its design size inside a frame: T01 scaled (.mod-dsc), T02 at 1024 (.sp-dframe). A path state with
     // "frame": { "index": n } compares the nth frame: scale removed, phone status and home bars hidden, other frames hidden.
     const frame = p?.frame;
     let bApp;
     if (frame) {
       // Pick the frame inside the visible window by position: hiding the other frames must not change which one this is.
-      bApp = bp.locator('.spwin:has(.mod-dsc)').filter({ visible: true }).first().locator('.mod-dsc').nth(frame.index || 0);
+      bApp = bp.locator('.spwin:has(.mod-dsc, .sp-dframe)').filter({ visible: true }).first().locator('.mod-dsc, .sp-dframe').nth(frame.index || 0);
       await bApp.evaluate((el) => {
         const win = el.closest('.spwin');
         for (const d of win.querySelectorAll('.mod-dv, .mod-spec, .mod-st')) if (!d.contains(el)) d.style.visibility = 'hidden';
@@ -122,7 +122,8 @@ for (const b of manifest) {
         else if (s.type) await ap.locator(s.type[0]).first().fill(s.type[1], { timeout: STEP_MS });
         else throw new Error('unknown step ' + JSON.stringify(s));
       }
-      await ap.waitForSelector('[data-screen="' + b.screen + '"]', { timeout: STEP_MS });
+      // T02 draws other screens (S30, S32, S34) at 1024: the path names the screen the app renders.
+      await ap.waitForSelector('[data-screen="' + (p.screen || b.screen) + '"]', { timeout: STEP_MS });
     } catch (e) { r.reasons.push('not reached: ' + e.message.split('\n')[0]); await ap.close(); if (actx !== ctx) await actx.close(); continue; }
     await ap.evaluate(() => document.fonts.ready);
     const aApp = frame ? ap.locator('body') : ap.locator(APP_ROOT).first();

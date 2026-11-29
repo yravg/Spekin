@@ -335,6 +335,7 @@ ${nextRows([['Send the gap to review in S08', 'Adds GAP-07 to S08 review with it
   };
   const withN = (v, k) => v + NS[k].join('');
 
+  K.RAW.S30_review = vReview;
   return [
     {
       file: 'S30-style-review', code: 'S30', tier: 'STYLE', name: 'Style review: tokens learned from references',

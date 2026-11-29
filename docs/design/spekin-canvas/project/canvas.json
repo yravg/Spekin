@@ -232,8 +232,16 @@
    "title": "S37 · Build contracts and release readiness",
    "is_interactive": true
   },
-  "S36-models-usage.dc.html": {
+  "T02-desktop-1024.dc.html": {
    "x": 0,
+   "y": 69814,
+   "w": 1900,
+   "h": 1571,
+   "title": "T02 · Desktop at 1024: the same screens in a smaller window",
+   "is_interactive": true
+  },
+  "S36-models-usage.dc.html": {
+   "x": 2020,
    "y": 69814,
    "w": 1900,
    "h": 5060,
@@ -241,8 +249,8 @@
    "is_interactive": true
   },
   "T01-tablet-phone.dc.html": {
-   "x": 2020,
-   "y": 69814,
+   "x": 0,
+   "y": 74994,
    "w": 1900,
    "h": 3543,
    "title": "T01 · Tablet and phone: frame list, review and hand off",
@@ -250,7 +258,7 @@
   },
   "S40-skills-library.dc.html": {
    "x": 0,
-   "y": 75294,
+   "y": 78957,
    "w": 1900,
    "h": 3087,
    "title": "S40 · Skills library: free templates, your own copies, GitHub sources that update",
@@ -286,6 +294,7 @@
   "S33-review-accept.dc.html",
   "S34-coding-handoff.dc.html",
   "S37-build-contracts.dc.html",
+  "T02-desktop-1024.dc.html",
   "S36-models-usage.dc.html",
   "T01-tablet-phone.dc.html",
   "S40-skills-library.dc.html"
@@ -377,7 +386,7 @@
   },
   "t12": {
    "x": 0,
-   "y": 74994,
+   "y": 78657,
    "text": "Skills library",
    "kind": "title1",
    "maxW": 1600

@@ -27,7 +27,8 @@ for (const f of fs.readdirSync(root).filter((x) => x.endsWith('.dc.html') && (!o
     if (btns) { await p.locator('.vw button').nth(k).click(); await p.waitForTimeout(350); }
     await p.screenshot({ path: `${out}/${n}${btns ? '-' + k : ''}.png`, fullPage: true });
     const o = await p.evaluate(() => {
-      const over = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => sel + ':' + (e.getAttribute('aria-label') || e.className)).slice(0, 3);
+      // Inside a 1024 frame (T02) a panel that scrolls vertically on purpose (overflow-y auto) is the design, not an overflow.
+      const over = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.scrollWidth > e.clientWidth + 1 || (e.scrollHeight > e.clientHeight + 1 && !(e.closest('.sp-dframe') && /auto|scroll/.test(getComputedStyle(e).overflowY)))).map((e) => sel + ':' + (e.getAttribute('aria-label') || e.className)).slice(0, 3);
       const win = document.querySelector('.spwin')?.getBoundingClientRect();
       return { h: Math.ceil(document.querySelector('.board').getBoundingClientRect().height), pageX: document.documentElement.scrollWidth > 1900,
         panels: [...over('.sp-msgs'), ...over('.sp-ib'), ...over('.sp-doc'), ...over('.sp-tabs'), ...over('.sp-top'), ...over('.sp-chat'), ...over('.sp-stagebar'), ...over('.sp-tool'), ...over('.sp-banner'), ...over('.sp-insp')].join(' ') || 0,
