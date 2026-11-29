@@ -67,7 +67,7 @@ describe('S30 Style review (IMP-08)', () => {
     const review = renderToStaticMarkup(<StyleReviewWorkArea initialMode="review" />);
     expect(review).toContain('Meranti Yard style');
     expect(review).toContain('Draft · not in the spec');
-    expect(review).toContain('Accept 9 inferred');
+    expect(review).toContain('Accept 9 to draft');
     expect(review).toContain('Promote to spec');
 
     const markdown = renderToStaticMarkup(<StyleReviewWorkArea initialMode="markdown" />);
@@ -85,5 +85,26 @@ describe('S30 Style review (IMP-08)', () => {
     expect(accepted).toContain('In the spec · r4');
     expect(accepted).toContain(STYLE_NEWTOKEN.name);
     expect(accepted).toContain(STYLE_NEWREF.name);
+  });
+
+  it('C-03: a local accept only adds to the draft, with no revision, until S08 accepts a proposal', () => {
+    const only = 'no revision, and nothing is in the spec until S08 accepts a proposal';
+    const review = renderToStaticMarkup(<StyleReviewWorkArea initialMode="review" />);
+    expect(review).toContain('aria-label="Accept Table band to draft"');
+    expect(review).toContain(`data-does="Adds this token to the style draft only: ${only}"`);
+    expect(review).toContain('Accept 9 to draft');
+    expect(review).toContain(`data-does="Adds every Inferred token to the style draft only: ${only}; conflicts stay open"`);
+    expect(review).toContain(`Accepting adds a token to the draft only: ${only}.`);
+
+    const conflict = renderToStaticMarkup(<StyleReviewWorkArea initialMode="conflict" />);
+    expect(conflict).toContain(`data-does="Adds every Inferred token to the style draft only: ${only}; conflicts stay open"`);
+
+    const learning = renderToStaticMarkup(<StyleReviewWorkArea initialMode="learning" />);
+    expect(learning).toContain('Accept to draft');
+    expect(learning).toContain('Available when learning ends, so you review the whole draft once. Accepting adds to the draft only');
+
+    // The only accept that makes a revision is the proposal accept in S08.
+    const accepted = renderToStaticMarkup(<StyleReviewWorkArea initialMode="accepted" />);
+    expect(accepted).toContain('One S08 accept, one Revision');
   });
 });
