@@ -124,12 +124,13 @@ try {
     await page.locator('[data-live="ready"]').waitFor({ timeout: 60_000 });
   };
 
-  await page.goto(WEB + '/', { waitUntil: 'networkidle' });
-  await page.locator('button[data-feature="F126"][data-does^="Opens Meranti Yard"]').first().click();
+  // The sample project the Rust server is seeded with: Projects home lists real projects only (OD-A2),
+  // so its link is typed.
+  await page.goto(WEB + '/p/meranti-yard/design', { waitUntil: 'networkidle' });
   // The usage meter in the top bar opens S36.
   await page.locator('.sp-meter').click();
   await toLocalCli();
-  check(new URL(page.url()).pathname === '/p/meranti-yard/usage', 'clicked from the home screen to Models and usage');
+  check(new URL(page.url()).pathname === '/p/meranti-yard/usage', 'clicked from the project to Models and usage');
 
   const row = page.locator('[data-agent="claude"]');
   const rowText = (await row.textContent()) ?? '';

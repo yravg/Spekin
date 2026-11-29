@@ -4,13 +4,19 @@
 //! (ADR 0008): [`Backend::Memory`] by default, [`Backend::Pg`] when `DATABASE_URL`
 //! is set. All business rules stay in `spekin-core`; the server only loads data and
 //! calls the core.
+//!
+//! Real projects (OD-A2, ADR 0009) live beside that sample in a file store under
+//! `SPEKIN_DATA` ([`AppState::with_projects`]): a route for such an id reads and
+//! writes that store with the real clock.
 
 pub mod hardening;
+mod live;
 pub mod seed;
 pub mod skills;
 pub mod stars;
 
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use axum::{
@@ -37,10 +43,37 @@ use spekin_core::{
     days_left, delete, estimate, reject, restore, revert, sample_contracts, sample_evidence,
     sample_matrix, validate_genui_json, verify_with_head,
 };
+use spekin_store_fs::FsStore;
 use spekin_store_pg::PgStore;
 
 /// Actor recorded on audit entries until authentication exists (IMP-31).
 const SAMPLE_ACTOR: &str = "sample-user";
+/// The actor on a real project: whoever uses this computer, until sign-in exists.
+const LOCAL_ACTOR: &str = "local-user";
+
+/// Where one project's data lives and how its audit entries are stamped.
+struct Target {
+    store: Backend,
+    stamp: Stamp,
+    /// A real project (OD-A2) rather than the sample.
+    live: bool,
+}
+
+/// The time and actor of an audit entry. A bare time is the sample's actor.
+#[derive(Debug, Clone, Copy)]
+struct Stamp {
+    now: i64,
+    actor: &'static str,
+}
+
+impl From<i64> for Stamp {
+    fn from(now: i64) -> Self {
+        Self {
+            now,
+            actor: SAMPLE_ACTOR,
+        }
+    }
+}
 
 /// Fixed UTC seconds (2025-01-01T00:00:00Z) used for audit entries and the restore window,
 /// so every route is deterministic. Tests can override it with [`AppState::with_now`].
@@ -52,6 +85,8 @@ pub const DEFAULT_NOW: i64 = 1_735_689_600;
 pub enum Backend {
     Memory(MemoryStore),
     Pg(PgStore),
+    /// Real projects on disk (OD-A2): only ever the target of a real project's routes.
+    Fs(FsStore),
 }
 
 #[async_trait]
@@ -60,6 +95,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.project(id).await,
             Backend::Pg(p) => p.project(id).await,
+            Backend::Fs(f) => f.project(id).await,
         }
     }
 
@@ -67,6 +103,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.stages(id).await,
             Backend::Pg(p) => p.stages(id).await,
+            Backend::Fs(f) => f.stages(id).await,
         }
     }
 
@@ -74,6 +111,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.revision(id, artifact).await,
             Backend::Pg(p) => p.revision(id, artifact).await,
+            Backend::Fs(f) => f.revision(id, artifact).await,
         }
     }
 
@@ -87,6 +125,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.update_revision(id, artifact, base, next).await,
             Backend::Pg(p) => p.update_revision(id, artifact, base, next).await,
+            Backend::Fs(f) => f.update_revision(id, artifact, base, next).await,
         }
     }
 
@@ -107,6 +146,10 @@ impl Store for Backend {
                 p.update_revision_and_state(id, artifact, base, next, state)
                     .await
             }
+            Backend::Fs(f) => {
+                f.update_revision_and_state(id, artifact, base, next, state)
+                    .await
+            }
         }
     }
 
@@ -114,6 +157,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.load_state(id).await,
             Backend::Pg(p) => p.load_state(id).await,
+            Backend::Fs(f) => f.load_state(id).await,
         }
     }
 
@@ -121,6 +165,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.save_state(id, state).await,
             Backend::Pg(p) => p.save_state(id, state).await,
+            Backend::Fs(f) => f.save_state(id, state).await,
         }
     }
 
@@ -130,6 +175,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.entries().await,
             Backend::Pg(p) => p.entries().await,
+            Backend::Fs(f) => f.entries().await,
         }
     }
 
@@ -137,6 +183,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.put_entry(entry).await,
             Backend::Pg(p) => p.put_entry(entry).await,
+            Backend::Fs(f) => f.put_entry(entry).await,
         }
     }
 
@@ -144,6 +191,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.library().await,
             Backend::Pg(p) => p.library().await,
+            Backend::Fs(f) => f.library().await,
         }
     }
 
@@ -151,6 +199,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.save_library(library).await,
             Backend::Pg(p) => p.save_library(library).await,
+            Backend::Fs(f) => f.save_library(library).await,
         }
     }
 
@@ -158,6 +207,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.skills_audit().await,
             Backend::Pg(p) => p.skills_audit().await,
+            Backend::Fs(f) => f.skills_audit().await,
         }
     }
 
@@ -165,6 +215,7 @@ impl Store for Backend {
         match self {
             Backend::Memory(m) => m.save_skills_audit(log, head).await,
             Backend::Pg(p) => p.save_skills_audit(log, head).await,
+            Backend::Fs(f) => f.save_skills_audit(log, head).await,
         }
     }
 }
@@ -179,6 +230,10 @@ pub struct AppState {
     stars: Arc<stars::StarsService>,
     /// UTC Unix seconds for audit entries and the 30-day restore window.
     now: i64,
+    /// Real projects on disk (OD-A2). `None` without `SPEKIN_DATA`.
+    projects: Option<FsStore>,
+    /// A fixed clock for real projects (tests); `None` reads the system clock.
+    live_now: Option<i64>,
     /// IMP-32 hardening values and the redacted rejection log.
     pub config: HardeningConfig,
 }
@@ -202,6 +257,8 @@ impl AppState {
                 stars::HttpStarsFetcher::new(),
             ))),
             now: DEFAULT_NOW,
+            projects: None,
+            live_now: None,
             config: HardeningConfig::from_env(),
         }
     }
@@ -233,7 +290,43 @@ impl AppState {
     /// Override the clock used by audit and restore routes, for deterministic tests.
     pub fn with_now(mut self, now: i64) -> Self {
         self.now = now;
+        self.live_now = Some(now);
         self
+    }
+
+    /// Keep real projects in this file store (OD-A2). The sample is unchanged.
+    pub fn with_projects(mut self, projects: FsStore) -> Self {
+        self.projects = Some(projects);
+        self
+    }
+
+    /// The time for a real project: the system clock unless a test fixed it.
+    fn live_now(&self) -> i64 {
+        self.live_now.unwrap_or_else(|| {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+        })
+    }
+
+    /// The store, clock and actor that serve one project id: a real project on disk,
+    /// or else the sample store.
+    fn target(&self, id: &str) -> Target {
+        match &self.projects {
+            Some(projects) if projects.contains(id) => Target {
+                store: Backend::Fs(projects.clone()),
+                stamp: Stamp {
+                    now: self.live_now(),
+                    actor: LOCAL_ACTOR,
+                },
+                live: true,
+            },
+            _ => Target {
+                store: self.store.clone(),
+                stamp: self.now.into(),
+                live: false,
+            },
+        }
     }
 
     /// IMP-32: the fixed, redacted reason strings recorded by hardening layers.
@@ -290,20 +383,21 @@ impl IntoResponse for ServerError {
     }
 }
 
-/// Append one audit entry to the sample project's chain and move its separately
-/// held head to the entry (IMP-31). The core computes the sequence, hashes and
-/// UTC time; the server only supplies the facts.
+/// Append one audit entry to a project's chain and move its separately held head
+/// to the entry (IMP-31). The core computes the sequence, hashes and UTC time; the
+/// server only supplies the facts.
 fn audit_event(
     state: &mut ProjectState,
-    now: i64,
+    stamp: impl Into<Stamp>,
     action: AuditAction,
     target_id: impl Into<String>,
     revision: Option<String>,
     reason: impl Into<String>,
 ) {
+    let Stamp { now, actor } = stamp.into();
     let entry = state.audit.append(
         AuditEvent {
-            actor: SAMPLE_ACTOR.to_owned(),
+            actor: actor.to_owned(),
             action,
             target_id: target_id.into(),
             revision,
@@ -381,6 +475,9 @@ pub fn router(state: AppState) -> Router {
     let hardening = state.config.clone();
     let app = Router::new()
         .route("/api/health", get(|| async { "ok" }))
+        .route("/api/projects", get(live::list))
+        .route("/api/projects/check", post(live::check))
+        .route("/api/projects/{id}/init", post(live::init))
         .route("/api/projects/{id}", get(project))
         .route("/api/projects/{id}/stages", get(stages))
         .route(
@@ -426,8 +523,8 @@ pub fn router(state: AppState) -> Router {
 }
 
 /// Load a project's mutable state, or a 404 for an unknown project.
-async fn load_state(s: &AppState, id: &str) -> Result<ProjectState, ServerError> {
-    s.store
+async fn load_state(store: &Backend, id: &str) -> Result<ProjectState, ServerError> {
+    store
         .load_state(id)
         .await
         .map_err(map_store_error)?
@@ -441,6 +538,7 @@ async fn project(
     Path(id): Path<String>,
 ) -> Result<Json<Project>, ServerError> {
     let project = s
+        .target(&id)
         .store
         .project(&id)
         .await
@@ -456,6 +554,7 @@ async fn stages(
     Path(id): Path<String>,
 ) -> Result<Json<Vec<Stage>>, ServerError> {
     let stages = s
+        .target(&id)
         .store
         .stages(&id)
         .await
@@ -470,12 +569,12 @@ async fn accept_proposal(
     State(s): State<AppState>,
     Path((id, pid)): Path<(String, String)>,
 ) -> Result<Json<Revision>, ServerError> {
-    let mut state = load_state(&s, &id).await?;
+    let Target { store, stamp, .. } = s.target(&id);
+    let mut state = load_state(&store, &id).await?;
     let proposal = state.proposals.get(&pid).cloned().ok_or_else(|| {
         ServerError::not_found("proposal_not_found", format!("unknown proposal: {pid}"))
     })?;
-    let current = s
-        .store
+    let current = store
         .revision(&id, &proposal.artifact)
         .await
         .map_err(map_store_error)?
@@ -490,7 +589,7 @@ async fn accept_proposal(
         Ok(next_rev) => {
             audit_event(
                 &mut state,
-                s.now,
+                stamp,
                 AuditAction::Accept,
                 &pid,
                 Some(format!("r{}", next_rev.n)),
@@ -498,7 +597,7 @@ async fn accept_proposal(
             );
             // IMP-40: the revision and the state (carrying the audit entry) commit
             // atomically, so a revision can never advance without its entry.
-            s.store
+            store
                 .update_revision_and_state(&id, &proposal.artifact, current.n, &next_rev, &state)
                 .await
                 .map_err(map_store_error)?;
@@ -520,7 +619,8 @@ async fn reject_proposal(
             "rejection reason must not be empty",
         ));
     }
-    let mut state = load_state(&s, &id).await?;
+    let Target { store, stamp, .. } = s.target(&id);
+    let mut state = load_state(&store, &id).await?;
     let proposal = state.proposals.get(&pid).cloned().ok_or_else(|| {
         ServerError::not_found("proposal_not_found", format!("unknown proposal: {pid}"))
     })?;
@@ -528,13 +628,13 @@ async fn reject_proposal(
     state.rejections.push(rejection.clone());
     audit_event(
         &mut state,
-        s.now,
+        stamp,
         AuditAction::Reject,
         &pid,
         Some(format!("r{}", proposal.base)),
         reason,
     );
-    s.store
+    store
         .save_state(&id, &state)
         .await
         .map_err(map_store_error)?;
@@ -548,13 +648,14 @@ async fn revert_revision(
     Path((id, artifact)): Path<(String, String)>,
     Json(req): Json<RevertRevisionRequest>,
 ) -> Result<Json<Revision>, ServerError> {
-    revert_revision_store(&s.store, s.now, &id, &artifact, req).await
+    let Target { store, stamp, .. } = s.target(&id);
+    revert_revision_store(&store, stamp, &id, &artifact, req).await
 }
 
 /// The revert operation against any [`Store`], shared by the route and the tests.
 async fn revert_revision_store(
     store: &impl Store,
-    now: i64,
+    stamp: impl Into<Stamp>,
     id: &str,
     artifact: &str,
     req: RevertRevisionRequest,
@@ -579,7 +680,7 @@ async fn revert_revision_store(
     let next = revert(&current, &req.to).map_err(map_proposal_error)?;
     audit_event(
         &mut state,
-        now,
+        stamp,
         AuditAction::Revert,
         artifact,
         Some(format!("r{}", next.n)),
@@ -599,7 +700,7 @@ async fn estimate_run(
     Path(id): Path<String>,
     Json(req): Json<EstimateRunRequest>,
 ) -> Result<Json<RunEstimate>, ServerError> {
-    load_state(&s, &id).await?;
+    load_state(&s.target(&id).store, &id).await?;
     estimate(req.min, req.max, req.reserve)
         .map(Json)
         .map_err(map_ledger_error)
@@ -612,14 +713,15 @@ async fn reserve_run(
 ) -> Result<Json<Reservation>, ServerError> {
     let est = estimate(req.estimate.min, req.estimate.max, req.estimate.reserve)
         .map_err(map_ledger_error)?;
-    let mut state = load_state(&s, &id).await?;
+    let Target { store, stamp, .. } = s.target(&id);
+    let mut state = load_state(&store, &id).await?;
     let reservation = state
         .ledger
         .reserve(req.run_id, req.person_id, req.idempotency_key, &est)
         .map_err(map_ledger_error)?;
     audit_event(
         &mut state,
-        s.now,
+        stamp,
         AuditAction::Reserve,
         &reservation.run_id,
         None,
@@ -628,7 +730,7 @@ async fn reserve_run(
             reservation.reserved, reservation.run_id
         ),
     );
-    s.store
+    store
         .save_state(&id, &state)
         .await
         .map_err(map_store_error)?;
@@ -641,20 +743,21 @@ async fn settle_run(
     Path(id): Path<String>,
     Json(req): Json<SettleRunRequest>,
 ) -> Result<Json<Settlement>, ServerError> {
-    let mut state = load_state(&s, &id).await?;
+    let Target { store, stamp, .. } = s.target(&id);
+    let mut state = load_state(&store, &id).await?;
     let settlement = state
         .ledger
         .settle(&req.run_id, req.actual)
         .map_err(map_ledger_error)?;
     audit_event(
         &mut state,
-        s.now,
+        stamp,
         AuditAction::Settle,
         &req.run_id,
         None,
         format!("settled run {} at {} cr", req.run_id, req.actual),
     );
-    s.store
+    store
         .save_state(&id, &state)
         .await
         .map_err(map_store_error)?;
@@ -665,7 +768,7 @@ async fn project_usage(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<UsageSnapshot>, ServerError> {
-    let state = load_state(&s, &id).await?;
+    let state = load_state(&s.target(&id).store, &id).await?;
     Ok(Json(state.ledger.project_usage()))
 }
 
@@ -675,7 +778,7 @@ async fn project_audit(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<AuditResponse>, ServerError> {
-    let state = load_state(&s, &id).await?;
+    let state = load_state(&s.target(&id).store, &id).await?;
     Ok(Json(audit_response(&state.audit, &state.audit_head)))
 }
 
@@ -685,7 +788,17 @@ async fn project_contracts(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<ContractsResponse>, ServerError> {
-    load_state(&s, &id).await?;
+    let Target { store, live, .. } = s.target(&id);
+    load_state(&store, &id).await?;
+    // A real project has no build contracts until a later card makes them; never
+    // the sample's.
+    if live {
+        return Ok(Json(ContractsResponse {
+            contracts: Vec::new(),
+            evidence: Vec::new(),
+            matrix: Vec::new(),
+        }));
+    }
     Ok(Json(ContractsResponse {
         contracts: sample_contracts(),
         evidence: sample_evidence(),
@@ -693,30 +806,46 @@ async fn project_contracts(
     }))
 }
 
+/// One project's delete/restore entry, or a 404 for an unknown id.
+async fn project_entry(store: &Backend, id: &str) -> Result<ProjectEntry, ServerError> {
+    let mut entries = store.entries().await.map_err(map_store_error)?;
+    entries.remove(id).ok_or_else(|| {
+        ServerError::not_found("project_not_found", format!("unknown project: {id}"))
+    })
+}
+
+/// Record a delete or restore: on a real project's own chain, otherwise on the
+/// sample project's.
+async fn audit_entry_change(
+    target: &Target,
+    id: &str,
+    action: AuditAction,
+    reason: &str,
+) -> Result<(), ServerError> {
+    let chain = if target.live { id } else { SAMPLE_PROJECT_ID };
+    let mut state = load_state(&target.store, chain).await?;
+    audit_event(&mut state, target.stamp, action, id, None, reason);
+    target
+        .store
+        .save_state(chain, &state)
+        .await
+        .map_err(map_store_error)
+}
+
 /// Mark a live project deleted through the IMP-29 core and audit the action (IMP-31).
 async fn delete_project(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<ProjectEntry>, ServerError> {
-    let entries = s.store.entries().await.map_err(map_store_error)?;
-    let entry = entries.get(&id).cloned().ok_or_else(|| {
-        ServerError::not_found("project_not_found", format!("unknown project: {id}"))
-    })?;
-    let deleted = delete(entry, s.now).map_err(map_restore_error)?;
-    s.store.put_entry(&deleted).await.map_err(map_store_error)?;
-    let mut state = load_state(&s, SAMPLE_PROJECT_ID).await?;
-    audit_event(
-        &mut state,
-        s.now,
-        AuditAction::Delete,
-        &id,
-        None,
-        "project deleted (S27)",
-    );
-    s.store
-        .save_state(SAMPLE_PROJECT_ID, &state)
+    let target = s.target(&id);
+    let entry = project_entry(&target.store, &id).await?;
+    let deleted = delete(entry, target.stamp.now).map_err(map_restore_error)?;
+    target
+        .store
+        .put_entry(&deleted)
         .await
         .map_err(map_store_error)?;
+    audit_entry_change(&target, &id, AuditAction::Delete, "project deleted (S27)").await?;
     Ok(Json(deleted))
 }
 
@@ -725,28 +854,15 @@ async fn restore_project(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<ProjectEntry>, ServerError> {
-    let entries = s.store.entries().await.map_err(map_store_error)?;
-    let entry = entries.get(&id).cloned().ok_or_else(|| {
-        ServerError::not_found("project_not_found", format!("unknown project: {id}"))
-    })?;
-    let restored = restore(entry, s.now).map_err(map_restore_error)?;
-    s.store
+    let target = s.target(&id);
+    let entry = project_entry(&target.store, &id).await?;
+    let restored = restore(entry, target.stamp.now).map_err(map_restore_error)?;
+    target
+        .store
         .put_entry(&restored)
         .await
         .map_err(map_store_error)?;
-    let mut state = load_state(&s, SAMPLE_PROJECT_ID).await?;
-    audit_event(
-        &mut state,
-        s.now,
-        AuditAction::Restore,
-        &id,
-        None,
-        "project restored (S27)",
-    );
-    s.store
-        .save_state(SAMPLE_PROJECT_ID, &state)
-        .await
-        .map_err(map_store_error)?;
+    audit_entry_change(&target, &id, AuditAction::Restore, "project restored (S27)").await?;
     Ok(Json(restored))
 }
 
@@ -1006,7 +1122,7 @@ async fn project_context(
     Path(id): Path<String>,
     Json(req): Json<BuildContextRequest>,
 ) -> Result<Json<RequestContext>, ServerError> {
-    let state = load_state(&s, &id).await?;
+    let state = load_state(&s.target(&id).store, &id).await?;
     let board = req.board.as_ref().unwrap_or(&state.board);
     Ok(Json(build_context(&req.chips, board)))
 }
@@ -1016,7 +1132,7 @@ async fn project_handoff_manifest(
     Path(id): Path<String>,
     Json(req): Json<BuildManifestRequest>,
 ) -> Result<Json<Manifest>, ServerError> {
-    let state = load_state(&s, &id).await?;
+    let state = load_state(&s.target(&id).store, &id).await?;
     let revisions = req.revisions.as_deref().unwrap_or(&state.handoff_revisions);
     let inputs = req.inputs.as_deref().unwrap_or(&state.required_inputs);
     build_manifest(&req.selection, revisions, inputs)

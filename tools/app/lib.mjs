@@ -42,6 +42,7 @@ export function appConfig(env, home, root) {
   return {
     root,
     odDir: join(root, 'vendor', 'open-design'),
+    data,
     odDataDir: join(data, 'od'),
     odPort,
     apiPort,
@@ -87,7 +88,8 @@ export function cloudEnv(base, cfg) {
 }
 
 export function serverEnv(base, cfg) {
-  return { ...base, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort };
+  // SPEKIN_DATA is absolute here: the server keeps real projects in `projects/` beside the daemon's `od/`.
+  return { ...base, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data };
 }
 
 export function webEnv(base, cfg) {

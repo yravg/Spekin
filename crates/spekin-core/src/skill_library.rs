@@ -235,6 +235,11 @@ fn str_at(row: &Value, i: usize) -> String {
 }
 
 impl SkillLibrary {
+    /// A library with nothing in it: what a new data folder starts with (OD-A2).
+    pub fn empty() -> Self {
+        Self::from_fixture(&Value::Null)
+    }
+
     /// Build the library from the SKL_* exports in the sample fixture. The fixture is
     /// the same data the S40 board draws (canvas-to-app rule 15).
     pub fn from_fixture(raw: &Value) -> Self {

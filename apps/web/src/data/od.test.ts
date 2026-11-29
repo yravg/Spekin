@@ -45,6 +45,30 @@ describe('OpenDesign daemon client (OD-A1)', () => {
     expect(await failure(broke.client.agents())).toMatchObject({ kind: 'refused', status: 500, message: 'probe failed' });
   });
 
+  it('lists, reads and creates projects (OD-A2)', async () => {
+    const project = { id: 'p-1', name: 'Yard', createdAt: 5, updatedAt: 6, skillId: null, designSystemId: null };
+    const sent: { url: string; method: string; body: unknown; type: string | null }[] = [];
+    const client = createOdClient(async (url, init) => {
+      sent.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null, type: new Headers(init?.headers).get('content-type') });
+      if (url.endsWith('/gone')) return reply({ error: { code: 'PROJECT_NOT_FOUND', message: 'not found' } }, 404);
+      if (url.endsWith('/projects') && init?.method !== 'POST') return reply({ projects: [project] });
+      return reply({ project, conversationId: 'c-1' });
+    });
+    expect(await client.projects()).toEqual([project]);
+    expect(await client.project('p-1')).toEqual(project);
+    expect(await client.project('gone')).toBeNull();
+    expect(await client.createProject({ id: 'p-1', name: 'Yard', pendingPrompt: 'the idea' })).toEqual(project);
+    expect(sent.map((s) => s.method + ' ' + s.url)).toEqual(['GET /od/api/projects', 'GET /od/api/projects/p-1', 'GET /od/api/projects/gone', 'POST /od/api/projects']);
+    expect(sent[3]).toMatchObject({ type: 'application/json', body: { id: 'p-1', name: 'Yard', pendingPrompt: 'the idea', metadata: { kind: 'prototype' } } });
+  });
+
+  it('refuses a project list that is not the contract (OD-A2)', async () => {
+    for (const body of [{ projects: 'none' }, { projects: [{ id: 'p-1' }] }]) {
+      const { client } = clientWith(() => reply(body));
+      expect(await failure(client.projects())).toMatchObject({ kind: 'invalid' });
+    }
+  });
+
   it('refuses an answer that is not the contract', async () => {
     for (const body of ['<!doctype html>', { agents: 'none' }, { agents: [{ name: 'no id' }] }]) {
       const { client } = clientWith(() => reply(body));

@@ -1501,10 +1501,22 @@ dependencies = [
  "serde",
  "serde_json",
  "spekin-core",
+ "spekin-store-fs",
  "spekin-store-pg",
  "tokio",
  "tower",
  "tower-http",
+]
+
+[[package]]
+name = "spekin-store-fs"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
+ "spekin-core",
+ "tokio",
 ]
 
 [[package]]

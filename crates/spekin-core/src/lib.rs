@@ -14,6 +14,7 @@ pub mod genui;
 pub mod github_source;
 pub mod handoff;
 pub mod ledger;
+pub mod live;
 pub mod model_source;
 pub mod project;
 pub mod proposal;
@@ -63,6 +64,11 @@ pub use ledger::{
     CRIT_THRESHOLD_PCT, Ledger, LedgerCaps, LedgerEntry, LedgerEntryKind, LedgerError, Reservation,
     ReservationStatus, RunEstimate, Settlement, UsageSeverity, UsageSnapshot, WARN_THRESHOLD_PCT,
     estimate, severity_for,
+};
+pub use live::{
+    CheckProjectRequest, IDEA_MAX_CHARS, IDEA_MIN_CHARS, InitProjectRequest, LiveProjectError,
+    LiveProjectView, NAME_MAX_CHARS, ProjectDomain, ProjectDraft, ProjectRecord, check_project,
+    is_project_id, new_project_record, new_project_state,
 };
 pub use model_source::{
     ApiKeyStatus, CapabilityCheckResult, CapabilityError, CapabilityRegistry, ConnectorStatus,

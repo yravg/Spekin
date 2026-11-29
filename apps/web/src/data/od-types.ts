@@ -1,5 +1,5 @@
 // Types of OpenDesign's daemon API, copied from nexu-io/open-design at commit 556ccc524a80
-// (packages/contracts/src/api/registry.ts and version.ts).
+// (packages/contracts/src/api/registry.ts, version.ts and projects.ts).
 //
 // Copyright the OpenDesign authors. Licensed under the Apache License, Version 2.0; you may not use
 // this file except in compliance with the License: http://www.apache.org/licenses/LICENSE-2.0
@@ -43,4 +43,22 @@ export interface AppVersionInfo {
 
 export interface AppVersionResponse {
   version: AppVersionInfo;
+}
+
+/** One project of the engine. Times are milliseconds. */
+export interface OdProject {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  /** The request the project was opened with; Spekin stores the idea here. */
+  pendingPrompt?: string;
+}
+
+export interface OdProjectsResponse {
+  projects: OdProject[];
+}
+
+export interface OdProjectResponse {
+  project: OdProject;
 }

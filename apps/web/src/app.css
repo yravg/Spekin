@@ -152,6 +152,26 @@ body { background: var(--ground); }
 @keyframes sp-rise { from { opacity: 0; translate: 0 6px; } }
 @keyframes sp-fade { from { opacity: 0; } }
 
+/* S27 and S35 for real projects in live mode (OD-A2): states the boards do not draw. */
+.ap-live-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.ap-live-scroll .int-hero { padding-top: 48px; max-width: calc(100% - 48px); }
+.ap-live-scroll .int-strip { max-width: calc(100% - 48px); margin-top: 36px; padding-bottom: 24px; }
+.ap-live-idea { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font-family: inherit; font-size: inherit; line-height: inherit; }
+.int-comp:focus-within, .int-fi:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.int-comp .sp-send:disabled, .int-mf .sp-btn:disabled { opacity: .45; cursor: default; }
+.ap-live-menu { top: 40px; left: auto; right: 6px; }
+.ap-live-hint { padding: 20px 24px; margin: 0; color: var(--ink-dim); }
+.ap-live-doc { overflow-y: auto; }
+.ap-live-quote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ap-live-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ap-live-usage { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 22px 30px; }
+.ap-live-usage h2 { margin: 0; font: 600 20px/1.25 var(--font); }
+.ap-live-usage > p { margin: 0; }
+.ap-live-usage > .mod-card { max-width: 760px; }
+.ap-live-message { display: grid; place-items: center; text-align: center; }
+.ap-live-message h1 { margin: 0 0 8px; font: 600 22px/1.2 var(--font); }
+.ap-live-message p { color: var(--ink-dim); }
+
 /* S36 Local CLI in live mode (OD-A1): rows are facts, not controls; long versions and paths are cut. */
 .mod-agr.mod-live .dot { justify-self: center; }
 .mod-agr.mod-live.off { color: var(--ink-faint); }

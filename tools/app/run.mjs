@@ -221,7 +221,7 @@ async function main() {
       '',
       'Spekin is running in live mode. Ctrl+C stops it.',
       '  App     ' + url(cfg.webPort),
-      '  API     ' + url(cfg.apiPort) + '   (Rust server)',
+      '  API     ' + url(cfg.apiPort) + '   (Rust server, projects in ' + join(cfg.data, 'projects') + ')',
       '  Engine  ' + url(cfg.odPort) + '   (OpenDesign daemon, data in ' + cfg.odDataDir + ')',
       cfg.cloud ? '  Cloud   ' + url(cfg.cloudPort) + '   (Spekin cloud, data in ' + cfg.cloudDataDir + ')' : '  Cloud   off (SPEKIN_CLOUD=off)',
       '',

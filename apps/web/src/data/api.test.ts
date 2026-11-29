@@ -431,6 +431,20 @@ describe('Audit and restore API client (IMP-31)', () => {
     expect(String(resSpy.mock.calls[0]?.[0])).toBe('/api/projects/meranti-yard/restore');
   });
 
+  it('a POST with no body still says it is JSON, which the server demands', async () => {
+    // A browser sends `Content-Length: 0` with a bodiless POST, and the server refuses any POST
+    // with a body header and no JSON content type (415).
+    const delSpy = mockFetch(json(projectEntry));
+    await deleteProject(SAMPLE_PROJECT_ID);
+    const resSpy = mockFetch(json(projectEntry));
+    await restoreProject(SAMPLE_PROJECT_ID);
+    for (const spy of [delSpy, resSpy]) {
+      const init = spy.mock.calls[0]?.[1];
+      expect(init?.body).toBeUndefined();
+      expect(new Headers(init?.headers).get('content-type')).toBe('application/json');
+    }
+  });
+
   it('fetchDeletedProjects lists entries with days_left', async () => {
     const listed: DeletedProjectView[] = [
       { entry: projectEntry, days_left: 27 } as unknown as DeletedProjectView,

@@ -1,0 +1,19 @@
+[package]
+name = "spekin-store-fs"
+description = "Spekin file store: many real projects as JSON files under SPEKIN_DATA, written atomically (OD-A2)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+spekin-core = { path = "../spekin-core" }
+serde.workspace = true
+serde_json.workspace = true
+# Object-safe async `Store` trait (ADR 0008). Licence: MIT OR Apache-2.0.
+async-trait = "0.1"
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true
