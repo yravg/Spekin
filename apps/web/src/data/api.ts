@@ -3,6 +3,11 @@
 // This module only fetches and checks shapes. It decides no rules, and the screens still
 // read apps/web/src/data/source.ts until the lead switches them (IMP-03 note).
 import type {
+  BundleView,
+  ExportRequest,
+  HandoffRequest,
+  SealExportRequest,
+  SealHandoffRequest,
   AddGithubSkillRequest,
   AuditEntry,
   AuditError,
@@ -161,6 +166,7 @@ const AUDIT_ACTIONS = [
   'settle',
   'skill_update_applied',
   'skill_update_held',
+  'export',
 ] as const;
 const AUDIT_ERROR_KINDS = ['edited', 'broken_chain', 'sequence', 'truncated'] as const;
 
@@ -1201,4 +1207,49 @@ export async function rollbackSkill(
     throw new ApiError('shape', `API skill rollback body is not a LibrarySkill: ${url}`, { url });
   }
   return value;
+}
+
+// ── Hand-off and export (OD-A6) ──
+
+/** The two bundles: S34's hand-off and S25's export. */
+export type BundleKind = 'handoff' | 'export';
+
+function isBundleView(v: unknown): v is BundleView {
+  return (
+    isRecord(v) &&
+    Array.isArray(v.items) &&
+    v.items.every((i: unknown) => isRecord(i) && isString(i.id) && isString(i.name) && isString(i.kind) && typeof i.selected === 'boolean') &&
+    (v.manifest === null || isManifest(v.manifest)) &&
+    Array.isArray(v.files) &&
+    v.files.every((f: unknown) => isRecord(f) && isString(f.path) && isNumber(f.bytes) && isString(f.sha256)) &&
+    (v.prompt === null || isString(v.prompt)) &&
+    (v.last_export === null || (isRecord(v.last_export) && isString(v.last_export.manifest_id) && Array.isArray(v.last_export.changed)))
+  );
+}
+
+async function bundleView(url: string, body: unknown, signal?: AbortSignal): Promise<BundleView> {
+  const value = await postJson(url, body, signal);
+  if (!isBundleView(value)) throw new ApiError('shape', `API bundle body is not a BundleView: ${url}`, { url });
+  return value;
+}
+
+/** What a bundle of a real project would hold; records nothing. */
+export function previewBundle(kind: BundleKind, projectId: string, req: HandoffRequest | ExportRequest, options: ApiOptions = {}): Promise<BundleView> {
+  return bundleView(`${projectUrl(projectId, options)}/${kind}`, req, options.signal);
+}
+
+/** The zip of the manifest the person was looking at; the server records the download. */
+export async function downloadBundle(kind: BundleKind, projectId: string, req: SealHandoffRequest | SealExportRequest, options: ApiOptions = {}): Promise<Blob> {
+  const url = `${projectUrl(projectId, options)}/${kind}/zip`;
+  const response = await doFetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req), signal: options.signal });
+  if (!response.ok) {
+    const err = await readErrorDetails(response);
+    throw new ApiError('http', err.message ?? `API answered ${response.status} for ${url}`, { url, status: response.status, ...(err.code !== undefined ? { code: err.code } : {}) });
+  }
+  return response.blob();
+}
+
+/** Records that the agent prompt of a hand-off was copied. */
+export function recordHandoffCopy(projectId: string, req: SealHandoffRequest, options: ApiOptions = {}): Promise<BundleView> {
+  return bundleView(`${projectUrl(projectId, options)}/handoff/copied`, req, options.signal);
 }

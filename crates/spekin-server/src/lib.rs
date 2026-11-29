@@ -14,6 +14,7 @@ mod design;
 pub mod hardening;
 mod health;
 mod live;
+mod live_bundle;
 mod live_frames;
 mod local;
 mod projects;
@@ -545,6 +546,20 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/frames/revert",
             post(live_frames::revert),
+        )
+        .route("/api/projects/{id}/handoff", post(live_bundle::handoff))
+        .route(
+            "/api/projects/{id}/handoff/zip",
+            post(live_bundle::handoff_zip),
+        )
+        .route(
+            "/api/projects/{id}/handoff/copied",
+            post(live_bundle::handoff_copied),
+        )
+        .route("/api/projects/{id}/export", post(live_bundle::export))
+        .route(
+            "/api/projects/{id}/export/zip",
+            post(live_bundle::export_zip),
         )
         .route("/api/projects/{id}", get(project))
         .route("/api/projects/{id}/stages", get(stages))

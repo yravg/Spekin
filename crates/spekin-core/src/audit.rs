@@ -28,6 +28,8 @@ pub enum AuditAction {
     Settle,
     SkillUpdateApplied,
     SkillUpdateHeld,
+    /// A manifest left the project: a zip download or a copied agent prompt (OD-A6).
+    Export,
 }
 
 /// The caller-supplied facts of an event. `append` adds the sequence, time and
