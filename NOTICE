@@ -8,8 +8,15 @@ References and reuse
 Spekin's design studied the products and code below. Only code whose licence allows it may be reused, and every
 reused unit must be listed here with its source, version and licence before it is merged (docs/adr/0004).
 
-- OpenDesign (Apache-2.0): primary reference for the app shell and the model-source flows (hosted, bring your own
-  agent through a CLI, API keys). No OpenDesign source files are included at this time.
+- OpenDesign (Apache-2.0, https://github.com/nexu-io/open-design, copyright the OpenDesign authors): primary
+  reference for the app shell and the model-source flows, and the engine of Spekin's live mode (docs/adr/0009).
+  Included in two ways, both at commit 556ccc524a803e5d914883d888ee7e15c46b42ce:
+  * the whole repository, unmodified, as the git submodule vendor/open-design, with its own LICENSE file; its
+    bundled skills, design systems, fonts and other third-party material keep their own terms. `npm run app`
+    builds and runs its daemon on the user's computer.
+  * apps/web/src/data/od-types.ts: daemon API types copied from packages/contracts/src/api/registry.ts and
+    version.ts, changed by Spekin (trimmed; comments rewritten), with the licence header kept in the file.
+  The Apache-2.0 licence text is in LICENSE. It grants no right to OpenDesign's names, logos or marks.
 - Onlook (Apache-2.0): reference for the canvas engine ideas (frames on an infinite canvas, an operation log).
   No Onlook source files are included at this time.
 - Momo: no licence published. Studied for interaction patterns only. No code, text or assets are copied.

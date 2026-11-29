@@ -5,7 +5,9 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SKIP = new Set(['node_modules', 'target', 'dist', '.git', 'graft', 'renders', 'publish', 'work', 'ref', 'out', 'inputs']);
-const walk = (d, acc = []) => { for (const f of readdirSync(d)) { if (SKIP.has(f)) continue; const p = join(d, f); const s = statSync(p); if (s.isDirectory()) walk(p, acc); else acc.push(p); } return acc; };
+// vendor/ at the root holds pinned third-party submodules (vendor/open-design, ADR 0009): not Spekin source.
+const VENDOR = join(ROOT, 'vendor');
+const walk = (d, acc = []) => { for (const f of readdirSync(d)) { if (SKIP.has(f)) continue; const p = join(d, f); if (p === VENDOR) continue; const s = statSync(p); if (s.isDirectory()) walk(p, acc); else acc.push(p); } return acc; };
 const files = walk(ROOT).map((p) => relative(ROOT, p));
 const bad = [];
 const fail = (rule, where, why) => bad.push(rule + '  ' + where + '  ' + why);
