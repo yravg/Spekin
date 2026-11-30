@@ -2,195 +2,24 @@
 //! temporary home with a fake [`Prober`], so no test runs an agent. The recorded engine answers are
 //! checked by `npm run gate:od:fixture`.
 
+#[path = "support/computer.rs"]
+mod computer;
+
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use async_trait::async_trait;
 use axum::{
     Router,
     body::{Body, to_bytes},
     http::{Request, StatusCode, header},
 };
 use serde_json::{Value, json};
-use spekin_core::MemoryStore;
-use spekin_server::agents::{AgentHost, ProbeRequest, ProbeResult, Prober, SpawnFailure};
+use spekin_server::agents::{ProbeRequest, ProbeResult, Prober, SpawnFailure};
 use spekin_server::hardening::HardeningConfig;
-use spekin_server::seed::seed_from_fixture;
-use spekin_server::{AppState, Backend, DEFAULT_NOW, router};
-use tempfile::TempDir;
+use spekin_server::router;
 use tower::ServiceExt;
 
-/// Answers by `<file under home> <args>`. A call nobody scripted exits 64, and every call is kept.
-#[derive(Default)]
-struct Fake {
-    home: PathBuf,
-    answers: Mutex<BTreeMap<String, ProbeResult>>,
-    calls: Mutex<Vec<(String, BTreeMap<String, String>)>>,
-    delay: Mutex<Duration>,
-}
-
-#[async_trait]
-impl Prober for Fake {
-    async fn run(&self, request: ProbeRequest) -> ProbeResult {
-        let program = request
-            .program
-            .strip_prefix(&self.home)
-            .unwrap_or(&request.program);
-        let key = format!("{} {}", program.display(), request.args.join(" "));
-        self.calls.lock().unwrap().push((key.clone(), request.env));
-        let delay = *self.delay.lock().unwrap();
-        tokio::time::sleep(delay).await;
-        self.answers
-            .lock()
-            .unwrap()
-            .get(&key)
-            .cloned()
-            .unwrap_or(ProbeResult::Exited {
-                code: 64,
-                stdout: String::new(),
-                stderr: String::new(),
-            })
-    }
-}
-
-fn ok(stdout: &str) -> ProbeResult {
-    ProbeResult::Exited {
-        code: 0,
-        stdout: format!("{stdout}\n"),
-        stderr: String::new(),
-    }
-}
-
-fn exit(code: i32, stderr: &str) -> ProbeResult {
-    ProbeResult::Exited {
-        code,
-        stdout: String::new(),
-        stderr: format!("{stderr}\n"),
-    }
-}
-
-struct Machine {
-    dir: TempDir,
-    env: BTreeMap<String, String>,
-    fake: Arc<Fake>,
-}
-
-impl Machine {
-    fn new() -> Self {
-        let dir = TempDir::new().unwrap();
-        let home = dir.path().join("home");
-        std::fs::create_dir_all(&home).unwrap();
-        let env = BTreeMap::from([
-            ("HOME".to_owned(), home.display().to_string()),
-            ("OD_AGENT_HOME".to_owned(), home.display().to_string()),
-            ("PATH".to_owned(), home.join("bin").display().to_string()),
-        ]);
-        let fake = Arc::new(Fake {
-            home,
-            ..Fake::default()
-        });
-        Self { dir, env, fake }
-    }
-
-    fn home(&self) -> PathBuf {
-        self.fake.home.clone()
-    }
-
-    fn at(&self, relative: &str) -> String {
-        self.home().join(relative).display().to_string()
-    }
-
-    fn file(&self, relative: &str, content: &str, mode: u32) -> &Self {
-        let path = self.home().join(relative);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, content).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
-        self
-    }
-
-    /// An executable that answers `--version` with `version`.
-    fn cli(&self, relative: &str, version: &str) -> &Self {
-        self.file(relative, "", 0o755)
-            .answer(&format!("{relative} --version"), ok(version))
-    }
-
-    fn answer(&self, call: &str, result: ProbeResult) -> &Self {
-        self.fake
-            .answers
-            .lock()
-            .unwrap()
-            .insert(call.to_owned(), result);
-        self
-    }
-
-    fn settings(&self, config: Value) -> &Self {
-        let data = self.dir.path().join("od");
-        std::fs::create_dir_all(&data).unwrap();
-        std::fs::write(data.join("app-config.json"), config.to_string()).unwrap();
-        self
-    }
-
-    fn app(&self) -> Router {
-        router(self.state())
-    }
-
-    fn state(&self) -> AppState {
-        let text = std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/meranti-yard.json"),
-        )
-        .unwrap();
-        let (id, seed) = seed_from_fixture(&text, DEFAULT_NOW).unwrap();
-        let state = AppState::with_store(Backend::Memory(MemoryStore::from_seed(id, seed)));
-        let host = AgentHost::new(
-            self.env.clone(),
-            Some(self.dir.path().join("od")),
-            self.fake.clone(),
-        );
-        state.with_agent_host(host)
-    }
-
-    async fn agents(&self) -> Vec<Value> {
-        let (status, body) = send(self.app(), get("/api/agents")).await;
-        assert_eq!(status, StatusCode::OK, "{body}");
-        serde_json::from_str::<Value>(&body).unwrap()["agents"]
-            .as_array()
-            .unwrap()
-            .clone()
-    }
-
-    fn calls(&self) -> Vec<String> {
-        let mut calls: Vec<String> = self
-            .fake
-            .calls
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|(call, _)| call.clone())
-            .collect();
-        calls.sort();
-        calls
-    }
-
-    fn env_of(&self, call: &str) -> BTreeMap<String, String> {
-        let calls = self.fake.calls.lock().unwrap();
-        calls
-            .iter()
-            .find(|(c, _)| c == call)
-            .unwrap_or_else(|| panic!("no call {call}"))
-            .1
-            .clone()
-    }
-}
-
-fn agent<'a>(agents: &'a [Value], id: &str) -> &'a Value {
-    agents
-        .iter()
-        .find(|a| a["id"] == id)
-        .unwrap_or_else(|| panic!("no agent {id}"))
-}
+use computer::{Machine, agent, exit, ok};
 
 fn reasons(agent: &Value) -> Vec<&str> {
     agent["diagnostics"].as_array().map_or_else(Vec::new, |d| {
@@ -295,7 +124,8 @@ async fn a_cli_is_found_by_name_by_fallback_name_and_in_the_toolchain_folders() 
     assert_eq!(claude["authStatus"], "ok");
     assert!(claude.get("diagnostics").is_none());
     assert_eq!(agent(&agents, "aider")["version"], "aider 0.80.0");
-    // Only the version and sign-in probes: no model list, help or flag probe.
+    // Only the version and sign-in probes: neither agent has a model-list command, and no help or
+    // flag probe is ever run.
     assert_eq!(
         machine.calls(),
         [
@@ -359,7 +189,10 @@ async fn a_codex_provider_key_from_its_config_file_counts_as_signed_in() {
         .env
         .insert("MY_KEY".to_owned(), "test-key".to_owned());
     assert_eq!(agent(&machine.agents().await, "codex")["authStatus"], "ok");
-    assert_eq!(machine.calls(), ["bin/codex --version"]);
+    assert_eq!(
+        machine.calls(),
+        ["bin/codex --version", "bin/codex debug models"]
+    );
 }
 
 #[tokio::test]
@@ -718,6 +551,7 @@ async fn the_real_prober_reports_exit_codes_missing_files_and_hangs() {
             args: vec!["-c".into(), script.into()],
             env: BTreeMap::from([("ONLY".to_owned(), "this".to_owned())]),
             timeout: Duration::from_millis(ms),
+            output_limit: 1024 * 1024,
         };
         async move { ProcessProber.run(request).await }
     };

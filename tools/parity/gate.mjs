@@ -6,10 +6,12 @@
 // (rules.json, card OD-B2) needs an empty data folder; it is replayed in order, with the ids the
 // server creates carried into later requests, on the group's mount path. SPEKIN_PARITY_TARGET=engine
 // says the target is OpenDesign's daemon (the self-check): recorded paths, no mount.
+// A group with a "computer" in rules.json is replayed only when SPEKIN_PARITY_COMPUTER names it,
+// against a server started in that made-up computer (gate:od:fixture does; card OD-B6).
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { LOOPBACK, compareCase, createEventParser, createIdMap, gateExitCode, groupStatus, isEventStream, loadCases, localRedactor, parseBody, pickHeaders, port, readPorted, reportMarkdown, rulesFor, valueAt } from './lib.mjs';
+import { LOOPBACK, compareCase, createEventParser, createIdMap, gateExitCode, groupStatus, isEventStream, loadCases, localRedactor, onComputer, parseBody, pickHeaders, port, readPorted, reportMarkdown, rulesFor, valueAt } from './lib.mjs';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
@@ -123,12 +125,14 @@ async function setUp(group, { setup = [] }, mount, options) {
 }
 
 /** `engine`: the target is OpenDesign's daemon itself, which has the recorded paths (no mount). */
-export async function runGate({ casesDir, port: target, rules, ported, redactor, timeoutMs = TIMEOUT_MS, engine = false }) {
+export async function runGate({ casesDir, port: target, rules, ported, redactor, timeoutMs = TIMEOUT_MS, engine = false, computer }) {
   const groups = {};
-  const options = { port: target, redactor, timeoutMs };
+  const here = onComputer(loadCases(casesDir), rules, ported, computer);
   // One at a time, in recorded order: later cases may depend on what earlier ones changed.
-  for (const [group, list] of inOrder(loadCases(casesDir), rules)) {
+  for (const [group, list] of inOrder(here.cases, rules)) {
     const groupRules = rulesFor(rules, group);
+    // A hanging CLI makes its answer slow on purpose (rules.json timeoutMs, card OD-B6).
+    const options = { port: target, redactor, timeoutMs: groupRules.timeoutMs ?? timeoutMs };
     const mount = engine ? '' : (groupRules.mount ?? '');
     if (groupRules.stateful) await requireEmpty(group, groupRules, mount, options);
     await setUp(group, groupRules, mount, options);
@@ -146,31 +150,38 @@ export async function runGate({ casesDir, port: target, rules, ported, redactor,
     }
     groups[group] = { ...groupStatus(results), results };
   }
-  return { groups, exitCode: gateExitCode(groups, ported), report: reportMarkdown(groups, ported) };
+  return { groups, exitCode: gateExitCode(groups, here.ported), report: reportMarkdown(groups, here.ported) };
 }
 
 async function main() {
   const here = (p) => fileURLToPath(new URL(p, import.meta.url));
   const root = here('../..');
   const target = port(process.env, 'SPK_API_PORT', 8787);
-  const ported = readPorted(here('./ported.json'));
+  const rules = JSON.parse(readFileSync(here('./rules.json'), 'utf8'));
+  const computer = process.env.SPEKIN_PARITY_COMPUTER || undefined;
+  const all = readPorted(here('./ported.json'));
+  const ported = onComputer({}, rules, all, computer).ported;
   const engine = process.env.SPEKIN_PARITY_TARGET === 'engine';
   const { groups, exitCode, report } = await runGate({
     casesDir: here('./cases'),
     port: target,
-    rules: JSON.parse(readFileSync(here('./rules.json'), 'utf8')),
-    ported,
+    rules,
+    ported: all,
     redactor: localRedactor(process.env, root),
     engine,
+    computer,
   });
+  const file = computer ? 'report-' + computer + '.md' : 'report.md';
   mkdirSync(here('./out'), { recursive: true });
-  writeFileSync(here('./out/report.md'), report);
+  writeFileSync(here('./out/' + file), report);
 
   const names = [...new Set([...Object.keys(groups), ...ported])].sort();
   console.log('Parity against ' + (engine ? 'the engine' : 'the Rust server') + ' on ' + LOOPBACK + ':' + target);
   if (!names.length) console.log('  no cases are recorded');
   for (const name of names) console.log('  ' + name.padEnd(16) + (groups[name]?.label ?? 'no cases') + (ported.includes(name) ? '  (required)' : ''));
-  console.log('Report: tools/parity/out/report.md');
+  console.log('Report: tools/parity/out/' + file);
+  const elsewhere = all.length - ported.length;
+  if (!computer && elsewhere) console.log('  ' + elsewhere + ' group(s) of other made-up computers are checked by npm run gate:od:fixture');
   const required = ported.length ? ported.length + ' group(s) required' : 'no group is required yet (ported.json is empty): report only';
   console.log((exitCode ? 'FAIL  a group listed in ported.json is below 100%' : 'OK  ' + required));
   process.exitCode = exitCode;

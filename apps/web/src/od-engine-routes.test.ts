@@ -21,6 +21,9 @@ describe('the switch', () => {
 describe('what goes to Rust: reads of the ported groups and preview renewal', () => {
   it.each([
     ['GET', '/od/api/health'],
+    // OD-B6: Rust asks each CLI for its models as the daemon does.
+    ['GET', '/od/api/agents'],
+    ['GET', '/od/api/agents?stream=1'],
     ['GET', P],
     ['GET', P + '?ensureDir=1'],
     ['GET', P + '/workspace-scope'],
@@ -77,10 +80,11 @@ describe('what stays with the daemon', () => {
     ['GET', P + '/comment-identities'],
     ['GET', P + '/conversations'],
     ['GET', P + '/export/zip'],
-    // Agent model lists: Rust has the fixed fallback lists only (lead, OD-B5).
-    ['GET', '/od/api/agents'],
-    ['GET', '/od/api/agents?stream=1'],
+    // Only the agent list is a ported read; its actions and anything under it are the daemon's.
+    ['HEAD', '/od/api/agents'],
+    ['POST', '/od/api/agents'],
     ['POST', '/od/api/agents/antigravity/oauth-launch'],
+    ['POST', '/od/api/agents/deepseek-harness/companion/install'],
     ['GET', '/od/api/agents/claude'],
     ['GET', '/od/api/runs'],
     ['POST', '/od/api/runs'],
@@ -148,9 +152,10 @@ describe('a project\'s calls go to Rust only when Rust says it serves them', () 
     expect(d.asked).toEqual(['http://api/od/api/spekin/served?project=p-1', 'http://api/od/api/spekin/served?project=p%201&scope=s%2B1']);
   });
 
-  it('health needs no project', async () => {
+  it('health and the agent list need no project', async () => {
     const d = ask(yes);
     expect(await rustUrl(req('GET', '/od/api/health'), d)).toBe('/od/api/health');
+    expect(await rustUrl(req('GET', '/od/api/agents?stream=1'), d)).toBe('/od/api/agents?stream=1');
     expect(d.asked).toEqual([]);
   });
 

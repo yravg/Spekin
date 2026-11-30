@@ -144,6 +144,18 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "amr",
+        "args": [
+          "model",
+          "list",
+          "--all",
+          "--format",
+          "json"
+        ],
+        "timeoutMs": 10000
+      },
+      "env": {},
       "fallbackModels": [],
       "public": {
         "id": "amr",
@@ -181,6 +193,8 @@
       },
       "compatibilityProbe": null,
       "modelFile": "claude-routes",
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -270,6 +284,15 @@
       },
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "list",
+        "args": [
+          "debug",
+          "models"
+        ],
+        "timeoutMs": 5000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -384,6 +407,18 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "acp",
+        "args": [
+          "--permission-mode",
+          "dangerous",
+          "--respect-workspace-trust",
+          "false",
+          "acp"
+        ],
+        "timeoutMs": 15000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -446,6 +481,15 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "list",
+        "args": [
+          "models",
+          "--verbose"
+        ],
+        "timeoutMs": 15000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -508,6 +552,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -541,6 +587,15 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "acp",
+        "args": [
+          "acp",
+          "--accept-hooks"
+        ],
+        "timeoutMs": 15000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -602,6 +657,15 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "acp",
+        "args": [
+          "acp",
+          "serve"
+        ],
+        "timeoutMs": 15000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -635,6 +699,14 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "list",
+        "args": [
+          "models"
+        ],
+        "timeoutMs": 10000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -710,6 +782,14 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "acp",
+        "args": [
+          "acp"
+        ],
+        "timeoutMs": 15000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -761,6 +841,14 @@
       },
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "list",
+        "args": [
+          "models"
+        ],
+        "timeoutMs": 5000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -810,6 +898,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": "qwen-settings",
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -850,6 +940,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -902,6 +994,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -942,6 +1036,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -987,6 +1083,14 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "pi",
+        "args": [
+          "--list-models"
+        ],
+        "timeoutMs": 60000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1074,6 +1178,14 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "acp",
+        "args": [
+          "acp"
+        ],
+        "timeoutMs": 15000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1107,6 +1219,14 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "acp",
+        "args": [
+          "acp"
+        ],
+        "timeoutMs": 15000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1139,6 +1259,12 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "acp",
+        "args": [],
+        "timeoutMs": 15000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1173,6 +1299,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1227,6 +1355,16 @@
         "timeoutMs": 10000
       },
       "modelFile": null,
+      "modelProbe": {
+        "kind": "list",
+        "args": [
+          "--profile",
+          "open-design",
+          "--models"
+        ],
+        "timeoutMs": 10000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1262,6 +1400,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1309,6 +1449,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1377,6 +1519,16 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "acp",
+        "args": [
+          "acp"
+        ],
+        "timeoutMs": 15000
+      },
+      "env": {
+        "REASONIX_ACP_SYSTEM_APPEND": "# OpenDesign integration — MUST follow\n\nYou are running inside OpenDesign, a design tool. The user message contains\ndesign context (system prompt, skill instructions, design system tokens).\nFollow these rules:\n\n1. **Output format**: Wrap your HTML output in <artifact> tags:\n   <artifact>\n   <!DOCTYPE html>\n   <html>...</html>\n   </artifact>\n\n2. **Design system**: The user message includes a design system with colors,\n   typography, spacing, and component patterns. Apply them consistently.\n\n3. **Skill workflow**: The user message includes a skill (SKILL.md) with\n   specific workflow instructions. Follow the skill's steps in order.\n\n4. **No code fences**: Do NOT wrap HTML in ```html code fences.\n   Output raw HTML inside <artifact> tags only.\n\n5. **Single file**: Output a complete, self-contained HTML file with all\n   CSS and JS inline. No external dependencies.\n\n6. **Language**: Match the language of the user's prompt."
+      },
       "fallbackModels": [
         {
           "id": "default",
@@ -1421,6 +1573,14 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": {
+        "kind": "list",
+        "args": [
+          "--help"
+        ],
+        "timeoutMs": 10000
+      },
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1486,6 +1646,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",
@@ -1520,6 +1682,8 @@
       "authProbe": null,
       "compatibilityProbe": null,
       "modelFile": null,
+      "modelProbe": null,
+      "env": {},
       "fallbackModels": [
         {
           "id": "default",

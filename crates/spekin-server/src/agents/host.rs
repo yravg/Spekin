@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 
@@ -33,6 +33,8 @@ pub struct AgentHost {
     /// The engine's data folder, where `app-config.json` is.
     data_dir: Option<PathBuf>,
     pub(crate) prober: Arc<dyn Prober>,
+    /// The last AMR model list seen, per profile, while this server runs.
+    amr_models: Mutex<BTreeMap<String, Vec<Value>>>,
 }
 
 impl AgentHost {
@@ -45,6 +47,31 @@ impl AgentHost {
             env,
             data_dir,
             prober,
+            amr_models: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn data_dir(&self) -> Option<&Path> {
+        self.data_dir.as_deref()
+    }
+
+    /// Keep `found` as the profile's list; with nothing found, give back the one kept.
+    pub(crate) fn remembered_models(
+        &self,
+        profile: &str,
+        found: Option<Vec<Value>>,
+    ) -> Option<Vec<Value>> {
+        // A poisoned lock still holds whole lists: every write is one insert.
+        let mut kept = self
+            .amr_models
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match found {
+            Some(models) => {
+                kept.insert(profile.to_owned(), models.clone());
+                Some(models)
+            }
+            None => kept.get(profile).cloned(),
         }
     }
 

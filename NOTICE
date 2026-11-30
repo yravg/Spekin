@@ -23,9 +23,12 @@ reused unit must be listed here with its source, version and licence before it i
     the GitHub badge at Spekin's repository (apps/web/od-app/rules.ts lists every rewrite).
   * crates/spekin-server/src/agents: the daemon's agent detection ported to Rust (apps/daemon/src/runtimes/
     detection, executables, launch, env, auth, diagnostics, metadata, mmd-routes and qwen-settings.ts,
-    app-config.ts, routes/static-resource.ts and daemon.ts, and packages/platform/src/toolchain.ts), changed
-    by Spekin (rewritten in Rust; only version, sign-in and profile probes are run). Its agent table,
-    definitions.json, is the daemon's own definitions and sign-in messages, copied by tools/parity/agent-defs.mjs.
+    app-config.ts, routes/static-resource.ts and daemon.ts, and packages/platform/src/toolchain.ts), and the
+    model lists (runtimes/models.ts, runtimes/defs/*.ts, agent-protocol/acp/{models,rpc}.ts,
+    agent-protocol/core/json-line-stream.ts and agent-protocol/pi-rpc/models.ts), changed by Spekin (rewritten
+    in Rust; only version, sign-in, profile and model-list probes are run). Its agent table, definitions.json,
+    is the daemon's own definitions, model-probe arguments and sign-in messages, copied by
+    tools/parity/agent-defs.mjs.
   * crates/spekin-server/src/projects: the daemon's project routes ported to Rust (apps/daemon/src/routes/
     project/index.ts, db.ts, projects.ts, linked-dirs.ts, plugins/{resolve-snapshot,apply,scenario-binding,
     strategy-binding}.ts and packages/contracts/src/plugins/scenario-defaults.ts), changed by Spekin (rewritten

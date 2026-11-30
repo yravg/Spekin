@@ -1,0 +1,1299 @@
+{
+  "method": "GET",
+  "path": "/api/agents",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "agents": [
+      {
+        "id": "amr",
+        "name": "AMR",
+        "bin": "vela",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "resumesSessionViaAcpLoad": true,
+        "supportsCustomModel": false,
+        "supportsImagePaths": true,
+        "defaultModelEnvVar": "VELA_DEFAULT_MODEL",
+        "models": [],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/vela",
+        "version": "vela 0.1.0",
+        "installUrl": "https://open-design.ai/cloud/dashboard",
+        "docsUrl": "https://github.com/nexu-io/open-design/blob/main/docs/new-agent-runtime-acp.md"
+      },
+      {
+        "id": "claude",
+        "name": "Claude Code",
+        "bin": "claude",
+        "versionArgs": [
+          "--version"
+        ],
+        "hiddenCapabilityFlags": {
+          "probeArgsPrefix": [
+            "-p"
+          ],
+          "flags": {
+            "--thinking-display": "thinkingDisplay"
+          }
+        },
+        "promptViaStdin": true,
+        "promptInputFormat": "stream-json",
+        "streamFormat": "claude-stream-json",
+        "externalMcpInjection": "claude-mcp-json",
+        "resumesSessionViaCli": true,
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "sonnet",
+            "label": "Sonnet (alias)"
+          },
+          {
+            "id": "opus",
+            "label": "Opus (alias)"
+          },
+          {
+            "id": "haiku",
+            "label": "Haiku (alias)"
+          },
+          {
+            "id": "fable",
+            "label": "Fable (alias)"
+          },
+          {
+            "id": "claude-opus-5",
+            "label": "claude-opus-5"
+          },
+          {
+            "id": "claude-sonnet-5",
+            "label": "claude-sonnet-5"
+          },
+          {
+            "id": "claude-fable-5",
+            "label": "claude-fable-5"
+          },
+          {
+            "id": "claude-opus-4-5",
+            "label": "claude-opus-4-5"
+          },
+          {
+            "id": "claude-sonnet-4-5",
+            "label": "claude-sonnet-4-5"
+          },
+          {
+            "id": "claude-haiku-4-5",
+            "label": "claude-haiku-4-5"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "Claude Code (`claude`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "setEnv",
+                "envKey": "CLAUDE_BIN"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ],
+        "installUrl": "https://docs.anthropic.com/en/docs/claude-code/setup",
+        "docsUrl": "https://docs.anthropic.com/en/docs/claude-code"
+      },
+      {
+        "id": "codex",
+        "name": "Codex CLI",
+        "bin": "codex",
+        "versionArgs": [
+          "--version"
+        ],
+        "reasoningOptions": [
+          {
+            "id": "default",
+            "label": "Default"
+          },
+          {
+            "id": "none",
+            "label": "None"
+          },
+          {
+            "id": "minimal",
+            "label": "Minimal"
+          },
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium"
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "XHigh"
+          }
+        ],
+        "promptViaStdin": true,
+        "resumesSessionViaCli": true,
+        "capturesSessionIdFromStream": true,
+        "streamFormat": "json-event-stream",
+        "eventParser": "codex",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "gpt-5.5",
+            "label": "gpt-5.5",
+            "additionalSpeedTiers": [
+              "fast"
+            ],
+            "serviceTierOptions": [
+              {
+                "id": "priority",
+                "label": "Fast"
+              }
+            ]
+          },
+          {
+            "id": "gpt-5.4",
+            "label": "gpt-5.4"
+          },
+          {
+            "id": "gpt-5.4-mini",
+            "label": "gpt-5.4-mini"
+          },
+          {
+            "id": "gpt-5.3-codex",
+            "label": "gpt-5.3-codex"
+          },
+          {
+            "id": "gpt-5.1",
+            "label": "gpt-5.1"
+          },
+          {
+            "id": "gpt-5.1-codex-mini",
+            "label": "gpt-5.1-codex-mini"
+          },
+          {
+            "id": "gpt-5-codex",
+            "label": "gpt-5-codex"
+          },
+          {
+            "id": "gpt-5",
+            "label": "gpt-5"
+          },
+          {
+            "id": "o3",
+            "label": "o3"
+          },
+          {
+            "id": "o4-mini",
+            "label": "o4-mini"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/codex",
+        "version": "codex-cli 0.99.0",
+        "authStatus": "ok",
+        "installUrl": "https://github.com/openai/codex",
+        "docsUrl": "https://developers.openai.com/codex"
+      },
+      {
+        "id": "devin",
+        "name": "Devin for Terminal",
+        "bin": "devin",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "externalMcpInjection": "acp-merge",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "adaptive",
+            "label": "adaptive"
+          },
+          {
+            "id": "swe",
+            "label": "swe"
+          },
+          {
+            "id": "opus",
+            "label": "opus"
+          },
+          {
+            "id": "sonnet",
+            "label": "sonnet"
+          },
+          {
+            "id": "codex",
+            "label": "codex"
+          },
+          {
+            "id": "gpt",
+            "label": "gpt"
+          },
+          {
+            "id": "gemini",
+            "label": "gemini"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/devin",
+        "version": "devin 1.0.0",
+        "installUrl": "https://cli.devin.ai/docs",
+        "docsUrl": "https://docs.devin.ai/"
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode",
+        "bin": "opencode-cli",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaStdin": true,
+        "resumesSessionViaCli": true,
+        "capturesSessionIdFromStream": true,
+        "streamFormat": "json-event-stream",
+        "eventParser": "opencode",
+        "externalMcpInjection": "opencode-env-content",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "anthropic/claude-sonnet-4-5",
+            "label": "anthropic/claude-sonnet-4-5"
+          },
+          {
+            "id": "openai/gpt-5.6-sol",
+            "label": "openai/gpt-5.6-sol"
+          },
+          {
+            "id": "openai/gpt-5.6-terra",
+            "label": "openai/gpt-5.6-terra"
+          },
+          {
+            "id": "openai/gpt-5.6-luna",
+            "label": "openai/gpt-5.6-luna"
+          },
+          {
+            "id": "openai/gpt-5",
+            "label": "openai/gpt-5"
+          },
+          {
+            "id": "google/gemini-2.5-pro",
+            "label": "google/gemini-2.5-pro"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/opencode",
+        "version": "1.4.0",
+        "installUrl": "https://opencode.ai/docs",
+        "docsUrl": "https://github.com/sst/opencode"
+      },
+      {
+        "id": "byok-opencode",
+        "name": "BYOK OpenCode",
+        "bin": "opencode-cli",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaStdin": true,
+        "streamFormat": "json-event-stream",
+        "eventParser": "opencode",
+        "externalMcpInjection": "opencode-env-content",
+        "supportsCustomModel": true,
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/opencode",
+        "version": "1.4.0"
+      },
+      {
+        "id": "hermes",
+        "name": "Hermes",
+        "bin": "hermes",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "mcpDiscovery": "mature-acp",
+        "externalMcpInjection": "acp-merge",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "grok-4.3",
+            "label": "grok-4.3 (xAI · default)"
+          },
+          {
+            "id": "grok-4.20-reasoning",
+            "label": "grok-4.20-reasoning (xAI · deep)"
+          },
+          {
+            "id": "grok-4.20-0309-non-reasoning",
+            "label": "grok-4.20-non-reasoning (xAI · fast)"
+          },
+          {
+            "id": "grok-4.20-multi-agent-0309",
+            "label": "grok-4.20-multi-agent (xAI · orchestration)"
+          },
+          {
+            "id": "openai-codex:gpt-5.5",
+            "label": "gpt-5.5 (openai-codex:gpt-5.5)"
+          },
+          {
+            "id": "openai-codex:gpt-5.4",
+            "label": "gpt-5.4 (openai-codex:gpt-5.4)"
+          },
+          {
+            "id": "openai-codex:gpt-5.4-mini",
+            "label": "gpt-5.4-mini (openai-codex:gpt-5.4-mini)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/hermes",
+        "version": "hermes 1.0.0",
+        "installUrl": "https://github.com/nexu-io/open-design/blob/main/docs/agent-adapters.md",
+        "docsUrl": "https://hermes-agent.nousresearch.com/docs/"
+      },
+      {
+        "id": "trae-cli",
+        "name": "Trae CLI",
+        "bin": "traecli",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "mcpDiscovery": "mature-acp",
+        "externalMcpInjection": "acp-merge",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/traecli",
+        "version": "traecli 1.0.0",
+        "installUrl": "https://www.volcengine.com/docs/86677/2227861?lang=zh",
+        "docsUrl": "https://www.volcengine.com/docs/86677/2227861?lang=zh"
+      },
+      {
+        "id": "grok-build",
+        "name": "Grok Build",
+        "bin": "grok",
+        "versionArgs": [
+          "--version"
+        ],
+        "reasoningOptions": [
+          {
+            "id": "low",
+            "label": "low"
+          },
+          {
+            "id": "medium",
+            "label": "medium"
+          },
+          {
+            "id": "high",
+            "label": "high"
+          },
+          {
+            "id": "xhigh",
+            "label": "xhigh"
+          },
+          {
+            "id": "max",
+            "label": "max"
+          }
+        ],
+        "promptViaFile": true,
+        "promptViaStdin": false,
+        "streamFormat": "plain",
+        "installUrl": "https://x.ai/cli",
+        "docsUrl": "https://x.ai/cli",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "grok-build",
+            "label": "grok-build (xAI · default)"
+          },
+          {
+            "id": "grok-4.3",
+            "label": "grok-4.3 (xAI)"
+          },
+          {
+            "id": "grok-4.20-reasoning",
+            "label": "grok-4.20-reasoning (xAI · deep)"
+          },
+          {
+            "id": "grok-4.20-non-reasoning",
+            "label": "grok-4.20-non-reasoning (xAI · fast)"
+          },
+          {
+            "id": "grok-4.20-multi-agent",
+            "label": "grok-4.20-multi-agent (xAI · orchestration)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/grok",
+        "version": "grok 0.9.0"
+      },
+      {
+        "id": "kimi",
+        "name": "Kimi CLI",
+        "bin": "kimi",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "mcpDiscovery": "mature-acp",
+        "externalMcpInjection": "acp-merge",
+        "acpStdioMcpRemovedInVersion": "0.37.0",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "kimi-k2-turbo-preview",
+            "label": "kimi-k2-turbo-preview"
+          },
+          {
+            "id": "moonshot-v1-8k",
+            "label": "moonshot-v1-8k"
+          },
+          {
+            "id": "moonshot-v1-32k",
+            "label": "moonshot-v1-32k"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/kimi",
+        "version": "kimi 1.0.0",
+        "installUrl": "https://github.com/MoonshotAI/kimi-cli",
+        "docsUrl": "https://www.kimi.com/code/docs/en/kimi-cli/guides/getting-started.html?aff=open-design"
+      },
+      {
+        "id": "cursor-agent",
+        "name": "Cursor Agent",
+        "bin": "cursor-agent",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaStdin": true,
+        "streamFormat": "json-event-stream",
+        "eventParser": "cursor-agent",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "auto",
+            "label": "auto"
+          },
+          {
+            "id": "sonnet-4",
+            "label": "sonnet-4"
+          },
+          {
+            "id": "sonnet-4-thinking",
+            "label": "sonnet-4-thinking"
+          },
+          {
+            "id": "gpt-5",
+            "label": "gpt-5"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/cursor-agent",
+        "version": "2026.11.01-fixture",
+        "authStatus": "ok",
+        "installUrl": "https://cursor.com/docs/cli/overview",
+        "docsUrl": "https://docs.cursor.com/en/cli/overview"
+      },
+      {
+        "id": "qwen",
+        "name": "Qwen Code",
+        "bin": "qwen",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaStdin": true,
+        "streamFormat": "plain",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "qwen3-coder-plus",
+            "label": "qwen3-coder-plus"
+          },
+          {
+            "id": "qwen3-coder-flash",
+            "label": "qwen3-coder-flash"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "Qwen Code (`qwen`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "setEnv",
+                "envKey": "QWEN_BIN"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ],
+        "installUrl": "https://github.com/QwenLM/qwen-code",
+        "docsUrl": "https://qwenlm.github.io/qwen-code-docs/en/index"
+      },
+      {
+        "id": "qoder",
+        "name": "Qoder CLI",
+        "bin": "qodercli",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaStdin": true,
+        "streamFormat": "qoder-stream-json",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "lite",
+            "label": "Lite"
+          },
+          {
+            "id": "efficient",
+            "label": "Efficient"
+          },
+          {
+            "id": "auto",
+            "label": "Auto"
+          },
+          {
+            "id": "performance",
+            "label": "Performance"
+          },
+          {
+            "id": "ultimate",
+            "label": "Ultimate"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "Qoder CLI (`qodercli`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "setEnv",
+                "envKey": "QODER_BIN"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ],
+        "installUrl": "https://qoder.com/download",
+        "docsUrl": "https://docs.qoder.com/"
+      },
+      {
+        "id": "copilot",
+        "name": "GitHub Copilot CLI",
+        "bin": "copilot",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaStdin": true,
+        "streamFormat": "copilot-stream-json",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "claude-sonnet-4.6",
+            "label": "Claude Sonnet 4.6"
+          },
+          {
+            "id": "gpt-5.2",
+            "label": "GPT-5.2"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "GitHub Copilot CLI (`copilot`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "setEnv",
+                "envKey": "COPILOT_BIN"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ],
+        "installUrl": "https://github.com/github/copilot-cli",
+        "docsUrl": "https://docs.github.com/en/copilot/how-tos/use-copilot-extensions/use-in-cli"
+      },
+      {
+        "id": "amp",
+        "name": "Amp",
+        "bin": "amp",
+        "versionArgs": [
+          "--version"
+        ],
+        "supportsCustomModel": false,
+        "promptViaStdin": true,
+        "streamFormat": "claude-stream-json",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "smart",
+            "label": "Smart (mode)"
+          },
+          {
+            "id": "deep",
+            "label": "Deep (mode)"
+          },
+          {
+            "id": "rush",
+            "label": "Rush (mode)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "Amp (`amp`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ],
+        "installUrl": "https://ampcode.com/manual#install",
+        "docsUrl": "https://ampcode.com/manual"
+      },
+      {
+        "id": "pi",
+        "name": "Pi",
+        "bin": "pi",
+        "versionArgs": [
+          "--version"
+        ],
+        "reasoningOptions": [
+          {
+            "id": "default",
+            "label": "Default"
+          },
+          {
+            "id": "off",
+            "label": "Off"
+          },
+          {
+            "id": "minimal",
+            "label": "Minimal"
+          },
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium"
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "XHigh"
+          }
+        ],
+        "promptViaStdin": true,
+        "streamFormat": "pi-rpc",
+        "supportsImagePaths": true,
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "anthropic/claude-sonnet-4-5",
+            "label": "Claude Sonnet 4.5 (anthropic)"
+          },
+          {
+            "id": "anthropic/claude-opus-4-5",
+            "label": "Claude Opus 4.5 (anthropic)"
+          },
+          {
+            "id": "openai/gpt-5",
+            "label": "GPT-5 (openai)"
+          },
+          {
+            "id": "openai/o4-mini",
+            "label": "o4-mini (openai)"
+          },
+          {
+            "id": "google/gemini-2.5-pro",
+            "label": "Gemini 2.5 Pro (google)"
+          },
+          {
+            "id": "google/gemini-2.5-flash",
+            "label": "Gemini 2.5 Flash (google)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/pi",
+        "version": "0.50.0",
+        "installUrl": "https://github.com/nexu-io/open-design/blob/main/docs/agent-adapters.md",
+        "docsUrl": "https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/README.md"
+      },
+      {
+        "id": "kiro",
+        "name": "Kiro CLI",
+        "bin": "kiro-cli",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "acpTurnEndCompletesPrompt": true,
+        "externalMcpInjection": "acp-merge",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/kiro-cli",
+        "version": "kiro-cli 1.0.0",
+        "installUrl": "https://kiro.dev/",
+        "docsUrl": "https://kiro.dev/docs/cli/"
+      },
+      {
+        "id": "kilo",
+        "name": "Kilo",
+        "bin": "kilo",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "externalMcpInjection": "acp-merge",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/kilo",
+        "version": "kilo 1.0.0",
+        "installUrl": "https://kilo.ai/",
+        "docsUrl": "https://kilo.ai/docs/cli"
+      },
+      {
+        "id": "vibe",
+        "name": "Mistral Vibe CLI",
+        "bin": "vibe-acp",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "externalMcpInjection": "acp-merge",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/vibe-acp",
+        "version": "vibe 1.0.0",
+        "installUrl": "https://docs.mistral.ai/",
+        "docsUrl": "https://github.com/mistralai/vibe-acp"
+      },
+      {
+        "id": "deepseek",
+        "name": "DeepSeek TUI",
+        "bin": "deepseek",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "plain",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "deepseek-v4-pro",
+            "label": "deepseek-v4-pro"
+          },
+          {
+            "id": "deepseek-v4-flash",
+            "label": "deepseek-v4-flash"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "DeepSeek TUI (`deepseek`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "setEnv",
+                "envKey": "DEEPSEEK_BIN"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ],
+        "installUrl": "https://github.com/Hmbown/CodeWhale",
+        "docsUrl": "https://github.com/Hmbown/CodeWhale/blob/main/README.md"
+      },
+      {
+        "id": "deepseek-harness",
+        "name": "DeepSeek Harness",
+        "bin": "dsh",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaStdin": true,
+        "streamFormat": "dsh-profile-jsonl",
+        "resumesSessionViaProfileStdio": true,
+        "capturesSessionIdFromStream": true,
+        "supportsCustomModel": false,
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/dsh",
+        "version": "0.1.2-rc.1",
+        "installUrl": "https://www.deepseek.com/harness/en/",
+        "docsUrl": "https://github.com/deepseek-ai/deepseek-harness"
+      },
+      {
+        "id": "aider",
+        "name": "Aider",
+        "bin": "aider",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "plain",
+        "installUrl": "https://aider.chat/docs/install.html",
+        "docsUrl": "https://aider.chat",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "sonnet",
+            "label": "sonnet"
+          },
+          {
+            "id": "gpt-4o",
+            "label": "gpt-4o"
+          },
+          {
+            "id": "deepseek/deepseek-chat",
+            "label": "deepseek/deepseek-chat"
+          },
+          {
+            "id": "gemini/gemini-2.0-flash",
+            "label": "gemini/gemini-2.0-flash"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "Aider (`aider`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "setEnv",
+                "envKey": "AIDER_BIN"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "antigravity",
+        "name": "Antigravity",
+        "bin": "agy",
+        "versionArgs": [
+          "--version"
+        ],
+        "supportsCustomModel": false,
+        "promptViaStdin": true,
+        "streamFormat": "json-event-stream",
+        "eventParser": "antigravity",
+        "installUrl": "https://antigravity.google/cli",
+        "docsUrl": "https://antigravity.google/docs/cli-overview",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "Gemini 3.1 Pro (High)",
+            "label": "Gemini 3.1 Pro (High)"
+          },
+          {
+            "id": "Gemini 3.1 Pro (Low)",
+            "label": "Gemini 3.1 Pro (Low)"
+          },
+          {
+            "id": "Gemini 3.5 Flash (High)",
+            "label": "Gemini 3.5 Flash (High)"
+          },
+          {
+            "id": "Gemini 3.5 Flash (Medium)",
+            "label": "Gemini 3.5 Flash (Medium)"
+          },
+          {
+            "id": "Gemini 3.5 Flash (Low)",
+            "label": "Gemini 3.5 Flash (Low)"
+          },
+          {
+            "id": "Claude Sonnet 4.6 (Thinking)",
+            "label": "Claude Sonnet 4.6 (Thinking)"
+          },
+          {
+            "id": "Claude Opus 4.6 (Thinking)",
+            "label": "Claude Opus 4.6 (Thinking)"
+          },
+          {
+            "id": "GPT-OSS 120B (Medium)",
+            "label": "GPT-OSS 120B (Medium)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "Antigravity (`agy`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "reasonix",
+        "name": "DeepSeek Reasonix",
+        "bin": "reasonix",
+        "versionArgs": [
+          "--version"
+        ],
+        "streamFormat": "acp-json-rpc",
+        "mcpDiscovery": "mature-acp",
+        "externalMcpInjection": "acp-merge",
+        "acpMcpEnvFormat": "map",
+        "installUrl": "https://github.com/esengine/DeepSeek-Reasonix",
+        "docsUrl": "https://esengine.github.io/DeepSeek-Reasonix/",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "deepseek-v4-pro",
+            "label": "deepseek-v4-pro"
+          },
+          {
+            "id": "deepseek-v4-flash",
+            "label": "deepseek-v4-flash"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/reasonix",
+        "version": "reasonix 1.0.0"
+      },
+      {
+        "id": "codebuddy",
+        "name": "Codebuddy Code",
+        "bin": "codebuddy",
+        "versionArgs": [
+          "--version"
+        ],
+        "reasoningOptions": [
+          {
+            "id": "default",
+            "label": "Default"
+          },
+          {
+            "id": "minimal",
+            "label": "Minimal"
+          },
+          {
+            "id": "low",
+            "label": "Low"
+          },
+          {
+            "id": "medium",
+            "label": "Medium"
+          },
+          {
+            "id": "high",
+            "label": "High"
+          },
+          {
+            "id": "xhigh",
+            "label": "XHigh"
+          },
+          {
+            "id": "max",
+            "label": "Max"
+          }
+        ],
+        "promptViaStdin": true,
+        "promptInputFormat": "stream-json",
+        "streamFormat": "claude-stream-json",
+        "externalMcpInjection": "claude-mcp-json",
+        "resumesSessionViaCli": true,
+        "installUrl": "https://www.codebuddy.cn/",
+        "docsUrl": "https://www.codebuddy.cn/docs/workbuddy/Overview",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": true,
+        "path": "~/bin/codebuddy",
+        "version": "codebuddy 2.0.0"
+      },
+      {
+        "id": "mimo",
+        "name": "MiMo Code",
+        "bin": "mimo",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaStdin": true,
+        "streamFormat": "json-event-stream",
+        "eventParser": "opencode",
+        "externalMcpInjection": "mimo-env-content",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "MiMo Code (`mimo`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "setEnv",
+                "envKey": "MIMO_BIN"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ],
+        "installUrl": "https://mimo.ai/",
+        "docsUrl": "https://mimo.ai/docs"
+      },
+      {
+        "id": "atomcode",
+        "name": "AtomCode CLI",
+        "bin": "atomcode",
+        "versionArgs": [
+          "--version"
+        ],
+        "promptViaFile": true,
+        "promptViaStdin": false,
+        "streamFormat": "plain",
+        "installUrl": "https://atomcode.atomgit.com/docs/en/quickstart.html",
+        "docsUrl": "https://atomcode.atomgit.com/docs/en/index.html",
+        "models": [
+          {
+            "id": "default",
+            "label": "Default (CLI config)"
+          },
+          {
+            "id": "claude-sonnet-4-6",
+            "label": "Claude Sonnet 4.6"
+          },
+          {
+            "id": "claude-sonnet-4-5",
+            "label": "Claude Sonnet 4.5"
+          },
+          {
+            "id": "gpt-5.2",
+            "label": "GPT-5.2"
+          },
+          {
+            "id": "glm-5.2",
+            "label": "GLM-5.2"
+          },
+          {
+            "id": "deepseek-v4",
+            "label": "DeepSeek V4"
+          }
+        ],
+        "modelsSource": "fallback",
+        "available": false,
+        "diagnostics": [
+          {
+            "reason": "not-on-path",
+            "severity": "error",
+            "message": "AtomCode CLI (`atomcode`) was not found on your PATH.",
+            "searchedDirs": [],
+            "fixActions": [
+              {
+                "kind": "openInstall"
+              },
+              {
+                "kind": "rescan"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
