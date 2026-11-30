@@ -54,6 +54,11 @@ pub(crate) struct Files {
 }
 
 impl Files {
+    /// Whether this server gave out that preview scope for that project, and it is still open.
+    pub(crate) fn has_scope(&self, scope: &str, project: &str, now: i64) -> bool {
+        self.scopes.is_open(scope, project, now)
+    }
+
     /// Hold this while changing files or their history.
     fn writing(&self) -> MutexGuard<'_, ()> {
         self.writes
@@ -151,7 +156,7 @@ fn find_project(state: &AppState, id: &str) -> Result<Option<Project>, Refusal> 
     if !names::is_safe_id(id) {
         return Ok(None);
     }
-    let doc: Option<ProjectDoc> = store.docs().get(id)?;
+    let doc: Option<ProjectDoc> = store.get(id)?;
     Ok(doc.map(|doc| Project {
         doc,
         dir: store.folder(id),

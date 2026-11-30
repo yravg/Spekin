@@ -30,6 +30,9 @@ sha2.workspace = true
 httpdate = "1"
 # Random bytes for the ids the server creates (OD-B2); already in the tree. Licence: MIT OR Apache-2.0.
 getrandom = "0.4"
+# The engine's own project records, `od/app.sqlite` (OD-B5). `bundled` builds SQLite from source, so no
+# system library is needed. Licences: MIT (rusqlite, libsqlite3-sys); SQLite is public domain.
+rusqlite = { version = "0.37", features = ["bundled"] }
 # Buffer the request body under a hard byte cap, including chunked bodies. Licence: MIT.
 http-body-util = "0.1"
 

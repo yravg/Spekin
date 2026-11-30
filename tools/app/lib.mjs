@@ -2,6 +2,9 @@
 import { isAbsolute, join, resolve } from 'node:path';
 
 export const LOOPBACK = '127.0.0.1';
+// OD-B5: who answers the ported reads of the engine's API in live mode (apps/web/od-app/engine-routes.ts):
+// "rust" sends them to Spekin's server, "daemon" (the fallback) leaves everything with OpenDesign.
+export const DEFAULT_ENGINE_ROUTES = 'rust';
 const DEFAULT_PORTS = { SPEKIN_OD_PORT: 8790, SPK_API_PORT: 8787, SPK_WEB_PORT: 5173, SPEKIN_CLOUD_PORT: 8791 };
 
 // Card OD-C8: OpenDesign reaches its cloud (open-design.ai, Vela/AMR) through the vela CLI named by
@@ -37,6 +40,8 @@ export function appConfig(env, home, root) {
   const ports = [odPort, apiPort, webPort, ...(cloud ? [cloudPort] : [])];
   const twice = ports.find((p, i) => ports.indexOf(p) !== i);
   if (twice !== undefined) throw new Error('port ' + twice + ' is set for two services; SPEKIN_OD_PORT, SPK_API_PORT and SPK_WEB_PORT (and SPEKIN_CLOUD_PORT) must differ');
+  const engineRoutes = env.SPEKIN_ENGINE_ROUTES || DEFAULT_ENGINE_ROUTES;
+  if (engineRoutes !== 'daemon' && engineRoutes !== 'rust') throw new Error('SPEKIN_ENGINE_ROUTES must be "daemon" or "rust", not "' + engineRoutes + '"');
   const data = env.SPEKIN_DATA ? (isAbsolute(env.SPEKIN_DATA) ? env.SPEKIN_DATA : resolve(root, env.SPEKIN_DATA)) : join(home, '.spekin');
   const target = env.CARGO_TARGET_DIR ? (isAbsolute(env.CARGO_TARGET_DIR) ? env.CARGO_TARGET_DIR : resolve(root, env.CARGO_TARGET_DIR)) : join(root, 'target');
   return {
@@ -49,13 +54,15 @@ export function appConfig(env, home, root) {
     webPort,
     cloud,
     cloudPort,
+    engineRoutes,
     cloudDataDir: join(data, 'cloud'),
     velaBin: join(target, 'debug', process.platform === 'win32' ? 'spekin-vela.exe' : 'spekin-vela'),
   };
 }
 
-export function daemonEnv(base, cfg) {
-  const env = Object.fromEntries(Object.entries(base).filter(([k]) => !TELEMETRY_ENV.test(k) && !CLOUD_ENV.test(k)));
+/** The shell's environment without cloud settings, plus Spekin's own. Both engines look here. */
+function withSpekinCloud(base, cfg) {
+  const env = Object.fromEntries(Object.entries(base).filter(([k]) => !CLOUD_ENV.test(k)));
   const cloudUrl = cfg.cloud ? 'http://' + LOOPBACK + ':' + cfg.cloudPort : null;
   return {
     ...env,
@@ -64,6 +71,13 @@ export function daemonEnv(base, cfg) {
     ...(cloudUrl
       ? { VELA_BIN: cfg.velaBin, VELA_API_URL: cloudUrl, OD_VELA_WEB_URL: cloudUrl }
       : { VELA_API_URL: CLOUD_OFF_API }),
+  };
+}
+
+export function daemonEnv(base, cfg) {
+  const env = Object.fromEntries(Object.entries(base).filter(([k]) => !TELEMETRY_ENV.test(k)));
+  return {
+    ...withSpekinCloud(env, cfg),
     OD_DATA_DIR: cfg.odDataDir,
     OD_PORT: String(cfg.odPort),
     OD_BIND_HOST: LOOPBACK,
@@ -89,14 +103,15 @@ export function cloudEnv(base, cfg) {
 
 export function serverEnv(base, cfg) {
   // SPEKIN_DATA is absolute here: the server keeps real projects in `projects/` beside the daemon's `od/`.
-  return { ...base, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort };
+  // OD-B5: the server also lists agents, so it finds the cloud's as the daemon does.
+  return { ...withSpekinCloud(base, cfg), SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort };
 }
 
 export function webEnv(base, cfg) {
   const env = { ...base };
   // The live app reaches both back ends through the dev proxy, never directly.
   delete env.VITE_API_BASE;
-  return { ...env, VITE_SPK_DATA: 'api', SPK_WEB_PORT: String(cfg.webPort), SPK_API_PORT: String(cfg.apiPort), SPEKIN_OD_PORT: String(cfg.odPort) };
+  return { ...env, VITE_SPK_DATA: 'api', SPK_WEB_PORT: String(cfg.webPort), SPK_API_PORT: String(cfg.apiPort), SPEKIN_OD_PORT: String(cfg.odPort), SPEKIN_ENGINE_ROUTES: cfg.engineRoutes };
 }
 
 /** `stamp` is what the last build recorded: the submodule commit and the Node ABI (native modules). */

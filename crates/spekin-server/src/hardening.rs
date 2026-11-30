@@ -265,7 +265,7 @@ async fn json_only(State(cfg): State<HardeningConfig>, req: Request, next: Next)
 /// A request that runs too long gets a typed 504, and the handler future is
 /// dropped with it.
 async fn request_timeout(State(cfg): State<HardeningConfig>, req: Request, next: Next) -> Response {
-    let limit = if req.uri().path() == "/api/agents" {
+    let limit = if ["/api/agents", "/od/api/agents"].contains(&req.uri().path()) {
         cfg.detection_timeout
     } else {
         cfg.timeout
@@ -292,6 +292,10 @@ async fn security_headers(req: Request, next: Next) -> Response {
     let is_engine = path.starts_with("/od/api");
     let mut res = next.run(req).await;
     let headers: &mut HeaderMap = res.headers_mut();
+    // OD-B5: which server answered. The engine sets nothing like it.
+    if is_engine {
+        headers.insert("x-spekin-engine", HeaderValue::from_static("rust"));
+    }
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),

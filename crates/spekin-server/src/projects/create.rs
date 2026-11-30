@@ -32,7 +32,6 @@ const SERVER_OWNED: [&str; 4] = [
 /// A project ready to be stored, with its first conversation.
 #[derive(Debug)]
 pub(crate) struct NewProject {
-    pub id: String,
     pub project: Map<String, Value>,
     pub conversation: Value,
     /// The plugin snapshot the project was bound to, if any.
@@ -158,9 +157,11 @@ fn names_a_url(text: &str) -> bool {
 }
 
 /// Check a create request and build the record. `now` is in milliseconds; `new_id` mints the
-/// ids the server chooses.
+/// ids the server chooses. `binds_plugins` is false on the engine's database: the default
+/// scenario plugin is bound by a snapshot record that only the engine writes.
 pub(crate) fn new_project(
     body: &Map<String, Value>,
+    binds_plugins: bool,
     now: i64,
     new_id: &mut dyn FnMut() -> String,
 ) -> Result<NewProject, Refusal> {
@@ -306,7 +307,8 @@ pub(crate) fn new_project(
 
     // The default scenario plugin, when the user picked none and no route was claimed.
     let mut snapshot = None;
-    if mode == "design"
+    if binds_plugins
+        && mode == "design"
         && strategy.is_none()
         && let Some(metadata) = stored.as_mut()
         && let Some(plugin) = default_scenario(metadata)
@@ -349,7 +351,6 @@ pub(crate) fn new_project(
     project.insert("updatedAt".into(), json!(now));
     project.insert("lastUserQueryAt".into(), Value::Null);
     Ok(NewProject {
-        id: id.to_owned(),
         project,
         conversation: json!({
             "id": conversation,

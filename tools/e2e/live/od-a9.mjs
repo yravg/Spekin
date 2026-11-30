@@ -12,7 +12,9 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { engineWatch } from './engine-watch.mjs';
 
+const answers = engineWatch('OD-A9');
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test');
 const OUT = join(ROOT, 'tools/e2e/out');
@@ -220,6 +222,7 @@ try {
     console.log('--- ' + at);
     const phone = tier === 'phone';
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, acceptDownloads: true, reducedMotion: 'reduce' });
+    answers.watch(context);
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: WEB });
     const page = await context.newPage();
     const pageErrors = [];
@@ -459,4 +462,5 @@ if (failure) {
   console.error(output.split('\n').slice(-30).join('\n'));
   process.exit(1);
 }
+answers.report();
 console.log('OD-A9 live proof passed. Screenshots and the app log are in tools/e2e/out/.');

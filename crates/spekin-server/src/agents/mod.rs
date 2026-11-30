@@ -117,6 +117,9 @@ async fn install_companion(Path(id): Path<String>) -> Response {
 
 pub(crate) fn routes(state: &AppState) -> Router<AppState> {
     Router::new()
+        // OD-B5: the engine's own paths, which the web app's proxy sends here.
+        .route("/od/api/health", get(crate::health::health))
+        .route("/od/api/agents", get(list))
         .route("/api/agents", get(list))
         .route("/api/agents/{id}/oauth-launch", post(oauth_launch))
         .route(

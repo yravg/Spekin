@@ -10,7 +10,9 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { engineWatch } from './engine-watch.mjs';
 
+const answers = engineWatch('OD-A7');
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test');
 const OUT = join(ROOT, 'tools/e2e/out');
@@ -157,6 +159,7 @@ try {
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  answers.watch(context);
   const page = await context.newPage();
   const pageErrors = [];
   const consoleErrors = [];
@@ -338,4 +341,5 @@ if (failure) {
   console.error(output.split('\n').slice(-30).join('\n'));
   process.exit(1);
 }
+answers.report();
 console.log('OD-A7 live proof passed. Screenshots and the app log are in tools/e2e/out/.');

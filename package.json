@@ -34,6 +34,7 @@
     "e2e:reach": "node tools/e2e/reach.mjs",
     "app": "node tools/app/run.mjs",
     "e2e:live": "node tools/e2e/live/run-all.mjs",
+    "e2e:live:both": "node tools/e2e/live/run-all.mjs --both",
     "gate:od": "node tools/parity/gate.mjs",
     "gate:od:fixture": "node tools/parity/fixture.mjs gate",
     "od:sync": "node tools/od/sync.mjs",

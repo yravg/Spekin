@@ -69,6 +69,30 @@ test('the server and the web app get the same ports, and the web app runs in api
   assert.deepEqual([web.SPK_WEB_PORT, web.SPK_API_PORT, web.SPEKIN_OD_PORT], ['5179', '9179', '9180']);
 });
 
+test('OD-B5: SPEKIN_ENGINE_ROUTES picks who answers the ported engine routes, and reaches the web app', () => {
+  // Rust by default since every live proof passed in both modes; "daemon" is the fallback.
+  assert.equal(cfg().engineRoutes, 'rust');
+  for (const mode of ['daemon', 'rust']) {
+    const c = appConfig({ SPEKIN_ENGINE_ROUTES: mode }, '/h', '/r');
+    assert.equal(c.engineRoutes, mode);
+    assert.equal(webEnv({}, c).SPEKIN_ENGINE_ROUTES, mode);
+  }
+  assert.equal(webEnv({ SPEKIN_ENGINE_ROUTES: '' }, cfg()).SPEKIN_ENGINE_ROUTES, 'rust');
+  assert.throws(() => appConfig({ SPEKIN_ENGINE_ROUTES: 'both' }, '/h', '/r'), /SPEKIN_ENGINE_ROUTES/);
+});
+
+test('OD-B5: the server finds the cloud agent as the engine does, and never from the shell', () => {
+  const shell = { VELA_BIN: '/elsewhere/vela', VELA_API_URL: 'https://example.invalid', AMR_HOME: '/h/.amr', PATH: '/bin' };
+  const c = cfg();
+  const server = serverEnv(shell, c);
+  const daemon = daemonEnv(shell, c);
+  for (const key of ['VELA_BIN', 'VELA_API_URL', 'OD_VELA_WEB_URL', 'AMR_HOME']) assert.equal(server[key], daemon[key], key);
+  assert.equal(server.PATH, '/bin');
+  const off = serverEnv(shell, appConfig({ SPEKIN_CLOUD: 'off' }, '/h', '/r'));
+  assert.equal(off.VELA_BIN, undefined);
+  assert.equal(off.VELA_API_URL, 'http://127.0.0.1:9');
+});
+
 test('the daemon is rebuilt on first run, a new submodule commit, another Node ABI or a missing build', () => {
   const now = { commit: 'abc', abi: '147' };
   assert.equal(needsBuild(null, now, true), true);
