@@ -30,7 +30,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) (merged as #109) |
 | OD-A8 | **Live polish.** The hand-off zip carries a page's linked local files; references can be removed and expire after 30 days; Markdown tables; a sample project id in live mode says so; an oversize upload answers 413. | OD-A4, OD-A5, OD-A6 | done, part open (branch `od-a8-live-polish`, no pull request; evidence and what is open: [OD-A8 evidence](#od-a8-evidence-30-nov-2026)) |
 | OD-A9 | **Live mode on tablet and phone.** Below 1024 px a real project and Projects home use the T01 layouts: frame list and one sandboxed frame, the chat in a sheet (phone) or in place of the list (tablet), review with Apply behind a confirmation, hand off with a ready sheet; 44 px targets, no sideways scroll. | OD-A4, OD-A6 | done, part open (branch `od-a9-live-tablet-phone`, no pull request; evidence and what is open: [OD-A9 evidence](#od-a9-evidence-30-nov-2026)) |
-| OD-A10 | **S30 accept follows the board** (D-S30-1). One token accepted, dismissed or edited stays in the style draft with no revision; only Accept whole draft makes one; S14, design runs and the hand-off read the last revision. | OD-A5 | done (branch `od-a10-s30-board-accept`, no pull request; evidence and what is open: [OD-A10 evidence](#od-a10-evidence-30-nov-2026)) |
+| OD-A10 | **S30 accept follows the board** (D-S30-1). One token accepted, dismissed or edited stays in the style draft with no revision; only Accept whole draft makes one; S14, design runs and the hand-off read the last revision. | OD-A5 | done, part open (branch `od-a10-s30-board-accept`, no pull request; evidence and what is open: [OD-A10 evidence](#od-a10-evidence-30-nov-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -398,11 +398,18 @@ Live mode only; sample mode is drawn as before and no board generator changed. T
 - **Accept whole draft** is the only thing that makes a design revision: one revision and one audit entry, from the draft as it is then. Inferred tokens go in unless dismissed. A conflict nobody decided keeps the confirmed value and stays open (board S30, "Decide later": the proposal keeps the confirmed value). A proposed one takes the inferred value. Other text is unchanged, byte for byte when no row had to change.
 - An accept request that names a token is refused (422), so an old client cannot accept the whole draft by accident.
 - S30's token table and DESIGN.md tab show the same draft: the tab adds a State column and shows the rows as a whole accept would record them.
+- The status reads "Draft changed since rN" while a whole accept would record something or a conflict is open; the button is offered only in the first case.
 - S14, design runs, the export and the hand-off read the last revision. `DesignView.accepted.tokens` is parsed from that revision.
 
 **Checks** (macOS)
 
-@@CHECKS@@
+On the branch with main up to #121 (OD-B6) merged in (merge commit `df94557`):
+
+- Rust tests for both rules, seen failing first: `design_system.rs` (accepting one token makes a mark and no revision; the whole accept's content) and `spekin-server/tests/design.rs` (`accepting_or_dismissing_one_token_stays_in_the_draft_and_makes_no_revision` fails if a choice makes a revision; one revision and one audit entry per whole accept; an old one-token accept is refused; the export reads the revision while the draft differs).
+- `npm run gate` exit 0 (vitest 63 files, 644 tests; Rust 630 passed; 35 boards pass the lint, 189 states; contract types current).
+- Dev server on port 5243: `npm run harness` 163/163 (26 live-only states skipped), `npm run e2e:sweep` 163/163.
+- `npm run e2e:live:both` on free ports: 9 of 9 proofs pass in both engine modes. `od-a5` has 111 checks: the revision number stays the same after accepting, dismissing, editing (a change run) and both conflict choices; each Accept whole draft adds exactly one (r1, r2); S14, the export and the hand-off read r1 while the draft differs; a design run is told r1 and, after the next whole accept, r2; a reload keeps the choices; 0 failed requests, 0 page errors, 0 console errors; no sideways scroll at 1024. The mock claude now changes one row for "Set <token> to <value>".
+- Looked at: `tools/e2e/out/od-a5-s30-draft-choices.png`, `-draft-choices-markdown.png`, `-s30-conflict.png`, `-s30-1024.png`, `-s14.png`.
 
 **For the lead** (built as below; change if the owner wants otherwise)
 
