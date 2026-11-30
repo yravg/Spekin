@@ -60,6 +60,7 @@ import type {
   PlanningReport,
   PlanningView,
   AcceptDesignRequest,
+  ChooseTokenRequest,
   AddReferenceRequest,
   DesignRequest,
   DesignView,
@@ -704,6 +705,7 @@ export async function acceptArtifact(
 // ── Reference images and the design system (OD-A5) ──
 
 const TOKEN_STATES: readonly string[] = ['inferred', 'accepted', 'conflict'];
+const DRAFT_CHOICES: readonly unknown[] = [null, 'accept', 'dismiss'];
 
 function isReference(v: unknown): v is ListedReference {
   return isRecord(v) && isString(v.path) && isString(v.name) && isString(v.mime) && isNumber(v.bytes) && isString(v.batch) && isString(v.sha256) && isNumber(v.added_at) && isNumber(v.days_left);
@@ -713,20 +715,17 @@ function isReferencesView(v: unknown): v is ReferencesView {
   return isRecord(v) && Array.isArray(v.references) && v.references.every(isReference) && isNumber(v.max_bytes) && isNumber(v.max_per_batch) && isNumber(v.keep_days);
 }
 
+function isDesignToken(t: unknown): boolean {
+  return isRecord(t) && isString(t.name) && isString(t.value) && isString(t.usage) && isString(t.source);
+}
+
 function isDesignView(v: unknown): v is DesignView {
-  if (!isRecord(v) || !Array.isArray(v.tokens)) return false;
+  if (!isRecord(v) || !Array.isArray(v.tokens) || !(v.proposed === null || isString(v.proposed))) return false;
   const accepted = v.accepted;
-  if (accepted !== null && !(isRecord(accepted) && isNumber(accepted.n) && isString(accepted.content))) return false;
+  if (accepted !== null && !(isRecord(accepted) && isNumber(accepted.n) && isString(accepted.content) && Array.isArray(accepted.tokens) && accepted.tokens.every(isDesignToken))) return false;
   return v.tokens.every(
     (t: unknown) =>
-      isRecord(t) &&
-      TOKEN_STATES.includes(t.state as string) &&
-      (t.accepted_value === null || isString(t.accepted_value)) &&
-      isRecord(t.token) &&
-      isString(t.token.name) &&
-      isString(t.token.value) &&
-      isString(t.token.usage) &&
-      isString(t.token.source),
+      isRecord(t) && TOKEN_STATES.includes(t.state as string) && DRAFT_CHOICES.includes(t.choice) && (t.accepted_value === null || isString(t.accepted_value)) && isDesignToken(t.token),
   );
 }
 
@@ -769,7 +768,13 @@ export async function reviewDesignSystem(projectId: string, req: DesignRequest, 
   return shaped(await postJson(url, req, options.signal), isDesignView, 'a DesignView', url);
 }
 
-/** A person's Accept of the draft DESIGN.md, or of one token of it: the next revision. */
+/** A person accepts or dismisses one token. It stays in the draft: no revision. */
+export async function chooseDesignToken(projectId: string, req: ChooseTokenRequest, options: ApiOptions = {}): Promise<DesignView> {
+  const url = `${projectUrl(projectId, options)}/design-system/draft`;
+  return shaped(await postJson(url, req, options.signal), isDesignView, 'a DesignView', url);
+}
+
+/** A person's Accept of the whole draft DESIGN.md: the next revision. */
 export async function acceptDesignSystem(projectId: string, req: AcceptDesignRequest, options: ApiOptions = {}): Promise<Revision> {
   const url = `${projectUrl(projectId, options)}/design-system/accept`;
   return shaped(await postJson(url, req, options.signal), isRevision, 'a Revision', url);

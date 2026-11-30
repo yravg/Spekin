@@ -13,10 +13,10 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::Value;
 use spekin_core::{
     ASSET_MAX_BYTES, AcceptDesignRequest, AddReferenceRequest, AssetFile, AuditAction,
-    DESIGN_ARTIFACT, DesignError, DesignRequest, DesignView, Intake, ListedReference,
-    REFERENCE_DIR, REFERENCE_MAX_BYTES, Reference, ReferenceError, ReferencesView,
-    RemoveReferenceRequest, Revision, Store, accept_design, check_reference, design_view,
-    is_expired,
+    ChooseTokenRequest, DESIGN_ARTIFACT, DesignError, DesignRequest, DesignView, DraftChoice,
+    Intake, ListedReference, REFERENCE_DIR, REFERENCE_MAX_BYTES, Reference, ReferenceError,
+    ReferencesView, RemoveReferenceRequest, Revision, Store, accept_design, check_reference,
+    choose_token, design_view, is_expired,
 };
 use spekin_store_fs::FsStore;
 
@@ -329,9 +329,11 @@ fn view(s: &AppState, id: &str, draft: Option<&str>) -> Result<DesignView, Serve
     let store = projects(s)?;
     real_project(store, id)?;
     let mut revisions = store.revisions(id).map_err(map_store_error)?;
+    let marks = store.design_marks(id).map_err(map_store_error)?;
     Ok(design_view(
         revisions.remove(DESIGN_ARTIFACT).as_ref(),
         draft,
+        &marks,
     ))
 }
 
@@ -358,14 +360,57 @@ fn map_design_error(err: DesignError) -> ServerError {
         DesignError::Empty | DesignError::TooLong { .. } | DesignError::UnknownToken { .. } => {
             ServerError::unprocessable(code, message)
         }
-        DesignError::Stale { .. } | DesignError::Unchanged { .. } => {
-            ServerError::conflict(code, message)
-        }
+        DesignError::Stale { .. }
+        | DesignError::Unchanged { .. }
+        | DesignError::AlreadyChosen { .. } => ServerError::conflict(code, message),
     }
 }
 
-/// A person accepts the draft or one token: one new revision and exactly one audit entry, in one
-/// write.
+/// A person accepts or dismisses one token. The choice stays in the draft: no revision. A reject
+/// adds exactly one audit entry (C-03).
+pub(crate) async fn choose(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<ChooseTokenRequest>,
+) -> Result<Json<DesignView>, ServerError> {
+    let store = projects(&s)?;
+    real_project(store, &id)?;
+    // One decision at a time, so a choice never lands between an accept's read and its write.
+    let _turn = s.design.lock().await;
+    let current = store
+        .revision(&id, DESIGN_ARTIFACT)
+        .await
+        .map_err(map_store_error)?;
+    let marks = store.design_marks(&id).map_err(map_store_error)?;
+    let kept = choose_token(current.as_ref(), &marks, &req).map_err(map_design_error)?;
+    if req.choice == DraftChoice::Dismiss {
+        let Target {
+            store: states,
+            stamp,
+            ..
+        } = s.target(&id);
+        let mut state = crate::load_state(&states, &id).await?;
+        audit_event(
+            &mut state,
+            stamp,
+            AuditAction::Reject,
+            DESIGN_ARTIFACT,
+            current.map(|r| r.label()),
+            format!("dismissed token {} in the style draft", req.token),
+        );
+        store
+            .save_state(&id, &state)
+            .await
+            .map_err(map_store_error)?;
+    }
+    store
+        .save_design_marks(&id, &kept)
+        .map_err(map_store_error)?;
+    view(&s, &id, Some(&req.draft)).map(Json)
+}
+
+/// A person accepts the whole draft: one new revision and exactly one audit entry, in one write.
+/// Nothing else makes a design revision (D-S30-1).
 pub(crate) async fn accept(
     State(s): State<AppState>,
     Path(id): Path<String>,
@@ -373,17 +418,16 @@ pub(crate) async fn accept(
 ) -> Result<Json<Revision>, ServerError> {
     let store = projects(&s)?;
     real_project(store, &id)?;
+    let _turn = s.design.lock().await;
     let Target { stamp, .. } = s.target(&id);
     let mut state = crate::load_state(&s.target(&id).store, &id).await?;
     let current = store
         .revision(&id, DESIGN_ARTIFACT)
         .await
         .map_err(map_store_error)?;
-    let next = accept_design(current.as_ref(), &req).map_err(map_design_error)?;
-    let what = match &req.token {
-        Some(token) => format!("accepted token {token} as {}", next.label()),
-        None => format!("accepted DESIGN.md as {}", next.label()),
-    };
+    let marks = store.design_marks(&id).map_err(map_store_error)?;
+    let next = accept_design(current.as_ref(), &marks, &req).map_err(map_design_error)?;
+    let what = format!("accepted DESIGN.md as {}", next.label());
     audit_event(
         &mut state,
         stamp,

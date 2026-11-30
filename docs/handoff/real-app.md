@@ -30,6 +30,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A7 | **Planning stages.** S04 interview, S05 decision log, S06 pitch, S07 spec are produced by runs from the idea and saved as artifacts. | OD-A3 | done, part open (branch `od-a7-planning`; evidence and what is open: [OD-A7 evidence](#od-a7-evidence-30-nov-2026)) (merged as #109) |
 | OD-A8 | **Live polish.** The hand-off zip carries a page's linked local files; references can be removed and expire after 30 days; Markdown tables; a sample project id in live mode says so; an oversize upload answers 413. | OD-A4, OD-A5, OD-A6 | done, part open (branch `od-a8-live-polish`, no pull request; evidence and what is open: [OD-A8 evidence](#od-a8-evidence-30-nov-2026)) |
 | OD-A9 | **Live mode on tablet and phone.** Below 1024 px a real project and Projects home use the T01 layouts: frame list and one sandboxed frame, the chat in a sheet (phone) or in place of the list (tablet), review with Apply behind a confirmation, hand off with a ready sheet; 44 px targets, no sideways scroll. | OD-A4, OD-A6 | done, part open (branch `od-a9-live-tablet-phone`, no pull request; evidence and what is open: [OD-A9 evidence](#od-a9-evidence-30-nov-2026)) |
+| OD-A10 | **S30 accept follows the board** (D-S30-1). One token accepted, dismissed or edited stays in the style draft with no revision; only Accept whole draft makes one; S14, design runs and the hand-off read the last revision. | OD-A5 | done, part open (branch `od-a10-s30-board-accept`, no pull request; evidence and what is open: [OD-A10 evidence](#od-a10-evidence-30-nov-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -227,7 +228,7 @@ Live mode only; sample mode is drawn as before. No board generator changed.
 - The Design stage of a real project has four tabs: Design frames, References (S28, `design?artifact=references`), Style (S30, `design?artifact=style`) and Design system (S14, `design/system`). A reload keeps the tab.
 - S28: PNG, JPEG or WebP images, 10 MB each, 30 per batch, after a consent tick; chosen or dropped, with preview, status, reason, Retry and Clear. The browser checks type and size; the Rust server checks consent, name, batch, size and the type by the file's first bytes (`spekin-core/src/references.rs`), then stores the file in the engine project under `references/` through OpenDesign's own upload route (`POST /api/projects/{id}/upload`, multipart). The same bytes again add nothing. The server keeps the list in the project's `references.json`.
 - S30: Learn style runs the user's agent with the images attached; it writes `DESIGN.md` in the project as a draft with a token table. The server reads the tokens (`spekin-core/src/design_system.rs`): only plain names and plain values are tokens, so `url()` and markup are not. Each token is Inferred, Accepted or Conflict. The chat asks for a change to the draft.
-- Accept is a person's click, on one token or on the whole draft. Each makes one Rust revision (`design`, rN) and one audit entry; a stale base is refused; nothing is accepted while a run is going. A model writes only the draft.
+- Accept is a person's click, on one token or on the whole draft. Each makes one Rust revision (`design`, rN) and one audit entry; a stale base is refused; nothing is accepted while a run is going. A model writes only the draft. (Replaced by OD-A10: only the whole draft makes a revision.)
 - S14: the accepted DESIGN.md (`Accepted rN`, saying when the draft differs), or the draft marked "Draft — not accepted", or an empty state.
 - A design run sends the accepted DESIGN.md as the run's `systemPrompt`, in OpenDesign's active-design-system wording. If it cannot be read, nothing is sent and the chat says so. A draft is never sent. The chat shows the typed words.
 - Local runs cost no Spekin credits (ADR 0005). Model text is drawn as Markdown without HTML; a colour swatch is drawn only for a plain colour.
@@ -256,7 +257,7 @@ Live mode only; sample mode is drawn as before. No board generator changed.
 **Open**
 
 - References cannot be removed; nothing deletes them after 30 days; no personal-data check (F151); no paste with preview (F145, F152).
-- The card asks for a revision on Accept, so live S30 records one. The S30 board (F186, IMP-75) says a local accept makes no revision: the owner decides which stays. Recommendation: keep the revision, it is what S14 and the design runs read.
+- ~~Accept on one token made a revision, which the S30 board (F186, IMP-75) says it must not.~~ Decided (D-S30-1) and built in [OD-A10](#od-a10-evidence-30-nov-2026).
 - A Conflict token shows the accepted value and Accept replaces it; there is no side-by-side resolve.
 - The live screens are not drawn on boards, and the consent sentence differs from the board's (it says what really happens here).
 - A body past the server's 15 MiB cap sent through the vite proxy shows as a proxy 500, not the server's 413. The browser refuses such a file before sending.
@@ -379,6 +380,55 @@ Live mode only. No board generator was edited, no dependency added, nothing in `
 - `AGENTS.md` was not changed (the lead's file).
 
 **Not checked:** a real agent; a real phone or tablet, iOS Safari, the on-screen keyboard and the safe-area insets; widths other than 390 and 820 (320, 767/768, landscape); long file names or many frames on a small screen; keyboard only (sheets do not trap focus), screen readers; a planning run, a reference upload, a style run and the S25 download driven from a phone (those screens were measured, not used); `gate:od:fixture`, `e2e:offline`, `od-c*` proofs, PgStore, Node 22 and 24, Linux, Windows, GitHub CI (no pull request).
+
+### OD-A10 evidence (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```text
+Repo github.com/yravg/Spekin, branch od-a10-s30-board-accept (card OD-A10, owner decision D-S30-1, pushed, no pull request; the lead opens and merges). Read AGENTS.md, then the "OD-A10 evidence" section of docs/handoff/real-app.md. Next step: the lead opens the pull request, reads its GitHub checks and decides the two wording points under "For the lead". Checks that must pass: npm ci; git submodule update --init; npm run gate; npm run e2e:live:both (set SPEKIN_CLOUD_PORT and the OD_A*_PORT variables to free ports if an app is running); with SPK_WEB_PORT=5243 npm run dev running: APP_URL=http://127.0.0.1:5243 npm run harness (163/163) and APP_URL=http://127.0.0.1:5243 npm run e2e:sweep (163/163).
+```
+
+Live mode only; sample mode is drawn as before and no board generator changed. This replaces OD-A5's revision per accepted token.
+
+**The rules** (`spekin-core/src/design_system.rs`)
+
+- One token: **Accept to draft** or **Dismiss** (a conflict: **Keep confirmed · recommended** or **Propose the inferred one**), or a change run in the chat, changes the draft only. No revision. A reject (Dismiss, Keep confirmed) adds exactly one audit entry (C-03); an accept to the draft adds none.
+- The choices are the person's, so the Rust server keeps them in `projects/<id>/design-draft.json` (`POST /api/projects/{id}/design-system/draft`), not in DESIGN.md, which a model writes. A choice holds for the value the person saw. A dismissed token is asked again when another reference infers it. An accept is spent by the next revision.
+- **Accept whole draft** is the only thing that makes a design revision: one revision and one audit entry, from the draft as it is then. Inferred tokens go in unless dismissed. A conflict nobody decided keeps the confirmed value and stays open (board S30, "Decide later": the proposal keeps the confirmed value). A proposed one takes the inferred value. Other text is unchanged, byte for byte when no row had to change.
+- An accept request that names a token is refused (422), so an old client cannot accept the whole draft by accident.
+- S30's token table and DESIGN.md tab show the same draft: the tab adds a State column and shows the rows as a whole accept would record them.
+- The status reads "Draft changed since rN" while a whole accept would record something or a conflict is open; the button is offered only in the first case.
+- S14, design runs, the export and the hand-off read the last revision. `DesignView.accepted.tokens` is parsed from that revision.
+
+**Checks** (macOS)
+
+On the branch with main up to #121 (OD-B6) merged in (merge commit `df94557`):
+
+- Rust tests for both rules, seen failing first: `design_system.rs` (accepting one token makes a mark and no revision; the whole accept's content) and `spekin-server/tests/design.rs` (`accepting_or_dismissing_one_token_stays_in_the_draft_and_makes_no_revision` fails if a choice makes a revision; one revision and one audit entry per whole accept; an old one-token accept is refused; the export reads the revision while the draft differs).
+- `npm run gate` exit 0 (vitest 63 files, 644 tests; Rust 630 passed; 35 boards pass the lint, 189 states; contract types current).
+- Dev server on port 5243: `npm run harness` 163/163 (26 live-only states skipped), `npm run e2e:sweep` 163/163.
+- `npm run e2e:live:both` on free ports: 9 of 9 proofs pass in both engine modes. `od-a5` has 111 checks: the revision number stays the same after accepting, dismissing, editing (a change run) and both conflict choices; each Accept whole draft adds exactly one (r1, r2); S14, the export and the hand-off read r1 while the draft differs; a design run is told r1 and, after the next whole accept, r2; a reload keeps the choices; 0 failed requests, 0 page errors, 0 console errors; no sideways scroll at 1024. The mock claude now changes one row for "Set <token> to <value>".
+- Looked at: `tools/e2e/out/od-a5-s30-draft-choices.png`, `-draft-choices-markdown.png`, `-s30-conflict.png`, `-s30-1024.png`, `-s14.png`.
+
+**For the lead** (built as below; change if the owner wants otherwise)
+
+1. The board's rule says "nothing is in the spec until S08 accepts a proposal". A real project has no S08 proposal for the style, so live S30 says "until you accept the whole draft". The rest of the sentence and the button labels are the board's. "Accept whole draft" is the card's name; the board draws that step as Promote to spec, then S08.
+2. "Marked Accepted in the draft" is the server's record shown on both tabs; the engine's DESIGN.md file is not rewritten. Recommendation: keep it so, because a model can write that file and could mark its own tokens.
+
+**Open**
+
+- The board's "Accept N to draft" (all at once), the A and X keys and "Decide later" as a button are not built in live mode.
+- A dismissed token or a kept conflict cannot be brought back for the same value from the same reference; a change run or another reference asks again.
+- A confirmed token the draft no longer lists is still shown as Accepted on S30, and the next whole accept leaves it out (as in OD-A5).
+- Two windows deciding at once: one server lock orders them, but a whole accept takes the choices as they are then, also ones the other window did not show.
+- The live screens are not drawn on boards.
+- `AGENTS.md` was not updated (lead's file).
+
+**Not checked**
+
+- A real agent, Linux, Windows, Postgres, GitHub CI (no pull request).
+- Keyboard-only use, screen readers, S30 below 1024 px with the new buttons, `npm run e2e:offline`, `npm run gate:od:fixture`.
 
 ## Phase B: the same engine in Rust
 
@@ -845,7 +895,7 @@ Live there: hermes. Fallback in both: amr (signed out, and again signed in to a 
 `npm run app` on the owner's Mac is the real product: create a project from an idea; planning writes interview, decisions, pitch and spec; design runs with the local claude CLI write real HTML frames; edit one element, make takes, compare, accept, reject, revert; upload references, learn a style, accept DESIGN.md; hand off a deterministic zip of accepted revisions with a sha256 manifest; export the planning files. Local agent runs record tokens and charge no Spekin credits (ADR 0005). `npm run e2e:live` runs 7 proofs (od-a1 to od-a7) with a mock claude.
 
 Next, in this order:
-1. **S30 accept rule, decided (D-S30-1, 30 Nov):** follow the board: a token joins the draft; only Accept whole draft makes a revision. Card OD-A10.
+1. **S30 accept rule, decided (D-S30-1, 30 Nov):** follow the board: a token joins the draft; only Accept whole draft makes a revision. Card OD-A10 is built on branch `od-a10-s30-board-accept`, waiting for the lead to merge ([OD-A10 evidence](#od-a10-evidence-30-nov-2026)).
 2. **Phase B ports** (one API group per card, 100% parity before the switch): runs and streaming, project files and artifacts, uploads, conversations. Then switch the web proxy group by group from the daemon to Rust.
 3. **Live polish found by the cards:** OD-A8 (branch `od-a8-live-polish`, waiting for the lead to merge) did the linked files in the zip, removing and expiring references, Markdown tables, the honest page for /p/meranti-yard in live mode, and the 413 on an oversize upload ([OD-A8 evidence](#od-a8-evidence-30-nov-2026)). OD-A9 (branch `od-a9-live-tablet-phone`, waiting for the lead to merge) did tablet and phone in live mode ([OD-A9 evidence](#od-a9-evidence-30-nov-2026)). Still open: draw the live states (empty, running, failed, deleted, Markdown reply, usage meter, OD-A8's and the live tablet and phone ones) on the canvas.
 4. **Tailnet, decided (D-TAIL-1, 30 Nov):** the live app works over the tailnet behind a token. Card OD-A11.

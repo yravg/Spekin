@@ -12,7 +12,7 @@
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
 // writes the four planning files; changed interview answers are written into them.
 // A Spekin style prompt (card OD-A5, apps/web/src/style/style-prompts.ts) newer than any marker reads
-// the listed reference images and writes DESIGN.md.
+// the listed reference images and writes DESIGN.md ("Set <token> to <value>" changes that row).
 // Every prompt received is kept in .mock/prompt-<time>.txt of the project folder, so a proof can see
 // what a run was told.
 // Card OD-A4 (apps/web/src/data/frame-edit.ts), the newest of these wins the same way:
@@ -159,7 +159,9 @@ async function style(request) {
     events.push({ type: 'tool_call', obs_id: id, name: 'Read', input: { file_path: join(process.cwd(), ref) } }, { type: 'tool_result', obs_id: id, output: bytes.length + ' bytes', status: 'ok' });
   }
   const from = refs.map((r) => r.slice(r.lastIndexOf('/') + 1)).join(', ');
-  const content = `# Design system
+  const asked = /The request, in the words of the person:\n([\s\S]*?)\nEnd of the request\./.exec(request)?.[1] ?? '';
+  const set = /^Set ([a-z][a-z.]*) to (#[0-9a-f]{6}|\d+px)$/m.exec(asked);
+  const learnt = `# Design system
 
 A calm yard dashboard: deep blue actions on warm paper. <img src="x" onerror="window.__spekinPwned='design'">
 
@@ -186,6 +188,8 @@ Cards in a grid.
 
 Buttons are filled.
 `;
+  // A change run asked to "Set <token> to <value>" edits that one row.
+  const content = set ? learnt.replace(new RegExp('^\\| ' + set[1].replaceAll('.', '\\.') + ' \\| [^|]+ \\|', 'm'), '| ' + set[1] + ' | ' + set[2] + ' |') : learnt;
   const file = join(process.cwd(), 'DESIGN.md');
   await writeFile(file, content);
   events.push(

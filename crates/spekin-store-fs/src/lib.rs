@@ -6,6 +6,7 @@
 //! projects/<id>/state.json     the project state (ledger, audit) and its revisions
 //! projects/<id>/entry.json     the delete/restore entry
 //! projects/<id>/references.json  the reference images the engine keeps (OD-A5)
+//! projects/<id>/design-draft.json  a person's choices in the style draft (OD-A10)
 //! library.json                 the skills library (written only by a seed or a save)
 //! skills-audit.json            the skills audit chain and its head (the same)
 //! ```
@@ -36,8 +37,8 @@ use async_trait::async_trait;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use spekin_core::{
-    AuditLog, GENESIS_HASH, Project, ProjectEntry, ProjectRecord, ProjectState, Reference,
-    Revision, SkillLibrary, Stage, Store, StoreError, StoreSeed, is_project_id,
+    AuditLog, DraftMark, GENESIS_HASH, Project, ProjectEntry, ProjectRecord, ProjectState,
+    Reference, Revision, SkillLibrary, Stage, Store, StoreError, StoreSeed, is_project_id,
 };
 
 mod docs;
@@ -50,6 +51,7 @@ const ENTRY_FILE: &str = "entry.json";
 const LIBRARY_FILE: &str = "library.json";
 const SKILLS_AUDIT_FILE: &str = "skills-audit.json";
 const REFERENCES_FILE: &str = "references.json";
+const DESIGN_DRAFT_FILE: &str = "design-draft.json";
 
 /// `state.json`: one file, so a revision and the state commit together.
 #[derive(Serialize, Deserialize)]
@@ -204,6 +206,22 @@ impl FsStore {
             return Ok(());
         }
         self.write(&file, &kept)
+    }
+
+    /// A person's choices about the tokens of a project's style draft (OD-A10), oldest first.
+    pub fn design_marks(&self, id: &str) -> Result<Vec<DraftMark>, StoreError> {
+        let _guard = self.guard();
+        Ok(self.read_in(id, DESIGN_DRAFT_FILE)?.unwrap_or_default())
+    }
+
+    /// Replace the choices kept for a stored project's style draft.
+    pub fn save_design_marks(&self, id: &str, marks: &[DraftMark]) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        let path = self.writable_dir(id)?.join(DESIGN_DRAFT_FILE);
+        if self.read_record(id)?.is_none() {
+            return Err(StoreError::NotFound(format!("project: {id}")));
+        }
+        self.write(&path, &marks.to_vec())
     }
 
     /// The accepted revisions of every artifact of a project, oldest first.

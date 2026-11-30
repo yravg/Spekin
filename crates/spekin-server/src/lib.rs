@@ -254,6 +254,8 @@ pub struct AppState {
     engine_url: Option<String>,
     /// OD-A5: one reference upload at a time.
     uploads: Arc<tokio::sync::Mutex<()>>,
+    /// OD-A10: one decision on a style draft at a time.
+    design: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl AppState {
@@ -283,6 +285,7 @@ impl AppState {
             agents: Arc::new(agents::AgentHost::from_process()),
             engine_url: None,
             uploads: Arc::default(),
+            design: Arc::default(),
         }
     }
 
@@ -551,6 +554,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/design-system",
             get(design::design_system).post(design::review_design),
+        )
+        .route(
+            "/api/projects/{id}/design-system/draft",
+            post(design::choose),
         )
         .route(
             "/api/projects/{id}/design-system/accept",
