@@ -178,7 +178,8 @@ async function main() {
   const cfg = recorderConfig(process.env, homedir(), root);
   const recorder = createRecorder({
     upstreamPort: cfg.upstreamPort,
-    casesDir: fileURLToPath(new URL('./cases', import.meta.url)),
+    // SPEKIN_RECORD_CASES: another folder for the cases (fixture.mjs record, card OD-B6).
+    casesDir: process.env.SPEKIN_RECORD_CASES || fileURLToPath(new URL('./cases', import.meta.url)),
     redactor: localRedactor(process.env, root),
     rules: JSON.parse(readFileSync(new URL('./rules.json', import.meta.url), 'utf8')),
     log: (s) => console.log('[record] ' + s),

@@ -6,14 +6,18 @@
 //
 //   node tools/parity/fixture.mjs run -- <command...>   run a command in it (record: npm run app, record.mjs)
 //   node tools/parity/fixture.mjs gate                  build and start the Rust server in it, run gate:od, stop
+//   node tools/parity/fixture.mjs record <computer>     record the daemon's agents answers on one of
+//                                                       the model-list computers (computers.mjs, OD-B6)
 //
 // SPK_PARITY_ROOT (default <tmp>/spk-parity) is where `run` keeps it. POSIX only (the fakes are sh scripts).
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { daemonEnv } from '../app/lib.mjs';
+import { COMPUTERS, COMPUTER_CONFIG, computerFiles } from './computers.mjs';
 
 const echo = (line) => "echo '" + line + "'; exit 0";
 /** A fake CLI: each key is the exact argument list it answers. Anything else exits 64, so a probe that
@@ -79,10 +83,15 @@ function put(file, content, mode = 0o755) {
   chmodSync(file, mode);
 }
 
-/** Writes the fixture under `root`. Running it again gives the same files. */
-export function createAgentsFixture(root) {
-  for (const [path, [content, mode]] of Object.entries(FILES)) put(join(root, 'home', path), content, mode);
-  put(join(root, 'data', 'od', 'app-config.json'), JSON.stringify(APP_CONFIG, null, 2) + '\n', 0o644);
+/**
+ * Writes the fixture under `root`: the detection computer, or with `computer` one of the model-list
+ * computers (computers.mjs, card OD-B6). Running it again gives the same files.
+ */
+export function createAgentsFixture(root, computer) {
+  const files = computer ? computerFiles(computer) : FILES;
+  for (const [path, [content, mode]] of Object.entries(files)) put(join(root, 'home', path), content, mode);
+  mkdirSync(join(root, 'home'), { recursive: true });
+  put(join(root, 'data', 'od', 'app-config.json'), JSON.stringify(computer ? COMPUTER_CONFIG : APP_CONFIG, null, 2) + '\n', 0o644);
   mkdirSync(join(root, 'tools'), { recursive: true });
   return root;
 }
@@ -143,20 +152,72 @@ async function waitFor(url, child, ms) {
   throw new Error('no answer from ' + url + ' in ' + ms / 1000 + ' s');
 }
 
+/** Start the Rust server in one made-up computer, replay that computer's cases, stop it. */
+async function gateOn(repo, server, computer) {
+  const root = createAgentsFixture(mkdtempSync(join(tmpdir(), 'spk-parity-gate-')), computer);
+  const port = await freePort();
+  const env = { ...fixtureEnv(root), SPK_API_PORT: String(port), ...(computer ? { SPEKIN_PARITY_COMPUTER: computer } : {}) };
+  const child = spawn(server, [], { cwd: repo, env: { ...env, SPEKIN_BIND: '127.0.0.1:' + port }, stdio: ['ignore', 'ignore', 'inherit'] });
+  try {
+    await waitFor('http://127.0.0.1:' + port + '/api/health', child, 30_000);
+    if (computer) console.log('Made-up computer: ' + computer);
+    return spawnSync(process.execPath, [join(repo, 'tools', 'parity', 'gate.mjs')], { cwd: repo, env, stdio: 'inherit' }).status ?? 2;
+  } finally {
+    child.kill('SIGKILL');
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 async function gate(repo) {
   const built = spawnSync('cargo', ['build', '-p', 'spekin-server'], { cwd: repo, stdio: 'inherit' });
   if (built.status !== 0) return built.status ?? 2;
   const meta = spawnSync('cargo', ['metadata', '--format-version=1', '--no-deps'], { cwd: repo, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
-  const target = JSON.parse(meta.stdout).target_directory;
-  const root = createAgentsFixture(mkdtempSync(join(tmpdir(), 'spk-parity-gate-')));
-  const port = await freePort();
-  const env = { ...fixtureEnv(root), SPK_API_PORT: String(port) };
-  const server = spawn(join(target, 'debug', 'spekin-server'), [], { cwd: repo, env: { ...env, SPEKIN_BIND: '127.0.0.1:' + port }, stdio: ['ignore', 'ignore', 'inherit'] });
+  const server = join(JSON.parse(meta.stdout).target_directory, 'debug', 'spekin-server');
+  // The detection computer first, then the model-list ones; every one runs, the worst result wins.
+  let worst = 0;
+  for (const computer of [undefined, ...COMPUTERS]) worst = Math.max(worst, await gateOn(repo, server, computer));
+  return worst;
+}
+
+/** One request through the recorder, read to its end. */
+async function send(url) {
+  const answer = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  await answer.arrayBuffer();
+  if (!answer.ok) throw new Error(url + ' answered ' + answer.status);
+}
+
+/**
+ * Record the daemon's answers on one made-up computer into cases/agents-<computer>/: a fresh daemon
+ * (so it remembers nothing) behind the parity recorder. Needs the built engine (npm run app).
+ */
+async function record(repo, computer) {
+  if (!COMPUTERS.includes(computer)) throw new Error('record which computer: ' + COMPUTERS.join(', '));
+  const root = createAgentsFixture(mkdtempSync(join(tmpdir(), 'spk-parity-record-')), computer);
+  const [odPort, proxyPort] = [await freePort(), await freePort()];
+  const odDir = join(repo, 'vendor', 'open-design');
+  const cfg = { odDataDir: join(root, 'data', 'od'), cloudDataDir: join(root, 'data', 'cloud'), odPort, webPort: await freePort(), cloud: false };
+  const out = join(root, 'cases');
+  const env = fixtureEnv(root);
+  const children = [
+    spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] }),
+  ];
   try {
-    await waitFor('http://127.0.0.1:' + port + '/api/health', server, 30_000);
-    return spawnSync(process.execPath, [join(repo, 'tools', 'parity', 'gate.mjs')], { cwd: repo, env, stdio: 'inherit' }).status ?? 2;
+    await waitFor('http://127.0.0.1:' + odPort + '/api/health', children[0], 60_000);
+    children.push(spawn(process.execPath, [join(repo, 'tools', 'parity', 'record.mjs')], { cwd: repo, env: { ...env, SPEKIN_OD_PORT: String(odPort), SPEKIN_RECORD_PORT: String(proxyPort), SPEKIN_RECORD_CASES: out }, stdio: 'inherit' }));
+    const proxy = 'http://127.0.0.1:' + proxyPort + '/api/agents';
+    // The proxy's health case lands beside the agents ones and is not kept.
+    await waitFor('http://127.0.0.1:' + proxyPort + '/api/health', children[1], 30_000);
+    await send(proxy);
+    // The streamed form is recorded once: it is the same answer, one event per agent.
+    if (computer === 'live') await send(proxy + '?stream=1');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const saved = join(repo, 'tools', 'parity', 'cases', 'agents-' + computer);
+    rmSync(saved, { recursive: true, force: true });
+    cpSync(join(out, 'agents'), saved, { recursive: true });
+    console.log('recorded ' + readdirSync(saved).length + ' case(s) into tools/parity/cases/agents-' + computer);
+    return 0;
   } finally {
-    server.kill('SIGKILL');
+    for (const child of children.reverse()) child.kill('SIGKILL');
     rmSync(root, { recursive: true, force: true });
   }
 }
@@ -164,9 +225,10 @@ async function gate(repo) {
 async function main([command, ...rest]) {
   const repo = fileURLToPath(new URL('../..', import.meta.url));
   if (command === 'gate') return gate(repo);
+  if (command === 'record') return record(repo, rest[0]);
   const args = rest[0] === '--' ? rest.slice(1) : rest;
   if (command !== 'run' || !args.length) {
-    console.error('usage: node tools/parity/fixture.mjs gate | run -- <command...>');
+    console.error('usage: node tools/parity/fixture.mjs gate | record <computer> | run -- <command...>');
     return 2;
   }
   const root = createAgentsFixture(process.env.SPK_PARITY_ROOT || join(tmpdir(), 'spk-parity'));
