@@ -7,7 +7,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | | Count |
 |---|---|
 | npm packages | 198 |
-| crates | 262 |
+| crates | 268 |
 | copyleft, allowed | 0 |
 | copyleft, not allowed | 0 |
 | unclassified | 0 |
@@ -263,6 +263,8 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | errno | 0.3.15 | MIT OR Apache-2.0 |
 | etcetera | 0.8.0 | MIT OR Apache-2.0 |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT |
+| fallible-iterator | 0.3.0 | MIT/Apache-2.0 |
+| fallible-streaming-iterator | 0.1.9 | MIT/Apache-2.0 |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | find-msvc-tools | 0.1.15 | MIT OR Apache-2.0 |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
@@ -310,6 +312,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | js-sys | 0.3.107 | MIT OR Apache-2.0 |
 | libc | 0.2.191 | MIT OR Apache-2.0 |
 | libredox | 0.1.25 | MIT |
+| libsqlite3-sys | 0.35.0 | MIT |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | litemap | 0.8.3 | Unicode-3.0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
@@ -330,6 +333,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | password-hash | 0.5.0 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
 | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT |
+| pkg-config | 0.3.34 | MIT OR Apache-2.0 |
 | plain | 0.2.3 | MIT/Apache-2.0 |
 | potential_utf | 0.1.6 | Unicode-3.0 |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |
@@ -356,6 +360,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
 | reqwest | 0.12.28 | MIT OR Apache-2.0 |
 | ring | 0.17.14 | Apache-2.0 AND ISC |
+| rusqlite | 0.37.0 | MIT |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT |
@@ -431,6 +436,7 @@ It lists every npm package (from `package-lock.json`) and every crate (from `car
 | url | 2.5.9 | MIT OR Apache-2.0 |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT |
+| vcpkg | 0.2.15 | MIT/Apache-2.0 |
 | version_check | 0.9.5 | MIT/Apache-2.0 |
 | wait-timeout | 0.2.1 | MIT/Apache-2.0 |
 | want | 0.3.2 | MIT |

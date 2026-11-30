@@ -689,7 +689,13 @@ async fn another_web_page_cannot_start_detection_or_an_action() {
         .insert(header::HOST, "evil.example".parse().unwrap());
     assert_eq!(send(machine.app(), request).await.0, StatusCode::FORBIDDEN);
     assert!(machine.calls().is_empty());
-    for origin in ["http://127.0.0.1:5173", "http://localhost:3000"] {
+    // OD-B5: as in the engine, another local port is another site.
+    let mut request = get("/api/agents");
+    request
+        .headers_mut()
+        .insert(header::ORIGIN, "http://localhost:3000".parse().unwrap());
+    assert_eq!(send(machine.app(), request).await.0, StatusCode::FORBIDDEN);
+    for origin in ["http://127.0.0.1:5173", "http://localhost:5173"] {
         let mut request = get("/api/agents");
         request
             .headers_mut()

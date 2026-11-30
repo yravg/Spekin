@@ -12,9 +12,13 @@
 //!
 //! The engine's `DELETE` is permanent, and so is this one. Spekin's screens never send it:
 //! the OD-C12 guard turns their delete into Spekin's soft delete.
+//!
+//! Since OD-B5 the records are the engine's own when its database is there. The web app's proxy
+//! asks `/od/api/spekin/served` before it sends a project's request here.
 
 mod catalog;
 mod create;
+mod engine_db;
 mod fields;
 mod refusal;
 mod store;
@@ -36,6 +40,7 @@ use serde_json::{Map, Value, json};
 use crate::AppState;
 use crate::local::local_only;
 pub(crate) use refusal::Refusal;
+use store::Created;
 pub(crate) use store::{EngineProjects, ProjectDoc};
 
 type Answer = Result<Json<Value>, Refusal>;
@@ -52,16 +57,7 @@ fn projects(state: &AppState) -> Result<&EngineProjects, Refusal> {
 
 /// One project's record, or the engine's 404.
 fn load(store: &EngineProjects, id: &str) -> Result<ProjectDoc, Refusal> {
-    store.docs().get(id)?.ok_or_else(Refusal::not_found)
-}
-
-/// Save a changed record. The caller holds the write lock, so it is still there.
-fn save(store: &EngineProjects, id: &str, doc: &ProjectDoc) -> Result<(), Refusal> {
-    if store.docs().put(id, doc)? {
-        Ok(())
-    } else {
-        Err(Refusal::not_found())
-    }
+    store.get(id)?.ok_or_else(Refusal::not_found)
 }
 
 /// Milliseconds since 1970, the engine's time stamps.
@@ -113,7 +109,7 @@ fn in_a_workspace(headers: &HeaderMap) -> bool {
 
 /// Every project, the latest changed first. Runs are not ported, so none has started.
 async fn list(State(state): State<AppState>) -> Answer {
-    let mut docs: Vec<ProjectDoc> = projects(&state)?.docs().list()?;
+    let mut docs = projects(&state)?.list()?;
     let stamp = |doc: &ProjectDoc, key: &str| doc.project.get(key).and_then(Value::as_i64);
     docs.sort_by_key(|doc| std::cmp::Reverse((stamp(doc, "updatedAt"), stamp(doc, "createdAt"))));
     let rows: Vec<Value> = docs
@@ -134,30 +130,21 @@ async fn create(State(state): State<AppState>, headers: HeaderMap, body: Bytes) 
     if in_a_workspace(&headers) {
         return Err(Refusal::not_ported("creating a workspace project"));
     }
-    let made = create::new_project(&body, now(), &mut new_id)?;
+    let made = create::new_project(&body, !store.shares_the_engine(), now(), &mut new_id)?;
     let _writing = store.writing();
-    let docs: Vec<ProjectDoc> = store.docs().list()?;
-    // The engine's database refuses a second use of an id, in its own words.
-    let taken =
-        |table: &str| Refusal::bad(format!("SqliteError: UNIQUE constraint failed: {table}.id"));
-    if docs.iter().any(|doc| doc.id() == made.id) {
-        return Err(taken("projects"));
-    }
     let conversation = made.conversation["id"].clone();
-    if docs
-        .iter()
-        .flat_map(|doc| &doc.conversations)
-        .any(|c| c["id"] == conversation)
-    {
-        return Err(taken("conversations"));
-    }
     let doc = ProjectDoc {
         project: made.project,
         conversations: vec![made.conversation],
         tabs: None,
     };
-    if !store.docs().create(&made.id, &doc)? {
-        return Err(taken("projects"));
+    // The engine's database refuses a second use of an id, in its own words.
+    let taken =
+        |table: &str| Refusal::bad(format!("SqliteError: UNIQUE constraint failed: {table}.id"));
+    match store.create(&doc)? {
+        Created::Made => {}
+        Created::ProjectTaken => return Err(taken("projects")),
+        Created::ConversationTaken => return Err(taken("conversations")),
     }
     let mut answer = json!({"project": doc.project, "conversationId": conversation});
     if let Some(snapshot) = made.snapshot {
@@ -209,7 +196,7 @@ async fn update_project(
     let _writing = store.writing();
     let mut doc = load(store, &id)?;
     update::apply_patch(&mut doc.project, patch, now())?;
-    save(store, &id, &doc)?;
+    store.save(&id, &doc)?;
     Ok(Json(json!({"project": doc.project})))
 }
 
@@ -217,7 +204,7 @@ async fn update_project(
 async fn delete_project(State(state): State<AppState>, Path(id): Path<String>) -> Answer {
     let store = projects(&state)?;
     let _writing = store.writing();
-    if !store.docs().remove(&id)? {
+    if !store.remove(&id)? {
         return Err(Refusal::not_found());
     }
     store.remove_files(&id)?;
@@ -250,7 +237,6 @@ async fn share_state(headers: HeaderMap) -> Result<(StatusCode, Json<Value>), Re
 /// The tab routes have their own 404.
 fn load_for_tabs(store: &EngineProjects, id: &str) -> Result<ProjectDoc, Refusal> {
     store
-        .docs()
         .get(id)?
         .ok_or_else(|| Refusal::plain(StatusCode::NOT_FOUND, "project not found"))
 }
@@ -285,12 +271,39 @@ async fn save_tabs(
         update::new_tabs(&body).map_err(|error| Refusal::plain(StatusCode::BAD_REQUEST, error))?;
     saved.insert("updatedAt".into(), json!(now()));
     doc.tabs = Some(saved);
-    save(store, &id, &doc)?;
+    store.save_tabs(&id, &doc)?;
     Ok(Json(tabs_answer(doc)))
+}
+
+#[derive(Deserialize)]
+struct ServedQuery {
+    project: String,
+    /// A preview address, which only the server that gave it out can serve.
+    scope: Option<String>,
+}
+
+/// OD-B5: whether this server can answer for a project. The web app's proxy asks before it
+/// sends a request here, and sends it to the engine on anything but `true`: without the engine's
+/// database this server does not see its projects; some it leaves to the engine; and a preview
+/// scope is served by whoever made it. An unknown project is `true`: both answer the same 404.
+async fn served(State(state): State<AppState>, Query(query): Query<ServedQuery>) -> Answer {
+    let store = projects(&state)?;
+    let readable = store.shares_the_engine()
+        && match store.get(&query.project) {
+            Ok(_) => true,
+            Err(refusal) if refusal.status == StatusCode::NOT_IMPLEMENTED => false,
+            Err(refusal) => return Err(refusal),
+        };
+    let served = readable
+        && query
+            .scope
+            .is_none_or(|scope| state.engine_files.has_scope(&scope, &query.project, now()));
+    Ok(Json(json!({"served": served})))
 }
 
 pub(crate) fn routes(state: &AppState) -> Router<AppState> {
     Router::new()
+        .route("/od/api/spekin/served", get(served))
         .route("/od/api/projects", get(list).post(create))
         .route(
             "/od/api/projects/{id}",

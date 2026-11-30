@@ -24,6 +24,7 @@ export const OD_BASE = '/od-web/';
 export { OD_PAGES, isOdPage, rewriteDaemonPaths, rebrandText, FILE_REWRITES, applyFileRewrites } from './od-app/rules';
 import { isOdPage, rewriteDaemonPaths, rebrandText, applyFileRewrites } from './od-app/rules';
 import { fromOdScreens, guard, guardRoute } from './od-app/projects-guard';
+import { rustUrl, type EngineRoutes } from './od-app/engine-routes';
 
 // OpenDesign's own marks (audit C1) are replaced by Spekin's mark; everything else in public/ is served as is.
 const BRAND_FILES = new Set(['/logo.svg', '/logo-mark.svg', '/logo-scan.svg', '/logo-tiles.svg', '/logo-03.svg', '/brand-icon.svg', '/app-icon.svg', '/auth-symbol.svg', '/official_badge.svg']);
@@ -149,6 +150,32 @@ export function odProjectsGuard(o: { api: string; od: string; live: boolean; all
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
             res.end(JSON.stringify({ code: 'spekin_guard_failed', message: String(e) }));
           });
+      });
+    },
+  };
+}
+
+/**
+ * OD-B5: with SPEKIN_ENGINE_ROUTES=rust, mark the calls Rust answers (od-app/engine-routes.ts) so
+ * the proxy sends them there. Registered after the OD-C12 guard, so a guarded call is judged first.
+ * `prefix` is made anew for each server and stands in the URL only between here and the proxy.
+ * Same loopback-only rule as the proxy: anything else is left alone, and /od answers it 404.
+ */
+export function odRustRoutes(o: { api: string; live: boolean; mode: EngineRoutes; prefix: string; allowed: (headers: Record<string, unknown>) => boolean }): Plugin {
+  return {
+    name: 'spekin-engine-routes',
+    configureServer(server) {
+      if (!o.live || o.mode !== 'rust') return;
+      server.config.logger.info('[od] engine routes: rust (ported reads from ' + o.api + ', the rest from the daemon)');
+      server.middlewares.use((req, _res, next) => {
+        if (!o.allowed(req.headers)) return next();
+        const request = { method: req.method ?? 'GET', url: req.url ?? '/', headers: req.headers };
+        void rustUrl(request, { api: o.api, fetch: (url) => fetch(url, { signal: AbortSignal.timeout(2000) }) })
+          .then((url) => {
+            if (url) req.url = o.prefix + url;
+            next();
+          })
+          .catch(() => next());
       });
     },
   };

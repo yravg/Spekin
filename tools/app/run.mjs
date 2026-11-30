@@ -8,6 +8,7 @@
 //   and, unless SPEKIN_CLOUD=off, Spekin cloud (cargo run -p spekin-cloud, card OD-C8), which the
 //   daemon reaches through the spekin-vela shim set as VELA_BIN. SPEKIN_CLOUD_PORT 8791.
 // Ports: SPEKIN_OD_PORT 8790, SPK_API_PORT 8787, SPK_WEB_PORT 5173. Data: SPEKIN_DATA (~/.spekin).
+// SPEKIN_ENGINE_ROUTES=daemon|rust (card OD-B5): who answers the engine reads ported to Rust.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -223,6 +224,7 @@ async function main() {
       '  App     ' + url(cfg.webPort),
       '  API     ' + url(cfg.apiPort) + '   (Rust server, projects in ' + join(cfg.data, 'projects') + ')',
       '  Engine  ' + url(cfg.odPort) + '   (OpenDesign daemon, data in ' + cfg.odDataDir + ')',
+      '  Routes  ' + (cfg.engineRoutes === 'rust' ? 'rust: the Rust server answers the ported engine reads (SPEKIN_ENGINE_ROUTES=daemon to go back)' : 'daemon: OpenDesign answers every engine call (SPEKIN_ENGINE_ROUTES=rust to try Rust)'),
       cfg.cloud ? '  Cloud   ' + url(cfg.cloudPort) + '   (Spekin cloud, data in ' + cfg.cloudDataDir + ')' : '  Cloud   off (SPEKIN_CLOUD=off)',
       '',
     ].join('\n'),

@@ -5,6 +5,9 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { engineWatch } from './engine-watch.mjs';
+
+const answers = engineWatch('OD-C12');
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test');
@@ -17,6 +20,7 @@ const check = (ok, what) => {
 };
 const call = async (method, path, { headers = {}, body } = {}) => {
   const r = await fetch(APP + path, { method, headers: { origin: APP, ...(body || method === 'POST' ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+  answers.fetched(method, APP + path, r);
   const text = await r.text();
   let json = null;
   try {
@@ -48,6 +52,7 @@ try {
   // The tag really comes from OpenDesign's screens in a browser.
   const browser = await chromium.launch({ args: ['--disable-gpu'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  answers.watch(page.context());
   const tagged = [];
   page.on('request', (q) => {
     if (new URL(q.url()).pathname.startsWith('/od/api/projects')) tagged.push(q.headers()['x-spekin-surface'] === 'od');
@@ -99,6 +104,11 @@ try {
   check((await call('POST', '/api/projects/' + id + '/restore')).status === 200, 'restore after the dialog check');
 } catch (e) {
   check(false, 'run: ' + String(e).split('\n')[0]);
+}
+try {
+  answers.report();
+} catch (e) {
+  check(false, e.message);
 }
 console.log(failed ? failed + ' check(s) failed' : 'all checks passed');
 process.exit(failed ? 1 : 0);

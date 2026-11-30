@@ -19,10 +19,14 @@ use super::names::{
 
 /// A file's time of last change, in milliseconds with a fraction, as Node gives it.
 pub(crate) fn mtime_ms(meta: &fs::Metadata) -> f64 {
-    meta.modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+    meta.modified().map_or(0.0, node_ms)
+}
+
+/// Node's sum, in its order: another order rounds the last digit differently.
+fn node_ms(at: std::time::SystemTime) -> f64 {
+    at.duration_since(UNIX_EPOCH).map_or(0.0, |d| {
+        d.as_secs() as f64 * 1e3 + f64::from(d.subsec_nanos()) / 1e6
+    })
 }
 
 /// What the engine says of one file. `artifactKind` is left out when there is no manifest.
@@ -426,6 +430,13 @@ pub(crate) fn search(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_time_of_change_has_the_engines_fraction_of_a_millisecond() {
+        // Node's `mtimeMs` for this time on disk (OD-B5: the live comparison found a difference).
+        let at = UNIX_EPOCH + std::time::Duration::new(1_795_994_647, 239_474_443);
+        assert_eq!(node_ms(at), 1_795_994_647_239.474_4);
+    }
 
     #[test]
     fn a_page_using_motion_hooks_gets_the_bundle_that_has_them() {
