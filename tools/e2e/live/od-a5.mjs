@@ -1,8 +1,8 @@
 // OD-A5 "References, style, design system": the live proof (docs/handoff/real-app.md). Starts
 // `npm run app` itself on free ports with a temporary data folder and the mock claude CLI first on
 // PATH, then drives the real flow in a headless browser: create a project, add two images and one
-// that is too big, learn the style, accept a token and then the draft, see it on the design system
-// screen, run a design with it, reload. The images are small fictional ones made here.
+// that is too big, learn the style, accept, dismiss and edit single tokens (no revision), accept
+// the whole draft (one revision), see it on the design system screen, run designs with it, reload. The images are small fictional ones made here.
 // Run with: node tools/e2e/live/od-a5.mjs   (needs: npx playwright install chromium; no real agent)
 import { execFileSync, spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -310,50 +310,110 @@ try {
   await shot('s30-markdown');
   await work.getByRole('button', { name: 'Tokens', exact: true }).click();
 
-  // 5. A person accepts one token, then the whole draft.
-  await work.getByRole('button', { name: 'Accept color.primary' }).click();
-  await until('color.primary is accepted, the rest stay Inferred', async () => (await tokenState('color.primary')) === 'accepted' && (await tokenState('font.body')) === 'inferred');
-  const r1 = (await api('/api/projects/' + id + '/design-system')).accepted;
-  check(r1.n === 1 && r1.content.includes('color.primary') && !r1.content.includes('font.body'), 'the server keeps r1 with that token only');
-  await work.getByRole('button', { name: 'Accept as r2' }).click();
-  await until('the whole draft is accepted as r2', async () => Object.values(await states()).every((s) => s === 'accepted') && (await screen('S30').innerText()).includes('Accepted r2'));
-  const draft = await (await fetch(WEB + '/od/api/projects/' + id + '/raw/DESIGN.md')).text();
-  const r2 = (await api('/api/projects/' + id + '/design-system')).accepted;
-  check(r2.n === 2 && r2.content === draft, 'r2 is the DESIGN.md that was shown, exactly');
-  const audit = JSON.stringify(await api('/api/projects/' + id + '/audit'));
-  check(audit.includes('accepted token color.primary as r1') && audit.includes('accepted DESIGN.md as r2'), 'the audit trail names both accepts');
+  // 5. One token at a time stays in the draft (D-S30-1): accept, dismiss and edit make no revision.
+  const design = () => api('/api/projects/' + id + '/design-system');
+  const revisions = async () => (await design()).accepted?.n ?? 0;
+  const decided = async () => (await api('/api/projects/' + id + '/audit')).entries.filter((e) => e.target_id === 'design').map((e) => e.action + ': ' + e.reason);
+  const choose = (label) => work.getByRole('button', { name: label, exact: true }).click();
+  const value = (name) => token(name).locator('code').innerText();
+  const send = async (words) => {
+    const turns = await replies.count();
+    await page.getByRole('textbox', { name: 'Message composer' }).fill(words);
+    await page.getByRole('button', { name: 'Send' }).click();
+    await until('the run ended: ' + words, async () => (await replies.count()) === turns + 1 && (await ended()));
+  };
+  const whole = () => work.getByRole('button', { name: 'Accept whole draft' });
+  check((await screen('S30').innerText()).includes('Accepting adds a token to the draft only: no revision, and nothing is in the spec until you accept the whole draft.'), 'S30 states the board rule');
+  await choose('Accept color.primary to draft');
+  await until('color.primary is accepted in the draft, the rest stay Inferred', async () => (await tokenState('color.primary')) === 'accepted' && (await tokenState('font.body')) === 'inferred' && (await token('color.primary').innerText()).includes('in the draft'));
+  check((await revisions()) === 0 && (await design()).accepted === null && (await decided()).length === 0, 'accepting one token made no revision');
+  await choose('Dismiss radius.md');
+  await until('radius.md leaves the draft', async () => (await token('radius.md').count()) === 0);
+  check((await revisions()) === 0 && (await decided()).join() === 'reject: dismissed token radius.md in the style draft', 'rejecting it made no revision and one audit entry');
+  await send('Set space.md to 16px');
+  await until('the edit is in the draft; the choices before it hold', async () => (await value('space.md')) === '16px' && (await tokenState('space.md')) === 'inferred' && (await tokenState('color.primary')) === 'accepted' && (await token('radius.md').count()) === 0);
+  check((await revisions()) === 0, 'editing one token made no revision');
+  await work.getByRole('button', { name: 'DESIGN.md', exact: true }).click();
+  const rowOf = (name) => work.locator('.ap-live-doc tr', { hasText: name });
+  await until('the DESIGN.md tab marks the same choices in its token table', async () => (await rowOf('color.primary').innerText()).includes('Accepted') && (await rowOf('space.md').innerText()).includes('Inferred') && (await rowOf('radius.md').count()) === 0);
+  await shot('s30-draft-choices-markdown');
+  await work.getByRole('button', { name: 'Tokens', exact: true }).click();
+  await shot('s30-draft-choices');
+  await tab('Design system').click();
+  await until('S14 shows a draft, not accepted', async () => (await screen('S14').locator('[data-design="draft"]').innerText()).includes('Draft — not accepted'));
+  await page.goto(base + 'design?artifact=style', { waitUntil: 'networkidle' });
+  await until('a reload keeps the choices', async () => (await tokenState('color.primary')) === 'accepted' && (await token('radius.md').count()) === 0);
+  const old = await fetch(WEB + '/api/projects/' + id + '/design-system/accept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base: 0, draft: 'x', token: 'font.body' }) });
+  check(old.status === 422 && (await revisions()) === 0, 'server: an accept naming one token is refused (' + old.status + ')');
+
+  // 6. Accept whole draft makes exactly one revision, with the draft as it is then.
+  await whole().click();
+  await until('the whole draft is accepted as r1', async () => Object.values(await states()).every((s) => s === 'accepted') && (await screen('S30').innerText()).includes('Accepted r1'));
+  const draftNow = async () => (await fetch(WEB + '/od/api/projects/' + id + '/raw/DESIGN.md')).text();
+  const r1 = (await design()).accepted;
+  check(r1.n === 1 && r1.content === (await draftNow()).replace(/\| radius\.md \|.*\n/, ''), 'r1 is the draft as it was then, without the dismissed token');
+  check(r1.tokens.map((t) => t.name + '=' + t.value).join() === 'color.primary=#1f5fbf,color.surface=#f6f3ea,font.body=Inter, sans-serif,space.md=16px', 'with the Inferred tokens and the edit');
+  check((await decided()).join('|') === 'reject: dismissed token radius.md in the style draft|accept: accepted DESIGN.md as r1' && (await whole().count()) === 0, 'exactly one revision and one audit entry for it');
   await shot('s30-accepted');
 
-  // 6. S14 shows the accepted design system.
+  // 7. A later draft changes nothing that is read until the whole draft is accepted again.
+  await send('Set color.primary to #0a7d55');
+  await until('two tokens now conflict with r1', async () => (await tokenState('color.primary')) === 'conflict' && (await tokenState('space.md')) === 'conflict' && (await token('radius.md').count()) === 0);
+  await until('both choices of a conflict can be pressed', async () => (await work.getByRole('button', { name: 'Keep confirmed color.primary' }).isEnabled()) && (await work.getByRole('button', { name: 'Propose the inferred one for color.primary' }).isEnabled()));
+  await sleep(400); // the buttons fade in from disabled
+  await shot('s30-conflict');
+  await choose('Propose the inferred one for color.primary');
+  await until('the inferred colour is proposed in the draft', async () => (await token('color.primary').innerText()).includes('in the draft · replaces #1f5fbf'));
+  await choose('Keep confirmed space.md');
+  await until('the confirmed gap is kept', async () => (await value('space.md')) === '16px' && (await token('space.md').innerText()).includes('confirmed r1 kept'));
+  check((await revisions()) === 1 && (await decided()).filter((d) => d.startsWith('accept')).length === 1 && (await decided()).filter((d) => d.startsWith('reject')).length === 2, 'both choices made no revision');
+  await tab('Design system').click();
+  await until('S14 still shows r1 and says the draft differs', async () => (await screen('S14').innerText()).includes('The draft differs from r1.'));
+  check((await screen('S14').locator('[data-token="color.primary"] code').innerText()) === '#1f5fbf' && (await screen('S14').locator('[data-token]').count()) === 4, 'S14 reads the revision, not the draft');
+  const exported = async (path, body) => {
+    const res = await fetch(WEB + '/api/projects/' + id + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return (await res.json()).manifest.artifacts.find((a) => a.artifact_id === 'design')?.revision_n;
+  };
+  check((await exported('/export', { drafts: ['DESIGN.md'] })) === 1 && (await exported('/handoff', { framework: 'react', selected: null, drafts: ['DESIGN.md'] })) === 1, 'the export and the hand-off take r1');
+  await tab('Design frames').click();
+  await until('the frames tab is open', async () => (await work.innerText()).includes('No frames yet.') && page.url() === base + 'design');
+  await send('Draw the package overview [mock:v2]');
+  await until('the design run draws a frame', async () => (await page.locator('[data-frame="index.html"]').count()) === 1);
+  const old1 = prompts(data).at(-1);
+  check(old1.includes('## Active design system — accepted DESIGN.md r1') && old1.includes('| color.primary | #1f5fbf |') && old1.includes('| space.md | 16px |') && !old1.includes('| color.primary | #0a7d55 |') && !old1.includes('| radius.md | 8px |'), 'the design run was told r1, not the draft');
+
+  // 8. The next whole accept is the next revision, and the next design run reads it.
+  await page.goto(base + 'design?artifact=style', { waitUntil: 'networkidle' });
+  await whole().click();
+  await until('the whole draft is accepted as r2', async () => (await screen('S30').innerText()).includes('Accepted r2'));
+  const r2 = (await design()).accepted;
+  check(r2.n === 2 && r2.content.includes('| color.primary | #0a7d55 |') && r2.content.includes('| space.md | 16px |') && !r2.content.includes('radius.md'), 'r2 takes the proposed colour and keeps the confirmed gap');
+  check((await decided()).filter((d) => d.startsWith('accept')).join('|') === 'accept: accepted DESIGN.md as r1|accept: accepted DESIGN.md as r2', 'two revisions, two audit entries');
   await tab('Design system').click();
   await until('S14 shows DESIGN.md r2', async () => (await screen('S14').locator('[data-design="accepted"]').innerText()).includes('Accepted r2'));
   check(page.url() === base + 'design/system' && (await screen('S14').innerText()).includes('Design runs follow r2.'), 'it says design runs follow it');
-  check((await screen('S14').locator('[data-token]').count()) === 5 && (await screen('S14').locator('table td', { hasText: 'Inter, sans-serif' }).count()) === 1, 'with its tokens and text');
+  check((await screen('S14').locator('[data-token]').count()) === 4 && (await screen('S14').locator('table td', { hasText: 'Inter, sans-serif' }).count()) === 1, 'with its tokens and text');
   await shot('s14');
-
-  // 7. The next design run is told the accepted DESIGN.md; the chat shows only the typed words.
   await tab('Design frames').click();
-  await until('the frames tab is open', async () => (await work.innerText()).includes('No frames yet.') && page.url() === base + 'design');
-  const asked = 'Draw the package overview [mock:v2]';
-  await page.getByRole('textbox', { name: 'Message composer' }).fill(asked);
-  await page.getByRole('button', { name: 'Send' }).click();
-  await until('the design run draws a frame', async () => (await page.locator('[data-frame="index.html"]').count()) === 1 && (await ended()));
+  await until('the frames tab is open again', async () => page.url() === base + 'design' && (await page.locator('[data-frame="index.html"]').count()) === 1);
+  const asked = 'Draw it again [mock:v2]';
+  await send(asked);
   const told = prompts(data).at(-1);
-  check(told.includes(asked) && told.includes('## Active design system — accepted DESIGN.md r2') && told.includes('| color.primary | #1f5fbf |') && told.includes('| radius.md | 8px |'), 'the run prompt holds the accepted DESIGN.md r2');
+  check(told.includes(asked) && told.includes('## Active design system — accepted DESIGN.md r2') && told.includes('| color.primary | #0a7d55 |') && told.includes('| space.md | 16px |'), 'the run prompt holds the accepted DESIGN.md r2');
   check((await page.locator('.sp-ub').last().innerText()) === asked, 'the chat shows the typed words only');
   check((await page.locator('.sp-ub').first().innerText()) === 'Learn style from 2 references', 'and the style run by what was asked, not its prompt');
   await shot('frames');
 
-  // 8. A reload keeps everything.
+  // A reload keeps everything.
   await page.reload({ waitUntil: 'networkidle' });
   await until('after a reload the frame is there and the message is as typed', async () => (await page.locator('[data-frame="index.html"]').count()) === 1 && (await page.locator('.sp-ub').last().innerText()) === asked);
   await tab('References').click();
   await until('the two references are still listed and drawn', async () => JSON.stringify(await drawnImages()) === '[160,160]');
   await page.goto(base + 'design?artifact=style', { waitUntil: 'networkidle' });
-  await until('the style is still accepted r2', async () => (await screen('S30').innerText()).includes('Accepted r2') && Object.values(await states()).length === 5);
+  await until('the style is still accepted r2', async () => (await screen('S30').innerText()).includes('Accepted r2') && Object.values(await states()).length === 4);
   await page.goto(base + 'design/system', { waitUntil: 'networkidle' });
   await until('S14 still shows r2', async () => (await screen('S14').locator('[data-design="accepted"]').innerText()).includes('Accepted r2'));
-  check((await api('/od/api/runs?projectId=' + id)).runs.length >= 2 && (await page.locator('.sp-ub').count()) === 2, 'the reloads sent nothing again');
+  check((await api('/od/api/runs?projectId=' + id)).runs.length >= 5 && (await page.locator('.sp-ub').count()) === 5, 'the reloads sent nothing again');
 
   // 9. At 1024 nothing runs past the edge.
   await page.setViewportSize({ width: 1024, height: 768 });

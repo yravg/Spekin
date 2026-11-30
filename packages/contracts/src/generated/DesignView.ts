@@ -2,4 +2,8 @@
 import type { AcceptedDesign } from "./AcceptedDesign";
 import type { DesignTokenView } from "./DesignTokenView";
 
-export type DesignView = { accepted: AcceptedDesign | null, tokens: Array<DesignTokenView>, };
+export type DesignView = { accepted: AcceptedDesign | null, tokens: Array<DesignTokenView>, 
+/**
+ * The draft as Accept whole draft would record it now; none without a draft.
+ */
+proposed: string | null, };

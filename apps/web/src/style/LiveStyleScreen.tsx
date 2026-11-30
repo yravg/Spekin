@@ -11,11 +11,11 @@ import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
 import { isDraftAccepted, type LiveStyle, type StyleState } from './live-style';
 import { isStylePrompt } from './style-prompts';
-import { designBody, TokenList } from './TokenList';
+import { designBody, TokenList, withStates } from './TokenList';
 
-// S30 Style review of a real project (card OD-A5): the DESIGN.md a style run wrote, its tokens with
-// their states, and a person's Accept of one token or of the whole draft. Sample mode never draws
-// this.
+// S30 Style review of a real project (cards OD-A5, OD-A10): the DESIGN.md a style run wrote, its
+// tokens with their states, a person's choice about one token (kept in the draft, no revision) and
+// Accept whole draft, the one accept that makes a revision. Sample mode never draws this.
 
 type Tab = 'Tokens' | 'DESIGN.md';
 
@@ -52,8 +52,10 @@ export function LiveStyleScreen({
   const ready = state.at === 'ready';
   const busy = state.running || talk.run !== null;
   const view = state.view;
-  const text = state.draft?.text ?? view?.accepted?.content;
-  const revision = (view?.accepted?.n ?? 0) + 1;
+  // The draft with the person's choices in it, or the accepted text when there is no draft.
+  const text = state.draft ? (view?.proposed ?? state.draft.text) : view?.accepted?.content;
+  const accepted = view?.accepted?.n ?? 0;
+  const revision = accepted + 1;
   const locked = !ready || busy || state.accepting !== null;
   const [tone, words] = styleStatus(state);
   const count = (s: string) => view?.tokens.filter((t) => t.state === s).length ?? 0;
@@ -69,7 +71,7 @@ export function LiveStyleScreen({
         title="Style chat"
         sub={busy ? 'Working' : words}
         placeholder={state.draft ? 'Ask for a change to the style…' : 'Describe the style you want…'}
-        intro="Learn style: your own agent reads the references and writes DESIGN.md as a draft. Nothing is accepted until you accept it."
+        intro="Learn style: your own agent reads the references and writes DESIGN.md as a draft. Nothing is in the spec until you accept the whole draft."
         disabled={!ready}
         onSubmit={(asked) => style.change(asked, paths)}
         onResend={(asked) => void chat.send(asked, isStylePrompt(asked) ? { attachments: paths } : {})}
@@ -86,7 +88,7 @@ export function LiveStyleScreen({
         {state.problem ? (
           <div className="sp-banner bad ap-live-problem" role="alert">
             <p>
-              <b>Not accepted.</b> {state.problem} Read the draft again, then accept it.
+              <b>{state.refused === 'token' ? 'Not changed.' : 'Not accepted.'}</b> {state.problem} Read the draft again, then try again.
             </p>
           </div>
         ) : null}
@@ -120,11 +122,11 @@ export function LiveStyleScreen({
               type="button"
               className="sp-btn ink sm"
               disabled={locked}
-              data-does={'Accepts the whole DESIGN.md exactly as shown and records it as r' + revision}
-              data-feature="F186"
+              data-does={'Accepts the draft as it is now and records it as r' + revision + ': Inferred tokens go in unless dismissed, and a conflict left open keeps the confirmed value'}
+              data-feature="F191"
               onClick={() => void style.accept()}
             >
-              {view?.accepted ? 'Accept as r' + revision : 'Accept draft'}
+              Accept whole draft
             </button>
           ) : null}
         </div>
@@ -169,8 +171,13 @@ export function LiveStyleScreen({
                     <p className="meta" data-feature="F185">
                       {count('inferred')} Inferred · {count('accepted')} Accepted · {count('conflict')} Conflict
                     </p>
+                    {state.draft && view?.tokens.length ? (
+                      <p className="ap-live-state" data-feature="F186">
+                        Accepting adds a token to the draft only: no revision, and nothing is in the spec until you accept the whole draft. An Inferred token never replaces a confirmed one.
+                      </p>
+                    ) : null}
                     {view?.tokens.length ? (
-                      <TokenList tokens={view.tokens} {...(state.draft ? { accept: { disabled: locked, revision, run: (name: string) => void style.accept(name) } } : {})} />
+                      <TokenList tokens={view.tokens} revision={accepted} {...(state.draft ? { choices: { disabled: locked, revision: accepted, run: (name, choice) => void style.choose(name, choice) } } : {})} />
                     ) : (
                       <p>DESIGN.md has no token table. Read it on the DESIGN.md tab, or learn the style again.</p>
                     )}
@@ -179,9 +186,9 @@ export function LiveStyleScreen({
                   <>
                     <div className="meta">
                       <Pill tone={tone} label={words} />
-                      <span>{state.draft ? 'DESIGN.md in the project folder' : 'The accepted DESIGN.md'}</span>
+                      <span>{state.draft ? 'DESIGN.md in the project folder, with your choices' : 'The accepted DESIGN.md'}</span>
                     </div>
-                    <Markdown text={designBody(text)} />
+                    <Markdown text={designBody(state.draft ? withStates(text, view?.tokens ?? []) : text)} />
                   </>
                 )}
               </>

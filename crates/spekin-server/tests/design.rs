@@ -413,72 +413,199 @@ async fn expired_references_of_every_project_are_removed_at_start() {
 }
 
 const DESIGN: &str = "/api/projects/p-1/design-system";
-const DRAFT: &str = "# Design system\n\n## Tokens\n\n| Token | Value | Use |\n|---|---|---|\n| color.primary | #1f5fbf | Actions |\n| space.md | 12px | Gaps |\n";
+const DRAFT: &str = "# Design system\n\n## Tokens\n\n| Token | Value | Use |\n|---|---|---|\n| color.primary | #1f5fbf | Actions |\n| space.md | 12px | Gaps |\n| radius.md | 8px | Cards |\n";
 
-async fn accept(state: &AppState, base: u32, token: Option<&str>) -> (StatusCode, Value) {
+async fn accept(state: &AppState, base: u32, draft: &str) -> (StatusCode, Value) {
     call(
         state,
         Method::POST,
         "/api/projects/p-1/design-system/accept",
-        Some(json!({ "base": base, "draft": DRAFT, "token": token })),
+        Some(json!({ "base": base, "draft": draft })),
     )
     .await
 }
 
+async fn choose(state: &AppState, draft: &str, token: &str, choice: &str) -> (StatusCode, Value) {
+    call(
+        state,
+        Method::POST,
+        "/api/projects/p-1/design-system/draft",
+        Some(json!({ "draft": draft, "token": token, "choice": choice })),
+    )
+    .await
+}
+
+/// The design audit entries as (action, revision, reason).
+async fn decisions(state: &AppState) -> Vec<(String, Value, String)> {
+    let (_, audit) = call(state, Method::GET, "/api/projects/p-1/audit", None).await;
+    audit["entries"]
+        .as_array()
+        .expect("entries")
+        .iter()
+        .filter(|e| e["target_id"] == "design")
+        .map(|e| {
+            (
+                e["action"].as_str().unwrap_or_default().to_owned(),
+                e["revision"].clone(),
+                e["reason"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// The accepted design system, as design runs, S14 and the hand-off read it.
+async fn read(state: &AppState) -> Value {
+    call(state, Method::GET, DESIGN, None).await.1
+}
+
 #[tokio::test]
-async fn only_an_accept_makes_a_revision_with_one_audit_entry() {
+async fn accepting_or_dismissing_one_token_stays_in_the_draft_and_makes_no_revision() {
     let dir = TempDir::new();
     let state = app(&dir, "http://127.0.0.1:1");
     project(&state).await;
-    let (s, view) = call(
-        &state,
-        Method::POST,
-        DESIGN,
-        Some(json!({ "draft": DRAFT })),
-    )
-    .await;
+    let nothing = json!({ "accepted": null, "tokens": [], "proposed": null });
+
+    let (s, view) = choose(&state, DRAFT, "space.md", "accept").await;
     assert_eq!(s, StatusCode::OK, "{view}");
     assert_eq!(view["accepted"], Value::Null);
-    assert_eq!(view["tokens"][0]["state"], "inferred");
-    // Looking at a draft accepts nothing.
-    let (_, view) = call(&state, Method::GET, DESIGN, None).await;
-    assert_eq!(view, json!({ "accepted": null, "tokens": [] }));
+    assert_eq!(view["tokens"][1]["state"], "accepted");
+    assert_eq!(view["tokens"][1]["choice"], "accept");
+    // No revision: what S14, design runs and the hand-off read is still empty.
+    assert_eq!(read(&state).await, nothing);
+    assert_eq!(decisions(&state).await, []);
 
-    let (s, r1) = accept(&state, 0, Some("space.md")).await;
-    assert_eq!((s, r1["n"].as_u64()), (StatusCode::OK, Some(1)), "{r1}");
-    let (s, stale) = accept(&state, 0, None).await;
-    assert_eq!(
-        (s, stale["code"].as_str()),
-        (StatusCode::CONFLICT, Some("stale_revision"))
+    // A reject is no revision and exactly one audit entry (C-03).
+    let (s, view) = choose(&state, DRAFT, "radius.md", "dismiss").await;
+    assert_eq!(s, StatusCode::OK, "{view}");
+    assert_eq!(view["tokens"].as_array().map(Vec::len), Some(2));
+    assert!(
+        !view["proposed"]
+            .as_str()
+            .expect("text")
+            .contains("radius.md")
     );
-    let (s, unknown) = accept(&state, 1, Some("color.none")).await;
+    assert_eq!(read(&state).await, nothing);
+    let rejected = (
+        "reject".to_owned(),
+        Value::Null,
+        "dismissed token radius.md in the style draft".to_owned(),
+    );
+    assert_eq!(decisions(&state).await, std::slice::from_ref(&rejected));
+    let (s, twice) = choose(&state, DRAFT, "radius.md", "dismiss").await;
+    // The dismissed token is still in DESIGN.md, so the refusal is "already chosen".
+    assert_eq!(
+        (s, twice["code"].as_str()),
+        (StatusCode::CONFLICT, Some("already_chosen"))
+    );
+    let (s, unknown) = choose(&state, DRAFT, "color.none", "accept").await;
     assert_eq!(
         (s, unknown["code"].as_str()),
         (StatusCode::UNPROCESSABLE_ENTITY, Some("unknown_token"))
     );
-    let (s, r2) = accept(&state, 1, None).await;
-    assert_eq!((s, r2["content"].as_str()), (StatusCode::OK, Some(DRAFT)));
-    let (s, same) = accept(&state, 2, None).await;
+    assert_eq!(decisions(&state).await, [rejected]);
+
+    // The choices are kept: a restart and an edit of another row do not lose them.
+    let restarted = app(&dir, "http://127.0.0.1:1");
+    let edited = DRAFT.replace("#1f5fbf", "#0a7d55");
+    let (_, view) = call(
+        &restarted,
+        Method::POST,
+        DESIGN,
+        Some(json!({ "draft": edited })),
+    )
+    .await;
+    assert_eq!(view["tokens"].as_array().map(Vec::len), Some(2));
+    assert_eq!(view["tokens"][1]["choice"], "accept");
+    assert_eq!(view["accepted"], Value::Null);
+}
+
+#[tokio::test]
+async fn only_accepting_the_whole_draft_makes_a_revision_with_one_audit_entry() {
+    let dir = TempDir::new();
+    let state = app(&dir, "http://127.0.0.1:1");
+    project(&state).await;
+    // An old request for one token is refused instead of accepting the whole draft.
+    let (s, body) = call(
+        &state,
+        Method::POST,
+        "/api/projects/p-1/design-system/accept",
+        Some(json!({ "base": 0, "draft": DRAFT, "token": "space.md" })),
+    )
+    .await;
+    assert!(s.is_client_error(), "{s} {body}");
+    assert_eq!(read(&state).await["accepted"], Value::Null);
+
+    choose(&state, DRAFT, "space.md", "accept").await;
+    choose(&state, DRAFT, "radius.md", "dismiss").await;
+    let (s, r1) = accept(&state, 0, DRAFT).await;
+    assert_eq!((s, r1["n"].as_u64()), (StatusCode::OK, Some(1)), "{r1}");
+    // The draft as it is then: Inferred tokens go in, the dismissed one does not.
+    assert_eq!(
+        r1["content"].as_str(),
+        Some(DRAFT.replace("| radius.md | 8px | Cards |\n", "").as_str())
+    );
+    let (s, stale) = accept(&state, 0, DRAFT).await;
+    assert_eq!(
+        (s, stale["code"].as_str()),
+        (StatusCode::CONFLICT, Some("stale_revision"))
+    );
+    let (s, same) = accept(&state, 1, DRAFT).await;
     assert_eq!(
         (s, same["code"].as_str()),
         (StatusCode::CONFLICT, Some("already_accepted"))
     );
 
+    // A later draft changes a confirmed value: nothing reads it until the whole draft is
+    // accepted, and a conflict nobody decided keeps the confirmed value.
+    let changed = DRAFT.replace("#1f5fbf", "#0a7d55").replace("12px", "16px");
+    choose(&state, &changed, "space.md", "accept").await;
+    let held = read(&state).await;
+    assert_eq!(held["accepted"]["n"], 1);
+    assert_eq!(held["accepted"]["content"], r1["content"]);
+    assert_eq!(held["accepted"]["tokens"][1]["value"], "12px");
+    // The export reads that revision too, while the draft already says something else.
+    let (s, export) = call(
+        &state,
+        Method::POST,
+        "/api/projects/p-1/export",
+        Some(json!({ "drafts": ["DESIGN.md"] })),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{export}");
+    let exported = &export["manifest"]["artifacts"][0];
+    assert_eq!(
+        (&exported["artifact_id"], exported["revision_n"].as_u64()),
+        (&json!("design"), Some(1))
+    );
+    let accepted = r1["content"].as_str().map(str::len);
+    assert_eq!(
+        export["files"][0]["bytes"].as_u64(),
+        accepted.map(|n| n as u64)
+    );
+    let (s, r2) = accept(&state, 1, &changed).await;
+    assert_eq!((s, r2["n"].as_u64()), (StatusCode::OK, Some(2)), "{r2}");
+    let text = r2["content"].as_str().expect("content");
+    assert!(text.contains("| color.primary | #1f5fbf |"), "{text}");
+    assert!(text.contains("| space.md | 16px |"), "{text}");
+    assert!(!text.contains("radius.md"), "{text}");
+
     let restarted = app(&dir, "http://127.0.0.1:1");
-    let (_, view) = call(&restarted, Method::GET, DESIGN, None).await;
-    assert_eq!(view["accepted"]["n"], 2);
-    assert_eq!(view["tokens"].as_array().map(Vec::len), Some(2));
-    let (_, audit) = call(&restarted, Method::GET, "/api/projects/p-1/audit", None).await;
-    let reasons: Vec<&str> = audit["entries"]
-        .as_array()
-        .expect("entries")
-        .iter()
-        .filter(|e| e["target_id"] == "design")
-        .filter_map(|e| e["reason"].as_str())
+    assert_eq!(read(&restarted).await["accepted"]["n"], 2);
+    let made: Vec<(String, String)> = decisions(&restarted)
+        .await
+        .into_iter()
+        .map(|(action, _, reason)| (action, reason))
         .collect();
     assert_eq!(
-        reasons,
-        ["accepted token space.md as r1", "accepted DESIGN.md as r2"]
+        made,
+        [
+            (
+                "reject".to_owned(),
+                "dismissed token radius.md in the style draft".to_owned()
+            ),
+            ("accept".to_owned(), "accepted DESIGN.md as r1".to_owned()),
+            ("accept".to_owned(), "accepted DESIGN.md as r2".to_owned()),
+        ]
     );
     // The planning view is untouched by the design revision.
     let (_, planning) = call(&restarted, Method::GET, "/api/projects/p-1/planning", None).await;
@@ -489,6 +616,17 @@ async fn only_an_accept_makes_a_revision_with_one_audit_entry() {
         Method::GET,
         "/api/projects/meranti-yard/design-system",
         None,
+    )
+    .await;
+    assert_eq!(
+        (s, b["code"].as_str()),
+        (StatusCode::NOT_FOUND, Some("project_not_found"))
+    );
+    let (s, b) = call(
+        &restarted,
+        Method::POST,
+        "/api/projects/meranti-yard/design-system/draft",
+        Some(json!({ "draft": DRAFT, "token": "space.md", "choice": "accept" })),
     )
     .await;
     assert_eq!(

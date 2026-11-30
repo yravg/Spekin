@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import type { DesignTokenView } from '@spekin/contracts';
+import type { DesignToken, DesignTokenView } from '@spekin/contracts';
 import type { LiveChat } from '../data/chat';
 import type { LiveProject } from '../data/live';
 import { Markdown } from '../planning/Markdown';
@@ -16,11 +16,8 @@ import { Pill } from '../ui/Pill';
 // follow, or the draft marked as a draft. Reading only: accepting is on S30. Sample mode never
 // draws this.
 
-/** The tokens of the accepted revision, with the values it holds. */
-const acceptedTokens = (tokens: DesignTokenView[]): DesignTokenView[] =>
-  tokens
-    .filter((t) => t.state !== 'inferred')
-    .map((t) => ({ token: { ...t.token, value: t.accepted_value ?? t.token.value }, state: 'accepted', accepted_value: null }));
+/** The tokens of the accepted revision: what it holds, whatever the draft says now (OD-A10). */
+const acceptedTokens = (tokens: DesignToken[]): DesignTokenView[] => tokens.map((token) => ({ token, state: 'accepted', accepted_value: null, choice: null }));
 
 export function LiveDesignSystemScreen({ project, chat, style, banner }: { project: LiveProject; chat: LiveChat; style: LiveStyle; banner?: ReactNode }) {
   const state = useSyncExternalStore(style.subscribe, style.state, style.state);
@@ -63,7 +60,7 @@ export function LiveDesignSystemScreen({ project, chat, style, banner }: { proje
             <b>Design system</b>
           </span>
           <span className="sp-fill" />
-          {draft && (differs || !accepted) ? <Btn label="Review the draft" sm cls="ink" does="Opens Style, where a person accepts the draft or single tokens" feature="F459" onClick={review} /> : null}
+          {draft && (differs || !accepted) ? <Btn label="Review the draft" sm cls="ink" does="Opens Style, where a person accepts the whole draft" feature="F459" onClick={review} /> : null}
         </div>
         <div className="sp-work">
           <div className="sp-doc ap-live-doc" data-feature="F459">
@@ -85,8 +82,8 @@ export function LiveDesignSystemScreen({ project, chat, style, banner }: { proje
                   <span>DESIGN.md</span>
                 </div>
                 <p>Design runs follow r{accepted.n}.</p>
-                {differs ? <p className="ap-live-state">The draft differs from r{accepted.n}. It changes nothing until you accept it.</p> : null}
-                <TokenList tokens={acceptedTokens(state.view!.tokens)} />
+                {differs ? <p className="ap-live-state">The draft differs from r{accepted.n}. It changes nothing until you accept the whole draft.</p> : null}
+                <TokenList tokens={acceptedTokens(accepted.tokens)} />
                 <Markdown text={designBody(accepted.content)} />
               </>
             ) : draft ? (

@@ -85,6 +85,8 @@ export type { PlanningView } from './generated/PlanningView';
 export type { AcceptDesignRequest } from './generated/AcceptDesignRequest';
 export type { AcceptedDesign } from './generated/AcceptedDesign';
 export type { AddReferenceRequest } from './generated/AddReferenceRequest';
+export type { ChooseTokenRequest } from './generated/ChooseTokenRequest';
+export type { DraftChoice } from './generated/DraftChoice';
 export type { DesignRequest } from './generated/DesignRequest';
 export type { DesignToken } from './generated/DesignToken';
 export type { DesignTokenView } from './generated/DesignTokenView';

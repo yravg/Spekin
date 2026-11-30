@@ -32,11 +32,20 @@ describe('style prompts (OD-A5)', () => {
 
   it('tells a design run the accepted DESIGN.md in OpenDesign\'s words, and nothing when none is accepted', () => {
     const content = '# Design system\n\n| color.primary | blue |\n';
-    const view: DesignView = { accepted: { n: 2, content }, tokens: [] };
+    const view: DesignView = { accepted: { n: 2, content, tokens: [] }, tokens: [], proposed: null };
     const told = designInstructions(view)!;
     expect(told).toContain('## Active design system — accepted DESIGN.md r2');
     expect(told).toContain('Treat the following DESIGN.md as authoritative');
     expect(told.endsWith(content.trim())).toBe(true);
-    expect(designInstructions({ accepted: null, tokens: [] })).toBeNull();
+    expect(designInstructions({ accepted: null, tokens: [], proposed: null })).toBeNull();
+  });
+
+  it('never tells a design run the draft: not a token accepted into it, not the proposed text', () => {
+    const draft = '| font.body | Inter |\n';
+    const choice = { token: { name: 'font.body', value: 'Inter', usage: '', source: '' }, state: 'accepted' as const, accepted_value: null, choice: 'accept' as const };
+    expect(designInstructions({ accepted: null, tokens: [choice], proposed: draft })).toBeNull();
+    const told = designInstructions({ accepted: { n: 1, content: '# Design system\n', tokens: [] }, tokens: [choice], proposed: draft })!;
+    expect(told).toContain('accepted DESIGN.md r1');
+    expect(told).not.toContain('font.body');
   });
 });

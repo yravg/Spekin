@@ -1,10 +1,11 @@
 // One live project's style (card OD-A5, S30 and S14). A style run is an ordinary run of the
 // project's chat (data/chat.ts) with a style prompt; the agent writes DESIGN.md in the engine's
 // project folder. That is a draft. This object reads it, asks the Rust server what state each token
-// is in and, only when a person asks, accepts the draft or one token as the next revision.
+// is in and, only when a person asks, keeps a choice about one token in the draft or accepts the
+// whole draft as the next revision (OD-A10: one token makes no revision).
 // Framework-free: the screens subscribe to it, and it follows a run while the user is elsewhere.
-import type { AcceptDesignRequest, DesignRequest, DesignView, Revision } from '@spekin/contracts';
-import { acceptDesignSystem, reviewDesignSystem } from '../data/api';
+import type { AcceptDesignRequest, ChooseTokenRequest, DesignRequest, DesignView, DraftChoice, Revision } from '@spekin/contracts';
+import { acceptDesignSystem, chooseDesignToken, reviewDesignSystem } from '../data/api';
 import { liveChat, type LiveChat } from '../data/chat';
 import { odRunClient, type OdRunClient } from '../data/od-run';
 import { changeStylePrompt, DESIGN_FILE, isStylePrompt, learnPrompt } from './style-prompts';
@@ -13,6 +14,7 @@ export type StyleEngine = Pick<OdRunClient, 'files' | 'fileText'>;
 
 export interface StyleServer {
   review(projectId: string, request: DesignRequest): Promise<DesignView>;
+  choose(projectId: string, request: ChooseTokenRequest): Promise<DesignView>;
   accept(projectId: string, request: AcceptDesignRequest): Promise<Revision>;
 }
 
@@ -33,9 +35,11 @@ export interface StyleState {
   running: boolean;
   /** The draft or the revision could not be read; what was read last stays. */
   readProblem: string | null;
-  /** Why the last Accept was refused. */
+  /** Why the last decision was refused. */
   problem: string | null;
-  /** The token being accepted, `*` for the whole draft. */
+  /** What the refused decision was about: one token, or the whole draft. */
+  refused: 'token' | 'draft' | null;
+  /** The token being decided, `*` for the whole draft. */
   accepting: string | null;
 }
 
@@ -49,17 +53,19 @@ export interface LiveStyle {
   learn(references: string[]): Promise<boolean>;
   /** A run that changes DESIGN.md as asked. */
   change(request: string, references: string[]): Promise<boolean>;
-  /** A person's Accept of the draft shown, or of one token of it. */
-  accept(token?: string): Promise<boolean>;
+  /** A person's choice about one token of the draft shown. It stays in the draft. */
+  choose(token: string, choice: DraftChoice): Promise<boolean>;
+  /** A person's Accept of the whole draft shown: the next revision. */
+  accept(): Promise<boolean>;
 }
 
-/** The accepted text is the draft, or there is no draft to differ from it. */
-export const isDraftAccepted = ({ draft, view }: Pick<StyleState, 'draft' | 'view'>) => !!view?.accepted && (!draft || draft.text === view.accepted.content);
+/** Accepting the draft would change nothing, or there is no draft to differ from the revision. */
+export const isDraftAccepted = ({ draft, view }: Pick<StyleState, 'draft' | 'view'>) => !!view?.accepted && (!draft || view.proposed === view.accepted.content);
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function createLiveStyle(projectId: string, { engine, server, chat }: { engine: StyleEngine; server: StyleServer; chat: LiveChat }): LiveStyle {
-  let state: StyleState = { at: 'loading', failure: null, draft: null, view: null, running: false, readProblem: null, problem: null, accepting: null };
+  let state: StyleState = { at: 'loading', failure: null, draft: null, view: null, running: false, readProblem: null, problem: null, refused: null, accepting: null };
   const listeners = new Set<() => void>();
   const set = (patch: Partial<StyleState>) => {
     state = { ...state, ...patch };
@@ -145,7 +151,7 @@ export function createLiveStyle(projectId: string, { engine, server, chat }: { e
   async function run(prompt: string, attachments: string[]) {
     if (starting || chat.state().run) return false;
     starting = true;
-    set({ running: true, problem: null });
+    set({ running: true, problem: null, refused: null });
     let sent = false;
     try {
       sent = await chat.send(prompt, { attachments });
@@ -155,6 +161,23 @@ export function createLiveStyle(projectId: string, { engine, server, chat }: { e
       await refresh();
     }
     return sent;
+  }
+
+  /** One decision at a time, never during a run; what is shown is read again afterwards. */
+  async function decide(what: string, send: (draft: string, view: DesignView) => Promise<unknown>) {
+    const { draft, view } = state;
+    if (!draft || !view || state.running || state.accepting !== null || chat.state().run) return false;
+    set({ accepting: what, problem: null, refused: null });
+    try {
+      await send(draft.text, view);
+      return true;
+    } catch (error) {
+      set({ problem: said(error), refused: what === '*' ? 'draft' : 'token' });
+      return false;
+    } finally {
+      await refresh();
+      set({ accepting: null });
+    }
   }
 
   return {
@@ -175,21 +198,8 @@ export function createLiveStyle(projectId: string, { engine, server, chat }: { e
     refresh,
     learn: (references) => (references.length ? run(learnPrompt(references), references) : Promise.resolve(false)),
     change: (request, references) => run(changeStylePrompt(request, references), references),
-    async accept(token) {
-      const { draft, view } = state;
-      if (!draft || !view || state.running || state.accepting !== null || chat.state().run) return false;
-      set({ accepting: token ?? '*', problem: null });
-      try {
-        await server.accept(projectId, { base: view.accepted?.n ?? 0, draft: draft.text, token: token ?? null });
-        return true;
-      } catch (error) {
-        set({ problem: said(error) });
-        return false;
-      } finally {
-        await refresh();
-        set({ accepting: null });
-      }
-    },
+    choose: (token, choice) => decide(token, (draft) => server.choose(projectId, { draft, token, choice })),
+    accept: () => decide('*', (draft, view) => server.accept(projectId, { base: view.accepted?.n ?? 0, draft })),
   };
 }
 
@@ -197,6 +207,7 @@ export function createLiveStyle(projectId: string, { engine, server, chat }: { e
 
 const server: StyleServer = {
   review: (id, request) => reviewDesignSystem(id, request),
+  choose: (id, request) => chooseDesignToken(id, request),
   accept: (id, request) => acceptDesignSystem(id, request),
 };
 

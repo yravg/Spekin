@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LiveProject } from '../data/live';
-import { BLACK, BLUE, designMd, picked, reference, referencesWith, refused, styleWith, MB } from '../intake/fakes.testutil';
+import { BLACK, BLUE, designMd, picked, reference, referencesWith, refused, styleWith, MB, TOKENS } from '../intake/fakes.testutil';
 import { settle, stages } from '../planning/fakes.testutil';
 import { learnPrompt } from '../style/style-prompts';
 import { LiveDesignStage } from './LiveDesignStage';
@@ -68,6 +68,7 @@ const choose = async (files: File[]) => {
   await wait();
 };
 const token = (name: string) => container.querySelector('[data-token="' + name + '"]')!;
+const named = (label: string) => container.querySelector('[aria-label="' + label + '"]');
 
 describe('the Design tabs', () => {
   it('move between the frames, the references, the style and the design system', async () => {
@@ -194,21 +195,78 @@ describe('S30 style', () => {
     expect(screen()).toBe('S28');
   });
 
-  it("shows the draft's tokens as Inferred and accepts only on a person's click: one, then all", async () => {
+  it("shows the draft's tokens as Inferred; accepting one only adds it to the draft", async () => {
     const { style } = await draw('/p/p-1/design?artifact=style', styleWith({ 'DESIGN.md': designMd() }), referencesWith([reference('a.png')]));
     expect(token('color.primary').textContent).toContain('Inferred');
     expect(token('color.primary').textContent).toContain(BLUE);
+    expect(text()).toContain('Accepting adds a token to the draft only: no revision, and nothing is in the spec until you accept the whole draft.');
+    const add = named('Accept font.body to draft');
+    expect(add?.textContent).toBe('Accept to draft');
+    expect(add?.getAttribute('data-does')).toBe('Adds this token to the style draft only: no revision, and nothing is in the spec until you accept the whole draft');
+    await click(add);
     expect(style.server.requests).toEqual([]);
-    await click(token('font.body').querySelector('button'));
-    expect(style.server.requests[0]).toMatchObject({ base: 0, token: 'font.body' });
+    expect(style.server.accepted()).toBeNull();
     expect(token('font.body').textContent).toContain('Accepted');
-    expect(token('font.body').querySelector('button')).toBeNull();
+    expect(token('font.body').textContent).toContain('in the draft');
+    expect(named('Accept font.body to draft')).toBeNull();
     expect(token('color.primary').textContent).toContain('Inferred');
-    await click(button('Accept as r2'));
-    expect(style.server.requests[1]).toMatchObject({ base: 1, token: null });
+    expect(text()).not.toContain('Accepted r');
+    expect(button('Accept whole draft')).toBeTruthy();
+  });
+
+  it('dismissing a token leaves it out of the draft and makes no revision', async () => {
+    const { style } = await draw('/p/p-1/design?artifact=style', styleWith({ 'DESIGN.md': designMd() }));
+    await click(named('Dismiss color.primary'));
+    expect(work().querySelector('[data-token="color.primary"]')).toBeNull();
+    expect(style.server.requests).toEqual([]);
+    // The DESIGN.md tab is the same draft.
+    await click(button('DESIGN.md'));
+    expect(text()).not.toContain('color.primary');
+    expect(text()).toContain('font.body');
+  });
+
+  it('marks an accepted token in the token table of the DESIGN.md tab', async () => {
+    await draw('/p/p-1/design?artifact=style', styleWith({ 'DESIGN.md': designMd() }));
+    await click(named('Accept font.body to draft'));
+    await click(button('DESIGN.md'));
+    const rows = [...work().querySelectorAll('tr')].map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+    expect(rows.map((cells) => [cells[0], cells.at(-1)])).toEqual([
+      ['Token', 'State'],
+      ['color.primary', 'Inferred'],
+      ['font.body', 'Accepted'],
+    ]);
+  });
+
+  it('records one revision on Accept whole draft', async () => {
+    const { style } = await draw('/p/p-1/design?artifact=style', styleWith({ 'DESIGN.md': designMd() }));
+    await click(named('Accept font.body to draft'));
+    await click(button('Accept whole draft'));
+    expect(style.server.requests).toEqual([{ base: 0, draft: designMd() }]);
     expect(token('color.primary').textContent).toContain('Accepted');
-    expect(text()).toContain('Accepted r2');
-    expect(button('Accept as r3')).toBeUndefined();
+    expect(text()).toContain('Accepted r1');
+    expect(token('font.body').textContent).not.toContain('in the draft');
+    expect(button('Accept whole draft')).toBeUndefined();
+  });
+
+  it('offers a conflict both choices and keeps the confirmed value unless the inferred one is proposed', async () => {
+    const style = styleWith({ 'DESIGN.md': designMd() });
+    await style.server.server.accept('p-1', { base: 0, draft: designMd() });
+    style.engine.put('DESIGN.md', designMd([['color.primary', BLACK], TOKENS[1]!]));
+    await draw('/p/p-1/design?artifact=style', style);
+    expect(token('color.primary').textContent).toContain('Conflict');
+    expect(token('color.primary').textContent).toContain('accepted: ' + BLUE);
+    await click(named('Keep confirmed color.primary'));
+    expect(token('color.primary').textContent).toContain('confirmed r1 kept');
+    expect(token('color.primary').querySelector('code')?.textContent).toBe(BLUE);
+    expect(button('Accept whole draft')).toBeUndefined();
+    await act(async () => {
+      style.engine.put('DESIGN.md', designMd([['color.primary', '#' + '222222'], TOKENS[1]!]));
+      await style.style.refresh();
+    });
+    await click(named('Propose the inferred one for color.primary'));
+    expect(token('color.primary').textContent).toContain('replaces ' + BLUE);
+    expect(style.server.requests).toHaveLength(1);
+    expect(button('Accept whole draft')).toBeTruthy();
   });
 
   it('draws a swatch for a colour only', async () => {
@@ -230,8 +288,8 @@ describe('S30 style', () => {
     const style = styleWith({ 'DESIGN.md': designMd() });
     style.chat.change({ run: { phase: 'working', runId: 'r', startedAt: 1, step: '', agentName: 'Claude Code', tokens: 0 } });
     await draw('/p/p-1/design?artifact=style', style);
-    expect(button('Accept draft')?.disabled).toBe(true);
-    expect((token('font.body').querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(button('Accept whole draft')?.disabled).toBe(true);
+    for (const choice of token('font.body').querySelectorAll('button')) expect(choice.disabled).toBe(true);
   });
 });
 
@@ -248,9 +306,21 @@ describe('S14 design system', () => {
     expect(text()).toContain('Design runs do not follow a draft.');
   });
 
+  it('lists the tokens of the revision only, whatever was chosen in the draft', async () => {
+    const style = styleWith({ 'DESIGN.md': designMd([['color.primary', BLUE]]) });
+    await style.server.server.accept('p-1', { base: 0, draft: designMd([['color.primary', BLUE]]) });
+    style.engine.put('DESIGN.md', designMd([['color.primary', BLACK], TOKENS[1]!]));
+    await style.server.server.choose('p-1', { draft: designMd([['color.primary', BLACK], TOKENS[1]!]), token: 'color.primary', choice: 'accept' });
+    await style.server.server.choose('p-1', { draft: designMd([['color.primary', BLACK], TOKENS[1]!]), token: 'font.body', choice: 'accept' });
+    await draw('/p/p-1/design/system', style);
+    expect(work().querySelectorAll('[data-token]')).toHaveLength(1);
+    expect(token('color.primary').querySelector('code')?.textContent).toBe(BLUE);
+    expect(text()).toContain('The draft differs from r1.');
+  });
+
   it('shows the accepted revision, and says when the draft has moved on', async () => {
     const style = styleWith({ 'DESIGN.md': designMd() });
-    await style.server.server.accept('p-1', { base: 0, draft: designMd(), token: null });
+    await style.server.server.accept('p-1', { base: 0, draft: designMd() });
     await draw('/p/p-1/design/system', style);
     expect(work().querySelector('[data-design="accepted"]')?.textContent).toContain('Accepted r1');
     expect(text()).toContain('Design runs follow r1.');
