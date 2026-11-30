@@ -17,6 +17,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import { guardLocal } from './local-only.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const req = createRequire(ROOT + 'package.json');
@@ -55,9 +56,15 @@ const browser = await chromium.launch();
 // Contexts are cached per viewport + reduced-motion combination; the harness reuses its
 // context too. Every run starts with a goto (a full reload), so in-memory app state resets.
 const contexts = new Map();
+// OD-A12: every context refuses requests to other computers; a run that tried one counts as an error.
+const outside = [];
 async function context(w, h, rm) {
   const k = w + 'x' + h + ':' + rm;
-  if (!contexts.has(k)) contexts.set(k, await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: rm }));
+  if (!contexts.has(k)) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: rm });
+    await guardLocal(c, outside);
+    contexts.set(k, c);
+  }
   return contexts.get(k);
 }
 
@@ -82,6 +89,9 @@ async function measure(state, w, h, rm, opts) {
   const ctx = await context(w, h, rm);
   const page = await ctx.newPage();
   const errors = [];
+  // States run one at a time, so what is listed during this run is this run's.
+  const from = outside.length;
+  const network = () => [...new Set(outside.slice(from))].map((u) => 'network: asked another computer for ' + u);
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message.split('\n')[0]));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text().slice(0, 240)); });
   try {
@@ -92,7 +102,7 @@ async function measure(state, w, h, rm, opts) {
     const why = lines.find((l) => /intercepts pointer events/.test(l))
       || lines.find((l) => /not stable|Timeout/.test(l))
       || lines[0];
-    return { errors, notReached: why };
+    return { errors: [...errors, ...network()], notReached: why };
   }
   // Let any transient, click-triggered transition finish before sampling steady state.
   // Infinite animations persist; a well-behaved reduced-motion app has none running.
@@ -125,7 +135,7 @@ async function measure(state, w, h, rm, opts) {
     });
   }
   await page.close();
-  return { errors, overflow, motion };
+  return { errors: [...errors, ...network()], overflow, motion };
 }
 
 const rows = [];

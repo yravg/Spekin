@@ -1,7 +1,7 @@
 // Spekin design canvas kit. One source of truth for the Claude Design canvas and the offline copy.
 // node build.mjs -> project/*.dc.html, project/canvas.json, offline/index.html. Boards live in boards-*.mjs (one owner per file).
 // Format and runtime follow the Clausarium canvas kit (yravg/Clausarium docs/design/clausarium-canvas/cl.mjs), adapted for Spekin.
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as S from './sample/meranti-yard.mjs';
 export { S };
 const HERE = new URL('.', import.meta.url);
@@ -144,6 +144,17 @@ export function mini({ title = 'Variance', kpi = true, chart = false, table = tr
 }
 
 // ---------------------------------------------------------------- page, aside, header, refs, board writer
+// Writes a canvas folder's one stylesheet with its fonts beside it (css/fonts.css, OD-A12: no board asks another
+// computer for anything). A published canvas serves the stylesheet from /_blob/, so there the fonts travel inside it.
+export function writeSheet(dir, css) {
+  const fonts = new URL('fonts/', import.meta.url);
+  if (PUBLISH) css = css.replace(/url\(fonts\/([\w.-]+)\)/g, (_, f) => `url(data:font/woff2;base64,${readFileSync(new URL(f, fonts)).toString('base64')})`);
+  else {
+    mkdirSync(dir + '/fonts', { recursive: true });
+    for (const f of readdirSync(fonts)) if (f !== 'README.md') copyFileSync(new URL(f, fonts), dir + '/fonts/' + f);
+  }
+  writeFileSync(dir + '/spekin.css', css);
+}
 const a11y = (s) => s;
 export const page = (title, body, logic, w, h) => `<!doctype html>
 <html lang="en">
@@ -156,7 +167,6 @@ export const page = (title, body, logic, w, h) => `<!doctype html>
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>body{margin:0}</style>
 </helmet>
 ${a11y(body)}

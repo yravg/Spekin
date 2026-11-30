@@ -9,7 +9,6 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>body{margin:0}</style>
 </helmet>
 <div class="board" data-screen="S18"><div class="hd"><div class="hdt"><span class="ey"><span class="tier">GAP D</span>S18 · GAP D · SPEKIN</span><h1 class="ttl">Verification and review report</h1><p class="ext"><b>Extends:</b> New. Spekin has no built screen yet. PRD screen S18 (R-STD-5, R-VER-11). Reads S07 spec and S15 tickets; proposals go to S08.</p><p class="ext"><b>Lives in:</b> Spekin web app · /p/meranti-yard/testing/report (report revision in the query; never evidence content).</p></div><div class="vw vs" role="group" aria-label="States"><button type="button" data-state="report" aria-pressed="{{is_report}}" onClick="{{go_report}}">Report</button><button type="button" data-state="none" aria-pressed="{{is_none}}" onClick="{{go_none}}">No repo connected</button><button type="button" data-state="split" aria-pressed="{{is_split}}" onClick="{{go_split}}">Spec pass, standards fail</button><button type="button" data-state="risk" aria-pressed="{{is_risk}}" onClick="{{go_risk}}">Risk review</button><button type="button" data-state="prop" aria-pressed="{{is_prop}}" onClick="{{go_prop}}">Proposed tickets</button></div></div><div class="rw"><div class="win">

@@ -211,8 +211,8 @@ try {
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
   page.on('request', (r) => {
     const host = new URL(r.url()).hostname;
-    // The app's own web fonts are the one thing it asks the network for.
-    if (r.url().startsWith('http') && !['127.0.0.1', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(host)) outside.push(r.url());
+    // The app asks the network for nothing: its fonts come with it (OD-A12).
+    if (r.url().startsWith('http') && host !== '127.0.0.1') outside.push(r.url());
   });
   page.on('response', (r) => {
     const path = new URL(r.url()).pathname;

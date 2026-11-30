@@ -9,7 +9,6 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>body{margin:0}</style>
 </helmet>
 <div class="board" data-screen="S06"><div class="hd"><div class="hdt"><span class="ey"><span class="tier">START</span>S06 · START · SPEKIN</span><h1 class="ttl">Pitch (Simple)</h1><p class="ext"><b>Extends:</b> New. Spekin has no pitch builder and no ticket model (req-map). Follows PRD screen S06 (GAP-06, decision-inbox) and the propose, diff, accept pattern of §6.4; the diff itself is the S08 review pattern.</p><p class="ext"><b>Lives in:</b> Spekin web app · /p/meranti-yard/planning, tab Pitch; depth in the query (<code>?depth=simple</code>). The pitch text is project data; the URL carries no draft text.</p></div><div class="vw vs" role="group" aria-label="States"><button type="button" data-state="proposal" aria-pressed="{{is_proposal}}" onClick="{{go_proposal}}">Pitch proposal</button><button type="button" data-state="accepted" aria-pressed="{{is_accepted}}" onClick="{{go_accepted}}">Accepted, Simple</button><button type="button" data-state="guard" aria-pressed="{{is_guard}}" onClick="{{go_guard}}">Tickets locked</button><button type="button" data-state="breakdown" aria-pressed="{{is_breakdown}}" onClick="{{go_breakdown}}">Breakdown proposal</button><button type="button" data-state="made" aria-pressed="{{is_made}}" onClick="{{go_made}}">Tickets created</button></div></div><div class="rw"><div class="win">

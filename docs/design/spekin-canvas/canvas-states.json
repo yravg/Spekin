@@ -1,7 +1,7 @@
 [
   {
     "board": "S02-sign-in.dc.html",
-    "hash": "ef06bc32d64688bf",
+    "hash": "4729d361df53323d",
     "screen": "S02",
     "features": [
       "F541",
@@ -292,7 +292,7 @@
   },
   {
     "board": "S04-interview.dc.html",
-    "hash": "a17b193eef9ee9bb",
+    "hash": "444002b3a165f925",
     "screen": "S04",
     "features": [
       "F542",
@@ -709,7 +709,7 @@
   },
   {
     "board": "S05-decision-log.dc.html",
-    "hash": "2b13d7231d4aa3fa",
+    "hash": "b9fcc8346650fe69",
     "screen": "S05",
     "features": [
       "F421",
@@ -1643,7 +1643,7 @@
   },
   {
     "board": "S06-pitch.dc.html",
-    "hash": "6fdeb2fdf2e537a7",
+    "hash": "d53389948903a6ca",
     "screen": "S06",
     "features": [
       "F431",
@@ -2605,7 +2605,7 @@
   },
   {
     "board": "S07-spec-depth.dc.html",
-    "hash": "f2dad4cd8ac79a01",
+    "hash": "b6fd40d7dc8473b6",
     "screen": "S07",
     "features": [
       "F441",
@@ -3747,7 +3747,7 @@
   },
   {
     "board": "S14-design-system.dc.html",
-    "hash": "d520151066b9b4ed",
+    "hash": "a87fdde9f57999ba",
     "screen": "S14",
     "features": [
       "F451",
@@ -4789,7 +4789,7 @@
   },
   {
     "board": "S15-ticket-board.dc.html",
-    "hash": "4bde606cb7868824",
+    "hash": "8f396b9f7b5e7e2e",
     "screen": "S15",
     "features": [
       "F471",
@@ -6263,7 +6263,7 @@
   },
   {
     "board": "S16-ticket-detail.dc.html",
-    "hash": "acc2201930a2e988",
+    "hash": "0527d0d74eded322",
     "screen": "S16",
     "features": [
       "F481",
@@ -7148,7 +7148,7 @@
   },
   {
     "board": "S18-review-report.dc.html",
-    "hash": "c2328c88b2083631",
+    "hash": "9e170d4fe9615946",
     "screen": "S18",
     "features": [
       "F501",
@@ -8025,7 +8025,7 @@
   },
   {
     "board": "S19-adrs-glossary.dc.html",
-    "hash": "c4257d1f007b4ac4",
+    "hash": "b2fd3ffc7a6cc18e",
     "screen": "S19",
     "features": [
       "F461",
@@ -8958,7 +8958,7 @@
   },
   {
     "board": "S20-agent-inbox.dc.html",
-    "hash": "e1679ba76ba8fa74",
+    "hash": "3bb9ec108eb03d73",
     "screen": "S20",
     "features": [
       "F511",
@@ -10076,7 +10076,7 @@
   },
   {
     "board": "S21-canvas-step.dc.html",
-    "hash": "e946b4171a020071",
+    "hash": "3a727acbadb0987a",
     "screen": "S21",
     "features": [
       "F491",
@@ -11178,7 +11178,7 @@
   },
   {
     "board": "S25-export.dc.html",
-    "hash": "c5619da4d6d1e41f",
+    "hash": "9fbf2b79e70cafe0",
     "screen": "S25",
     "features": [
       "F521",
@@ -12159,7 +12159,7 @@
   },
   {
     "board": "S27-projects.dc.html",
-    "hash": "62852aad79ecdf7a",
+    "hash": "2a4c458ac5997a3d",
     "screen": "S27",
     "features": [
       "F121",
@@ -13312,7 +13312,7 @@
   },
   {
     "board": "S28-reference-intake.dc.html",
-    "hash": "f5d8e3dae9f65c3c",
+    "hash": "40566c9730fddd49",
     "screen": "S28",
     "features": [
       "F141",
@@ -14444,7 +14444,7 @@
   },
   {
     "board": "S29-frames-canvas.dc.html",
-    "hash": "2fc1db8020dae63e",
+    "hash": "66d2c686cb41fb2c",
     "screen": "S29",
     "features": [
       "F161",
@@ -15968,7 +15968,7 @@
   },
   {
     "board": "S30-style-review.dc.html",
-    "hash": "fb62a80c2f803a54",
+    "hash": "1a09fbef7e1d3fbb",
     "screen": "S30",
     "features": [
       "F181",
@@ -17650,7 +17650,7 @@
   },
   {
     "board": "S31-alternatives.dc.html",
-    "hash": "dec559f3eb7f6548",
+    "hash": "2cba4aef1f986d61",
     "screen": "S31",
     "features": [
       "F201",
@@ -19258,7 +19258,7 @@
   },
   {
     "board": "S32-targeted-change.dc.html",
-    "hash": "0a7900ae1b20bd19",
+    "hash": "3dc717b639c3c363",
     "screen": "S32",
     "features": [
       "F221",
@@ -20824,7 +20824,7 @@
   },
   {
     "board": "S33-review-accept.dc.html",
-    "hash": "8830f81ff3b6f223",
+    "hash": "4dfd04df6215daca",
     "screen": "S33",
     "features": [
       "F241",
@@ -22366,7 +22366,7 @@
   },
   {
     "board": "S34-coding-handoff.dc.html",
-    "hash": "f6e73f58b127d830",
+    "hash": "f74ca795098f612e",
     "screen": "S34",
     "features": [
       "F261",
@@ -23958,7 +23958,7 @@
   },
   {
     "board": "S35-project-shell.dc.html",
-    "hash": "ff6559d301dbda86",
+    "hash": "6c85f35995a19b42",
     "screen": "S35",
     "features": [
       "F101",
@@ -25044,7 +25044,7 @@
   },
   {
     "board": "S36-models-usage.dc.html",
-    "hash": "ca0edbf529ef5a5b",
+    "hash": "2f669d77d642fc70",
     "screen": "S36",
     "features": [
       "F281",
@@ -25612,7 +25612,7 @@
   },
   {
     "board": "S37-build-contracts.dc.html",
-    "hash": "134cb1b762f3aecb",
+    "hash": "254db2822df45e43",
     "screen": "S37",
     "features": [
       "F301",
@@ -26845,7 +26845,7 @@
   },
   {
     "board": "S38-genui-panel.dc.html",
-    "hash": "3f6b7a13cfb128a9",
+    "hash": "1aeb8f9066c52458",
     "screen": "S38",
     "features": [
       "F321",
@@ -27976,7 +27976,7 @@
   },
   {
     "board": "S40-skills-library.dc.html",
-    "hash": "453daeaecfec21c0",
+    "hash": "25c7661a3ddfcba6",
     "screen": "S40",
     "features": [
       "F361",
@@ -29320,7 +29320,7 @@
   },
   {
     "board": "S41-enhance-prompt.dc.html",
-    "hash": "428909154a651e41",
+    "hash": "4fd868cdb0c0ae9f",
     "screen": "S41",
     "features": [
       "F531",
@@ -30301,7 +30301,7 @@
   },
   {
     "board": "S42-create.dc.html",
-    "hash": "20d5e4e2dededb31",
+    "hash": "7118b6e9216cf3de",
     "screen": "S42",
     "features": [
       "F545",
@@ -30338,7 +30338,7 @@
   },
   {
     "board": "S43-design-systems.dc.html",
-    "hash": "b72e86b52553f564",
+    "hash": "6e1f3c5949581a54",
     "screen": "S43",
     "features": [
       "F551",
@@ -30373,7 +30373,7 @@
   },
   {
     "board": "S44-plugins.dc.html",
-    "hash": "be04286661473db5",
+    "hash": "0a19115c9f9466d0",
     "screen": "S44",
     "features": [
       "F555",
@@ -30408,7 +30408,7 @@
   },
   {
     "board": "S45-settings-a.dc.html",
-    "hash": "32e2f54cccfb56d7",
+    "hash": "04201eb704791bae",
     "screen": "S45",
     "features": [
       "F559",
@@ -30449,7 +30449,7 @@
   },
   {
     "board": "S46-settings-b.dc.html",
-    "hash": "36b98fa5a376b143",
+    "hash": "8a4ec5c01eca28be",
     "screen": "S46",
     "features": [
       "F564",
@@ -30490,7 +30490,7 @@
   },
   {
     "board": "S47-community-search.dc.html",
-    "hash": "cf3631825b1eea58",
+    "hash": "253397c527b6453a",
     "screen": "S47",
     "features": [
       "F569",
@@ -30525,7 +30525,7 @@
   },
   {
     "board": "T01-tablet-phone.dc.html",
-    "hash": "5316b6ba283e3919",
+    "hash": "837a8ffebe3843ff",
     "screen": "T01",
     "features": [
       "F341",
@@ -31053,7 +31053,7 @@
   },
   {
     "board": "T02-desktop-1024.dc.html",
-    "hash": "c5215f96bf8d5e62",
+    "hash": "8c4516b6db3a94fb",
     "screen": "T02",
     "features": [
       "F543",

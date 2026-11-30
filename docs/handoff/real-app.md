@@ -31,6 +31,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A8 | **Live polish.** The hand-off zip carries a page's linked local files; references can be removed and expire after 30 days; Markdown tables; a sample project id in live mode says so; an oversize upload answers 413. | OD-A4, OD-A5, OD-A6 | done, part open (branch `od-a8-live-polish`, no pull request; evidence and what is open: [OD-A8 evidence](#od-a8-evidence-30-nov-2026)) |
 | OD-A9 | **Live mode on tablet and phone.** Below 1024 px a real project and Projects home use the T01 layouts: frame list and one sandboxed frame, the chat in a sheet (phone) or in place of the list (tablet), review with Apply behind a confirmation, hand off with a ready sheet; 44 px targets, no sideways scroll. | OD-A4, OD-A6 | done, part open (branch `od-a9-live-tablet-phone`, no pull request; evidence and what is open: [OD-A9 evidence](#od-a9-evidence-30-nov-2026)) |
 | OD-A10 | **S30 accept follows the board** (D-S30-1). One token accepted, dismissed or edited stays in the style draft with no revision; only Accept whole draft makes one; S14, design runs and the hand-off read the last revision. | OD-A5 | done, part open (branch `od-a10-s30-board-accept`, no pull request; evidence and what is open: [OD-A10 evidence](#od-a10-evidence-30-nov-2026)) |
+| OD-A12 | **Fonts from this computer, not Google.** Inter and JetBrains Mono come from the repo for the app and the boards; the state gate and the sweep fail on any request to another computer. | OD-A10 | done, part open (branch `od-a12-local-fonts`, no pull request; OpenDesign's workspace screens still load previews from open-design.ai: [OD-A12 evidence](#od-a12-evidence-30-nov-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -429,6 +430,48 @@ On the branch with main up to #121 (OD-B6) merged in (merge commit `df94557`):
 
 - A real agent, Linux, Windows, Postgres, GitHub CI (no pull request).
 - Keyboard-only use, screen readers, S30 below 1024 px with the new buttons, `npm run e2e:offline`, `npm run gate:od:fixture`.
+
+### OD-A12 evidence (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```text
+Repo github.com/yravg/Spekin, branch od-a12-local-fonts (card OD-A12, pushed, no pull request; the lead opens and merges). Read AGENTS.md, then the "OD-A12 evidence" section of docs/handoff/real-app.md. Next step: the lead opens the pull request, reads its GitHub checks and decides the point under "For the lead". Checks that must pass: npm ci; git submodule update --init; npm run gate; SPEKIN_CLOUD_PORT=<free> npm run e2e:live:both (set the OD_A*_PORT and OD_B5_*_PORT variables to free ports if an app is running); with SPK_WEB_PORT=5291 npm run dev running: APP_URL=http://127.0.0.1:5291 npm run harness (163/163) and APP_URL=http://127.0.0.1:5291 npm run e2e:sweep (163/163).
+```
+
+**What changed**
+
+- Fonts: the four woff2 files Google Fonts served for weights 400 to 700, latin and latin-ext, unmodified, with their OFL 1.1 texts, in `docs/design/spekin-canvas/fonts/` (sources and SHA-256 in its README). Rules: `css/fonts.css`, the same 16 `@font-face` declarations as Google's stylesheet for those two ranges (same ranges, `font-display: swap`).
+- One source for both: `kit.mjs writeSheet()` writes each canvas folder's `spekin.css` with `fonts/` beside it (a publish build puts the fonts inside the stylesheet); `npm run sync:design` copies both into `packages/design` and `check:sync` fails if they differ. Vite ships the files with the app.
+- The Google links are gone from `apps/web/index.html` and `kit.mjs page()`. All 55 built boards (project, gaps, enhance) were rebuilt: each board file lost that one line.
+- `tools/e2e/local-only.mjs`: every browser context of the state gate and the sweep stops and lists a request to any host but 127.0.0.1, localhost or ::1; the state fails. `od-a5.mjs` no longer allows the Google hosts.
+- Vendored files, not the `@fontsource` packages: the licence gate refuses an OFL-1.1 package without an owner entry in `licence-allowlist.json`, and these are the exact bytes the screens were drawn with. NOTICE has the font entry; `docs/licences.md` is unchanged (no new package).
+
+| Check | Result |
+|---|---|
+| Failing first | `apps/web/src/fonts.test.ts` 7 of 7 failed; `local-only.test.mjs` failed (no module); the new guard failed S35 0/4 on the Google request |
+| `npm run gate` | exit 0: vitest 64 files, 651 tests; licences ok (198 npm, 268 crates); design in sync; 35 boards, 189 states pass lint |
+| `npm run harness` | 163/163 before the change and 163/163 after, with the guard on |
+| `npm run e2e:sweep` | 163/163, with the guard on |
+| `npm run e2e:reach` | 9 of 155 states, 23 controls: the same figures as before this card |
+| Rendering unchanged | all 55 boards, full page, exact pixel compare with the previous commit loading Google: 55 identical. Control: with the font files removed, 55 differ. Harness board shots before and after: 163 identical. App shots: 161 identical; S20-steer (20 px, 1 level) and S31-kept (110 px, top bar) differed once and both matched the earlier shot exactly on two reruns |
+| `SPEKIN_CLOUD_PORT=5699 npm run e2e:live:both`, Google font hosts unresolvable in the browser | 9 of 9 proofs pass in daemon mode and 9 of 9 in rust mode; 18 browser launches, each probe got `ERR_NAME_NOT_RESOLVED`; 0 requests to another computer |
+| `od-c.mjs`, `od-c12.mjs` (OpenDesign's workspace screens, same block, cloud off, mock claude) | both pass; no request to Google; 24 requests to repo-assets.open-design.ai (below) |
+
+The block was a preload outside the repo: it adds Chromium's `--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND` to each live script's browser and logs every non-local request.
+
+**For the lead**
+
+- OpenDesign's own Home screen (live mode, mounted unchanged) made 24 requests in that run (12 plugin preview posters, 12 videos) to `repo-assets.open-design.ai`; its style catalogue names the same host. This is not new and is not a font, so it is not changed here. Stopping it means a rewrite in `apps/web/od-app/rules.ts` or a content policy, and the previews would then need to be local or absent. Recommendation: its own card.
+- The rebuild of the gaps and enhance canvases also brought their `spekin.css` up to date with CSS added since they were last built (132 added, 2 removed lines each). Their boards render the same pixels as before.
+
+**Not checked**
+
+- GitHub CI (no pull request), Linux, Windows, Postgres, a real agent. `od-c8.mjs` (cloud sign-in). `npm run e2e:offline`.
+- What the engine daemon, the Rust servers or agent CLIs request from the server side: only browser requests were watched.
+- Cyrillic, Greek and Vietnamese ranges are not included. No board, sample or app source text uses them; such text typed by a person is drawn in the computer's own font (Google used to supply it).
+- The R00 reference images (private, not in this worktree) were missing on both sides of the pixel compare. A published canvas was built (fonts inside the stylesheet) but not uploaded or opened.
+- The app's build output carries the font files without the OFL text file; the texts are in the repository.
 
 ## Phase B: the same engine in Rust
 
