@@ -1,5 +1,5 @@
 // Fakes shared by the live reference and style tests (card OD-A5).
-import type { AcceptDesignRequest, AddReferenceRequest, DesignView, ListedReference, TokenState } from '@spekin/contracts';
+import type { AcceptDesignRequest, AddReferenceRequest, ChooseTokenRequest, DesignView, DraftChoice, ListedReference, TokenState } from '@spekin/contracts';
 import { ApiError } from '../data/api';
 import { fakeChat, fakeEngine } from '../planning/fakes.testutil';
 import { createLiveStyle, type StyleServer } from '../style/live-style';
@@ -79,29 +79,61 @@ export const designMd = (tokens: [string, string][] = TOKENS, title = 'Design sy
 
 const rows = (text: string) => [...text.matchAll(/^\| ([a-z][a-z0-9.-]*) \| ([^|]+?) \|/gm)].map((m) => [m[1]!, m[2]!] as [string, string]);
 
-/** A stand-in for the Rust rules, enough for the screens: states by comparing rows. */
+/** A stand-in for the Rust rules, enough for the screens: states by comparing rows and choices. */
 export function styleServer() {
   let accepted: { n: number; content: string } | null = null;
   const requests: AcceptDesignRequest[] = [];
+  const choices: ChooseTokenRequest[] = [];
+  const marks = new Map<string, DraftChoice>();
+  const asTokens = (text: string) => rows(text).map(([name, value]) => ({ name, value, usage: 'use', source: 'a.png' }));
   const view = (draft: string | null): DesignView => {
     const had = new Map(rows(accepted?.content ?? ''));
-    const tokens = rows(draft ?? accepted?.content ?? '').map(([name, value]) => {
-      const state: TokenState = !had.has(name) ? 'inferred' : had.get(name) === value ? 'accepted' : 'conflict';
-      return { token: { name, value, usage: 'use', source: 'a.png' }, state, accepted_value: state === 'conflict' ? had.get(name)! : null };
+    const kept = new Map<string, string>();
+    const dropped = new Set<string>();
+    const tokens = asTokens(draft ?? accepted?.content ?? '').flatMap((token) => {
+      const held = had.get(token.name);
+      const choice = marks.get(token.name + '|' + token.value) ?? null;
+      const shown = (state: TokenState, value = token.value, was: string | null = null, chose = choice) => [{ token: { ...token, value }, state, accepted_value: was, choice: chose }];
+      if (held === token.value) return shown('accepted', token.value, null, null);
+      if (held === undefined) {
+        if (choice !== 'dismiss') return shown(choice ? 'accepted' : 'inferred');
+        dropped.add(token.name);
+        return [];
+      }
+      if (choice === 'accept') return shown('accepted', token.value, held);
+      kept.set(token.name, held);
+      return choice ? shown('accepted', held) : shown('conflict', token.value, held);
     });
-    return { accepted: accepted ? { ...accepted } : null, tokens };
+    const proposed =
+      draft === null
+        ? null
+        : draft
+            .split('\n')
+            .filter((line) => !dropped.has(rows(line)[0]?.[0] ?? ''))
+            .map((line) => {
+              const [name, value] = rows(line)[0] ?? ['', ''];
+              return kept.has(name) ? line.replace(value, kept.get(name)!) : line;
+            })
+            .join('\n');
+    return { accepted: accepted ? { ...accepted, tokens: asTokens(accepted.content) } : null, tokens, proposed };
   };
   const server: StyleServer = {
     review: async (_id, request) => view(request.draft),
+    choose: async (_id, request) => {
+      choices.push(request);
+      const found = rows(request.draft).find(([name]) => name === request.token);
+      if (!found) throw refused(422, 'the draft has no token ' + request.token, 'unknown_token');
+      marks.set(found.join('|'), request.choice);
+      return view(request.draft);
+    },
     accept: async (_id, request) => {
       requests.push(request);
       if (request.base !== (accepted?.n ?? 0)) throw refused(409, 'the design system moved on', 'stale_revision');
-      const content = request.token ? designMd(rows(request.draft).filter(([n]) => n === request.token)) : request.draft;
-      accepted = { n: request.base + 1, content };
+      accepted = { n: request.base + 1, content: view(request.draft).proposed! };
       return { ...accepted };
     },
   };
-  return { server, requests, accepted: () => accepted };
+  return { server, requests, choices, accepted: () => accepted };
 }
 
 export function styleWith(files: Record<string, string> = {}, onSend?: (text: string) => Promise<boolean>) {

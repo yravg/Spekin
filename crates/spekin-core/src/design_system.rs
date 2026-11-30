@@ -1,6 +1,7 @@
-//! OD-A5: the design system of a real project (S30 and S14). A run writes DESIGN.md in the engine's
-//! project folder as a draft; its tokens are Inferred. Only a person accepts: the whole draft, or
-//! one token, and either makes the next revision of the design artifact. Pure rules, no IO.
+//! OD-A5, OD-A10: the design system of a real project (S30 and S14). A run writes DESIGN.md in the
+//! engine's project folder as a draft; its tokens are Inferred. A person's choice about one token
+//! (accept or dismiss) stays in that draft and makes no revision. Only accepting the whole draft
+//! makes the next revision of the design artifact (D-S30-1). Pure rules, no IO.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -16,6 +17,8 @@ const TOKENS_MAX: usize = 200;
 const NAME_MAX: usize = 64;
 const VALUE_MAX: usize = 120;
 const TEXT_MAX: usize = 200;
+/// The most choices kept for one project; the oldest go first.
+const MARKS_MAX: usize = 1000;
 
 /// One row of the token table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -34,20 +37,59 @@ pub struct DesignToken {
 pub enum TokenState {
     /// In the draft only: a model's reading, not confirmed.
     Inferred,
-    /// The accepted design system holds this value.
+    /// The accepted design system holds this value, or a person accepted it into the draft.
     Accepted,
-    /// The draft says another value than the accepted one.
+    /// The draft says another value than the accepted one, and nobody has decided.
     Conflict,
+}
+
+/// A person's choice about one token of the draft.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum DraftChoice {
+    /// Take the draft's value: accept an Inferred token, or propose the inferred one of a
+    /// conflict.
+    Accept,
+    /// Leave the draft's value out: dismiss an Inferred token, or keep the confirmed one of a
+    /// conflict.
+    Dismiss,
+}
+
+/// One kept choice. It is the person's, so it is stored apart from DESIGN.md, which a model writes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraftMark {
+    pub name: String,
+    /// The value the person saw; the choice holds only for it.
+    pub value: String,
+    /// The source the person saw: a dismissed token read from another reference is asked again.
+    pub source: String,
+    pub choice: DraftChoice,
+    /// The accepted revision then: an Accept is spent once a later revision exists.
+    pub base: u32,
+}
+
+impl DraftMark {
+    fn holds_for(&self, token: &DesignToken, n: u32) -> bool {
+        self.name == token.name
+            && self.value == token.value
+            && match self.choice {
+                DraftChoice::Accept => self.base == n,
+                DraftChoice::Dismiss => self.source == token.source,
+            }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DesignTokenView {
-    /// The draft's row, or the accepted one when the draft has none.
+    /// The draft's row, or the accepted one when the draft has none or the person kept it.
     pub token: DesignToken,
     pub state: TokenState,
-    /// The accepted value, when the draft differs from it.
+    /// The accepted value, when the shown one differs from it.
     pub accepted_value: Option<String>,
+    /// The person's choice in the draft; none once the revision holds the shown value.
+    pub choice: Option<DraftChoice>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -55,6 +97,8 @@ pub struct DesignTokenView {
 pub struct AcceptedDesign {
     pub n: u32,
     pub content: String,
+    /// The tokens this revision holds.
+    pub tokens: Vec<DesignToken>,
 }
 
 /// Body of `POST /api/projects/{id}/design-system`: the DESIGN.md the app sees in the engine.
@@ -64,16 +108,27 @@ pub struct DesignRequest {
     pub draft: Option<String>,
 }
 
-/// Body of `POST /api/projects/{id}/design-system/accept`, sent by a person's Accept.
+/// Body of `POST /api/projects/{id}/design-system/accept`, sent by a person's Accept whole draft.
+/// An unknown field is refused, so an old request for one token can never accept the whole draft.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
 #[ts(export)]
 pub struct AcceptDesignRequest {
     /// The accepted revision the person was looking at; 0 when there was none.
     pub base: u32,
     /// The draft text exactly as shown.
     pub draft: String,
-    /// One token to accept; the whole draft when absent.
-    pub token: Option<String>,
+}
+
+/// Body of `POST /api/projects/{id}/design-system/draft`: a person's choice about one token. It
+/// stays in the draft.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ChooseTokenRequest {
+    /// The draft text exactly as shown.
+    pub draft: String,
+    pub token: String,
+    pub choice: DraftChoice,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -81,6 +136,8 @@ pub struct AcceptDesignRequest {
 pub struct DesignView {
     pub accepted: Option<AcceptedDesign>,
     pub tokens: Vec<DesignTokenView>,
+    /// The draft as Accept whole draft would record it now; none without a draft.
+    pub proposed: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -95,6 +152,8 @@ pub enum DesignError {
     Unchanged { n: u32 },
     #[error("the draft has no token {name}")]
     UnknownToken { name: String },
+    #[error("that choice is already made for {name}")]
+    AlreadyChosen { name: String },
 }
 
 impl DesignError {
@@ -106,6 +165,7 @@ impl DesignError {
             DesignError::Stale { .. } => "stale_revision",
             DesignError::Unchanged { .. } => "already_accepted",
             DesignError::UnknownToken { .. } => "unknown_token",
+            DesignError::AlreadyChosen { .. } => "already_chosen",
         }
     }
 }
@@ -216,43 +276,90 @@ pub fn parse_tokens(markdown: &str) -> Vec<DesignToken> {
     out
 }
 
-/// The tokens with their states: what the draft says against what is accepted.
-pub fn design_view(accepted: Option<&Revision>, draft: Option<&str>) -> DesignView {
-    let confirmed = accepted
+/// The choice that holds for one draft token while revision `n` is the accepted one.
+fn chosen(marks: &[DraftMark], token: &DesignToken, n: u32) -> Option<DraftChoice> {
+    marks
+        .iter()
+        .rev()
+        .find(|m| m.holds_for(token, n))
+        .map(|m| m.choice)
+}
+
+/// What the accepted revision holds.
+fn confirmed_tokens(current: Option<&Revision>) -> Vec<DesignToken> {
+    current
         .map(|r| parse_tokens(&r.content))
-        .unwrap_or_default();
-    let proposed = draft.map(parse_tokens).unwrap_or_default();
-    let mut tokens: Vec<DesignTokenView> = proposed
+        .unwrap_or_default()
+}
+
+/// One draft token as the screen shows it; none when a person dismissed an Inferred one.
+fn token_view(
+    token: DesignToken,
+    confirmed: Option<&DesignToken>,
+    choice: Option<DraftChoice>,
+) -> Option<DesignTokenView> {
+    let plain = |token, state, choice| DesignTokenView {
+        token,
+        state,
+        accepted_value: None,
+        choice,
+    };
+    Some(match (confirmed, choice) {
+        (Some(held), _) if held.value == token.value => plain(token, TokenState::Accepted, None),
+        (None, Some(DraftChoice::Dismiss)) => return None,
+        (None, Some(DraftChoice::Accept)) => plain(token, TokenState::Accepted, choice),
+        (None, None) => plain(token, TokenState::Inferred, None),
+        (Some(held), Some(DraftChoice::Dismiss)) => {
+            plain(held.clone(), TokenState::Accepted, choice)
+        }
+        (Some(held), choice) => DesignTokenView {
+            accepted_value: Some(held.value.clone()),
+            state: if choice.is_some() {
+                TokenState::Accepted
+            } else {
+                TokenState::Conflict
+            },
+            token,
+            choice,
+        },
+    })
+}
+
+/// The tokens with their states: what the draft says, what the person chose in it and what is
+/// accepted.
+pub fn design_view(
+    current: Option<&Revision>,
+    draft: Option<&str>,
+    marks: &[DraftMark],
+) -> DesignView {
+    let n = current.map_or(0, |r| r.n);
+    let confirmed = confirmed_tokens(current);
+    let drafted = draft.map(parse_tokens).unwrap_or_default();
+    let names: Vec<String> = drafted.iter().map(|t| t.name.clone()).collect();
+    let mut tokens: Vec<DesignTokenView> = drafted
         .into_iter()
-        .map(|token| {
-            let had = confirmed.iter().find(|c| c.name == token.name);
-            let state = match had {
-                None => TokenState::Inferred,
-                Some(c) if c.value == token.value => TokenState::Accepted,
-                Some(_) => TokenState::Conflict,
-            };
-            DesignTokenView {
-                accepted_value: (state == TokenState::Conflict)
-                    .then(|| had.map(|c| c.value.clone()))
-                    .flatten(),
-                token,
-                state,
-            }
+        .filter_map(|token| {
+            let held = confirmed.iter().find(|c| c.name == token.name);
+            let choice = chosen(marks, &token, n);
+            token_view(token, held, choice)
         })
         .collect();
-    for token in confirmed {
-        if !tokens.iter().any(|t| t.token.name == token.name) {
+    for token in &confirmed {
+        if !names.contains(&token.name) {
             tokens.push(DesignTokenView {
-                token,
+                token: token.clone(),
                 state: TokenState::Accepted,
                 accepted_value: None,
+                choice: None,
             });
         }
     }
     DesignView {
-        accepted: accepted.map(|r| AcceptedDesign {
+        proposed: draft.map(|d| proposed_text(current, d, marks)),
+        accepted: current.map(|r| AcceptedDesign {
             n: r.n,
             content: r.content.clone(),
+            tokens: confirmed,
         }),
         tokens,
     }
@@ -262,40 +369,110 @@ fn row(t: &DesignToken) -> String {
     format!("| {} | {} | {} | {} |", t.name, t.value, t.usage, t.source)
 }
 
-const TABLE_HEAD: &str = "| Token | Value | Use | Source |\n|---|---|---|---|";
-
-/// The accepted document with one token's row replaced or added; nothing else changes.
-fn with_token(accepted: Option<&str>, token: &DesignToken) -> String {
-    let Some(content) = accepted else {
-        return format!(
-            "# Design system\n\nTokens accepted one by one.\n\n## Tokens\n\n{TABLE_HEAD}\n{}\n",
-            row(token)
-        );
-    };
-    let rows = token_rows(content);
-    let mut lines: Vec<String> = content.lines().map(str::to_owned).collect();
-    match rows.iter().find(|(_, t)| t.name == token.name) {
-        Some(&(i, _)) => lines[i] = row(token),
-        None => match rows.last() {
-            Some(&(i, _)) => lines.insert(i + 1, row(token)),
-            None => {
-                // A second "Tokens" heading would be read together with the first.
-                lines.push(String::new());
-                lines.push("## Tokens".to_owned());
-                lines.push(String::new());
-                lines.extend(TABLE_HEAD.lines().map(str::to_owned));
-                lines.push(row(token));
+/// The draft as a whole accept records it. Every Inferred token goes in except a dismissed one. A
+/// confirmed value stays unless the person proposed the draft's: an Inferred token never replaces
+/// a confirmed one by itself. Rows nothing was decided against keep their text exactly.
+fn proposed_text(current: Option<&Revision>, draft: &str, marks: &[DraftMark]) -> String {
+    let n = current.map_or(0, |r| r.n);
+    let confirmed = confirmed_tokens(current);
+    // The line each changed row becomes: a confirmed row, or nothing.
+    let mut changes: Vec<(usize, Option<String>)> = Vec::new();
+    let rows = token_rows(draft);
+    let mut seen: Vec<&str> = Vec::new();
+    let mut replaced: Vec<&str> = Vec::new();
+    for (i, token) in &rows {
+        // The first row of a name is the token; what is decided for it goes for its other rows.
+        if seen.contains(&token.name.as_str()) {
+            if replaced.contains(&token.name.as_str()) {
+                changes.push((*i, None));
             }
-        },
+            continue;
+        }
+        seen.push(&token.name);
+        let choice = chosen(marks, token, n);
+        let line = match confirmed.iter().find(|c| c.name == token.name) {
+            Some(held) if held.value == token.value => continue,
+            Some(_) if choice == Some(DraftChoice::Accept) => continue,
+            Some(held) => Some(row(held)),
+            None if choice == Some(DraftChoice::Dismiss) => None,
+            None => continue,
+        };
+        replaced.push(&token.name);
+        changes.push((*i, line));
     }
-    let mut out = lines.join("\n");
-    out.push('\n');
-    out
+    if changes.is_empty() {
+        return draft.to_owned();
+    }
+    draft
+        .split_inclusive('\n')
+        .enumerate()
+        .filter_map(|(i, line)| match changes.iter().find(|(at, _)| *at == i) {
+            None => Some(line.to_owned()),
+            Some((_, None)) => None,
+            Some((_, Some(new))) => {
+                let end = &line[line.trim_end_matches(['\r', '\n']).len()..];
+                Some(format!("{new}{end}"))
+            }
+        })
+        .collect()
 }
 
-/// A person accepts the draft, or one of its tokens: the next revision, r1 for the first.
+fn check_draft(draft: &str) -> Result<(), DesignError> {
+    if draft.trim().is_empty() {
+        return Err(DesignError::Empty);
+    }
+    if draft.len() > ARTIFACT_MAX_BYTES {
+        return Err(DesignError::TooLong {
+            max: ARTIFACT_MAX_BYTES,
+        });
+    }
+    Ok(())
+}
+
+/// A person accepts or dismisses one token of the draft: the choices to keep. No revision.
+pub fn choose_token(
+    current: Option<&Revision>,
+    marks: &[DraftMark],
+    request: &ChooseTokenRequest,
+) -> Result<Vec<DraftMark>, DesignError> {
+    check_draft(&request.draft)?;
+    let name = &request.token;
+    let token = parse_tokens(&request.draft)
+        .into_iter()
+        .find(|t| t.name == *name)
+        .ok_or_else(|| DesignError::UnknownToken { name: name.clone() })?;
+    let n = current.map_or(0, |r| r.n);
+    if confirmed_tokens(current)
+        .iter()
+        .any(|t| t.name == token.name && t.value == token.value)
+    {
+        return Err(DesignError::Unchanged { n });
+    }
+    if chosen(marks, &token, n) == Some(request.choice) {
+        return Err(DesignError::AlreadyChosen { name: name.clone() });
+    }
+    let mut kept: Vec<DraftMark> = marks
+        .iter()
+        .filter(|m| !(m.name == token.name && m.value == token.value))
+        .cloned()
+        .collect();
+    kept.push(DraftMark {
+        name: token.name,
+        value: token.value,
+        source: token.source,
+        choice: request.choice,
+        base: n,
+    });
+    let over = kept.len().saturating_sub(MARKS_MAX);
+    kept.drain(..over);
+    Ok(kept)
+}
+
+/// A person accepts the whole draft as it is then, with the choices made in it: the next revision,
+/// r1 for the first.
 pub fn accept_design(
     current: Option<&Revision>,
+    marks: &[DraftMark],
     request: &AcceptDesignRequest,
 ) -> Result<Revision, DesignError> {
     let n = current.map_or(0, |r| r.n);
@@ -305,37 +482,10 @@ pub fn accept_design(
             current: n,
         });
     }
-    if request.draft.trim().is_empty() {
-        return Err(DesignError::Empty);
-    }
-    let too_long = DesignError::TooLong {
-        max: ARTIFACT_MAX_BYTES,
-    };
-    if request.draft.len() > ARTIFACT_MAX_BYTES {
-        return Err(too_long);
-    }
-    let content = match &request.token {
-        None => request.draft.clone(),
-        Some(name) => {
-            let token = parse_tokens(&request.draft)
-                .into_iter()
-                .find(|t| t.name == *name)
-                .ok_or_else(|| DesignError::UnknownToken { name: name.clone() })?;
-            let held = current
-                .map(|r| parse_tokens(&r.content))
-                .unwrap_or_default();
-            if held
-                .iter()
-                .any(|t| t.name == token.name && t.value == token.value)
-            {
-                return Err(DesignError::Unchanged { n });
-            }
-            with_token(current.map(|r| r.content.as_str()), &token)
-        }
-    };
-    if content.len() > ARTIFACT_MAX_BYTES {
-        return Err(too_long);
-    }
+    check_draft(&request.draft)?;
+    let content = proposed_text(current, &request.draft, marks);
+    // A kept confirmed row can be longer than the one it replaces.
+    check_draft(&content)?;
     match current {
         Some(r) if r.content == content => Err(DesignError::Unchanged { n }),
         Some(r) => Ok(r.next(content)),
@@ -366,6 +516,8 @@ name: \"Yard\"
 |----|--------|
 | r-001 | d-001 |
 ";
+    const PRIMARY_ROW: &str = "| color.primary | #1f5fbf | Actions | a.png |";
+    const SPACE_ROW: &str = "| space.md | 12px | Gaps | b.png |\n";
 
     fn names(tokens: &[DesignToken]) -> Vec<&str> {
         tokens.iter().map(|t| t.name.as_str()).collect()
@@ -373,26 +525,56 @@ name: \"Yard\"
 
     fn accept(
         current: Option<&Revision>,
+        marks: &[DraftMark],
         base: u32,
         draft: &str,
-        token: Option<&str>,
     ) -> Result<Revision, DesignError> {
         accept_design(
             current,
+            marks,
             &AcceptDesignRequest {
                 base,
                 draft: draft.into(),
-                token: token.map(Into::into),
             },
         )
     }
 
-    fn states(view: &DesignView) -> Vec<(&str, TokenState, Option<&str>)> {
+    fn choose(
+        current: Option<&Revision>,
+        marks: &[DraftMark],
+        draft: &str,
+        token: &str,
+        choice: DraftChoice,
+    ) -> Result<Vec<DraftMark>, DesignError> {
+        choose_token(
+            current,
+            marks,
+            &ChooseTokenRequest {
+                draft: draft.into(),
+                token: token.into(),
+                choice,
+            },
+        )
+    }
+
+    type Row<'a> = (&'a str, &'a str, TokenState, Option<DraftChoice>);
+
+    fn rows(view: &DesignView) -> Vec<Row<'_>> {
         view.tokens
             .iter()
-            .map(|t| (t.token.name.as_str(), t.state, t.accepted_value.as_deref()))
+            .map(|t| {
+                (
+                    t.token.name.as_str(),
+                    t.token.value.as_str(),
+                    t.state,
+                    t.choice,
+                )
+            })
             .collect()
     }
+
+    use DraftChoice::{Accept, Dismiss};
+    use TokenState::{Accepted, Conflict, Inferred};
 
     #[test]
     fn tokens_are_read_from_the_tokens_section_only() {
@@ -420,111 +602,248 @@ name: \"Yard\"
     }
 
     #[test]
-    fn a_draft_is_inferred_until_a_person_accepts() {
-        let view = design_view(None, Some(DRAFT));
+    fn a_draft_is_inferred_until_a_person_decides() {
+        let view = design_view(None, Some(DRAFT), &[]);
         assert!(view.accepted.is_none());
-        assert!(view.tokens.iter().all(|t| t.state == TokenState::Inferred));
-        assert_eq!(view.tokens.len(), 3);
-        assert_eq!(design_view(None, None).tokens, []);
-    }
-
-    #[test]
-    fn accepting_the_whole_draft_keeps_its_text_exactly() {
-        let r1 = accept(None, 0, DRAFT, None).unwrap();
-        assert_eq!((r1.n, r1.content.as_str()), (1, DRAFT));
-        let view = design_view(Some(&r1), Some(DRAFT));
-        assert!(view.tokens.iter().all(|t| t.state == TokenState::Accepted));
-        assert_eq!(view.accepted.unwrap().n, 1);
-    }
-
-    #[test]
-    fn accepting_one_token_adds_only_that_token() {
-        let r1 = accept(None, 0, DRAFT, Some("space.md")).unwrap();
-        assert_eq!(names(&parse_tokens(&r1.content)), ["space.md"]);
-        assert!(!r1.content.contains("color.primary"));
-        let r2 = accept(Some(&r1), 1, DRAFT, Some("color.primary")).unwrap();
-        assert_eq!(r2.n, 2);
-        assert_eq!(
-            names(&parse_tokens(&r2.content)),
-            ["space.md", "color.primary"]
+        assert!(
+            view.tokens
+                .iter()
+                .all(|t| t.state == Inferred && t.choice.is_none())
         );
+        assert_eq!(view.tokens.len(), 3);
+        assert_eq!(view.proposed.as_deref(), Some(DRAFT));
+        let none = design_view(None, None, &[]);
+        assert_eq!((none.tokens.len(), none.proposed), (0, None));
+    }
+
+    #[test]
+    fn accepting_one_token_marks_it_in_the_draft_and_makes_no_revision() {
+        let marks = choose(None, &[], DRAFT, "space.md", Accept).unwrap();
+        let view = design_view(None, Some(DRAFT), &marks);
+        // Nothing is accepted: there is no revision, only the draft's own choice.
+        assert!(view.accepted.is_none());
         assert_eq!(
-            states(&design_view(Some(&r2), Some(DRAFT))),
+            rows(&view),
             [
-                ("color.primary", TokenState::Accepted, None),
-                ("font.body", TokenState::Inferred, None),
-                ("space.md", TokenState::Accepted, None),
+                ("color.primary", "#1f5fbf", Inferred, None),
+                ("font.body", "Inter, sans-serif", Inferred, None),
+                ("space.md", "12px", Accepted, Some(Accept)),
             ]
         );
     }
 
     #[test]
-    fn a_changed_value_is_a_conflict_and_accepting_it_replaces_the_row_only() {
-        let r1 = accept(None, 0, DRAFT, None).unwrap();
+    fn dismissing_an_inferred_token_leaves_it_out_of_the_draft() {
+        let marks = choose(None, &[], DRAFT, "space.md", Dismiss).unwrap();
+        let view = design_view(None, Some(DRAFT), &marks);
+        assert!(view.accepted.is_none());
+        assert_eq!(
+            view.tokens
+                .iter()
+                .map(|t| t.token.name.as_str())
+                .collect::<Vec<_>>(),
+            ["color.primary", "font.body"]
+        );
+        assert_eq!(view.proposed, Some(DRAFT.replace(SPACE_ROW, "")));
+    }
+
+    #[test]
+    fn a_dismissed_token_comes_back_when_another_reference_infers_it_again() {
+        let marks = choose(None, &[], DRAFT, "space.md", Dismiss).unwrap();
+        let again = DRAFT.replace("b.png", "c.png");
+        let view = design_view(None, Some(&again), &marks);
+        assert_eq!(rows(&view)[2], ("space.md", "12px", Inferred, None));
+        // The same row stays dismissed however often it is read.
+        assert_eq!(design_view(None, Some(DRAFT), &marks).tokens.len(), 2);
+    }
+
+    #[test]
+    fn a_choice_holds_only_for_the_value_the_person_saw() {
+        let marks = choose(None, &[], DRAFT, "space.md", Accept).unwrap();
+        let edited = DRAFT.replace("12px", "16px");
+        let view = design_view(None, Some(&edited), &marks);
+        assert_eq!(rows(&view)[2], ("space.md", "16px", Inferred, None));
+        // A second choice for the same value replaces the first.
+        let marks = choose(None, &marks, DRAFT, "space.md", Dismiss).unwrap();
+        assert_eq!(marks.len(), 1);
+        assert_eq!(design_view(None, Some(DRAFT), &marks).tokens.len(), 2);
+    }
+
+    #[test]
+    fn accepting_the_whole_draft_takes_inferred_and_chosen_tokens_and_keeps_the_text_exactly() {
+        let marks = choose(None, &[], DRAFT, "space.md", Accept).unwrap();
+        let r1 = accept(None, &marks, 0, DRAFT).unwrap();
+        assert_eq!((r1.n, r1.content.as_str()), (1, DRAFT));
+        let view = design_view(Some(&r1), Some(DRAFT), &marks);
+        assert!(
+            view.tokens
+                .iter()
+                .all(|t| t.state == Accepted && t.choice.is_none())
+        );
+        assert_eq!(view.accepted.as_ref().map(|a| a.n), Some(1));
+        assert_eq!(
+            names(&view.accepted.unwrap().tokens),
+            ["color.primary", "font.body", "space.md"]
+        );
+    }
+
+    #[test]
+    fn the_whole_draft_leaves_out_what_was_dismissed_even_a_second_row_of_it() {
+        let twice = format!("{DRAFT}\n## Tokens\n\n| space.md | 99px | Again | z.png |\n");
+        let marks = choose(None, &[], &twice, "space.md", Dismiss).unwrap();
+        let r1 = accept(None, &marks, 0, &twice).unwrap();
+        assert_eq!(
+            names(&parse_tokens(&r1.content)),
+            ["color.primary", "font.body"]
+        );
+        assert!(!r1.content.contains("99px"));
+        assert!(r1.content.contains("## Layout"));
+    }
+
+    #[test]
+    fn a_conflict_left_open_keeps_the_confirmed_value_when_the_draft_is_accepted() {
+        let r1 = accept(None, &[], 0, DRAFT).unwrap();
+        let changed = DRAFT.replace("#1f5fbf", "#0a7d55").replace("12px", "16px");
+        let view = design_view(Some(&r1), Some(&changed), &[]);
+        assert_eq!(rows(&view)[0], ("color.primary", "#0a7d55", Conflict, None));
+        assert_eq!(view.tokens[0].accepted_value.as_deref(), Some("#1f5fbf"));
+        // Both changes are conflicts nobody decided: the accepted text is all that is proposed.
+        assert_eq!(view.proposed.as_deref(), Some(DRAFT));
+        assert_eq!(
+            accept(Some(&r1), &[], 1, &changed),
+            Err(DesignError::Unchanged { n: 1 })
+        );
+
+        // A new token beside the open conflicts goes in; the confirmed values stay.
+        let more = changed.replace(
+            PRIMARY_ROW.replace("#1f5fbf", "#0a7d55").as_str(),
+            "| color.primary | #0a7d55 | Actions | a.png |\n| radius.md | 8px | Cards | a.png |",
+        );
+        let r2 = accept(Some(&r1), &[], 1, &more).unwrap();
+        assert_eq!(r2.n, 2);
+        let held: Vec<(String, String)> = parse_tokens(&r2.content)
+            .into_iter()
+            .map(|t| (t.name, t.value))
+            .collect();
+        assert_eq!(
+            held,
+            [
+                ("color.primary".into(), "#1f5fbf".into()),
+                ("radius.md".into(), "8px".into()),
+                ("font.body".into(), "Inter, sans-serif".into()),
+                ("space.md".into(), "12px".into()),
+            ]
+        );
+        // The conflicts stay open: the draft still says the other value.
+        let view = design_view(Some(&r2), Some(&more), &[]);
+        assert_eq!(
+            view.tokens.iter().filter(|t| t.state == Conflict).count(),
+            2
+        );
+    }
+
+    #[test]
+    fn proposing_a_conflict_replaces_the_confirmed_value_only_in_the_next_accept() {
+        let r1 = accept(None, &[], 0, DRAFT).unwrap();
         let changed = DRAFT.replace("#1f5fbf", "#0a7d55");
-        let view = design_view(Some(&r1), Some(&changed));
+        let marks = choose(Some(&r1), &[], &changed, "color.primary", Accept).unwrap();
+        let view = design_view(Some(&r1), Some(&changed), &marks);
         assert_eq!(
-            states(&view)[0],
-            ("color.primary", TokenState::Conflict, Some("#1f5fbf"))
+            rows(&view)[0],
+            ("color.primary", "#0a7d55", Accepted, Some(Accept))
         );
-        // The accepted value stays until a person takes the new one.
+        assert_eq!(view.tokens[0].accepted_value.as_deref(), Some("#1f5fbf"));
         assert!(view.accepted.unwrap().content.contains("#1f5fbf"));
-        let r2 = accept(Some(&r1), 1, &changed, Some("color.primary")).unwrap();
+        let r2 = accept(Some(&r1), &marks, 1, &changed).unwrap();
+        assert_eq!((r2.n, r2.content.as_str()), (2, changed.as_str()));
+        // Going back to the old value is a new conflict to decide.
+        let later = choose(Some(&r2), &marks, DRAFT, "color.primary", Accept).unwrap();
+        let r3 = accept(Some(&r2), &later, 2, DRAFT).unwrap();
+        // The Accept made at r1 is spent: it never decides a later conflict for the person.
+        let view = design_view(Some(&r3), Some(&changed), &later);
+        assert_eq!(rows(&view)[0], ("color.primary", "#0a7d55", Conflict, None));
+        assert_eq!(view.proposed.as_deref(), Some(DRAFT));
+    }
+
+    #[test]
+    fn keeping_a_confirmed_value_shows_it_and_records_nothing() {
+        let r1 = accept(None, &[], 0, DRAFT).unwrap();
+        let changed = DRAFT.replace("#1f5fbf", "#0a7d55");
+        let marks = choose(Some(&r1), &[], &changed, "color.primary", Dismiss).unwrap();
+        let view = design_view(Some(&r1), Some(&changed), &marks);
         assert_eq!(
-            r2.content,
-            DRAFT.replace(
-                "| color.primary | #1f5fbf | Actions | a.png |",
-                "| color.primary | #0a7d55 | Actions | a.png |"
-            )
+            rows(&view)[0],
+            ("color.primary", "#1f5fbf", Accepted, Some(Dismiss))
         );
+        assert_eq!(view.proposed.as_deref(), Some(DRAFT));
+    }
+
+    #[test]
+    fn a_kept_row_keeps_the_line_endings_of_the_draft() {
+        let r1 = accept(None, &[], 0, DRAFT).unwrap();
+        let changed = DRAFT.replace("#1f5fbf", "#0a7d55").replace('\n', "\r\n");
+        let view = design_view(Some(&r1), Some(&changed), &[]);
+        assert_eq!(view.proposed, Some(DRAFT.replace('\n', "\r\n")));
     }
 
     #[test]
     fn accepted_tokens_the_draft_dropped_stay_listed() {
-        let r1 = accept(None, 0, DRAFT, None).unwrap();
-        let view = design_view(Some(&r1), Some("# Design system\n"));
+        let r1 = accept(None, &[], 0, DRAFT).unwrap();
+        let view = design_view(Some(&r1), Some("# Design system\n"), &[]);
         assert_eq!(view.tokens.len(), 3);
-        assert!(view.tokens.iter().all(|t| t.state == TokenState::Accepted));
-        assert_eq!(design_view(Some(&r1), None).tokens.len(), 3);
+        assert!(view.tokens.iter().all(|t| t.state == Accepted));
+        assert_eq!(design_view(Some(&r1), None, &[]).tokens.len(), 3);
     }
 
     #[test]
-    fn a_token_is_added_to_an_accepted_text_without_a_table() {
-        let r1 = accept(None, 0, "# Design system\n\nProse only.\n", None).unwrap();
-        let r2 = accept(Some(&r1), 1, DRAFT, Some("space.md")).unwrap();
-        assert!(r2.content.starts_with("# Design system\n\nProse only.\n"));
-        assert_eq!(names(&parse_tokens(&r2.content)), ["space.md"]);
-    }
-
-    #[test]
-    fn stale_empty_huge_unknown_and_unchanged_are_refused() {
-        let r1 = accept(None, 0, DRAFT, None).unwrap();
+    fn a_choice_is_refused_when_it_changes_nothing() {
+        let r1 = accept(None, &[], 0, DRAFT).unwrap();
         assert_eq!(
-            accept(Some(&r1), 0, DRAFT, None),
-            Err(DesignError::Stale {
-                base: 0,
-                current: 1
-            })
+            choose(Some(&r1), &[], DRAFT, "space.md", Accept),
+            Err(DesignError::Unchanged { n: 1 })
         );
-        assert_eq!(accept(None, 0, " \n", None), Err(DesignError::Empty));
+        let once = choose(None, &[], DRAFT, "space.md", Dismiss).unwrap();
         assert_eq!(
-            accept(None, 0, &"x".repeat(ARTIFACT_MAX_BYTES + 1), None),
-            Err(DesignError::TooLong {
-                max: ARTIFACT_MAX_BYTES
+            choose(None, &once, DRAFT, "space.md", Dismiss),
+            Err(DesignError::AlreadyChosen {
+                name: "space.md".into()
             })
         );
         assert_eq!(
-            accept(None, 0, DRAFT, Some("color.none")),
+            choose(None, &[], DRAFT, "color.none", Accept),
             Err(DesignError::UnknownToken {
                 name: "color.none".into()
             })
         );
         assert_eq!(
-            accept(Some(&r1), 1, DRAFT, None),
-            Err(DesignError::Unchanged { n: 1 })
+            choose(None, &[], " \n", "space.md", Accept),
+            Err(DesignError::Empty)
         );
         assert_eq!(
-            accept(Some(&r1), 1, DRAFT, Some("space.md")),
+            DesignError::AlreadyChosen { name: "a".into() }.code(),
+            "already_chosen"
+        );
+    }
+
+    #[test]
+    fn stale_empty_huge_and_unchanged_are_refused() {
+        let r1 = accept(None, &[], 0, DRAFT).unwrap();
+        assert_eq!(
+            accept(Some(&r1), &[], 0, DRAFT),
+            Err(DesignError::Stale {
+                base: 0,
+                current: 1
+            })
+        );
+        assert_eq!(accept(None, &[], 0, " \n"), Err(DesignError::Empty));
+        assert_eq!(
+            accept(None, &[], 0, &"x".repeat(ARTIFACT_MAX_BYTES + 1)),
+            Err(DesignError::TooLong {
+                max: ARTIFACT_MAX_BYTES
+            })
+        );
+        assert_eq!(
+            accept(Some(&r1), &[], 1, DRAFT),
             Err(DesignError::Unchanged { n: 1 })
         );
         assert_eq!(DesignError::Empty.code(), "empty_artifact");

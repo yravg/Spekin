@@ -58,8 +58,9 @@ pub use contracts::{
     sample_evidence, sample_matrix, status,
 };
 pub use design_system::{
-    AcceptDesignRequest, AcceptedDesign, DESIGN_ARTIFACT, DESIGN_FILE, DesignError, DesignRequest,
-    DesignToken, DesignTokenView, DesignView, TokenState, accept_design, design_view, parse_tokens,
+    AcceptDesignRequest, AcceptedDesign, ChooseTokenRequest, DESIGN_ARTIFACT, DESIGN_FILE,
+    DesignError, DesignRequest, DesignToken, DesignTokenView, DesignView, DraftChoice, DraftMark,
+    TokenState, accept_design, choose_token, design_view, parse_tokens,
 };
 pub use frames::{
     AcceptFrameRequest, FRAME_MAX_BYTES, FRAME_PATH_MAX, FrameError, FrameRevisions, FramesView,
