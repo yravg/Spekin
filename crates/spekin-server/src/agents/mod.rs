@@ -9,16 +9,19 @@
 //! runtimes/{detection,executables,launch,env,auth,diagnostics,metadata,mmd-routes,
 //! qwen-settings}.ts, app-config.ts and routes/{static-resource,daemon}.ts.
 
+mod acp;
 mod classify;
 mod defs;
 mod detect;
 mod diagnostics;
 mod environment;
 mod host;
+mod lists;
 mod metadata;
 mod models;
 mod probe;
 mod resolve;
+mod vela;
 
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -41,7 +44,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 pub use host::AgentHost;
-pub use probe::{ProbeRequest, ProbeResult, Prober, ProcessProber, SpawnFailure};
+pub use probe::{Dialogue, ProbeRequest, ProbeResult, Prober, ProcessProber, SpawnFailure, Turn};
 
 use crate::AppState;
 use crate::local::local_only;

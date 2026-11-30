@@ -12,6 +12,10 @@
       "unordered": ["$"],
       "private": ["$.agents[*].diagnostics[*].searchedDirs", "$[*].data.diagnostics[*].searchedDirs"]
     },
+    "agents-live": { "like": "agents", "computer": "live" },
+    "agents-failing": { "like": "agents", "computer": "failing" },
+    "agents-hanging": { "like": "agents", "computer": "hanging", "timeoutMs": 90000 },
+    "agents-missing": { "like": "agents", "computer": "missing" },
     "previews": {
       "stateful": true,
       "mount": "/od",

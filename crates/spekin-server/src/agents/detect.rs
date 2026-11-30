@@ -14,7 +14,7 @@ use super::defs::{AgentDef, Command};
 use super::environment::probe_env;
 use super::host::{AgentEnv, AgentHost};
 use super::metadata::amr_install_url;
-use super::probe::{ProbeRequest, ProbeResult};
+use super::probe::{OUTPUT_LIMIT, ProbeRequest, ProbeResult};
 use super::resolve::{Launch, launch, search_dirs, toolchain_dirs};
 use super::{diagnostics, models};
 
@@ -57,6 +57,7 @@ impl Detection<'_> {
                 args: args.to_vec(),
                 env: env.clone(),
                 timeout: Duration::from_millis(timeout_ms),
+                output_limit: OUTPUT_LIMIT,
             })
             .await
     }
@@ -237,7 +238,7 @@ impl Detection<'_> {
             (!exact && !line).then(|| diagnostics::version(self.def, Some(v)))
         });
         let ((models, source), auth) = tokio::join!(
-            models::models(self.host, self.def, &env),
+            models::models(self.host, self.def, &found.program, &env),
             self.auth(&found, &env)
         );
         let mut out = self.shown();

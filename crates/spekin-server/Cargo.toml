@@ -17,7 +17,8 @@ tokio = { workspace = true, features = ["process", "io-util", "fs"] }
 regex = "1"
 tower-http.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+# raw_value: the OpenCode price catalog is read in the order the file has (agents/vela.rs).
+serde_json = { workspace = true, features = ["raw_value"] }
 reqwest.workspace = true
 futures-util.workspace = true
 # Reference images arrive as base64 (OD-A5); already in the tree. Licence: MIT OR Apache-2.0.

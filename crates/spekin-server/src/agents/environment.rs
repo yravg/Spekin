@@ -24,6 +24,16 @@ pub(crate) fn probe_env(
     toolchains: &[PathBuf],
 ) -> BTreeMap<String, String> {
     let mut env = host.env.clone();
+    // The definition's own variables, then what Settings says.
+    env.extend(def.env.clone());
+    if def.id == "reasonix" {
+        let own = host.var("REASONIX_HOME").filter(|v| !v.is_empty());
+        let reasonix = own.map_or_else(
+            || host.home().join(".reasonix").display().to_string(),
+            str::to_owned,
+        );
+        env.insert("REASONIX_HOME".to_owned(), reasonix);
+    }
     for (key, value) in configured {
         env.insert(key.clone(), host.expand_home(value));
     }
@@ -47,6 +57,13 @@ pub(crate) fn probe_env(
             default_to(&mut env, "AMR_CLIENT_SOURCE", || "open_design".to_owned());
             default_to(&mut env, "OPENCODE_ENABLE_EXA", || "1".to_owned());
             default_to(&mut env, "VELA_ENABLE_PARALLEL_MCP", || "1".to_owned());
+            // Where vela's private OpenCode keeps its price catalog: in the engine's data folder.
+            let data = env.get("OD_DATA_DIR").map(|v| v.trim().to_owned());
+            let data = data.filter(|v| !v.is_empty()).map(PathBuf::from);
+            if let Some(data) = data.as_deref().or(host.data_dir()) {
+                let opencode = data.join("amr/opencode-home").display().to_string();
+                default_to(&mut env, "OPENCODE_TEST_HOME", || opencode);
+            }
             if let Some(opencode) = amr_opencode(host, configured, dirs) {
                 default_to(&mut env, "VELA_OPENCODE_BIN", || {
                     opencode.display().to_string()
