@@ -1,0 +1,19 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-gone/artifacts",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "NOT_FOUND",
+      "message": "message not found"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

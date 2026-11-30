@@ -1,0 +1,20 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/comments/cmt_meranti_missing/reorder",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "sortKey": 1
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "comment not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

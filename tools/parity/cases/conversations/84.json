@@ -1,0 +1,37 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "seedFromConversationId": "meranti-talk-first",
+    "forkAfterMessageId": "meranti-gone",
+    "forkFallbackMessage": {
+      "id": "meranti-gone",
+      "role": "assistant",
+      "content": "Unsaved reply",
+      "runId": "meranti-run-9",
+      "runStatus": "running"
+    },
+    "forkFallbackPredecessorMessageId": "meranti-u1"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversation": {
+      "id": "f36550cf-c221-4158-9c61-264686767021",
+      "projectId": "meranti-talk",
+      "title": "Gate log (4)",
+      "sessionMode": "design",
+      "messageCount": 0,
+      "createdAt": 1796009767770,
+      "updatedAt": 1796009767770
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-late",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "role": "assistant",
+    "content": "No times",
+    "runStatus": "succeeded",
+    "events": [
+      {
+        "kind": "usage",
+        "durationMs": 1500
+      }
+    ]
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "message": {
+      "id": "meranti-late",
+      "role": "assistant",
+      "content": "No times",
+      "runStatus": "succeeded",
+      "events": [
+        {
+          "kind": "usage",
+          "durationMs": 1500
+        }
+      ],
+      "createdAt": 1796009766114
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

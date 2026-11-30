@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use spekin_core::StoreError;
@@ -14,13 +15,14 @@ use spekin_store_fs::DocStore;
 
 use super::engine_db;
 use super::refusal::Refusal;
+use crate::conversations::db as chat_db;
 
 /// One project: its fields as the API answers them, and what belongs to it.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct ProjectDoc {
     pub project: Map<String, Value>,
-    /// The conversations made with it (the `runs` group will serve them). Not read back from
-    /// the engine's database.
+    /// The conversations made with it. They are kept in the database ([`EngineProjects::chat`]);
+    /// without the engine's, the record also holds them as they were made.
     #[serde(default)]
     pub conversations: Vec<Value>,
     /// The saved tabs, with the time of the save.
@@ -50,6 +52,8 @@ pub(crate) struct EngineProjects {
     docs: DocStore,
     /// The engine's database, used whenever it is there.
     database: PathBuf,
+    /// This server's own conversations, used only without the engine's database.
+    own_chat: PathBuf,
     files: PathBuf,
     /// Held across a read, a check and the write that follows.
     writes: Arc<Mutex<()>>,
@@ -64,6 +68,7 @@ impl EngineProjects {
         Ok(Self {
             docs: DocStore::open(data.join("engine").join("projects"))?,
             database: data.join("od").join("app.sqlite"),
+            own_chat: data.join("engine").join("conversations.sqlite"),
             files: data.join("od").join("projects"),
             writes: Arc::default(),
         })
@@ -77,6 +82,14 @@ impl EngineProjects {
     /// Whether the records are the engine's own, so this server sees what the engine made.
     pub fn shares_the_engine(&self) -> bool {
         self.engine().is_some()
+    }
+
+    /// The database of the conversations: the engine's when it is there.
+    pub fn chat(&self) -> Result<Connection, Refusal> {
+        match self.engine() {
+            Some(db) => engine_db::open(db),
+            None => chat_db::open_own(&self.own_chat),
+        }
     }
 
     /// One project's record. `501` for one left to the engine.
@@ -104,19 +117,25 @@ impl EngineProjects {
         if docs.iter().any(|other| other.id() == doc.id()) {
             return Ok(Created::ProjectTaken);
         }
-        let conversations = || docs.iter().flat_map(|other| &other.conversations);
-        if doc
+        let chat = self.chat()?;
+        let made: Vec<_> = doc
             .conversations
             .iter()
-            .any(|new| conversations().any(|c| c["id"] == new["id"]))
-        {
-            return Ok(Created::ConversationTaken);
+            .filter_map(Value::as_object)
+            .collect();
+        for conversation in &made {
+            let id = conversation.get("id").and_then(Value::as_str);
+            if engine_db::conversation_taken(&chat, id)? {
+                return Ok(Created::ConversationTaken);
+            }
         }
-        Ok(if self.docs.create(doc.id(), doc)? {
-            Created::Made
-        } else {
-            Created::ProjectTaken
-        })
+        if !self.docs.create(doc.id(), doc)? {
+            return Ok(Created::ProjectTaken);
+        }
+        for conversation in made {
+            engine_db::insert_conversation(&chat, doc.id(), conversation)?;
+        }
+        Ok(Created::Made)
     }
 
     /// Save a changed project. The caller holds the write lock, so it is still there unless the
@@ -141,8 +160,27 @@ impl EngineProjects {
     pub fn remove(&self, id: &str) -> Result<bool, Refusal> {
         match self.engine() {
             Some(db) => engine_db::remove(db, id),
-            None => Ok(self.docs.remove(id)?),
+            None => {
+                let removed = self.docs.remove(id)?;
+                if removed {
+                    chat_db::forget_project(&self.chat()?, id)?;
+                }
+                Ok(removed)
+            }
         }
+    }
+
+    /// The project changed now. The caller holds the write lock.
+    pub fn touch(&self, id: &str) -> Result<(), Refusal> {
+        let now = super::now();
+        if let Some(db) = self.engine() {
+            return engine_db::touch(db, id, now);
+        }
+        if let Some(mut doc) = self.docs.get::<ProjectDoc>(id)? {
+            doc.project.insert("updatedAt".into(), now.into());
+            self.docs.put(id, &doc)?;
+        }
+        Ok(())
     }
 
     /// Hold this while changing a record.

@@ -34,6 +34,13 @@ reused unit must be listed here with its source, version and licence before it i
     strategy-binding}.ts and packages/contracts/src/plugins/scenario-defaults.ts), changed by Spekin (rewritten
     in Rust; file storage instead of SQLite; only the routes listed in the module). Its catalog.json (skill and
     design system ids, default scenario inputs) is copied by tools/parity/project-catalog.mjs.
+  * crates/spekin-server/src/conversations: the daemon's conversation, message, message-card, preview-comment
+    and strategy-turn behaviour ported to Rust (apps/daemon/src/routes/project/{conversations,comments,
+    chat-artifacts}.ts, db.ts, runtimes/run-event-payload-budget.ts, artifacts/text-suppression.ts,
+    chat-artifacts/{refs,store}.ts, conversation-fork-title.ts, http/message-stream.ts, strategies/
+    {task-store,task-display}.ts and packages/contracts: the reply markers and api/run-completeness.ts),
+    changed by Spekin (rewritten in Rust; the daemon keeps the writes in the live app). schema.sql holds the
+    daemon's own table definitions, from db.ts and its stores.
   * crates/spekin-core/src/design_system.rs: the way a DESIGN.md token table is read, after parseDesignSystemTokens
     (apps/daemon/src/plugins/atoms/token-map.ts), changed by Spekin (rewritten in Rust; stricter names and values).
   * apps/web/src/style/style-prompts.ts: the words that introduce the active design system to a run

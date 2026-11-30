@@ -1,0 +1,29 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "seedFromConversationId": "meranti-talk-first",
+    "forkAfterMessageId": "meranti-u1"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversation": {
+      "id": "c04b310a-12fa-4d30-bca7-dca0c09660fd",
+      "projectId": "meranti-talk",
+      "title": "Gate log (2)",
+      "sessionMode": "design",
+      "messageCount": 0,
+      "createdAt": 1796009767359,
+      "updatedAt": 1796009767359
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

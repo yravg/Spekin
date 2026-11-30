@@ -1,0 +1,31 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "title": 5,
+    "sessionMode": "plan",
+    "id": "meranti-ignored",
+    "projectId": "meranti-talk-berth"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversation": {
+      "id": "4c693744-f15f-45c6-8ab6-4f7682da4ac6",
+      "projectId": "meranti-talk",
+      "title": null,
+      "sessionMode": "plan",
+      "messageCount": 0,
+      "createdAt": 1796009764732,
+      "updatedAt": 1796009764732
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

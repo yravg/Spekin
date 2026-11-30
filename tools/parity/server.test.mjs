@@ -89,6 +89,15 @@ test('a foreign Origin is kept in the case, because the Rust server must refuse 
   assert.deepEqual(read('agents/1.json').headers, { origin: 'https://example.invalid' });
 });
 
+test('an Accept header that asks for a stream is kept, because the engine answers it differently (OD-B7)', async (t) => {
+  const up = await fake(t, (req, res) => json(res, 200, { messages: [] }));
+  const { port, read } = await recorder(t, up);
+  await send(port, '/api/projects/meranti/conversations/c/messages', { headers: { accept: 'application/json, application/x-ndjson;q=0.5' } });
+  await send(port, '/api/agents', { headers: { accept: '*/*' } });
+  assert.deepEqual(read('projects/1.json').headers, { accept: 'application/json, application/x-ndjson;q=0.5' });
+  assert.deepEqual(read('agents/1.json').headers, {}, 'any other Accept changes nothing and is left out');
+});
+
 test('the recorder serves this computer only and records /api only', async (t) => {
   let hits = 0;
   const up = await fake(t, (req, res) => (hits++, json(res, 200, {})));
@@ -301,6 +310,20 @@ test('a stateful group replays in order on the mount path with the new ids in la
     'GET /od/api/things', 'POST /od/api/things', 'POST /od/api/things',
     'GET /od/api/things/' + uuid(101), 'DELETE /od/api/things/' + uuid(100), 'GET /od/api/things', 'DELETE /od/api/things/' + uuid(100),
   ]);
+});
+
+test('a group may ask for a pause between its requests, so records made one after another never share a time (OD-B7)', async (t) => {
+  const arrived = [];
+  const port = await fake(t, (req, res) => {
+    arrived.push(Date.now());
+    return json(res, 200, { ok: true });
+  });
+  const casesDir = tmp(t);
+  const rules = { groups: { paced: { pauseMs: 60 } } };
+  for (const path of ['/api/paced/1', '/api/paced/2', '/api/paced/3']) saveCase(casesDir, { method: 'GET', path, query: '', headers: {}, body: null, status: 200, kind: 'json', response: { ok: true } }, { groups: { paced: { routes: '^/api/paced/' } } });
+  const result = await runGate({ casesDir, port, rules, ported: [], redactor });
+  assert.equal(arrived.length, 3, result.report);
+  assert.ok(arrived.slice(1).every((at, i) => at - arrived[i] >= 55), 'gaps: ' + arrived.slice(1).map((at, i) => at - arrived[i]).join(', '));
 });
 
 test('replaying against the engine itself uses the recorded paths', async (t) => {

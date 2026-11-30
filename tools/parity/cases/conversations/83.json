@@ -1,0 +1,27 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "seedFromConversationId": "meranti-talk-first",
+    "forkAfterMessageId": "meranti-gone",
+    "forkFallbackMessage": {
+      "id": "meranti-gone",
+      "role": "assistant",
+      "content": "Unsaved"
+    },
+    "forkFallbackPredecessorMessageId": "meranti-nowhere"
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "fork fallback predecessor not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -1,0 +1,223 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-a1",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "role": "assistant",
+    "content": "Added the berth column.",
+    "agentId": "claude",
+    "agentName": "Claude Code",
+    "runId": "meranti-run-1",
+    "runStatus": "succeeded",
+    "lastRunEventId": "12",
+    "startedAt": 1700000002000,
+    "events": [
+      {
+        "kind": "status",
+        "label": "thinking"
+      },
+      {
+        "kind": "thinking",
+        "text": "The gate log "
+      },
+      {
+        "kind": "thinking",
+        "text": "needs a column."
+      },
+      {
+        "kind": "done_key",
+        "key": "meranti-key-1"
+      },
+      {
+        "kind": "text",
+        "text": "Add"
+      },
+      {
+        "kind": "text",
+        "text": "ing"
+      },
+      {
+        "kind": "tool_use",
+        "id": "t1",
+        "name": "TodoWrite",
+        "input": {
+          "todos": [
+            {
+              "content": "Add column",
+              "status": "pending"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "tool_use",
+        "id": "t1",
+        "name": "TodoWrite",
+        "input": {
+          "todos": [
+            {
+              "content": "Add column",
+              "status": "pending"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "tool_use",
+        "id": "t1",
+        "name": "TodoWrite",
+        "input": {
+          "todos": [
+            {
+              "content": "Add column",
+              "status": "completed"
+            }
+          ]
+        }
+      },
+      {
+        "kind": "tool_result",
+        "toolUseId": "t1",
+        "content": "ok",
+        "isError": false
+      },
+      {
+        "kind": "tool_result",
+        "toolUseId": "t1",
+        "content": "ok",
+        "isError": false
+      },
+      {
+        "kind": "usage",
+        "inputTokens": 1200,
+        "outputTokens": 80,
+        "durationMs": 40000
+      }
+    ],
+    "endedAt": 1700000050000,
+    "producedFiles": [
+      {
+        "name": "index.html",
+        "path": "index.html",
+        "size": 512,
+        "kind": "html"
+      }
+    ],
+    "traceObjectFiles": [
+      {
+        "name": "trace.json"
+      }
+    ],
+    "feedback": {
+      "rating": "negative"
+    },
+    "resultDeliveryState": "delivered",
+    "telemetryFinalized": true
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "message": {
+      "id": "meranti-a1",
+      "role": "assistant",
+      "content": "Added the berth column.",
+      "agentId": "claude",
+      "agentName": "Claude Code",
+      "runId": "meranti-run-1",
+      "runStatus": "succeeded",
+      "resultDeliveryState": "delivered",
+      "lastRunEventId": "12",
+      "events": [
+        {
+          "kind": "status",
+          "label": "thinking"
+        },
+        {
+          "kind": "thinking",
+          "text": "The gate log needs a column."
+        },
+        {
+          "kind": "done_key",
+          "key": "meranti-key-1"
+        },
+        {
+          "kind": "text",
+          "text": "Adding"
+        },
+        {
+          "kind": "tool_use",
+          "id": "t1",
+          "name": "TodoWrite",
+          "input": {
+            "todos": [
+              {
+                "content": "Add column",
+                "status": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "tool_use",
+          "id": "t1",
+          "name": "TodoWrite",
+          "input": {
+            "todos": [
+              {
+                "content": "Add column",
+                "status": "completed"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "tool_result",
+          "toolUseId": "t1",
+          "content": "ok",
+          "isError": false
+        },
+        {
+          "kind": "tool_result",
+          "toolUseId": "t1",
+          "content": "ok",
+          "isError": false
+        },
+        {
+          "kind": "usage",
+          "inputTokens": 1200,
+          "outputTokens": 80,
+          "durationMs": 40000
+        }
+      ],
+      "producedFiles": [
+        {
+          "name": "index.html",
+          "path": "index.html",
+          "size": 512,
+          "kind": "html"
+        }
+      ],
+      "traceObjectFiles": [
+        {
+          "name": "trace.json"
+        }
+      ],
+      "feedback": {
+        "rating": "negative"
+      },
+      "taskAnalytics": {
+        "taskExecutionId": "meranti-task"
+      },
+      "createdAt": 1796009765460,
+      "startedAt": 1700000002000,
+      "endedAt": 1700000050000
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

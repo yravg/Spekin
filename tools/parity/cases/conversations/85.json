@@ -1,0 +1,56 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/f36550cf-c221-4158-9c61-264686767021/messages",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "messages": [
+      {
+        "id": "17797b3a-aa2e-4943-8a81-e59ace52e198",
+        "role": "user",
+        "content": "Add a berth column to the gate log",
+        "attachments": [
+          {
+            "path": "refs/gate.png",
+            "name": "gate.png",
+            "kind": "image"
+          }
+        ],
+        "commentAttachments": [
+          {
+            "id": "c1",
+            "comment": "wider"
+          }
+        ],
+        "preTurnFileNames": [
+          "index.html"
+        ],
+        "sessionMode": "design",
+        "runContext": {
+          "plugins": []
+        },
+        "appliedPluginSnapshot": {
+          "pluginId": "example-web-prototype"
+        },
+        "createdAt": 1700000001000
+      },
+      {
+        "id": "564e5a40-56de-41fd-95ec-f2d6f5d5be2c",
+        "role": "assistant",
+        "content": "Unsaved reply",
+        "forkedInto": {
+          "title": "Gate log",
+          "conversationId": "meranti-talk-first"
+        },
+        "createdAt": 1796009767771
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/messages",
+  "query": "",
+  "headers": {
+    "accept": "application/x-ndjson"
+  },
+  "body": null,
+  "status": 200,
+  "kind": "events",
+  "events": [
+    {
+      "type": "end",
+      "count": 0
+    }
+  ],
+  "ended": true,
+  "responseHeaders": {
+    "content-type": "application/x-ndjson",
+    "cache-control": "no-store"
+  }
+}

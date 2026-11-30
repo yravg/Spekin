@@ -1,0 +1,53 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "seedFromConversationId": "meranti-talk-first",
+    "forkAfterMessageId": "c2",
+    "seedMessages": [
+      {
+        "id": "c1",
+        "role": "user",
+        "content": "From the screen"
+      },
+      {
+        "id": "c2",
+        "role": "assistant",
+        "content": "Answer",
+        "runStatus": "failed",
+        "runId": "meranti-run-8",
+        "lastRunEventId": "3"
+      },
+      {
+        "id": "c3",
+        "role": "user",
+        "content": "Dropped"
+      },
+      null,
+      {
+        "content": "no role"
+      }
+    ]
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversation": {
+      "id": "88b14862-e181-4396-a565-e751f6910481",
+      "projectId": "meranti-talk",
+      "title": "Gate log (6)",
+      "sessionMode": "design",
+      "messageCount": 0,
+      "createdAt": 1796009767896,
+      "updatedAt": 1796009767896
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

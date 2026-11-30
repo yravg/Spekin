@@ -278,7 +278,9 @@ try {
   const P = '/od/api/projects/b5-engine';
   const ownPreview = (await ok(app(P + '/preview-url?file=index.html'), 'preview-url through the app')).json.url;
   const daemonPreview = (await ok(daemon(P + '/preview-url?file=index.html'), 'a preview address of the daemon\'s own')).json.url;
-  const ported = [P, P + '/workspace-scope', P + '/tabs', P + '/files', P + '/files/index.html', P + '/folders', P + '/search?q=h1', P + '/files/index.html/versions?bootstrap=0', P + '/raw/index.html', P + '/raw/index.html?odPreviewBridge=selection', P + '/preview-url?file=index.html', '/od' + ownPreview];
+  const ported = [P, P + '/workspace-scope', P + '/tabs', P + '/files', P + '/files/index.html', P + '/folders', P + '/search?q=h1', P + '/files/index.html/versions?bootstrap=0', P + '/raw/index.html', P + '/raw/index.html?odPreviewBridge=selection', P + '/preview-url?file=index.html', '/od' + ownPreview,
+    // OD-B7 moved the conversation reads (od-b7.mjs proves each one).
+    P + '/conversations'];
   for (const path of ported) {
     const r = await app(path);
     if (r.status !== 200 || r.who !== engineMode) throw new Error('GET ' + path + ' through the app: HTTP ' + r.status + ' from ' + r.who + ', expected 200 from ' + engineMode);
@@ -291,7 +293,7 @@ try {
   const bare = await app(ownPreview);
   if (rustMode) check(bare.status === 200 && bare.who === 'rust', 'a bridged page\'s own /api/projects/…/preview address (no /od) is served by Rust');
   else note('daemon mode: /api/projects/…/preview (no /od) answers ' + bare.status + ' from Spekin\'s own API, as before OD-B5');
-  const kept = [['GET', '/od/api/projects'], ['GET', P + '/conversations'], ['GET', P + '/files/index.html/versions'], ['GET', '/od/api/design-systems'], ['GET', '/od/api/app-config'], ['GET', '/od/api/version']];
+  const kept = [['GET', '/od/api/projects'], ['GET', P + '/files/index.html/versions'], ['GET', '/od/api/design-systems'], ['GET', '/od/api/app-config'], ['GET', '/od/api/version']];
   for (const [method, path] of kept) {
     const r = await app(path, { method });
     if (r.status !== 200 || r.who !== 'daemon') throw new Error(method + ' ' + path + ': HTTP ' + r.status + ' from ' + r.who + ', expected 200 from daemon');

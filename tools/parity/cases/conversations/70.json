@@ -1,0 +1,136 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/9249cb7d-8250-4253-a0c8-35d6c446436c/messages",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "messages": [
+      {
+        "id": "374b28fe-3f58-404b-8afd-47e84f6a7a1c",
+        "role": "user",
+        "content": "Add a berth column to the gate log",
+        "attachments": [
+          {
+            "path": "refs/gate.png",
+            "name": "gate.png",
+            "kind": "image"
+          }
+        ],
+        "commentAttachments": [
+          {
+            "id": "c1",
+            "comment": "wider"
+          }
+        ],
+        "preTurnFileNames": [
+          "index.html"
+        ],
+        "sessionMode": "design",
+        "runContext": {
+          "plugins": []
+        },
+        "appliedPluginSnapshot": {
+          "pluginId": "example-web-prototype"
+        },
+        "createdAt": 1700000001000
+      },
+      {
+        "id": "b7998064-1358-41cd-a00e-9aca8698aea0",
+        "role": "assistant",
+        "content": "Added the berth column.",
+        "agentId": "claude",
+        "agentName": "Claude Code",
+        "runStatus": "succeeded",
+        "resultDeliveryState": "delivered",
+        "events": [
+          {
+            "kind": "status",
+            "label": "thinking"
+          },
+          {
+            "kind": "thinking",
+            "text": "The gate log needs a column."
+          },
+          {
+            "kind": "done_key",
+            "key": "meranti-key-1"
+          },
+          {
+            "kind": "text",
+            "text": "Adding"
+          },
+          {
+            "kind": "tool_use",
+            "id": "t1",
+            "name": "TodoWrite",
+            "input": {
+              "todos": [
+                {
+                  "content": "Add column",
+                  "status": "pending"
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tool_use",
+            "id": "t1",
+            "name": "TodoWrite",
+            "input": {
+              "todos": [
+                {
+                  "content": "Add column",
+                  "status": "completed"
+                }
+              ]
+            }
+          },
+          {
+            "kind": "tool_result",
+            "toolUseId": "t1",
+            "content": "ok",
+            "isError": false
+          },
+          {
+            "kind": "tool_result",
+            "toolUseId": "t1",
+            "content": "ok",
+            "isError": false
+          },
+          {
+            "kind": "usage",
+            "inputTokens": 1200,
+            "outputTokens": 80,
+            "durationMs": 40000
+          }
+        ],
+        "producedFiles": [
+          {
+            "name": "index.html",
+            "path": "index.html",
+            "size": 512,
+            "kind": "html"
+          }
+        ],
+        "traceObjectFiles": [
+          {
+            "name": "trace.json"
+          }
+        ],
+        "feedback": {
+          "rating": "positive"
+        },
+        "createdAt": 1796009765460,
+        "startedAt": 1700000002000,
+        "endedAt": 1700000050000
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

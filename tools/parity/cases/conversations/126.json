@@ -1,0 +1,16 @@
+{
+  "method": "DELETE",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/comments/cmt_cc5ce76414504a6f9af22b9b62289421",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "ok": true
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -282,7 +282,7 @@ export function rulesFor(file, group) {
   const own = named.like ? { ...file.groups[named.like], ...named } : named;
   const list = (kind) => [...(file?.all?.[kind] ?? []), ...(own[kind] ?? [])];
   const rules = { ignore: list('ignore'), unordered: list('unordered'), private: list('private') };
-  for (const key of ['stateful', 'mount', 'capture', 'fresh', 'after', 'setup', 'headers', 'stricter', 'computer', 'timeoutMs']) if (own[key] !== undefined) rules[key] = own[key];
+  for (const key of ['stateful', 'mount', 'capture', 'fresh', 'after', 'setup', 'headers', 'stricter', 'computer', 'timeoutMs', 'pauseMs']) if (own[key] !== undefined) rules[key] = own[key];
   return rules;
 }
 

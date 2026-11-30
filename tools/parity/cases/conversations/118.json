@@ -1,0 +1,18 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/comments/pull",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {},
+  "status": 503,
+  "kind": "json",
+  "response": {
+    "error": "COMMENT_PULL_UNAVAILABLE"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store"
+  }
+}

@@ -6,9 +6,9 @@
 //! shape (OD-A2, the `live` module). The switch is therefore a proxy target, with no rewrite.
 //!
 //! Served: list, create, read, update, delete, workspace scope, tabs and the share state the
-//! delete dialog reads. A project's files are the `files` module's (OD-B3). Everything else
-//! under a project (conversations, events, duplicate) stays with the engine until its group
-//! is ported.
+//! delete dialog reads. A project's files are the `files` module's (OD-B3) and its
+//! conversations the `conversations` module's (OD-B7). Everything else under a project (events,
+//! duplicate) stays with the engine until its group is ported.
 //!
 //! The engine's `DELETE` is permanent, and so is this one. Spekin's screens never send it:
 //! the OD-C12 guard turns their delete into Spekin's soft delete.
@@ -18,7 +18,7 @@
 
 mod catalog;
 mod create;
-mod engine_db;
+pub(crate) mod engine_db;
 mod fields;
 mod refusal;
 mod store;
@@ -280,6 +280,8 @@ struct ServedQuery {
     project: String,
     /// A preview address, which only the server that gave it out can serve.
     scope: Option<String>,
+    /// A conversation to be read (OD-B7): the engine keeps some.
+    conversation: Option<String>,
 }
 
 /// OD-B5: whether this server can answer for a project. The web app's proxy asks before it
@@ -290,7 +292,13 @@ async fn served(State(state): State<AppState>, Query(query): Query<ServedQuery>)
     let store = projects(&state)?;
     let readable = store.shares_the_engine()
         && match store.get(&query.project) {
-            Ok(_) => true,
+            Ok(Some(doc)) => match &query.conversation {
+                Some(conversation) => {
+                    !crate::conversations::kept_by_the_engine(store, &doc, conversation)?
+                }
+                None => true,
+            },
+            Ok(None) => true,
             Err(refusal) if refusal.status == StatusCode::NOT_IMPLEMENTED => false,
             Err(refusal) => return Err(refusal),
         };

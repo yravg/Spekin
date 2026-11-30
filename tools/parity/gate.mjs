@@ -141,6 +141,8 @@ export async function runGate({ casesDir, port: target, rules, ported, redactor,
     for (const recorded of list) {
       const { path, query, headers, body } = ids.swap({ path: recorded.path, query: recorded.query, headers: recorded.headers, body: recorded.bodyKind === 'base64' ? null : recorded.body });
       const sent = { ...recorded, path: mount + path, query, headers, body: recorded.bodyKind === 'base64' ? recorded.body : body };
+      // Records the recording made one after another must not share a time here either (OD-B7).
+      if (groupRules.pauseMs) await new Promise((resolve) => setTimeout(resolve, groupRules.pauseMs));
       const actual = await replay(sent, options);
       const field = recorded.kind === 'events' ? 'events' : 'response';
       ids.learn(recorded[field], actual[field]);

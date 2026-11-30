@@ -1,0 +1,21 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-no-chat/messages/meranti-u1",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "role": "user",
+    "content": "x"
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "conversation not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

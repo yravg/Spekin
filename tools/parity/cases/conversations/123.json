@@ -1,0 +1,18 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-talk/conversations/meranti-no-chat/comments/cmt_cc5ce76414504a6f9af22b9b62289421/anchor",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {},
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "conversation not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

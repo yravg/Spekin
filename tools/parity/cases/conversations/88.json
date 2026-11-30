@@ -1,0 +1,34 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/88b14862-e181-4396-a565-e751f6910481/messages",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "messages": [
+      {
+        "id": "1db4c13e-fcd3-4d64-a056-ffdabe8d84a7",
+        "role": "user",
+        "content": "From the screen",
+        "createdAt": 1796009767897
+      },
+      {
+        "id": "c2a6a961-f4a6-471c-908c-772570f86cd2",
+        "role": "assistant",
+        "content": "Answer",
+        "runStatus": "failed",
+        "forkedInto": {
+          "title": "Gate log",
+          "conversationId": "meranti-talk-first"
+        },
+        "createdAt": 1796009767897
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

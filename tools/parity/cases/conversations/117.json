@@ -1,0 +1,20 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/comments/cmt_cc5ce76414504a6f9af22b9b62289421",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "status": "open"
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "comment not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}
