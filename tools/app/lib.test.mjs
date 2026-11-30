@@ -67,6 +67,9 @@ test('the server and the web app get the same ports, and the web app runs in api
   assert.equal(web.VITE_SPK_DATA, 'api');
   assert.equal(web.VITE_API_BASE, undefined);
   assert.deepEqual([web.SPK_WEB_PORT, web.SPK_API_PORT, web.SPEKIN_OD_PORT], ['5179', '9179', '9180']);
+  // OD-A11: the web server is told where this install's tailnet token is, and only where.
+  assert.equal(web.SPEKIN_TAILNET_TOKEN_FILE, join('/h', '.spekin', 'tailnet-token'));
+  assert.equal(webEnv({ SPEKIN_TAILNET_TOKEN_FILE: '/elsewhere' }, c).SPEKIN_TAILNET_TOKEN_FILE, join('/h', '.spekin', 'tailnet-token'));
 });
 
 test('OD-B5: SPEKIN_ENGINE_ROUTES picks who answers the ported engine routes, and reaches the web app', () => {

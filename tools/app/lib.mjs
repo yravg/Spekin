@@ -1,5 +1,6 @@
 // Live mode (`npm run app`, card OD-A1): the pure parts of tools/app/run.mjs, so they can be tested.
 import { isAbsolute, join, resolve } from 'node:path';
+import { tailnetTokenFile } from './tailnet.mjs';
 
 export const LOOPBACK = '127.0.0.1';
 // OD-B5: who answers the ported reads of the engine's API in live mode (apps/web/od-app/engine-routes.ts):
@@ -111,7 +112,8 @@ export function webEnv(base, cfg) {
   const env = { ...base };
   // The live app reaches both back ends through the dev proxy, never directly.
   delete env.VITE_API_BASE;
-  return { ...env, VITE_SPK_DATA: 'api', SPK_WEB_PORT: String(cfg.webPort), SPK_API_PORT: String(cfg.apiPort), SPEKIN_OD_PORT: String(cfg.odPort), SPEKIN_ENGINE_ROUTES: cfg.engineRoutes };
+  // OD-A11: the web server asks other devices for this install's token.
+  return { ...env, SPEKIN_TAILNET_TOKEN_FILE: tailnetTokenFile(cfg.data), VITE_SPK_DATA: 'api', SPK_WEB_PORT: String(cfg.webPort), SPK_API_PORT: String(cfg.apiPort), SPEKIN_OD_PORT: String(cfg.odPort), SPEKIN_ENGINE_ROUTES: cfg.engineRoutes };
 }
 
 /** `stamp` is what the last build recorded: the submodule commit and the Node ABI (native modules). */

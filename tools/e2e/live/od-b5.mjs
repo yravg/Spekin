@@ -311,9 +311,10 @@ try {
   for (const path of patterns) {
     const tailnet = await app(path, { headers: { host: 'yard.example.ts.net' } });
     const forwarded = await app(path, { headers: { 'x-forwarded-for': '203.0.113.9' } });
-    if (tailnet.status !== 404 || forwarded.status !== 404) throw new Error(path + ': another host answered ' + tailnet.status + ', forwarded ' + forwarded.status + ' (want 404, 404)');
+    // OD-A11: without this install's token (od-a11.mjs proves the way in).
+    if (tailnet.status !== 401 || forwarded.status !== 401) throw new Error(path + ': another host answered ' + tailnet.status + ', forwarded ' + forwarded.status + ' (want 401, 401)');
   }
-  pass(patterns.length + ' engine paths under a tailnet Host, and with X-Forwarded-For: 404');
+  pass(patterns.length + ' engine paths under a tailnet Host, and with X-Forwarded-For: 401 without the token');
   const bareAway = await app(ownPreview, { headers: { host: 'yard.example.ts.net' } });
   check(bareAway.who !== 'rust' && bareAway.status >= 400, 'the /api/…/preview form under a tailnet Host does not reach the engine routes (' + bareAway.status + ')');
   for (const origin of ['https://example.invalid', 'http://localhost:3000']) {

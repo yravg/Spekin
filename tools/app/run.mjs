@@ -9,6 +9,8 @@
 //   daemon reaches through the spekin-vela shim set as VELA_BIN. SPEKIN_CLOUD_PORT 8791.
 // Ports: SPEKIN_OD_PORT 8790, SPK_API_PORT 8787, SPK_WEB_PORT 5173. Data: SPEKIN_DATA (~/.spekin).
 // SPEKIN_ENGINE_ROUTES=daemon|rust (card OD-B5): who answers the engine reads ported to Rust.
+// Other devices (card OD-A11): the app answers a tailnet request only with the token of this install
+// ($SPEKIN_DATA/tailnet-token); `npm run app -- --new-tailnet-token` replaces it.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -18,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { LOOPBACK, appConfig, cloudEnv, daemonEnv, needsBuild, serverEnv, webEnv, withTelemetryOff } from './lib.mjs';
+import { tailnetLines, tailnetToken, tailscaleStatus } from './tailnet.mjs';
 
 const PNPM = 'pnpm@10.33.2'; // OpenDesign's pinned package manager; Spekin itself stays on npm.
 const root = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
@@ -195,11 +198,20 @@ async function engine(cfg) {
 
 async function main() {
   const cfg = appConfig(process.env, homedir(), root);
+  // Before the port check, so the lock also works on an app that is already running.
+  const renew = process.argv.includes('--new-tailnet-token');
+  const tailnet = tailnetToken(cfg.data, { renew });
+  if (renew) say('new tailnet token made: earlier tailnet links and cookies no longer work');
+  const tailnetSays = () => tailnetLines(tailscaleStatus(process.env), cfg.webPort, tailnet.token);
   // A service already on a port would answer the health check in place of ours.
   const ports = [['SPEKIN_OD_PORT', cfg.odPort], ['SPK_API_PORT', cfg.apiPort], ['SPK_WEB_PORT', cfg.webPort]];
   if (cfg.cloud) ports.push(['SPEKIN_CLOUD_PORT', cfg.cloudPort]);
   for (const [variable, port] of ports) {
-    if (await inUse(port)) throw new Error('port ' + port + ' is already in use; stop what is on it or set ' + variable);
+    if (await inUse(port)) {
+      // The app may be the one already running; it reads the token file, so this link is its link now.
+      if (renew) console.log(tailnetSays().join('\n'));
+      throw new Error('port ' + port + ' is already in use; stop what is on it or set ' + variable);
+    }
   }
   await engine(cfg);
   say(cfg.cloud ? 'building the Rust server, Spekin cloud and the spekin-vela shim' : 'building the Rust server (Spekin cloud is off)');
@@ -226,6 +238,7 @@ async function main() {
       '  Engine  ' + url(cfg.odPort) + '   (OpenDesign daemon, data in ' + cfg.odDataDir + ')',
       '  Routes  ' + (cfg.engineRoutes === 'rust' ? 'rust: the Rust server answers the ported engine reads (SPEKIN_ENGINE_ROUTES=daemon to go back)' : 'daemon: OpenDesign answers every engine call (SPEKIN_ENGINE_ROUTES=rust to try Rust)'),
       cfg.cloud ? '  Cloud   ' + url(cfg.cloudPort) + '   (Spekin cloud, data in ' + cfg.cloudDataDir + ')' : '  Cloud   off (SPEKIN_CLOUD=off)',
+      ...tailnetSays(),
       '',
     ].join('\n'),
   );
