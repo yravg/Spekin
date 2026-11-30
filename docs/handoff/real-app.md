@@ -990,7 +990,9 @@ SPEKIN_RECORD_PORT=9287 node tools/parity/scenarios/conversations.mjs
 
 **Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24; a real agent (the mock
 `claude` only); team workspaces and shared comment files live; a brand extraction with its transcript; the
-`waiting`, `failed` and `preparing` task states; the read time of a very long conversation.
+`waiting`, `failed` and `preparing` task states; the read time of a very long conversation; this branch with
+OD-A11 (#123), which reached `main` during the card: a trial merge has no conflicts, but no check was run on
+the merged tree (both change `tools/e2e/live/od-b5.mjs`, and OD-A11 changes the web proxy).
 
 ## Not checked yet
 
