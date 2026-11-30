@@ -3,8 +3,10 @@
 // daemon. Pure, with no Node imports, so the web tests load it; vite-od.ts applies it.
 //
 // The rules (docs/handoff/real-app.md, "OD-B5"):
-// - Reads of the ported groups (health, agents, projects, files, previews) and preview renewal go to
-//   Rust. Every change stays with the daemon: one writer for the records and the files.
+// - Reads of the ported groups (health, projects, files, previews) and preview renewal go to Rust.
+//   Every change stays with the daemon: one writer for the records and the files.
+// - Agents stay with the daemon (lead, OD-B5): Rust answers a fixed fallback model list for most
+//   CLIs (codex, opencode, cursor-agent, hermes, …) where the daemon asks each CLI for its own.
 // - A project's calls go to Rust only when Rust says it serves that project (and preview scope).
 // - Anything the two servers could answer differently stays with the daemon, as does anything
 //   not from the app's own origin: the daemon applies its own origin rule to it.
@@ -72,7 +74,7 @@ export function rustCandidate(r: RouteRequest): Candidate | null {
   if (origin && origin !== 'http://' + header(r, 'host') && !(origin === 'null' && preview && read)) return null;
 
   const url = bare ? '/od' + r.url : r.url;
-  if (parts.length === 1) return method === 'GET' && (group === 'health' || group === 'agents') ? { url } : null;
+  if (parts.length === 1) return method === 'GET' && group === 'health' ? { url } : null;
   if (group !== 'projects' || id === undefined) return null;
   const project = decoded(id) as string;
   if (preview) {

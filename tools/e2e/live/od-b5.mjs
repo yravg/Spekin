@@ -278,12 +278,14 @@ try {
   const P = '/od/api/projects/b5-engine';
   const ownPreview = (await ok(app(P + '/preview-url?file=index.html'), 'preview-url through the app')).json.url;
   const daemonPreview = (await ok(daemon(P + '/preview-url?file=index.html'), 'a preview address of the daemon\'s own')).json.url;
-  const ported = [P, P + '/workspace-scope', P + '/tabs', P + '/files', P + '/files/index.html', P + '/folders', P + '/search?q=h1', P + '/files/index.html/versions?bootstrap=0', P + '/raw/index.html', P + '/raw/index.html?odPreviewBridge=selection', P + '/preview-url?file=index.html', '/od' + ownPreview, '/od/api/agents'];
+  const ported = [P, P + '/workspace-scope', P + '/tabs', P + '/files', P + '/files/index.html', P + '/folders', P + '/search?q=h1', P + '/files/index.html/versions?bootstrap=0', P + '/raw/index.html', P + '/raw/index.html?odPreviewBridge=selection', P + '/preview-url?file=index.html', '/od' + ownPreview];
   for (const path of ported) {
     const r = await app(path);
     if (r.status !== 200 || r.who !== engineMode) throw new Error('GET ' + path + ' through the app: HTTP ' + r.status + ' from ' + r.who + ', expected 200 from ' + engineMode);
   }
   pass(ported.length + ' ported reads through the app: 200, all answered by ' + engineMode);
+  const agents = await app('/od/api/agents');
+  check(agents.status === 200 && agents.who === 'daemon', 'agent model lists through the app come from the daemon in either mode (it asks each CLI; Rust has fallback lists)');
   const renewed = await app('/od' + ownPreview.replace(/\/preview\/([^/]+)\/.*$/, '/preview/$1/renew'), { method: 'POST', headers: { 'x-od-preview-scope-renewal': '1' }, body: {} });
   check(renewed.status === 200 && renewed.who === engineMode, 'preview renew through the app: HTTP ' + renewed.status + ' from ' + renewed.who + (renewed.status === 200 ? '' : ' ' + renewed.bytes.toString().slice(0, 200)));
   const bare = await app(ownPreview);

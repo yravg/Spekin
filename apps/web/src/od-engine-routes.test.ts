@@ -21,8 +21,6 @@ describe('the switch', () => {
 describe('what goes to Rust: reads of the ported groups and preview renewal', () => {
   it.each([
     ['GET', '/od/api/health'],
-    ['GET', '/od/api/agents'],
-    ['GET', '/od/api/agents?stream=1'],
     ['GET', P],
     ['GET', P + '?ensureDir=1'],
     ['GET', P + '/workspace-scope'],
@@ -79,6 +77,9 @@ describe('what stays with the daemon', () => {
     ['GET', P + '/comment-identities'],
     ['GET', P + '/conversations'],
     ['GET', P + '/export/zip'],
+    // Agent model lists: Rust has the fixed fallback lists only (lead, OD-B5).
+    ['GET', '/od/api/agents'],
+    ['GET', '/od/api/agents?stream=1'],
     ['POST', '/od/api/agents/antigravity/oauth-launch'],
     ['GET', '/od/api/agents/claude'],
     ['GET', '/od/api/runs'],
@@ -147,7 +148,7 @@ describe('a project\'s calls go to Rust only when Rust says it serves them', () 
     expect(d.asked).toEqual(['http://api/od/api/spekin/served?project=p-1', 'http://api/od/api/spekin/served?project=p%201&scope=s%2B1']);
   });
 
-  it('health and agents need no project', async () => {
+  it('health needs no project', async () => {
     const d = ask(yes);
     expect(await rustUrl(req('GET', '/od/api/health'), d)).toBe('/od/api/health');
     expect(d.asked).toEqual([]);
