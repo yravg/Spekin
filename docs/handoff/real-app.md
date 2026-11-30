@@ -441,7 +441,8 @@ On the branch with main up to #121 (OD-B6) merged in (merge commit `df94557`):
 | OD-B4 | The `previews` group in Rust (`crates/spekin-server/src/files/{bridges.rs,bridges/}`): the preview bridge scripts the engine adds to a page, the preview base and scopes, the Vite built-page swap, and the engine's headers on them. See [OD-B4](#od-b4-preview-routes-and-bridge-scripts-in-rust-30-nov-2026), which holds the switch plan for `files` and `previews`. | OD-B3 | done, part open (branch `od-b4-port-preview`, code `c874395`, no pull request): `previews` 100% on 69 cases and listed in `ported.json`. Open: powered and text previews, the workspace link rewrite, artifact manifest writes, the switch of the web app. |
 | OD-B5 | The first switch: `SPEKIN_ENGINE_ROUTES=rust|daemon` sends the ported reads to Rust, which reads the engine's own records. See [OD-B5](#od-b5-the-first-switch-to-rust-30-nov-2026). | OD-B4 | done, part open (branch `od-b5-switch-rust`, code `ee39889`, no pull request): default `rust`; `e2e:live:both` 9 of 9 pass in both modes. Open: every change stays with the daemon; the project list; agents stayed with the daemon until OD-B6 ported the live model probes. A misrouted test run wrote 22 made-up Meranti records into ~/.spekin; the lead checked nothing referred to them and removed them (30 Nov). |
 | OD-B6 | Agent model lists in Rust: the same probes, timeouts, parsing and fallback as the daemon; then the agent list switches to Rust. See [OD-B6](#od-b6-agent-model-lists-in-rust-30-nov-2026). | OD-B5 | done, part open (branch `od-b6-agent-models`, code `18eabcd`, no pull request): all 27 agents identical to the daemon on one computer; `GET agents` goes to Rust. Open: the daemon still checks a run's effort and tier against its own model list; actions stay with the daemon. |
-| OD-B7… | One card per further API group, in the order Spekin uses them (conversations, runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
+| OD-B7 | The `conversations` group in Rust (`crates/spekin-server/src/conversations/`): conversations, messages, message cards and preview comments on the engine's own tables; their reads switch to Rust. See [OD-B7](#od-b7-conversations-in-rust-30-nov-2026). | OD-B5 | done, part open (branch `od-b7-conversations`, code `c1b547b`, no pull request): 100% on 139 cases and listed in `ported.json`; the four reads go to Rust and a run's turns are read as the daemon writes them. Open: every change stays with the daemon; two kinds of conversation stay with it whole. |
+| OD-B8… | One card per further API group, in the order Spekin uses them (runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
 
 Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (project create in core, WIP) and `ra-2a-runner` (Rust runner for claude CLI, API key and a fake, WIP).
 
@@ -472,6 +473,7 @@ clean SPK_API_PORT=9185 npm run gate:od   # the Rust server
 - **Switching a group to Rust:** add its name to `ported.json` in the same change.
 - **A group that needs another (OD-B3).** `after` lists the groups replayed before it. `setup` lists requests (such as making a project) the gate sends first, on the mount path; they are not compared, and each must answer 2xx. A `capture` entry may be `{ "path", "match" }`, which learns the pattern's first group of the value (the scope inside a preview URL).
 - **Headers (OD-B4).** A group may list response headers in `headers`: the recorder saves them (`responseHeaders`, `null` for one the engine did not send) and the gate compares them. `stricter` names a value this server may add where the engine sends none (`previews`: `Cache-Control: no-store`).
+- **Pause (OD-B7).** `pauseMs` makes the gate wait that long before each of a group's requests, so records created one after another do not share a millisecond (a list sorted by time would then come back in either order; seen once in the engine's own replay of `conversations`).
 - **Stateful groups (OD-B2).** `rules.json` marks them `"stateful": true`. Their cases are a script: every pair is saved (repeats too) and replayed in number order on an **empty data folder**; `fresh` names the check, and the gate stops (exit 2) if the server already holds records. `capture` lists the paths of values the server creates (ids, binding time stamps): the gate learns the new value from each answer and puts it into later requests and expected answers. An id is learnt once, only from the same shape (UUID or not), and one new id never stands for two recorded ones. `mount` is a path prefix this server serves the group under. To check the daemon against its own cases, add `SPEKIN_PARITY_TARGET=engine` (no mount).
 
 **Fixture environment (OD-B1).** `health` and `agents` are recorded and replayed in a made-up computer, `tools/parity/fixture.mjs`: an empty home, a minimal PATH, `OD_AGENT_HOME` (so no Homebrew or `/usr/local` CLI is found), fake agent CLIs that answer only the version and sign-in probes, one `*_BIN` override from the environment and one from Settings (`app-config.json`). Their cases cover found, not found, fallback names, both overrides, a broken or non-executable install, signed in, signed out, unknown sign-in, a harness profile and the two model files. The agents rules compare paths and versions, because the fixture makes them the same everywhere; `searchedDirs` stays private.
@@ -883,6 +885,113 @@ Live there: hermes. Fallback in both: amr (signed out, and again signed in to a 
 
 **Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24; the live lists of CLIs not installed on that computer (fake CLIs only); a non-empty AMR cloud catalog live; the model picker in a browser with the switch on; a run started with an effort or tier after the switch.
 
+### OD-B7: conversations in Rust (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```
+Repo github.com/yravg/Spekin, branch od-b7-conversations (card OD-B7, pushed, no pull request; the lead
+opens and merges). Read AGENTS.md, then the "OD-B7" section of docs/handoff/real-app.md. Next step: the
+lead reviews and merges; then card OD-B8 (runs and streaming). Checks that must pass: npm ci && npm run
+gate && npm run gate:od:fixture && SPEKIN_CLOUD_PORT=<free> npm run e2e:live:both (all exit 0). Never use
+ports 5173, 8787, 8790, 8791 or the folder ~/.spekin: a live app uses them.
+```
+
+| Part | Status | Evidence (code `c1b547b`) |
+|---|---|---|
+| Routes in Rust | done | `crates/spekin-server/src/conversations/`; gate group `conversations`, 139 cases, 100% |
+| The engine's own tables | done | `tests/conversations.rs` (6 tests); the live proof compares both servers' answers on real run data |
+| A staged task's turns | done | `conversations/tasks.rs`; same answer as the daemon in `od-b7.mjs` (finished and running) |
+| Switch of the reads | done | `apps/web/od-app/engine-routes.ts`; `od-engine-routes.test.ts`; `od-b7.mjs` in both modes |
+| Switch of the writes | open | kept with the daemon on purpose: its runs write the same rows |
+
+**Served**, under `/od/api/projects/{id}/conversations`:
+
+| Route | Answered in the live app by |
+|---|---|
+| `GET` the list | Rust |
+| `GET {conversation}/messages` (JSON, or one message a line with `Accept: application/x-ndjson`) | Rust |
+| `GET {conversation}/messages/{message}/artifacts` | Rust |
+| `GET {conversation}/comments` | Rust |
+| `POST`, `PATCH`, `DELETE` a conversation; `PUT` a message | the daemon (Rust has them; held to the engine by the gate) |
+| `POST`, `PATCH`, `DELETE` a comment, its anchor and order; `POST comments/pull` | the daemon (the same) |
+
+- **One database.** With `<data>/od/app.sqlite` there, Rust reads and writes the engine's tables and never
+  makes that file. Without it (the fixture), it keeps its own `<data>/engine/conversations.sqlite`.
+- **Read at once.** A read is one transaction over the message rows and the batches a running turn has not
+  yet folded in, so nothing is copied or cached.
+- **A staged task's turns.** Every ordinary design run is a staged strategy task (the engine's default
+  rollout), and the engine adds each turn's place in it and the task's state to the message list. The card
+  did not name this; without it Rust would have left nearly every real chat to the daemon, so it is ported.
+- **Asked first.** For messages, cards and comments the proxy asks
+  `/od/api/spekin/served?project=&conversation=`. Rust says no for a project it keeps (OD-B5) and for a
+  conversation the engine answers from more than the database: the empty conversation of a brand
+  extraction (the engine writes its transcript on first read) and projects with comment files shared with a
+  cloud workspace.
+
+**Differences from the engine** (none shows in the recordings or the live comparison):
+
+- A bad JSON body or a database refusal is a JSON error here; the engine sends an HTML page (not recorded).
+- A `POST` that is not JSON is refused with `415` by this server's own hardening (not recorded).
+- A read here does not schedule the engine's upkeep of old event batches. Answers are the same; the rows
+  stay unfolded until the daemon touches them.
+- Writes here (not used by the live app) know of no engine run: deleting a conversation cancels none, and
+  there is no telemetry, team comment relay or anchor repair.
+- For a damaged strategy task record the engine leaves the task state out; Rust makes it from the columns
+  it reads.
+- For an oversized event with an unusual nested shape, the shortened summary may differ (key order).
+- A method no route has (such as `GET` one conversation) is `405` here and `404` on the engine; the proxy
+  never sends it to Rust.
+- Not ported: the project-wide comment routes (`comments/read`, `comments/align`, `comment-sync-state`),
+  run feedback and the chat-artifact snapshot routes.
+
+**Gate changes:** the recorder keeps a request's `Accept` header when it asks for a stream, and the group
+compares `content-type` and `cache-control` (this server may add `no-store`). Comparing headers found the
+stream's content type different (`; charset=utf-8`), now fixed. The group also asks for a 5 ms pause between
+requests (`pauseMs`). To record the cases again (needs the built
+engine; each command in its own terminal, all three with the same variables):
+
+```sh
+export SPK_PARITY_ROOT=/tmp/spk-parity SPEKIN_CLOUD=off SPK_WEB_PORT=5285 SPK_API_PORT=9285 SPEKIN_OD_PORT=9286
+rm -rf "$SPK_PARITY_ROOT" tools/parity/cases/conversations
+node tools/parity/fixture.mjs run -- npm run app
+SPEKIN_RECORD_PORT=9287 node tools/parity/fixture.mjs run -- node tools/parity/record.mjs
+SPEKIN_RECORD_PORT=9287 node tools/parity/scenarios/conversations.mjs
+```
+
+**Open, with a recommendation:**
+1. Writes. Recommendation: move them with runs (OD-B8), so one server writes a turn.
+2. The upkeep of old event batches. Recommendation: port it with the writes; before then only if a long
+   conversation reads slowly.
+
+**Evidence (macOS; code `c1b547b`):**
+- `npm run gate` exit 0 (vitest 667/667; Rust 642 passed, 0 failed). `cargo test --release --workspace` 642
+  passed, 0 failed. `cargo clippy --release --workspace --all-targets -- -D warnings` clean.
+- `npm run gate:od:fixture` exit 0: `health`, `agents`, `projects`, `files`, `previews`, `conversations`
+  (139 cases) and the four model-list groups all 100%. The daemon replaying its own cases on a new fixture
+  folder: 100% twice (138 of 139 before `pauseMs`).
+- `npm run e2e:live:both` on its own ports: 10 proofs (od-a1 to a7, a9, b5, b7) pass with `daemon` and again
+  with `rust` (one run, exit 0). Engine calls Rust / daemon in `rust` mode: A1 24/10, A2 50/34, A3 132/38,
+  A4 250/23, A5 217/39, A6 209/25, A7 72/13, A9 214/50, B5 25/91, B7 32/101; in `daemon` mode Rust answered
+  0 in every proof. Three earlier runs stopped: a 30 s page load in od-a1 on a cold build (passed on rerun),
+  another process on od-b5's default port 5259, and od-b5 still expecting the conversation list from the
+  daemon (updated).
+- `od-b7.mjs`, in both modes: each conversation read and write names the server that answered; both servers
+  give the same answers after a run, errors and the message stream included; during a run Rust read the
+  reply grow 21, 42, 63, 84 characters and was never behind the daemon; a message the daemon wrote was in
+  Rust's next read; OpenDesign's project screen showed the reply, read its messages from the mode's server,
+  0 page errors.
+- `npm run e2e:sweep` against a dev server on its own port: 163/163 states pass.
+- Tests: `tests/conversations.rs` (6), 6 unit tests in the module, the route table in
+  `od-engine-routes.test.ts` (5 failed before the change), a recorder and a gate test in
+  `server.test.mjs` (both failed first). The gate group and the staged-task test failed before their code;
+  the other five Rust tests were written after it and each of four deliberate breaks made one fail. No
+  board changed.
+
+**Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24; a real agent (the mock
+`claude` only); team workspaces and shared comment files live; a brand extraction with its transcript; the
+`waiting`, `failed` and `preparing` task states; the read time of a very long conversation.
+
 ## Not checked yet
 
 - Multi-user and auth (S02 sign-in stays the drawn flow; live mode is single-user on the owner's machine).
@@ -890,7 +999,7 @@ Live there: hermes. Fallback in both: amr (signed out, and again signed in to a 
 
 ## Where it stands (lead, 30 Nov 2026)
 
-**Phase A is done.** Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-A3b (#110), OD-A7 (#109), OD-A4 (#111), OD-A5 (#112), OD-A6 (#113). Phase B so far: OD-B0 (#98), OD-B1 health and agents (#105), OD-B2 projects (#106). OD-B6 (agent model lists in Rust; the agent list is read from Rust) is pushed on branch `od-b6-agent-models`, not merged ([OD-B6](#od-b6-agent-model-lists-in-rust-30-nov-2026)). The other lead session's track: OD-C1 to OD-C13 (see opendesign-parity.md).
+**Phase A is done.** Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-A3b (#110), OD-A7 (#109), OD-A4 (#111), OD-A5 (#112), OD-A6 (#113). Phase B so far: OD-B0 (#98), OD-B1 health and agents (#105), OD-B2 projects (#106). OD-B6 (agent model lists in Rust; the agent list is read from Rust) is pushed on branch `od-b6-agent-models`, not merged ([OD-B6](#od-b6-agent-model-lists-in-rust-30-nov-2026)). OD-B7 (conversations in Rust; their reads come from Rust) is pushed on branch `od-b7-conversations`, not merged ([OD-B7](#od-b7-conversations-in-rust-30-nov-2026)). The other lead session's track: OD-C1 to OD-C13 (see opendesign-parity.md).
 
 `npm run app` on the owner's Mac is the real product: create a project from an idea; planning writes interview, decisions, pitch and spec; design runs with the local claude CLI write real HTML frames; edit one element, make takes, compare, accept, reject, revert; upload references, learn a style, accept DESIGN.md; hand off a deterministic zip of accepted revisions with a sha256 manifest; export the planning files. Local agent runs record tokens and charge no Spekin credits (ADR 0005). `npm run e2e:live` runs 7 proofs (od-a1 to od-a7) with a mock claude.
 
