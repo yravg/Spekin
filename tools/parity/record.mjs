@@ -28,9 +28,11 @@ const fromThisComputer = (headers) =>
 function keptHeaders(headers) {
   const kept = {};
   // `x-od-preview-scope-renewal` lets a preview address be renewed (OD-B3); `range` asks for a part.
-  for (const name of ['content-type', 'last-event-id', 'origin', 'range', 'x-od-preview-scope-renewal']) {
+  // An `accept` that asks for a stream changes the message list's shape (OD-B7); others are left out.
+  for (const name of ['accept', 'content-type', 'last-event-id', 'origin', 'range', 'x-od-preview-scope-renewal']) {
     const value = headers[name];
-    if (value !== undefined && !(name === 'origin' && LOCAL_ORIGIN.test(value))) kept[name] = value;
+    if (value === undefined || (name === 'origin' && LOCAL_ORIGIN.test(value)) || (name === 'accept' && !value.includes('ndjson'))) continue;
+    kept[name] = value;
   }
   return kept;
 }

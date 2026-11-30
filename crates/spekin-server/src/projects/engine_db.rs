@@ -23,7 +23,7 @@ const COLUMNS: &str = "p.id, p.name, p.skill_id, p.design_system_id, p.pending_p
     p.metadata_json, p.applied_plugin_snapshot_id, p.custom_instructions, \
     p.last_user_query_at, p.created_at, p.updated_at";
 
-fn failed(error: rusqlite::Error) -> Refusal {
+pub(crate) fn failed(error: rusqlite::Error) -> Refusal {
     let what = match error.sqlite_error_code() {
         Some(code) => format!("{code:?}"),
         None => error.to_string(),
@@ -36,14 +36,50 @@ fn failed(error: rusqlite::Error) -> Refusal {
 }
 
 /// Open the engine's database. It is never created here: without it there is no engine.
-fn open(path: &Path) -> Result<Connection, Refusal> {
+pub(super) fn open(path: &Path) -> Result<Connection, Refusal> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let db = Connection::open_with_flags(path, flags).map_err(failed)?;
+    prepare(&db)?;
+    Ok(db)
+}
+
+/// What every connection to these records asks for.
+pub(crate) fn prepare(db: &Connection) -> Result<(), Refusal> {
     db.busy_timeout(BUSY).map_err(failed)?;
     // Removing a project removes what belongs to it, as in the engine.
-    db.pragma_update(None, "foreign_keys", true)
-        .map_err(failed)?;
-    Ok(db)
+    db.pragma_update(None, "foreign_keys", true).map_err(failed)
+}
+
+/// A conversation made with its project.
+pub(super) fn insert_conversation(
+    db: &Connection,
+    project: &str,
+    conversation: &Map<String, Value>,
+) -> Result<(), Refusal> {
+    db.execute(
+        "INSERT INTO conversations (id, project_id, title, session_mode, created_at, updated_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            text(conversation, "id"),
+            project,
+            text(conversation, "title"),
+            text(conversation, "sessionMode").unwrap_or("design"),
+            number(conversation, "createdAt"),
+            number(conversation, "updatedAt"),
+        ],
+    )
+    .map(|_| ())
+    .map_err(failed)
+}
+
+/// Whether a conversation already has this id, in any project.
+pub(super) fn conversation_taken(db: &Connection, id: Option<&str>) -> Result<bool, Refusal> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM conversations WHERE id = ?1)",
+        [id],
+        |row| row.get(0),
+    )
+    .map_err(failed)
 }
 
 /// A row as the engine answers it (`normalizeProject`).
@@ -216,21 +252,19 @@ pub(super) fn create(path: &Path, doc: &ProjectDoc) -> Result<Created, Refusal> 
     let write = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(failed)?;
-    let taken = |table: &str, id: Option<&str>| {
-        write
-            .query_row(
-                &format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE id = ?1)"),
-                [id],
-                |row| row.get::<_, bool>(0),
-            )
-            .map_err(failed)
-    };
     let project = &doc.project;
-    if taken("projects", Some(doc.id()))? {
+    let held: bool = write
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM projects WHERE id = ?1)",
+            [doc.id()],
+            |row| row.get(0),
+        )
+        .map_err(failed)?;
+    if held {
         return Ok(Created::ProjectTaken);
     }
     for conversation in doc.conversations.iter().filter_map(Value::as_object) {
-        if taken("conversations", text(conversation, "id"))? {
+        if conversation_taken(&write, text(conversation, "id"))? {
             return Ok(Created::ConversationTaken);
         }
     }
@@ -253,20 +287,7 @@ pub(super) fn create(path: &Path, doc: &ProjectDoc) -> Result<Created, Refusal> 
         )
         .map_err(failed)?;
     for conversation in doc.conversations.iter().filter_map(Value::as_object) {
-        write
-            .execute(
-                "INSERT INTO conversations (id, project_id, title, session_mode, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![
-                    text(conversation, "id"),
-                    doc.id(),
-                    text(conversation, "title"),
-                    text(conversation, "sessionMode").unwrap_or("design"),
-                    number(conversation, "createdAt"),
-                    number(conversation, "updatedAt"),
-                ],
-            )
-            .map_err(failed)?;
+        insert_conversation(&write, doc.id(), conversation)?;
     }
     write.commit().map_err(failed)?;
     Ok(Created::Made)
@@ -292,6 +313,17 @@ pub(super) fn update(path: &Path, id: &str, project: &Map<String, Value>) -> Res
         )
         .map_err(failed)?;
     Ok(changed > 0)
+}
+
+/// The project changed now (`updateProject` with nothing to change).
+pub(super) fn touch(path: &Path, id: &str, now: i64) -> Result<(), Refusal> {
+    open(path)?
+        .execute(
+            "UPDATE projects SET updated_at = ?1 WHERE id = ?2",
+            params![now, id],
+        )
+        .map(|_| ())
+        .map_err(failed)
 }
 
 /// The saved tabs (`setTabs`): the state, and one row a tab.

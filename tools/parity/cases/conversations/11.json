@@ -1,0 +1,62 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversations": [
+      {
+        "id": "800b019c-9b0a-406c-b1d6-d54b8d49774a",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "design",
+        "messageCount": 0,
+        "createdAt": 1796009764766,
+        "updatedAt": 1796009764766
+      },
+      {
+        "id": "4c693744-f15f-45c6-8ab6-4f7682da4ac6",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "plan",
+        "messageCount": 0,
+        "createdAt": 1796009764732,
+        "updatedAt": 1796009764732
+      },
+      {
+        "id": "4331204f-bb23-4faf-920a-24d9c93d2e48",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "design",
+        "messageCount": 0,
+        "createdAt": 1796009764697,
+        "updatedAt": 1796009764697
+      },
+      {
+        "id": "32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4",
+        "projectId": "meranti-talk",
+        "title": "Berth planning",
+        "sessionMode": "chat",
+        "messageCount": 0,
+        "createdAt": 1796009764661,
+        "updatedAt": 1796009764661
+      },
+      {
+        "id": "meranti-talk-first",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "design",
+        "messageCount": 0,
+        "createdAt": 1796009764350,
+        "updatedAt": 1796009764350
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

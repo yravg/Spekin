@@ -1,0 +1,26 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversations": [
+      {
+        "id": "meranti-talk-first",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "design",
+        "messageCount": 0,
+        "createdAt": 1796009764350,
+        "updatedAt": 1796009764350
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

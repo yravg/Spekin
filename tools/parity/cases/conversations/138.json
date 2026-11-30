@@ -1,0 +1,165 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversations": [
+      {
+        "id": "88b14862-e181-4396-a565-e751f6910481",
+        "projectId": "meranti-talk",
+        "title": "Gate log (6)",
+        "sessionMode": "design",
+        "messageCount": 2,
+        "createdAt": 1796009767896,
+        "updatedAt": 1796009767897,
+        "latestRun": {
+          "status": "failed"
+        }
+      },
+      {
+        "id": "45918adf-587b-432e-92e2-8a3aabed80d0",
+        "projectId": "meranti-talk",
+        "title": "Gate log (5)",
+        "sessionMode": "design",
+        "messageCount": 1,
+        "createdAt": 1796009767853,
+        "updatedAt": 1796009767854
+      },
+      {
+        "id": "f36550cf-c221-4158-9c61-264686767021",
+        "projectId": "meranti-talk",
+        "title": "Gate log (4)",
+        "sessionMode": "design",
+        "messageCount": 2,
+        "createdAt": 1796009767770,
+        "updatedAt": 1796009767771
+      },
+      {
+        "id": "f439b6fa-2478-4194-aa4e-4db0c9afa67f",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "design",
+        "messageCount": 0,
+        "createdAt": 1796009767529,
+        "updatedAt": 1796009767529
+      },
+      {
+        "id": "021c939f-27ff-4ce9-9d3b-4e0ed06bf3c8",
+        "projectId": "meranti-talk",
+        "title": "Berth planning (1)",
+        "sessionMode": "chat",
+        "messageCount": 0,
+        "createdAt": 1796009767487,
+        "updatedAt": 1796009767487
+      },
+      {
+        "id": "5af81080-a79d-4dec-9f46-a5a8565f6a4c",
+        "projectId": "meranti-talk",
+        "title": "My own name",
+        "sessionMode": "plan",
+        "messageCount": 10,
+        "createdAt": 1796009767445,
+        "updatedAt": 1796009767448,
+        "totalDurationMs": 50500,
+        "latestRun": {
+          "status": "succeeded",
+          "startedAt": 1700000080000,
+          "endedAt": 1700000081000,
+          "durationMs": 1000
+        }
+      },
+      {
+        "id": "9cdbb439-2741-4897-8a11-cca61a19848d",
+        "projectId": "meranti-talk",
+        "title": "Gate log (3)",
+        "sessionMode": "design",
+        "messageCount": 2,
+        "createdAt": 1796009767404,
+        "updatedAt": 1796009767405,
+        "totalDurationMs": 48000,
+        "latestRun": {
+          "status": "succeeded",
+          "startedAt": 1700000002000,
+          "endedAt": 1700000050000,
+          "durationMs": 48000
+        }
+      },
+      {
+        "id": "c04b310a-12fa-4d30-bca7-dca0c09660fd",
+        "projectId": "meranti-talk",
+        "title": "Gate log (2)",
+        "sessionMode": "design",
+        "messageCount": 1,
+        "createdAt": 1796009767359,
+        "updatedAt": 1796009767360
+      },
+      {
+        "id": "8d76c079-e6a6-440e-ae70-ea00726451e8",
+        "projectId": "meranti-talk",
+        "title": "Gate log (1)",
+        "sessionMode": "design",
+        "messageCount": 2,
+        "createdAt": 1796009767275,
+        "updatedAt": 1796009767277,
+        "totalDurationMs": 48000,
+        "latestRun": {
+          "status": "succeeded",
+          "startedAt": 1700000002000,
+          "endedAt": 1700000050000,
+          "durationMs": 48000
+        }
+      },
+      {
+        "id": "9249cb7d-8250-4253-a0c8-35d6c446436c",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "design",
+        "messageCount": 2,
+        "createdAt": 1796009767149,
+        "updatedAt": 1796009767151,
+        "totalDurationMs": 48000,
+        "latestRun": {
+          "status": "succeeded",
+          "startedAt": 1700000002000,
+          "endedAt": 1700000050000,
+          "durationMs": 48000
+        }
+      },
+      {
+        "id": "4331204f-bb23-4faf-920a-24d9c93d2e48",
+        "projectId": "meranti-talk",
+        "title": "Crane notes",
+        "sessionMode": "chat",
+        "messageCount": 0,
+        "createdAt": 1796009764697,
+        "updatedAt": 1796009765095
+      },
+      {
+        "id": "800b019c-9b0a-406c-b1d6-d54b8d49774a",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "design",
+        "messageCount": 0,
+        "createdAt": 1796009764766,
+        "updatedAt": 1796009764766
+      },
+      {
+        "id": "4c693744-f15f-45c6-8ab6-4f7682da4ac6",
+        "projectId": "meranti-talk",
+        "title": null,
+        "sessionMode": "plan",
+        "messageCount": 0,
+        "createdAt": 1796009764732,
+        "updatedAt": 1796009764732
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

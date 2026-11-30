@@ -1,0 +1,16 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/comments",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "comments": []
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

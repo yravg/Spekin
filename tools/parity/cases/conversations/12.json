@@ -1,0 +1,28 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-talk/conversations/4331204f-bb23-4faf-920a-24d9c93d2e48",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "title": "Gate log"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversation": {
+      "id": "4331204f-bb23-4faf-920a-24d9c93d2e48",
+      "projectId": "meranti-talk",
+      "title": "Gate log",
+      "sessionMode": "design",
+      "messageCount": 0,
+      "createdAt": 1796009764697,
+      "updatedAt": 1796009764904
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

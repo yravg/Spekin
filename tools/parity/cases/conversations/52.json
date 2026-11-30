@@ -1,0 +1,31 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-cards/artifacts",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "artifacts": [
+      {
+        "id": "e95b0f27-4709-4a5e-9494-dfeb216f2622",
+        "label": "Gate log",
+        "kind": "html",
+        "displayPolicy": "immutable_snapshot",
+        "snapshotState": "legacy_unavailable"
+      },
+      {
+        "id": "e36c19be-9102-4b80-beb5-0333b5f0b7de",
+        "label": "Poster",
+        "kind": "binary",
+        "displayPolicy": "latest_with_static_preview",
+        "snapshotState": "legacy_unavailable"
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store"
+  }
+}

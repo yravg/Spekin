@@ -1,0 +1,18 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations/meranti-no-chat/comments/pull",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {},
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "conversation not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store"
+  }
+}

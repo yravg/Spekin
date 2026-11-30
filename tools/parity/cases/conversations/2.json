@@ -1,0 +1,26 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk-berth/conversations",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversations": [
+      {
+        "id": "meranti-talk-berth-first",
+        "projectId": "meranti-talk-berth",
+        "title": null,
+        "sessionMode": "design",
+        "messageCount": 0,
+        "createdAt": 1796009764428,
+        "updatedAt": 1796009764428
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-a2",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "role": "assistant",
+    "content": "Second answer",
+    "runId": "meranti-run-2",
+    "runStatus": "canceled",
+    "cancelOrigin": "user_stop",
+    "endedAt": 1700000061000,
+    "events": [
+      {
+        "kind": "done_key",
+        "key": "meranti-key-2"
+      },
+      {
+        "kind": "text",
+        "text": "Second answer"
+      }
+    ]
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "message": {
+      "id": "meranti-a2",
+      "role": "assistant",
+      "content": "Second answer",
+      "runId": "meranti-run-2",
+      "runStatus": "canceled",
+      "events": [
+        {
+          "kind": "done_key",
+          "key": "meranti-key-2"
+        },
+        {
+          "kind": "text",
+          "text": "Second answer"
+        }
+      ],
+      "cancelOrigin": "user_stop",
+      "createdAt": 1796009765946,
+      "endedAt": 1700000061000
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

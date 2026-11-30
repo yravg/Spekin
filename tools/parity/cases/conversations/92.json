@@ -1,0 +1,123 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/comments",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "target": {
+      "filePath": "berths.css",
+      "elementId": "row",
+      "selector": "#hero",
+      "label": "Hero",
+      "text": "  Berth   board \n today ",
+      "position": {
+        "x": 1.4,
+        "y": 2.6,
+        "width": "wide",
+        "height": 10.5
+      },
+      "htmlHint": "<h1 id=\"hero\">",
+      "selectionKind": "pod",
+      "memberCount": 4,
+      "slideIndex": 1.6,
+      "anchoredVersion": 3.2,
+      "podMembers": [
+        {
+          "elementId": " a ",
+          "selector": ".a",
+          "label": "A",
+          "text": " one  two ",
+          "style": {
+            "color": " red ",
+            "margin": "4px"
+          }
+        }
+      ],
+      "style": {
+        "fontSize": "14px",
+        "color": ""
+      }
+    },
+    "attachments": [
+      {
+        "path": " shots/gate.png "
+      },
+      {
+        "path": ""
+      },
+      {
+        "path": "shots/b.png",
+        "name": " B "
+      },
+      "x"
+    ]
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "comment": {
+      "id": "cmt_67f9fd2fc093452e8201da0d599ea3a5",
+      "projectId": "meranti-talk",
+      "conversationId": "32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4",
+      "filePath": "berths.css",
+      "elementId": "row",
+      "selector": "#hero",
+      "label": "Hero",
+      "text": "Berth board today",
+      "position": {
+        "x": 1,
+        "y": 3,
+        "width": 0,
+        "height": 11
+      },
+      "htmlHint": "<h1 id=\"hero\">",
+      "style": {
+        "fontSize": "14px"
+      },
+      "selectionKind": "pod",
+      "memberCount": 1,
+      "podMembers": [
+        {
+          "elementId": "a",
+          "selector": ".a",
+          "label": "A",
+          "text": "one two",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0
+          },
+          "htmlHint": "",
+          "style": {
+            "color": "red"
+          }
+        }
+      ],
+      "slideIndex": 2,
+      "note": "",
+      "attachments": [
+        {
+          "path": "shots/gate.png",
+          "name": "gate.png"
+        },
+        {
+          "path": "shots/b.png",
+          "name": "B"
+        }
+      ],
+      "status": "open",
+      "createdAt": 1796009768109,
+      "updatedAt": 1796009768109,
+      "anchoredVersion": 3,
+      "pinSeq": 1,
+      "sortKey": 1
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

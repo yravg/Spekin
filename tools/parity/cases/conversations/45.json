@@ -1,0 +1,26 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-tail-user",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "role": "user",
+    "content": "Keep </｜｜DSML｜｜parameter>\n</｜｜DSML｜｜invoke>\n</｜｜DSML｜｜tool_calls>"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "message": {
+      "id": "meranti-tail-user",
+      "role": "user",
+      "content": "Keep </｜｜DSML｜｜parameter>\n</｜｜DSML｜｜invoke>\n</｜｜DSML｜｜tool_calls>",
+      "createdAt": 1796009766238
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

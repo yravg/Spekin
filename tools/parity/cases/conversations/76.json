@@ -1,0 +1,30 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "seedFromConversationId": "meranti-talk-first",
+    "title": "My own name",
+    "sessionMode": "plan"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversation": {
+      "id": "5af81080-a79d-4dec-9f46-a5a8565f6a4c",
+      "projectId": "meranti-talk",
+      "title": "My own name",
+      "sessionMode": "plan",
+      "messageCount": 0,
+      "createdAt": 1796009767445,
+      "updatedAt": 1796009767445
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

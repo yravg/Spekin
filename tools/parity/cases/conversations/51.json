@@ -1,0 +1,39 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-cards",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "role": "assistant",
+    "content": "Two cards",
+    "runStatus": "succeeded",
+    "startedAt": 1700000080000,
+    "endedAt": 1700000081000,
+    "artifactRefs": [
+      {
+        "label": "Other",
+        "kind": "html",
+        "displayPolicy": "immutable_snapshot"
+      }
+    ]
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "message": {
+      "id": "meranti-cards",
+      "role": "assistant",
+      "content": "Two cards",
+      "runStatus": "succeeded",
+      "createdAt": 1796009766421,
+      "startedAt": 1700000080000,
+      "endedAt": 1700000081000
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

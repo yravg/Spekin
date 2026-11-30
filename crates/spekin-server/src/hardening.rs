@@ -21,6 +21,7 @@ use http_body_util::BodyExt;
 use spekin_core::ApiErrorBody;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
+use crate::conversations;
 use crate::files;
 
 /// 1 MB request body ceiling.
@@ -152,6 +153,11 @@ fn engine_file_route(path: &str) -> Option<EngineFileRoute> {
     }
 }
 
+/// The engine's conversation routes (OD-B7), whose messages carry a whole turn's events.
+fn engine_chat_route(path: &str) -> bool {
+    path.starts_with("/od/api/projects/") && path.split('/').nth(5) == Some("conversations")
+}
+
 /// Buffer the whole body under the byte cap, then put it back for the handlers. A body over the
 /// cap is read on, up to [`DRAIN_LIMIT_BYTES`] and the request timeout, before the 413.
 ///
@@ -173,6 +179,7 @@ async fn streaming_body_limit(
         Some(EngineFileRoute::Write) => files::WRITE_REQUEST_LIMIT,
         Some(EngineFileRoute::Upload) => files::UPLOAD_REQUEST_LIMIT,
         None if upload => UPLOAD_LIMIT_BYTES,
+        None if engine_chat_route(parts.uri.path()) => conversations::REQUEST_LIMIT,
         None => cfg.body_limit,
     };
     let mut kept = Vec::new();

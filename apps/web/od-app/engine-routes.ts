@@ -3,8 +3,10 @@
 // daemon. Pure, with no Node imports, so the web tests load it; vite-od.ts applies it.
 //
 // The rules (docs/handoff/real-app.md, "OD-B5"):
-// - Reads of the ported groups (health, agents, projects, files, previews) and preview renewal go
-//   to Rust. Every change stays with the daemon: one writer for the records and the files.
+// - Reads of the ported groups (health, agents, projects, files, previews, conversations) and preview
+//   renewal go to Rust. Every change stays with the daemon: one writer for the records and the files.
+// - Conversations moved in OD-B7. A run's turns are written by the daemon into the same database, so
+//   Rust reads them as they land; a conversation the engine answers with more is left to it.
 // - Agents moved in OD-B6, when Rust began asking each CLI for its models as the daemon does. Only
 //   the list is a read: its actions (sign-in launch, companion install) stay with the daemon.
 // - A project's calls go to Rust only when Rust says it serves that project (and preview scope).
@@ -24,7 +26,7 @@ export function engineRoutes(value: string | undefined): EngineRoutes {
 
 export type RouteRequest = { method: string; url: string; headers: Record<string, unknown> };
 /** A call Rust may answer: the URL to send it, and what to ask Rust first. */
-export type Candidate = { url: string; project?: string; scope?: string };
+export type Candidate = { url: string; project?: string; scope?: string; conversation?: string };
 
 const header = (r: RouteRequest, name: string) => {
   const value = r.headers[name];
@@ -86,6 +88,13 @@ export function rustCandidate(r: RouteRequest): Candidate | null {
   if (kind === 'raw') return read && rest.length > 0 ? found : null;
   if (method !== 'GET') return null;
   if (kind === undefined) return found;
+  if (kind === 'conversations') {
+    if (rest.length === 0) return found;
+    const [conversation, part, , cards] = rest;
+    const messagesOrComments = rest.length === 2 && (part === 'messages' || part === 'comments');
+    const messageCards = rest.length === 4 && part === 'messages' && cards === 'artifacts';
+    return messagesOrComments || messageCards ? { ...found, conversation: decoded(conversation as string) as string } : null;
+  }
   if (rest.length === 0) return ['workspace-scope', 'tabs', 'files', 'folders', 'search', 'preview-url'].includes(kind) ? found : null;
   if (kind !== 'files') return null;
   // files/<name>/preview is the engine's document preview.
@@ -103,8 +112,9 @@ export async function rustUrl(r: RouteRequest, d: RouteDeps): Promise<string | n
   if (!candidate) return null;
   if (candidate.project === undefined) return candidate.url;
   const scope = candidate.scope === undefined ? '' : '&scope=' + encodeURIComponent(candidate.scope);
+  const conversation = candidate.conversation === undefined ? '' : '&conversation=' + encodeURIComponent(candidate.conversation);
   try {
-    const answer = await d.fetch(d.api + '/od/api/spekin/served?project=' + encodeURIComponent(candidate.project) + scope);
+    const answer = await d.fetch(d.api + '/od/api/spekin/served?project=' + encodeURIComponent(candidate.project) + scope + conversation);
     if (!answer.ok) return null;
     const body = (await answer.json()) as { served?: unknown } | null;
     return body?.served === true ? candidate.url : null;

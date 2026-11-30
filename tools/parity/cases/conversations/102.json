@@ -1,0 +1,35 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/comments",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "cmt_meranti_missing",
+    "target": {
+      "filePath": "index.html",
+      "elementId": "hero",
+      "selector": "#hero",
+      "label": "Hero",
+      "text": "  Berth   board \n today ",
+      "position": {
+        "x": 1.4,
+        "y": 2.6,
+        "width": "wide",
+        "height": 10.5
+      },
+      "htmlHint": "<h1 id=\"hero\">"
+    },
+    "note": "x"
+  },
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "comment not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

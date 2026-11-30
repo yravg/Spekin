@@ -10,6 +10,7 @@
 //! writes that store with the real clock.
 
 pub mod agents;
+mod conversations;
 mod design;
 mod files;
 pub mod hardening;
@@ -530,6 +531,7 @@ pub fn router(state: AppState) -> Router {
         .merge(agents::routes(&state))
         .merge(projects::routes(&state))
         .merge(files::routes(&state))
+        .merge(conversations::routes(&state))
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))

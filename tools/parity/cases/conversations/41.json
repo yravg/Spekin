@@ -1,0 +1,48 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-odd",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "role": "assistant",
+    "content": "Odd",
+    "runStatus": "failed",
+    "startedAt": 1700000070000.5,
+    "endedAt": "later",
+    "lastRunEventId": 2.5,
+    "sessionMode": "sketch",
+    "resultDeliveryState": "lost",
+    "cancelOrigin": "nobody",
+    "forkedInto": {
+      "conversationId": "x"
+    },
+    "attachments": [],
+    "producedFiles": 0,
+    "feedback": "",
+    "agentId": "",
+    "createdAt": "yesterday",
+    "unknownField": true
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "message": {
+      "id": "meranti-odd",
+      "role": "assistant",
+      "content": "Odd",
+      "agentId": "",
+      "runStatus": "failed",
+      "lastRunEventId": "2.5",
+      "attachments": [],
+      "createdAt": 1796009766071,
+      "startedAt": 1700000070000.5,
+      "endedAt": "later"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

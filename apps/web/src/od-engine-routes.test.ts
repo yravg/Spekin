@@ -42,6 +42,11 @@ describe('what goes to Rust: reads of the ported groups and preview renewal', ()
     ['GET', P + '/preview/s-1/index.html'],
     ['HEAD', P + '/preview/s-1/a/b.css'],
     ['POST', P + '/preview/s-1/renew'],
+    // OD-B7: a project's conversations, their messages, cards and comments.
+    ['GET', P + '/conversations'],
+    ['GET', P + '/conversations/c-1/messages'],
+    ['GET', P + '/conversations/c-1/messages/m-1/artifacts'],
+    ['GET', P + '/conversations/c-1/comments'],
   ])('%s %s', (method, url) => expect(to(method, url)).toBe(url));
 
   it('a bridged page\'s own base, which has no /od, gets one', () => {
@@ -78,7 +83,27 @@ describe('what stays with the daemon', () => {
     ['GET', P + '/powered/index.html'],
     ['GET', P + '/text-preview/a.txt'],
     ['GET', P + '/comment-identities'],
-    ['GET', P + '/conversations'],
+    // OD-B7: every change to the talk is the daemon's, because its runs write there.
+    ['POST', P + '/conversations'],
+    ['PATCH', P + '/conversations/c-1'],
+    ['DELETE', P + '/conversations/c-1'],
+    ['PUT', P + '/conversations/c-1/messages/m-1'],
+    ['POST', P + '/conversations/c-1/messages/m-1/feedback'],
+    ['POST', P + '/conversations/c-1/comments'],
+    ['POST', P + '/conversations/c-1/comments/pull'],
+    ['PATCH', P + '/conversations/c-1/comments/k-1'],
+    ['DELETE', P + '/conversations/c-1/comments/k-1'],
+    ['PATCH', P + '/conversations/c-1/comments/k-1/anchor'],
+    ['PATCH', P + '/conversations/c-1/comments/k-1/reorder'],
+    // Paths under a conversation that are not ported reads.
+    ['HEAD', P + '/conversations'],
+    ['GET', P + '/conversations/c-1'],
+    ['GET', P + '/conversations/c-1/messages/m-1'],
+    ['GET', P + '/conversations/c-1/messages/m-1/feedback'],
+    ['GET', P + '/conversations/c-1/comments/k-1'],
+    ['GET', P + '/conversations/c-1/messages/m-1/artifacts/a-1'],
+    ['GET', P + '/conversations/c-1/export'],
+    ['GET', P + '/comments/read'],
     ['GET', P + '/export/zip'],
     // Only the agent list is a ported read; its actions and anything under it are the daemon's.
     ['HEAD', '/od/api/agents'],
@@ -150,6 +175,17 @@ describe('a project\'s calls go to Rust only when Rust says it serves them', () 
     expect(await rustUrl(req('GET', P + '/files'), d)).toBe(P + '/files');
     expect(await rustUrl(req('GET', '/api/projects/p%201/preview/s%2B1/a.css'), d)).toBe('/od/api/projects/p%201/preview/s%2B1/a.css');
     expect(d.asked).toEqual(['http://api/od/api/spekin/served?project=p-1', 'http://api/od/api/spekin/served?project=p%201&scope=s%2B1']);
+  });
+
+  it('asks about the conversation whose messages, cards or comments are read', async () => {
+    const d = ask(yes);
+    const talk = P + '/conversations/c%201';
+    for (const url of [talk + '/messages', talk + '/messages/m-1/artifacts', talk + '/comments']) {
+      expect(await rustUrl(req('GET', url), d)).toBe(url);
+    }
+    expect(await rustUrl(req('GET', P + '/conversations'), d)).toBe(P + '/conversations');
+    const about = 'http://api/od/api/spekin/served?project=p-1';
+    expect(d.asked).toEqual([about + '&conversation=c%201', about + '&conversation=c%201', about + '&conversation=c%201', about]);
   });
 
   it('health and the agent list need no project', async () => {

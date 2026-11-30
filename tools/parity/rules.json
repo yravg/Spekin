@@ -16,6 +16,20 @@
     "agents-failing": { "like": "agents", "computer": "failing" },
     "agents-hanging": { "like": "agents", "computer": "hanging", "timeoutMs": 90000 },
     "agents-missing": { "like": "agents", "computer": "missing" },
+    "conversations": {
+      "headers": ["content-type", "cache-control"],
+      "stricter": {"cache-control": "no-store"},
+      "pauseMs": 5,
+      "stateful": true,
+      "mount": "/od",
+      "after": ["projects"],
+      "routes": "^/api/projects/[^/]+/conversations(/|$)",
+      "setup": [
+        {"method":"POST","path":"/api/projects","body":{"id":"meranti-talk","conversationId":"meranti-talk-first","name":"Meranti talk","metadata":{"kind":"prototype"}}},
+        {"method":"POST","path":"/api/projects","body":{"id":"meranti-talk-berth","conversationId":"meranti-talk-berth-first","name":"Meranti berth talk","metadata":{"kind":"prototype"}}}
+      ],
+      "capture": ["$.conversation.id","$.comment.id","$.comment.sourceFileId","$.messages[0].id","$.messages[1].id","$.messages[2].id","$.messages[3].id","$.messages[4].id","$.messages[5].id","$.messages[6].id","$.messages[7].id","$.messages[8].id","$.messages[9].id","$.messages[10].id","$.messages[11].id","$.messages[12].id","$.messages[13].id","$.messages[14].id","$.messages[15].id","$.artifacts[0].id","$.artifacts[1].id","$.messages[0].artifactRefs[0].id","$.messages[0].artifactRefs[1].id","$.messages[1].artifactRefs[0].id","$.messages[1].artifactRefs[1].id","$.messages[2].artifactRefs[0].id","$.messages[2].artifactRefs[1].id","$.messages[3].artifactRefs[0].id","$.messages[3].artifactRefs[1].id","$.messages[4].artifactRefs[0].id","$.messages[4].artifactRefs[1].id","$.messages[5].artifactRefs[0].id","$.messages[5].artifactRefs[1].id","$.messages[6].artifactRefs[0].id","$.messages[6].artifactRefs[1].id","$.messages[7].artifactRefs[0].id","$.messages[7].artifactRefs[1].id","$.messages[8].artifactRefs[0].id","$.messages[8].artifactRefs[1].id","$.messages[9].artifactRefs[0].id","$.messages[9].artifactRefs[1].id","$.messages[10].artifactRefs[0].id","$.messages[10].artifactRefs[1].id","$.messages[11].artifactRefs[0].id","$.messages[11].artifactRefs[1].id","$.messages[12].artifactRefs[0].id","$.messages[12].artifactRefs[1].id","$.messages[13].artifactRefs[0].id","$.messages[13].artifactRefs[1].id","$.messages[14].artifactRefs[0].id","$.messages[14].artifactRefs[1].id","$.messages[15].artifactRefs[0].id","$.messages[15].artifactRefs[1].id"]
+    },
     "previews": {
       "stateful": true,
       "mount": "/od",

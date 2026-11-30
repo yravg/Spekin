@@ -1,0 +1,16 @@
+{
+  "method": "DELETE",
+  "path": "/api/projects/meranti-missing/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

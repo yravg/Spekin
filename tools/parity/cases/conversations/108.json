@@ -1,0 +1,53 @@
+{
+  "method": "PATCH",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/comments/cmt_cc5ce76414504a6f9af22b9b62289421/anchor",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "anchorState": "lost"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "comment": {
+      "id": "cmt_cc5ce76414504a6f9af22b9b62289421",
+      "projectId": "meranti-talk",
+      "conversationId": "32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4",
+      "filePath": "index.html",
+      "sourceFileId": "524ca942-7ca1-4409-9ca5-ad33e746a0ef",
+      "elementId": "hero",
+      "selector": "#hero",
+      "label": "Hero",
+      "text": "Berth board today",
+      "position": {
+        "x": 1,
+        "y": 3,
+        "width": 0,
+        "height": 11
+      },
+      "htmlHint": "<h1 id=\"hero\">",
+      "selectionKind": "element",
+      "note": "Make the title blue",
+      "attachments": [],
+      "status": "resolved",
+      "createdAt": 1796009768068,
+      "updatedAt": 1796009768599,
+      "anchorState": "lost",
+      "anchoredVersion": 3,
+      "lastGoodPosition": {
+        "x": 4,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "pinSeq": 1,
+      "sortKey": 1
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/comments",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "target": {
+      "filePath": "index.html",
+      "elementId": "empty",
+      "selector": "#hero",
+      "label": "Hero",
+      "text": "  Berth   board \n today ",
+      "position": null,
+      "htmlHint": "<h1 id=\"hero\">",
+      "selectionKind": "pod",
+      "memberCount": 2.4
+    },
+    "note": "Pod without members"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "comment": {
+      "id": "cmt_e147a71bc0714e249b6d3189e8a8fc79",
+      "projectId": "meranti-talk",
+      "conversationId": "32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4",
+      "filePath": "index.html",
+      "sourceFileId": "524ca942-7ca1-4409-9ca5-ad33e746a0ef",
+      "elementId": "empty",
+      "selector": "#hero",
+      "label": "Hero",
+      "text": "Berth board today",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0
+      },
+      "htmlHint": "<h1 id=\"hero\">",
+      "selectionKind": "pod",
+      "memberCount": 2,
+      "podMembers": [],
+      "note": "Pod without members",
+      "attachments": [],
+      "status": "open",
+      "createdAt": 1796009768152,
+      "updatedAt": 1796009768152,
+      "pinSeq": 2,
+      "sortKey": 2
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-a1",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "role": "assistant",
+    "content": "Ad",
+    "runId": "meranti-run-1",
+    "runStatus": "queued",
+    "lastRunEventId": "2",
+    "events": [
+      {
+        "kind": "status",
+        "label": "thinking"
+      }
+    ]
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "message": {
+      "id": "meranti-a1",
+      "role": "assistant",
+      "content": "Adding",
+      "runId": "meranti-run-1",
+      "runStatus": "running",
+      "lastRunEventId": "5.0",
+      "events": [
+        {
+          "kind": "status",
+          "label": "thinking"
+        },
+        {
+          "kind": "thinking",
+          "text": "The gate log needs a column."
+        },
+        {
+          "kind": "done_key",
+          "key": "meranti-key-1"
+        },
+        {
+          "kind": "text",
+          "text": "Adding"
+        },
+        {
+          "kind": "tool_use",
+          "id": "t1",
+          "name": "TodoWrite",
+          "input": {
+            "todos": [
+              {
+                "content": "Add column",
+                "status": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "tool_use",
+          "id": "t1",
+          "name": "TodoWrite",
+          "input": {
+            "todos": [
+              {
+                "content": "Add column",
+                "status": "completed"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "tool_result",
+          "toolUseId": "t1",
+          "content": "ok",
+          "isError": false
+        },
+        {
+          "kind": "tool_result",
+          "toolUseId": "t1",
+          "content": "ok",
+          "isError": false
+        }
+      ],
+      "createdAt": 1796009765460,
+      "startedAt": 1700000002000
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

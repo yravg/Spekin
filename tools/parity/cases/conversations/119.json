@@ -1,0 +1,16 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/meranti-no-chat/comments",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": "conversation not found"
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

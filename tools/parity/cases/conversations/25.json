@@ -1,0 +1,74 @@
+{
+  "method": "PUT",
+  "path": "/api/projects/meranti-talk/conversations/meranti-talk-first/messages/meranti-u1",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "id": "meranti-u1",
+    "role": "user",
+    "content": "Add a berth column to the gate log",
+    "createdAt": 1700000001000,
+    "sessionMode": "design",
+    "attachments": [
+      {
+        "path": "refs/gate.png",
+        "name": "gate.png",
+        "kind": "image"
+      }
+    ],
+    "commentAttachments": [
+      {
+        "id": "c1",
+        "comment": "wider"
+      }
+    ],
+    "preTurnFileNames": [
+      "index.html"
+    ],
+    "runContext": {
+      "plugins": []
+    },
+    "appliedPluginSnapshot": {
+      "pluginId": "example-web-prototype"
+    }
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "message": {
+      "id": "meranti-u1",
+      "role": "user",
+      "content": "Add a berth column to the gate log",
+      "attachments": [
+        {
+          "path": "refs/gate.png",
+          "name": "gate.png",
+          "kind": "image"
+        }
+      ],
+      "commentAttachments": [
+        {
+          "id": "c1",
+          "comment": "wider"
+        }
+      ],
+      "preTurnFileNames": [
+        "index.html"
+      ],
+      "sessionMode": "design",
+      "runContext": {
+        "plugins": []
+      },
+      "appliedPluginSnapshot": {
+        "pluginId": "example-web-prototype"
+      },
+      "createdAt": 1700000001000
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

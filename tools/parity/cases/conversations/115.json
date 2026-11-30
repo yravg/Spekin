@@ -1,0 +1,136 @@
+{
+  "method": "GET",
+  "path": "/api/projects/meranti-talk/conversations/32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4/comments",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "comments": [
+      {
+        "id": "cmt_cc5ce76414504a6f9af22b9b62289421",
+        "projectId": "meranti-talk",
+        "conversationId": "32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4",
+        "filePath": "index.html",
+        "sourceFileId": "524ca942-7ca1-4409-9ca5-ad33e746a0ef",
+        "elementId": "hero",
+        "selector": "#hero",
+        "label": "Title",
+        "text": "Berth board today",
+        "position": {
+          "x": 1,
+          "y": 3,
+          "width": 0,
+          "height": 11
+        },
+        "htmlHint": "<h1 id=\"hero\">",
+        "selectionKind": "element",
+        "slideIndex": 0,
+        "note": "Blue, not navy",
+        "attachments": [],
+        "status": "open",
+        "createdAt": 1796009768068,
+        "updatedAt": 1796009769001,
+        "lastGoodPosition": {
+          "x": 4,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "pinSeq": 1,
+        "sortKey": 2.5
+      },
+      {
+        "id": "cmt_67f9fd2fc093452e8201da0d599ea3a5",
+        "projectId": "meranti-talk",
+        "conversationId": "32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4",
+        "filePath": "berths.css",
+        "elementId": "row",
+        "selector": "#hero",
+        "label": "Hero",
+        "text": "Berth board today",
+        "position": {
+          "x": 1,
+          "y": 3,
+          "width": 0,
+          "height": 11
+        },
+        "htmlHint": "<h1 id=\"hero\">",
+        "style": {
+          "fontSize": "14px"
+        },
+        "selectionKind": "pod",
+        "memberCount": 1,
+        "podMembers": [
+          {
+            "elementId": "a",
+            "selector": ".a",
+            "label": "A",
+            "text": "one two",
+            "position": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0
+            },
+            "htmlHint": "",
+            "style": {
+              "color": "red"
+            }
+          }
+        ],
+        "slideIndex": 2,
+        "note": "",
+        "attachments": [
+          {
+            "path": "shots/gate.png",
+            "name": "gate.png"
+          },
+          {
+            "path": "shots/b.png",
+            "name": "B"
+          }
+        ],
+        "status": "open",
+        "createdAt": 1796009768109,
+        "updatedAt": 1796009768109,
+        "anchoredVersion": 3,
+        "pinSeq": 1,
+        "sortKey": 1
+      },
+      {
+        "id": "cmt_e147a71bc0714e249b6d3189e8a8fc79",
+        "projectId": "meranti-talk",
+        "conversationId": "32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4",
+        "filePath": "index.html",
+        "sourceFileId": "524ca942-7ca1-4409-9ca5-ad33e746a0ef",
+        "elementId": "empty",
+        "selector": "#hero",
+        "label": "Hero",
+        "text": "Berth board today",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "htmlHint": "<h1 id=\"hero\">",
+        "selectionKind": "pod",
+        "memberCount": 2,
+        "podMembers": [],
+        "note": "Pod without members",
+        "attachments": [],
+        "status": "open",
+        "createdAt": 1796009768152,
+        "updatedAt": 1796009768152,
+        "pinSeq": 2,
+        "sortKey": 2
+      }
+    ]
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "method": "POST",
+  "path": "/api/projects/meranti-talk/conversations",
+  "query": "",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body": {
+    "seedFromConversationId": "32b73f48-fe49-4cda-a9d8-3aa0e8b6b8d4"
+  },
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "conversation": {
+      "id": "021c939f-27ff-4ce9-9d3b-4e0ed06bf3c8",
+      "projectId": "meranti-talk",
+      "title": "Berth planning (1)",
+      "sessionMode": "chat",
+      "messageCount": 0,
+      "createdAt": 1796009767487,
+      "updatedAt": 1796009767487
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}
