@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLACK, designMd, styleWith, TOKENS } from '../intake/fakes.testutil';
 import { settle } from '../planning/fakes.testutil';
-import { isDraftAccepted } from './live-style';
+import { hasChanges, isDraftAccepted } from './live-style';
 import { learnPrompt } from './style-prompts';
 
 const running = { phase: 'working' as const, runId: 'r', startedAt: 1, step: '', agentName: 'Claude Code', tokens: 0 };
@@ -71,6 +71,7 @@ describe('live style (OD-A5)', () => {
     expect(style.state().view?.accepted?.tokens.map((t) => t.name)).toEqual(['font.body']);
     // The dismissed row is still in the file, and the draft still reads as accepted.
     expect(isDraftAccepted(style.state())).toBe(true);
+    expect(hasChanges(style.state())).toBe(false);
   });
 
   it('an open conflict keeps the confirmed value, so nothing new is left to accept', async () => {
@@ -80,8 +81,10 @@ describe('live style (OD-A5)', () => {
     engine.put('DESIGN.md', designMd([['color.primary', BLACK], TOKENS[1]!]));
     await style.refresh();
     expect(style.state().view?.tokens[0]?.state).toBe('conflict');
-    expect(isDraftAccepted(style.state())).toBe(true);
+    expect(hasChanges(style.state())).toBe(false);
+    expect(isDraftAccepted(style.state())).toBe(false);
     await style.choose('color.primary', 'accept');
+    expect(hasChanges(style.state())).toBe(true);
     expect(isDraftAccepted(style.state())).toBe(false);
   });
 

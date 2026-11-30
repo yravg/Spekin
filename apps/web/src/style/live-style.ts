@@ -59,8 +59,11 @@ export interface LiveStyle {
   accept(): Promise<boolean>;
 }
 
-/** Accepting the draft would change nothing, or there is no draft to differ from the revision. */
-export const isDraftAccepted = ({ draft, view }: Pick<StyleState, 'draft' | 'view'>) => !!view?.accepted && (!draft || view.proposed === view.accepted.content);
+/** Accept whole draft would record something: there is a draft and it would change the revision. */
+export const hasChanges = ({ draft, view }: Pick<StyleState, 'draft' | 'view'>) => !!draft && (!view?.accepted || view.proposed !== view.accepted.content);
+
+/** The revision holds the draft: nothing to record and no conflict left open. */
+export const isDraftAccepted = (state: Pick<StyleState, 'draft' | 'view'>) => !!state.view?.accepted && !hasChanges(state) && !state.view.tokens.some((t) => t.state === 'conflict');
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

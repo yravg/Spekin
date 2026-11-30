@@ -359,6 +359,7 @@ try {
   // 7. A later draft changes nothing that is read until the whole draft is accepted again.
   await send('Set color.primary to #0a7d55');
   await until('two tokens now conflict with r1', async () => (await tokenState('color.primary')) === 'conflict' && (await tokenState('space.md')) === 'conflict' && (await token('radius.md').count()) === 0);
+  check((await screen('S30').innerText()).includes('Draft changed since r1') && (await whole().count()) === 0, 'open conflicts show as a change, with nothing to accept yet');
   await until('both choices of a conflict can be pressed', async () => (await work.getByRole('button', { name: 'Keep confirmed color.primary' }).isEnabled()) && (await work.getByRole('button', { name: 'Propose the inferred one for color.primary' }).isEnabled()));
   await sleep(400); // the buttons fade in from disabled
   await shot('s30-conflict');

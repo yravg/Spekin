@@ -255,7 +255,14 @@ describe('S30 style', () => {
     await draw('/p/p-1/design?artifact=style', style);
     expect(token('color.primary').textContent).toContain('Conflict');
     expect(token('color.primary').textContent).toContain('accepted: ' + BLUE);
+    // An open conflict is a difference to decide, though a whole accept would change nothing.
+    expect(text()).toContain('Draft changed since r1');
+    expect(button('Accept whole draft')).toBeUndefined();
+    await click(tab('Design system'));
+    expect(text()).toContain('The draft differs from r1.');
+    await click(tab('Style'));
     await click(named('Keep confirmed color.primary'));
+    expect(text()).toContain('Accepted r1');
     expect(token('color.primary').textContent).toContain('confirmed r1 kept');
     expect(token('color.primary').querySelector('code')?.textContent).toBe(BLUE);
     expect(button('Accept whole draft')).toBeUndefined();

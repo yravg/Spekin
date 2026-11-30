@@ -9,7 +9,7 @@ import { designPath } from '../shell/designPath';
 import { Btn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
-import { isDraftAccepted, type LiveStyle, type StyleState } from './live-style';
+import { hasChanges, isDraftAccepted, type LiveStyle, type StyleState } from './live-style';
 import { isStylePrompt } from './style-prompts';
 import { designBody, TokenList, withStates } from './TokenList';
 
@@ -117,7 +117,7 @@ export function LiveStyleScreen({
           >
             {state.draft ? 'Learn again' : 'Learn style'}
           </button>
-          {state.draft && !isDraftAccepted(state) ? (
+          {hasChanges(state) ? (
             <button
               type="button"
               className="sp-btn ink sm"
