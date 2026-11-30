@@ -33,6 +33,10 @@ pub(crate) struct AgentDef {
     /// Only DeepSeek Harness has one: its profile must answer one probe frame.
     pub compatibility_probe: Option<Command>,
     pub model_file: Option<ModelFile>,
+    /// The command that gives the model list, for the agents the engine runs one for.
+    pub model_probe: Option<ModelProbe>,
+    /// What the definition adds to the CLI's environment.
+    pub env: BTreeMap<String, String>,
     pub fallback_models: Vec<Value>,
     /// What the engine shows of the definition in `/api/agents`, install links included.
     pub public: Map<String, Value>,
@@ -60,6 +64,28 @@ pub(crate) struct VersionPolicy {
 pub(crate) struct Command {
     pub args: Vec<String>,
     pub timeout_ms: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ModelProbe {
+    pub kind: ProbeKind,
+    pub args: Vec<String>,
+    pub timeout_ms: u64,
+}
+
+/// How the engine talks to the CLI for its models.
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum ProbeKind {
+    /// Run it and read what it prints; the parser goes by the agent.
+    List,
+    /// `pi --list-models`.
+    Pi,
+    /// The AMR (vela) catalog, with retries.
+    Amr,
+    /// An ACP handshake over the process's input and output.
+    Acp,
 }
 
 #[derive(Deserialize, Clone, Copy)]

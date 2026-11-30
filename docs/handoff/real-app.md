@@ -468,12 +468,13 @@ Folder pickers, "Open in …" and a CLI's own sign-in act on the Mac, as they sa
 | Card | What | Needs | Status |
 |---|---|---|---|
 | OD-B0 | `npm run gate:od`: records requests and responses from the daemon, replays them against the Rust server, and diffs (ignoring ids, timestamps and versions by rule). See [How the parity gate works](#how-the-parity-gate-works). | OD-A2 (not needed for the tool) | done, part open (branch `od-b0-parity-gate`): recorder, gate, rules and first cases (`health`, `agents`) built. Open: recording by itself during `npm run e2e:live` (ids and order for stateful groups: done in OD-B2). |
-| OD-B1 | The `health` and `agents` groups in Rust (`crates/spekin-server/src/{health.rs,agents/}`): find the CLIs, read version and sign-in state, same paths and answers. See [OD-B1](#od-b1-health-and-agents-in-rust-29-nov-2026). | OD-B0 | done, part open (branch `od-b1-port-health-agents`, code `957da4d`, no pull request): both groups 100% in `ported.json`, checked in `npm run gate:od:fixture` and CI. Open: model lists that need the CLI run beyond its probes; the two action routes' real work; the switch of the web app. |
+| OD-B1 | The `health` and `agents` groups in Rust (`crates/spekin-server/src/{health.rs,agents/}`): find the CLIs, read version and sign-in state, same paths and answers. See [OD-B1](#od-b1-health-and-agents-in-rust-29-nov-2026). | OD-B0 | done, part open (branch `od-b1-port-health-agents`, code `957da4d`, no pull request): both groups 100% in `ported.json`, checked in `npm run gate:od:fixture` and CI. Open: the two action routes' real work. Model lists and the switch of the agent list: done in OD-B6. |
 | OD-B2 | The `projects` group in Rust (`crates/spekin-server/src/projects/`): list, create, read, update, delete, workspace scope, tabs, share state; the gate handles stateful groups. See [OD-B2](#od-b2-projects-in-rust-30-nov-2026). | OD-B0 | done, part open (branch `od-b2-port-projects`, code `01a1754`, no pull request): `projects` 100% on 85 cases and listed in `ported.json`. Open: the sub-resources of a project (files, conversations, events, duplicate), plugin and workspace creation, the switch of the web app. |
 | OD-B3 | The `files` group in Rust (`crates/spekin-server/src/files/`): list, read, write, upload, delete, rename, folders, search, page versions and preview addresses of a project's files, on the engine's own folders. See [OD-B3](#od-b3-project-files-in-rust-30-nov-2026). | OD-B2 | done, part open (branch `od-b3-port-files`, code `b8caa40`, no pull request): `files` 100% on 156 cases and listed in `ported.json`. Open: preview bridge scripts (Spekin's element picking needs one), artifact manifest writes, text, powered and document previews, the switch of the web app. |
 | OD-B4 | The `previews` group in Rust (`crates/spekin-server/src/files/{bridges.rs,bridges/}`): the preview bridge scripts the engine adds to a page, the preview base and scopes, the Vite built-page swap, and the engine's headers on them. See [OD-B4](#od-b4-preview-routes-and-bridge-scripts-in-rust-30-nov-2026), which holds the switch plan for `files` and `previews`. | OD-B3 | done, part open (branch `od-b4-port-preview`, code `c874395`, no pull request): `previews` 100% on 69 cases and listed in `ported.json`. Open: powered and text previews, the workspace link rewrite, artifact manifest writes, the switch of the web app. |
-| OD-B5 | The first switch: `SPEKIN_ENGINE_ROUTES=rust|daemon` sends the ported reads to Rust, which reads the engine's own records. See [OD-B5](#od-b5-the-first-switch-to-rust-30-nov-2026). | OD-B4 | done, part open (branch `od-b5-switch-rust`, code `ee39889`, no pull request): default `rust`; `e2e:live:both` 9 of 9 pass in both modes. Open: every change stays with the daemon; the project list; agents stay with the daemon until the live model probes are ported (lead). A misrouted test run wrote 22 made-up Meranti records into ~/.spekin; the lead checked nothing referred to them and removed them (30 Nov). |
-| OD-B6… | One card per further API group, in the order Spekin uses them (conversations, runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
+| OD-B5 | The first switch: `SPEKIN_ENGINE_ROUTES=rust|daemon` sends the ported reads to Rust, which reads the engine's own records. See [OD-B5](#od-b5-the-first-switch-to-rust-30-nov-2026). | OD-B4 | done, part open (branch `od-b5-switch-rust`, code `ee39889`, no pull request): default `rust`; `e2e:live:both` 9 of 9 pass in both modes. Open: every change stays with the daemon; the project list; agents stayed with the daemon until OD-B6 ported the live model probes. A misrouted test run wrote 22 made-up Meranti records into ~/.spekin; the lead checked nothing referred to them and removed them (30 Nov). |
+| OD-B6 | Agent model lists in Rust: the same probes, timeouts, parsing and fallback as the daemon; then the agent list switches to Rust. See [OD-B6](#od-b6-agent-model-lists-in-rust-30-nov-2026). | OD-B5 | done, part open (branch `od-b6-agent-models`, code `18eabcd`, no pull request): all 27 agents identical to the daemon on one computer; `GET agents` goes to Rust. Open: the daemon still checks a run's effort and tier against its own model list; actions stay with the daemon. |
+| OD-B7… | One card per further API group, in the order Spekin uses them (conversations, runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
 
 Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (project create in core, WIP) and `ra-2a-runner` (Rust runner for claude CLI, API key and a fake, WIP).
 
@@ -532,6 +533,12 @@ SPEKIN_RECORD_PORT=9187 node tools/parity/fixture.mjs run -- node tools/parity/s
 # self-check: the daemon against its own cases, 100%. For projects restart terminal 1 on a new folder first.
 SPK_API_PORT=9186 SPEKIN_PARITY_TARGET=engine node tools/parity/fixture.mjs run -- npm run gate:od
 node tools/parity/fixture.mjs run -- npm run gate:od                     # the Rust server of npm run app
+```
+
+**Model-list computers (OD-B6).** `computers.mjs` writes four more made-up computers (`live`, `failing`, `hanging`, `missing`) with a fake CLI for every agent that is asked for its models. `gate:od:fixture` starts the Rust server once in each, after the OD-B1 computer. A group in `rules.json` names its computer (`"computer"`), takes another group's rules (`"like": "agents"`) and may allow more time (`"timeoutMs"`); `npm run gate:od` alone skips these groups and says so. To record one again (needs the built engine; it starts and stops its own daemon and recorder):
+
+```sh
+rm -rf tools/parity/cases/agents-live && node tools/parity/fixture.mjs record live   # also failing, hanging, missing
 ```
 
 Never record the two action routes for the agent they support (`antigravity`, `deepseek-harness` with `dsh` found): the engine would open a terminal or install software.
@@ -776,7 +783,7 @@ one writer for version records.
 
 | To Rust | Stays with the daemon |
 |---|---|
-| `GET health` | `GET agents` (lead: Rust has fallback model lists for most CLIs; the daemon asks each CLI), the project list (it carries run statuses, which are not ported) |
+| `GET health` (OD-B6 added `GET agents`) | `GET agents` (until OD-B6: Rust had fallback model lists for most CLIs), the project list (it carries run statuses, which are not ported) |
 | `GET` a project, its `workspace-scope`, `tabs`, `files`, `files/{path}` (a version list only with `bootstrap=0`), `versions/{id}`, `folders`, `search`, `preview-url` | every change: create, update, delete, tabs, write, upload, folders, rename, version create and restore |
 | `GET`, `HEAD` `raw/` and `preview/{scope}/` (both address forms, with and without `/od`); `POST preview/{scope}/renew` | runs, chat, events, share state, `powered/`, `text-preview/`, `files/{name}/preview`, design systems, plugins and all else |
 | | workspace requests, `odPreviewBridge[]`, powered-preview referers, any other or foreign `Origin` (including `Origin: null` on `raw/`), `.`/`..` path parts |
@@ -809,10 +816,105 @@ A project call goes to Rust only when `GET /od/api/spekin/served?project=&scope=
 **Open, with a recommendation:**
 1. Writes to Rust: after artifact manifest writes, plugin snapshots and run statuses are ported; move all writes of a group at once, so there is one writer.
 2. `Origin: null` on `raw/`: unchanged (the proxy leaves it to the daemon, which allows it). Recommendation: keep, and decide when `raw` has no daemon fallback (OD-B4's open decision).
-3. Hermes model list: port the live model probe if the owner picks Hermes models in S36.
+3. Hermes model list: done in OD-B6 (the live model probes are ported).
 4. Torn reads during in-place daemon writes: leave until writes move to Rust.
 
 **Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24, the real claude CLI (mock only), workspace pages and AMR models signed in to Spekin cloud through the UI in `rust` mode, a Rust restart with a page open (only an unknown scope), imported-folder and powered-preview refusals in a browser (tests only), the Vite, large-file and motion reads on OpenDesign's screen (compared by API only), element picking on OpenDesign's screen, a tailnet preview from another device, whether the claude CLI writes files atomically, a release build of the server.
+
+### OD-B6: agent model lists in Rust (30 Nov 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b6-agent-models (pushed, no pull request; the lead opens and
+merges). Read AGENTS.md, then docs/handoff/real-app.md ("How the parity gate works", "OD-B5" and
+"OD-B6"). Run: git submodule update --init vendor/open-design && npm ci && npm run gate &&
+npm run gate:od:fixture (both exit 0; the second takes over a minute, one made-up computer hangs on
+purpose), then npm run e2e:live:both (needs chromium and claude, and free ports: set OD_<card>_*_PORT
+and SPEKIN_CLOUD_PORT if the defaults are taken). Never run gate:od, a proof or a probe against a
+running app you did not start. Next step: the lead's review and merge, and a decision on open item 1
+of "OD-B6" (run effort and service tier are checked against the daemon's own model list).
+```
+
+**What it does.** The Rust server asks each CLI for its models as the engine does (OpenDesign commit `556ccc5`), and `GET /od/api/agents` (with and without `stream=1`) is now answered by Rust in `rust` mode. Its two actions (sign-in launch, companion install) and everything else about agents stay with the daemon.
+
+**Where:** `crates/spekin-server/src/agents/`: `models.rs` (which way each agent is asked, fallback, remembered AMR list), `lists.rs` (parsers), `acp.rs` (the ACP handshake), `vela.rs` (AMR catalog), `probe.rs` (one process, or one conversation over stdin and stdout). The commands and timeouts are data in `definitions.json` (`modelProbe`), taken from the built engine by `node tools/parity/agent-defs.mjs`.
+
+| Agent | Command (arguments only, no shell) | Time limit |
+|---|---|---|
+| codex | `debug models` | 5 s |
+| opencode | `models --verbose` | 15 s |
+| cursor-agent | `models` | 5 s |
+| grok-build | `models` | 10 s |
+| codebuddy | `--help` | 10 s |
+| deepseek-harness | `--profile open-design --models` | 10 s |
+| pi | `--list-models` | 60 s |
+| AMR | `vela model list --all --format json`; retried after 250 and 750 ms only for errors the engine retries | 10 s each, 1 MB |
+| devin | `--permission-mode dangerous --respect-workspace-trust false acp` (ACP) | 15 s (`OD_ACP_TIMEOUT_MS`) |
+| hermes | `acp --accept-hooks` (ACP) | same |
+| trae-cli | `acp serve` (ACP) | same |
+| kimi, kiro, kilo, reasonix | `acp` (ACP) | same |
+| vibe | no arguments (ACP) | same |
+| claude, qwen | their own files; nothing is run (OD-B1) | |
+| every other agent | nothing; the table's fallback list | |
+
+ACP sends `initialize`, then `session/new`, and nothing else. A probe that fails, hangs or says nothing gives the table's fallback list with `modelsSource: "fallback"`; AMR first uses the last live list this server saw for the same profile. Nothing else is cached.
+
+**Parity.** `tools/parity/computers.mjs` writes fake CLIs (fictional model names) for the 16 agents that are asked, in four made-up computers: `live`, `failing`, `hanging` and `missing`. Their cases (groups `agents-live`, `agents-failing`, `agents-hanging`, `agents-missing`, recorded from the daemon; `live` also with `stream=1`) are in `ported.json`. On the live computer the daemon answered all 16 as `live`; on the failing and hanging ones all as `fallback`. A wrong argument for one agent was tried by hand and failed `agents-live`.
+
+**Comparison on one computer (30 Nov).** The daemon and the Rust server of one `npm run app`, free ports, a throwaway data folder. All 27 agents identical, twice: ids, availability, sign-in state, version, model source, model ids and details, path and diagnostics (searched folders compared only as present). The `stream=1` answers were identical too, with `done` last. Daemon answers took 1.6 to 2.2 s, Rust 1.5 to 1.9 s. Count = number of models.
+
+| Agent | Installed there | Daemon | Rust |
+|---|---|---|---|
+| amr | yes | 0 | 0 |
+| claude | yes | 11 | 11 |
+| opencode | yes | 7 | 7 |
+| byok-opencode | yes | 1 | 1 |
+| hermes | yes | 142 | 142 |
+| cursor-agent | yes | 5 | 5 |
+| antigravity | yes | 9 | 9 |
+| codex | no | 11 | 11 |
+| devin | no | 8 | 8 |
+| trae-cli | no | 1 | 1 |
+| grok-build | no | 6 | 6 |
+| kimi | no | 4 | 4 |
+| qwen | no | 3 | 3 |
+| qoder | no | 6 | 6 |
+| copilot | no | 3 | 3 |
+| amp | no | 4 | 4 |
+| pi | no | 7 | 7 |
+| kiro | no | 1 | 1 |
+| kilo | no | 1 | 1 |
+| vibe | no | 1 | 1 |
+| deepseek | no | 3 | 3 |
+| deepseek-harness | no | 1 | 1 |
+| aider | no | 5 | 5 |
+| reasonix | no | 3 | 3 |
+| codebuddy | no | 1 | 1 |
+| mimo | no | 1 | 1 |
+| atomcode | no | 6 | 6 |
+
+Live there: hermes. Fallback in both: amr (signed out, and again signed in to a local Spekin cloud with a made-up account, whose model list is empty) and opencode.
+
+**Differences from the engine** (none shows in the recordings or the comparison; OD-B1's other points still hold):
+
+- The engine adds the macOS system proxy settings to a probe's environment, and for AMR its analytics identity (when telemetry is on) and its packaged endpoint binding. Rust does not.
+- Rust remembers an AMR live list only from its own detections; the engine also from `/api/amr/models` and from runs.
+- An ACP probe runs in the temporary folder (the engine: its own working folder), is stopped by closing its input, waiting 2 s and then killing it (the engine sends `SIGTERM`), has its output capped at 8 MB, and `OD_ACP_TIMEOUT_MS=0` means 24 hours.
+- AMR's order approximates `localeCompare` for ASCII ids. The order of number-like variant keys in OpenCode's list, and the retry on one JavaScript-only JSON error text, are not copied.
+
+**Open, with a recommendation:**
+1. The daemon checks a run's reasoning effort and service tier against **its own** live model list (`server.ts`). Any model id is still accepted. With the picker served by Rust, the daemon's list is refreshed only when it detects agents itself (at its start, and on calls that stay with it), so an effort or tier a CLI added since then may be dropped from a run until the app restarts. Not seen in a proof. Recommendation: accept for now; when runs move to Rust this goes away. If it matters sooner, have the proxy also ask the daemon to detect (in the background) when it sends the agent list to Rust.
+2. The macOS system proxy: port it if a CLI's live list needs a proxy on the owner's computer.
+
+**Evidence (macOS; code `18eabcd`):**
+- `npm run gate` exit 0 (vitest 635/635; Rust tests pass). `cargo test --release` 620 passed, 0 failed. `cargo clippy --release --all-targets -- -D warnings` clean. `node tools/parity/agent-defs.mjs --check` OK.
+- `npm run gate:od:fixture` exit 0: `health`, `agents`, `projects`, `files`, `previews` and the four model-list groups all 100% (about 75 s, no process left behind).
+- `npm run e2e:live:both` on its own ports: 9 proofs (od-a1 to a7, a9, b5) pass with `daemon` and again with `rust` (exit 0, 0 failed checks). Engine calls Rust / daemon in `rust` mode: A1 20/14, A2 40/44, A3 123/46, A4 243/29, A5 126/51, A6 193/41, A7 68/17, A9 194/70, B5 21/95; in `daemon` mode Rust answered 0 in every proof. In both A1 modes S36 counts 5 of 25 agents.
+- `npm run e2e:sweep` against a dev server on its own port: 163/163 states pass.
+- New tests: `tests/agent_models.rs` (18, written and seen failing first), the route table in `od-engine-routes.test.ts` (3 failed before the change), `computers.test.mjs`; `od-b5.mjs` now requires the same ids, availability, sign-in state and model ids from both servers. No board changed.
+
+**Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24; the live lists of CLIs not installed on that computer (fake CLIs only); a non-empty AMR cloud catalog live; the model picker in a browser with the switch on; a run started with an effort or tier after the switch.
 
 ## Not checked yet
 
@@ -821,7 +923,7 @@ A project call goes to Rust only when `GET /od/api/spekin/served?project=&scope=
 
 ## Where it stands (lead, 30 Nov 2026)
 
-**Phase A is done.** Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-A3b (#110), OD-A7 (#109), OD-A4 (#111), OD-A5 (#112), OD-A6 (#113). Phase B so far: OD-B0 (#98), OD-B1 health and agents (#105), OD-B2 projects (#106). The other lead session's track: OD-C1 to OD-C13 (see opendesign-parity.md).
+**Phase A is done.** Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-A3b (#110), OD-A7 (#109), OD-A4 (#111), OD-A5 (#112), OD-A6 (#113). Phase B so far: OD-B0 (#98), OD-B1 health and agents (#105), OD-B2 projects (#106). OD-B6 (agent model lists in Rust; the agent list is read from Rust) is pushed on branch `od-b6-agent-models`, not merged ([OD-B6](#od-b6-agent-model-lists-in-rust-30-nov-2026)). The other lead session's track: OD-C1 to OD-C13 (see opendesign-parity.md).
 
 `npm run app` on the owner's Mac is the real product: create a project from an idea; planning writes interview, decisions, pitch and spec; design runs with the local claude CLI write real HTML frames; edit one element, make takes, compare, accept, reject, revert; upload references, learn a style, accept DESIGN.md; hand off a deterministic zip of accepted revisions with a sha256 manifest; export the planning files. Local agent runs record tokens and charge no Spekin credits (ADR 0005). `npm run e2e:live` runs 7 proofs (od-a1 to od-a7) with a mock claude.
 

@@ -218,12 +218,12 @@ try {
   await compare('b5-engine');
   {
     const [a, b] = await Promise.all([daemon('/api/agents'), rust('/od/api/agents')]);
-    const brief = (r) => Object.fromEntries(r.json.agents.map((x) => [x.id, [x.available, x.authStatus ?? null, (x.models ?? []).length]]));
+    // OD-B6: availability, sign-in state and the model ids, in order, for every agent.
+    const brief = (r) => Object.fromEntries(r.json.agents.map((x) => [x.id, [x.available, x.authStatus ?? null, (x.models ?? []).map((m) => m.id)]]));
     const [da, ra] = [brief(a), brief(b)];
     const detected = Object.keys(da).filter((k) => da[k][0]);
-    check(isDeepStrictEqual(Object.keys(da).sort(), Object.keys(ra).sort()) && detected.every((k) => ra[k]?.[0] === true && ra[k][1] === da[k][1]), 'agents: the same ' + Object.keys(ra).length + ' ids; every agent the daemon detects (' + detected.join(', ') + ') is detected by Rust with the same sign-in state');
-    const models = Object.keys(da).filter((k) => da[k][0] && da[k][2] !== ra[k]?.[2]);
-    note('agents: model lists of detected agents that differ in length (daemon/Rust): ' + (models.length ? models.map((k) => k + ' ' + da[k][2] + '/' + ra[k][2]).join(', ') : 'none') + '; availability differs for: ' + (Object.keys(da).filter((k) => da[k][0] !== ra[k]?.[0]).join(', ') || 'none'));
+    const differ = [...new Set([...Object.keys(da), ...Object.keys(ra)])].filter((k) => !isDeepStrictEqual(da[k], ra[k]));
+    check(differ.length === 0, 'agents: the same ' + Object.keys(ra).length + ' ids, availability, sign-in state and model ids from the daemon and Rust (detected: ' + detected.map((k) => k + ' ' + da[k][2].length).join(', ') + ')' + (differ.length ? '; differs: ' + differ.join(', ') : ''));
   }
 
   // The reads that rewrite or split a page: over 2 MB (and a byte range of it), the motion player, and a
@@ -285,7 +285,7 @@ try {
   }
   pass(ported.length + ' ported reads through the app: 200, all answered by ' + engineMode);
   const agents = await app('/od/api/agents');
-  check(agents.status === 200 && agents.who === 'daemon', 'agent model lists through the app come from the daemon in either mode (it asks each CLI; Rust has fallback lists)');
+  check(agents.status === 200 && agents.who === engineMode && Array.isArray(agents.json?.agents), 'the agent list through the app: HTTP ' + agents.status + ' from ' + agents.who + ', expected ' + engineMode);
   const renewed = await app('/od' + ownPreview.replace(/\/preview\/([^/]+)\/.*$/, '/preview/$1/renew'), { method: 'POST', headers: { 'x-od-preview-scope-renewal': '1' }, body: {} });
   check(renewed.status === 200 && renewed.who === engineMode, 'preview renew through the app: HTTP ' + renewed.status + ' from ' + renewed.who + (renewed.status === 200 ? '' : ' ' + renewed.bytes.toString().slice(0, 200)));
   const bare = await app(ownPreview);

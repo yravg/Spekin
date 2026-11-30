@@ -29,7 +29,7 @@ npm run app                # live mode: OpenDesign engine :8790, API :8787, app 
                            # and $SPEKIN_DATA/projects (Spekin's stages, state and ledger). `npm run server` needs SPEKIN_DATA set for real projects.
                            # Also Spekin cloud :8791 (SPEKIN_CLOUD_PORT; SPEKIN_CLOUD=off turns it off; SPEKIN_VELA_OPEN_BROWSER=0 keeps sign-in from opening your browser).
                            # The first run builds vendor/open-design (needs network; uses npx pnpm@10.33.2). Engine telemetry is off.
-                           # SPEKIN_ENGINE_ROUTES=rust (default, OD-B5): ported engine reads (health, project, file and preview reads) come from the Rust server; agents and every change stay with the daemon; =daemon is the fallback; npm run e2e:live:both proves both.
+                           # SPEKIN_ENGINE_ROUTES=rust (default, OD-B5): ported engine reads (health, the agent list since OD-B6, project, file and preview reads) come from the Rust server; every change and the agent actions stay with the daemon; =daemon is the fallback; npm run e2e:live:both proves both.
 npm run e2e:live           # live proofs tools/e2e/live/od-a*.mjs: they start the app themselves (od-a1 5179/9179/9180, od-a2 5189/9189/9190/9191; needs chromium and claude)
 tailscale serve --bg --https=8447 http://127.0.0.1:5173   # owner's Mac: https://<mac>.ts.net:8447. With npm run app, other devices open the link it prints (?spk=…; token in $SPEKIN_DATA/tailnet-token; npm run app -- --new-tailnet-token locks old ones; never --tcp or Funnel); npm run dev shows sample data only. OD-A11, docs/handoff/real-app.md
 npm run canvas:serve       # boards http://127.0.0.1:5180

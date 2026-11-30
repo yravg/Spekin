@@ -277,11 +277,19 @@ export function normalise(value, rules = {}) {
  * that its data folder is empty (`fresh`).
  */
 export function rulesFor(file, group) {
-  const own = file?.groups?.[group] ?? {};
+  // `like` borrows another group's rules (the model-list computers share the agents rules, OD-B6).
+  const named = file?.groups?.[group] ?? {};
+  const own = named.like ? { ...file.groups[named.like], ...named } : named;
   const list = (kind) => [...(file?.all?.[kind] ?? []), ...(own[kind] ?? [])];
   const rules = { ignore: list('ignore'), unordered: list('unordered'), private: list('private') };
-  for (const key of ['stateful', 'mount', 'capture', 'fresh', 'after', 'setup', 'headers', 'stricter']) if (own[key] !== undefined) rules[key] = own[key];
+  for (const key of ['stateful', 'mount', 'capture', 'fresh', 'after', 'setup', 'headers', 'stricter', 'computer', 'timeoutMs']) if (own[key] !== undefined) rules[key] = own[key];
   return rules;
+}
+
+/** The cases and required groups of one made-up computer (`undefined`: the detection computer). */
+export function onComputer(cases, rules, ported, computer) {
+  const here = (group) => rulesFor(rules, group).computer === computer;
+  return { cases: Object.fromEntries(Object.entries(cases).filter(([group]) => here(group))), ported: ported.filter(here) };
 }
 
 // ---- Stateful groups: ids the server creates (card OD-B2) ----
