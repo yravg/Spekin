@@ -94,15 +94,16 @@ try {
   check(health.status === 200 && healthBody.ok === true, 'GET /od/api/health -> 200, engine ' + healthBody.version);
   const foreign = await fetch(WEB + '/od/api/agents', { headers: { Origin: 'https://example.invalid' } });
   check(foreign.status === 403, 'another site is refused through the proxy (GET /od/api/agents with a foreign Origin -> 403)');
-  // The engine runs programs on this computer, so the proxy serves it to this computer only: not to a
-  // request passed on by another proxy (tailscale serve keeps the tailnet name and adds X-Forwarded-*).
+  // The engine runs programs on this computer, so it is served to this computer only: a request under a
+  // tailnet name, or passed on by another proxy (tailscale serve adds X-Forwarded-*), needs this
+  // install's token (OD-A11, od-a11.mjs) and gets 401 without it.
   const asked = (headers) =>
     new Promise((resolve, reject) => {
       httpGet({ host: '127.0.0.1', port: PORTS.web, path: '/od/api/agents', headers }, (res) => (res.resume(), resolve(res.statusCode))).on('error', reject);
     });
   const remote = await asked({ host: 'mac.example.ts.net' });
   const forwarded = await asked({ 'x-forwarded-for': '100.64.0.1' });
-  check(remote === 404 && forwarded === 404, 'the engine is not served to a tailnet name (' + remote + ') or a forwarded request (' + forwarded + ')');
+  check(remote === 401 && forwarded === 401, 'the engine is not served to a tailnet name (' + remote + ') or a forwarded request (' + forwarded + ') without the token');
   const agents = (await (await fetch(WEB + '/od/api/agents')).json()).agents;
   const claude = agents.find((a) => a.id === 'claude');
   check(claude?.available === true && /\d+\.\d+/.test(claude.version ?? ''), 'the engine detects claude ' + claude?.version + ' at ' + claude?.path);

@@ -31,6 +31,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A8 | **Live polish.** The hand-off zip carries a page's linked local files; references can be removed and expire after 30 days; Markdown tables; a sample project id in live mode says so; an oversize upload answers 413. | OD-A4, OD-A5, OD-A6 | done, part open (branch `od-a8-live-polish`, no pull request; evidence and what is open: [OD-A8 evidence](#od-a8-evidence-30-nov-2026)) |
 | OD-A9 | **Live mode on tablet and phone.** Below 1024 px a real project and Projects home use the T01 layouts: frame list and one sandboxed frame, the chat in a sheet (phone) or in place of the list (tablet), review with Apply behind a confirmation, hand off with a ready sheet; 44 px targets, no sideways scroll. | OD-A4, OD-A6 | done, part open (branch `od-a9-live-tablet-phone`, no pull request; evidence and what is open: [OD-A9 evidence](#od-a9-evidence-30-nov-2026)) |
 | OD-A10 | **S30 accept follows the board** (D-S30-1). One token accepted, dismissed or edited stays in the style draft with no revision; only Accept whole draft makes one; S14, design runs and the hand-off read the last revision. | OD-A5 | done, part open (branch `od-a10-s30-board-accept`, no pull request; evidence and what is open: [OD-A10 evidence](#od-a10-evidence-30-nov-2026)) |
+| OD-A11 | **Live app over the tailnet, behind a token** (D-TAIL-1). Another device opens the link `npm run app` prints and gets the whole app: agent runs, the engine and Rust routes, review, hand off. Without the install's secret it gets 401 on everything. This computer needs no token. | OD-A9 | done, part open (branch `od-a11-tailnet-token`, no pull request; evidence, threat model and what is open: [OD-A11 evidence](#od-a11-evidence-30-nov-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -40,7 +41,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 - **Node:** install, build, native SQLite, start, health and detection work on Node 26.13.0 (OpenDesign asks for ~24; pnpm only warns). Node 24 was not tried.
 - **Telemetry:** a fresh OpenDesign config turns metrics and content on, and the daemon used the AMR sign-in it found in `~/.amr` as its run sink. `npm run app` turns it off (environment plus `app-config.json`); the engine then reports sink `none`. One hand-started probe during this card ran for a few seconds before those switches existed (temporary data folder, no agent run; its network traffic was not captured).
 - **Known failure:** the engine's interactive terminal cannot start: node-pty 1.1.0's `spawn-helper` is installed without the execute bit (`posix_spawnp failed`), because OpenDesign's pnpm settings skip that package's build script. No card uses it yet.
-- **Local only:** the `/od` proxy serves this computer only (a tailnet preview of the app gets 404 on `/od`, so S36 shows the engine as not answering there); `vite preview` has no `/od` proxy. `/api` is unchanged.
+- **Local only:** the `/od` proxy serves this computer only (a tailnet preview of the app gets 404 on `/od`, so S36 shows the engine as not answering there); `vite preview` has no `/od` proxy. `/api` is unchanged. (Changed by [OD-A11](#od-a11-evidence-30-nov-2026): `/api` is closed to other devices too, and the live app lets a tailnet device in with a token.)
 - **Live S36 is not drawn:** the loading, engine-down and no-agent states have no board. The live Local CLI view drops the board's Connector and run-settings cards (sample data), lists agents as facts (choosing one waits for OD-A3) and hides the engine's `amr` and `byok-opencode` entries.
 - **Still sample in live mode:** the project, chat, tabs and usage figures around S36 come from the Rust server's seed and the sample (OD-A2, OD-A3). The chosen source is not in the link, so a reload opens S36 on Hosted.
 - **Not checked:** a cold machine (empty pnpm store and Cargo target; the submodule fetch inside `npm run app`), the default data folder `~/.spekin`, Windows and Linux, the live card at 1024 and phone widths, GitHub CI (no pull request), `vendor/open-design/mocks` (needed from OD-A3).
@@ -429,6 +430,91 @@ On the branch with main up to #121 (OD-B6) merged in (merge commit `df94557`):
 
 - A real agent, Linux, Windows, Postgres, GitHub CI (no pull request).
 - Keyboard-only use, screen readers, S30 below 1024 px with the new buttons, `npm run e2e:offline`, `npm run gate:od:fixture`.
+
+### OD-A11 evidence (30 Nov 2026)
+
+**Continue prompt** (paste into any agent):
+
+```text
+Repo github.com/yravg/Spekin, branch od-a11-tailnet-token (card OD-A11, pushed, no pull request; the lead opens and merges).
+Read AGENTS.md, then the "OD-A11 evidence" section of docs/handoff/real-app.md. Next step: the lead reviews and merges.
+Checks that must pass: git submodule update --init vendor/open-design; npm ci; npm run gate;
+SPEKIN_CLOUD_PORT=<free> npm run e2e:live:both (set OD_<card>_*_PORT if a live app holds the defaults); with
+SPK_WEB_PORT=5245 npm run dev running: APP_URL=http://127.0.0.1:5245 npm run harness and npm run e2e:sweep (163/163).
+Never print, commit or paste a tailnet token, and never change the owner's tailscale configuration.
+```
+
+**How it works.**
+
+- **Secret:** 32 random bytes, base64url, in `$SPEKIN_DATA/tailnet-token` (mode 0600), made by the first `npm run app`; `npm run app -- --new-tailnet-token` replaces it. The web server reads the file on every request from another device, so a new token locks at once, also while the app runs (that second `npm run app` then stops on the busy port, after printing the new link). Code: `tools/app/tailnet.mjs`.
+- **Link:** `npm run app` asks `tailscale serve status --json` (read only; `SPEKIN_TAILSCALE` names another command) and prints `https://<name>.ts.net[:port]/?spk=<token>` for each HTTPS name whose root serves the web port, else one line saying how to serve it. It warns on Funnel and on a raw TCP forward to the app. It never changes tailscale.
+- **Gate:** `apps/web/od-app/tailnet-gate.ts` stands in front of the whole web server (every request and websocket upgrade, before vite's own middleware and proxy), in live mode only. "This computer" is unchanged: a loopback `Host`, no `forwarded`/`x-forwarded-*` header (now also no `tailscale-*`/`x-real-ip`) and a loopback peer. Everything else:
+
+| Request from another device | Answer |
+|---|---|
+| `Host` not `*.ts.net`, or no token file | 401 |
+| `GET ?spk=<token>` | 302 to the same address without `spk`; cookie `spk_tail` (`HttpOnly; Secure; SameSite=Strict; Path=/`, 30 days). The cookie is the time it was made, signed with the token, not the token; the server enforces the 30 days |
+| No valid cookie (also a wrong token) | 401 with a short "Spekin is locked" page: no app HTML, asset, `/api`, `/od` or socket |
+| Cookie, not `GET`/`HEAD`, `Origin` missing or not `https://<Host>` | 403 |
+| Cookie, a read with a foreign `Origin`, or `Sec-Fetch-Site` same-site or cross-site that is not a navigation | 403 |
+| Cookie, otherwise | Passed on as a local request: loopback `Host` and web `Origin`, no proxy headers, no `spk_tail`, no `spk`. The proxy, Rust and the daemon apply their own rules unchanged |
+
+- **One exception, needed and not in the card:** a sandboxed preview frame has no origin, and Chromium sends it no `SameSite=Strict` cookie with its stylesheet, picture or script requests (measured before building). So `GET`/`HEAD` under `/od/api` or `/api` `projects/{id}/preview/{scope}/…` pass without a cookie **only** when that scope (a random UUID, checked again by the server that made it) was given to a signed-in request in the last hour: the frame's own address, or the answer of `preview-url` or of a page asked with `odPreviewBridge`. Dot segments, encoded slashes and a scope never given are 401; a new token or a restart forgets all scopes.
+- **`/api`** now has the same this-computer rule as `/od` in the proxy, in every mode. In live mode the gate answers first.
+- **Sample mode** (`npm run dev`, the harness, CI, the `tools/preview/install-mac.sh` LaunchAgent): the app shows on the tailnet as before; `/api` and `/od` answer other devices 404.
+
+**Loopback addresses a browser can see, and what happens to each on another device** (`apps/web/od-app/mac-only.ts`, OpenDesign's screens):
+
+| Address | Over the tailnet |
+|---|---|
+| App calls: `/api`, `/od`, previews, event streams, live reload | Same origin. The phone proof asked for no loopback address |
+| Engine ports 8790 and 8787 | Never asked by the browser |
+| Spekin cloud (8791) sign-in page | Says "This works on the Mac only" when sign-in starts, and on any link or window to a loopback address (no dead window opens) |
+| `od-<hash>.localhost` powered previews | OpenDesign already falls back to the same-origin preview on a remote name; when a page asks for the powered one, the screen says it works on the Mac only |
+| MCP setup commands and addresses (Settings, Spekin MCP) | The screen says they are for the Mac |
+| MCP, xAI and connector account sign-in (callback to loopback) | The screen says it works on the Mac only (unit test only) |
+
+Folder pickers, "Open in …" and a CLI's own sign-in act on the Mac, as they say; they have no extra notice.
+
+**Threat model.**
+
+| Who | Can reach | Held back by |
+|---|---|---|
+| Any process or user on the Mac, agent runs included | Everything, no token (unchanged); also the token file if it runs as the owner | The Mac's own accounts |
+| A tailnet device without the token | The locked page. Under a scope it somehow learnt from a signed-in device in the last hour: that project's files, read only | The gate |
+| A tailnet device with the link or cookie | Everything the app can do on the Mac, **including agent runs, so running programs as the owner** | Keeping the link secret; rotate |
+| Another web page in the owner's browser, also on another tailnet name or port | Nothing: no cookie cross-site; same-site requests fail the `Origin` and `Sec-Fetch-Site` rules | `SameSite=Strict`, 403 |
+| A generated design in a preview frame, on a tailnet device | Preview files under given scopes only; no `/api`, no `/od` change | Sandbox, no cookie, the gate |
+| The public internet | Nothing, unless Tailscale Funnel is on: then the token is the only lock | Do not enable Funnel (warned) |
+
+**Lock it:** `npm run app -- --new-tailnet-token` (every device is out at once; open the new link again) · `tailscale serve --https=8447 off` (no way in from the tailnet) · Ctrl+C.
+
+**Risks that remain.**
+
+- The link is the key. It is in the terminal's scrollback, and in any file `npm run app`'s output is redirected to.
+- Never forward the port with `tailscale serve --tcp` or a TLS-terminated TCP forward, or any forwarder that adds no `X-Forwarded-*`: such a client can send a loopback `Host` and counts as this computer, with no token (`npm run app` warns about tailscale's).
+- A cookie belongs to a host name, not a port: whatever else the same `*.ts.net` name serves receives `spk_tail`. Those servers run on the Mac, which needs no token anyway; do not point another port of that name at another machine.
+- One shared secret: no per-device revocation, no record of who connected, no rate limit (the token has 256 bits).
+- A preview address is a key to that one project's files for up to an hour for a device on the tailnet; a design in a review or element-pick frame could send it out.
+- `npm run dev` on the tailnet still serves the repository's files through vite's dev server to the tailnet, as before this card.
+
+**Evidence** (macOS, Node 26.13.0; the card's commit `f9a64fc` merged with `origin/main` at `715ed3c` (#121, OD-B6) as `0666882`; one conflict, the test list in `package.json`, both files kept):
+
+- On that merged tree: `npm run gate` exit 0 (vitest 665 tests in 65 files, Rust 620 passed); `npm run harness` 163/163 and `npm run e2e:sweep` 163/163 (`SPK_WEB_PORT=5245`); `npm run e2e:live:both` 10 of 10 proofs pass with `daemon` and again with `rust`, on free ports (`SPEKIN_CLOUD_PORT=9577`; a first run stopped because another worker's proof held 9391). With `npm run dev` a request under a tailnet name gets the sample app (200) and 404 on `/api` and `/od`. No board changed.
+- After a second merge (`origin/main` with #122, OD-A10, as `0660969`; one conflict in this file, both cards kept): `npm run gate` exit 0 (vitest 674 tests in 65 files, Rust 630 passed), harness 163/163, sweep 163/163, `e2e:live:both` 10/10 with `daemon`; with `rust` a1 to a5 passed in that run, `od-a6` timed out once waiting for the network to go idle while `fonts.googleapis.com` was unreachable, and a6, a7, a9, a11 and b5 then passed run one by one.
+
+- Tests first: `apps/web/src/od-tailnet-gate.test.ts` (23, against a real HTTP server; six checks were removed one at a time and tests failed each time, before the last test was added), `od-mac-only.test.ts` (7), `tools/app/tailnet.test.mjs` and one line in `lib.test.mjs`. Tests make their own tokens.
+- `tools/e2e/live/od-a11.mjs` starts `npm run app` on free ports with the mock claude, a stand-in `tailscale` (status only) and a local HTTPS proxy that behaves like `tailscale serve` (`Host *.ts.net`, `X-Forwarded-For 100.101.102.103`, streaming, websockets): 401 on `/`, `/api/projects`, `/od/api/health`, assets, a Rust-answered path, the token file's `/@fs` address and a socket; wrong token 401; the link sets the cookie and redirects; Chromium at 390x844 creates a project, watches a run stream, opens the sandboxed frame with its linked files, accepts in Review and downloads the hand-off zip with 0 page errors, 0 console errors, 0 failed requests, no answer of 400 or more, no sideways scroll; foreign-Origin changes 403 (also a real browser POST from another tailnet name); a new token locks the old cookie, link and preview scope out; this computer needs no token. Screenshots `tools/e2e/out/od-a11-*.png`; the saved log holds no token.
+- The parser was also run read-only against the owner's real `tailscale serve status --json`: it finds the name that serves port 5173.
+- Changed in earlier proofs: `od-a1.mjs` and `od-b5.mjs` expect 401 (was 404) for a tailnet name or a forwarded request without the token.
+
+**Open:**
+
+- OpenDesign's thumbnails and hover previews that load a page's `raw/` file without a preview base may miss linked files on another device (not seen in the proof; not tested).
+- With `SPEKIN_ENGINE_ROUTES=daemon`, OpenDesign's project screen misses a page's linked files here and on the tailnet alike (OD-B5, unchanged).
+- The "works on the Mac only" notice and the locked page are on no board.
+
+**Not checked:** a real phone, iOS Safari or any WebKit (its cookie rules for sandboxed frames differ), a real `tailscale serve` in front of this build, Funnel, HTTP/2 between browser and Tailscale, Node 22 and 24, Linux, Windows, a real agent, GitHub CI (no pull request), opening the link from another web page.
 
 ## Phase B: the same engine in Rust
 
@@ -898,7 +984,7 @@ Next, in this order:
 1. **S30 accept rule, decided (D-S30-1, 30 Nov):** follow the board: a token joins the draft; only Accept whole draft makes a revision. Card OD-A10 is built on branch `od-a10-s30-board-accept`, waiting for the lead to merge ([OD-A10 evidence](#od-a10-evidence-30-nov-2026)).
 2. **Phase B ports** (one API group per card, 100% parity before the switch): runs and streaming, project files and artifacts, uploads, conversations. Then switch the web proxy group by group from the daemon to Rust.
 3. **Live polish found by the cards:** OD-A8 (branch `od-a8-live-polish`, waiting for the lead to merge) did the linked files in the zip, removing and expiring references, Markdown tables, the honest page for /p/meranti-yard in live mode, and the 413 on an oversize upload ([OD-A8 evidence](#od-a8-evidence-30-nov-2026)). OD-A9 (branch `od-a9-live-tablet-phone`, waiting for the lead to merge) did tablet and phone in live mode ([OD-A9 evidence](#od-a9-evidence-30-nov-2026)). Still open: draw the live states (empty, running, failed, deleted, Markdown reply, usage meter, OD-A8's and the live tablet and phone ones) on the canvas.
-4. **Tailnet, decided (D-TAIL-1, 30 Nov):** the live app works over the tailnet behind a token. Card OD-A11.
+4. **Tailnet (D-TAIL-1, 30 Nov): done, part open.** Card OD-A11 on branch `od-a11-tailnet-token`: the live app works over the tailnet behind a token ([evidence and threat model](#od-a11-evidence-30-nov-2026)). After the merge, restart `npm run app` and open the printed link once on each device.
 
 Reminders:
 - When sharing arrives (OD-C8 phase 2), remove the `useProjectDeleteFlow` rewrite in `apps/web/od-app/rules.ts` and `SPEKIN_CAN_SHARE` (spekin-87, OD-C13).
