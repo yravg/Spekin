@@ -9,7 +9,6 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>body{margin:0}</style>
 </helmet>
 <div class="board" data-screen="S19"><div class="hd"><div class="hdt"><span class="ey"><span class="tier">LIVING SPEC</span>S19 · LIVING SPEC · SPEKIN</span><h1 class="ttl">ADRs and glossary</h1><p class="ext"><b>Extends:</b> New. Spekin has no built screen yet. Expert layer records; wraps S08 (proposal review) for every change.</p><p class="ext"><b>Lives in:</b> Spekin web app · /p/meranti-yard/spec/records?type=glossary (type and record id in the query).</p></div><div class="vw vs" role="group" aria-label="States"><button type="button" data-state="glossary" aria-pressed="{{is_glossary}}" onClick="{{go_glossary}}">Glossary</button><button type="button" data-state="adrs" aria-pressed="{{is_adrs}}" onClick="{{go_adrs}}">ADRs</button><button type="button" data-state="propose" aria-pressed="{{is_propose}}" onClick="{{go_propose}}">Proposed from chat</button><button type="button" data-state="contradiction" aria-pressed="{{is_contradiction}}" onClick="{{go_contradiction}}">Contradiction</button><button type="button" data-state="stale" aria-pressed="{{is_stale}}" onClick="{{go_stale}}">Stale ADR proposal</button></div></div><div class="rw"><div class="win">

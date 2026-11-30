@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { guardLocal } from '../e2e/local-only.mjs';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const req = createRequire(ROOT + 'package.json');
 const { chromium } = req('@playwright/test');
@@ -41,7 +42,7 @@ for (const f of fs.readdirSync(ROOT + 'tools/harness/paths').filter((x) => x.end
 
 // Board pages need the dc runtime, so serve project/ over http like render.mjs does.
 const boardsDir = ROOT + 'docs/design/spekin-canvas/project';
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => {
   const f = path.join(boardsDir, decodeURIComponent(q.url.split('?')[0]));
   if (!f.startsWith(boardsDir)) { r.writeHead(403); r.end(); return; }
@@ -57,7 +58,14 @@ const norm = (t) => t.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filt
 try { await fetch(APP + '/'); } catch { console.log('App not reachable at ' + APP + '. Start it first: npm run dev'); process.exit(2); }
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+// OD-A12: every context refuses requests to other computers; a state whose board or app tried one fails.
+const outside = [];
+const newContext = async (viewport) => {
+  const c = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+  await guardLocal(c, outside);
+  return c;
+};
+const ctx = await newContext({ width: 1440, height: 900 });
 // Each click-path step may wait this long. CI drives the Vite dev server, which compiles a screen's modules on
 // first visit; on a slow runner that went past the old 5 s (S36:source, S36:api flaked 23-24 Nov 2026). A pass
 // still returns as soon as the element appears, so a longer limit only slows a real failure.
@@ -70,7 +78,7 @@ for (const b of manifest) {
     if (ONLY && !(id === ONLY || b.screen === ONLY || b.board.startsWith(ONLY))) continue;
     if (CHECKED_ONLY && paths[b.board]?.[st.state]?.status !== 'checked') continue;
     const p = paths[b.board]?.[st.state];
-    const r = { board: b.board, screen: b.screen, state: st.state, status: p?.status || 'missing', verdict: 'FAIL', reasons: [] };
+    const r = { board: b.board, screen: b.screen, state: st.state, status: p?.status || 'missing', verdict: 'FAIL', reasons: [], outsideFrom: outside.length };
     results.push(r);
     if (!p) { r.reasons.push('no click path in tools/harness/paths/' + b.screen + '.json'); continue; }
     const base = OUT + '/' + b.screen + '-' + st.state;
@@ -111,7 +119,7 @@ for (const b of manifest) {
     await bp.close();
     // App side: real clicks only after the first goto
     // A device state runs the app at the frame's design size.
-    const actx = bBox ? await browser.newContext({ viewport: { width: Math.round(bBox.width), height: Math.round(bBox.height) }, deviceScaleFactor: 1, reducedMotion: 'reduce' }) : ctx;
+    const actx = bBox ? await newContext({ width: Math.round(bBox.width), height: Math.round(bBox.height) }) : ctx;
     const ap = await actx.newPage();
     const urls = [];
     ap.on('framenavigated', (f) => { if (f === ap.mainFrame()) urls.push(f.url()); });
@@ -170,6 +178,13 @@ for (const b of manifest) {
 }
 await browser.close();
 srv.close();
+// A state's requests are the ones listed from its start to the next state's start.
+const starts = results.map((r) => r.outsideFrom);
+results.forEach((r, i) => {
+  const mine = [...new Set(outside.slice(starts[i], starts[i + 1] ?? outside.length))];
+  delete r.outsideFrom;
+  if (mine.length) { r.verdict = 'FAIL'; r.reasons.push('network: asked another computer for ' + mine.join(' ')); }
+});
 const pass = results.filter((r) => r.verdict === 'PASS').length;
 fs.writeFileSync(OUT + '/report.json', JSON.stringify({ app: APP, at: new Date().toISOString(), pass, total: results.length, results }, null, 2));
 const md = ['# State gate', '', pass + ' / ' + results.length + ' states pass. App: ' + APP, '', ...(skipped.length ? ['Skipped, live-only (' + skipped.length + '): ' + skipped.join(', ') + '. ' + LIVE_ONLY.reason, ''] : []), '| State | Path | Verdict | Pixels % | Why |', '|---|---|---|---|---|',

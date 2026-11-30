@@ -9,7 +9,6 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>body{margin:0}</style>
 </helmet>
 <div class="board" data-screen="S05"><div class="hd"><div class="hdt"><span class="ey"><span class="tier">START</span>S05 · START · SPEKIN</span><h1 class="ttl">Decision log</h1><p class="ext"><b>Extends:</b> New. Spekin has no decision-log model: Answer and Skip on the GenUI question card only record an intent (req-map). Follows PRD screen S05 (data-table, filter-chips, source-note) inside the S35 shell.</p><p class="ext"><b>Lives in:</b> Spekin web app · /p/meranti-yard/planning, tab Decision log. Entries are project data; no draft text, keys or provider messages are stored in them.</p></div><div class="vw vs" role="group" aria-label="States"><button type="button" data-state="log" aria-pressed="{{is_log}}" onClick="{{go_log}}">Decision log</button><button type="button" data-state="entry" aria-pressed="{{is_entry}}" onClick="{{go_entry}}">Entry detail</button><button type="button" data-state="kit" aria-pressed="{{is_kit}}" onClick="{{go_kit}}">Kit decision</button><button type="button" data-state="open" aria-pressed="{{is_open}}" onClick="{{go_open}}">Open questions</button><button type="button" data-state="empty" aria-pressed="{{is_empty}}" onClick="{{go_empty}}">Empty</button></div></div><div class="rw"><div class="win">

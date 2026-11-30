@@ -9,7 +9,6 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>body{margin:0}</style>
 </helmet>
 <div class="board" data-screen="S20"><div class="hd"><div class="hdt"><span class="ey"><span class="tier">GAP D</span>S20 · GAP D · SPEKIN</span><h1 class="ttl">Agent inbox</h1><p class="ext"><b>Extends:</b> New. Spekin has no built screen yet. The top-bar busy chip and inbox icon (F109) exist on S35; this board draws the panel they open (PRD S20, R-AGT-1, AC-35).</p><p class="ext"><b>Lives in:</b> Spekin web app · docked panel on every stage, /p/meranti-yard/:stage?inbox=1 (run id in the query).</p></div><div class="vw vs" role="group" aria-label="States"><button type="button" data-state="list" aria-pressed="{{is_list}}" onClick="{{go_list}}">All runs</button><button type="button" data-state="steer" aria-pressed="{{is_steer}}" onClick="{{go_steer}}">Steer a run</button><button type="button" data-state="approve" aria-pressed="{{is_approve}}" onClick="{{go_approve}}">Approve a run</button><button type="button" data-state="done" aria-pressed="{{is_done}}" onClick="{{go_done}}">Finished and failed</button><button type="button" data-state="cap" aria-pressed="{{is_cap}}" onClick="{{go_cap}}">Credit cap reached</button><button type="button" data-state="empty" aria-pressed="{{is_empty}}" onClick="{{go_empty}}">Empty inbox</button></div></div><div class="rw"><div class="win">
