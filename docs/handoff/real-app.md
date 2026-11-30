@@ -743,10 +743,10 @@ A project call goes to Rust only when `GET /od/api/spekin/served?project=&scope=
 `npm run app` on the owner's Mac is the real product: create a project from an idea; planning writes interview, decisions, pitch and spec; design runs with the local claude CLI write real HTML frames; edit one element, make takes, compare, accept, reject, revert; upload references, learn a style, accept DESIGN.md; hand off a deterministic zip of accepted revisions with a sha256 manifest; export the planning files. Local agent runs record tokens and charge no Spekin credits (ADR 0005). `npm run e2e:live` runs 7 proofs (od-a1 to od-a7) with a mock claude.
 
 Next, in this order:
-1. **Owner decision S30:** OD-A5 makes a Rust revision when one style token is accepted; the S30 board (C-03 wording) says a local accept makes none. Lead recommends following the board: a token joins the draft; only Accept whole draft makes a revision.
+1. **S30 accept rule, decided (D-S30-1, 30 Nov):** follow the board: a token joins the draft; only Accept whole draft makes a revision. Card OD-A10.
 2. **Phase B ports** (one API group per card, 100% parity before the switch): runs and streaming, project files and artifacts, uploads, conversations. Then switch the web proxy group by group from the daemon to Rust.
 3. **Live polish found by the cards:** OD-A8 (branch `od-a8-live-polish`, waiting for the lead to merge) did the linked files in the zip, removing and expiring references, Markdown tables, the honest page for /p/meranti-yard in live mode, and the 413 on an oversize upload ([OD-A8 evidence](#od-a8-evidence-30-nov-2026)). OD-A9 (branch `od-a9-live-tablet-phone`, waiting for the lead to merge) did tablet and phone in live mode ([OD-A9 evidence](#od-a9-evidence-30-nov-2026)). Still open: draw the live states (empty, running, failed, deleted, Markdown reply, usage meter, OD-A8's and the live tablet and phone ones) on the canvas.
-4. **Owner decision tailnet:** the /od proxy answers loopback only, so agent runs work on the Mac itself, not over the tailnet preview.
+4. **Tailnet, decided (D-TAIL-1, 30 Nov):** the live app works over the tailnet behind a token. Card OD-A11.
 
 Reminders:
 - When sharing arrives (OD-C8 phase 2), remove the `useProjectDeleteFlow` rewrite in `apps/web/od-app/rules.ts` and `SPEKIN_CAN_SHARE` (spekin-87, OD-C13).
