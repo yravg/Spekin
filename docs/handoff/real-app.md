@@ -522,7 +522,7 @@ Folder pickers, "Open in …" and a CLI's own sign-in act on the Mac, as they sa
 **Continue prompt** (paste into any agent):
 
 ```text
-Repo github.com/yravg/Spekin, branch od-a12-local-fonts (card OD-A12, pushed, no pull request; the lead opens and merges). Read AGENTS.md, then the "OD-A12 evidence" section of docs/handoff/real-app.md. Next step: the lead opens the pull request, reads its GitHub checks and decides the point under "For the lead". Checks that must pass: npm ci; git submodule update --init; npm run gate; SPEKIN_CLOUD_PORT=<free> npm run e2e:live:both (set the OD_A*_PORT and OD_B5_*_PORT variables to free ports if an app is running); with SPK_WEB_PORT=5291 npm run dev running: APP_URL=http://127.0.0.1:5291 npm run harness (163/163) and APP_URL=http://127.0.0.1:5291 npm run e2e:sweep (163/163).
+Repo github.com/yravg/Spekin, branch od-a12-local-fonts (card OD-A12, pushed, no pull request; the lead opens and merges). Read AGENTS.md, then the "OD-A12 evidence" section of docs/handoff/real-app.md. Next step: the lead opens the pull request, reads its GitHub checks and decides the point under "For the lead". Checks that must pass: npm ci; git submodule update --init; npm run gate; SPEKIN_CLOUD_PORT=<free> npm run e2e:live:both (set the OD_A*_PORT, including OD_A11_*, and OD_B5_*_PORT variables to free ports if an app is running); with SPK_WEB_PORT=5291 npm run dev running: APP_URL=http://127.0.0.1:5291 npm run harness (163/163) and APP_URL=http://127.0.0.1:5291 npm run e2e:sweep (163/163).
 ```
 
 **What changed**
@@ -536,13 +536,13 @@ Repo github.com/yravg/Spekin, branch od-a12-local-fonts (card OD-A12, pushed, no
 | Check | Result |
 |---|---|
 | Failing first | `apps/web/src/fonts.test.ts` 7 of 7 failed; `local-only.test.mjs` failed (no module); the new guard failed S35 0/4 on the Google request |
-| `npm run gate` | exit 0: vitest 64 files, 651 tests; licences ok (198 npm, 268 crates); design in sync; 35 boards, 189 states pass lint |
-| `npm run harness` | 163/163 before the change and 163/163 after, with the guard on |
-| `npm run e2e:sweep` | 163/163, with the guard on |
-| `npm run e2e:reach` | 9 of 155 states, 23 controls: the same figures as before this card |
-| Rendering unchanged | all 55 boards, full page, exact pixel compare with the previous commit loading Google: 55 identical. Control: with the font files removed, 55 differ. Harness board shots before and after: 163 identical. App shots: 161 identical; S20-steer (20 px, 1 level) and S31-kept (110 px, top bar) differed once and both matched the earlier shot exactly on two reruns |
-| `SPEKIN_CLOUD_PORT=5699 npm run e2e:live:both`, Google font hosts unresolvable in the browser | 9 of 9 proofs pass in daemon mode and 9 of 9 in rust mode; 18 browser launches, each probe got `ERR_NAME_NOT_RESOLVED`; 0 requests to another computer |
-| `od-c.mjs`, `od-c12.mjs` (OpenDesign's workspace screens, same block, cloud off, mock claude) | both pass; no request to Google; 24 requests to repo-assets.open-design.ai (below) |
+| `npm run gate` (tree with main at `765e299`, OD-A11, merged in) | exit 0: vitest 66 files, 681 tests; licences ok (198 npm, 268 crates); design in sync; 35 boards, 189 states pass lint |
+| `npm run harness` | 163/163 before the change, 163/163 after, and 163/163 on the merged tree, with the guard on |
+| `npm run e2e:sweep` (merged tree) | 163/163, with the guard on |
+| `npm run e2e:reach` (merged tree) | 9 of 155 states, 23 controls: the same figures as before this card |
+| Rendering unchanged | all 55 boards, full page, exact pixel compare with the previous commit loading Google: 55 identical. Control: with the font files removed, 55 differ. Harness board shots before and after: 163 identical, in both runs. App shots: 161 identical in the first run, 162 in the merged run. The others (S20-steer, 20 px by 1 level; S31-kept, 110 px, and S33-rejected, 77 px, in the top bar) differed in one run each and matched the earlier shot exactly when rerun |
+| `SPEKIN_CLOUD_PORT=5699 npm run e2e:live:both`, Google font hosts unresolvable in the browser (merged tree) | 10 of 10 proofs pass in daemon mode and 10 of 10 in rust mode; 20 browser launches, each probe got `ERR_NAME_NOT_RESOLVED`; no request to another computer. The only other host names were `od-a11`'s made-up `*.tail0000.ts.net`, which that proof maps to 127.0.0.1 |
+| `od-c.mjs`, `od-c12.mjs` (OpenDesign's workspace screens, same block, cloud off, mock claude) | both pass (merged tree); no request to Google; 24 requests to repo-assets.open-design.ai (below) |
 
 The block was a preload outside the repo: it adds Chromium's `--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND` to each live script's browser and logs every non-local request.
 
