@@ -11,6 +11,9 @@
           "click": "button.int-cn:has-text(\"Meranti Yard\")"
         },
         {
+          "wait": ".ap-root:not([data-screen=\"S27\"])"
+        },
+        {
           "click": "button.sp-model:has-text(\"Sonnet 5.5\")"
         },
         {
@@ -26,6 +29,9 @@
         },
         {
           "click": "button.int-cn:has-text(\"Meranti Yard\")"
+        },
+        {
+          "wait": ".ap-root:not([data-screen=\"S27\"])"
         },
         {
           "click": "button.sp-model:has-text(\"Sonnet 5.5\")"
@@ -54,6 +60,9 @@
           "click": "button.int-cn:has-text(\"Meranti Yard\")"
         },
         {
+          "wait": ".ap-root:not([data-screen=\"S27\"])"
+        },
+        {
           "click": "button.sp-model:has-text(\"Sonnet 5.5\")"
         },
         {
@@ -80,6 +89,9 @@
           "click": "button.int-cn:has-text(\"Meranti Yard\")"
         },
         {
+          "wait": ".ap-root:not([data-screen=\"S27\"])"
+        },
+        {
           "click": "button.sp-model:has-text(\"Sonnet 5.5\")"
         },
         {
@@ -101,6 +113,9 @@
         },
         {
           "click": "button.int-cn:has-text(\"Meranti Yard\")"
+        },
+        {
+          "wait": ".ap-root:not([data-screen=\"S27\"])"
         },
         {
           "click": "button.sp-meter"
