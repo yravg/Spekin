@@ -389,7 +389,8 @@ Live mode only. No board generator was edited, no dependency added, nothing in `
 | OD-B2 | The `projects` group in Rust (`crates/spekin-server/src/projects/`): list, create, read, update, delete, workspace scope, tabs, share state; the gate handles stateful groups. See [OD-B2](#od-b2-projects-in-rust-30-nov-2026). | OD-B0 | done, part open (branch `od-b2-port-projects`, code `01a1754`, no pull request): `projects` 100% on 85 cases and listed in `ported.json`. Open: the sub-resources of a project (files, conversations, events, duplicate), plugin and workspace creation, the switch of the web app. |
 | OD-B3 | The `files` group in Rust (`crates/spekin-server/src/files/`): list, read, write, upload, delete, rename, folders, search, page versions and preview addresses of a project's files, on the engine's own folders. See [OD-B3](#od-b3-project-files-in-rust-30-nov-2026). | OD-B2 | done, part open (branch `od-b3-port-files`, code `b8caa40`, no pull request): `files` 100% on 156 cases and listed in `ported.json`. Open: preview bridge scripts (Spekin's element picking needs one), artifact manifest writes, text, powered and document previews, the switch of the web app. |
 | OD-B4 | The `previews` group in Rust (`crates/spekin-server/src/files/{bridges.rs,bridges/}`): the preview bridge scripts the engine adds to a page, the preview base and scopes, the Vite built-page swap, and the engine's headers on them. See [OD-B4](#od-b4-preview-routes-and-bridge-scripts-in-rust-30-nov-2026), which holds the switch plan for `files` and `previews`. | OD-B3 | done, part open (branch `od-b4-port-preview`, code `c874395`, no pull request): `previews` 100% on 69 cases and listed in `ported.json`. Open: powered and text previews, the workspace link rewrite, artifact manifest writes, the switch of the web app. |
-| OD-B5… | One card per further API group, in the order Spekin uses them (conversations, runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
+| OD-B5 | The first switch: `SPEKIN_ENGINE_ROUTES=rust|daemon` sends the ported reads to Rust, which reads the engine's own records. See [OD-B5](#od-b5-the-first-switch-to-rust-30-nov-2026). | OD-B4 | done, part open (branch `od-b5-switch-rust`, code `ee39889`, no pull request): default `rust`; `e2e:live:both` 9 of 9 pass in both modes. Open: every change stays with the daemon; the project list; agent model lists; the owner's removal of records a misrouted test run wrote. |
+| OD-B6… | One card per further API group, in the order Spekin uses them (conversations, runs and streaming, artifacts, design systems, skills). A group switches from the daemon to Rust only at 100% parity. | OD-B0 | open |
 
 Paused work from the first plan, kept for Phase B: branch `ra-1-real-projects` (project create in core, WIP) and `ra-2a-runner` (Rust runner for claude CLI, API key and a fake, WIP).
 
@@ -670,6 +671,65 @@ Step B, the rest: `files`, `folders`, `search`, `upload`, after artifact manifes
 **Open decision:** `Origin: null` on `raw/…`. The engine allows it, so any web page can read a project's files through a sandboxed frame if it knows the ids. Recommendation: keep refusing; if e2e check 7 shows a broken `srcdoc` preview, allow it only for `GET` with a `Referer` on this computer's app, and test that a foreign page is still refused.
 
 **Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24, `npm run harness` and the sweep (no UI change, skipped by the card), `e2e:live`, any screen against the Rust routes, the proxy rules above (not applied), the scripts running in a browser from Rust (they are byte-equal copies), a page over 1 MB against the engine (the recorder does not save it; Rust tests only), the engine's workspace and powered paths.
+
+### OD-B5: the first switch to Rust (30 Nov 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b5-switch-rust. Read AGENTS.md, then docs/handoff/real-app.md
+("OD-B4" switch plan and "OD-B5"). Run: git submodule update --init vendor/open-design && npm ci
+&& npm run gate && npm run gate:od:fixture (both exit 0), then npm run e2e:live:both (all proofs pass
+twice; it needs chromium and claude, and free ports: set OD_<card>_*_PORT and SPEKIN_CLOUD_PORT if
+the defaults are taken). Never run gate:od, a proof or a probe against a running app you did not start.
+Next step: the lead opens and merges the pull request. Then the next card is the open list at the end
+of "OD-B5": changes (writes) to Rust, which starts with artifact manifest writes, plugin snapshots and
+one writer for version records.
+```
+
+**The switch.** `SPEKIN_ENGINE_ROUTES=rust|daemon`. `npm run app` defaults to `rust` (`tools/app/lib.mjs`, `DEFAULT_ENGINE_ROUTES`); `=daemon` leaves every engine call with OpenDesign. Any other value stops the start. A web server started without `npm run app` leaves everything with the daemon. The banner of `npm run app` says which is on.
+
+**What goes to Rust** (`apps/web/od-app/engine-routes.ts`, applied by `odRustRoutes` in `apps/web/vite-od.ts`; the OD-C12 projects guard runs first and is unchanged):
+
+| To Rust | Stays with the daemon |
+|---|---|
+| `GET health`, `GET agents` | the project list (it carries run statuses, which are not ported) |
+| `GET` a project, its `workspace-scope`, `tabs`, `files`, `files/{path}` (a version list only with `bootstrap=0`), `versions/{id}`, `folders`, `search`, `preview-url` | every change: create, update, delete, tabs, write, upload, folders, rename, version create and restore |
+| `GET`, `HEAD` `raw/` and `preview/{scope}/` (both address forms, with and without `/od`); `POST preview/{scope}/renew` | runs, chat, events, share state, `powered/`, `text-preview/`, `files/{name}/preview`, design systems, plugins and all else |
+| | workspace requests, `odPreviewBridge[]`, powered-preview referers, any other or foreign `Origin` (including `Origin: null` on `raw/`), `.`/`..` path parts |
+
+A project call goes to Rust only when `GET /od/api/spekin/served?project=&scope=` answers that Rust can read that project (and made that preview scope). On any other answer, an error or 2 s without one, the daemon gets it. So a preview address stays with the server that made it.
+
+**Why only reads.** One writer for the records and the files: the two servers have separate locks. Rust also does not write artifact manifests, plugin or workspace records, or list run statuses. This is step A of OD-B4's switch plan, extended to the project and file reads.
+
+**One data folder, no copy.** When `$SPEKIN_DATA/od/app.sqlite` exists, Rust reads and writes the engine's own records there (`projects/engine_db.rs`: tables `projects`, `conversations`, `tabs`, `tabs_state`; it never creates the database) and the files in `od/projects/`. Without it (the parity fixture) it keeps its record store as before. Workspace projects and imported-folder projects answer `501` and are routed to the daemon. This closes OD-B4's "Rust returns 404 for projects the engine created". New dependency: `rusqlite` 0.37 with bundled SQLite (`docs/licences.md`).
+
+**Safety.** Loopback `Host` on every engine route; the proxy entry for Rust has the same this-computer bypass as `/od`, under a random prefix made at start. Rust's origin rule is now the engine's: the web app's origin or the request's own port, no longer any local port (this also covers Rust's own `/api` agents, projects and files routes). A powered preview's `Referer` is refused. Every Rust answer under `/od/api` carries `x-spekin-engine: rust`. Spekin's soft delete is unchanged (deletes stay with the daemon behind the same screens).
+
+**Writes while Rust reads.** Rust writes by rename, and a test pins that reads and versions during renamed writes are never torn. **The daemon writes files in place**, so "atomic rename on both sides" does not hold for the engine and was not changed (vendor code is unchanged). Measured with a 900 kB page during 60 daemon writes: the daemon's own reads were torn 10 of 70, 11 of 68, 19 of 73, 22 of 71 and 21 of 76 times; Rust's 0 of 8 or 9 in each run but one (1 of 9). No server answered with an error. A read during a daemon write can therefore see part of a file from either server, and a version Rust made at that moment could keep that part. In the app, versions are made by the daemon.
+
+**Evidence (macOS, Node 26.13.0, rustc 1.99.1; all after the last code change, code `ee39889`):**
+- `npm run e2e:live:both`: 9 proofs (od-a1 to a7, a9, b5) pass with `daemon` and again with `rust`. Each proof prints who answered, from the header. Engine calls Rust / daemon in `rust` mode: A1 20/14, A2 40/44, A3 123/46, A4 244/29, A5 126/51, A6 194/41, A7 68/17, A9 194/70, B5 19/95; in `daemon` mode Rust answered 0 in every proof.
+- `tools/e2e/live/od-b5.mjs`: a project and run made by the daemon are read by Rust and the reverse; 13 ported reads plus 9 harder ones (over 2 MB, a byte range, motion preview, several bridges, a Vite build) answer the same; changes show both ways; routing per mode; tailnet `Host` and `X-Forwarded-For` 404; foreign origins 403; 0 page errors on OpenDesign's project screen.
+- `od-c12`, `od-c`, `od-c8` (17, 14, 25 checks) pass against `npm run app` started with each setting on free ports.
+- `npm run app` with the switch unset: `health` and `agents` answered by Rust, the project list and design systems by the daemon, foreign `Origin` and `Host` 403.
+- `npm run gate` exit 0 (vitest 632/632); `gate:od:fixture` all five groups 100%; `cargo test --release` 602 passed; `cargo clippy --release --all-targets -- -D warnings` clean; `npm run harness` 163/163; `npm run e2e:sweep` 163/163. No board changed.
+
+**Differences seen with the switch on:**
+- Agent model lists: `hermes` has 142 models from the daemon and 8 (the fallback list) from Rust. The same 27 agents, availability and sign-in state otherwise. Signed in to Spekin cloud, Rust's AMR model list is expected to be empty (OD-B1's note); not measured.
+- Large files are slower in the build `npm run app` makes (debug): about 40 to 43 ms against 3 ms for a 900 kB page. Other reads: 0 to 1 ms apart.
+- **Fixed by the switch:** on OpenDesign's project screen in `daemon` mode, a page's module script and stylesheet at `/api/projects/…/preview/…` (no `/od`) answer 404; in `rust` mode they load. `collab/status` answers 404 in both modes (unchanged).
+- A project Rust itself creates on the engine's database has no default scenario plugin: binding one needs a plugin snapshot only the engine writes, so Rust now claims none. In the app, creation stays with the daemon. For the same reason `npm run gate:od` run against a Rust server on the engine's database scores `projects` 72/85 (the other four groups 100%); every difference follows from the missing snapshot and binding (one replayed update sends the binding back and gets 400).
+
+**Incident (30 Nov, needs the owner).** One `gate:od` run of this card was misconfigured (a quoting mistake in the command) and replayed its cases against an already running app on `127.0.0.1:8787`. It wrote new made-up Meranti records into that app's data folder: `~/.spekin/engine/` (new, 17 `meranti*.json` under `engine/projects/`) and `~/.spekin/od/projects/` `meranti-files`, `meranti-notes`, `meranti-preview`, `meranti-preview-berth`, `meranti-yard-note`. No existing file was seen to change. Nothing was removed. Open: the owner checks and removes them. That run's results were thrown away. Suggested follow-up: `gate:od` should refuse to run unless `SPK_API_PORT` is set.
+
+**Open, with a recommendation:**
+1. Writes to Rust: after artifact manifest writes, plugin snapshots and run statuses are ported; move all writes of a group at once, so there is one writer.
+2. `Origin: null` on `raw/`: unchanged (the proxy leaves it to the daemon, which allows it). Recommendation: keep, and decide when `raw` has no daemon fallback (OD-B4's open decision).
+3. Hermes model list: port the live model probe if the owner picks Hermes models in S36.
+4. Torn reads during in-place daemon writes: leave until writes move to Rust.
+
+**Not checked:** GitHub CI (no pull request), Linux and Windows, Node 22 and 24, the real claude CLI (mock only), workspace pages and AMR models signed in to Spekin cloud through the UI in `rust` mode, a Rust restart with a page open (only an unknown scope), imported-folder and powered-preview refusals in a browser (tests only), the Vite, large-file and motion reads on OpenDesign's screen (compared by API only), element picking on OpenDesign's screen, a tailnet preview from another device, whether the claude CLI writes files atomically, a release build of the server.
 
 ## Not checked yet
 
