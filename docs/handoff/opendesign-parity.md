@@ -112,7 +112,7 @@ The CLI-to-cloud bodies are Spekin's own (vela's are closed source); only the da
 
 ## Open decisions
 
-- **D-OD-2: who owns "/" and "/projects" in live mode.** (a) OpenDesign's Home and All projects (SPEKIN_OD_HOME=1); S27 becomes a Spekin view inside it. (b) Spekin's S27 keeps them and OpenDesign's Home opens at /create. Built as (b) because it is reversible (OD-A1 worker's advice); one setting switches to (a). Recommendation: (a), since Spekin is an upgraded OpenDesign, once OD-A2 is planned around it.
+- **D-OD-2 (decided by the owner, 30 Nov 2026): (a).** OpenDesign's Home takes "/" and its All projects takes "/projects" in live mode; S27 becomes a Spekin view inside it. Switch: make `home` default to true in apps/web/vite.config.ts (SPEKIN_OD_HOME=0 keeps the old layout) and flip the `.int-app` check in tools/e2e/live/od-c.mjs. Before flipping, the engine track moves S27 off "/" (od-a2.mjs and od-a11.mjs open "/" and expect S27). Card OD-C14.
 - **D-OD-GSAP:** 18 plugin examples ship gsap.min.js under GSAP's Standard licence, which bars use in no-code animation tools without Webflow's written consent. Accept the risk, or swap to an MIT animation library before Spekin ships motion examples. Recommendation: swap before shipping.
 
 ## How the mount works (any agent)
