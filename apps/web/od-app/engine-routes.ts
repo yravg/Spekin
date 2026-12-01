@@ -3,8 +3,11 @@
 // daemon. Pure, with no Node imports, so the web tests load it; vite-od.ts applies it.
 //
 // The rules (docs/handoff/real-app.md, "OD-B5"):
-// - Reads of the ported groups (health, agents, projects, files, previews, conversations) and preview
-//   renewal go to Rust. Every change stays with the daemon: one writer for the records and the files.
+// - Reads of the ported groups (health, agents, projects, files, previews, conversations, runs) and
+//   preview renewal go to Rust. Every change stays with the daemon: one writer for the records and
+//   the files. Runs are started, streamed while they work, stopped and steered by the daemon alone.
+// - OD-B8: a run is Rust's only once it has been over long enough that the daemon too reads it back
+//   from its folder (Rust says so); until then the daemon's memory knows more than the disk.
 // - Conversations moved in OD-B7. A run's turns are written by the daemon into the same database, so
 //   Rust reads them as they land; a conversation the engine answers with more is left to it.
 // - Agents moved in OD-B6, when Rust began asking each CLI for its models as the daemon does. Only
@@ -26,7 +29,7 @@ export function engineRoutes(value: string | undefined): EngineRoutes {
 
 export type RouteRequest = { method: string; url: string; headers: Record<string, unknown> };
 /** A call Rust may answer: the URL to send it, and what to ask Rust first. */
-export type Candidate = { url: string; project?: string; scope?: string; conversation?: string };
+export type Candidate = { url: string; project?: string; scope?: string; conversation?: string; run?: { id: string; view: 'status' | 'events' }; runs?: string };
 
 const header = (r: RouteRequest, name: string) => {
   const value = r.headers[name];
@@ -76,6 +79,7 @@ export function rustCandidate(r: RouteRequest): Candidate | null {
   if (origin && origin !== 'http://' + header(r, 'host') && !(origin === 'null' && preview && read)) return null;
 
   const url = bare ? '/od' + r.url : r.url;
+  if (group === 'runs') return method === 'GET' ? runRead(url, parts, query) : null;
   if (parts.length === 1) return method === 'GET' && (group === 'health' || group === 'agents') ? { url } : null;
   if (group !== 'projects' || id === undefined) return null;
   const project = decoded(id) as string;
@@ -104,17 +108,46 @@ export function rustCandidate(r: RouteRequest): Candidate | null {
   return found;
 }
 
+/** The run list's own filters. Anything else in the query is the daemon's. */
+const RUN_FILTERS = ['projectId', 'conversationId', 'status'];
+
+/** OD-B8: a project's run list, a run's status and its event replay. Starting, stopping and the rest
+ * of a run are the daemon's. */
+function runRead(url: string, parts: string[], query: URLSearchParams): Candidate | null {
+  const [, id, kind, ...rest] = parts;
+  if (id === undefined) {
+    const keys = [...query.keys()];
+    const filters = keys.every((key) => RUN_FILTERS.includes(key)) && new Set(keys).size === keys.length;
+    // Without a project the daemon lists what it holds in memory, which only it knows.
+    return filters && query.get('projectId') ? { url, runs: query.toString() } : null;
+  }
+  // The engine's other words in this place, and a part that decodes to a path.
+  const run = decoded(id) as string;
+  if (rest.length > 0 || run === 'active-count' || run === 'by-plugin-workflow' || /[/\\]/.test(run)) return null;
+  if (kind === undefined) return { url, run: { id: run, view: 'status' } };
+  return kind === 'events' ? { url, run: { id: run, view: 'events' } } : null;
+}
+
 export type RouteDeps = { api: string; fetch: (url: string) => Promise<{ ok: boolean; json: () => Promise<unknown> }> };
+
+/** What to ask Rust before a call goes to it; null when nothing needs asking. */
+function servedQuestion({ project, scope, conversation, run, runs }: Candidate): string | null {
+  if (run) return 'served-run?id=' + encodeURIComponent(run.id) + '&view=' + run.view;
+  if (runs !== undefined) return 'served-runs?' + runs;
+  if (project === undefined) return null;
+  const preview = scope === undefined ? '' : '&scope=' + encodeURIComponent(scope);
+  const talk = conversation === undefined ? '' : '&conversation=' + encodeURIComponent(conversation);
+  return 'served?project=' + encodeURIComponent(project) + preview + talk;
+}
 
 /** The URL to send Rust, or null for the daemon. Asking Rust about a project fails to the daemon. */
 export async function rustUrl(r: RouteRequest, d: RouteDeps): Promise<string | null> {
   const candidate = rustCandidate(r);
   if (!candidate) return null;
-  if (candidate.project === undefined) return candidate.url;
-  const scope = candidate.scope === undefined ? '' : '&scope=' + encodeURIComponent(candidate.scope);
-  const conversation = candidate.conversation === undefined ? '' : '&conversation=' + encodeURIComponent(candidate.conversation);
+  const question = servedQuestion(candidate);
+  if (question === null) return candidate.url;
   try {
-    const answer = await d.fetch(d.api + '/od/api/spekin/served?project=' + encodeURIComponent(candidate.project) + scope + conversation);
+    const answer = await d.fetch(d.api + '/od/api/spekin/' + question);
     if (!answer.ok) return null;
     const body = (await answer.json()) as { served?: unknown } | null;
     return body?.served === true ? candidate.url : null;

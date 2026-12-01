@@ -73,6 +73,13 @@
       ],
       "ignore": ["$..mtime", "$..expiresAt"]
     },
+    "runs": {
+      "computer": "runs",
+      "mount": "/od",
+      "headers": ["content-type", "cache-control"],
+      "stricter": { "cache-control": "no-store" },
+      "ignore": ["$..observedAt", "$..sampledAt"]
+    },
     "projects": {
       "stateful": true,
       "mount": "/od",

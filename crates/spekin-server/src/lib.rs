@@ -20,6 +20,7 @@ mod live_bundle;
 mod live_frames;
 mod local;
 mod projects;
+mod runs;
 pub mod seed;
 pub mod skills;
 pub mod stars;
@@ -253,6 +254,8 @@ pub struct AppState {
     agents: Arc<agents::AgentHost>,
     /// OD-A5: where the engine listens; reference images are handed to it.
     engine_url: Option<String>,
+    /// OD-B8: when the engine now running started, in milliseconds; `None` when not told.
+    engine_started: Option<i64>,
     /// OD-A5: one reference upload at a time.
     uploads: Arc<tokio::sync::Mutex<()>>,
     /// OD-A10: one decision on a style draft at a time.
@@ -285,6 +288,7 @@ impl AppState {
             config: HardeningConfig::from_env(),
             agents: Arc::new(agents::AgentHost::from_process()),
             engine_url: None,
+            engine_started: None,
             uploads: Arc::default(),
             design: Arc::default(),
         }
@@ -293,6 +297,13 @@ impl AppState {
     /// Hand reference images to the engine at this address (`SPEKIN_OD_URL`).
     pub fn with_engine(mut self, url: impl Into<String>) -> Self {
         self.engine_url = Some(url.into());
+        self
+    }
+
+    /// When the engine now running started (`SPEKIN_OD_STARTED_AT`, milliseconds): a run that ended
+    /// before then is one the engine reads from its folder too (OD-B8).
+    pub fn with_engine_started(mut self, at: i64) -> Self {
+        self.engine_started = Some(at);
         self
     }
 
@@ -532,6 +543,7 @@ pub fn router(state: AppState) -> Router {
         .merge(projects::routes(&state))
         .merge(files::routes(&state))
         .merge(conversations::routes(&state))
+        .merge(runs::routes(&state))
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))

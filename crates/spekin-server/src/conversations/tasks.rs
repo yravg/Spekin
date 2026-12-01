@@ -171,7 +171,7 @@ fn concluded(db: &Connection, run: &str, conversation: &str) -> Result<bool, Ref
 }
 
 /// The task as the chat shows it (`TaskDisplayProjection`); nothing for a task with no run here.
-fn display(
+pub(crate) fn display(
     db: &Connection,
     task: &str,
     project: &str,

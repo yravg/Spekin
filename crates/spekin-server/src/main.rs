@@ -72,6 +72,13 @@ async fn main() {
     if let Ok(url) = std::env::var("SPEKIN_OD_URL") {
         state = state.with_engine(url);
     }
+    // OD-B8: runs that ended before this engine started are on disk only, for it as for us.
+    if let Some(at) = std::env::var("SPEKIN_OD_STARTED_AT")
+        .ok()
+        .and_then(|at| at.parse().ok())
+    {
+        state = state.with_engine_started(at);
+    }
     // Reference images older than thirty days go at start; the app starts the engine first.
     let purge = state.clone();
     tokio::spawn(async move {

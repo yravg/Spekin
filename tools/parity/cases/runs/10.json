@@ -1,0 +1,470 @@
+{
+  "method": "GET",
+  "path": "/api/runs/79287939-dafa-4f51-a6d7-003e306e7eec/events",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "events",
+  "events": [
+    {
+      "id": "1",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+        "snapshotId": "ace0122d-9784-4750-bbc1-1c377ce034be",
+        "stageId": "discovery",
+        "iteration": 0,
+        "startedAt": 1796019795137
+      }
+    },
+    {
+      "id": "2",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+        "snapshotId": "ace0122d-9784-4750-bbc1-1c377ce034be",
+        "stageId": "discovery",
+        "iteration": 0,
+        "completedAt": 1796019795140,
+        "converged": true
+      }
+    },
+    {
+      "id": "3",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+        "snapshotId": "ace0122d-9784-4750-bbc1-1c377ce034be",
+        "stageId": "plan",
+        "iteration": 0,
+        "startedAt": 1796019795140
+      }
+    },
+    {
+      "id": "4",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+        "snapshotId": "ace0122d-9784-4750-bbc1-1c377ce034be",
+        "stageId": "plan",
+        "iteration": 0,
+        "completedAt": 1796019795140,
+        "converged": true
+      }
+    },
+    {
+      "id": "5",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+        "snapshotId": "ace0122d-9784-4750-bbc1-1c377ce034be",
+        "stageId": "generate",
+        "iteration": 0,
+        "startedAt": 1796019795140
+      }
+    },
+    {
+      "id": "6",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+        "snapshotId": "ace0122d-9784-4750-bbc1-1c377ce034be",
+        "stageId": "generate",
+        "iteration": 0,
+        "completedAt": 1796019795140,
+        "converged": true
+      }
+    },
+    {
+      "id": "7",
+      "event": "diagnostic",
+      "data": {
+        "type": "native_session_recovery",
+        "nativeSessionRecovery": {
+          "agentId": "claude",
+          "state": "resume_attempted",
+          "acquisition": "daemon-specified",
+          "continuation": "native-resume-by-id",
+          "handle": {
+            "present": true,
+            "kind": "opaque-id",
+            "display": null,
+            "sha256": "a2ebaa71c952a5f6a8900446ac5abda44dc9dd620dc8fe97c02ae7bcbbd484cf",
+            "redacted": true
+          },
+          "guardReason": null,
+          "fallbackReason": null,
+          "updatedAt": 1796019795156
+        }
+      }
+    },
+    {
+      "id": "8",
+      "event": "start",
+      "data": {
+        "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+        "agentId": "claude",
+        "bin": "claude",
+        "streamFormat": "claude-stream-json",
+        "projectId": "meranti-gate",
+        "cwd": "<data>/od/projects/meranti-gate",
+        "model": null,
+        "reasoning": null,
+        "serviceTier": null,
+        "toolTokenExpiresAt": "2026-11-30T06:48:15.147Z",
+        "strategyTask": {
+          "taskExecutionId": "odnext_563d776d34b14a5d91751e5d4980deea",
+          "display": {
+            "id": "odnext_563d776d34b14a5d91751e5d4980deea",
+            "currentRunId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+            "runIds": [
+              "79287939-dafa-4f51-a6d7-003e306e7eec"
+            ],
+            "revision": 2,
+            "state": "running",
+            "elapsedMs": 2,
+            "observedAt": 1796019795179,
+            "ticking": true
+          },
+          "strategy": {
+            "id": "od-next-strategy",
+            "version": "3.3.9",
+            "packageHash": "783933b430fc3e929d59c38cdf81cd43ad8f7acb2fa4ce577fe19401bc577093",
+            "snapshotId": "ace0122d-9784-4750-bbc1-1c377ce034be"
+          },
+          "inputStage": "request",
+          "outcome": "running",
+          "route": null,
+          "executionMode": null,
+          "activeRunId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+          "runMappings": [
+            {
+              "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+              "taskRunIndex": 0
+            }
+          ],
+          "terminal": false
+        }
+      }
+    },
+    {
+      "id": "9",
+      "event": "diagnostic",
+      "data": {
+        "type": "skill_discovery_policy",
+        "skillId": "deliverable-discovery",
+        "injected": false,
+        "skillRoot": "<repo>/vendor/open-design/plugins/_official/scenarios/od-next-strategy/assets/task-profiles",
+        "source": "request"
+      }
+    },
+    {
+      "id": "10",
+      "event": "agent",
+      "data": {
+        "type": "done_key",
+        "key": "4a44ccca99c6349b"
+      }
+    },
+    {
+      "id": "11",
+      "event": "agent",
+      "data": {
+        "type": "status",
+        "label": "initializing",
+        "model": "mock-claude",
+        "sessionId": "04c89cc9-72dd-4b3b-b1b5-791d3341f553"
+      }
+    },
+    {
+      "id": "12",
+      "event": "agent",
+      "data": {
+        "type": "request_usage",
+        "requestId": "msg_27d4b362eda5436fa4d2edd9",
+        "usage": {
+          "input_tokens": 12,
+          "output_tokens": 1200,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 3
+        }
+      }
+    },
+    {
+      "id": "13",
+      "event": "agent",
+      "data": {
+        "type": "tool_use",
+        "id": "toolu_mock_write_2",
+        "name": "Write",
+        "input": {
+          "file_path": "<data>/od/projects/meranti-gate/index.html",
+          "content": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Budget tracker v2</title>\n<style>body{font:20px/1.4 system-ui,sans-serif;margin:64px;background:#e8f1fb}h1{font-size:56px}b{font-size:32px}</style></head>\n<body><h1 id=\"title\">Budget tracker v2</h1><p id=\"spent\">Spent <b>1,450</b> of 2,000</p>\n<script>document.body.dataset.script = 'ran';</script></body>\n</html>\n"
+        },
+        "startedAt": 1796019795321
+      }
+    },
+    {
+      "id": "14",
+      "event": "agent",
+      "data": {
+        "type": "turn_end",
+        "stopReason": "tool_use"
+      }
+    },
+    {
+      "id": "15",
+      "event": "agent",
+      "data": {
+        "type": "tool_result",
+        "toolUseId": "toolu_mock_write_2",
+        "content": "File written",
+        "isError": false,
+        "completedAt": 1796019795321
+      }
+    },
+    {
+      "id": "16",
+      "event": "agent",
+      "data": {
+        "type": "turn_end",
+        "stopReason": "end_turn"
+      }
+    },
+    {
+      "id": "17",
+      "event": "agent",
+      "data": {
+        "type": "request_usage",
+        "requestId": "msg_db83c8cbeb424b47b38be112",
+        "usage": {
+          "input_tokens": 12,
+          "output_tokens": 1200,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 3
+        }
+      }
+    },
+    {
+      "id": "18",
+      "event": "agent",
+      "data": {
+        "type": "usage",
+        "usage": {
+          "input_tokens": 24,
+          "output_tokens": 2400,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 6
+        },
+        "costUsd": 0,
+        "durationMs": 1000,
+        "stopReason": "end_turn"
+      }
+    },
+    {
+      "id": "19",
+      "event": "agent",
+      "data": {
+        "type": "diagnostic",
+        "name": "child_evidence_coverage_v1",
+        "coverage": {
+          "availability": "complete",
+          "source": "claude_stream_json",
+          "knownChildCount": 0,
+          "explicitZero": true,
+          "limitations": [],
+          "diagnosticCounts": []
+        }
+      }
+    },
+    {
+      "id": "20",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "Changed the budget tracker: new background and the new spent figure."
+      }
+    },
+    {
+      "id": "21",
+      "event": "diagnostic",
+      "data": {
+        "type": "deliverable_syntax_validation",
+        "source": "run_finalizer",
+        "status": "pass",
+        "checker": "web-syntax@1",
+        "candidateHash": "sha256:2bb5bd786a67cf8db803a863274e2e1b0730cccb45f62baea20335f3848ce987",
+        "checkedFileCount": 1,
+        "checkCount": 1,
+        "checkerDurationMs": 0.9151250000004438,
+        "repairableCheckCount": 0,
+        "repairExecutor": null,
+        "repairDurationMs": null,
+        "appliedRepairRules": [],
+        "finalization": {
+          "summaryVersion": 1,
+          "initialStatus": "pass",
+          "repairEngine": "host-safe-fixer@2",
+          "stagedPatchCount": 0,
+          "committedPatchCount": 0,
+          "committedRepairRules": [],
+          "action": "allow"
+        },
+        "safeFixProposalCount": null,
+        "safeFixProposalDurationMs": null
+      }
+    },
+    {
+      "id": "22",
+      "event": "diagnostic",
+      "data": {
+        "type": "native_session_recovery",
+        "nativeSessionRecovery": {
+          "agentId": "claude",
+          "state": "resumed",
+          "acquisition": "daemon-specified",
+          "continuation": "native-resume-by-id",
+          "handle": {
+            "present": true,
+            "kind": "opaque-id",
+            "display": null,
+            "sha256": "a2ebaa71c952a5f6a8900446ac5abda44dc9dd620dc8fe97c02ae7bcbbd484cf",
+            "redacted": true
+          },
+          "guardReason": null,
+          "fallbackReason": null,
+          "updatedAt": 1796019795457
+        }
+      }
+    },
+    {
+      "id": "23",
+      "event": "diagnostic",
+      "data": {
+        "type": "runtime_close",
+        "rpc_close_reason": "exit_0",
+        "status": "succeeded",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "24",
+      "event": "agent",
+      "data": {
+        "type": "diagnostic",
+        "name": "filesystem_empty_answer_autofilled",
+        "source": "daemon-run-finalize",
+        "fileCount": 1,
+        "files": [
+          "index.html"
+        ]
+      }
+    },
+    {
+      "id": "25",
+      "event": "end",
+      "data": {
+        "code": 0,
+        "signal": null,
+        "status": "succeeded",
+        "terminalAt": 1796019795465,
+        "resumable": false,
+        "endedWithUnfinishedWork": false,
+        "artifactCount": 1,
+        "artifactPaths": [
+          "index.html"
+        ],
+        "failureCategory": null,
+        "failureDetail": null,
+        "deliverableSyntaxValidation": {
+          "schema": "open-design.deliverable-syntax-tool/v1",
+          "checker": "web-syntax@1",
+          "status": "pass",
+          "candidateHash": "sha256:2bb5bd786a67cf8db803a863274e2e1b0730cccb45f62baea20335f3848ce987",
+          "checkedFiles": [
+            "index.html"
+          ],
+          "diagnostics": [],
+          "source": "run_finalizer",
+          "checkedAt": 1796019795452,
+          "metrics": {
+            "schema": "open-design.deliverable-syntax-metrics/v1",
+            "checkCount": 1,
+            "checkerDurationMs": 0.9151250000004438,
+            "repairableCheckCount": 0,
+            "initialDiagnosticCount": 0,
+            "latestDiagnosticCount": 0
+          },
+          "finalization": {
+            "summaryVersion": 1,
+            "initialStatus": "pass",
+            "repairEngine": "host-safe-fixer@2",
+            "stagedPatchCount": 0,
+            "committedPatchCount": 0,
+            "committedRepairRules": [],
+            "action": "allow"
+          }
+        },
+        "failureAction": null,
+        "retryable": null,
+        "strategyTask": {
+          "taskExecutionId": "odnext_563d776d34b14a5d91751e5d4980deea",
+          "display": {
+            "id": "odnext_563d776d34b14a5d91751e5d4980deea",
+            "currentRunId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+            "runIds": [
+              "79287939-dafa-4f51-a6d7-003e306e7eec"
+            ],
+            "revision": 4,
+            "state": "completed",
+            "elapsedMs": 288,
+            "observedAt": 1796019795468,
+            "ticking": false
+          },
+          "strategy": {
+            "id": "od-next-strategy",
+            "version": "3.3.9",
+            "packageHash": "783933b430fc3e929d59c38cdf81cd43ad8f7acb2fa4ce577fe19401bc577093",
+            "snapshotId": "ace0122d-9784-4750-bbc1-1c377ce034be"
+          },
+          "inputStage": "request",
+          "settlementReason": "ended",
+          "settlementFacts": {
+            "physicalStatus": "succeeded",
+            "deliverableValid": true,
+            "truncated": false,
+            "todoUnfinished": false,
+            "askedUserQuestion": false,
+            "productionReady": false,
+            "emptyReply": false,
+            "executionIntent": "produce"
+          },
+          "deliverableValid": true,
+          "outcome": "completed",
+          "route": "full_plan",
+          "executionMode": null,
+          "activeRunId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+          "runMappings": [
+            {
+              "runId": "79287939-dafa-4f51-a6d7-003e306e7eec",
+              "taskRunIndex": 0
+            }
+          ],
+          "terminal": true
+        }
+      }
+    }
+  ],
+  "ended": true,
+  "responseHeaders": {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache, no-transform"
+  }
+}

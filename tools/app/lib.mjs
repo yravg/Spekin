@@ -102,10 +102,14 @@ export function cloudEnv(base, cfg) {
   return { ...base, SPEKIN_CLOUD_BIND: LOOPBACK + ':' + cfg.cloudPort, SPEKIN_CLOUD_PUBLIC_URL: url, SPEKIN_CLOUD_DATA: cfg.cloudDataDir };
 }
 
-export function serverEnv(base, cfg) {
+export function serverEnv(base, cfg, odStartedAt) {
+  // OD-B8: a run that ended before this engine started is read from disk by the engine too. Only the
+  // launcher that starts both knows the time, so none comes in from the shell.
+  const shell = Object.fromEntries(Object.entries(base).filter(([name]) => name !== 'SPEKIN_OD_STARTED_AT'));
+  const started = odStartedAt === undefined ? {} : { SPEKIN_OD_STARTED_AT: String(odStartedAt) };
   // SPEKIN_DATA is absolute here: the server keeps real projects in `projects/` beside the daemon's `od/`.
   // OD-B5: the server also lists agents, so it finds the cloud's as the daemon does.
-  return { ...withSpekinCloud(base, cfg), SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort };
+  return { ...withSpekinCloud(shell, cfg), ...started, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort };
 }
 
 export function webEnv(base, cfg) {

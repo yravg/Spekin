@@ -1,0 +1,436 @@
+{
+  "method": "GET",
+  "path": "/api/runs",
+  "query": "projectId=meranti-old",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "runs": [
+      {
+        "id": "meranti-run-restart-failed",
+        "projectId": "meranti-old",
+        "conversationId": "meranti-old-chat",
+        "assistantMessageId": "meranti-run-restart-failed-reply",
+        "clientRequestId": null,
+        "agentId": "claude",
+        "designSystemId": null,
+        "designSystemRequestedId": null,
+        "designSystemSelectionSource": null,
+        "designSystemDigest": null,
+        "appliedPluginSnapshotId": null,
+        "pluginId": null,
+        "strategyRolloutDecision": null,
+        "status": "failed",
+        "createdAt": 1700000000000,
+        "updatedAt": 1700000000900,
+        "startedAt": 1700000000100,
+        "terminalAt": 1700000000900,
+        "cancelRequested": false,
+        "cancelOrigin": null,
+        "terminalTrigger": null,
+        "childPid": null,
+        "processGroupId": null,
+        "childExited": true,
+        "childExitObservedAt": null,
+        "exitCode": 1,
+        "signal": null,
+        "error": "Run interrupted because the daemon restarted.",
+        "errorCode": "DAEMON_RESTARTED",
+        "failureCategory": null,
+        "failureDetail": null,
+        "failureAction": null,
+        "retryable": null,
+        "resumable": false,
+        "endedWithUnfinishedWork": true,
+        "artifactCount": 0,
+        "eventsLogPath": "<data>/od/runs/meranti-run-restart-failed/events.jsonl",
+        "workspace": {
+          "storage": {
+            "kind": "od-owned",
+            "baseDir": null
+          },
+          "provenance": null
+        },
+        "mediaExecution": {
+          "mode": "enabled"
+        },
+        "toolBundle": {
+          "mcpServers": []
+        },
+        "deliverableValid": false,
+        "deliverableValidation": "missing",
+        "executionDiagnostics": {
+          "schemaVersion": 1,
+          "collectorVersion": "open-design-execution-diagnostics-v2",
+          "collectedAt": 1700000000900,
+          "eventStreamCompleteness": "complete",
+          "timing": {
+            "queueDurationMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "promptBuildDurationMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "launchPreflightDurationMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "processSpawnDurationMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "stdinWriteDurationMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "firstModelEventWaitMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "firstVisibleOutputWaitMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "agentExecutionDurationMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "toolDurationMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "no_paired_tool_duration"
+            },
+            "artifactWriteDurationMs": {
+              "state": "upstream_unavailable",
+              "source": "open-design-daemon",
+              "missingReason": "upstream_did_not_emit_metric"
+            },
+            "totalDurationMs": {
+              "state": "available",
+              "value": 900,
+              "evidence": "computed",
+              "source": "open-design-daemon",
+              "complete": true,
+              "definition": "run accepted to terminal state"
+            },
+            "phaseTimingStatus": "partial",
+            "bottleneckPhase": "finalize"
+          },
+          "modelSteps": {
+            "count": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "totalDurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "averageDurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "p50DurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "p90DurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "maxDurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "over60sCount": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "durationSampleCount": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "completed": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "failed": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "cancelled": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "incomplete": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "retryCount": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "reasoningTokens": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_reasoning_tokens"
+            },
+            "reasoningDurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "reasoning_interval_boundaries_not_exposed_by_runtime"
+            }
+          },
+          "assistantMessages": {
+            "count": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "totalDurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "averageDurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "maxDurationMs": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "durationSampleCount": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "completed": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "failed": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "cancelled": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            },
+            "incomplete": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "assistant_message_lifecycle_not_exposed_by_runtime"
+            }
+          },
+          "anomalies": {
+            "retryCount": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "agent-runtime",
+              "complete": true,
+              "definition": "runtime-observed model retry events"
+            },
+            "rateLimitedCount": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "agent-runtime",
+              "complete": true,
+              "definition": "runtime-observed 429 or rate-limit events"
+            },
+            "timeoutCount": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "agent-runtime",
+              "complete": true,
+              "definition": "runtime-observed provider timeout events"
+            },
+            "upstreamErrorCount": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "agent-runtime",
+              "complete": true,
+              "definition": "runtime-observed upstream provider errors"
+            }
+          },
+          "tools": {
+            "total": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "open-design-daemon",
+              "complete": true,
+              "definition": "count of observed tool_use events"
+            },
+            "succeeded": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "open-design-daemon",
+              "complete": true,
+              "definition": "tool_result events without isError"
+            },
+            "failed": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "open-design-daemon",
+              "complete": true,
+              "definition": "tool_result events with isError"
+            },
+            "unknown": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "open-design-daemon",
+              "complete": true,
+              "definition": "tool_use events without a matching terminal result"
+            },
+            "durationMs": {
+              "state": "available",
+              "value": 0,
+              "evidence": "computed",
+              "source": "open-design-daemon",
+              "complete": true,
+              "definition": "sum of paired tool_use to tool_result intervals"
+            },
+            "byName": {
+              "state": "available",
+              "value": {},
+              "evidence": "computed",
+              "source": "open-design-daemon",
+              "complete": true,
+              "definition": "tool_use count grouped by redacted tool name"
+            }
+          },
+          "cache": {
+            "inputTokensEffective": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_cache_usage"
+            },
+            "cacheReadInputTokens": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_cache_usage"
+            },
+            "cacheCreationInputTokens": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_cache_usage"
+            },
+            "uncachedInputTokens": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_cache_usage"
+            },
+            "cacheHitRatio": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_cache_usage"
+            },
+            "firstCallInputTokens": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_cache_usage"
+            },
+            "firstCallCacheReadInputTokens": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_cache_usage"
+            },
+            "firstCallCacheHitRatio": {
+              "state": "upstream_unavailable",
+              "source": "model-provider",
+              "missingReason": "model_provider_did_not_return_cache_usage"
+            },
+            "stablePromptCacheHit": {
+              "state": "not_collected",
+              "source": "open-design-daemon",
+              "missingReason": "stable_prompt_cache_not_enabled"
+            },
+            "stablePromptCacheMissReason": {
+              "state": "not_collected",
+              "source": "open-design-daemon",
+              "missingReason": "stable_prompt_cache_not_enabled"
+            }
+          },
+          "environment": {
+            "agentId": {
+              "state": "available",
+              "value": "claude",
+              "evidence": "computed",
+              "source": "agent-runtime",
+              "complete": true,
+              "definition": "requested agent runtime"
+            },
+            "provider": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "provider_not_reported_by_runtime"
+            },
+            "requestedModel": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "requested_model_not_recorded"
+            },
+            "resolvedModel": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "resolved_model_not_reported"
+            },
+            "reasoning": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "reasoning_configuration_not_recorded"
+            },
+            "agentCliVersion": {
+              "state": "not_collected",
+              "source": "agent-runtime",
+              "missingReason": "agent_cli_version_not_recorded"
+            }
+          }
+        }
+      }
+    ],
+    "awaitingInputProjectIds": [],
+    "awaitingInputConversationIds": []
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

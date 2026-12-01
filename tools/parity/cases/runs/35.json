@@ -1,0 +1,19 @@
+{
+  "method": "GET",
+  "path": "/api/runs/meranti-missing/events",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 404,
+  "kind": "json",
+  "response": {
+    "error": {
+      "code": "NOT_FOUND",
+      "message": "run not found"
+    }
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

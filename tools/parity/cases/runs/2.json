@@ -1,0 +1,480 @@
+{
+  "method": "GET",
+  "path": "/api/runs/1dd49564-8153-4b4e-b59a-12036ea173f0/events",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "events",
+  "events": [
+    {
+      "id": "1",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256",
+        "stageId": "discovery",
+        "iteration": 0,
+        "startedAt": 1796019791681
+      }
+    },
+    {
+      "id": "2",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256",
+        "stageId": "discovery",
+        "iteration": 0,
+        "completedAt": 1796019791688,
+        "converged": true
+      }
+    },
+    {
+      "id": "3",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256",
+        "stageId": "plan",
+        "iteration": 0,
+        "startedAt": 1796019791688
+      }
+    },
+    {
+      "id": "4",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256",
+        "stageId": "plan",
+        "iteration": 0,
+        "completedAt": 1796019791688,
+        "converged": true
+      }
+    },
+    {
+      "id": "5",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256",
+        "stageId": "generate",
+        "iteration": 0,
+        "startedAt": 1796019791688
+      }
+    },
+    {
+      "id": "6",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256",
+        "stageId": "generate",
+        "iteration": 0,
+        "completedAt": 1796019791688,
+        "converged": true
+      }
+    },
+    {
+      "id": "7",
+      "event": "diagnostic",
+      "data": {
+        "type": "native_session_recovery",
+        "nativeSessionRecovery": {
+          "agentId": "claude",
+          "state": "no_recoverable_session",
+          "acquisition": "daemon-specified",
+          "continuation": "native-resume-by-id",
+          "handle": {
+            "present": false,
+            "kind": "opaque-id",
+            "display": null,
+            "sha256": null,
+            "redacted": false
+          },
+          "guardReason": null,
+          "fallbackReason": null,
+          "updatedAt": 1796019791756
+        }
+      }
+    },
+    {
+      "id": "8",
+      "event": "start",
+      "data": {
+        "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "agentId": "claude",
+        "bin": "claude",
+        "streamFormat": "claude-stream-json",
+        "projectId": "meranti-fail",
+        "cwd": "<data>/od/projects/meranti-fail",
+        "model": null,
+        "reasoning": null,
+        "serviceTier": null,
+        "toolTokenExpiresAt": "2026-11-30T06:48:11.745Z",
+        "strategyTask": {
+          "taskExecutionId": "odnext_78fb569f94a440bbb1685211de3e93e0",
+          "display": {
+            "id": "odnext_78fb569f94a440bbb1685211de3e93e0",
+            "currentRunId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+            "runIds": [
+              "1dd49564-8153-4b4e-b59a-12036ea173f0"
+            ],
+            "revision": 2,
+            "state": "running",
+            "elapsedMs": 3,
+            "observedAt": 1796019791810,
+            "ticking": true
+          },
+          "strategy": {
+            "id": "od-next-strategy",
+            "version": "3.3.9",
+            "packageHash": "783933b430fc3e929d59c38cdf81cd43ad8f7acb2fa4ce577fe19401bc577093",
+            "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256"
+          },
+          "inputStage": "request",
+          "outcome": "running",
+          "route": null,
+          "executionMode": null,
+          "activeRunId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+          "runMappings": [
+            {
+              "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+              "taskRunIndex": 0
+            }
+          ],
+          "terminal": false
+        }
+      }
+    },
+    {
+      "id": "9",
+      "event": "diagnostic",
+      "data": {
+        "type": "skill_discovery_policy",
+        "skillId": "deliverable-discovery",
+        "injected": true,
+        "skillRoot": "<repo>/vendor/open-design/plugins/_official/scenarios/od-next-strategy/assets/task-profiles",
+        "source": "request"
+      }
+    },
+    {
+      "id": "10",
+      "event": "agent",
+      "data": {
+        "type": "done_key",
+        "key": "76994cb99b66f704"
+      }
+    },
+    {
+      "id": "11",
+      "event": "stderr",
+      "data": {
+        "chunk": "mock claude: the upstream request failed\n"
+      }
+    },
+    {
+      "id": "12",
+      "event": "agent",
+      "data": {
+        "type": "diagnostic",
+        "name": "child_evidence_coverage_v1",
+        "coverage": {
+          "availability": "unavailable",
+          "source": "claude_stream_json",
+          "knownChildCount": 0,
+          "explicitZero": false,
+          "limitations": [
+            "child_collection_stream_incomplete"
+          ],
+          "diagnosticCounts": [
+            {
+              "code": "child_collection_stream_incomplete",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "13",
+      "event": "error",
+      "data": {
+        "message": "mock claude: the upstream request failed",
+        "error": {
+          "code": "AGENT_EXECUTION_FAILED",
+          "message": "mock claude: the upstream request failed",
+          "retryable": true
+        },
+        "stderrTail": "mock claude: the upstream request failed"
+      }
+    },
+    {
+      "id": "14",
+      "event": "diagnostic",
+      "data": {
+        "type": "runtime_close",
+        "rpc_close_reason": "exit_nonzero",
+        "status": "failed",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "15",
+      "event": "run_retry_attempted",
+      "data": {
+        "page_name": "chat_panel",
+        "area": "chat_panel",
+        "project_id": "meranti-fail",
+        "conversation_id": "meranti-fail-chat",
+        "run_id": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "retry_of_run_id": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "retry_attempt_index": 1,
+        "retry_max_attempts": 1,
+        "retry_strategy": "same_run_transient",
+        "agent_provider_id": "claude_code",
+        "model_id": "default",
+        "failure_category": "upstream_unavailable",
+        "failure_detail": "network_error",
+        "failure_stage": "first_token_wait",
+        "error_code": "AGENT_EXECUTION_FAILED",
+        "retry_reason": "transient_failure",
+        "retry_delay_ms": 273
+      }
+    },
+    {
+      "id": "16",
+      "event": "diagnostic",
+      "data": {
+        "type": "native_session_recovery",
+        "nativeSessionRecovery": {
+          "agentId": "claude",
+          "state": "no_recoverable_session",
+          "acquisition": "daemon-specified",
+          "continuation": "native-resume-by-id",
+          "handle": {
+            "present": false,
+            "kind": "opaque-id",
+            "display": null,
+            "sha256": null,
+            "redacted": false
+          },
+          "guardReason": null,
+          "fallbackReason": null,
+          "updatedAt": 1796019792235
+        }
+      }
+    },
+    {
+      "id": "17",
+      "event": "start",
+      "data": {
+        "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "agentId": "claude",
+        "bin": "claude",
+        "streamFormat": "claude-stream-json",
+        "projectId": "meranti-fail",
+        "cwd": "<data>/od/projects/meranti-fail",
+        "model": null,
+        "reasoning": null,
+        "serviceTier": null,
+        "toolTokenExpiresAt": "2026-11-30T06:48:12.231Z",
+        "strategyTask": {
+          "taskExecutionId": "odnext_78fb569f94a440bbb1685211de3e93e0",
+          "display": {
+            "id": "odnext_78fb569f94a440bbb1685211de3e93e0",
+            "currentRunId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+            "runIds": [
+              "1dd49564-8153-4b4e-b59a-12036ea173f0"
+            ],
+            "revision": 2,
+            "state": "running",
+            "elapsedMs": 447,
+            "observedAt": 1796019792254,
+            "ticking": true
+          },
+          "strategy": {
+            "id": "od-next-strategy",
+            "version": "3.3.9",
+            "packageHash": "783933b430fc3e929d59c38cdf81cd43ad8f7acb2fa4ce577fe19401bc577093",
+            "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256"
+          },
+          "inputStage": "request",
+          "outcome": "running",
+          "route": null,
+          "executionMode": null,
+          "activeRunId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+          "runMappings": [
+            {
+              "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+              "taskRunIndex": 0
+            }
+          ],
+          "terminal": false
+        }
+      }
+    },
+    {
+      "id": "18",
+      "event": "diagnostic",
+      "data": {
+        "type": "skill_discovery_policy",
+        "skillId": "deliverable-discovery",
+        "injected": true,
+        "skillRoot": "<repo>/vendor/open-design/plugins/_official/scenarios/od-next-strategy/assets/task-profiles",
+        "source": "request"
+      }
+    },
+    {
+      "id": "19",
+      "event": "agent",
+      "data": {
+        "type": "done_key",
+        "key": "76994cb99b66f704"
+      }
+    },
+    {
+      "id": "20",
+      "event": "stderr",
+      "data": {
+        "chunk": "mock claude: the upstream request failed\n"
+      }
+    },
+    {
+      "id": "21",
+      "event": "agent",
+      "data": {
+        "type": "diagnostic",
+        "name": "child_evidence_coverage_v1",
+        "coverage": {
+          "availability": "unavailable",
+          "source": "claude_stream_json",
+          "knownChildCount": 0,
+          "explicitZero": false,
+          "limitations": [
+            "child_collection_stream_incomplete"
+          ],
+          "diagnosticCounts": [
+            {
+              "code": "child_collection_stream_incomplete",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "22",
+      "event": "error",
+      "data": {
+        "message": "mock claude: the upstream request failed",
+        "error": {
+          "code": "AGENT_EXECUTION_FAILED",
+          "message": "mock claude: the upstream request failed",
+          "retryable": true
+        },
+        "stderrTail": "mock claude: the upstream request failed"
+      }
+    },
+    {
+      "id": "23",
+      "event": "diagnostic",
+      "data": {
+        "type": "runtime_close",
+        "rpc_close_reason": "exit_nonzero",
+        "status": "failed",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "24",
+      "event": "run_retry_finished",
+      "data": {
+        "page_name": "chat_panel",
+        "area": "chat_panel",
+        "project_id": "meranti-fail",
+        "conversation_id": "meranti-fail-chat",
+        "run_id": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "retry_of_run_id": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+        "retry_attempt_index": 1,
+        "retry_max_attempts": 1,
+        "retry_strategy": "same_run_transient",
+        "agent_provider_id": "claude_code",
+        "model_id": "default",
+        "failure_category": "upstream_unavailable",
+        "failure_detail": "network_error",
+        "failure_stage": "first_token_wait",
+        "error_code": "AGENT_EXECUTION_FAILED",
+        "retry_result": "failed"
+      }
+    },
+    {
+      "id": "25",
+      "event": "end",
+      "data": {
+        "code": 1,
+        "signal": null,
+        "status": "failed",
+        "terminalAt": 1796019792397,
+        "resumable": false,
+        "endedWithUnfinishedWork": false,
+        "artifactCount": 0,
+        "artifactPaths": [],
+        "failureCategory": "upstream_unavailable",
+        "failureDetail": "network_error",
+        "failureAction": "retry",
+        "retryable": true,
+        "strategyTask": {
+          "taskExecutionId": "odnext_78fb569f94a440bbb1685211de3e93e0",
+          "display": {
+            "id": "odnext_78fb569f94a440bbb1685211de3e93e0",
+            "currentRunId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+            "runIds": [
+              "1dd49564-8153-4b4e-b59a-12036ea173f0"
+            ],
+            "revision": 4,
+            "state": "failed",
+            "elapsedMs": 590,
+            "observedAt": 1796019792411,
+            "ticking": false
+          },
+          "strategy": {
+            "id": "od-next-strategy",
+            "version": "3.3.9",
+            "packageHash": "783933b430fc3e929d59c38cdf81cd43ad8f7acb2fa4ce577fe19401bc577093",
+            "snapshotId": "7ad699af-a4a6-4d24-9912-3a825d211256"
+          },
+          "inputStage": "request",
+          "settlementReason": "ended",
+          "settlementFacts": {
+            "physicalStatus": "failed"
+          },
+          "deliverableValid": false,
+          "outcome": "completed",
+          "route": null,
+          "executionMode": null,
+          "activeRunId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+          "runMappings": [
+            {
+              "runId": "1dd49564-8153-4b4e-b59a-12036ea173f0",
+              "taskRunIndex": 0
+            }
+          ],
+          "terminal": true
+        }
+      }
+    }
+  ],
+  "ended": true,
+  "responseHeaders": {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache, no-transform"
+  }
+}
