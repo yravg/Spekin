@@ -63,7 +63,8 @@ mkdirSync(OUT, { recursive: true });
 const data = mkdtempSync(join(tmpdir(), 'spekin-od-a1-'));
 const logFile = join(OUT, 'od-a1-app.log');
 const log = createWriteStream(logFile);
-const env = { ...process.env, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od) };
+const env = { ...process.env, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od), SPEKIN_CLOUD: 'off' };
+// The cloud is not part of this proof; off, it cannot clash with the always-on app's 8791.
 delete env.DATABASE_URL;
 const started = Date.now();
 const app = spawn('npm', ['run', 'app'], { cwd: ROOT, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
