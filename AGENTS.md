@@ -32,6 +32,7 @@ npm run app                # live mode: OpenDesign engine :8790, API :8787, app 
                            # SPEKIN_ENGINE_ROUTES=rust (default, OD-B5): ported engine reads (health, the agent list since OD-B6, conversations, messages and comments since OD-B7, project, file and preview reads) come from the Rust server; every change and the agent actions stay with the daemon; =daemon is the fallback; npm run e2e:live:both proves both.
 npm run e2e:live           # live proofs tools/e2e/live/od-a*.mjs: they start the app themselves (od-a1 5179/9179/9180, od-a2 5189/9189/9190/9191; needs chromium and claude)
 tailscale serve --bg --https=8447 http://127.0.0.1:5173   # owner's Mac: https://<mac>.ts.net:8447. With npm run app, other devices open the link it prints (?spk=…; token in $SPEKIN_DATA/tailnet-token; npm run app -- --new-tailnet-token locks old ones; never --tcp or Funnel); npm run dev shows sample data only. OD-A11, docs/handoff/real-app.md
+# VPS: https://spekin.yraveragehub.io behind Google sign-in (oauth2-proxy -> SPEKIN_FRONT_HOST/EMAILS gate). docs/handoff/vps-deploy.md
 tools/app/install-mac.sh    # owner's Mac: keep the real app (npm run app) always on via launchd (com.yravg.spekin.app, login + restart), served at https://enricos-mac-mini.tail314bf8.ts.net:8447; link with ?spk= token in ~/.local/share/spekin/logs/app.log; --remove undoes
 npm run canvas:serve       # boards http://127.0.0.1:5180
 npm run gate               # rules, design/fixture sync, board lint, types, tests, build, Rust fmt/clippy/test, contracts
