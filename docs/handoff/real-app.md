@@ -1162,9 +1162,31 @@ The daemon keeps a run that ended in memory for 30 minutes, and in that time its
 
 `SPEKIN_ENGINE_RUNS=rust` **was not built**, and nothing reads that name. A run start needs the prompt composer, the agent spawn, the output parser and the daemon's writes at parity (the map below); a version for the mock claude alone would have compared two event streams without any of those being true for a real run. The proposed order is in [Remaining run cards](#remaining-run-cards).
 
+#### Status
+
+`done, part open` (verified 1 Dec 2026 on branch `od-b8-runs` after merging `origin/main`). The read side (list, status, SSE replay of settled runs) is built and passes all gates, golden suites, and live proofs. Run starts/writes (`SPEKIN_ENGINE_RUNS=rust`) remain open for the remaining run cards below.
+
 #### Evidence
 
-EVIDENCE
+- `npm run gate`: exit 0 (rules ok on 1,510 files; licences ok; design & fixtures in sync; 35 boards / 189 states board lint; typecheck; Vitest 66 files / 733 tests passed; web build; Rust fmt/clippy/test; contracts current).
+- `npm run gate:od:fixture`: exit 0 (`runs` ported 100%, 61 cases; all 11 required groups ported 100%).
+- `cargo test -p spekin-server --release`: exit 0 (236 tests passed, 0 failed, including 5 integration tests in `tests/runs.rs` and all 4 golden suites).
+- `cargo clippy --release --all-targets -- -D warnings`: exit 0 (clean).
+- Golden generators against the compiled daemon oracle:
+  - `node tools/parity/usage-golden.mjs`: exit 0 (503 cases, 358,666 bytes).
+  - `node tools/parity/timing-golden.mjs`: exit 0 (430 cases, 373,303 bytes).
+  - `node tools/parity/status-golden.mjs`: exit 0 (135 cases).
+  - `node tools/parity/question-form-golden.mjs`: exit 0 (1,021 cases, 398 with a form).
+- Live proof `tools/e2e/live/od-b8.mjs` (ports 5401/9401/9402):
+  - `SPEKIN_ENGINE_ROUTES=rust`: exit 0, 0 page errors; Rust answered 36 engine calls (`GET /od/api/runs` ×7, `GET /od/api/runs/:run` ×2, `GET /od/api/runs/:run/events` ×1), daemon answered 101 engine calls; screenshots `od-b8-od-failed-rust.png` and `od-b8-od-stopped-rust.png` inspected visually.
+  - `SPEKIN_ENGINE_ROUTES=daemon`: exit 0, 0 page errors; Rust answered 0 engine calls, daemon answered 123 engine calls.
+
+#### Not checked
+
+- `npm run e2e:live` and other `od-a*`/`od-b*`/`od-c*` live proofs (fixed ports reserved for the lead; lead runs the full set after PR).
+- Run-list latency with a large number of run folders on disk.
+- Real (non-mock) Claude / Codex / ACP CLI runs and multi-agent stream formats.
+- Starting, steering, cancelling, or writing runs in Rust (`SPEKIN_ENGINE_RUNS=rust`, intentionally out of scope for OD-B8).
 
 #### How a run works
 
