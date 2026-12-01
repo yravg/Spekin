@@ -61,6 +61,9 @@ export const routes: RouteObject[] = [
     : [
         { path: '/', element: home('home') },
         { path: '/projects', element: home('all') },
+        // OD-C15: OpenDesign's rail always links to "/spekin"; in this layout S27 is on "/".
+        { path: '/spekin', element: <Navigate to="/" replace /> },
+        { path: '/spekin/projects', element: <Navigate to="/projects" replace /> },
       ]),
   { path: '/welcome', element: home('first') },
   { path: '/masuk', element: <SignInScreen page="signin" /> },
