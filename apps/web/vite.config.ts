@@ -32,8 +32,9 @@ const odOpts = {
   outDir: fileURLToPath(new URL('../../node_modules/.cache/spekin-od-web', import.meta.url)),
   react,
   live: process.env.VITE_SPK_DATA === 'api',
-  // D-OD-2 (open): 1 gives OpenDesign's Home "/" and "/projects"; unset keeps Spekin's S27 there.
-  home: process.env.SPEKIN_OD_HOME === '1',
+  // D-OD-2 (decided, option a; card OD-C14): OpenDesign's Home takes "/" and "/projects" in live mode and
+  // Spekin's S27 moves to "/spekin". SPEKIN_OD_HOME=0 keeps the old layout (S27 on "/").
+  home: process.env.SPEKIN_OD_HOME !== '0',
 };
 
 const engine = engineRoutes(process.env.SPEKIN_ENGINE_ROUTES);
@@ -41,6 +42,8 @@ const engine = engineRoutes(process.env.SPEKIN_ENGINE_ROUTES);
 const rustPrefix = '/__spk-rust-' + randomUUID();
 
 export default defineConfig({
+  // Tells Spekin's router whether OpenDesign owns "/" (live mode only), so S27 knows its own address.
+  define: { 'import.meta.env.VITE_SPK_OD_HOME': JSON.stringify(odOpts.live && odOpts.home ? '1' : '0') },
   plugins: [tailnetPlugin({ live: odOpts.live, tokenFile: process.env.SPEKIN_TAILNET_TOKEN_FILE, webPort: port }), react(), odServe(odOpts), odProjectsGuard({ api, od, live: odOpts.live, allowed: fromThisComputer }), odRustRoutes({ api, live: odOpts.live, mode: engine, prefix: rustPrefix, allowed: fromThisComputer })],
   // Tailnet (owner): tailscale serve proxies *.ts.net to this loopback-only server. Sample mode shows
   // the sample app there; /api and /od answer this computer only. Live mode asks for the token first.

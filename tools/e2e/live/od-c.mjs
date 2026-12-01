@@ -104,7 +104,7 @@ try {
   // Community cards name their real author; OpenDesign's own templates keep that credit, so no brand check here.
 
   await open('/');
-  check((await page.locator('.int-app').count()) === 1, 'Spekin keeps / (S27 Projects home) while D-OD-2 is open');
+  check((await page.locator('.int-app').count()) === 0, 'OpenDesign home owns / (D-OD-2 option a, OD-C14)');
 
   check(pageErrors.length === 0, '0 page errors' + (pageErrors.length ? ': ' + pageErrors.slice(0, 3).join(' | ') : ''));
   const bad = [...lastStatus].filter(([, st]) => st >= 400).map(([p, st]) => st + ' ' + p);
