@@ -220,7 +220,7 @@ try {
   };
 
   // 1. A project and its first frame, accepted.
-  await page.goto(WEB + '/', { waitUntil: 'networkidle' });
+  await page.goto(WEB + '/spekin', { waitUntil: 'networkidle' });
   await page.locator('.int-sc.lead').click();
   const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.locator('textarea').fill(IDEA);

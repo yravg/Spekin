@@ -1610,3 +1610,10 @@ Reminders:
 - Known CI flake: the state gate once timed out on S36:source (#111); a rerun passed and it passes locally 6/6.
 - `tools/e2e/live/od-c*.mjs` (the other track's proofs) do not start the app: start `npm run app` on free ports and pass `APP_URL`.
 - Lead workflow: merge only when every check exists and passed. Workers ran as `claude -p` with `--settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` (Code Mode only turns on through --settings), Sonnet 5.5 at high effort, one worktree each. A worktree with the submodule can't be removed by `git worktree remove`; reuse it.
+
+
+## Always on (30 Nov 2026)
+
+`tools/app/install-mac.sh` installs LaunchAgent `com.yravg.spekin.app`. It runs `npm run app` at login and restarts it if it stops (KeepAlive, 30 s throttle). It also keeps `tailscale serve --https=8447` pointing at :5173 and replaces the sample-data `com.yravg.spekin-preview` agent. Logs: `~/.local/share/spekin/logs/app.log`. That log holds the token link: open it once per device, the cookie lasts 30 days. Undo: `tools/app/install-mac.sh --remove`.
+
+Checks: local :5173 200; tailnet without a token 401; with the token 302, then app 200 and `/od/api/health` 200. After killing the app, launchd restarted it with a new pid and health came back 200. Not checked: a full reboot, and a browser click-through over the tailnet. A plain `http://100.x:port` link like Clausarium's is not offered, because the OD-A11 gate (D-TAIL-1) only admits `*.ts.net` over HTTPS with the token.

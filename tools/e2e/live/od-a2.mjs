@@ -156,7 +156,7 @@ try {
   const settle = () => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   const titles = () => page.locator('.int-grid .int-card .int-cn').allTextContents();
   const goHome = async () => {
-    await page.goto(WEB + '/', { waitUntil: 'networkidle' });
+    await page.goto(WEB + '/spekin', { waitUntil: 'networkidle' });
     await home.waitFor();
   };
   const noSample = async (where) => {
@@ -359,7 +359,7 @@ try {
     check(!/Meranti|Variance|Rina|Kenari|Inc\. 2|r14/.test(words) && calls.length === before, path + ': says it is not on this computer, shows no sample and asks nothing');
   }
   await page.getByRole('link', { name: 'Go to the start page' }).click();
-  await page.waitForURL(WEB + '/');
+  await page.waitForURL(WEB + '/spekin');
   check(true, 'its link goes home');
   check(pageErrors.length === 0, 'still 0 page errors');
 } catch (error) {

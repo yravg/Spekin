@@ -41,6 +41,15 @@ export const FILE_REWRITES: Record<string, [string, string][]> = {
     ["const shareReadStatus = target && !workspaceContext ? 'error' : status;", "const shareReadStatus = target && !workspaceContext ? 'ready' : status;"],
     ['const activeShareCount = history ? ', 'const activeShareCount = target && !workspaceContext ? 0 : history ? '],
   ],
+  // OD-C15: with OpenDesign's Home on "/" (OD-C14), its rail gets one button back to Spekin's projects
+  // (S27, "/spekin"). A full load, because "/spekin" is Spekin's page, not a view of OpenDesign's router.
+  // With SPEKIN_OD_HOME=0 Spekin's router sends "/spekin" on to "/".
+  'components/EntryNavRail.tsx': [
+    [
+      "        <NavButton\n          active={view === 'community'}",
+      "        <NavButton\n          ariaLabel=\"Spekin projects\"\n          label=\"Spekin projects\"\n          onClick={() => window.location.assign('/spekin')}\n          testId=\"entry-nav-spekin\"\n        >\n          <Icon name=\"kanban\" size={16} />\n        </NavButton>\n        <NavButton\n          active={view === 'community'}",
+    ],
+  ],
 };
 export const applyFileRewrites = (rel: string, code: string) => (FILE_REWRITES[rel] ?? []).reduce((c, [a, b]) => c.split(a).join(b), code);
 
