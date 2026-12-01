@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { odProjectsGuard, odRustRoutes, odServe } from './vite-od';
 import { engineRoutes } from './od-app/engine-routes';
-import { fromThisComputer, tailnetPlugin } from './od-app/tailnet-gate';
+import { frontFromEnv, fromThisComputer, tailnetPlugin } from './od-app/tailnet-gate';
 
 // The sample data and the design CSS live in the repo outside apps/web (one source with the canvas).
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -32,18 +32,25 @@ const odOpts = {
   outDir: fileURLToPath(new URL('../../node_modules/.cache/spekin-od-web', import.meta.url)),
   react,
   live: process.env.VITE_SPK_DATA === 'api',
-  // D-OD-2 (open): 1 gives OpenDesign's Home "/" and "/projects"; unset keeps Spekin's S27 there.
-  home: process.env.SPEKIN_OD_HOME === '1',
+  // D-OD-2 (decided, option a; card OD-C14): OpenDesign's Home takes "/" and "/projects" in live mode and
+  // Spekin's S27 moves to "/spekin". SPEKIN_OD_HOME=0 keeps the old layout (S27 on "/").
+  home: process.env.SPEKIN_OD_HOME !== '0',
 };
+
+// The VPS (spekin.yraveragehub.io): Google sign-in by oauth2-proxy in front; see docs/handoff/vps-deploy.md.
+const front = frontFromEnv(process.env);
+const hosts = ['.ts.net', ...(front ? [front.host] : [])];
 
 const engine = engineRoutes(process.env.SPEKIN_ENGINE_ROUTES);
 // Not guessable: only odRustRoutes puts it on a URL.
 const rustPrefix = '/__spk-rust-' + randomUUID();
 
 export default defineConfig({
-  plugins: [tailnetPlugin({ live: odOpts.live, tokenFile: process.env.SPEKIN_TAILNET_TOKEN_FILE, webPort: port }), react(), odServe(odOpts), odProjectsGuard({ api, od, live: odOpts.live, allowed: fromThisComputer }), odRustRoutes({ api, live: odOpts.live, mode: engine, prefix: rustPrefix, allowed: fromThisComputer })],
+  // Tells Spekin's router whether OpenDesign owns "/" (live mode only), so S27 knows its own address.
+  define: { 'import.meta.env.VITE_SPK_OD_HOME': JSON.stringify(odOpts.live && odOpts.home ? '1' : '0') },
+  plugins: [tailnetPlugin({ live: odOpts.live, tokenFile: process.env.SPEKIN_TAILNET_TOKEN_FILE, webPort: port, front }), react(), odServe(odOpts), odProjectsGuard({ api, od, live: odOpts.live, allowed: fromThisComputer }), odRustRoutes({ api, live: odOpts.live, mode: engine, prefix: rustPrefix, allowed: fromThisComputer })],
   // Tailnet (owner): tailscale serve proxies *.ts.net to this loopback-only server. Sample mode shows
   // the sample app there; /api and /od answer this computer only. Live mode asks for the token first.
-  server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: ['.ts.net'], fs: { allow: [repoRoot], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'tailnet-token*'] }, proxy: { [rustPrefix + '/']: { target: api, changeOrigin: true, rewrite: (path) => path.slice(rustPrefix.length), bypass: local }, '/api': { target: api, bypass: local }, '^/od/': { target: od, changeOrigin: true, rewrite: (path) => path.replace(/^\/od/, ''), bypass: local } } },
-  preview: { host: '127.0.0.1', port, strictPort: true, allowedHosts: ['.ts.net'] },
+  server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, fs: { allow: [repoRoot], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'tailnet-token*'] }, proxy: { [rustPrefix + '/']: { target: api, changeOrigin: true, rewrite: (path) => path.slice(rustPrefix.length), bypass: local }, '/api': { target: api, bypass: local }, '^/od/': { target: od, changeOrigin: true, rewrite: (path) => path.replace(/^\/od/, ''), bypass: local } } },
+  preview: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts },
 });
