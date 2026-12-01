@@ -1,0 +1,38 @@
+You are build worker B8 on Spekin (github.com/yravg/Spekin, public, Apache-2.0). Lane: core. Your card: OD-B8, "runs, read side, in Rust". One card, one pull request.
+
+Your git worktree is the current folder (../Spekin-odb8), branch `od-b8-runs`. npm ci is done and vendor/open-design is checked out. Work ONLY inside this folder. Never touch other folders, never push to main, never merge any pull request, never force-push, never delete branches or worktrees, never `git reset --hard`, never `rm -rf`.
+
+## What exists already
+
+A previous worker built most of OD-B8 on 30 Nov and stopped before committing. The lead committed that work as-is (commit caab607, "wip(OD-B8) ... unverified") and pushed it. Nothing in it has been checked against today's main. Read first, in this order:
+1. AGENTS.md (house rules; follow them).
+2. The "OD-B8: runs, read side, in Rust (30 Nov 2026)" section of docs/handoff/real-app.md (it is in this branch). It says what was built, what Rust answers, what stays with the daemon, known limits.
+3. `git diff origin/main...HEAD --stat` to see the files.
+
+Main has moved since: OD-C14 (OpenDesign's Home owns "/" in live mode; Spekin's S27 is at "/spekin"; live proofs open "/spekin"), OD-C15 (a rail button to /spekin), the VPS sign-in gate (SPEKIN_FRONT_HOST/EMAILS in apps/web/od-app/tailnet-gate.ts) and the always-on launchd app.
+
+## Your job
+
+1. `git fetch origin && git merge origin/main` (a merge commit, not a rebase). Resolve conflicts keeping both sides' intent. Likely spots: apps/web/od-app/engine-routes.ts, tools/app/lib.mjs, tools/parity/ported.json, docs/handoff/real-app.md, tools/e2e/live/*.mjs (live proofs now open "/spekin" where they used to open "/").
+2. Make it correct and complete for the read side as the handoff section describes. Do NOT build run starts in Rust (`SPEKIN_ENGINE_RUNS=rust` stays not built; the handoff explains why).
+3. Pass every check below. Fix what fails. If a check fails for a reason outside your card, say exactly which and why in the PR body; do not paper over it.
+4. Update the OD-B8 section of docs/handoff/real-app.md with status (use only: done, done, part open, done, part blocked, open, blocked), the measured results, and "Not checked".
+5. Commit (end the message with `Co-Authored-By: Antigravity Neon 4 <noreply@google.com>`), `git push origin od-b8-runs`, and open a pull request to main with `gh pr create`. PR body: what was built, every check with its measured result (counts, exit codes), known limits, "Not checked", and "Requests to lead" if any.
+6. Run `gh pr checks <n> --watch` and read every job. Green means GitHub CI green. If a job fails, open the log (`gh run view <id> --log-failed`), fix it, push, and watch again.
+
+## Checks that must pass
+
+- `npm ci` only if package-lock.json changed in the merge.
+- `npm run gate` exit 0. Known local-only failure: src/fonts.test.ts "no built board asks another computer for anything" fails on the git-ignored local file docs/design/spekin-canvas/project/Index.dc.html; CI does not have it. Any other failure is yours.
+- `npm run gate:od:fixture` exit 0, with group `runs` at 100% (61 cases or whatever the recorded set is now).
+- `cargo test -p spekin-server --release` and `cargo clippy --release --all-targets -- -D warnings` clean.
+- The golden scripts: `node tools/parity/usage-golden.mjs`, `timing-golden.mjs`, `status-golden.mjs`, `question-form-golden.mjs` all pass.
+- The live proof, on YOUR ports only: `OD_B8_WEB_PORT=5401 OD_B8_API_PORT=9401 OD_B8_OD_PORT=9402 node tools/e2e/live/od-b8.mjs` passes, 0 page errors. If it needs more ports, pick from 5401-5409 / 9401-9409 only.
+- Do NOT run `npm run e2e:live` or any other od-a*/od-b*/od-c* proof: their ports are fixed and the lead is running them now. The lead runs the full set after your PR.
+- Never use port 5173, 8787, 8790, 8791 (the owner's always-on app).
+
+## Rules
+
+- Rust core, TS UI, no Python. Business rules in crates/. No secrets, no real client data (fixtures: fictional Meranti Yard only).
+- Don't edit boards or anything under docs/design/, AGENTS.md, docs/handoff/implementation.md, CI files.
+- When done, print a short final report: PR URL, each check and its result, what is open, what you did not check.
