@@ -124,7 +124,31 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 
 type Verdict = { go: true } | { go: false; status: 302 | 401 | 403; location?: string; cookie?: string };
 
-export type TailnetOptions = { token: () => string | null; webPort: number; now?: () => number };
+/**
+ * A sign-in proxy in front of this server (the VPS: Google sign-in by oauth2-proxy on this machine).
+ * It names who signed in in X-Forwarded-Email; only a loopback peer may say so, under the one public
+ * host name, and only for an address on the list. Client copies of the header never get this far:
+ * the proxy replaces it, and nothing else reaches this loopback-only server from outside.
+ */
+export type FrontAuth = { host: string; emails: string[] };
+export type TailnetOptions = { token: () => string | null; webPort: number; now?: () => number; front?: FrontAuth | null };
+
+/** The signed-in address the sign-in proxy sent on, when this request may be believed. */
+export function frontUser(headers: Headers, peer: string | undefined, front: FrontAuth | null | undefined): string | null {
+  if (!front || !front.host || !front.emails.length || peer === undefined || !LOOPBACK_PEER.test(peer)) return null;
+  if (String(headers.host ?? '').toLowerCase() !== front.host.toLowerCase()) return null;
+  const email = headers['x-forwarded-email'];
+  if (typeof email !== 'string') return null;
+  const who = email.trim().toLowerCase();
+  return front.emails.some((e) => e.trim().toLowerCase() === who) ? who : null;
+}
+
+/** SPEKIN_FRONT_HOST and SPEKIN_FRONT_EMAILS (comma separated), both needed; otherwise off. */
+export function frontFromEnv(env: Record<string, string | undefined>): FrontAuth | null {
+  const host = (env.SPEKIN_FRONT_HOST ?? '').trim();
+  const emails = (env.SPEKIN_FRONT_EMAILS ?? '').split(',').map((e) => e.trim()).filter((e) => /^[^@\s]+@[^@\s]+$/.test(e));
+  return host && emails.length ? { host, emails } : null;
+}
 
 function gate(o: TailnetOptions) {
   const now = o.now ?? Date.now;
@@ -179,8 +203,9 @@ function gate(o: TailnetOptions) {
     const locked: Verdict = { go: false, status: 401 };
     const host = req.headers.host ?? '';
     const token = o.token();
-    if (!token || !TAILNET_HOST.test(host)) return locked;
-    if (scopesOf !== token) {
+    const byFront = frontUser(req.headers, req.socket.remoteAddress, o.front) !== null;
+    if (!byFront && (!token || !TAILNET_HOST.test(host))) return locked;
+    if (token && scopesOf !== token) {
       scopes.clear();
       scopesOf = token;
     }
@@ -189,9 +214,9 @@ function gate(o: TailnetOptions) {
     const origin = req.headers.origin;
     const upgrade = res === null;
     const reads = !upgrade && (req.method === 'GET' || req.method === 'HEAD');
-    const signedIn = cookiePairs(req.headers).some((p) => isOurs(p) && goodCookie(p.slice(p.indexOf('=') + 1), token, now()));
+    const signedIn = byFront || (token !== null && cookiePairs(req.headers).some((p) => isOurs(p) && goodCookie(p.slice(p.indexOf('=') + 1), token, now())));
     const asked = new URLSearchParams(url.split('?').slice(1).join('?')).getAll(PARAM);
-    if (reads && asked.length) {
+    if (reads && asked.length && token && !byFront) {
       const right = asked.some((a) => same(a, token));
       if (!right && !signedIn) return locked;
       const cookie = right ? TAILNET_COOKIE + '=' + cookieValue(token, now()) + '; Path=/; Max-Age=' + COOKIE_SECONDS + '; HttpOnly; Secure; SameSite=Strict' : undefined;
@@ -277,9 +302,9 @@ export function guardServer(server: Server, o: TailnetOptions) {
 }
 
 /** The live app (and any server given a token file) is gated; `npm run dev` with sample data is as before. */
-export function tailnetPlugin(o: { live: boolean; tokenFile: string | undefined; webPort: number }): Plugin {
+export function tailnetPlugin(o: { live: boolean; tokenFile: string | undefined; webPort: number; front?: FrontAuth | null }): Plugin {
   const put = (server: { httpServer: unknown }) => {
-    if ((o.live || o.tokenFile) && server.httpServer) guardServer(server.httpServer as Server, { token: tokenReader(o.tokenFile), webPort: o.webPort });
+    if ((o.live || o.tokenFile) && server.httpServer) guardServer(server.httpServer as Server, { token: tokenReader(o.tokenFile), webPort: o.webPort, front: o.front ?? null });
   };
   return { name: 'spekin-tailnet-gate', enforce: 'pre', configureServer: put, configurePreviewServer: put };
 }

@@ -7,6 +7,7 @@ import { InterviewScreen } from './interview/InterviewScreen';
 import { NotFound, NotOnThisComputer } from './shell/NotFound';
 import { dataMode, isSampleProjectId, SAMPLE_PROJECT_ID, type StageId } from './data/source';
 import { LiveProjectsHome, type LiveHomeView } from './projects/LiveProjectsHome';
+import { odOwnsHome, SPEKIN_HOME } from './home-path';
 import { isLiveProject, LiveProjectShell, type LiveView } from './shell/LiveProjectShell';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
@@ -26,8 +27,16 @@ const serverSample = import.meta.env?.VITE_SPK_SERVER_SAMPLE === '1';
 const notHere = (id: string) => live && !serverSample && isSampleProjectId(id);
 const home = (view: LiveHomeView & ('home' | 'all' | 'first')) =>
   live ? <LiveProjectsHome key={view} initialView={view} /> : <ProjectsHome initialView={view} />;
+// OD-C14 (D-OD-2 option a): in live mode OpenDesign's Home owns "/" and "/projects", so S27 lives at
+// "/spekin". A link inside Spekin to "/" or "/projects" loads OpenDesign's page (a full load, not a route).
+const odHome = odOwnsHome;
+function LoadOdPage() {
+  const path = window.location.pathname + window.location.search;
+  window.location.replace(path);
+  return null;
+}
 /** Screens that only exist for the sample: live mode goes home instead. */
-const sampleOnly = (element: ReactElement) => (live ? <Navigate to="/" replace /> : element);
+const sampleOnly = (element: ReactElement) => (live ? <Navigate to={SPEKIN_HOME} replace /> : element);
 
 function ProjectRoute({ view, stage, children }: { view?: LiveView; stage?: StageId; children: ReactElement }) {
   const { project = '' } = useParams();
@@ -42,8 +51,17 @@ function Unmatched() {
 const project = (element: ReactElement, options: { view?: LiveView; stage?: StageId } = {}) => <ProjectRoute {...options}>{element}</ProjectRoute>;
 
 export const routes: RouteObject[] = [
-  { path: '/', element: home('home') },
-  { path: '/projects', element: home('all') },
+  ...(odHome
+    ? [
+        { path: '/', element: <LoadOdPage /> },
+        { path: '/projects', element: <LoadOdPage /> },
+        { path: '/spekin', element: home('home') },
+        { path: '/spekin/projects', element: home('all') },
+      ]
+    : [
+        { path: '/', element: home('home') },
+        { path: '/projects', element: home('all') },
+      ]),
   { path: '/welcome', element: home('first') },
   { path: '/masuk', element: <SignInScreen page="signin" /> },
   { path: '/syarat', element: <SignInScreen page="terms" /> },

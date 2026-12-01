@@ -1,3 +1,4 @@
+import { SPEKIN_ALL_PROJECTS, SPEKIN_HOME } from '../home-path';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { PlanningArtifact } from '@spekin/contracts';
@@ -60,7 +61,7 @@ function Message({ screen, title, children }: { screen: string; title: string; c
         <h1>{title}</h1>
         {children}
         <p>
-          <Link to="/" data-does="Goes to Projects home" data-feature="F103">
+          <Link to={SPEKIN_HOME} data-does="Goes to Projects home" data-feature="F103">
             Go to Projects home
           </Link>
         </p>
@@ -330,7 +331,7 @@ export function LiveProjectShell({
         <header className="sp-top">
           <NavMark feature="F103" />
           <div className="ap-grp" data-feature="F103">
-            <button type="button" className="sp-proj" data-does="Opens All projects to switch to another one" data-feature="F103" onClick={() => navigate('/projects')}>
+            <button type="button" className="sp-proj" data-does="Opens All projects to switch to another one" data-feature="F103" onClick={() => navigate(SPEKIN_ALL_PROJECTS)}>
               <b>{project.name}</b>
               <span>/</span>
               <span>{domain}</span>
