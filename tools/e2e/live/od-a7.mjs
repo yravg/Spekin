@@ -201,7 +201,7 @@ try {
   const shot = (name) => page.screenshot({ path: join(OUT, 'od-a7-' + name + '.png') });
 
   // 1. A project through the dialog: it only creates, and Planning offers Start planning.
-  await page.goto(WEB + '/', { waitUntil: 'networkidle' });
+  await page.goto(WEB + '/spekin', { waitUntil: 'networkidle' });
   await page.locator('.int-sc', { hasText: 'Project control' }).click();
   const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.locator('textarea').fill(IDEA);
