@@ -1,0 +1,18 @@
+{
+  "method": "GET",
+  "path": "/api/runs",
+  "query": "projectId=meranti-old&conversationId=meranti-old-chat&status=succeeded",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "json",
+  "response": {
+    "runs": [],
+    "awaitingInputProjectIds": [],
+    "awaitingInputConversationIds": []
+  },
+  "responseHeaders": {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": null
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "method": "GET",
+  "path": "/api/runs/495dece2-296c-4d99-b0b6-7e639ef9d3bd/events",
+  "query": "after=999",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "events",
+  "events": [
+    {
+      "id": "25",
+      "event": "end",
+      "data": {
+        "code": 0,
+        "signal": null,
+        "status": "succeeded",
+        "terminalAt": 1796019795029,
+        "resumable": false,
+        "endedWithUnfinishedWork": false,
+        "artifactCount": 1,
+        "artifactPaths": [
+          "index.html"
+        ],
+        "failureCategory": null,
+        "failureDetail": null,
+        "deliverableSyntaxValidation": {
+          "schema": "open-design.deliverable-syntax-tool/v1",
+          "checker": "web-syntax@1",
+          "status": "pass",
+          "candidateHash": "sha256:e6e67c854c1005a40fca2977410f86ee61126d36c3546dd314afd77126f63c72",
+          "checkedFiles": [
+            "index.html"
+          ],
+          "diagnostics": [],
+          "source": "run_finalizer",
+          "checkedAt": 1796019795013,
+          "metrics": {
+            "schema": "open-design.deliverable-syntax-metrics/v1",
+            "checkCount": 1,
+            "checkerDurationMs": 4.241208999999799,
+            "repairableCheckCount": 0,
+            "initialDiagnosticCount": 0,
+            "latestDiagnosticCount": 0
+          },
+          "finalization": {
+            "summaryVersion": 1,
+            "initialStatus": "pass",
+            "repairEngine": "host-safe-fixer@2",
+            "stagedPatchCount": 0,
+            "committedPatchCount": 0,
+            "committedRepairRules": [],
+            "action": "allow"
+          }
+        },
+        "failureAction": null,
+        "retryable": null,
+        "strategyTask": {
+          "taskExecutionId": "odnext_a53a96c7441d4f5596d33452ffd36e03",
+          "display": {
+            "id": "odnext_a53a96c7441d4f5596d33452ffd36e03",
+            "currentRunId": "495dece2-296c-4d99-b0b6-7e639ef9d3bd",
+            "runIds": [
+              "495dece2-296c-4d99-b0b6-7e639ef9d3bd"
+            ],
+            "revision": 4,
+            "state": "completed",
+            "elapsedMs": 286,
+            "observedAt": 1796019795032,
+            "ticking": false
+          },
+          "strategy": {
+            "id": "od-next-strategy",
+            "version": "3.3.9",
+            "packageHash": "783933b430fc3e929d59c38cdf81cd43ad8f7acb2fa4ce577fe19401bc577093",
+            "snapshotId": "7f2d140b-3534-4d8b-956e-842a146dd133"
+          },
+          "inputStage": "request",
+          "settlementReason": "ended",
+          "settlementFacts": {
+            "physicalStatus": "succeeded",
+            "deliverableValid": true,
+            "truncated": false,
+            "todoUnfinished": false,
+            "askedUserQuestion": false,
+            "productionReady": false,
+            "emptyReply": false,
+            "executionIntent": "produce"
+          },
+          "deliverableValid": true,
+          "outcome": "completed",
+          "route": "full_plan",
+          "executionMode": null,
+          "activeRunId": "495dece2-296c-4d99-b0b6-7e639ef9d3bd",
+          "runMappings": [
+            {
+              "runId": "495dece2-296c-4d99-b0b6-7e639ef9d3bd",
+              "taskRunIndex": 0
+            }
+          ],
+          "terminal": true
+        }
+      }
+    }
+  ],
+  "ended": true,
+  "responseHeaders": {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache, no-transform"
+  }
+}

@@ -19,6 +19,9 @@ import { fileURLToPath } from 'node:url';
 import { daemonEnv } from '../app/lib.mjs';
 import { COMPUTERS, COMPUTER_CONFIG, computerFiles } from './computers.mjs';
 
+/** OD-B8: the group replayed on its own data folder (runs-data.mjs), not on a made-up computer. */
+const RUNS = 'runs';
+
 const echo = (line) => "echo '" + line + "'; exit 0";
 /** A fake CLI: each key is the exact argument list it answers. Anything else exits 64, so a probe that
  * goes further than recorded fails here as it would for an unknown command. */
@@ -119,7 +122,7 @@ export function fixtureEnv(root, base = process.env) {
   };
 }
 
-function linkNodeTools(root) {
+export function linkNodeTools(root) {
   for (const tool of ['node', 'npm', 'npx']) {
     const found = spawnSync('/bin/sh', ['-c', 'command -v ' + tool], { encoding: 'utf8' }).stdout.trim();
     if (!found) continue;
@@ -154,9 +157,12 @@ async function waitFor(url, child, ms) {
 
 /** Start the Rust server in one made-up computer, replay that computer's cases, stop it. */
 async function gateOn(repo, server, computer) {
-  const root = createAgentsFixture(mkdtempSync(join(tmpdir(), 'spk-parity-gate-')), computer);
+  const runs = computer === RUNS;
+  const root = createAgentsFixture(mkdtempSync(join(tmpdir(), 'spk-parity-gate-')), runs ? undefined : computer);
+  // OD-B8: the made-up run folders and their database, on a server told the engine started long after.
+  if (runs) (await import('./runs-data.mjs')).writeRunsData(join(root, 'data'), repo.replace(/\/$/, ''));
   const port = await freePort();
-  const env = { ...fixtureEnv(root), SPK_API_PORT: String(port), ...(computer ? { SPEKIN_PARITY_COMPUTER: computer } : {}) };
+  const env = { ...fixtureEnv(root), SPK_API_PORT: String(port), ...(computer ? { SPEKIN_PARITY_COMPUTER: computer } : {}), ...(runs ? { SPEKIN_OD_STARTED_AT: String(Number.MAX_SAFE_INTEGER) } : {}) };
   const child = spawn(server, [], { cwd: repo, env: { ...env, SPEKIN_BIND: '127.0.0.1:' + port }, stdio: ['ignore', 'ignore', 'inherit'] });
   try {
     await waitFor('http://127.0.0.1:' + port + '/api/health', child, 30_000);
@@ -175,7 +181,7 @@ async function gate(repo) {
   const server = join(JSON.parse(meta.stdout).target_directory, 'debug', 'spekin-server');
   // The detection computer first, then the model-list ones; every one runs, the worst result wins.
   let worst = 0;
-  for (const computer of [undefined, ...COMPUTERS]) worst = Math.max(worst, await gateOn(repo, server, computer));
+  for (const computer of [undefined, ...COMPUTERS, RUNS]) worst = Math.max(worst, await gateOn(repo, server, computer));
   return worst;
 }
 

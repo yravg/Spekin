@@ -72,6 +72,14 @@ test('the server and the web app get the same ports, and the web app runs in api
   assert.equal(webEnv({ SPEKIN_TAILNET_TOKEN_FILE: '/elsewhere' }, c).SPEKIN_TAILNET_TOKEN_FILE, join('/h', '.spekin', 'tailnet-token'));
 });
 
+test('OD-B8: the server is told when this engine started, and takes no such time from the shell', () => {
+  const c = cfg();
+  assert.equal(serverEnv({}, c, 1_800_000_000_000).SPEKIN_OD_STARTED_AT, '1800000000000');
+  for (const server of [serverEnv({ SPEKIN_OD_STARTED_AT: '5' }, c), serverEnv({}, c)]) {
+    assert.equal(server.SPEKIN_OD_STARTED_AT, undefined);
+  }
+});
+
 test('OD-B5: SPEKIN_ENGINE_ROUTES picks who answers the ported engine routes, and reaches the web app', () => {
   // Rust by default since every live proof passed in both modes; "daemon" is the fallback.
   assert.equal(cfg().engineRoutes, 'rust');
