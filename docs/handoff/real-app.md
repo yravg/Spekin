@@ -1615,7 +1615,36 @@ A proposal; the lead decides. Each stays behind `SPEKIN_ENGINE_RUNS=rust` (defau
 - Multi-user and auth (S02 sign-in stays the drawn flow; live mode is single-user on the owner's machine).
 - Cost of a real CLI run (the Local CLI uses the owner's own subscription; the ledger records tokens only).
 
-## Where it stands (lead, 30 Nov 2026)
+## Where it stands (lead, 1 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `main`. Read AGENTS.md, then this section, then [OD-B8](#od-b8-runs-read-side-in-rust-30-nov-2026) and its "Remaining run cards". Next step: the first remaining run card (a run start in Rust behind `SPEKIN_ENGINE_RUNS`, at parity with the daemon), one card per pull request, worker on Antigravity (`agy -p "<prompt>" --model gemini-4-neon-medium --effort medium --dangerously-skip-permissions --settings tools/workers/agy-settings.json`, prompt example `tools/workers/prompt-core-OD-B8.txt`). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `npm run e2e:live` (all proofs), GitHub CI 3/3.
+
+**Merged 1 Dec:** OD-C14 (#129, OpenDesign's Home owns "/" in live mode; S27 at "/spekin"), OD-C15 (#130, "Spekin projects" button on OpenDesign's rail), the od-a1 fix (#132, the cloud is off in od-a1 so `npm run e2e:live` runs beside the always-on app, which holds 8791), OD-B8 (#131, run list, status and event replay read from Rust; built by an Antigravity Neon 4 worker, finished and verified by the lead).
+
+**Full check on main, 1 Dec (lead, owner's Mac with the always-on app running):**
+
+| Check | Result |
+|---|---|
+| `npm run gate` | exit 0; vitest 710/710 before OD-B8 (733 on the OD-B8 branch); Rust suites pass; contracts current |
+| Sample (demo) mode: `npm run harness` | 163/163 states (26 live-only OpenDesign states skipped by design) |
+| Sample (demo) mode: `npm run e2e:sweep` | 163/163 (no errors, no sideways scroll at 1024, reduced motion) |
+| Live mode: `npm run e2e:live` | 12/12 proofs on the OD-B8 branch merged with main (od-a1 to od-a11, od-b5, od-b7, od-b8) |
+| Live mode, other track: od-c.mjs, od-c8.mjs, od-c15.mjs | all pass (fresh data folder, ports 5197/8777-8779) |
+| Always-on app after the merge | restarted; `/`, `/spekin`, `/od/api/health`, `/api/projects` 200; tailnet without token 401 |
+| GitHub CI | 3/3 on #130, #131, #132 |
+
+The local gate used to fail on `src/fonts.test.ts` because of an old, git-ignored file `docs/design/spekin-canvas/project/Index.dc.html` (a 22 Nov coverage matrix loading Google Fonts, built by nothing now). The lead moved it out of the repo folder; CI never had it. If it reappears, delete it.
+
+**Open:**
+- VPS (docs/handoff/vps-deploy.md): the owner adds the DNS A record and the Google redirect URI, then the browser proof.
+- At 1024 px OpenDesign's own rail stays under the main panel even when expanded (Home, Community and the OD-C15 button can't be clicked there).
+- Worktree `../Spekin-oda13` (branch `od-a13-lock-wording-local`) holds uncommitted work from 30 Nov (20 files: od-app/main.tsx, tailnet-gate.ts, live proofs). No card describes it and no session is working in it; the lead has to read it and either make it a card or drop it.
+- Run starts, steering and cancelling in Rust: the remaining run cards under OD-B8.
+- Draw the live states on the canvas (from the 30 Nov list below).
+
+Not checked on 1 Dec: real (not mock) agent runs, a reboot of the Mac, tablet and phone on OpenDesign's screens, the VPS.
+
+## Where it stood (lead, 30 Nov 2026)
 
 **Phase A is done.** Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-A3b (#110), OD-A7 (#109), OD-A4 (#111), OD-A5 (#112), OD-A6 (#113). Phase B so far: OD-B0 (#98), OD-B1 health and agents (#105), OD-B2 projects (#106). OD-B6 (agent model lists in Rust; the agent list is read from Rust) is pushed on branch `od-b6-agent-models`, not merged ([OD-B6](#od-b6-agent-model-lists-in-rust-30-nov-2026)). OD-B7 (conversations in Rust; their reads come from Rust) is pushed on branch `od-b7-conversations`, not merged ([OD-B7](#od-b7-conversations-in-rust-30-nov-2026)). The other lead session's track: OD-C1 to OD-C13 (see opendesign-parity.md).
 
