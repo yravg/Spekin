@@ -68,6 +68,11 @@ pub(crate) struct Record {
     pub ended_with_unfinished_work: bool,
     pub user_prompt: String,
     pub client_type: String,
+    /// The model asked for (`run.model`), when one was.
+    pub model: Option<String>,
+    /// OD-B10: the composed prompt's telemetry and stable-prompt cache record.
+    pub prompt_telemetry: Option<Js>,
+    pub prompt_cache: Option<Js>,
 }
 
 impl Record {
@@ -93,7 +98,7 @@ impl Record {
             .with("createdAt", self.created_at)
             .with("updatedAt", self.updated_at);
         state.set("startedAt", self.started_at.map_or(Js::Null, Js::Num));
-        state
+        let mut state = state
             .with("terminalAt", self.terminal_at.map_or(Js::Null, Js::Num))
             .with("exitCode", self.exit_code.map_or(Js::Null, Js::Num))
             .with("signal", opt(&self.signal))
@@ -108,10 +113,23 @@ impl Record {
             .with("resumable", false)
             .with("artifactCount", 0.0)
             .with("endedWithUnfinishedWork", self.ended_with_unfinished_work)
-            .with("userPrompt", self.user_prompt.as_str())
+            .with("userPrompt", self.user_prompt.as_str());
+        if let Some(model) = &self.model {
+            state.set("model", Js::Str(model.clone()));
+        }
+        state = state
             .with("designSystemSelectionSource", "none")
             .with("clientType", self.client_type.as_str())
-            .with("workspaceScope", Js::Null)
+            .with("workspaceScope", Js::Null);
+        for (key, value) in [
+            ("promptTelemetry", &self.prompt_telemetry),
+            ("promptCache", &self.prompt_cache),
+        ] {
+            if let Some(value) = value {
+                state.set(key, value.clone());
+            }
+        }
+        state
             .with("cumulativeRetryAttemptCount", 0.0)
             .with("manualResumeAttemptCount", 0.0)
             .with("rechargeWaitDurationMs", 0.0)

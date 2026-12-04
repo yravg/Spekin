@@ -17,6 +17,7 @@ mod journal;
 pub(crate) mod js;
 pub(crate) mod live;
 mod persist;
+pub(crate) mod prompt;
 mod question_form;
 mod start;
 mod status;

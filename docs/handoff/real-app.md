@@ -1736,7 +1736,7 @@ Excluded until their card (37 fields, events or tables, each named in the script
 #### Left, as cards
 
 1. **Run card 2:** failure classification, retries, inactivity watchdog, cancel timings and `terminalTrigger`, restart reconcile of a run Rust started, for claude.
-2. **Run card 3:** the legacy composer with golden tests (`promptTelemetry`, `promptCache`, the mock's prompt file equal), then the OD Next bundle; only then can `SPEKIN_ENGINE_RUNS=rust` be a default.
+2. **Run card 3:** the legacy composer with golden tests (`promptTelemetry`, `promptCache`, the mock's prompt file equal), then the OD Next bundle; only then can `SPEKIN_ENGINE_RUNS=rust` be a default. The legacy composer is done ([OD-B10](#od-b10-the-run-prompt-in-rust-5-dec-2026)); the OD Next bundle is left as run card 3b, and the deck, media and platform blocks, form answers, memory and MCP as run card 3c (OD-B10, "Left, as cards").
 3. **Run card 4:** end-of-run files and artifacts (deliverable check, `.file-versions`, artifact rows, `produced_files_json`), `agent_sessions` and resume (second turns), request dedupe and `requestFingerprint`, the tool token, steering.
 4. **Run card 5:** further agents, one stream format at a time.
 5. **Run card 6:** telemetry (`analyticsTelemetry`, `terminalLifecycle`, status timing diagnostics).
@@ -1750,6 +1750,100 @@ Excluded until their card (37 fields, events or tables, each named in the script
 - Two starts racing for one conversation.
 - OpenDesign's own screens starting a run with `SPEKIN_ENGINE_RUNS=rust`.
 - The speed of the start compared with the daemon's.
+
+### OD-B10: the run prompt in Rust (5 Dec 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b10-prompt. Read AGENTS.md, then docs/handoff/real-app.md
+sections OD-B9 and OD-B10. A plain first turn Rust starts (SPEKIN_ENGINE_RUNS=rust, default daemon)
+now sends the agent the daemon's legacy prompt byte for byte. Next: run card 3b (the OD Next bundle)
+or run card 4 (tool token, resume, end-of-run files). Checks that must pass: npm run gate,
+npm run gate:od:fixture, cargo test -p spekin-server --release, cargo clippy --release --all-targets
+-- -D warnings, node tools/parity/prompt-golden.mjs, node tools/parity/run-start-golden.mjs,
+SPEKIN_ENGINE_RUNS=daemon then =rust node tools/e2e/live/od-b10.mjs (ports 5421/9421/9422). Never
+use ports 5173, 8787, 8790, 8791.
+```
+
+Run card 3 of [Remaining run cards](#remaining-run-cards), first half: the daemon's **legacy** composer in Rust, behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`). The OD Next bundle (part 9 of "Prompt assembly", the daemon's default composer) did not fit honestly in this card: it is left as run card 3b, and a start the OD Next rollout would take is the daemon's.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| The legacy composer for a plain turn: slim system prompt (locale block, user-level custom instructions), runtime tool prompt, host protocol (done, next-step and artifact-focus markers with the run's key and the locale's language rule), Design Files workspace hint (folders and files as the files API lists them, sizes, the 40/80 limits), echo guard, user request; the stable-prompt SHA-256 and the resume rule (stable parts left out when the stored hash is equal) | `crates/spekin-server/src/runs/prompt/mod.rs` |
+| The daemon's text, cut out of the compiled daemon with sentinel inputs (no text typed by hand): 17 pieces, the system prompt 34,946 bytes | `runs/prompt/legacy.json` |
+| `promptTelemetry` (`buildPromptStackTelemetry`: sections, budget, fingerprints) and `promptCache` (`describeStablePromptCache`) | `runs/prompt/telemetry.rs`, `mod.rs` |
+| The daemon's secret and path redaction with JavaScript's regex semantics (ASCII `\b`/`\w`/`\d`, JavaScript's `\s`, `/i` on ASCII only; the bearer and phone look-arounds matched by hand in backtracking order) | `runs/prompt/redact.rs` |
+| The oracle: writes `legacy.json` and `golden/prompt.json` (32 composed turns, 40 intent-signal texts, 62 redactions) from the compiled daemon; `--write` to record again, no flag to check | `tools/parity/prompt-golden.mjs`, `runs/golden/prompt.json`, tests `runs/prompt/tests.rs` (5) |
+| The run start sends the composed prompt; `state.json` gets `promptTelemetry`, `promptCache` and `model` in the daemon's key order; `--model` is passed; the agent's `done_key` event and the prompt share one key | `runs/start.rs` (`Job::compose`), `runs/live.rs` |
+| New refusals (the start goes to the daemon, see below) | `runs/start.rs` `eligible`, `engine_settings`, `check` |
+| `OD_NEXT_STRATEGY_ROLLOUT=off` reaches the Rust server too in `SPEKIN_ENGINE_RUNS=rust`; the server takes starts only with it | `tools/app/lib.mjs` `runsEnv`, `lib.test.mjs`, `main.rs`, `lib.rs` |
+| Parity scenario: 6 turns, the prompt the mock received, `promptTelemetry` and `promptCache` compared (moved out of the excluded list) | `tools/parity/run-start-golden.mjs` |
+| Cargo test pinned to a recorded daemon turn | `crates/spekin-server/tests/run_start.rs` (5 tests), `tests/fixtures/od-b10-daemon-turn.json` |
+| Live proof, both modes, comparing the prompt files | `tools/e2e/live/od-b10.mjs` |
+
+#### Which starts Rust takes now
+
+Everything OD-B9 lists, plus: a `model` name (letters, digits, `.-_:/[]`, not starting with `-`, at most 100 bytes) instead of only `null`/`default`. These are the daemon's now, because the ported composer does not compose them:
+
+- the engine's OD Next rollout is not off (the server is not given `OD_NEXT_STRATEGY_ROLLOUT=off`), or the server is not told the engine's address (the prompt names it);
+- the message or current prompt has a deck, media, platform or phone-app word (the daemon's vocabularies, matched more widely: whole text, Unicode case folding, no non-phone veto, so every turn the daemon would give a deck, media or platform block, or latch a device platform for, is left to it; cargo test checks this on 40 texts), or the conversation already has latched intent signals;
+- the current prompt is a form's answers (`[form answers…`);
+- personal memory entries in `<data>/memory` (unless memory is off), or chat memory extraction on;
+- external MCP servers in `<data>/mcp-config.json`;
+- user-level custom instructions over 5,000 UTF-16 units; a body with an escaped UTF-16 surrogate.
+
+The daemon's quirk that legacy inputs leave out project-level instructions is kept (they are not an input); it cannot show here, because a project with `custom_instructions` is not taken (OD-B9).
+
+#### Compared, and how
+
+- `prompt-golden.mjs` glues the compiled daemon's own functions (`composeSystemPrompt`, `createAgentRuntimeToolPrompt`, `renderChatTurnHostProtocolInstructions`, `formatDesignFilesWorkspaceHint`, `composeChatUserRequestForAgent`, `composeChatAgentTextPayload`, `buildPromptStackTelemetry`, `describeStablePromptCache`) as `startChatRun` glues them for a plain run. Its glue was checked against a real daemon run: the composed prompt was byte-equal (42,060 bytes).
+- `run-start-golden.mjs`: both sides on the same ports (the engine's address is in the prompt). The run's done key is fresh every run and the daemon's redaction can match inside it (digits read as a phone number), so the three fingerprints and three byte counts that cover the key are each checked against that side's own prompt with the compiled daemon's `redactPromptText`, then marked; every other fingerprint, the stable prompt hash and all sizes are compared as they are. The records are taken out of `state.json` and the status answer with a marker in place, so key order is still compared. Rust runs there with `SPEKIN_RUNS_PROMPT_TOOL_TOKEN=claim` (below).
+- Exclusions went from 37 to 32: `promptTelemetry`, `promptCache` (state and status) and the two `stablePromptCache…` status diagnostics are compared now.
+
+#### Known differences and limits
+
+- **The tool token.** The daemon grants the agent `OD_TOOL_TOKEN` and its prompt says so; Rust grants none (run card 4), so its prompt says the token is not available. That one line is the only difference between the modes (live proof: 1 of 464 lines). `SPEKIN_RUNS_PROMPT_TOOL_TOKEN=claim` makes Rust's prompt claim the token without granting one; it exists for the parity scenario only and must never be set in the app.
+- **The OD Next bundle** is not ported. With `SPEKIN_ENGINE_RUNS=rust` the app turns the engine's rollout off, so all runs (the daemon's too) use the legacy composer; with the rollout on, Rust takes no start.
+- **Resume:** the composer has the rule (hash, `hit`, `missing-stored-hash`, stable parts left out; 5 resumed cases equal to the daemon: 3 with the stored hash equal, 2 with none), but no second turn reaches it: `agent_sessions` is still not written (run card 4). On `stable-prompt-changed` the daemon also names the changed sections; that is not ported.
+- Fewer turns reach Rust than in OD-B9 (the refusals above): words like "logo", "image", "responsive" or "mobile app" in a request send it to the daemon.
+- `legacy.json` is the vendored daemon's text: after a `vendor/open-design` update, `node tools/parity/prompt-golden.mjs` fails until `--write` is run and the Rust tests pass again. Like the other goldens it needs the built engine and is not in CI; the Rust tests that replay it are.
+- The positive AWS-key redaction is not in the golden texts (any `AKIA…` key shape breaks rule R7); the near miss is.
+
+#### Status
+
+`done, part open` (5 Dec 2026, branch `od-b10-prompt`). The legacy composer is done: a plain first turn started by Rust sends the agent the daemon's prompt byte for byte, with `promptTelemetry` and `promptCache` at parity (6 of 6 scenarios), except the tool-token line until run card 4. Open: run card 3b (the OD Next bundle). The default stays `daemon`.
+
+**Does anything besides cards 2, 4, 5 and 6 still block `rust` as a default?** Yes, one: **run card 3b, the OD Next bundle.** Making `rust` the default today would also switch every user's daemon runs from the OD Next bundle to the legacy composer, a product change no card has decided. Everything else Rust does not compose (signals, form answers, memory, MCP, Spekin projects with metadata) is routed to the daemon and works; it limits how many runs Rust takes, it does not block the default.
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `node tools/parity/prompt-golden.mjs`: exit 0, 32 cases, 40 signal texts, 62 redactions; 2/2 files current. The Rust replay: `runs::prompt::tests` 5 of 5 (32 turns byte-equal with `promptTelemetry`, `promptCache` and the stable hash, 5 of them resumed; 62 redactions; every text the daemon reads a signal in (29 of 40) refused).
+- `node tools/parity/run-start-golden.mjs`: exit 0, **6 of 6 scenarios equal**: answer (50 SSE frames, 50 journal lines, 2 messages, prompt 42,196 bytes), write (20/20/2, 42,176), locale `zh-CN` (43,510), model (42,196), files (1 folder and 3 files listed, 42,214), instructions (user-level custom instructions and locale `fr`, 43,726); 10 kinds of normalisation, 32 exclusions.
+- `cargo test -p spekin-server --release`: exit 0, 255 passed, 0 failed (`tests/run_start.rs` 5 of 5: the OD-B9 three with the new refusals (deck, media, platform, form answers, escaped surrogate, memory, MCP, OD Next rollout on), the prompt byte-equal to the recorded daemon turn with `promptCache` and four section fingerprints, and without the token claim one line different, `--model` passed and `model` in `state.json`).
+- `cargo clippy --release --all-targets -- -D warnings`: exit 0.
+- `npm run gate`: exit 0 (rules ok on 1,549 files; licences ok, 198 npm packages, 268 crates, 0 Python; 35 boards / 189 states; Vitest 70 files / 767 tests; build; Rust fmt, clippy, tests; contracts). `node --test tools/app/lib.test.mjs` 16 of 16.
+- `npm run gate:od:fixture`: exit 0, all 11 required groups ported 100%.
+- Goldens against the compiled daemon, golden files unchanged: `usage` 503, `timing` 430, `status` 135, `question-form` 1021, `claude-stream` 912 cases, all exit 0.
+- `node tools/e2e/live/od-b9.mjs` (5411/9411/9412): rust exit 0, 23 PASS, rust 2 / daemon 1 starts; daemon exit 0, 23 PASS, rust 0 / daemon 3.
+- `node tools/e2e/live/od-b10.mjs` (5421/9421/9422, the engine's OD Next rollout off in both modes): `SPEKIN_ENGINE_RUNS=daemon` exit 0, 16 PASS, the daemon started the turn, prompt 42,141 bytes; then `=rust` exit 0, 18 PASS, Rust started it, prompt 42,095 bytes, equal to the daemon mode's in 463 of 464 lines (the tool-token line, 46 bytes), the system prompt, echo guard and request telemetry sections with the daemon mode's fingerprints and sizes, `state.json` `promptTelemetry.rawBytes` = the prompt in both; 0 page errors, no sideways scroll (1440 <= 1440), Ctrl+C left no process, both modes.
+
+#### Left, as cards
+
+1. **Run card 3b:** the OD Next bundle (part 9): frozen skill package, `doneKey` and bundle built at create time, the XML slots, the stable context blocks, the follow-up delta; golden-tested the same way (`prompt-golden.mjs` plus a run-start scenario with the rollout on). Then `npm run app` need not turn the rollout off for `rust`.
+2. **Run card 3c (smaller):** the deck, media and platform blocks, form answers, memory and MCP in the legacy composer, so those turns stay in Rust.
+3. Run card 4 now also carries: grant the tool token (then the prompt line and the parity switch go), write `agent_sessions.stable_prompt_hash` from `Composed::stable_hash`, and the changed sections of `stable-prompt-changed`.
+
+#### Not checked
+
+- A real claude CLI: only the mock claude (live proof, parity scenario) and a shell stand-in (cargo test).
+- Windows and Linux; prompts over the 512 KiB telemetry budget (the truncation path is ported but no case reaches it).
+- A start with the OD Next rollout on in the live app (only the cargo test's refusal).
+- A locale sent from Spekin's own chat (the live proof's turn has none; the locale is covered by the golden and the parity scenario).
+- The JavaScript-to-Rust regex equivalence beyond the recorded texts (no fuzzing).
+- `agent_sessions`, second turns and resume live.
 
 ## Not checked yet
 

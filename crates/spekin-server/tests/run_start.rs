@@ -89,16 +89,30 @@ fn plain_project(data: &Path, db: &Connection, id: &str, metadata: Option<&str>)
     std::fs::create_dir_all(data.join("od/projects").join(id)).expect("project folder");
 }
 
-fn server(data: &Path, rust: bool, bin: &Path) -> Router {
+/// OD-B10: a plain first turn as OpenDesign's daemon sent it to the mock claude (recorded by
+/// `node tools/parity/run-start-golden.mjs --dump DIR`, scenario "answer").
+fn recorded() -> Value {
+    serde_json::from_str(include_str!("fixtures/od-b10-daemon-turn.json")).expect("recorded turn")
+}
+
+fn state(data: &Path, rust: bool, bin: &Path) -> AppState {
     let state = AppState::from_fixture_json(FIXTURE)
         .expect("fixture")
         .with_projects(FsStore::open(data).expect("data folder"))
         .with_agent_bin(bin.to_path_buf());
-    router(if rust {
-        state.with_engine_runs(None)
+    if rust {
+        // The engine's address as recorded, with its OD Next rollout off (`npm run app` does both).
+        state
+            .with_engine_runs(None)
+            .with_engine(recorded()["daemonUrl"].as_str().expect("daemon url"))
+            .with_od_next_rollout_off()
     } else {
         state
-    })
+    }
+}
+
+fn server(data: &Path, rust: bool, bin: &Path) -> Router {
+    router(state(data, rust, bin))
 }
 
 fn turn(project: &str, message: &str) -> Value {
@@ -374,6 +388,84 @@ async fn every_other_start_is_left_to_the_daemon() {
         .await;
         assert_eq!(refused.status, StatusCode::NOT_IMPLEMENTED, "{why}");
     }
+    // OD-B10: what the ported composer does not compose is the daemon's too.
+    let prompt_cases = [
+        (
+            "a deck",
+            with(
+                &body,
+                json!({ "message": "Make a pitch deck", "currentPrompt": "Make a pitch deck" }),
+            ),
+        ),
+        (
+            "media",
+            with(
+                &body,
+                json!({ "message": "Add a logo", "currentPrompt": "Add a logo" }),
+            ),
+        ),
+        (
+            "a platform",
+            with(
+                &body,
+                json!({ "message": "An iOS app", "currentPrompt": "An iOS app" }),
+            ),
+        ),
+        (
+            "form answers",
+            with(
+                &body,
+                json!({ "currentPrompt": "[form answers — discovery]\n- Output: a page" }),
+            ),
+        ),
+    ];
+    for (why, case) in prompt_cases {
+        assert_eq!(served(&on, &case).await["served"], json!(false), "{why}");
+    }
+    let surrogate = body
+        .to_string()
+        .replace("Draw the berth plan.", "Draw \\ud83d\\ude22");
+    let answer = call(
+        &on,
+        Method::POST,
+        "/od/api/spekin/served-run-start",
+        &[("content-type", "application/json")],
+        surrogate.into_bytes(),
+    )
+    .await
+    .json();
+    assert_eq!(answer["served"], json!(false), "{answer}");
+    // The engine's settings: personal memory, external MCP servers.
+    let od = data.path().join("od");
+    std::fs::create_dir_all(od.join("memory")).expect("memory");
+    std::fs::write(
+        od.join("memory/gate_crew.md"),
+        "---\nname: gate crew\n---\n",
+    )
+    .expect("entry");
+    assert_eq!(served(&on, &body).await["served"], json!(false), "memory");
+    std::fs::remove_file(od.join("memory/gate_crew.md")).expect("entry gone");
+    std::fs::write(od.join("mcp-config.json"), r#"{"servers":[{"id":"yard"}]}"#).expect("mcp");
+    assert_eq!(served(&on, &body).await["served"], json!(false), "MCP");
+    std::fs::remove_file(od.join("mcp-config.json")).expect("mcp gone");
+    assert_eq!(served(&on, &body).await["served"], json!(true));
+    // An engine whose OD Next rollout is on composes the OD Next bundle, which is not ported.
+    let next = router(
+        AppState::from_fixture_json(FIXTURE)
+            .expect("fixture")
+            .with_projects(FsStore::open(data.path()).expect("data folder"))
+            .with_agent_bin(bin.clone())
+            .with_engine_runs(None)
+            .with_engine("http://127.0.0.1:9422"),
+    );
+    let answer = served(&next, &body).await;
+    assert_eq!(answer["served"], json!(false));
+    assert!(
+        answer["reason"]
+            .as_str()
+            .is_some_and(|r| r.contains("OD Next")),
+        "{answer}"
+    );
     assert_eq!(
         std::fs::read_dir(data.path().join("od"))
             .expect("od")
@@ -381,4 +473,108 @@ async fn every_other_start_is_left_to_the_daemon() {
             .count(),
         0
     );
+}
+
+/// Run one turn on a fresh project and give the prompt the CLI received, its argv and state.json.
+async fn one_turn(claim_token: bool, body: Value) -> (String, String, Value, PathBuf) {
+    let data = tempfile::tempdir().expect("data");
+    let tools = tempfile::tempdir().expect("tools");
+    let db = engine_db(data.path());
+    plain_project(data.path(), &db, "meranti-gate", None);
+    let mut state = state(data.path(), true, &fake_claude(tools.path()));
+    if claim_token {
+        state = state.with_prompt_claiming_tool_token();
+    }
+    let app = router(state);
+    assert_eq!(served(&app, &body).await["served"], json!(true));
+    let reply = post(&app, "/od/api/runs", body).await;
+    assert_eq!(reply.status, StatusCode::ACCEPTED, "{}", reply.json());
+    let id = reply.json()["runId"].as_str().expect("run id").to_owned();
+    assert_eq!(ended(&app, &id).await["status"], json!("succeeded"));
+    let stdin: Value =
+        serde_json::from_str(&std::fs::read_to_string(tools.path().join("stdin")).expect("stdin"))
+            .expect("stdin json");
+    let prompt = stdin["message"]["content"][0]["text"]
+        .as_str()
+        .expect("text")
+        .to_owned();
+    let argv = std::fs::read_to_string(tools.path().join("argv")).expect("argv");
+    let state: Value = serde_json::from_str(
+        &std::fs::read_to_string(data.path().join("od/runs").join(&id).join("state.json"))
+            .expect("state"),
+    )
+    .expect("state json");
+    let cwd = data.path().join("od/projects/meranti-gate");
+    (prompt, argv, state, cwd)
+}
+
+/// The recorded daemon prompt with this run's done key and project folder.
+fn expected_prompt(prompt: &str, cwd: &Path) -> String {
+    let key = prompt
+        .split("This turn's key is ")
+        .nth(1)
+        .and_then(|rest| rest.get(..16))
+        .expect("the done key");
+    recorded()["prompt"]
+        .as_str()
+        .expect("recorded prompt")
+        .replace("{{KEY}}", key)
+        .replace("{{CWD}}", &cwd.to_string_lossy())
+}
+
+#[tokio::test]
+async fn the_agent_gets_the_daemons_prompt_byte_for_byte() {
+    let message = recorded()["message"].as_str().expect("message").to_owned();
+    let (prompt, argv, state, cwd) = one_turn(true, turn("meranti-gate", &message)).await;
+    assert_eq!(prompt, expected_prompt(&prompt, &cwd));
+    assert!(prompt.len() > 40_000, "{} bytes", prompt.len());
+    assert!(!argv.contains("--model"), "{argv}");
+    // The records of it in state.json: the stable prompt hash, and the sections that hold
+    // neither the done key nor the project folder, as the daemon recorded them.
+    assert_eq!(state["promptCache"], recorded()["promptCache"]);
+    let sections = state["promptTelemetry"]["sections"]
+        .as_array()
+        .expect("sections");
+    for want in recorded()["sections"]
+        .as_array()
+        .expect("recorded sections")
+    {
+        let got = sections
+            .iter()
+            .find(|s| s["kind"] == want["kind"])
+            .expect("a section");
+        for key in ["ordinal", "rawBytes", "redactedBytes", "fingerprint"] {
+            assert_eq!(got[key], want[key], "{} {key}", want["kind"]);
+        }
+    }
+    assert_eq!(state["promptTelemetry"]["rawBytes"], json!(prompt.len()));
+}
+
+#[tokio::test]
+async fn without_a_tool_token_the_prompt_says_so_and_differs_in_that_line_only() {
+    let message = recorded()["message"].as_str().expect("message").to_owned();
+    let body = with(
+        &turn("meranti-gate", &message),
+        json!({ "model": "claude-sonnet-4-5" }),
+    );
+    let (prompt, argv, state, cwd) = one_turn(false, body).await;
+    let expected = expected_prompt(&prompt, &cwd);
+    let differ: Vec<(&str, &str)> = prompt
+        .lines()
+        .zip(expected.lines())
+        .filter(|(a, b)| a != b)
+        .collect();
+    assert_eq!(prompt.lines().count(), expected.lines().count());
+    assert_eq!(differ.len(), 1, "{differ:?}");
+    assert!(
+        differ[0].0.contains("`OD_TOOL_TOKEN` is not available"),
+        "{differ:?}"
+    );
+    assert!(
+        differ[0].1.contains("`OD_TOOL_TOKEN` is available"),
+        "{differ:?}"
+    );
+    assert!(argv.contains("--model claude-sonnet-4-5"), "{argv}");
+    assert_eq!(state["model"], json!("claude-sonnet-4-5"));
+    assert_eq!(state["promptCache"]["missReason"], json!("new-session"));
 }

@@ -265,6 +265,13 @@ pub struct AppState {
     od_root: Option<std::path::PathBuf>,
     /// OD-B9: the claude CLI to spawn, when not found as the daemon finds it (tests).
     agent_bin: Option<std::path::PathBuf>,
+    /// OD-B10: the engine's OD Next rollout is off (`OD_NEXT_STRATEGY_ROLLOUT=off`, which `npm run
+    /// app` gives the engine and this server alike with `SPEKIN_ENGINE_RUNS=rust`): only then does a
+    /// start take the legacy composer this server ports.
+    od_next_rollout_off: bool,
+    /// OD-B10, parity scenarios only (`SPEKIN_RUNS_PROMPT_TOOL_TOKEN=claim`): the prompt says a tool
+    /// token is granted, as the daemon's does, though this server grants none.
+    prompt_claims_tool_token: bool,
     /// OD-A5: one reference upload at a time.
     uploads: Arc<tokio::sync::Mutex<()>>,
     /// OD-A10: one decision on a style draft at a time.
@@ -302,6 +309,8 @@ impl AppState {
             live_runs: Arc::default(),
             od_root: None,
             agent_bin: None,
+            od_next_rollout_off: false,
+            prompt_claims_tool_token: false,
             uploads: Arc::default(),
             design: Arc::default(),
         }
@@ -319,6 +328,18 @@ impl AppState {
     pub fn with_engine_runs(mut self, od_root: Option<std::path::PathBuf>) -> Self {
         self.engine_runs_rust = true;
         self.od_root = od_root;
+        self
+    }
+
+    /// OD-B10: the engine's OD Next rollout is off, so its starts use the legacy composer.
+    pub fn with_od_next_rollout_off(mut self) -> Self {
+        self.od_next_rollout_off = true;
+        self
+    }
+
+    /// OD-B10, parity scenarios only: compose the prompt as if a tool token were granted.
+    pub fn with_prompt_claiming_tool_token(mut self) -> Self {
+        self.prompt_claims_tool_token = true;
         self
     }
 

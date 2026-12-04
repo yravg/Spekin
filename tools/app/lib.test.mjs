@@ -102,6 +102,9 @@ test('OD-B9: SPEKIN_ENGINE_RUNS picks who starts a run, daemon by default, and r
   assert.equal(serverEnv({}, c).SPEKIN_ENGINE_RUNS, 'rust');
   assert.equal(serverEnv({}, c).SPEKIN_OD_ROOT, c.odDir);
   assert.equal(daemonEnv({}, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
+  // OD-B10: the server composes the legacy prompt only when told the engine's rollout is off.
+  assert.equal(serverEnv({}, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
+  assert.equal(serverEnv({ OD_NEXT_STRATEGY_ROLLOUT: 'active' }, cfg()).OD_NEXT_STRATEGY_ROLLOUT, 'active');
   assert.throws(() => appConfig({ SPEKIN_ENGINE_RUNS: 'both' }, '/h', '/r'), /SPEKIN_ENGINE_RUNS/);
   assert.throws(() => appConfig({ SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_ENGINE_ROUTES: 'daemon' }, '/h', '/r'), /SPEKIN_ENGINE_ROUTES=rust/);
 });
