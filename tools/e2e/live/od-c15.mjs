@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guardLocal } from '../local-only.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test');
@@ -23,11 +24,15 @@ const check = (ok, what) => {
 };
 const browser = await chromium.launch({ args: ['--disable-gpu'] });
 const pageErrors = [];
+// OD-A13: nothing leaves this computer. APP_URL may be the app's tailnet name, which is let through.
+const outside = [];
 const text = async (page) => (await page.innerText('body')).replace(/\s+/g, ' ');
 
 try {
   for (const width of [1440, 1024]) {
-    const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    await guardLocal(context, outside, { also: [new URL(APP).hostname] });
+    const page = await context.newPage();
     page.on('pageerror', (e) => pageErrors.push(width + ': ' + e.message.slice(0, 200)));
     await page.goto(APP + '/', { waitUntil: 'domcontentloaded' });
     // A fresh data folder starts on OpenDesign's onboarding; pick the local CLI as od-c.mjs does.
@@ -100,6 +105,7 @@ try {
     }
     await page.context().close();
   }
+  check(outside.length === 0, 'OD-A13 0 requests to another computer' + (outside.length ? ': ' + [...new Set(outside)].slice(0, 4).join(', ') : ''));
   check(pageErrors.length === 0, `0 page errors (${pageErrors.length}${pageErrors.length ? ': ' + pageErrors.join(' | ') : ''})`);
 } catch (e) {
   check(false, 'run: ' + String(e).slice(0, 300));

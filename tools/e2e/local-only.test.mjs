@@ -26,6 +26,24 @@ test('a request leaving this computer is stopped and listed', async () => {
   assert.deepEqual(outside, ['https://fonts.googleapis.com/css2']);
 });
 
+test("a check run over the tailnet names the app's own host, and only that one is let through (OD-A13)", async () => {
+  const also = ['yard.tail1234.ts.net'];
+  assert.equal(isLocal('https://yard.tail1234.ts.net:8447/p/x', also), true);
+  assert.equal(isLocal('wss://yard.tail1234.ts.net:8447/', also), true);
+  assert.equal(isLocal('https://other.tail1234.ts.net:8447/', also), false);
+  assert.equal(isLocal('https://yard.tail1234.ts.net.example.com/', also), false);
+  assert.equal(isLocal('https://yard.tail1234.ts.net:8447/'), false);
+  const context = fakeContext();
+  const outside = await guardLocal(context, [], { also });
+  const [{ match }] = context.routes;
+  assert.equal(match(new URL('https://yard.tail1234.ts.net:8447/')), false);
+  assert.equal(match(new URL('https://repo-assets.open-design.ai/a.jpg')), true);
+  const handlers = {};
+  context.emit('page', { on: (name, fn) => { handlers[name] = fn; } });
+  handlers.websocket({ url: () => 'wss://yard.tail1234.ts.net:8447/' });
+  assert.deepEqual(outside, []);
+});
+
 test('a socket to another computer is listed; the dev server socket is not', async () => {
   const context = fakeContext();
   const outside = await guardLocal(context);

@@ -1,0 +1,29 @@
+You are build worker C16 on Spekin (github.com/yravg/Spekin). Lane: od-app (live mode). Card: OD-C16, "OpenDesign's rail is usable at 1024 px". One card, one pull request.
+
+Worktree: ../Spekin-odc16, branch `od-c16-rail-1024`, cut from main 615224b. Run `npm ci` first (and `git submodule update --init` if vendor/open-design is empty).
+
+Read first: AGENTS.md; docs/handoff/opendesign-parity.md (the OD-C14 and OD-C15 entries: "at 1024 px OpenDesign's own rail stays under the main panel even when expanded, so Home, Community and the Spekin projects button cannot be clicked there"); apps/web/od-app/rules.ts (build-time rewrites; OpenDesign's code stays unedited); apps/web/src/od-mount.test.ts; tools/e2e/live/od-c15.mjs.
+
+## Your job
+1. Diagnose first: start the live app on your ports with a temp data folder:
+   `SPEKIN_DATA=$(mktemp -d) SPK_WEB_PORT=5421 SPK_API_PORT=9421 SPEKIN_OD_PORT=9422 SPEKIN_CLOUD=off SPEKIN_VELA_OPEN_BROWSER=0 npm run app`
+   and measure with Playwright at 1024x768 and 1440x900 which element covers the rail (elementFromPoint at the rail buttons, getBoundingClientRect, z-index/stacking). Find the root cause in OpenDesign's layout CSS/markup.
+2. Fix it the Spekin way: a rewrite or a scoped stylesheet in apps/web/od-app (never edit vendor/open-design). At 1024 the rail's Home, Community and Spekin projects buttons must be clickable (expanded or collapsed, whatever OpenDesign intends at that width), with 0 overlap with the main panel's controls and no sideways scroll; 1440 must not change.
+3. Pin it: unit test next to od-mount.test.ts (fails if OpenDesign's text moves), and extend od-c15.mjs to click the button at 1024 and land on /spekin (APP_URL=http://127.0.0.1:5421).
+4. Update the OD-C15/OD-C16 entry in docs/handoff/opendesign-parity.md: status, measured geometry before/after, screenshots looked at, Not checked. Stop the app when done (Ctrl+C / kill its process group; only processes you started).
+
+## Checks that must pass
+- `npm run gate` exit 0.
+- `APP_URL=http://127.0.0.1:5421 node tools/e2e/live/od-c15.mjs` passes at 1440 and 1024, 0 page errors.
+
+## Rules (all workers)
+
+- Work ONLY inside your worktree folder. Never touch other folders, never push to main, never merge any pull request, never force-push, never delete branches or worktrees, never `git reset --hard`, never `rm -rf` outside your own temp folders.
+- Rust core, TS UI, no Python. Business rules in crates/. No secrets, no real client data (fixtures: fictional Meranti Yard only). Everything is public (Apache-2.0).
+- Don't edit boards or anything under docs/design/, AGENTS.md, docs/handoff/implementation.md, CI files.
+- Never use ports 5173, 8787, 8790, 8791 (the owner's always-on app). Do NOT run `npm run e2e:live` or proofs on other fixed ports; the lead runs the full set after your PR. Use only the ports given in your card.
+- `npm run gate` must exit 0. If `src/fonts.test.ts` fails only because of a git-ignored `docs/design/spekin-canvas/project/Index.dc.html`, that file is a local leftover: say so, it is not your failure.
+- Status words only: done, done, part open, done, part blocked, open, blocked. Always list "Not checked".
+- Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. PR bodies end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- After `gh pr create`, run `gh pr checks <n> --watch` and read every job. Green means GitHub CI green. If a job fails: `gh run view <id> --log-failed`, fix, push, watch again.
+- Final report (printed last): PR URL, each check with its measured result (exit codes, counts), what is open, what you did not check.

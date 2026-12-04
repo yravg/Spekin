@@ -24,6 +24,7 @@ export const OD_BASE = '/od-web/';
 export { OD_PAGES, isOdPage, rewriteDaemonPaths, rebrandText, FILE_REWRITES, applyFileRewrites } from './od-app/rules';
 import { isOdPage, rewriteDaemonPaths, rebrandText, applyFileRewrites } from './od-app/rules';
 import { fromOdScreens, guard, guardRoute } from './od-app/projects-guard';
+import { localMedia } from './od-app/local-media-serve';
 import { rustUrl, type EngineRoutes } from './od-app/engine-routes';
 
 // OpenDesign's own marks (audit C1) are replaced by Spekin's mark; everything else in public/ is served as is.
@@ -75,7 +76,7 @@ export const odReady = (repoRoot: string) => existsSync(join(WEB(repoRoot), 'nod
 export async function buildOdWeb(o: { repoRoot: string; webRoot: string; mark: string; outDir: string; react: () => PluginOption }) {
   const stamp = join(o.outDir, '.commit');
   // Rebuild when OpenDesign's commit or any of Spekin's mount files change.
-  const mine = ['vite-od.ts', 'od.html', 'od-app/main.tsx', 'od-app/mac-only.ts', 'od-app/rules.ts', 'od-app/rail-1024.css'].map((f) => readFileSync(join(o.webRoot, f), 'utf8')).join('\n');
+  const mine = ['vite-od.ts', 'od.html', 'od-app/main.tsx', 'od-app/mac-only.ts', 'od-app/local-media.ts', 'od-app/rules.ts', 'od-app/rail-1024.css'].map((f) => readFileSync(join(o.webRoot, f), 'utf8')).join('\n');
   const commit = odCommit(o.repoRoot) + ':' + createHash('sha256').update(mine).digest('hex').slice(0, 16);
   if (isFile(stamp) && readFileSync(stamp, 'utf8') === commit) return false;
   const { build } = await import('vite');
@@ -115,6 +116,8 @@ export function odServe(o: { repoRoot: string; webRoot: string; mark: string; ou
       const built = await buildOdWeb(o);
       server.config.logger.info(`[od] OpenDesign screens ${built ? 'built' : 'up to date'} at ${odCommit(o.repoRoot).slice(0, 12)}`);
       server.middlewares.use(serve);
+      // OD-A13: the preview pictures and clips the screens would otherwise ask other computers for.
+      server.middlewares.use(localMedia(join(o.repoRoot, 'vendor/open-design')));
     },
   };
 }

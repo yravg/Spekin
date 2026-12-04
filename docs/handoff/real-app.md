@@ -33,6 +33,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A10 | **S30 accept follows the board** (D-S30-1). One token accepted, dismissed or edited stays in the style draft with no revision; only Accept whole draft makes one; S14, design runs and the hand-off read the last revision. | OD-A5 | done, part open (branch `od-a10-s30-board-accept`, no pull request; evidence and what is open: [OD-A10 evidence](#od-a10-evidence-30-nov-2026)) |
 | OD-A11 | **Live app over the tailnet, behind a token** (D-TAIL-1). Another device opens the link `npm run app` prints and gets the whole app: agent runs, the engine and Rust routes, review, hand off. Without the install's secret it gets 401 on everything. This computer needs no token. | OD-A9 | done, part open (branch `od-a11-tailnet-token`, no pull request; evidence, threat model and what is open: [OD-A11 evidence](#od-a11-evidence-30-nov-2026)) |
 | OD-A12 | **Fonts from this computer, not Google.** Inter and JetBrains Mono come from the repo for the app and the boards; the state gate and the sweep fail on any request to another computer. | OD-A10 | done, part open (branch `od-a12-local-fonts`, no pull request; OpenDesign's workspace screens still load previews from open-design.ai: [OD-A12 evidence](#od-a12-evidence-30-nov-2026)) |
+| OD-A13 | **Nothing leaves the Mac, and a clear lock page.** On OpenDesign's screens every preview picture, clip and sound of another computer is asked for at this app's `/od-media/<host>/<path>`, answered from the vendored engine's own files or a placeholder; catalogue preview pages in a frame load nothing from another computer. Another device without the cookie reads "Spekin is locked on this device." and what to do on the Mac. | OD-A11, OD-A12 | done, part open (branch `od-a13-lock-wording-local`; evidence and what still leaves the Mac: [OD-A13 evidence](#od-a13-evidence-4-dec-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -558,6 +559,45 @@ The block was a preload outside the repo: it adds Chromium's `--host-resolver-ru
 - Cyrillic, Greek and Vietnamese ranges are not included. No board, sample or app source text uses them; such text typed by a person is drawn in the computer's own font (Google used to supply it).
 - The R00 reference images (private, not in this worktree) were missing on both sides of the pixel compare. A published canvas was built (fonts inside the stylesheet) but not uploaded or opened.
 - The app's build output carries the font files without the OFL text file; the texts are in the repository.
+
+### OD-A13 evidence (4 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-a13-lock-wording-local` (or main once merged). Read AGENTS.md, then this section, then [OD-A11](#od-a11-evidence-30-nov-2026) and [OD-A12](#od-a12-evidence-30-nov-2026). Checks that must pass: `npm run gate`; `OD_A13_WEB_PORT=5281 OD_A13_API_PORT=9281 OD_A13_OD_PORT=9282 node tools/e2e/live/od-a13.mjs` (0 requests to another computer, 0 page errors); od-a11 on its own ports for the lock page wording.
+
+**Status: done, part open.** The 30 Nov work (`d90b0ec`, committed by the lead as it was) was merged with main (OD-B8, OD-C14, OD-C15, the od-a1 cloud-off fix, the VPS sign-in gate; no conflicts), checked, tightened and proved live.
+
+| Part | Status | Where |
+|---|---|---|
+| Rewrite on OpenDesign's page: `<img>`, `<video>`, `<audio>`, `<source>` `src` / `poster` / `srcset` of another computer become `/od-media/<host>/<path>` (as an attribute, as React sets it, or as a property). This computer, the tailnet name the page is opened at, `data:` and `blob:` are left alone. OpenDesign's code is not edited: `installLocalMedia(window)` runs in `apps/web/od-app/main.tsx` before anything draws | done | `apps/web/od-app/local-media.ts` |
+| Catalogue preview pages (plugin preview and example, skill and template example, design-system preview and showcase) that a screen fetches and puts in a frame as text carry a this-computer-only rule (`default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:`) first in their head. A person's own project files and previews (`/od/api/projects/...`, live artifacts) are not touched | done | `thisComputerOnly`, same file |
+| `/od-media` serving: GET and HEAD only (every other method goes to the rest of the server); the engine's own copy for `raw.githubusercontent.com/nexu-io/open-design/<ref>/...` (whole checkout) and `repo-assets.open-design.ai/plugin-previews/...` (`data/plugin-previews/`), else an SVG placeholder "Preview not on this computer" for a picture, 204 for a clip or sound. Only picture, clip and sound types; `nosniff`. Never fetches anything | done | `apps/web/od-app/local-media-serve.ts`, mounted in `vite-od.ts` (live mode) |
+| Hardening on 4 Dec: an address stays inside the folder its host maps to after links are followed (`realpath`), so neither `..` (also encoded) nor a link inside the folder reaches another engine folder or a file outside; the real file's type must match the asked one; NUL refused; HEAD answers without a body; a read error ends the answer instead of crashing the server | done | same file |
+| Lock page wording: title and heading "Spekin is locked on this device", then "On the Mac that runs Spekin, copy the link that `npm run app` printed (it ends in `?spk=…`) and open it here, once. This device then stays unlocked for 30 days." (30 Nov text said "The link works for 30 days"; changed on 4 Dec because the link itself works until `--new-tailnet-token`, it is the device's cookie that lasts 30 days) | done | `apps/web/od-app/tailnet-gate.ts` |
+| Proofs refuse every request to another computer: `engineWatch().watch(context, { also })` now installs `guardLocal` (`also` = the tailnet name a proof opens the app at); `report()` and `nothingLeft()` fail the proof on any. od-a1 to a7, a9, a11, b5, b7, b8 (its missing `await` added on 4 Dec), c, c12 and c15 (guard added on 4 Dec) use it | done | `tools/e2e/local-only.mjs`, `tools/e2e/live/engine-watch.mjs` |
+| Live proof `tools/e2e/live/od-a13.mjs`; on 4 Dec also opens "/" (OpenDesign's Home since OD-C14) and "/spekin" (S27) | done | |
+| od-a11 run with the new wording | open | needs four ports (web, api, od, cloud); the card gave three. Lead runs it with the full set |
+
+**Measured (4 Dec, owner's Mac, worktree `../Spekin-oda13`, merged with main at `615224b`):**
+
+| Check | Result |
+|---|---|
+| `npm run gate` | exit 0; vitest **754/754** in 68 files (main: 733 in 66; +13 `od-local-media.test.ts`, +7 `od-local-media-serve.test.ts`, +1 lock page wording in `od-tailnet-gate.test.ts`); node tests 125/125 (with `tools/e2e/local-only.test.mjs`); Rust 658 passed, 0 failed; contracts current |
+| New serve test against the 30 Nov serving code | the folder and link test fails there (1 failed, 6 passed), passes with the 4 Dec code (7/7) |
+| `OD_A13_WEB_PORT=5281 OD_A13_API_PORT=9281 OD_A13_OD_PORT=9282 node tools/e2e/live/od-a13.mjs` | exit 0, **20/20 PASS**: Home Image and Video templates 5 of 5 pictures each from this computer; Community 19 pictures drawn, 0 addressed elsewhere; `/od-media` answered 108 previews (59 placeholders, 49 clips with no content, no error); the Kami Landing plugin preview draws (3,613 characters) with its Google Fonts link refused inside the frame; "/", "/spekin", /plugins, /design-systems, /all-projects, /automations, /integrations, /library, /brands, /settings and a project draw with no picture addressed elsewhere; **0 page errors; 0 requests to another computer**; engine calls: Rust 75, daemon 428 (routes=rust) |
+| `APP_URL=http://127.0.0.1:5281 node tools/e2e/live/od-c15.mjs` (app on 5281/9281/9282, fresh data folder, cloud off, mock claude) | ALL PASS, 12 PASS and 1 NOTE (rail hidden at 1024, as before); **0 requests to another computer**, 0 page errors |
+| Screenshots looked at | `tools/e2e/out/od-a13-*.png` (not committed): Home with template placeholders, Community grid with "Preview not on this computer" tiles, Kami preview in fallback fonts, design-system showcase, S27 at /spekin, OpenDesign Home at / |
+
+The engine's catalogue still names previews on 8 other computers (repo-assets.open-design.ai, raw.githubusercontent.com, github.com, pbs.twimg.com, cms-assets.youmind.com, cdn.jsdelivr.net, static.heygen.ai, a cloudflarestream.com host); the proof checks this first, so a pin change that drops them makes the proof say so.
+
+**What still leaves the Mac, and why:**
+- A person's own designs: a page an agent writes may link fonts or scripts on other computers, and its preview loads them. Not changed on purpose (it is the person's file; the hand-off must match what they saw).
+- Agent runs: the local claude CLI talks to its provider. By design.
+- Not covered by the rewrite, none seen in the proof: CSS `url()` backgrounds, pictures inside HTML strings set with `innerHTML`, `<link rel=preload>`, a screen's own `fetch` to another host. If OpenDesign adds one, the proof's guard fails on it.
+- The engine and the Rust server's own outgoing connections are not watched (the guard is in the browser). Engine telemetry is off (OD-A1).
+
+**Found on the way (not fixed, not this card):** editing a file the vite config imports while `npm run app` builds OpenDesign's screens restarts the server mid-build; the stamp in `node_modules/.cache/spekin-od-web/.commit` was written while `assets/od-*.js` was left at 0 bytes, so the next start served a blank page with no error. Fix used: delete that `.commit` file and start again. A guard (write the stamp only after checking the entry file is not empty) would be a small follow-up card.
+
+**Not checked:** od-a11 with the new wording (lead, full port set); od-b8 after its `await` fix and od-c8 (no guard added: its cloud sign-in was not run here); `npm run e2e:live` and `e2e:live:both` (lead); SPEKIN_ENGINE_ROUTES=daemon for od-a13; a real phone or tablet over the tailnet; the VPS sign-in front (`SPEKIN_FRONT_HOST`) with the lock page; tablet and phone widths of OpenDesign's screens; the engine's or Rust server's own network traffic; the picture of a clip's first frame (clips answer 204, the poster stays).
 
 ## Phase B: the same engine in Rust
 
