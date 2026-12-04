@@ -51,8 +51,9 @@ try {
 
   // The tag really comes from OpenDesign's screens in a browser.
   const browser = await chromium.launch({ args: ['--disable-gpu'] });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  answers.watch(page.context());
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await answers.watch(context); // also refuses requests to other computers (OD-A13)
+  const page = await context.newPage();
   const tagged = [];
   page.on('request', (q) => {
     if (new URL(q.url()).pathname.startsWith('/od/api/projects')) tagged.push(q.headers()['x-spekin-surface'] === 'od');

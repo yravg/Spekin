@@ -119,7 +119,7 @@ function withoutParam(url: string): string {
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Spekin is locked</title>
 <style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1.25rem;line-height:1.5}</style></head>
-<body><h1>Spekin is locked</h1><p>On the computer that runs Spekin, open the link that <code>npm run app</code> printed (it ends in <code>?spk=…</code>) on this device.</p>
+<body><h1>Spekin is locked on this device.</h1><p>On the Mac that runs Spekin, copy the link that <code>npm run app</code> printed (it ends in <code>?spk=…</code>) and open it here, once. The link works for 30 days.</p>
 <p>Opened the link from another web page and still see this? Reload once.</p></body></html>`;
 
 type Verdict = { go: true } | { go: false; status: 302 | 401 | 403; location?: string; cookie?: string };

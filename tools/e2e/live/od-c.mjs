@@ -8,6 +8,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guardLocal } from '../local-only.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const { chromium } = createRequire(join(ROOT, 'package.json'))('@playwright/test');
@@ -24,7 +25,10 @@ const check = (ok, what) => {
   if (!ok) failed++;
 };
 const browser = await chromium.launch({ args: ['--disable-gpu'] });
-const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+// OD-A13: nothing leaves this computer. APP_URL may be the app's tailnet name, which is let through.
+const outside = await guardLocal(context, [], { also: [new URL(APP).hostname] });
+const page = await context.newPage();
 const pageErrors = [];
 // Last status per path: a call that failed while the engine was starting and then succeeded is not a failure.
 const lastStatus = new Map();
@@ -106,6 +110,7 @@ try {
   await open('/');
   check((await page.locator('.int-app').count()) === 1, 'Spekin keeps / (S27 Projects home) while D-OD-2 is open');
 
+  check(outside.length === 0, 'OD-A13 0 requests to another computer' + (outside.length ? ': ' + [...new Set(outside)].slice(0, 4).join(', ') : ''));
   check(pageErrors.length === 0, '0 page errors' + (pageErrors.length ? ': ' + pageErrors.slice(0, 3).join(' | ') : ''));
   const bad = [...lastStatus].filter(([, st]) => st >= 400).map(([p, st]) => st + ' ' + p);
   check(bad.length === 0, 'no unexpected HTTP errors' + (bad.length ? ': ' + bad.slice(0, 6).join(', ') : ''));

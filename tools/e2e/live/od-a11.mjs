@@ -272,7 +272,7 @@ try {
   const closed = ['/', '/settings', '/api/projects', '/od/api/health', rustPath, '/od/api/runs', '/@vite/client', '/src/main.tsx', '/od-web/od.html', '/@fs' + data + '/tailnet-token'];
   for (const path of closed) {
     const r = await away(path, { headers: { accept: 'text/html' } });
-    if (r.status !== 401 || !r.text.includes('npm run app') || r.text.includes('<script') || r.text.includes('id="root"') || r.text.includes(token)) throw new Error(path + ' without a token: ' + r.status);
+    if (r.status !== 401 || !r.text.includes('Spekin is locked on this device.') || !r.text.includes('On the Mac that runs Spekin, copy the link that <code>npm run app</code> printed') || r.text.includes('<script') || r.text.includes('id="root"') || r.text.includes(token)) throw new Error(path + ' without a token: ' + r.status);
     const post = await away(path, { method: 'POST', headers: { origin: TAIL, 'content-type': 'application/json' }, body: '{}' });
     if (post.status !== 401) throw new Error('POST ' + path + ' without a token: ' + post.status);
   }
@@ -307,7 +307,7 @@ try {
   // 5. The phone, through the proxy.
   browser = await chromium.launch({ headless: true, args: ['--host-resolver-rules=MAP *.tail0000.ts.net 127.0.0.1', '--no-proxy-server'] });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, acceptDownloads: true, reducedMotion: 'reduce', ignoreHTTPSErrors: true });
-  answers.watch(context);
+  await answers.watch(context, { also: [NAME, OTHER] });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: TAIL });
   const page = await context.newPage();
   const pageErrors = [];
@@ -459,7 +459,7 @@ try {
   // 7. OpenDesign's own screens, and the one thing that stays on the Mac: signing in to Spekin cloud.
   await local('/od/api/app-config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ onboardingCompleted: true, agentId: 'claude' }) });
   const desk = await browser.newContext({ viewport: { width: 1280, height: 800 }, ignoreHTTPSErrors: true });
-  answers.watch(desk);
+  await answers.watch(desk, { also: [NAME] });
   await desk.addCookies([{ name: 'spk_tail', value: cookie.slice('spk_tail='.length), domain: NAME, path: '/', httpOnly: true, secure: true, sameSite: 'Strict' }]);
   const od = await desk.newPage();
   const odErrors = [];
@@ -486,6 +486,13 @@ try {
   await sleep(2000);
   await shot('od-project', od);
   check((await od.locator('[data-spk-mac-only]').count()) === 0, 'an ordinary project screen shows no "Mac only" notice');
+  // OD-A13: over the tailnet too, preview pictures come from the computer that runs Spekin, through its name.
+  await od.goto(TAIL + '/community', { waitUntil: 'domcontentloaded' });
+  await until('Community over the tailnet draws its preview pictures from /od-media of the tailnet address', () =>
+    od.locator('img[src^="/od-media/"]').evaluateAll((all) => all.some((i) => i.complete && i.naturalWidth > 0 && i.currentSrc.startsWith(location.origin + '/od-media/'))), 60_000);
+  await sleep(2000);
+  await shot('od-community', od);
+  answers.nothingLeft('Community over the tailnet');
   await od.goto(TAIL + '/settings', { waitUntil: 'domcontentloaded' });
   const signIn = od.getByText('Sign up / Sign in').first();
   await signIn.waitFor({ timeout: 60_000 });
@@ -517,7 +524,7 @@ try {
   check((await fetch(WEB + '/od/api/agents', { headers: { origin: 'https://example.invalid' } })).status === 403, 'this computer: another site is still refused by the engine (403)');
   check((await fetch(WEB + '/?spk=x', { redirect: 'manual' })).status === 200, 'this computer: spk means nothing (no redirect)');
   const here = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  answers.watch(here);
+  await answers.watch(here);
   const mac = await here.newPage();
   const macErrors = [];
   mac.on('pageerror', (e) => macErrors.push(e.message));
@@ -538,7 +545,8 @@ try {
   check((await away(scopedPath)).status === 401, 'the old preview scope: 401');
   await page.bringToFront();
   const locked = await page.goto(TAIL + '/p/' + id + '/design');
-  check(locked.status() === 401 && (await page.locator('body').innerText()).includes('npm run app'), 'the phone now sees the locked page');
+  const said = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+  check(locked.status() === 401 && said.includes('Spekin is locked on this device. On the Mac that runs Spekin, copy the link that npm run app printed (it ends in ?spk=…) and open it here, once. The link works for 30 days.') && said.includes('Reload once.'), 'the phone now sees the locked page, which says what to do on the Mac');
   await shot('locked');
   await page.goto(TAIL + '/p/' + id + '/design?spk=' + next, { waitUntil: 'networkidle' });
   await until('the new link signs the phone in again, where it was', async () => page.url() === TAIL + '/p/' + id + '/design' && (await page.locator('[data-frame="index.html"]').count()) === 1);
