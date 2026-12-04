@@ -115,6 +115,17 @@ describe('installLocalMedia', () => {
     expect(img.getAttribute('srcset')).toBe(LOCAL);
   });
 
+  it("leaves a person's own pictures and previews, which this app already serves, as they are", () => {
+    for (const own of ['/od/api/projects/a13-meranti/raw/hero.png', '/od/api/projects/a13-meranti/files/hero.png', 'http://127.0.0.1:5173/od/api/projects/a13-meranti/raw/clip.mp4', 'hero.png', 'data:image/png;base64,AA']) {
+      const img = document.createElement('img');
+      img.setAttribute('src', own);
+      const video = document.createElement('video');
+      video.src = own;
+      video.poster = own;
+      expect([img.getAttribute('src'), video.getAttribute('src'), video.getAttribute('poster')], own).toEqual([own, own, own]);
+    }
+  });
+
   it('changes no other element or attribute', () => {
     const a = document.createElement('a');
     a.setAttribute('href', OUTSIDE);

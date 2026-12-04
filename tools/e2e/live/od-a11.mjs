@@ -546,7 +546,7 @@ try {
   await page.bringToFront();
   const locked = await page.goto(TAIL + '/p/' + id + '/design');
   const said = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
-  check(locked.status() === 401 && said.includes('Spekin is locked on this device. On the Mac that runs Spekin, copy the link that npm run app printed (it ends in ?spk=…) and open it here, once. The link works for 30 days.') && said.includes('Reload once.'), 'the phone now sees the locked page, which says what to do on the Mac');
+  check(locked.status() === 401 && said.includes('Spekin is locked on this device. On the Mac that runs Spekin, copy the link that npm run app printed (it ends in ?spk=…) and open it here, once. This device then stays unlocked for 30 days.') && said.includes('Reload once.'), 'the phone now sees the locked page, which says what to do on the Mac');
   await shot('locked');
   await page.goto(TAIL + '/p/' + id + '/design?spk=' + next, { waitUntil: 'networkidle' });
   await until('the new link signs the phone in again, where it was', async () => page.url() === TAIL + '/p/' + id + '/design' && (await page.locator('[data-frame="index.html"]').count()) === 1);

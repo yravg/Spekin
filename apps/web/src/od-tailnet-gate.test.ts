@@ -117,7 +117,7 @@ describe('another device without the cookie', () => {
   it('sees a locked page that says what to do on the Mac (OD-A13)', async () => {
     const answer = await ask('/');
     const seenText = answer.body.replace(/<style>[\s\S]*?<\/style>|<title>[\s\S]*?<\/title>/g, '').replace(/<\/(h1|p)>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-    expect(seenText).toBe('Spekin is locked on this device. On the Mac that runs Spekin, copy the link that npm run app printed (it ends in ?spk=…) and open it here, once. The link works for 30 days. Opened the link from another web page and still see this? Reload once.');
+    expect(seenText).toBe('Spekin is locked on this device. On the Mac that runs Spekin, copy the link that npm run app printed (it ends in ?spk=…) and open it here, once. This device then stays unlocked for 30 days. Opened the link from another web page and still see this? Reload once.');
   });
 
   it('gets 401 and a page that says to open the printed link, and nothing behind the gate runs', async () => {

@@ -1,6 +1,6 @@
 // @ts-nocheck - a node test of a node file: this web tsconfig has no node types (see od-mount.test.ts)
 import { createServer, request } from 'node:http';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -97,6 +97,32 @@ describe('/od-media', () => {
 
   it('leaves every other path and method to the rest of the server', async () => {
     expect((await ask('/od/api/plugins')).status).toBe(418);
-    expect((await ask('/od-media/x/a.png', {}, 'POST')).status).toBe(418);
+    expect((await ask('/od-mediax/a.png')).status).toBe(418);
+    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS']) expect((await ask('/od-media/x/a.png', {}, method)).status, method).toBe(418);
+  });
+
+  it('answers HEAD like GET, without a body', async () => {
+    const own = await ask('/od-media/raw.githubusercontent.com/nexu-io/open-design/main/assets/prompt-templates/image/meranti.jpg', {}, 'HEAD');
+    expect([own.status, own.headers['content-type'], own.body]).toEqual([200, 'image/jpeg', '']);
+    const none = await ask('/od-media/pbs.twimg.com/media/x', { 'sec-fetch-dest': 'image' }, 'HEAD');
+    expect([none.status, none.headers['content-type'], none.body]).toEqual([200, 'image/svg+xml', '']);
+  });
+
+  it('keeps an address to the folder it names: no other folder of the engine, no link out of it', async () => {
+    // The asset host's previews live in data/plugin-previews; ".." from there must not reach the rest of the checkout.
+    const sibling = await ask('/od-media/repo-assets.open-design.ai/plugin-previews/..%2F..%2Fassets/prompt-templates/image/meranti.jpg', { 'sec-fetch-dest': 'image' });
+    expect([sibling.status, sibling.headers['content-type'], sibling.body.includes('JPEG')]).toEqual([200, 'image/svg+xml', false]);
+    // A link inside the folder to a file outside the engine, or to a file that is not a picture.
+    const links = join(vendor, 'data/plugin-previews/links');
+    mkdirSync(links, { recursive: true });
+    symlinkSync(join(root, 'outside.png'), join(links, 'out.png'));
+    symlinkSync(join(vendor, 'data/plugin-previews/manifest.json'), join(links, 'manifest.png'));
+    for (const name of ['out.png', 'manifest.png']) {
+      const r = await ask('/od-media/repo-assets.open-design.ai/plugin-previews/links/' + name, { 'sec-fetch-dest': 'image' });
+      expect([name, r.status, r.headers['content-type'], r.body.includes('SECRET'), r.body === '{}']).toEqual([name, 200, 'image/svg+xml', false, false]);
+    }
+    // A NUL byte never reaches the file system.
+    const nul = await ask('/od-media/repo-assets.open-design.ai/plugin-previews/example-meranti/0abc/preview.mp4%00.png', { 'sec-fetch-dest': 'image' });
+    expect([nul.status, nul.headers['content-type']]).toEqual([200, 'image/svg+xml']);
   });
 });

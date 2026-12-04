@@ -189,7 +189,8 @@ try {
   clean('the plugin preview');
 
   // The other workspace screens.
-  for (const [path, word] of [['/plugins', 'Expert suites'], ['/design-systems', 'Official presets'], ['/all-projects', 'Meranti preview check'], ['/automations', 'Automations'], ['/integrations', 'Integrations'], ['/library', 'Spekin'], ['/brands', 'Design systems'], ['/settings', 'Local CLI'], ['/projects/' + id, 'Meranti preview check']]) {
+  // OD-C14: OpenDesign's Home owns "/" and Spekin's S27 is at "/spekin"; both load nothing from elsewhere either.
+  for (const [path, word] of [['/', 'What would you like to create?'], ['/spekin', 'Spekin'], ['/plugins', 'Expert suites'], ['/design-systems', 'Official presets'], ['/all-projects', 'Meranti preview check'], ['/automations', 'Automations'], ['/integrations', 'Integrations'], ['/library', 'Spekin'], ['/brands', 'Design systems'], ['/settings', 'Local CLI'], ['/projects/' + id, 'Meranti preview check']]) {
     await open(path);
     await scroll(5);
     if (path === '/design-systems') {
@@ -198,7 +199,7 @@ try {
       await page.waitForTimeout(4000);
       await scroll(8);
     }
-    await shot(path.split('/')[1]);
+    await shot(path.split('/')[1] || 'home');
     const seen = await pictures();
     check((await text()).includes(word) && seen.other === 0, path + ' draws, no picture addressed elsewhere');
     clean(path);
