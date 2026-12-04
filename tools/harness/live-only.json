@@ -1,11 +1,21 @@
 {
-  "reason": "These boards show OpenDesign's own screens (vendor/open-design), mounted unchanged in live mode (npm run app) and captured from the running app by tools/canvas/capture-od.mjs (card OD-C9). Sample mode, the harness and CI never load them, so the sample-mode state gate has nothing to compare. Their live proof is tools/e2e/live/od-c.mjs. A board listed here is skipped, not passed: the report names every skipped state.",
+  "reason": "These boards show live-mode screens only (npm run app): OpenDesign's own screens (vendor/open-design, S42 to S48, captured by tools/canvas/capture-od.mjs, card OD-C9, live proof tools/e2e/live/od-c.mjs) and Spekin's own live states (S49 to S57, captured by tools/canvas/capture-live.mjs, live proofs tools/e2e/live/od-a*.mjs). Sample mode, the harness and CI never load them, so the sample-mode state gate has nothing to compare. A board listed here is skipped, not passed: the report names every skipped state.",
   "boards": [
     "S42-create.dc.html",
     "S43-design-systems.dc.html",
     "S44-plugins.dc.html",
     "S45-settings-a.dc.html",
     "S46-settings-b.dc.html",
-    "S47-community-search.dc.html"
+    "S47-community-search.dc.html",
+    "S48-od-1024.dc.html",
+    "S49-live-projects.dc.html",
+    "S50-live-project.dc.html",
+    "S51-live-design-chat.dc.html",
+    "S52-live-models.dc.html",
+    "S53-live-planning.dc.html",
+    "S54-live-element-edit.dc.html",
+    "S55-live-style.dc.html",
+    "S56-live-handoff.dc.html",
+    "S57-live-devices.dc.html"
   ]
 }

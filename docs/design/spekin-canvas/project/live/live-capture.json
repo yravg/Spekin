@@ -1,0 +1,461 @@
+[
+  {
+    "phase": "main",
+    "board": "S49",
+    "state": "create",
+    "label": "Create project dialog",
+    "file": "S49-create.png",
+    "viewport": "1440x900",
+    "how": "First project › Project control › the idea typed (fictional Meranti Yard)."
+  },
+  {
+    "phase": "main",
+    "board": "S49",
+    "state": "deleted",
+    "label": "Recently deleted",
+    "file": "S49-deleted.png",
+    "viewport": "1440x900",
+    "how": "Card menu › Delete on the third project, then Recently deleted: restorable for 30 days."
+  },
+  {
+    "phase": "down",
+    "board": "S49",
+    "state": "failed",
+    "label": "Projects could not be read",
+    "file": "S49-failed.png",
+    "viewport": "1440x900",
+    "how": "npm run app stopped; only the web app runs, so the server port 9482 has nothing listening (real failure, nothing simulated)."
+  },
+  {
+    "phase": "main",
+    "board": "S49",
+    "state": "first",
+    "label": "First project",
+    "file": "S49-first.png",
+    "viewport": "1440x900",
+    "how": "Empty data folder (no project yet): S27 offers the four domain choices."
+  },
+  {
+    "phase": "main",
+    "board": "S49",
+    "state": "home",
+    "label": "Projects listed",
+    "file": "S49-home.png",
+    "viewport": "1440x900",
+    "how": "Six projects made in this run (five through the dialog, one from the Home composer), newest first."
+  },
+  {
+    "phase": "main",
+    "board": "S49",
+    "state": "loading",
+    "label": "Reading your projects",
+    "file": "S49-loading.png",
+    "viewport": "1440x900",
+    "how": "GET /api/projects held back in the browser (Playwright route) until the PNG was taken, then released."
+  },
+  {
+    "phase": "main",
+    "board": "S50",
+    "state": "deleted",
+    "label": "Project in Recently deleted",
+    "file": "S50-deleted.png",
+    "viewport": "1440x900",
+    "how": "The deleted project's link opened: it says so and offers Restore."
+  },
+  {
+    "phase": "main",
+    "board": "S50",
+    "state": "design_empty",
+    "label": "Design, no frames yet",
+    "file": "S50-design-empty.png",
+    "viewport": "1440x900",
+    "how": "The new project › Design stage before any run."
+  },
+  {
+    "phase": "main",
+    "board": "S50",
+    "state": "empty_planning",
+    "label": "New project, Planning empty",
+    "file": "S50-empty-planning.png",
+    "viewport": "1440x900",
+    "how": "Create project from the dialog: eight stages Not started, Planning current, the idea quoted."
+  },
+  {
+    "phase": "down",
+    "board": "S50",
+    "state": "failed",
+    "label": "Project could not be read",
+    "file": "S50-failed.png",
+    "viewport": "1440x900",
+    "how": "npm run app stopped; only the web app runs, so the project read fails (real failure)."
+  },
+  {
+    "phase": "main",
+    "board": "S50",
+    "state": "not_found",
+    "label": "Unknown project",
+    "file": "S50-not-found.png",
+    "viewport": "1440x900",
+    "how": "An unknown project id typed in the address bar."
+  },
+  {
+    "phase": "main",
+    "board": "S50",
+    "state": "sample_id",
+    "label": "A sample id in live mode",
+    "file": "S50-sample-id.png",
+    "viewport": "1440x900",
+    "how": "The sample project id typed in the address bar in live mode (OD-A8): the project is not on this computer; no sample data shows."
+  },
+  {
+    "phase": "main",
+    "board": "S51",
+    "state": "failed",
+    "label": "Run failed",
+    "file": "S51-failed.png",
+    "viewport": "1440x900",
+    "how": "Sent \"Add a chart. [mock:fail]\": the mock CLI exits 1 with an error (its failure mode); Send again and Models and usage are offered."
+  },
+  {
+    "phase": "main",
+    "board": "S51",
+    "state": "frame",
+    "label": "First frame",
+    "file": "S51-frame.png",
+    "viewport": "1440x900",
+    "how": "Home composer › Start: the mock claude CLI wrote index.html (draft r1); the meter counts its tokens at 0 credits."
+  },
+  {
+    "phase": "main",
+    "board": "S51",
+    "state": "markdown",
+    "label": "Markdown reply",
+    "file": "S51-markdown.png",
+    "viewport": "1440x900",
+    "how": "Sent \"Say what changed. [mock:md]\": the mock answers in Markdown with raw HTML in it, drawn as text, never run."
+  },
+  {
+    "phase": "main",
+    "board": "S51",
+    "state": "preview",
+    "label": "Preview",
+    "file": "S51-preview.png",
+    "viewport": "1440x900",
+    "how": "First frame › View: Preview (the page the run wrote, sandboxed)."
+  },
+  {
+    "phase": "main",
+    "board": "S51",
+    "state": "running",
+    "label": "Run in progress",
+    "file": "S51-running.png",
+    "viewport": "1440x900",
+    "how": "Sent \"Rework the whole page slowly. [mock:slow]\": the mock keeps talking for a minute; the run line has Stop run."
+  },
+  {
+    "phase": "main",
+    "board": "S51",
+    "state": "stopped",
+    "label": "Run stopped",
+    "file": "S51-stopped.png",
+    "viewport": "1440x900",
+    "how": "Running › Stop run: the run is canceled, the frame keeps its revision."
+  },
+  {
+    "phase": "main",
+    "board": "S52",
+    "state": "agents",
+    "label": "Agents on this computer",
+    "file": "S52-agents.png",
+    "viewport": "1440x900",
+    "how": "The engine's detection with only the mock claude CLI on PATH (no real agent)."
+  },
+  {
+    "phase": "engine",
+    "board": "S52",
+    "state": "engine_down",
+    "label": "Engine not answering",
+    "file": "S52-engine-down.png",
+    "viewport": "1440x900",
+    "how": "S36 opened with the engine running, then the engine process was stopped (port 9481 closed) and Scan again pressed: the real \"not answering\" answer through the proxy."
+  },
+  {
+    "phase": "main",
+    "board": "S52",
+    "state": "loading",
+    "label": "Looking for agents",
+    "file": "S52-loading.png",
+    "viewport": "1440x900",
+    "how": "GET /od/api/agents held back in the browser (Playwright route) until the PNG was taken, then released."
+  },
+  {
+    "phase": "main",
+    "board": "S52",
+    "state": "meter_1024",
+    "label": "Meter at 1024",
+    "file": "S52-meter-1024.png",
+    "viewport": "1024x768",
+    "how": "The S51 project at 1024x768: the top-bar meter shows credits and the agent tokens in its short form."
+  },
+  {
+    "phase": "noagent",
+    "board": "S52",
+    "state": "no_agent",
+    "label": "No agent found",
+    "file": "S52-no-agent.png",
+    "viewport": "1440x900",
+    "how": "npm run app restarted on the same data with no agent CLI on PATH (the mock claude folder left off): the engine detects none."
+  },
+  {
+    "phase": "main",
+    "board": "S52",
+    "state": "usage",
+    "label": "Runs and tokens",
+    "file": "S52-usage.png",
+    "viewport": "1440x900",
+    "how": "After the mock design runs of S51: the ledger shows runs and tokens at no Spekin credits."
+  },
+  {
+    "phase": "main",
+    "board": "S53",
+    "state": "accepted",
+    "label": "Pitch accepted",
+    "file": "S53-accepted.png",
+    "viewport": "1440x900",
+    "how": "Tab Pitch (S06) › Accept draft: the pitch becomes accepted r1."
+  },
+  {
+    "phase": "main",
+    "board": "S53",
+    "state": "decisions",
+    "label": "Decision log",
+    "file": "S53-decisions.png",
+    "viewport": "1440x900",
+    "how": "Interview › tab Decision log (S05), written by the planning run."
+  },
+  {
+    "phase": "main",
+    "board": "S53",
+    "state": "interview",
+    "label": "Interview drafted",
+    "file": "S53-interview.png",
+    "viewport": "1440x900",
+    "how": "Planning run ended: the interview (S04) with three questions and the drafted answers."
+  },
+  {
+    "phase": "main",
+    "board": "S53",
+    "state": "running",
+    "label": "Planning run",
+    "file": "S53-running.png",
+    "viewport": "1440x900",
+    "how": "Planning › Start planning: the mock claude CLI writes the four planning files; the stage shows In progress."
+  },
+  {
+    "phase": "main",
+    "board": "S53",
+    "state": "spec",
+    "label": "Specification draft",
+    "file": "S53-spec.png",
+    "viewport": "1440x900",
+    "how": "Tab Spec (S07): the specification draft with its requirements."
+  },
+  {
+    "phase": "main",
+    "board": "S53",
+    "state": "spec_1024",
+    "label": "Specification at 1024",
+    "file": "S53-spec-1024.png",
+    "viewport": "1024x768",
+    "how": "The same specification at 1024x768 (the stage bar with all eight stages)."
+  },
+  {
+    "phase": "main",
+    "board": "S54",
+    "state": "accepted",
+    "label": "Accepted r1",
+    "file": "S54-accepted.png",
+    "viewport": "1440x900",
+    "how": "Keep take 2 › View: Compare › Accept draft as r1: the first accepted revision."
+  },
+  {
+    "phase": "main",
+    "board": "S54",
+    "state": "ask",
+    "label": "Edit one element",
+    "file": "S54-ask.png",
+    "viewport": "1440x900",
+    "how": "Preview › Edit element › click the page title: the ask box names the h1; the change is typed."
+  },
+  {
+    "phase": "main",
+    "board": "S54",
+    "state": "history",
+    "label": "History and log",
+    "file": "S54-history.png",
+    "viewport": "1440x900",
+    "how": "Sent \"[mock:v2]\" › Compare › Reject draft: the history keeps r1 and the log lists accept and reject."
+  },
+  {
+    "phase": "main",
+    "board": "S54",
+    "state": "pending",
+    "label": "Edit drafted",
+    "file": "S54-pending.png",
+    "viewport": "1440x900",
+    "how": "Ask › Enter: the mock CLI changed that element only ([spekin:edit]); the new draft waits with Apply and Dismiss."
+  },
+  {
+    "phase": "main",
+    "board": "S54",
+    "state": "takes",
+    "label": "Three takes",
+    "file": "S54-takes.png",
+    "viewport": "1440x900",
+    "how": "Takes › \"bolder headings\" › Make takes: the mock CLI wrote three take files ([spekin:takes]) beside the current draft."
+  },
+  {
+    "phase": "main",
+    "board": "S55",
+    "state": "added",
+    "label": "Two references added",
+    "file": "S55-added.png",
+    "viewport": "1440x900",
+    "how": "Design › References › Choose files: two small fictional site screens (generated PNGs, 160x100)."
+  },
+  {
+    "phase": "main",
+    "board": "S55",
+    "state": "choices",
+    "label": "One token at a time",
+    "file": "S55-choices.png",
+    "viewport": "1440x900",
+    "how": "Accept color.primary to draft, Dismiss radius.md, then \"Set space.md to 16px\" in chat: the draft changes, no revision yet (D-S30-1, OD-A10)."
+  },
+  {
+    "phase": "main",
+    "board": "S55",
+    "state": "conflict",
+    "label": "Conflict with accepted",
+    "file": "S55-conflict.png",
+    "viewport": "1440x900",
+    "how": "Accept whole draft (r1), then \"Set color.primary to #0a7d55\": the new draft conflicts with the accepted value."
+  },
+  {
+    "phase": "main",
+    "board": "S55",
+    "state": "days",
+    "label": "Kept 30 days",
+    "file": "S55-days.png",
+    "viewport": "1440x900",
+    "how": "References after the upload: each card counts the days it is kept (OD-A8)."
+  },
+  {
+    "phase": "main",
+    "board": "S55",
+    "state": "inferred",
+    "label": "Style learned",
+    "file": "S55-inferred.png",
+    "viewport": "1440x900",
+    "how": "References › Learn style from 2 references: the mock CLI read both images and wrote DESIGN.md; every token is inferred."
+  },
+  {
+    "phase": "main",
+    "board": "S55",
+    "state": "remove",
+    "label": "Remove, confirm",
+    "file": "S55-remove.png",
+    "viewport": "1440x900",
+    "how": "Remove on one reference card: the confirm dialog opens with Cancel focused (OD-A8)."
+  },
+  {
+    "phase": "main",
+    "board": "S56",
+    "state": "copied",
+    "label": "Copied for an agent",
+    "file": "S56-copied.png",
+    "viewport": "1440x900",
+    "how": "Hand off › Copy for a coding agent: the prompt with the manifest id is on the clipboard."
+  },
+  {
+    "phase": "main",
+    "board": "S56",
+    "state": "export",
+    "label": "Export the specification",
+    "file": "S56-export.png",
+    "viewport": "1440x900",
+    "how": "The planning project: interview and spec accepted (pitch already r1), then Export (S25): what goes in the zip, what is left out."
+  },
+  {
+    "phase": "main",
+    "board": "S56",
+    "state": "handoff",
+    "label": "Hand off",
+    "file": "S56-handoff.png",
+    "viewport": "1440x900",
+    "how": "Draw, Accept r1, a second draft ([mock:v2]) and extra.html written to the project: Hand off lists what goes and what is left out."
+  },
+  {
+    "phase": "main",
+    "board": "S56",
+    "state": "linked",
+    "label": "Linked files",
+    "file": "S56-linked.png",
+    "viewport": "1440x900",
+    "how": "A page linking a stylesheet, images and a script, plus a remote and a missing file, written and accepted after the copy: the hand-off bundles the linked files, lists the rest (OD-A8) and says the copied manifest is out of date."
+  },
+  {
+    "phase": "main",
+    "board": "S57",
+    "state": "phone_frames",
+    "label": "Phone: frames list",
+    "file": "S57-phone-frames.png",
+    "viewport": "390x844",
+    "how": "Phone 390x844 (touch): Start ran the mock CLI; the frame list shows its draft."
+  },
+  {
+    "phase": "main",
+    "board": "S57",
+    "state": "phone_home",
+    "label": "Phone: Home composer",
+    "file": "S57-phone-home.png",
+    "viewport": "390x844",
+    "how": "Phone 390x844 (touch): Home with the idea typed."
+  },
+  {
+    "phase": "main",
+    "board": "S57",
+    "state": "phone_sheet",
+    "label": "Phone: frame actions sheet",
+    "file": "S57-phone-sheet.png",
+    "viewport": "390x844",
+    "how": "Phone › frame viewer › Actions for index.html: the bottom sheet."
+  },
+  {
+    "phase": "main",
+    "board": "S57",
+    "state": "phone_viewer",
+    "label": "Phone: frame viewer",
+    "file": "S57-phone-viewer.png",
+    "viewport": "390x844",
+    "how": "Frames list › open index.html: the frame viewer."
+  },
+  {
+    "phase": "main",
+    "board": "S57",
+    "state": "tablet_frames",
+    "label": "Tablet: frames list",
+    "file": "S57-tablet-frames.png",
+    "viewport": "820x1180",
+    "how": "Tablet 820x1180 (touch): Start ran the mock CLI; the frame list shows its draft."
+  },
+  {
+    "phase": "main",
+    "board": "S57",
+    "state": "tablet_handoff",
+    "label": "Tablet: hand off",
+    "file": "S57-tablet-handoff.png",
+    "viewport": "820x1180",
+    "how": "Tablet › tab Hand off: nothing accepted yet, so the hand-off says what is missing."
+  }
+]
