@@ -1850,7 +1850,28 @@ The daemon's quirk that legacy inputs leave out project-level instructions is ke
 - Multi-user and auth (S02 sign-in stays the drawn flow; live mode is single-user on the owner's machine).
 - Cost of a real CLI run (the Local CLI uses the owner's own subscription; the ledger records tokens only).
 
-## Where it stands (lead, 4 Dec 2026)
+## Where it stands (lead, 5 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `main`. Read AGENTS.md, then this section, then [OD-B10](#od-b10-the-run-prompt-in-rust-5-dec-2026) and its "Left, as cards". Next step: **run card 3b, the OD Next bundle in Rust** (worker brief `tools/workers/prompt-core-OD-B11.txt` on branch `od-b11-od-next`, worktree `../Spekin-odb11`; if its pull request is open, review and merge it; if not, run the worker). Then run cards 3c, 2, 4, 5, 6, one card per pull request. Workers: `claude -p "$(cat tools/workers/<prompt>.txt)" --model claude-opus-5-5 --effort high --dangerously-skip-permissions --settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` in their own worktree. Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `node tools/parity/prompt-golden.mjs`, `node tools/parity/run-start-golden.mjs`, `npm run e2e:live` (all proofs), GitHub CI 3/3.
+
+**Merged 5 Dec:**
+- #139 OD-A14: a cut-short OpenDesign screens build is never served as up to date (`apps/web/od-app/build-guard.ts`, `buildOdWeb` in `apps/web/vite-od.ts`). Proved on a real 18.5 MB build: entry script zeroed with the stamp in place, the next start rebuilt it.
+- #140 canvas: S48 (OpenDesign at 1024 with the rail open; every OpenDesign screen measured: 0 overlap, no sideways scroll, 0 page errors) and S49 to S57 (Spekin's own live-mode states, captured by `tools/canvas/capture-live.mjs`, mock claude only). 45 boards, 246 states. Details: [spekin-canvas.md](spekin-canvas.md#live-states-on-the-canvas-5-dec-2026).
+- #141 OD-B10, run card 3: the daemon's legacy prompt composed in Rust, byte-equal (run-start golden 6 of 6, prompt golden 32 turns); `promptTelemetry` and `promptCache` now compared. Turns the ported prompt cannot match go to the daemon.
+
+**Full check of main `3c6f088` (5 Dec):** `npm run gate` exit 0 (vitest 71 files, 771 tests); `npm run gate:od:fixture` exit 0; `npm run e2e:live` 15 of 15 proofs, 905 PASS, 0 FAIL. The always-on app was restarted on it (web 200, API health 200).
+
+**Open:**
+- Run card 3b (OD Next bundle): what keeps `SPEKIN_ENGINE_RUNS` on `daemon`; making `rust` the default before it would move every user's runs from the OD Next bundle to the legacy prompt. Worker started 5 Dec.
+- Run card 3c (deck, media, platform blocks, form answers, memory, MCP in the legacy composer), then cards 2, 4, 5, 6 (see OD-B10 "Left, as cards").
+- Canvas open items (S35 loading, S57 tablet review and phone chat sheet, S49 wording): [spekin-canvas.md](spekin-canvas.md#live-states-on-the-canvas-5-dec-2026).
+- The published canvas artifact (owner view) still shows only the first 14 boards; the repo is the source (`npm run canvas:serve`, http://127.0.0.1:5180). Republishing it to its public link is the owner's call.
+- OD-A13 still does not rewrite CSS `url()` backgrounds, `innerHTML` pictures or preload links (none seen).
+- VPS: the owner adds the DNS A record and the Google redirect URI, then the browser proof (docs/handoff/vps-deploy.md).
+
+Not checked on 5 Dec: real (not mock) agent runs, Rust run starts from OpenDesign's own screens, a real vite restart in the middle of `npm run app`, a reboot of the Mac, the VPS.
+
+## Where it stood (lead, 4 Dec 2026)
 
 > **Continue prompt.** Repo github.com/yravg/Spekin, branch `main`. Read AGENTS.md, then this section, then [OD-B9](#od-b9-one-writer-for-a-run-4-dec-2026) and its open cards. Next step: **run card 3, prompt parity** (the daemon's composed prompt in Rust, golden-tested byte-equal against the daemon; until then `SPEKIN_ENGINE_RUNS` stays `daemon` because Rust sends a real agent only the user's request). One card per pull request. Workers: `claude -p "$(cat tools/workers/<prompt>.txt)" --model claude-opus-5-5 --effort high --dangerously-skip-permissions --settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` in their own worktree (examples `tools/workers/prompt-core-OD-B9.txt`, `prompt-ui-OD-A13.txt`, `prompt-ui-OD-C16.txt`). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `node tools/parity/run-start-golden.mjs`, `npm run e2e:live` (all proofs), GitHub CI 3/3.
 
