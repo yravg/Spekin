@@ -33,7 +33,7 @@ Up to IMP-73 the app matches every drawn board, but almost every action only *re
 | OD-A10 | **S30 accept follows the board** (D-S30-1). One token accepted, dismissed or edited stays in the style draft with no revision; only Accept whole draft makes one; S14, design runs and the hand-off read the last revision. | OD-A5 | done, part open (branch `od-a10-s30-board-accept`, no pull request; evidence and what is open: [OD-A10 evidence](#od-a10-evidence-30-nov-2026)) |
 | OD-A11 | **Live app over the tailnet, behind a token** (D-TAIL-1). Another device opens the link `npm run app` prints and gets the whole app: agent runs, the engine and Rust routes, review, hand off. Without the install's secret it gets 401 on everything. This computer needs no token. | OD-A9 | done, part open (branch `od-a11-tailnet-token`, no pull request; evidence, threat model and what is open: [OD-A11 evidence](#od-a11-evidence-30-nov-2026)) |
 | OD-A12 | **Fonts from this computer, not Google.** Inter and JetBrains Mono come from the repo for the app and the boards; the state gate and the sweep fail on any request to another computer. | OD-A10 | done, part open (branch `od-a12-local-fonts`, no pull request; OpenDesign's workspace screens still load previews from open-design.ai: [OD-A12 evidence](#od-a12-evidence-30-nov-2026)) |
-| OD-A13 | **Nothing leaves the Mac, and a clear lock page.** On OpenDesign's screens every preview picture, clip and sound of another computer is asked for at this app's `/od-media/<host>/<path>`, answered from the vendored engine's own files or a placeholder; catalogue preview pages in a frame load nothing from another computer. Another device without the cookie reads "Spekin is locked on this device." and what to do on the Mac. | OD-A11, OD-A12 | done, part open (branch `od-a13-lock-wording-local`; evidence and what still leaves the Mac: [OD-A13 evidence](#od-a13-evidence-4-dec-2026)) |
+| OD-A13 | **Nothing leaves the Mac, and a clear lock page.** On OpenDesign's screens every preview picture, clip and sound of another computer is asked for at this app's `/od-media/<host>/<path>`, answered from the vendored engine's own files or a placeholder; catalogue preview pages in a frame load nothing from another computer. Another device without the cookie reads "Spekin is locked on this device." and what to do on the Mac. | OD-A11, OD-A12 | done, part open (merged 4 Dec, #134; evidence and what still leaves the Mac: [OD-A13 evidence](#od-a13-evidence-4-dec-2026)) |
 
 ### OD-A1 evidence (29 Nov 2026)
 
@@ -1756,7 +1756,39 @@ Excluded until their card (37 fields, events or tables, each named in the script
 - Multi-user and auth (S02 sign-in stays the drawn flow; live mode is single-user on the owner's machine).
 - Cost of a real CLI run (the Local CLI uses the owner's own subscription; the ledger records tokens only).
 
-## Where it stands (lead, 1 Dec 2026)
+## Where it stands (lead, 4 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `main`. Read AGENTS.md, then this section, then [OD-B9](#od-b9-one-writer-for-a-run-4-dec-2026) and its open cards. Next step: **run card 3, prompt parity** (the daemon's composed prompt in Rust, golden-tested byte-equal against the daemon; until then `SPEKIN_ENGINE_RUNS` stays `daemon` because Rust sends a real agent only the user's request). One card per pull request. Workers: `claude -p "$(cat tools/workers/<prompt>.txt)" --model claude-opus-5-5 --effort high --dangerously-skip-permissions --settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` in their own worktree (examples `tools/workers/prompt-core-OD-B9.txt`, `prompt-ui-OD-A13.txt`, `prompt-ui-OD-C16.txt`). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `node tools/parity/run-start-golden.mjs`, `npm run e2e:live` (all proofs), GitHub CI 3/3.
+
+**Merged 4 Dec** (workers on Claude Opus 5.5, high effort; lead verified the four together before merging):
+- #136 OD-B8 fix: serde_json `float_roundtrip`. The lead's `e2e:live` on #134 failed in od-b8 because Rust re-served a stored `checkerDurationMs` one bit off (9.127375000000027 vs the daemon's ...029). Regression test `crates/spekin-server/tests/float_roundtrip.rs` fails without the feature.
+- #134 [OD-A13](#od-a13-evidence-4-dec-2026): nothing leaves the Mac on OpenDesign's screens; lock page "Spekin is locked on this device." (the 30 Nov work from worktree `../Spekin-oda13`, finished and hardened).
+- #135 OD-C16: OpenDesign's rail usable at 1024 to 1080 px (root cause: OpenDesign's `max-width: 1080px` rule kept an open rail at 0 width). Entry in opendesign-parity.md. One conflict with #134 in `apps/web/vite-od.ts` (the build-hash file list), resolved by taking both.
+- #137 [OD-B9](#od-b9-one-writer-for-a-run-4-dec-2026): Rust starts a plain project's first run turn and writes it at parity, behind `SPEKIN_ENGINE_RUNS=rust` (default `daemon`).
+
+**Full check (lead, tree of all four merged, identical to main `087ef1a`):**
+
+| Check | Result |
+|---|---|
+| `npm run gate` | exit 0; vitest 767/767; Rust suites pass; contracts current |
+| `npm run gate:od:fixture` | exit 0, all required groups 100% |
+| `node tools/parity/run-start-golden.mjs` | exit 0 (2/2 scenarios equal) |
+| `npm run e2e:live` | exit 0, 14 proofs (od-a1..a7, a9, a11, a13, b5, b7, b8, b9), 889 PASS / 0 FAIL |
+| od-b9 with `SPEKIN_ENGINE_RUNS=rust` and `=daemon` | 23/23 each |
+| od-c, od-c8, od-c15 (on #134+#135+#136, app on 5197/8777-8779) | 15, 25, 23 PASS, 0 FAIL; ports freed after |
+| GitHub CI | 3/3 on #134, #135, #136, #137 (after their merges with main) |
+| Always-on app after the merge | restarted; `/`, `/spekin`, `/od/api/health`, `/api/projects` 200; tailnet without token 401 with the new lock page; `/od-media/` 200 |
+
+**Open:**
+- Run cards 2 to 6 under OD-B9 (3, prompt parity, first: it is what keeps the default on `daemon`).
+- OD-A13 follow-up: a guard so an interrupted OpenDesign screen build cannot be stamped up to date with an empty bundle (seen once by the worker; fix was deleting `node_modules/.cache/spekin-od-web/.commit`).
+- OD-A13 does not rewrite CSS `url()` backgrounds, `innerHTML` pictures or preload links (none seen in the proof; the proof's guard fails if one appears).
+- VPS: the owner adds the DNS A record and the Google redirect URI, then the browser proof.
+- Draw the live states on the canvas (list under 30 Nov) and the 1024 rail (lead only, `npm run canvas:build`).
+
+Not checked on 4 Dec: real (not mock) agent runs, Rust run starts from OpenDesign's own screens, OpenDesign's other screens at 1024 (only Home measured), a reboot of the Mac, the VPS.
+
+## Where it stood (lead, 1 Dec 2026)
 
 > **Continue prompt.** Repo github.com/yravg/Spekin, branch `main`. Read AGENTS.md, then this section, then [OD-B8](#od-b8-runs-read-side-in-rust-30-nov-2026) and its "Remaining run cards". Next step: the first remaining run card (a run start in Rust behind `SPEKIN_ENGINE_RUNS`, at parity with the daemon), one card per pull request, worker on Antigravity (`agy -p "<prompt>" --model gemini-4-neon-medium --effort medium --dangerously-skip-permissions --settings tools/workers/agy-settings.json`, prompt example `tools/workers/prompt-core-OD-B8.txt`). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `npm run e2e:live` (all proofs), GitHub CI 3/3.
 
