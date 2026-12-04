@@ -12,7 +12,7 @@
 //      never see it, and Spekin's own build is unchanged.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, statSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, statSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, normalize, sep } from 'node:path';
 import type { ServerResponse } from 'node:http';
@@ -27,6 +27,7 @@ import { fromOdScreens, guard, guardRoute } from './od-app/projects-guard';
 import { localMedia } from './od-app/local-media-serve';
 import { rustUrl, type EngineRoutes } from './od-app/engine-routes';
 import { isRunStart, startRun, type EngineRuns } from './od-app/run-starts';
+import { odBuildBroken } from './od-app/build-guard';
 
 // OpenDesign's own marks (audit C1) are replaced by Spekin's mark; everything else in public/ is served as is.
 const BRAND_FILES = new Set(['/logo.svg', '/logo-mark.svg', '/logo-scan.svg', '/logo-tiles.svg', '/logo-03.svg', '/brand-icon.svg', '/app-icon.svg', '/auth-symbol.svg', '/official_badge.svg']);
@@ -79,7 +80,9 @@ export async function buildOdWeb(o: { repoRoot: string; webRoot: string; mark: s
   // Rebuild when OpenDesign's commit or any of Spekin's mount files change.
   const mine = ['vite-od.ts', 'od.html', 'od-app/main.tsx', 'od-app/mac-only.ts', 'od-app/local-media.ts', 'od-app/rules.ts', 'od-app/rail-1024.css'].map((f) => readFileSync(join(o.webRoot, f), 'utf8')).join('\n');
   const commit = odCommit(o.repoRoot) + ':' + createHash('sha256').update(mine).digest('hex').slice(0, 16);
-  if (isFile(stamp) && readFileSync(stamp, 'utf8') === commit) return false;
+  // OD-A14: a stamp only counts when the page it stamps is whole; a cut-short build is built again.
+  if (isFile(stamp) && readFileSync(stamp, 'utf8') === commit && !builtBroken(o.outDir)) return false;
+  rmSync(stamp, { force: true });
   const { build } = await import('vite');
   const cfg: InlineConfig = {
     root: o.webRoot,
@@ -89,10 +92,26 @@ export async function buildOdWeb(o: { repoRoot: string; webRoot: string; mark: s
     plugins: [o.react(), odTransform(o.repoRoot, o.mark)],
     build: { outDir: o.outDir, emptyOutDir: true, chunkSizeWarningLimit: 99999, rollupOptions: { input: join(o.webRoot, 'od.html'), onwarn: () => {} } },
   };
-  await build(cfg);
+  // Two tries: a second vite instance can empty outDir under the first one's build.
+  let broken: string | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await build(cfg);
+    broken = builtBroken(o.outDir);
+    if (!broken) break;
+  }
+  if (broken) throw new Error(`[od] OpenDesign screens build is incomplete (${broken}); not stamped, the next start builds again`);
   writeFileSync(stamp, commit);
   return true;
 }
+
+/** OD-A14: od-app/build-guard.ts on the files in outDir. */
+const builtBroken = (outDir: string) => {
+  const html = join(outDir, 'od.html');
+  return odBuildBroken(isFile(html) ? readFileSync(html, 'utf8') : null, (f) => {
+    const file = join(outDir, f);
+    return isFile(file) ? statSync(file).size : null;
+  });
+};
 
 /** The serving half, in Spekin's own vite config. Live mode only. */
 export function odServe(o: { repoRoot: string; webRoot: string; mark: string; outDir: string; react: () => PluginOption; live: boolean; home: boolean }): Plugin {

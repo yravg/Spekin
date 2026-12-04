@@ -1781,7 +1781,7 @@ Excluded until their card (37 fields, events or tables, each named in the script
 
 **Open:**
 - Run cards 2 to 6 under OD-B9 (3, prompt parity, first: it is what keeps the default on `daemon`).
-- OD-A13 follow-up: a guard so an interrupted OpenDesign screen build cannot be stamped up to date with an empty bundle (seen once by the worker; fix was deleting `node_modules/.cache/spekin-od-web/.commit`).
+- ~~OD-A13 follow-up: a guard so an interrupted OpenDesign screen build cannot be stamped up to date with an empty bundle~~ done, OD-A14 (5 Dec, branch `od-a14-build-guard`): `apps/web/od-app/build-guard.ts` checks that `od.html` exists and every `/od-web/` file it names (at least one script) is not empty. `buildOdWeb` in `apps/web/vite-od.ts` treats a matching stamp as up to date only when that holds, deletes the stamp before it builds, builds twice at most, and writes the stamp only after the check passes (otherwise it stops `npm run app` with the reason). Evidence: `apps/web/src/od-build-guard.test.ts` 4 of 4. On a real 18.5 MB build, zeroing the entry script with the stamp left in place gave "rebuilt" and the page was whole again; before this change the same call returned "up to date". `npm run gate` exit 0 (vitest 765 passed, 6 skipped). Not checked: a real vite restart in the middle of `npm run app`, which is the original trigger.
 - OD-A13 does not rewrite CSS `url()` backgrounds, `innerHTML` pictures or preload links (none seen in the proof; the proof's guard fails if one appears).
 - VPS: the owner adds the DNS A record and the Google redirect URI, then the browser proof.
 - Draw the live states on the canvas (list under 30 Nov) and the 1024 rail (lead only, `npm run canvas:build`).
