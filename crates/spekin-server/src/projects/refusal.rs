@@ -18,6 +18,11 @@ pub(crate) struct Refusal {
 }
 
 impl Refusal {
+    /// The refusal's message.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
     pub fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
         Self {
             status,

@@ -1160,7 +1160,7 @@ The daemon keeps a run that ended in memory for 30 minutes, and in that time its
 
 #### Not done: starting a run in Rust
 
-`SPEKIN_ENGINE_RUNS=rust` **was not built**, and nothing reads that name. A run start needs the prompt composer, the agent spawn, the output parser and the daemon's writes at parity (the map below); a version for the mock claude alone would have compared two event streams without any of those being true for a real run. The proposed order is in [Remaining run cards](#remaining-run-cards).
+(Superseded by [OD-B9](#od-b9-one-writer-for-a-run-4-dec-2026), which built the first piece behind `SPEKIN_ENGINE_RUNS=rust`.) At OD-B8, `SPEKIN_ENGINE_RUNS=rust` **was not built**, and nothing read that name. A run start needs the prompt composer, the agent spawn, the output parser and the daemon's writes at parity (the map below); a version for the mock claude alone would have compared two event streams without any of those being true for a real run. The proposed order is in [Remaining run cards](#remaining-run-cards).
 
 #### Status
 
@@ -1609,6 +1609,107 @@ A proposal; the lead decides. Each stays behind `SPEKIN_ENGINE_RUNS=rust` (defau
 3. **Prompt parity:** the legacy composer with golden tests, then the OD Next bundle (the default composer, so nothing becomes default before it).
 4. **Files and artifacts** written at the end of a run, session resume, steering, retries.
 5. **Further agents**, one stream format at a time; Codex's app-server protocol on its own card.
+
+### OD-B9: one writer for a run (4 Dec 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b9-run-start. Read AGENTS.md, then docs/handoff/real-app.md
+sections OD-B8 and OD-B9. Rust starts a plain project's first turn behind SPEKIN_ENGINE_RUNS=rust
+(default daemon). Next: run card 3 (the composed prompt, golden-tested against the daemon) so a run
+Rust starts tells a real agent what the daemon tells it. Checks that must pass: npm run gate,
+npm run gate:od:fixture, cargo test -p spekin-server --release, cargo clippy --release --all-targets
+-- -D warnings, node tools/parity/run-start-golden.mjs, node tools/parity/claude-stream-golden.mjs,
+SPEKIN_ENGINE_RUNS=rust and =daemon node tools/e2e/live/od-b9.mjs (ports 5411/9411/9412). Never use
+ports 5173, 8787, 8790, 8791.
+```
+
+Run card 1 of [Remaining run cards](#remaining-run-cards), behind `SPEKIN_ENGINE_RUNS=rust` (default `daemon`: with the default nothing changes). The largest piece that is honestly at parity was built; the rest stays with the daemon and is listed below as cards.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| Run start, `POST /od/api/runs`: eligibility, the 202 answer, the two messages and the submission, the run folder (`state.json` in the daemon's key order, `events.jsonl`), the claude spawn (argv, env, stdin frame, process group), SSE while it works, finalize and settle | `crates/spekin-server/src/runs/start.rs` |
+| A run in memory: frames, journal, ring of 2000, broadcast to SSE readers, kept 30 minutes after it ends | `runs/live.rs` |
+| What is stored: the persisted form of each event, batches flushed after 250 ms or 64 KiB (any other event at once), finalize (batches merged into `events_json`, marker-stripped text appended, batches deleted) | `runs/persist.rs` |
+| claude's stream-json parser, ported from the daemon with the compiled daemon as oracle (912 golden cases) | `runs/claude_stream/`, `tools/parity/claude-stream-golden.mjs`, `runs/golden/claude_stream.json` |
+| JSON with JavaScript's key order and number text, so the files and events are byte-equal | `runs/js.rs` |
+| Stop of a run Rust owns, `POST /od/api/runs/:id/cancel` (TERM to the process group, KILL after 3 s) | `start.rs` `cancel` |
+| Status, events and list of a run Rust owns (live), and `served-run`/`served-runs` answer for them | `runs/mod.rs`, `start.rs` `status_of`, `events` |
+| `POST /od/api/spekin/served-run-start`: whether Rust takes this body, and why not | `start.rs` `served_start` |
+| Web proxy: with `SPEKIN_ENGINE_RUNS=rust` a start is read, offered to Rust, else forwarded to the daemon unchanged; a stop is offered to Rust first | `apps/web/od-app/run-starts.ts`, `engine-routes.ts` (`runCancel`), `vite-od.ts`, `vite.config.ts`; tests `apps/web/src/od-run-starts.test.ts` |
+| The switch in `npm run app`: `SPEKIN_ENGINE_RUNS=daemon\|rust`; `rust` needs `SPEKIN_ENGINE_ROUTES=rust`, passes `SPEKIN_OD_ROOT` to the server and sets `OD_NEXT_STRATEGY_ROLLOUT=off` for the daemon | `tools/app/lib.mjs`, `run.mjs` (banner line "Runs"), `lib.test.mjs` |
+| Parity scenario: the same mock run on both servers, everything compared | `tools/parity/run-start-golden.mjs` |
+| Cargo integration test with a shell stand-in for claude | `crates/spekin-server/tests/run_start.rs` (3 tests) |
+| Live proof | `tools/e2e/live/od-b9.mjs` |
+| `serde_json` `float_roundtrip`: decimals read back to the same number JavaScript reads (it made od-b8 fail once: `checkerDurationMs` one unit off in the last place) | `crates/spekin-server/Cargo.toml` |
+
+#### Which starts Rust takes, and which stay with the daemon
+
+Rust takes a start only when all of these hold; every other start goes to the daemon unchanged (the proxy asks `served-run-start` first; asked directly, Rust answers 501 with the reason):
+
+- `SPEKIN_ENGINE_RUNS=rust`, and the server shares the engine's database;
+- the project has no skill, design system, pending prompt, metadata, custom instructions or plugin snapshot. **Spekin's own projects are made with `metadata.kind = prototype` and a pending prompt, so every run Spekin's Home or New project starts still goes to the daemon.** Rust takes plain projects (made through the engine API without metadata);
+- the conversation is the project's, plain, design mode, with no message and no agent session yet (a first turn: resume is not ported);
+- the body has only these fields, with plain values: `agentId` = claude, `projectId`, `conversationId`, `message`, `currentPrompt`, `userMessageId`, `assistantMessageId`, `clientRequestId`, `sessionMode` = design, `priorTranscript` empty, `model` null or default, `locale`, and null or empty `skillId`, `skillIds`, `designSystemId`, `submission`, `reasoning`, `serviceTier`, `attachments`, `commentAttachments`. Any other field (`systemPrompt`, research, …) is the daemon's;
+- not a workspace request; no working Rust run in the conversation; the claude CLI is found (`CLAUDE_BIN`, else `claude`/`openclaude` on PATH).
+
+The chat start (`/od/api/chat`) is not routed: it stays the daemon's.
+
+#### What is compared, normalised and excluded
+
+`node tools/parity/run-start-golden.mjs` starts a fresh daemon (rollout off) and, for the Rust side, the Rust server beside a second fresh daemon, creates the same plain project, runs the same turn with the mock claude and compares the 202 answer, the SSE frames, `events.jsonl`, `state.json` (with key order), the status answer, the message rows with their `events_json`, the submission, the batch count and the table counts. Two scenarios: an answer only (`[mock:md]`) and a run that writes `index.html`.
+
+Normalised (ids and times only): UUIDs numbered by first appearance; the 16-hex done key; sha256 handles; the mock's `msg_` ids; times from 1e12; ISO times in text; clock durations (`durationMs`, `elapsedMs`, `firstTokenMs`, a status diagnostic's `…DurationMs` value); the temporary data path; the agent's process id. The status answer is compared as JSON values without key order (the Rust status body is a serde map, as in OD-B8); everything written to disk keeps its order and is compared with it.
+
+Excluded until their card (37 fields, events or tables, each named in the script): the composed prompt's `promptTelemetry`, `promptCache` (run card 3); end-of-run files and artifacts: the `deliverable_syntax_validation` diagnostic, `deliverable*`, `artifactCount`, `artifactPaths`, `producedFiles`, `produced_files_json`, `message_artifacts`, `workspace_artifacts`, `chat_artifact_snapshots` (run card 4); `agent_sessions` (run card 4, resume); `requestFingerprint` (run card 4, dedupe); `toolTokenExpiresAt` (run card 4, Rust grants no tool token); `analyticsTelemetry`, `terminalLifecycle` and the status timing diagnostics measured from them (run card 6, telemetry).
+
+#### Known differences and limits
+
+- **The prompt.** Rust sends the agent `# User request\n\n<message>`; the daemon sends its composed legacy prompt (about 42 KB: system instructions, project context). The mock does not care; **a real claude started by Rust is told much less.** This is why the default stays `daemon` (run card 3).
+- With `SPEKIN_ENGINE_RUNS=rust`, `npm run app` sets `OD_NEXT_STRATEGY_ROLLOUT=off`, so the daemon's own runs use the legacy composer too while the switch is on.
+- Not written by Rust: `agent_sessions` (a second turn goes to the daemon, which starts a fresh agent session instead of resuming), `.file-versions`, artifact sidecars and rows, the deliverable check, the tool token (`OD_TOOL_TOKEN` is not set for the agent), request dedupe (`reused` is always false), telemetry.
+- Failure: a CLI that exits non-zero ends the run `failed` with a generic error; the daemon's failure classification, retries, watchdogs and cancel timings are not ported (run card 2).
+- The daemon does not know a run Rust started while Rust holds it: its own list, `active-count` and `run-notices` leave it out. Through the app, `/od/api/runs?projectId=` is answered by Rust and includes it.
+- Stream: the title, thinking and artifact-focus strippers and the tool-loop guard of the daemon are not ported. From the parser port: a lone UTF-16 surrogate becomes U+FFFD; a TaskList `tool_result` without `content` and `Object.prototype` tool names make the daemon throw and Rust not; JSON nested over 5000 levels becomes a `raw` event; a request body nested over 128 levels is not taken.
+- Signals go through the system `kill` command (the workspace forbids unsafe code); only macOS was run.
+
+#### Status
+
+`done, part open` (4 Dec 2026, branch `od-b9-run-start`). A plain project's first turn is started, streamed, stopped and written by Rust at parity with the daemon for the mock claude (2 of 2 scenarios equal after the listed normalisation). Open: run cards 2 to 6 below; the default stays `daemon`.
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `npm run gate`: exit 0 (rules ok on 1,528 files; licences ok, 198 npm packages, 268 crates, 0 Python; design and fixtures in sync; 35 boards / 189 states; typecheck; Vitest 67 files / 738 tests; web build; Rust fmt, clippy, tests; contracts current).
+- `npm run gate:od:fixture`: exit 0; all 11 required groups ported 100% (`agents`, `conversations`, `files`, `health`, `previews`, `projects`, the four agent computers, `runs`).
+- `cargo test -p spekin-server --release`: exit 0, 247 passed, 0 failed (including `tests/run_start.rs` 3 of 3: a plain first turn run and written as the engine writes it, a failing CLI ending `failed`, six kinds of start left to the daemon with 501).
+- `cargo clippy --release --all-targets -- -D warnings`: exit 0.
+- Goldens against the compiled daemon: `usage` 503 cases, `timing` 430, `status` 135, `question-form` 1021, all exit 0 and the golden files unchanged; new `claude-stream` 912 cases (534 streams fed whole, line by line and cut at random points inside UTF-8, 314 tool timing stamps, 47 stored-event bounds, 17 storage serialisations), exit 0, and the Rust test replays all of them byte-equal (4 tests).
+- `node tools/parity/run-start-golden.mjs`: exit 0, 2 of 2 scenarios equal: answer (50 SSE frames, 50 journal lines, 2 messages) and write (20 frames, 20 lines, 2 messages); 10 kinds of normalisation, 37 exclusions.
+- `SPEKIN_ENGINE_RUNS=rust node tools/e2e/live/od-b9.mjs` (5411/9411/9412): exit 0, 23 PASS. Run starts: **rust 2** (the plain turn in Spekin's chat, the slow run), **daemon 1** (Spekin's Home idea, a project with metadata). Stop answered by Rust and the run ended `canceled` with no agent process left; the daemon read the Rust-written reply from the database (`succeeded`, 9 stored events); `index.html`, `events.jsonl` and `state.json` on disk; 0 page errors; no sideways scroll (1440 <= 1440); Ctrl+C left no process. Engine calls: rust 43, daemon 7.
+- `SPEKIN_ENGINE_RUNS=daemon node tools/e2e/live/od-b9.mjs`: exit 0, 23 PASS. Run starts: **rust 0, daemon 3**; Rust answers `served: false` and 501 for every start; 0 page errors. Engine calls: rust 35, daemon 15. (The stored event counts of the two modes, 9 and 11, are not a comparison: in daemon mode the daemon runs with its default rollout. The like-for-like comparison is the parity scenario.)
+- `OD_B8_WEB_PORT=5401 OD_B8_API_PORT=9401 OD_B8_OD_PORT=9402 node tools/e2e/live/od-b8.mjs`: exit 0, 39 PASS, 0 page errors (it failed once before `float_roundtrip`, on `checkerDurationMs`, see above).
+- `node --test tools/app/lib.test.mjs`: 16 of 16 (one new: the switch, its default, its env for each service, the rollout, and `rust` refused with `SPEKIN_ENGINE_ROUTES=daemon`). Vitest `od-run-starts.test.ts` 5 of 5.
+
+#### Left, as cards
+
+1. **Run card 2:** failure classification, retries, inactivity watchdog, cancel timings and `terminalTrigger`, restart reconcile of a run Rust started, for claude.
+2. **Run card 3:** the legacy composer with golden tests (`promptTelemetry`, `promptCache`, the mock's prompt file equal), then the OD Next bundle; only then can `SPEKIN_ENGINE_RUNS=rust` be a default.
+3. **Run card 4:** end-of-run files and artifacts (deliverable check, `.file-versions`, artifact rows, `produced_files_json`), `agent_sessions` and resume (second turns), request dedupe and `requestFingerprint`, the tool token, steering.
+4. **Run card 5:** further agents, one stream format at a time.
+5. **Run card 6:** telemetry (`analyticsTelemetry`, `terminalLifecycle`, status timing diagnostics).
+6. **Spekin projects:** Spekin makes projects with metadata, so they reach Rust only after card 3 brings the plugin path (`example-web-prototype`).
+
+#### Not checked
+
+- A real claude CLI: only the mock claude (live proof, parity scenario) and a shell stand-in (cargo test).
+- Windows and Linux.
+- A Rust server or daemon restart while a Rust-started run works; SSE reconnect with `Last-Event-ID` in the middle of a live Rust run; runs over 2000 events.
+- Two starts racing for one conversation.
+- OpenDesign's own screens starting a run with `SPEKIN_ENGINE_RUNS=rust`.
+- The speed of the start compared with the daemon's.
 
 ## Not checked yet
 

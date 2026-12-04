@@ -92,6 +92,20 @@ test('OD-B5: SPEKIN_ENGINE_ROUTES picks who answers the ported engine routes, an
   assert.throws(() => appConfig({ SPEKIN_ENGINE_ROUTES: 'both' }, '/h', '/r'), /SPEKIN_ENGINE_ROUTES/);
 });
 
+test('OD-B9: SPEKIN_ENGINE_RUNS picks who starts a run, daemon by default, and reaches every service', () => {
+  assert.equal(cfg().engineRuns, 'daemon');
+  assert.equal(daemonEnv({}, cfg()).OD_NEXT_STRATEGY_ROLLOUT, undefined);
+  assert.equal(serverEnv({ SPEKIN_ENGINE_RUNS: 'rust' }, cfg()).SPEKIN_ENGINE_RUNS, 'daemon');
+  const c = appConfig({ SPEKIN_ENGINE_RUNS: 'rust' }, '/h', '/r');
+  assert.equal(c.engineRuns, 'rust');
+  assert.equal(webEnv({}, c).SPEKIN_ENGINE_RUNS, 'rust');
+  assert.equal(serverEnv({}, c).SPEKIN_ENGINE_RUNS, 'rust');
+  assert.equal(serverEnv({}, c).SPEKIN_OD_ROOT, c.odDir);
+  assert.equal(daemonEnv({}, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
+  assert.throws(() => appConfig({ SPEKIN_ENGINE_RUNS: 'both' }, '/h', '/r'), /SPEKIN_ENGINE_RUNS/);
+  assert.throws(() => appConfig({ SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_ENGINE_ROUTES: 'daemon' }, '/h', '/r'), /SPEKIN_ENGINE_ROUTES=rust/);
+});
+
 test('OD-B5: the server finds the cloud agent as the engine does, and never from the shell', () => {
   const shell = { VELA_BIN: '/elsewhere/vela', VELA_API_URL: 'https://example.invalid', AMR_HOME: '/h/.amr', PATH: '/bin' };
   const c = cfg();

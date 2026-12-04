@@ -9,6 +9,7 @@
 //   daemon reaches through the spekin-vela shim set as VELA_BIN. SPEKIN_CLOUD_PORT 8791.
 // Ports: SPEKIN_OD_PORT 8790, SPK_API_PORT 8787, SPK_WEB_PORT 5173. Data: SPEKIN_DATA (~/.spekin).
 // SPEKIN_ENGINE_ROUTES=daemon|rust (card OD-B5): who answers the engine reads ported to Rust.
+// SPEKIN_ENGINE_RUNS=daemon|rust (card OD-B9): who starts a run; rust takes a plain project's first turn.
 // Other devices (card OD-A11): the app answers a tailnet request only with the token of this install
 // ($SPEKIN_DATA/tailnet-token); `npm run app -- --new-tailnet-token` replaces it.
 import { execFileSync, spawn } from 'node:child_process';
@@ -239,6 +240,7 @@ async function main() {
       '  API     ' + url(cfg.apiPort) + '   (Rust server, projects in ' + join(cfg.data, 'projects') + ')',
       '  Engine  ' + url(cfg.odPort) + '   (OpenDesign daemon, data in ' + cfg.odDataDir + ')',
       '  Routes  ' + (cfg.engineRoutes === 'rust' ? 'rust: the Rust server answers the ported engine reads (SPEKIN_ENGINE_ROUTES=daemon to go back)' : 'daemon: OpenDesign answers every engine call (SPEKIN_ENGINE_ROUTES=rust to try Rust)'),
+      '  Runs    ' + (cfg.engineRuns === 'rust' ? 'rust: the Rust server starts a plain project\'s first turn, the daemon the rest (SPEKIN_ENGINE_RUNS=daemon to go back)' : 'daemon: OpenDesign starts every run'),
       cfg.cloud ? '  Cloud   ' + url(cfg.cloudPort) + '   (Spekin cloud, data in ' + cfg.cloudDataDir + ')' : '  Cloud   off (SPEKIN_CLOUD=off)',
       ...tailnetSays(),
       '',

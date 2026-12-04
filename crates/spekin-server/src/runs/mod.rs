@@ -11,9 +11,14 @@
 //! list is answered only when it holds at most one run (`/od/api/spekin/served-runs`).
 
 mod awaiting;
+pub(crate) mod claude_stream;
 mod diagnostics;
 mod journal;
+pub(crate) mod js;
+pub(crate) mod live;
+mod persist;
 mod question_form;
+mod start;
 mod status;
 mod store;
 mod strategy;
@@ -29,7 +34,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     middleware,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use serde_json::{Map, Value, json};
 
@@ -45,6 +50,8 @@ struct Reading<'a> {
     runs: PathBuf,
     now: i64,
     engine_started: Option<i64>,
+    /// OD-B9: the runs this server started, which it answers for whether working or not.
+    own: &'a live::LiveRuns,
 }
 
 fn reading(state: &AppState) -> Result<Reading<'_>, Refusal> {
@@ -54,6 +61,7 @@ fn reading(state: &AppState) -> Result<Reading<'_>, Refusal> {
         runs: projects.runs(),
         now: projects::now(),
         engine_started: state.engine_started,
+        own: &state.live_runs,
     })
 }
 
@@ -154,8 +162,10 @@ impl Reading<'_> {
             {
                 continue;
             }
-            // A working run changes in the engine's memory before it changes on disk.
-            if !run.finished() {
+            // A working run changes in the engine's memory before it changes on disk; one this
+            // server started is held here instead.
+            let ours = run.text("id").and_then(|id| self.own.get(id)).is_some();
+            if !run.finished() && !ours {
                 return Err(Refusal::not_ported("a list with a run still working"));
             }
             let wanted = match filter.status.as_deref() {
@@ -175,8 +185,12 @@ impl Reading<'_> {
         let mut runs = Vec::new();
         let (mut projects, mut conversations) = (Vec::new(), Vec::new());
         for run in &found {
-            self.check(run)?;
-            runs.push(self.status(run)?);
+            if let Some(own) = run.text("id").and_then(|id| self.own.get(id)) {
+                runs.push(start::status_of(&own));
+            } else {
+                self.check(run)?;
+                runs.push(self.status(run)?);
+            }
             let db = self.projects.chat()?;
             let waits = |part, id: &str| awaiting::waiting(&db, part, id).map_err(failed);
             if waits(awaiting::Part::Project, &filter.project)? {
@@ -276,6 +290,9 @@ async fn read_status(
     headers: HeaderMap,
 ) -> Result<Json<Value>, Refusal> {
     ours(&headers)?;
+    if let Some(run) = state.live_runs.get(&id) {
+        return Ok(Json(start::status_of(&run)));
+    }
     let reading = reading(&state)?;
     let run = reading.settled(&id)?.ok_or_else(not_found)?;
     Ok(Json(reading.status(&run)?))
@@ -288,6 +305,9 @@ async fn replay(
     headers: HeaderMap,
 ) -> Result<Response, Refusal> {
     ours(&headers)?;
+    if let Some(run) = state.live_runs.get(&id) {
+        return Ok(start::events(&run, &headers, &RawQuery(query)));
+    }
     let run = reading(&state)?.settled(&id)?.ok_or_else(not_found)?;
     let last = headers.get("last-event-id").and_then(|v| v.to_str().ok());
     let cursor = stream::cursor(last, query.as_deref().unwrap_or_default());
@@ -341,6 +361,12 @@ async fn served_run(
     let (Some(id), Some(view)) = (asked("id"), asked("view")) else {
         return served::<()>(Ok(None));
     };
+    // OD-B9: a run this server started is its own, working or not.
+    if state.live_runs.get(&id).is_some() {
+        return Ok(Json(
+            json!({"served": matches!(view.as_str(), "status" | "events" | "cancel")}),
+        ));
+    }
     if !reading.projects.shares_the_engine() {
         return served::<()>(Ok(None));
     }
@@ -368,8 +394,10 @@ pub(crate) fn routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/od/api/spekin/served-run", get(served_run))
         .route("/od/api/spekin/served-runs", get(served_runs))
-        .route("/od/api/runs", get(list))
+        .route("/od/api/spekin/served-run-start", post(start::served_start))
+        .route("/od/api/runs", get(list).post(start::start))
         .route("/od/api/runs/{id}", get(read_status))
         .route("/od/api/runs/{id}/events", get(replay))
+        .route("/od/api/runs/{id}/cancel", post(start::cancel))
         .route_layer(middleware::from_fn_with_state(state.clone(), local_only))
 }
