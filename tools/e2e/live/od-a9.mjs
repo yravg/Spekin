@@ -222,7 +222,7 @@ try {
     console.log('--- ' + at);
     const phone = tier === 'phone';
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, acceptDownloads: true, reducedMotion: 'reduce' });
-    answers.watch(context);
+    await answers.watch(context);
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: WEB });
     const page = await context.newPage();
     const pageErrors = [];

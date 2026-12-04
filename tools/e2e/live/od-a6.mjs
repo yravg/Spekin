@@ -170,7 +170,7 @@ try {
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
-  answers.watch(context);
+  await answers.watch(context);
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: WEB });
   const page = await context.newPage();
   const pageErrors = [];
