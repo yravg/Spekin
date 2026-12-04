@@ -1,0 +1,21 @@
+/* OD-C16: OpenDesign's rail is usable at 1024 px. Loaded by od-app/main.tsx after OpenDesign's stylesheets.
+   OpenDesign (styles/home/entry-layout.css) auto-collapses its rail at 1080 px and below: the grid track
+   stays 0 and the rail gets pointer-events: none, even after "Expand sidebar". Spekin's 1024 px band is a
+   full desktop, so from 1024 to 1080 px this puts back OpenDesign's own wide-window values for an open rail
+   (same file, rules ".entry-shell--no-header .entry.entry--rail-open", ".entry-nav-rail.is-open",
+   ".entry--rail-open .entry-nav-rail"). Below 1024 px OpenDesign's collapse is unchanged. The JS half and
+   the width are RAIL_COLLAPSE_MAX in od-app/rules.ts; src/od-mount.test.ts pins both against OpenDesign. */
+@media (min-width: 1024px) and (max-width: 1080px) {
+  .entry-shell--no-header .entry.entry--rail-open {
+    grid-template-columns: var(--entry-rail-width, 56px) minmax(0, 1fr);
+  }
+  .entry.entry--rail-open .entry-nav-rail {
+    overflow: visible;
+  }
+  .entry.entry--rail-open .entry-nav-rail.is-open {
+    pointer-events: auto;
+  }
+  .entry-shell--no-header .entry.entry--rail-open .entry-main--scroll {
+    margin-left: 0;
+  }
+}

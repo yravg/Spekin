@@ -24,7 +24,20 @@ export const rewriteDaemonPaths = (code: string) => code.replace(/(['"`])\/(api|
 /** UI text: the OpenDesign name becomes Spekin. Identifiers (openDesign, @open-design/...) are untouched. */
 export const rebrandText = (code: string) => code.replace(/\bOpen ?Design\b(?![A-Za-z])/g, 'Spekin');
 
-/** Exact rewrites in named OpenDesign files, where a value is OpenDesign's own and not a path or a name. */
+/**
+ * OD-C16: widest window (px) at which OpenDesign's rail still auto-collapses; OpenDesign's own value is
+ * OD_RAIL_COLLAPSE_MAX. At 1080 px and below OpenDesign keeps the rail's grid track at 0 with
+ * pointer-events: none even after "Expand sidebar", so at 1024 px Home, Community and the Spekin projects
+ * button (OD-C15) cannot be reached. Spekin's 1024 px band is a full desktop (T02), so the rail docks there
+ * as it does at 1440. Two halves change together: od-app/rail-1024.css undoes OpenDesign's stylesheet rule
+ * from RAIL_COLLAPSE_MAX + 1 to OD_RAIL_COLLAPSE_MAX (a CSS @import is inlined without this file's rewrites),
+ * and the EntryNavRail.tsx rewrite below moves the matching JS query (it parks the update rocket outside
+ * the hidden rail).
+ */
+export const RAIL_COLLAPSE_MAX = 1023;
+export const OD_RAIL_COLLAPSE_MAX = 1080;
+
+/** Exact rewrites in named OpenDesign files (TS/JS only, paths under vendor/open-design/apps/web/src/), where a value is OpenDesign's own and not a path or a name. */
 export const FILE_REWRITES: Record<string, [string, string][]> = {
   // The GitHub badge counts Spekin's repository, not OpenDesign's, and never shows a made-up fallback.
   'components/useGithubStars.ts': [
@@ -45,6 +58,8 @@ export const FILE_REWRITES: Record<string, [string, string][]> = {
   // (S27, "/spekin"). A full load, because "/spekin" is Spekin's page, not a view of OpenDesign's router.
   // With SPEKIN_OD_HOME=0 Spekin's router sends "/spekin" on to "/".
   'components/EntryNavRail.tsx': [
+    // OD-C16 (see RAIL_COLLAPSE_MAX): the JS half of the narrow-window rail collapse.
+    [`const RAIL_AUTO_COLLAPSE_QUERY = '(max-width: ${OD_RAIL_COLLAPSE_MAX}px)';`, `const RAIL_AUTO_COLLAPSE_QUERY = '(max-width: ${RAIL_COLLAPSE_MAX}px)';`],
     [
       "        <NavButton\n          active={view === 'community'}",
       "        <NavButton\n          ariaLabel=\"Spekin projects\"\n          label=\"Spekin projects\"\n          onClick={() => window.location.assign('/spekin')}\n          testId=\"entry-nav-spekin\"\n        >\n          <Icon name=\"kanban\" size={16} />\n        </NavButton>\n        <NavButton\n          active={view === 'community'}",

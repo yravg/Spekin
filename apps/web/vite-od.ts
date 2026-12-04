@@ -76,7 +76,7 @@ export const odReady = (repoRoot: string) => existsSync(join(WEB(repoRoot), 'nod
 export async function buildOdWeb(o: { repoRoot: string; webRoot: string; mark: string; outDir: string; react: () => PluginOption }) {
   const stamp = join(o.outDir, '.commit');
   // Rebuild when OpenDesign's commit or any of Spekin's mount files change.
-  const mine = ['vite-od.ts', 'od.html', 'od-app/main.tsx', 'od-app/mac-only.ts', 'od-app/local-media.ts', 'od-app/rules.ts'].map((f) => readFileSync(join(o.webRoot, f), 'utf8')).join('\n');
+  const mine = ['vite-od.ts', 'od.html', 'od-app/main.tsx', 'od-app/mac-only.ts', 'od-app/local-media.ts', 'od-app/rules.ts', 'od-app/rail-1024.css'].map((f) => readFileSync(join(o.webRoot, f), 'utf8')).join('\n');
   const commit = odCommit(o.repoRoot) + ':' + createHash('sha256').update(mine).digest('hex').slice(0, 16);
   if (isFile(stamp) && readFileSync(stamp, 'utf8') === commit) return false;
   const { build } = await import('vite');

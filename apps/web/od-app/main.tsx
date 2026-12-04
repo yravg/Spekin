@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client';
 import '../../../vendor/open-design/apps/web/node_modules/@excalidraw/excalidraw/dist/prod/index.css';
 import '../../../vendor/open-design/apps/web/src/index.css';
 import '../../../vendor/open-design/apps/web/src/styles/home/index.css';
+// OD-C16: after OpenDesign's stylesheets, so its rail stays usable at 1024 px.
+import './rail-1024.css';
 import { I18nProvider } from '../../../vendor/open-design/apps/web/src/i18n';
 import { AnalyticsProvider } from '../../../vendor/open-design/apps/web/src/analytics/provider';
 import { App } from '../../../vendor/open-design/apps/web/src/App';
