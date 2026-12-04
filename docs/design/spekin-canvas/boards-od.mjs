@@ -89,5 +89,37 @@ export function boards(K) {
       stories: [['F569', 'built', 'Community gallery with kind filters, Remix and Try it now.', 'OpenDesign'], ['F570', 'built', 'Community item preview with Use and Share.', 'OpenDesign'], ['F571', 'built', 'Search and quick switcher across projects, design systems, plugins and settings.', 'OpenDesign'], ['F572', 'built', 'Folded rail with sidebar button and Search.', 'OpenDesign']],
       where: live('/community') + '<span><b>Not captured:</b> the Invite dialog (needs a signed-in workspace, card OD-C8) and Share to community (OD-C8).</span>',
     }),
+    s48(),
   ];
+
+  // S48 (5 Dec 2026): the same screens at 1024 px after OD-C16 (apps/web/od-app/rail-1024.css, RAIL_COLLAPSE_MAX 1023).
+  // Captured at 1024x768 (one state at 1023x768) by `node tools/canvas/capture-od.mjs --1024`, which also measured
+  // every state (project/od/S48-measure.json). The PNG keeps its real size; the notes sit in the space to its right.
+  function s48() {
+    const W = (id) => (id === 'folded_1023' ? 1023 : 1024);
+    const img = (id, label) => `<img class="od-shot" src="od/S48-${id.replace(/_/g, '-')}.png" width="${W(id)}" height="768" style="width:${W(id)}px;height:768px" alt="${alt('S48', label)}">`;
+    const N = (top) => `left:1056px;top:${top}px;width:360px`;
+    const M = (txt) => `<b>Measured:</b> ${txt}`;
+    const states = [
+      { id: 'home', label: 'Home, rail open', entry: 'Window 1024 px wide › / (Home) › Expand sidebar.', notes: [['<b>Expand sidebar</b> at 1024 px: the rail docks beside Home as at 1440, every rail button can be clicked.', N(40)], [M('rail 236 px (x 0 to 236), main panel from x 236, overlap 0 px, 0 of 9 main panel controls under the rail, scrollWidth 1024 of 1024, 0 page errors.'), N(220)]] },
+      { id: 'design_systems', label: 'Design systems', entry: 'Rail open › Design systems.', notes: [['<b>Design systems</b> keeps the rail open: Your systems, Official presets and Create fit beside it.', N(40)], [M('rail 236 px, main panel from x 236, overlap 0 px, 0 of 5 controls under the rail, scrollWidth 1024 of 1024, 0 page errors.'), N(220)]] },
+      { id: 'plugins', label: 'Plugins', entry: 'Rail open › Plugins.', notes: [['<b>Plugins</b> at 1024: the suite grid drops to two columns and the kind chips wrap to a second line.', N(40)], [M('rail 236 px, main panel from x 236, overlap 0 px, 0 of 35 controls under the rail, scrollWidth 1024 of 1024, 0 page errors.'), N(220)]] },
+      { id: 'settings', label: 'Settings', entry: 'Rail open › Settings.', notes: [['<b>Settings</b> is a full page: its own navigation (Back to home and the sections) takes the rail\'s place.', N(40)], [M('settings navigation 272 px (x 0 to 272), content from x 284, overlap 0 px, 0 of 16 controls under it, scrollWidth 1024 of 1024, 0 page errors.'), N(220)]] },
+      { id: 'community', label: 'Community', entry: 'Rail open › Community.', notes: [['<b>Community</b> beside the open rail: two cards a row, the kind chips on one line.', N(40)], [M('rail 236 px, main panel from x 236, overlap 0 px, 0 of 14 controls under the rail, scrollWidth 1024 of 1024, 0 page errors.'), N(220)]] },
+      { id: 'folded_1023', label: 'Folded at 1023', entry: 'Rail left open › window 1023 px wide › / (Home).', notes: [['<b>One pixel narrower</b> (1023 px): OpenDesign\'s own collapse takes over and the rail folds, although it was left open.', N(40)], [M('rail folded (not drawn), main panel from x 12, overlap 0 px, scrollWidth 1023 of 1023, 0 page errors.'), N(220)]] },
+    ];
+    return {
+      file: 'S48-od-1024', code: 'S48', tier: 'OPENDESIGN LIVE', name: 'OpenDesign at 1024: the rail open',
+      ext: EXT('the workspace rail at 1024 px (OD-C16): Home, Design systems, Plugins, Settings and Community with the rail open, and the rail folded at 1023 px'),
+      lives: 'Spekin live mode · /, /design-systems, /plugins, /settings, /community at 1024 px. S42 to S47 show the same screens at 1440.',
+      refs: REFS,
+      views: states.map((v) => ({ id: v.id, label: v.label, entry: v.entry, data: `Live mode, isolated HOME and data, no workspace signed in; capture-od.mjs --1024 at ${W(v.id)}x768; numbers in project/od/S48-measure.json.`, html: img(v.id, v.label) + v.notes.map(([h, st]) => note(h, st)).join('') })),
+      side: {
+        must: ['From 1024 px the open rail docks beside the main panel: the main panel starts at or after the rail\'s right edge (0 px overlap).', 'No control of the main panel sits under the rail; every rail button can be clicked.', 'No sideways scroll: document.scrollingElement.scrollWidth is at most the window width plus 2.', 'Settings keeps its own navigation in the rail\'s place, also at 1024.', 'At 1023 px and below OpenDesign\'s own collapse is unchanged: the rail folds.', '0 page errors on every state.'],
+        motion: MO([['Rail open', 'OpenDesign animates the rail\'s grid track open (200 ms); measured once its width stopped changing']]),
+        stories: [['F573', 'built', 'At 1024 px the workspace rail opens and docks beside Home, with 0 overlap and no sideways scroll (OD-C16).', 'OpenDesign'], ['F574', 'built', 'Design systems, Plugins and Community fit beside the open rail at 1024 px.', 'OpenDesign'], ['F575', 'built', 'Settings at 1024 px keeps its own navigation beside the content, with no overlap.', 'OpenDesign'], ['F576', 'built', 'Below 1024 px (1023) the rail folds by OpenDesign\'s own rule.', 'OpenDesign']],
+        where: live('/, /design-systems, /plugins, /settings, /community') + '<span><b>Code:</b> <code>apps/web/od-app/rail-1024.css</code> (min-width 1024 to max-width 1080), <code>RAIL_COLLAPSE_MAX = 1023</code> in <code>apps/web/od-app/rules.ts</code>; tests <code>src/od-rail-1024.test.ts</code>, live proof <code>tools/e2e/live/od-c15.mjs</code>.</span><span><b>Measured (5 Dec 2026):</b> rail 236 px on Home, Design systems, Plugins and Community (main panel from x 236); Settings navigation 272 px (content from x 284); folded at 1023 (main from x 12). Overlap 0 px, 0 controls under the rail, no sideways scroll, 0 page errors on all six.</span>',
+      },
+    };
+  }
 }

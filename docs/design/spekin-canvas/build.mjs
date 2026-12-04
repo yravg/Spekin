@@ -69,6 +69,16 @@ const PLAN = [
   ['S45', 'Settings 1 of 2: Models & providers, General, Instructions (live mode, captured)', 'this wave'],
   ['S46', 'Settings 2 of 2: Memory, Media, Spekin MCP, Privacy, About (live mode, captured)', 'this wave'],
   ['S47', 'Community, search, folded rail (live mode, captured)', 'this wave'],
+  ['S48', 'OpenDesign at 1024: the rail open on Home, Design systems, Plugins, Settings, Community; folded at 1023 (live mode, captured, measured)', 'this wave'],
+  ['S49', 'Live: Projects home states (S27 loading, first, create, list, deleted, not answering) (captured)', 'this wave'],
+  ['S50', 'Live: a project\'s empty, missing and failed states (S35) (captured)', 'this wave'],
+  ['S51', 'Live: design chat, frame and run states (OD-A3) (captured)', 'this wave'],
+  ['S52', 'Live: Models and usage states (S36 agents, loading, no agent, engine down, tokens) (captured)', 'this wave'],
+  ['S53', 'Live: planning run and drafts (OD-A7) (captured)', 'this wave'],
+  ['S54', 'Live: element edit, takes and review (OD-A4) (captured)', 'this wave'],
+  ['S55', 'Live: references and style (OD-A5, OD-A8, OD-A10) (captured)', 'this wave'],
+  ['S56', 'Live: hand-off and export (OD-A6, OD-A8) (captured)', 'this wave'],
+  ['S57', 'Live: tablet and phone (OD-A9) (captured)', 'this wave'],
 ];
 const cover = `<div class="board" style="min-height:1240px"><div class="hd"><div class="hdt"><span class="ey"><span class="tier">CANVAS</span>SPEKIN · LIVING SPEC AND DESIGN CANVAS · BY YRAVG</span><h1 class="ttl">Spekin: design canvas for review before build</h1><p class="ext">Browser-first workspace that takes an idea through eight stages, from Planning to Deployment, with a living spec, an infinite canvas and contextual chat. Drawn after OpenDesign (the main reference), with Paraframe, Onlook and Momo as pattern references. Every board shows the new design only. All data is one fictional sample project, Meranti Yard.</p></div></div>
 <div style="display:flex;gap:12px">${kpi('Boards drawn', K.BOARDS.length, 'of ' + PLAN.length + ' planned')}${kpi('Stories', S.length, 'feature IDs F101 and up')}${kpi('New', cnt('new'), 'nothing built yet')}${kpi('Partial / built', cnt('partial') + ' / ' + cnt('built'), 'no Spekin app exists yet')}</div>

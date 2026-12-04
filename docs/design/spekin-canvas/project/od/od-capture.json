@@ -154,5 +154,41 @@
     "state": "rail-folded",
     "label": "Rail folded (first-run default)",
     "file": "S47-rail-folded.png"
+  },
+  {
+    "screen": "S48",
+    "state": "home",
+    "label": "Home, rail open",
+    "file": "S48-home.png"
+  },
+  {
+    "screen": "S48",
+    "state": "design-systems",
+    "label": "Design systems, rail open",
+    "file": "S48-design-systems.png"
+  },
+  {
+    "screen": "S48",
+    "state": "plugins",
+    "label": "Plugins, rail open",
+    "file": "S48-plugins.png"
+  },
+  {
+    "screen": "S48",
+    "state": "settings",
+    "label": "Settings, its navigation",
+    "file": "S48-settings.png"
+  },
+  {
+    "screen": "S48",
+    "state": "community",
+    "label": "Community, rail open",
+    "file": "S48-community.png"
+  },
+  {
+    "screen": "S48",
+    "state": "folded-1023",
+    "label": "Rail folded at 1023 px",
+    "file": "S48-folded-1023.png"
   }
 ]

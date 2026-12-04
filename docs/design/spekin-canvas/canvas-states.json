@@ -30524,6 +30524,447 @@
     "later": []
   },
   {
+    "board": "S48-od-1024.dc.html",
+    "hash": "a650c97f081cbc49",
+    "screen": "S48",
+    "features": [
+      "F573",
+      "F574",
+      "F575",
+      "F576"
+    ],
+    "states": [
+      {
+        "state": "home",
+        "entry": "Window 1024 px wide › / (Home) › Expand sidebar.",
+        "data": "Live mode, isolated HOME and data, no workspace signed in; capture-od.mjs --1024 at 1024x768; numbers in project/od/S48-measure.json."
+      },
+      {
+        "state": "design_systems",
+        "entry": "Rail open › Design systems.",
+        "data": "Live mode, isolated HOME and data, no workspace signed in; capture-od.mjs --1024 at 1024x768; numbers in project/od/S48-measure.json."
+      },
+      {
+        "state": "plugins",
+        "entry": "Rail open › Plugins.",
+        "data": "Live mode, isolated HOME and data, no workspace signed in; capture-od.mjs --1024 at 1024x768; numbers in project/od/S48-measure.json."
+      },
+      {
+        "state": "settings",
+        "entry": "Rail open › Settings.",
+        "data": "Live mode, isolated HOME and data, no workspace signed in; capture-od.mjs --1024 at 1024x768; numbers in project/od/S48-measure.json."
+      },
+      {
+        "state": "community",
+        "entry": "Rail open › Community.",
+        "data": "Live mode, isolated HOME and data, no workspace signed in; capture-od.mjs --1024 at 1024x768; numbers in project/od/S48-measure.json."
+      },
+      {
+        "state": "folded_1023",
+        "entry": "Rail left open › window 1023 px wide › / (Home).",
+        "data": "Live mode, isolated HOME and data, no workspace signed in; capture-od.mjs --1024 at 1023x768; numbers in project/od/S48-measure.json."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S49-live-projects.dc.html",
+    "hash": "c4c9c0b57e4a3793",
+    "screen": "S49",
+    "features": [
+      "F577",
+      "F578",
+      "F579",
+      "F580",
+      "F581"
+    ],
+    "states": [
+      {
+        "state": "loading",
+        "entry": "Open /spekin while the project list is still on its way.",
+        "data": "GET /api/projects held back in the browser (Playwright route) until the PNG was taken, then released."
+      },
+      {
+        "state": "first",
+        "entry": "Empty data folder › /spekin.",
+        "data": "Empty data folder (no project yet): S27 offers the four domain choices."
+      },
+      {
+        "state": "create",
+        "entry": "First project › Project control.",
+        "data": "First project › Project control › the idea typed (fictional Meranti Yard)."
+      },
+      {
+        "state": "home",
+        "entry": "Home after six projects were made.",
+        "data": "Six projects made in this run (five through the dialog, one from the Home composer), newest first."
+      },
+      {
+        "state": "deleted",
+        "entry": "Projects › card menu › Delete › Recently deleted.",
+        "data": "Card menu › Delete on the third project, then Recently deleted: restorable for 30 days."
+      },
+      {
+        "state": "failed",
+        "entry": "Open /spekin with npm run app stopped.",
+        "data": "npm run app stopped; only the web app runs, so the server port 9482 has nothing listening (real failure, nothing simulated)."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S50-live-project.dc.html",
+    "hash": "aa1d59e7a8c409da",
+    "screen": "S50",
+    "features": [
+      "F582",
+      "F583",
+      "F584",
+      "F585",
+      "F586"
+    ],
+    "states": [
+      {
+        "state": "empty_planning",
+        "entry": "Create project › the new project opens on Planning.",
+        "data": "Create project from the dialog: eight stages Not started, Planning current, the idea quoted."
+      },
+      {
+        "state": "design_empty",
+        "entry": "The new project › stage Design.",
+        "data": "The new project › Design stage before any run."
+      },
+      {
+        "state": "deleted",
+        "entry": "The link of a deleted project.",
+        "data": "The deleted project's link opened: it says so and offers Restore."
+      },
+      {
+        "state": "sample_id",
+        "entry": "Type /p/meranti-yard/planning in live mode.",
+        "data": "The sample project id typed in the address bar in live mode (OD-A8): the project is not on this computer; no sample data shows."
+      },
+      {
+        "state": "not_found",
+        "entry": "Type an unknown project id.",
+        "data": "An unknown project id typed in the address bar."
+      },
+      {
+        "state": "failed",
+        "entry": "Open a project with npm run app stopped.",
+        "data": "npm run app stopped; only the web app runs, so the project read fails (real failure)."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S51-live-design-chat.dc.html",
+    "hash": "69beb57db739c21c",
+    "screen": "S51",
+    "features": [
+      "F587",
+      "F588",
+      "F589",
+      "F590",
+      "F591"
+    ],
+    "states": [
+      {
+        "state": "frame",
+        "entry": "Home composer › Start.",
+        "data": "Home composer › Start: the mock claude CLI wrote index.html (draft r1); the meter counts its tokens at 0 credits."
+      },
+      {
+        "state": "preview",
+        "entry": "Frame › View: Preview.",
+        "data": "First frame › View: Preview (the page the run wrote, sandboxed)."
+      },
+      {
+        "state": "markdown",
+        "entry": "Send a question the agent answers in Markdown.",
+        "data": "Sent \"Say what changed. [mock:md]\": the mock answers in Markdown with raw HTML in it, drawn as text, never run."
+      },
+      {
+        "state": "running",
+        "entry": "Send a change; the agent is still working.",
+        "data": "Sent \"Rework the whole page slowly. [mock:slow]\": the mock keeps talking for a minute; the run line has Stop run."
+      },
+      {
+        "state": "stopped",
+        "entry": "Running › Stop run.",
+        "data": "Running › Stop run: the run is canceled, the frame keeps its revision."
+      },
+      {
+        "state": "failed",
+        "entry": "Send a change the agent fails on.",
+        "data": "Sent \"Add a chart. [mock:fail]\": the mock CLI exits 1 with an error (its failure mode); Send again and Models and usage are offered."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S52-live-models.dc.html",
+    "hash": "18be67794dfe282e",
+    "screen": "S52",
+    "features": [
+      "F592",
+      "F593",
+      "F594",
+      "F595",
+      "F596"
+    ],
+    "states": [
+      {
+        "state": "loading",
+        "entry": "Credits meter while the agent list is on its way.",
+        "data": "GET /od/api/agents held back in the browser (Playwright route) until the PNG was taken, then released."
+      },
+      {
+        "state": "agents",
+        "entry": "Credits meter.",
+        "data": "The engine's detection with only the mock claude CLI on PATH (no real agent)."
+      },
+      {
+        "state": "usage",
+        "entry": "Credits meter › scroll to Local CLI.",
+        "data": "After the mock design runs of S51: the ledger shows runs and tokens at no Spekin credits."
+      },
+      {
+        "state": "meter_1024",
+        "entry": "A project at 1024 px wide.",
+        "data": "The S51 project at 1024x768: the top-bar meter shows credits and the agent tokens in its short form."
+      },
+      {
+        "state": "no_agent",
+        "entry": "Credits meter on a computer with no agent CLI.",
+        "data": "npm run app restarted on the same data with no agent CLI on PATH (the mock claude folder left off): the engine detects none."
+      },
+      {
+        "state": "engine_down",
+        "entry": "Credits meter › the engine stops › Scan again.",
+        "data": "S36 opened with the engine running, then the engine process was stopped (port 9481 closed) and Scan again pressed: the real \"not answering\" answer through the proxy."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S53-live-planning.dc.html",
+    "hash": "6226cd75adf6737c",
+    "screen": "S53",
+    "features": [
+      "F597",
+      "F598",
+      "F599",
+      "F600",
+      "F601"
+    ],
+    "states": [
+      {
+        "state": "running",
+        "entry": "Planning › Start planning.",
+        "data": "Planning › Start planning: the mock claude CLI writes the four planning files; the stage shows In progress."
+      },
+      {
+        "state": "interview",
+        "entry": "The run ended.",
+        "data": "Planning run ended: the interview (S04) with three questions and the drafted answers."
+      },
+      {
+        "state": "decisions",
+        "entry": "Tab Decision log.",
+        "data": "Interview › tab Decision log (S05), written by the planning run."
+      },
+      {
+        "state": "accepted",
+        "entry": "Tab Pitch › Accept draft.",
+        "data": "Tab Pitch (S06) › Accept draft: the pitch becomes accepted r1."
+      },
+      {
+        "state": "spec",
+        "entry": "Tab Spec.",
+        "data": "Tab Spec (S07): the specification draft with its requirements."
+      },
+      {
+        "state": "spec_1024",
+        "entry": "The spec at 1024 px wide.",
+        "data": "The same specification at 1024x768 (the stage bar with all eight stages)."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S54-live-element-edit.dc.html",
+    "hash": "760e7b29fc4db62f",
+    "screen": "S54",
+    "features": [
+      "F602",
+      "F603",
+      "F604",
+      "F605"
+    ],
+    "states": [
+      {
+        "state": "ask",
+        "entry": "Preview › Edit element › click the title.",
+        "data": "Preview › Edit element › click the page title: the ask box names the h1; the change is typed."
+      },
+      {
+        "state": "pending",
+        "entry": "Ask › Send change.",
+        "data": "Ask › Enter: the mock CLI changed that element only ([spekin:edit]); the new draft waits with Apply and Dismiss."
+      },
+      {
+        "state": "takes",
+        "entry": "Takes › describe › Make takes.",
+        "data": "Takes › \"bolder headings\" › Make takes: the mock CLI wrote three take files ([spekin:takes]) beside the current draft."
+      },
+      {
+        "state": "accepted",
+        "entry": "Keep take 2 › Compare › Accept.",
+        "data": "Keep take 2 › View: Compare › Accept draft as r1: the first accepted revision."
+      },
+      {
+        "state": "history",
+        "entry": "A second draft › Compare › Reject.",
+        "data": "Sent \"[mock:v2]\" › Compare › Reject draft: the history keeps r1 and the log lists accept and reject."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S55-live-style.dc.html",
+    "hash": "6af8855cf6edcbe1",
+    "screen": "S55",
+    "features": [
+      "F606",
+      "F607",
+      "F608",
+      "F609",
+      "F610"
+    ],
+    "states": [
+      {
+        "state": "added",
+        "entry": "References › Choose files.",
+        "data": "Design › References › Choose files: two small fictional site screens (generated PNGs, 160x100)."
+      },
+      {
+        "state": "inferred",
+        "entry": "Learn style from 2 references.",
+        "data": "References › Learn style from 2 references: the mock CLI read both images and wrote DESIGN.md; every token is inferred."
+      },
+      {
+        "state": "choices",
+        "entry": "Accept one token, dismiss one, change one in chat.",
+        "data": "Accept color.primary to draft, Dismiss radius.md, then \"Set space.md to 16px\" in chat: the draft changes, no revision yet (D-S30-1, OD-A10)."
+      },
+      {
+        "state": "conflict",
+        "entry": "Accept whole draft › change a confirmed token in chat.",
+        "data": "Accept whole draft (r1), then \"Set color.primary to #0a7d55\": the new draft conflicts with the accepted value."
+      },
+      {
+        "state": "days",
+        "entry": "Design › References later.",
+        "data": "References after the upload: each card counts the days it is kept (OD-A8)."
+      },
+      {
+        "state": "remove",
+        "entry": "Remove on a reference card.",
+        "data": "Remove on one reference card: the confirm dialog opens with Cancel focused (OD-A8)."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S56-live-handoff.dc.html",
+    "hash": "34487de36cbe45ac",
+    "screen": "S56",
+    "features": [
+      "F611",
+      "F612",
+      "F613",
+      "F614"
+    ],
+    "states": [
+      {
+        "state": "handoff",
+        "entry": "Design › Hand off.",
+        "data": "Draw, Accept r1, a second draft ([mock:v2]) and extra.html written to the project: Hand off lists what goes and what is left out."
+      },
+      {
+        "state": "copied",
+        "entry": "Hand off › Copy for a coding agent.",
+        "data": "Hand off › Copy for a coding agent: the prompt with the manifest id is on the clipboard."
+      },
+      {
+        "state": "linked",
+        "entry": "A page that links CSS, images and a script.",
+        "data": "A page linking a stylesheet, images and a script, plus a remote and a missing file, written and accepted after the copy: the hand-off bundles the linked files, lists the rest (OD-A8) and says the copied manifest is out of date."
+      },
+      {
+        "state": "export",
+        "entry": "Planning project › Export.",
+        "data": "The planning project: interview and spec accepted (pitch already r1), then Export (S25): what goes in the zip, what is left out."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
+    "board": "S57-live-devices.dc.html",
+    "hash": "d4520285f211ae34",
+    "screen": "S57",
+    "features": [
+      "F615",
+      "F616",
+      "F617",
+      "F618"
+    ],
+    "states": [
+      {
+        "state": "tablet_frames",
+        "entry": "Tablet › Home composer › Start.",
+        "data": "Tablet 820x1180 (touch): Start ran the mock CLI; the frame list shows its draft."
+      },
+      {
+        "state": "tablet_handoff",
+        "entry": "Tablet › tab Hand off.",
+        "data": "Tablet › tab Hand off: nothing accepted yet, so the hand-off says what is missing."
+      },
+      {
+        "state": "phone_home",
+        "entry": "Phone › /spekin.",
+        "data": "Phone 390x844 (touch): Home with the idea typed."
+      },
+      {
+        "state": "phone_frames",
+        "entry": "Phone › Start.",
+        "data": "Phone 390x844 (touch): Start ran the mock CLI; the frame list shows its draft."
+      },
+      {
+        "state": "phone_viewer",
+        "entry": "Frames › open index.html.",
+        "data": "Frames list › open index.html: the frame viewer."
+      },
+      {
+        "state": "phone_sheet",
+        "entry": "Viewer › more (top right).",
+        "data": "Phone › frame viewer › Actions for index.html: the bottom sheet."
+      }
+    ],
+    "controls": [],
+    "later": []
+  },
+  {
     "board": "T01-tablet-phone.dc.html",
     "hash": "837a8ffebe3843ff",
     "screen": "T01",

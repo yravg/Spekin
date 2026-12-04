@@ -84,3 +84,36 @@ See docs/design/spekin-canvas/refs-sources.md: one line per image with its sourc
 ## Build phase (23 Nov 2026)
 
 The canvas phase is done. Implementation continues in [implementation.md](implementation.md): lanes, task cards and the state gate.
+
+## Live states on the canvas (5 Dec 2026)
+
+Branch `canvas-live-states` (from main `d40c0fa`). Ten new boards, all captured from the running app, none hand drawn: **45 boards, 246 states** (board lint), F573 to F618. Every new state is live-only (`tools/harness/live-only.json`), so `npm run harness` still checks the 163 sample states and skips 83 live ones.
+
+**How the captures were made.** `npm run app` on ports 9481 (engine), 9482 (server), 9483 (web), Spekin cloud off, with HOME and SPEKIN_DATA in a temporary folder and a clean PATH whose only agent CLI is the repo's mock claude (`tools/e2e/live/mock`, run from a wrapper outside the home so its path shows no user name; node copied, not linked, so the engine does not find the agents beside the real node install). No real agent run. The exact commands are in the headers of `tools/canvas/capture-od.mjs` (`--1024`) and `tools/canvas/capture-live.mjs` (phases `main`, `noagent`, `down`, `engine`). The privacy scan (copied unchanged from capture-od) passed on every PNG: 0 hits, 0 home-path masks, 0 page errors.
+
+| Board | States | How each state was produced | Status |
+|---|---|---|---|
+| S48 OpenDesign at 1024: the rail open | Home, Design systems, Plugins, Settings, Community (1024x768, rail opened with OpenDesign's own Expand sidebar), Folded at 1023 (1023x768) | `node tools/canvas/capture-od.mjs --1024`; numbers in `project/od/S48-measure.json`. The 1440 captures were not touched. | done |
+| S49 Live: Projects home (S27) | loading, first project, create dialog, projects listed, recently deleted, not answering | loading: GET /api/projects held back in the browser until the PNG was taken; not answering: `npm run app` stopped, only the web app running (port 9482 closed). Others: clicks on an empty data folder. | done |
+| S50 Live: project shell (S35) | Planning empty, Design empty, deleted project, sample id, unknown id, could not be read | could not be read: all services but the web app stopped. Others: clicks and typed links. | done, part open |
+| S51 Live: design chat (OD-A3) | first frame, preview, Markdown reply, run in progress, stopped, failed | mock markers `[mock:md]`, `[mock:slow]` then Stop run, `[mock:fail]` (the mock's failure mode). | done |
+| S52 Live: Models and usage (S36) | looking for agents, agents, runs and tokens, meter at 1024, no agent, engine down | loading: GET /od/api/agents held back in the browser; no agent: the app restarted with no agent CLI on PATH; engine down: engine, server and web started one by one (engine reads with the daemon), S36 opened, then the engine process stopped and Scan again pressed. | done |
+| S53 Live: planning (OD-A7) | planning run, interview, decision log, pitch accepted, spec, spec at 1024 | Start planning with the mock; Accept draft on the pitch. | done |
+| S54 Live: element edit and takes (OD-A4) | edit one element, edit drafted, three takes, accepted r1, reject and log | Edit element on the title, Takes, Compare, a `[mock:v2]` draft rejected. | done |
+| S55 Live: references and style (OD-A5, OD-A8, OD-A10) | references added, style learned, one token at a time, conflict, kept 30 days, remove confirm | two generated 160x100 PNGs uploaded through the file picker; tokens accepted, dismissed and changed in chat. | done |
+| S56 Live: hand-off and export (OD-A6, OD-A8) | hand off, copied, linked files (with the stale banner), export spec | files written to the project through the engine API (extra.html; a page linking CSS, images, a script, a remote and a missing file) and accepted; Copy for a coding agent; Export from the planning project. | done, part open |
+| S57 Live: tablet and phone (OD-A9) | tablet frames, tablet hand off (820x1180, shown at 900 px high), phone Home, frames, viewer, actions sheet (390x844) | touch contexts, Home composer, Start with the mock. | done |
+
+**1024 measurements (S48, 5 Dec 2026).** At 1024x768: Home, Design systems, Plugins and Community: rail 236 px (x 0 to 236), main panel from x 236, overlap 0 px, 0 of 9 / 5 / 35 / 14 main-panel controls under the rail, scrollWidth 1024 (no sideways scroll), 0 page errors. Settings has no workspace rail (OpenDesign's full page): its own navigation is 272 px (x 0 to 272), content from x 284, overlap 0 px, 0 of 16 controls under it, scrollWidth 1024, 0 page errors. At 1023x768 the rail folds by OpenDesign's own rule (main panel from x 12), scrollWidth 1023, 0 page errors.
+
+**Open**
+- S50: the S35 loading state is not drawn: it draws nothing (blank) by design, so there is nothing to capture.
+- S56: a separate "changed after export" state for index.html was not captured (the click path through Back to frames timed out); the stale banner is drawn on the Linked files state instead, where linked.html was accepted after the copy.
+- S52 engine down is only reachable when the engine stops after S36 has opened: with the engine down at load the project itself cannot be read (S50 could not be read). With the default `SPEKIN_ENGINE_ROUTES=rust` the agent list comes from the Rust server, so this state needs the engine reads left with the daemon (as captured).
+- S49 not answering says "no answer from the engine (HTTP 500)" although the closed port was the server's (9482): the app's own wording, seen in the capture, not changed here.
+- S53 at 1024: the stage bar cuts the word Specification (known since OD-A7, visible in the capture).
+- The S52 agent row shows the mock's path in the temporary folder (`/private/tmp/...`, no user name).
+
+**Checks:** `npm run gate` exit 0 (vitest 71 files, 771 tests; 45 boards pass the board lint, 246 states); `npm run canvas:build` 45 boards, 418 stories; `npm run canvas:states` written and current; `render.mjs` ok for S48 to S57; `npm run harness` (dev server on 9485) exit 0, 163/163, 83 live-only states skipped; privacy scan 0 hits on all 57 new PNGs. Every new PNG was opened and looked at: none blank, no error overlay, no private data.
+
+**Not checked:** the boards in the published Claude Design canvas (not published); the captures on another machine or Node 24; the live-only states against the app by the state gate (they are skipped by design); real agents (mock only); S57 tablet review and phone chat sheet (not captured); a repeat run of `capture-live.mjs main` into a data folder that is not empty (the script refuses it).
