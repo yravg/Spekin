@@ -336,8 +336,8 @@ try {
   const sheet = (name) => page.getByRole('dialog', { name });
   const viewer = page.frameLocator('.mod-pvw iframe');
 
-  await page.goto(TAIL + '/?spk=' + token, { waitUntil: 'networkidle' });
-  check(page.url() === TAIL + '/', 'the phone opens the link and lands on the address without spk');
+  await page.goto(TAIL + '/spekin?spk=' + token, { waitUntil: 'networkidle' });
+  check(page.url() === TAIL + '/spekin', 'the phone opens the link and lands on the address without spk');
   const kept = (await context.cookies()).find((c) => c.name === 'spk_tail');
   check(kept?.httpOnly && kept.secure && kept.sameSite === 'Strict' && kept.domain === NAME, 'the browser keeps the cookie for that name only');
   await until('Projects home is the phone layout', async () => (await page.locator('[data-screen="S27"][data-tier="phone"][data-live-home="ready"]').count()) === 1);

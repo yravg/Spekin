@@ -47,6 +47,12 @@ describe('what goes to Rust: reads of the ported groups and preview renewal', ()
     ['GET', P + '/conversations/c-1/messages'],
     ['GET', P + '/conversations/c-1/messages/m-1/artifacts'],
     ['GET', P + '/conversations/c-1/comments'],
+    // OD-B8: a project's run list, a run's status and its event replay.
+    ['GET', '/od/api/runs?projectId=p-1'],
+    ['GET', '/od/api/runs?projectId=p-1&conversationId=c-1&status=active'],
+    ['GET', '/od/api/runs/r-1'],
+    ['GET', '/od/api/runs/r-1/events'],
+    ['GET', '/od/api/runs/r-1/events?after=12'],
   ])('%s %s', (method, url) => expect(to(method, url)).toBe(url));
 
   it('a bridged page\'s own base, which has no /od, gets one', () => {
@@ -111,9 +117,26 @@ describe('what stays with the daemon', () => {
     ['POST', '/od/api/agents/antigravity/oauth-launch'],
     ['POST', '/od/api/agents/deepseek-harness/companion/install'],
     ['GET', '/od/api/agents/claude'],
+    // OD-B8: starting, stopping and steering a run, and the lists only the daemon's memory knows.
     ['GET', '/od/api/runs'],
+    ['GET', '/od/api/runs?conversationId=c-1'],
+    ['GET', '/od/api/runs?projectId='],
+    ['GET', '/od/api/runs?projectId=p-1&projectId=p-2'],
+    ['GET', '/od/api/runs?projectId=p-1&after=1'],
+    ['HEAD', '/od/api/runs/r-1'],
     ['POST', '/od/api/runs'],
-    ['GET', '/od/api/runs/r-1/events'],
+    ['POST', '/od/api/runs/r-1/cancel'],
+    ['POST', '/od/api/runs/r-1/steer'],
+    ['GET', '/od/api/runs/active-count'],
+    ['GET', '/od/api/runs/r-1?workspaceId=w'],
+    ['GET', '/od/api/runs/r-1/events/more'],
+    ['GET', '/od/api/runs/r-1/agui'],
+    ['GET', '/od/api/runs/r-1/result-package'],
+    ['GET', '/od/api/runs/by-plugin-workflow/w-1'],
+    ['GET', '/od/api/runs/%2e%2e'],
+    ['GET', '/od/api/runs/r%2F1/events'],
+    ['GET', '/od/api/run-notices'],
+    ['POST', '/od/api/chat'],
     ['GET', '/od/api/design-systems'],
     ['GET', '/od/api/plugins'],
     ['GET', '/od/api/app-config'],
@@ -186,6 +209,27 @@ describe('a project\'s calls go to Rust only when Rust says it serves them', () 
     expect(await rustUrl(req('GET', P + '/conversations'), d)).toBe(P + '/conversations');
     const about = 'http://api/od/api/spekin/served?project=p-1';
     expect(d.asked).toEqual([about + '&conversation=c%201', about + '&conversation=c%201', about + '&conversation=c%201', about]);
+  });
+
+  // OD-B8: only Rust knows from the run's folder whether it can answer as the engine would.
+  it('asks about the run, for its status or its replay, and about a project\'s run list', async () => {
+    const d = ask(yes);
+    expect(await rustUrl(req('GET', '/od/api/runs/r%201'), d)).toBe('/od/api/runs/r%201');
+    expect(await rustUrl(req('GET', '/od/api/runs/r%201/events?after=3'), d)).toBe('/od/api/runs/r%201/events?after=3');
+    const list = '/od/api/runs?projectId=p%201&conversationId=c-1&status=active';
+    expect(await rustUrl(req('GET', list), d)).toBe(list);
+    expect(d.asked).toEqual([
+      'http://api/od/api/spekin/served-run?id=r%201&view=status',
+      'http://api/od/api/spekin/served-run?id=r%201&view=events',
+      'http://api/od/api/spekin/served-runs?projectId=p+1&conversationId=c-1&status=active',
+    ]);
+  });
+
+  it('leaves a run to the daemon when Rust does not serve it', async () => {
+    const no = () => ({ ok: true, json: async () => ({ served: false }) });
+    for (const url of ['/od/api/runs/r-1', '/od/api/runs/r-1/events', '/od/api/runs?projectId=p-1']) {
+      expect(await rustUrl(req('GET', url), ask(no))).toBeNull();
+    }
   });
 
   it('health and the agent list need no project', async () => {

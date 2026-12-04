@@ -211,7 +211,7 @@ try {
   };
 
   // 1. A first project through the dialog: it only creates, no run.
-  await page.goto(WEB + '/', { waitUntil: 'networkidle' });
+  await page.goto(WEB + '/spekin', { waitUntil: 'networkidle' });
   await page.locator('.int-sc.lead').click();
   const dialog = page.getByRole('dialog', { name: 'New project' });
   await dialog.locator('textarea').fill(FIRST);
@@ -221,7 +221,7 @@ try {
   check((await api('/od/api/runs?projectId=' + first)).runs.length === 0, 'the New project dialog creates without starting a run');
 
   // 2. An idea typed on Home creates the project and streams a design run.
-  await page.goto(WEB + '/', { waitUntil: 'networkidle' });
+  await page.goto(WEB + '/spekin', { waitUntil: 'networkidle' });
   await page.locator('.int-comp textarea').fill(IDEA);
   await page.getByRole('button', { name: 'Start' }).click();
   await page.waitForURL(/\/p\/[^/]+\/design$/);

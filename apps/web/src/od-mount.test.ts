@@ -54,6 +54,16 @@ describe('OD-C13 Delete dialog signed out', () => {
   });
 });
 
+describe('OD-C15 a way back to Spekin from OpenDesign\'s rail', () => {
+  it('adds a Spekin projects button after Home that loads /spekin', () => {
+    const src = "        <NavButton\n          active={view === 'community'}\n          ariaLabel={communityLabel}";
+    const out = applyFileRewrites('components/EntryNavRail.tsx', src);
+    expect(out).toContain('testId="entry-nav-spekin"');
+    expect(out).toContain("window.location.assign('/spekin')");
+    expect(out.indexOf('entry-nav-spekin')).toBeLessThan(out.indexOf("view === 'community'"));
+  });
+});
+
 // A rewrite whose text is gone (after an OpenDesign update) would do nothing silently; this catches it
 // wherever vendor/open-design is checked out (npm run app, local runs).
 const VENDOR_SRC = decodeURIComponent(new URL('../../../vendor/open-design/apps/web/src/', import.meta.url).pathname);

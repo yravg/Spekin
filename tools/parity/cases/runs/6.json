@@ -1,0 +1,430 @@
+{
+  "method": "GET",
+  "path": "/api/runs/d0465ea9-3a32-4751-ac0a-0ff759e540ef/events",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "events",
+  "events": [
+    {
+      "id": "1",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+        "snapshotId": "cf5c1f58-ee2f-40ab-a200-48260e409a21",
+        "stageId": "discovery",
+        "iteration": 0,
+        "startedAt": 1796019793469
+      }
+    },
+    {
+      "id": "2",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+        "snapshotId": "cf5c1f58-ee2f-40ab-a200-48260e409a21",
+        "stageId": "discovery",
+        "iteration": 0,
+        "completedAt": 1796019793472,
+        "converged": true
+      }
+    },
+    {
+      "id": "3",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+        "snapshotId": "cf5c1f58-ee2f-40ab-a200-48260e409a21",
+        "stageId": "plan",
+        "iteration": 0,
+        "startedAt": 1796019793472
+      }
+    },
+    {
+      "id": "4",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+        "snapshotId": "cf5c1f58-ee2f-40ab-a200-48260e409a21",
+        "stageId": "plan",
+        "iteration": 0,
+        "completedAt": 1796019793472,
+        "converged": true
+      }
+    },
+    {
+      "id": "5",
+      "event": "pipeline_stage_started",
+      "data": {
+        "kind": "pipeline_stage_started",
+        "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+        "snapshotId": "cf5c1f58-ee2f-40ab-a200-48260e409a21",
+        "stageId": "generate",
+        "iteration": 0,
+        "startedAt": 1796019793472
+      }
+    },
+    {
+      "id": "6",
+      "event": "pipeline_stage_completed",
+      "data": {
+        "kind": "pipeline_stage_completed",
+        "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+        "snapshotId": "cf5c1f58-ee2f-40ab-a200-48260e409a21",
+        "stageId": "generate",
+        "iteration": 0,
+        "completedAt": 1796019793472,
+        "converged": true
+      }
+    },
+    {
+      "id": "7",
+      "event": "diagnostic",
+      "data": {
+        "type": "native_session_recovery",
+        "nativeSessionRecovery": {
+          "agentId": "claude",
+          "state": "no_recoverable_session",
+          "acquisition": "daemon-specified",
+          "continuation": "native-resume-by-id",
+          "handle": {
+            "present": false,
+            "kind": "opaque-id",
+            "display": null,
+            "sha256": null,
+            "redacted": false
+          },
+          "guardReason": null,
+          "fallbackReason": null,
+          "updatedAt": 1796019793481
+        }
+      }
+    },
+    {
+      "id": "8",
+      "event": "start",
+      "data": {
+        "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+        "agentId": "claude",
+        "bin": "claude",
+        "streamFormat": "claude-stream-json",
+        "projectId": "meranti-md",
+        "cwd": "<data>/od/projects/meranti-md",
+        "model": null,
+        "reasoning": null,
+        "serviceTier": null,
+        "toolTokenExpiresAt": "2026-11-30T06:48:13.477Z",
+        "strategyTask": {
+          "taskExecutionId": "odnext_34b2e80fb06c4fd482cbfbfe0684f845",
+          "display": {
+            "id": "odnext_34b2e80fb06c4fd482cbfbfe0684f845",
+            "currentRunId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+            "runIds": [
+              "d0465ea9-3a32-4751-ac0a-0ff759e540ef"
+            ],
+            "revision": 2,
+            "state": "running",
+            "elapsedMs": 4,
+            "observedAt": 1796019793500,
+            "ticking": true
+          },
+          "strategy": {
+            "id": "od-next-strategy",
+            "version": "3.3.9",
+            "packageHash": "783933b430fc3e929d59c38cdf81cd43ad8f7acb2fa4ce577fe19401bc577093",
+            "snapshotId": "cf5c1f58-ee2f-40ab-a200-48260e409a21"
+          },
+          "inputStage": "request",
+          "outcome": "running",
+          "route": null,
+          "executionMode": null,
+          "activeRunId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+          "runMappings": [
+            {
+              "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+              "taskRunIndex": 0
+            }
+          ],
+          "terminal": false
+        }
+      }
+    },
+    {
+      "id": "9",
+      "event": "diagnostic",
+      "data": {
+        "type": "skill_discovery_policy",
+        "skillId": "deliverable-discovery",
+        "injected": true,
+        "skillRoot": "<repo>/vendor/open-design/plugins/_official/scenarios/od-next-strategy/assets/task-profiles",
+        "source": "request"
+      }
+    },
+    {
+      "id": "10",
+      "event": "agent",
+      "data": {
+        "type": "done_key",
+        "key": "b7e5a85afb25d606"
+      }
+    },
+    {
+      "id": "11",
+      "event": "agent",
+      "data": {
+        "type": "status",
+        "label": "initializing",
+        "model": "mock-claude",
+        "sessionId": "7250772b-5b7e-4e9b-b62a-8839931dd777"
+      }
+    },
+    {
+      "id": "12",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "## What changed\n\n"
+      }
+    },
+    {
+      "id": "13",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "The **spent figure** is the *only* number that moved; see [the notes](https://example.com/notes).\n\n"
+      }
+    },
+    {
+      "id": "14",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "- first item with `code`\n"
+      }
+    },
+    {
+      "id": "15",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "- second item\n\n"
+      }
+    },
+    {
+      "id": "16",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "| Package | Over by | Note |\n"
+      }
+    },
+    {
+      "id": "17",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "|:--------|--------:|------|\n"
+      }
+    },
+    {
+      "id": "18",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "| **Piping** | 4.2 % | spent \\| budget |\n"
+      }
+    },
+    {
+      "id": "19",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "| Steel | 1 % | <img src=\"x\" onerror=\"window.__spekinPwned = 'cell'\"> |\n\n"
+      }
+    },
+    {
+      "id": "20",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "<script>window.__spekinPwned = 'script'</script>\n"
+      }
+    },
+    {
+      "id": "21",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "<img src=\"x\" onerror=\"window.__spekinPwned = 'img'\">\n"
+      }
+    },
+    {
+      "id": "22",
+      "event": "agent",
+      "data": {
+        "type": "text_delta",
+        "delta": "[a trap](javascript:window.__spekinPwned=1)\n"
+      }
+    },
+    {
+      "id": "23",
+      "event": "agent",
+      "data": {
+        "type": "turn_end",
+        "stopReason": "end_turn"
+      }
+    },
+    {
+      "id": "24",
+      "event": "agent",
+      "data": {
+        "type": "request_usage",
+        "requestId": "msg_af683dfdd1ff483594bae8ed",
+        "usage": {
+          "input_tokens": 12,
+          "output_tokens": 2400,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 3
+        }
+      }
+    },
+    {
+      "id": "25",
+      "event": "agent",
+      "data": {
+        "type": "usage",
+        "usage": {
+          "input_tokens": 12,
+          "output_tokens": 2400,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 3
+        },
+        "costUsd": 0,
+        "durationMs": 1000,
+        "stopReason": "end_turn"
+      }
+    },
+    {
+      "id": "26",
+      "event": "agent",
+      "data": {
+        "type": "diagnostic",
+        "name": "child_evidence_coverage_v1",
+        "coverage": {
+          "availability": "complete",
+          "source": "claude_stream_json",
+          "knownChildCount": 0,
+          "explicitZero": true,
+          "limitations": [],
+          "diagnosticCounts": []
+        }
+      }
+    },
+    {
+      "id": "27",
+      "event": "diagnostic",
+      "data": {
+        "type": "native_session_recovery",
+        "nativeSessionRecovery": {
+          "agentId": "claude",
+          "state": "captured_not_resumed",
+          "acquisition": "daemon-specified",
+          "continuation": "native-resume-by-id",
+          "handle": {
+            "present": true,
+            "kind": "opaque-id",
+            "display": null,
+            "sha256": "00e3cf58a1cb359c53c359e2ea22c0344cca88006df09ca399d0a0f2050cbdc7",
+            "redacted": true
+          },
+          "guardReason": null,
+          "fallbackReason": null,
+          "updatedAt": 1796019794487
+        }
+      }
+    },
+    {
+      "id": "28",
+      "event": "diagnostic",
+      "data": {
+        "type": "runtime_close",
+        "rpc_close_reason": "exit_0",
+        "status": "succeeded",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "29",
+      "event": "end",
+      "data": {
+        "code": 0,
+        "signal": null,
+        "status": "succeeded",
+        "terminalAt": 1796019794501,
+        "resumable": false,
+        "endedWithUnfinishedWork": false,
+        "artifactCount": 0,
+        "artifactPaths": [],
+        "failureCategory": null,
+        "failureDetail": null,
+        "failureAction": null,
+        "retryable": null,
+        "strategyTask": {
+          "taskExecutionId": "odnext_34b2e80fb06c4fd482cbfbfe0684f845",
+          "display": {
+            "id": "odnext_34b2e80fb06c4fd482cbfbfe0684f845",
+            "currentRunId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+            "runIds": [
+              "d0465ea9-3a32-4751-ac0a-0ff759e540ef"
+            ],
+            "revision": 4,
+            "state": "completed",
+            "elapsedMs": 1005,
+            "observedAt": 1796019794507,
+            "ticking": false
+          },
+          "strategy": {
+            "id": "od-next-strategy",
+            "version": "3.3.9",
+            "packageHash": "783933b430fc3e929d59c38cdf81cd43ad8f7acb2fa4ce577fe19401bc577093",
+            "snapshotId": "cf5c1f58-ee2f-40ab-a200-48260e409a21"
+          },
+          "inputStage": "request",
+          "settlementReason": "ended",
+          "settlementFacts": {
+            "physicalStatus": "succeeded",
+            "deliverableValid": false,
+            "truncated": false,
+            "todoUnfinished": false,
+            "askedUserQuestion": false,
+            "productionReady": false,
+            "emptyReply": false,
+            "executionIntent": "produce"
+          },
+          "deliverableValid": false,
+          "outcome": "completed",
+          "route": "full_plan",
+          "executionMode": null,
+          "activeRunId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+          "runMappings": [
+            {
+              "runId": "d0465ea9-3a32-4751-ac0a-0ff759e540ef",
+              "taskRunIndex": 0
+            }
+          ],
+          "terminal": true
+        }
+      }
+    }
+  ],
+  "ended": true,
+  "responseHeaders": {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache, no-transform"
+  }
+}

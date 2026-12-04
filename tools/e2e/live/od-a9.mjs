@@ -263,7 +263,7 @@ try {
     const pill = page.locator('.mod-vh .pill');
 
     // 1. Projects home: create a project from an idea; the run draws a frame.
-    await page.goto(WEB + '/', { waitUntil: 'networkidle' });
+    await page.goto(WEB + '/spekin', { waitUntil: 'networkidle' });
     await until(at + ': Projects home is the ' + tier + ' layout', async () => (await page.locator('[data-screen="S27"][data-tier="' + tier + '"][data-live-home="ready"]').count()) === 1);
     const idea = 'A one-screen budget tracker for the ' + tier + ' cost review.';
     await page.getByRole('textbox', { name: 'What do you want to build?' }).fill(idea);

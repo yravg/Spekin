@@ -219,11 +219,13 @@ async function main() {
 
   const url = (port) => 'http://' + LOOPBACK + ':' + port;
   if (cfg.cloud) await service('cloud', 'cargo', ['run', '-p', 'spekin-cloud'], url(cfg.cloudPort) + '/api/health', { env: cloudEnv(process.env, cfg) });
+  // OD-B8: taken before the engine starts, so a run that ended earlier is one it reads from disk.
+  const odStartedAt = Date.now();
   await service('od', process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', LOOPBACK], url(cfg.odPort) + '/api/health', {
     cwd: cfg.odDir,
     env: daemonEnv(process.env, cfg),
   });
-  await service('api', 'cargo', ['run', '-p', 'spekin-server'], url(cfg.apiPort) + '/api/health', { env: serverEnv(process.env, cfg) });
+  await service('api', 'cargo', ['run', '-p', 'spekin-server'], url(cfg.apiPort) + '/api/health', { env: serverEnv(process.env, cfg, odStartedAt) });
   // Ready means the app answers and its proxy reaches the engine.
   // vite itself, not `npm run dev`: npm reports a stop on purpose as a failed script.
   const vite = join(dirname(createRequire(join(root, 'apps/web/package.json')).resolve('vite/package.json')), 'bin', 'vite.js');

@@ -1123,12 +1123,528 @@ SPEKIN_RECORD_PORT=9287 node tools/parity/scenarios/conversations.mjs
 OD-A11 (#123), which reached `main` during the card: a trial merge has no conflicts, but no check was run on
 the merged tree (both change `tools/e2e/live/od-b5.mjs`, and OD-A11 changes the web proxy).
 
+### OD-B8: runs, read side, in Rust (30 Nov 2026)
+
+The run map further down is the plan for the remaining run cards. This card built the read side only. **A run is still started, steered, cancelled and written by the daemon.**
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| Run list, run status and replay of a finished run's events | `crates/spekin-server/src/runs/`: `mod.rs` (routes and refusals), `store.rs` (run folders), `journal.rs` (`events.jsonl`), `stream.rs` (cursor and SSE frames), `status.rs`, `diagnostics.rs`, `usage.rs`, `timing.rs`, `question_form.rs`, `awaiting.rs`, `strategy.rs` (staged task and task telemetry) |
+| Engine start time for the server | `tools/app/run.mjs` takes it before it starts the daemon; `serverEnv` (`tools/app/lib.mjs`) passes `SPEKIN_OD_STARTED_AT` and drops a value from the shell |
+| The switch | `apps/web/od-app/engine-routes.ts`: the three reads are candidates; the server is asked `/od/api/spekin/served-run?id=&view=status\|events` or `/od/api/spekin/served-runs?…` before a request is sent to it. `SPEKIN_ENGINE_ROUTES=daemon` turns it off with the other groups |
+| Parity | group `runs`: 61 cases (9 status, 24 replays, 26 lists, 2 unknown runs) in `tools/parity/cases/runs/`, their data folder in `tools/parity/runs-data.json`, recorded by `node tools/parity/runs-record.mjs` from the real daemon with the mock claude. The comparison ignores `observedAt` and `sampledAt` |
+| Golden tests | the pure parts ported with the compiled daemon as the oracle: usage 503 cases, timing 430, status and diagnostics 135, question form 1021 (`tools/parity/{usage,timing,status,question-form}-golden.mjs`) |
+
+Replay is the engine's own frame, `id: N\nevent: E\ndata: JSON\n\n`, with the data bytes as the journal holds them. The cursor is `Last-Event-ID`, else `?after`, else 0; a finished run asked past its end gets its last record again; a journal that does not reach back to the cursor gives an empty stream.
+
+#### What Rust answers, and what stays with the daemon
+
+The daemon keeps a run that ended in memory for 30 minutes, and in that time its status differs from the status it builds from the run folder (process ids, plugin id, session recovery, cancel and exit times, task telemetry; seen live). So Rust answers a run only when it is **settled**: finished, and ended before the running engine started, or more than 31 minutes ago. Everything the two could answer differently stays with the daemon (Rust says 501 when asked directly):
+
+- a working or queued run, and any run that ended after the engine started and less than 31 minutes ago;
+- a run the engine cut off at a restart whose record has lost its `daemon_restart` mark;
+- a status whose deliverable check is not stored yet (the daemon computes and writes it on that read), or whose staged task is blocked;
+- a run in a project this server does not know, or in a workspace project, and any request with both workspace headers;
+- a list without `projectId`, with any other or repeated filter, with any working run among its matches, or with more than one run after the filters (the daemon's order depends on what it has in memory);
+- every write (`POST /api/runs`, cancel, steer, feedback), `active-count`, `run-notices`, `by-plugin-workflow`, `result-package` and `agui`.
+
+#### Known differences and limits
+
+- Numbers: a ratio between 1e-6 and 1e-5 and an integer above 2^53 are written differently; long decimals are not round-tripped; `1e400` in journal data empties Rust's reading of the journal. None occurs in a recorded or live run.
+- Records the engine does not write (a null or non-number `createdAt`, odd attempt-start objects, a lone surrogate in a question form) can be read differently; `byName` key order can differ.
+- The staged task is checked less than in the daemon: the frozen skill package, plugin snapshot and prompt schemas are not validated.
+- A list reads every run folder on each request. Its speed with many runs was not measured.
+- In practice the screens of a working session still read their newest runs from the daemon. Rust takes over after a restart or after 31 minutes.
+
+#### Not done: starting a run in Rust
+
+`SPEKIN_ENGINE_RUNS=rust` **was not built**, and nothing reads that name. A run start needs the prompt composer, the agent spawn, the output parser and the daemon's writes at parity (the map below); a version for the mock claude alone would have compared two event streams without any of those being true for a real run. The proposed order is in [Remaining run cards](#remaining-run-cards).
+
+#### Status
+
+`done, part open` (verified 1 Dec 2026 on branch `od-b8-runs` after merging `origin/main`). The read side (list, status, SSE replay of settled runs) is built and passes all gates, golden suites, and live proofs. Run starts/writes (`SPEKIN_ENGINE_RUNS=rust`) remain open for the remaining run cards below.
+
+#### Evidence
+
+- `npm run gate`: exit 0 (rules ok on 1,510 files; licences ok; design & fixtures in sync; 35 boards / 189 states board lint; typecheck; Vitest 66 files / 733 tests passed; web build; Rust fmt/clippy/test; contracts current).
+- `npm run gate:od:fixture`: exit 0 (`runs` ported 100%, 61 cases; all 11 required groups ported 100%).
+- `cargo test -p spekin-server --release`: exit 0 (236 tests passed, 0 failed, including 5 integration tests in `tests/runs.rs` and all 4 golden suites).
+- `cargo clippy --release --all-targets -- -D warnings`: exit 0 (clean).
+- Golden generators against the compiled daemon oracle:
+  - `node tools/parity/usage-golden.mjs`: exit 0 (503 cases, 358,666 bytes).
+  - `node tools/parity/timing-golden.mjs`: exit 0 (430 cases, 373,303 bytes).
+  - `node tools/parity/status-golden.mjs`: exit 0 (135 cases).
+  - `node tools/parity/question-form-golden.mjs`: exit 0 (1,021 cases, 398 with a form).
+- Live proof `tools/e2e/live/od-b8.mjs` (ports 5401/9401/9402):
+  - `SPEKIN_ENGINE_ROUTES=rust`: exit 0, 0 page errors; Rust answered 36 engine calls (`GET /od/api/runs` ×7, `GET /od/api/runs/:run` ×2, `GET /od/api/runs/:run/events` ×1), daemon answered 101 engine calls; screenshots `od-b8-od-failed-rust.png` and `od-b8-od-stopped-rust.png` inspected visually.
+  - `SPEKIN_ENGINE_ROUTES=daemon`: exit 0, 0 page errors; Rust answered 0 engine calls, daemon answered 123 engine calls.
+
+#### Not checked
+
+- `npm run e2e:live` and other `od-a*`/`od-b*`/`od-c*` live proofs (fixed ports reserved for the lead; lead runs the full set after PR).
+- Run-list latency with a large number of run folders on disk.
+- Real (non-mock) Claude / Codex / ACP CLI runs and multi-agent stream formats.
+- Starting, steering, cancelling, or writing runs in Rust (`SPEKIN_ENGINE_RUNS=rust`, intentionally out of scope for OD-B8).
+
+#### How a run works
+
+##### Routes (`routes/runs.ts`, in `vendor/open-design/apps/daemon/src`)
+
+| Route | Where | What it does |
+|---|---|---|
+| `POST /api/runs`, `POST /api/chat` | `:952`, `:3500` | create (and for chat, stream) a run; every start goes through `services/internal-run-service.ts` |
+| `GET /api/runs` | `:2986` | list with workspace rules and the awaiting-input lists |
+| `GET /api/runs/:id` | `:3214` | status; computes and stores the deliverable check when missing; projects a blocked task |
+| `GET /api/runs/:id/events` | `:3271` | SSE replay and live stream (`runtimes/runs.ts`, `stream`) |
+| `POST /api/runs/:id/cancel` | `:3340` | cancel the staged task, then the process |
+| `POST /api/runs/:id/steer` | `:3415` | text into an open stream-json stdin |
+| `POST /api/runs/:id/feedback` | `routes/chat.ts:112` | rating, sent to telemetry; writes no message |
+| `active-count`, `run-notices`, `by-plugin-workflow`, `:id/result-package`, `:id/agui` | `:2929`, `:2954`, `:3070`, `:3112`, `:3285` | counts, notices, export and AG-UI views |
+
+Run state is in `runtimes/runs.ts` (`createChatRunService`, 2000 events in memory, 30 minutes after the end), mirrored to `<OD_DATA_DIR>/runs/<id>/state.json` (written at create, start, error and end) and `events.jsonl`.
+
+The three parts below were traced by research helpers; a sample of their claims (defaults, env names, line numbers) was checked against the source, not all of them. "Not traced" marks what a later card must read first.
+
+##### Prompt assembly: POST /api/runs body to agent CLI bytes
+
+Paths are relative to `apps/daemon/src`. `C:` = `packages/contracts/src/prompts/`, `W:` = `apps/web/src/`, `PI` = `runtimes/chat-prompt-inputs.ts`. Static prompt texts must be copied from source, not from this note.
+
+###### 1. Request to run start
+- `POST /api/chat` shares `handleRunCreate` with the run-create route (`routes/runs.ts:1412,2920,3500-3502`).
+- `meta` = body minus `byokProvider, byokProfileId, apiKey, rechargeResumeCapability, workspaceScope, odNextTaskInputSnapshot` (`:819-829`), plus `mediaExecution, toolBundle, agentId, workspaceScope, strategyRolloutDecision` (`:1930-1939`). With a plugin snapshot, `appliedPluginSnapshotId` is set and an empty `message` becomes the rendered snapshot `query` (`:1940-1949`; again `:2385-2400`). `sessionMode` falls back to the conversation's (`:2125-2128`).
+- Start is `internalRuns.start(run, analytics, () => startChatRun(executionMeta, run))`; `executionMeta` adds `byokProvider` back (`routes/runs.ts:2894-2917`, `services/internal-run-service.ts:199-217`). `startChatRun` is `server.ts:11582`.
+- `runtimes/chat-run-messages.ts` exports assistant-event persistence and message pinning, not composition (export list only).
+
+###### 2. Which composer runs
+| Case | Composer | Ref |
+|---|---|---|
+| Rollout mode: env `OD_NEXT_STRATEGY_ROLLOUT`, else `active` (app-config argument is ignored) | decides OD Next at create | `strategies/od-next/rollout.ts:65-72,119-190`, `routes/runs.ts:1746` |
+| `effectiveMode === 'active'` | OD Next Bundle built and stored **at create time** | `routes/runs.ts:2423-2629` |
+| Run has a `strategy_task_runs` row | no composition at start: bytes = persisted `final_text` | `server.ts:11595,12186-12204,13149-13154` |
+| No task row | `composeDaemonSystemPrompt` (`server.ts:10521-11484`) then legacy payload | `server.ts:12205,13155` |
+| Snapshot has `.strategy` | recipe resolved; `prompt` = `composeOdNextStrategyCorePromptV2`, else `composeSystemPrompt` | `server.ts:11205,11418-11420`, `strategies/od-next/initial-prompt-bundle-service.ts:151-175` |
+
+- Other rollout env: `OD_NEXT_STRATEGY_{TASK_TYPES,ASSIGNMENT_PERCENT,ASSIGNMENT_SALT,CONTENT_ENABLED,BEHAVIOR_ENABLED,AGENTS,PRODUCTION_ACTIVE_APPROVED,LOCAL_SYNTHETIC_CANARY}` (`rollout.ts:78-97`).
+- Recipe resolution throws on identity mismatch or `OD_BUNDLED_ATOM_PROMPTS=0` (`plugins/strategy-recipe.ts:115-155`). `composeSystemPrompt` also early-returns for a recipe (`prompts/system.ts:956-986`).
+
+###### 3. startChatRun order (side effects matter)
+1. Strategy task/run/snapshot identity checks (`server.ts:11593-11643`); `message` or a comment attachment required (`:11814-11821`).
+2. Memory extraction from `message`, first attempt only, **before** composing (`:11843-11855`). Then `ensureProject`, list files and folders (`:11863-11901`).
+3. OD Next input projection (`:11906-11937`), images (`:11938-11956`), attachments (`:11963-11968`), run context, linked dirs, hints (`:11985-11999`), tool token and runtime tool prompt (`:12041-12077`), MCP (`:12085-12154`).
+4. Intent signals (deck, media, platform, devicePlatform), latched in `conversations.intent_signals_json` unless `OD_INTENT_SIGNAL_MODE=legacy` (`:12168-12184`, `db.ts:2739-2765`).
+5. Compose (`:12186-12228`) -> stage files (`:12271-12333`) -> resume context, user request, stable hash (`:12797-12990`) -> payload (`:13031-13189`) -> argv budget, prompt file, `buildArgs`, spawn (`:14211,14433,14562,15401`).
+
+###### 4. Legacy payload: exact outer bytes (`PI:115-307`)
+`# Instructions (read first)\n\n{formOverride}{instructionPrompt}{cwdHint}{linkedDirsHint}{echoGuard}\n\n---\n# User request\n\n{userRequest}{attachmentHint}{commentHint}` then, if images, `\n\n@path @path`.
+- `instructionPrompt` = trimmed non-empty `[daemonSystemPrompt, runtimeToolPrompt, clientInstruction]` joined `\n\n---\n\n`. `clientInstruction`, same join: research contract, run context, connected-MCP directive, browser-unavailable guard, title directive, client block (`PI:271-287`). Empty instructions switch the header to `# Instructions` or drop the section (`PI:288-297`).
+- Client block = done marker, next steps, artifact focus (keyed by `run.doneKey`; `C:chat-turn-host-protocol.ts:86-123`), then body `systemPrompt` (`server.ts:13031,13168-13176`). The web daemon provider shown at `W:providers/daemon.ts:1033-1062` does not send `systemPrompt`.
+- Resume: `daemonSystemPrompt`, `runtimeToolPrompt`, `systemPrompt` are sent only if not resuming or the SHA-256 of those three (trimmed, joined as above) differs from the stored one (`server.ts:12961-12982,13115`, `agent-session-resume.ts:405-423`). Everything else is sent every turn.
+- Form override: `currentPrompt` starting `[form answers ...]` (regex `server.ts:2153`) prepends `FORM_ANSWERED_SYSTEM_OVERRIDE` for ids `discovery|task-type`, else `..._GENERIC_OVERRIDE` (`:2168,2197,13095-13106`). Title directive only when `titleGeneration.enabled` and not resuming (`:12992-13005`). `ECHO_GUARD` `:13093`. Research: `PI:309-324`.
+- Runtime tool prompt: `## Runtime tool environment`, includes daemon URL and a token-available line (`server.ts:1943-1963`).
+
+###### 5. Prior turns and the user request
+- The **client** builds history: `message` = transcript of `## role` blocks, `currentPrompt` = latest user turn, `priorTranscript` = history before it (`W:providers/daemon.ts:249-280,1032-1038`); 12,000 chars per prior message (`:127,151-154`). Web agent scoping and sanitisers: not traced.
+- `composeChatUserRequestForAgent` (`server.ts:2265-2344`), joined `\n\n`: interrupted-turn context, unfinished-todo recall (`C:todo-recall.ts:149`), then body. Body = `message`, or `currentPrompt` when resuming; blank -> `(No extra typed instruction.)`. Form answers: transition block (`:2206-2236`), plus `## Full conversation transcript` + body when not resuming.
+- Resume policy: `skipTranscript` only with a valid session id and no invalidation (`agent-session-resume.ts:121-145`). Interrupted-turn context = last user `messages.content` before the stored message, only for `resumeContinuation` with a lost session (`:284-304`, `db.ts:2941-2957`, `server.ts:2247-2263`). Todo recall reads the DB (`server.ts:12898-12912`). Post-tool retry replaces `message`/`currentPrompt` with a fixed continuation prompt (`:13951-13956`).
+- OD Next request text = `currentPrompt` if the key exists (even empty), else `message` (`PI:100-113`).
+
+###### 6. Legacy system prompt order (`prompts/system.ts`, concatenated, `:1554`)
+Core is `slim` unless `OD_PROMPT_CORE=classic` (`server.ts:11269`). "ask" = sessionMode `chat`.
+| # | Part (condition) | Lines |
+|---|---|---|
+| 1 | head. API override first if streamFormat `plain`. Slim non-ask non-media: slim charter + plan-tool note; slim ask: chat override + injection resistance; slim media and classic: injection resistance (classic API override is at 1090) | 1025-1063,1090 |
+| 2 | plan or classic-chat override; example-prompt or skip-discovery override; locale | 1106-1136 |
+| 3 | not media/ask: classic discovery; direction block if no design system; shared frames (multi-target); platform contracts (slim, from metadata) | 1138-1195 |
+| 4 | classic designer charter; personal memory + hooks (profile/rewrite/verify) | 1200-1262 |
+| 5 | user custom instructions; project instructions (accepted, but see note) | 1264-1274 |
+| 6 | design system: usage, DESIGN.md, import mode, tokens.css, components manifest else fixture HTML, pull index | 1276-1327 |
+| 7 | craft; active skill (with preflight line, `:2232`); semantic file names (not ask); plugin block; stage blocks | 1329-1366 |
+| 8 | project metadata block; deck framework (deck, no skill seed); media contract if media surface | 1368-1435 |
+| 9 | critique panel; classic design-system override; slim turn-variable tail (deck hint, media hint, signal-only platform contracts) | 1416,1443,1459-1477,1193 |
+| 10 | classic filesystem handoff; skill write boundary (filesystem, not ask); clarification and turn-rendering sections (not slim charter head, or ask); comment identity; role-boundary guard | 1480-1553 |
+
+- **Note:** the daemon's legacy inputs (`server.ts:11217-11270`) omit `projectInstructions`; only the OD Next context receives it (`:10914,11388`). Reproduce or fix deliberately.
+
+###### 7. Where each input comes from (`server.ts`)
+| Input | Rule |
+|---|---|
+| Skill | `skillId` else `project.skillId` (`:10644,10744-10761`); extra `skillIds` appended as `## Composed skill — name` (`:10763-10805`). Catalog = `listAllSkillLikeEntries` with project scope (`:10678-10683`) |
+| Plugin | snapshot's local SKILL.md replaces the body (extras kept), else first `od.context.skills[].ref` (`:10814-10875`; `plugins/local-skill.ts:34-62`). Plugin block `:11133-11146`; atom stage blocks only without `snapshot.strategy` and `OD_BUNDLED_ATOM_PROMPTS!=0` (`:11155-11201`) |
+| Craft | skill + plugin + design-system `applies`, plus `typography` for decks, minus exemptions; none for web-clone; `CRAFT_DIR/<slug>.md` as `### slug`, joined by `---` (`craft.ts:45-103`) |
+| Design system | request > plugin snapshot > project (unless disabled) > app default (only with no project); web-clone none (`:10654-10667`, `PI:398-448`). Visibility check `:10605-10622`. Body = workspace `DESIGN.md` else registry, if usable or own draft (`:10941-10983`). Assets USAGE.md, tokens.css, components.html/manifest, pull index (`:10989-11001`, `design-systems/index.ts:600-615`) |
+| Template | `metadata.kind=template` + `templateId` -> `templates` table (`:11036-11039`); 12,000 chars per file (`system.ts:2112-2133`). Image/video `promptTemplate.prompt` capped 4,000 (`:2060-2102`) |
+| Metadata | `renderMetadataBlock` (`system.ts:1756-2135`), `facts` style under slim. ElevenLabs voices fetched for speech without a voice (`server.ts:11040-11054`) |
+| Memory | if enabled: entries linked from `<data>/memory/MEMORY.md`, grouped by type (`memory.ts:621-690`) |
+| Instructions | user = app-config `customInstructions`; project = `projects.custom_instructions` (`:10910-10914`) |
+| Critique | `OD_CRITIQUE_ROLLOUT_PHASE`, `OD_CRITIQUE_ENABLED`, skill and project policy; runs only on plain, non-media with skill and brand (`:11085-11126`) |
+| Run context | body `context` merged with metadata: workspace items, plugins, MCP, connectors under `## Selected run context` (`runtimes/chat-run-context.ts:245-281`) |
+| Project files | no relevance selection seen; cwd hint lists first 40 folders and 80 files (`PI:795-933`). Linked dirs from `metadata.linkedDirs` (`server.ts:11986-11998`) |
+| Attachments | must exist inside cwd; numbered list (`PI:819-862`) |
+| Images | only files under `os.tmpdir()/od-uploads`; over 1 MiB fails `BAD_REQUEST` (`PI:24-25,935-992`); `amr` copies into `<cwd>/.amr-attachments` (`media/amr-image-staging.ts:5,40-62`) |
+| Comments | normalise, sort by `order`; intent 220, currentText 160, htmlHint 180 chars; `<attached-preview-comments>` block, 8 pod members (`PI:506-651`) |
+
+###### 8. Files staged into the project folder
+- Legacy: every active skill dir copied to `<cwd>/.od-skills/<basename>-<sha256(abs dir)[0..10]>`: replace, dereference symlinks, stream-copy fallback, failure only warns (`server.ts:12319-12333`, `cwd-aliases.ts:37-55,108-198`). The skill body preamble names that path and the absolute fallback when side files exist (`skills.ts:554-601`).
+- OD Next: frozen package written to `.od-skills/<safeId>-<sha(id)>-<sha(selection)>/SKILL.md` + side files, hashes = hex chars 7..17 of the digest string (`strategies/od-next/frozen-skill-package.ts:412-438,1002-1008`). Caps: 8 skills, 32 side files, 256 KiB per body/manifest/side file, 1 MiB package (`:28-33`). Capture failure degrades to example only, then empty (`session-skill-package.ts:55-77`).
+- OD Next device frames: `<cwd>/.od-frames/` + `.od-next-device-frames.json`; existing user files kept (`device-frames.ts:54,205-282`, `server.ts:12301-12318`).
+- No design-system staging found; dirs are granted instead: skills dir, design-systems dir, linked, active skill and strategy dirs (none for `codex`) (`PI:347-383`, `server.ts:12629-12645`).
+
+###### 9. OD Next Bundle
+- Create: freeze skills, mint `doneKey`, id `odnext_<uuid, no dashes>`, snapshot inputs, build Bundle, persist inside `beforeClaimCommit`; failure goes to automatic fallback (`routes/runs.ts:2435-2629`). Handoff overwrites `priorTranscript` from DB messages (`:1512-1517`, `strategies/od-next/task-handoff.ts:107-135`).
+- Bundle service (`initial-prompt-bundle-service.ts:186-388`): calls `composeDaemonSystemPrompt` (`:251`) for head, recipe identity and stable context (`activeSkillDirs` empty, critique off: `server.ts:11448-11449`); runtime tool prompt uses placeholder token `available`; no cwd, linked-dir, attachment, comment or image hints; client prompt = production-ready gate + `systemPrompt`; own form-override and title text; MCP and tokens re-read.
+- XML slot order (`C:od-next-prompt-bundle-v2.ts:110-151,229-340`), root `open_design_prompt_bundle`: `open_design_core_system_prompt`(execution_boundary, native_execution, discovery_and_planning_surface, core_strategy, output_contract, echo_guard); `session_skills`(general_orchestration_skill, task_type_skill, user_selected_skills); `active_stages`; `task_metadata`(task_type, attachments, task_configuration, title_directive); `context`(recipe_identity, runtime_facts, runtime_tool_environment, stable_request_context, frozen_skill_package, request_input_facts, research_command_contract, run_context, connected_external_mcp, browser_unavailable_guard, client_system_prompt, form_override, prior_transcript); `user_first_prompt`.
+- Head from `C:od-next-strategy.ts:753-782`; markdown in `plugins/_official/scenarios/od-next-strategy/assets/` (`core-system-prompt.md`, `general-orchestration.md`, `task-profiles/`).
+- Stable context (`:489-621`), `<od-next-context kind name>` blocks: runtime-selection, plan tool, comment identity, deck, metadata (sorted-key JSON, keys at `:435-450` omitted), template, example, device frame, layout CSS, memory, instructions, design system parts, craft. `instruction` blocks pass `assertOdNextPlanningBuildOnlyV2`, which can throw (`:510-524`).
+- Later turns: production instruction + cold-start Bundle stored together (`marker-continuation.ts:34-55`, `cold-production.ts:11-37`); cold text used only if not resuming; without it a non-resumable continuation fails (`server.ts:12835-12858`). A follow-up task on a resumed session sends a delta text if stable instructions match (`server.ts:13141-13148`, `request-resume.ts:40-70`).
+
+###### 10. Budget and delivery
+- Only argv adapters are budgeted: `maxPromptArgBytes` 30_000 (aider, deepseek); non-Windows limit is at least 120_000 UTF-8 bytes; Windows adds cmd-shim and exe checks (32_767 - 256). Error `AGENT_PROMPT_TOO_LARGE`, not retryable (`runtimes/prompt-budget.ts:31-59,128-176`, `server.ts:14211-14222,14597-14625`). No global truncation or token budget seen; ACP gets context-window facts (`server.ts:16573`), use not traced beyond diagnostics.
+
+| Transport | Bytes (refs: `server.ts` unless named) |
+|---|---|
+| plain stdin (amp, opencode, byok-opencode, mimo, cursor-agent, qoder, qwen, copilot, codex exec) | prompt as stdin at spawn (`:15401-15409,15499`); antigravity wraps `{"event":"user","message":{"content":...}}\n` (`runtimes/defs/antigravity.ts:35-37`) |
+| stream-json (claude, codebuddy) | one line `{"type":"user","message":{"role":"user","content":[{"type":"text","text":...}]}}\n`, stdin stays open (`:17983-17999`, `run-steering.ts:95-103`); claude argv starts `-p --input-format stream-json --output-format stream-json --verbose` |
+| ACP | text block + `resource_link` per frozen resource (`agent-protocol/acp/session-params.ts:100-107`) |
+| codex app server | `input:[{type:'text',text,text_elements:[]},{type:'localImage',path}]` (`agent-protocol/codex-app-server/session.ts:245-247`) |
+| pi-rpc, dsh-profile-jsonl | `prompt: composed` to the session attachers (`:16519-16521,16760-16764`); wire shape not traced |
+| file (atomcode, grok-build) | `--prompt-file <tmp>/od-<agent>-<runId>-*/prompt.md`, mode 0600, removed later (`runtimes/prompt-file.ts:11-28`); `promptFileBootstrap` (`:1833`) has no caller found |
+| argv | aider `--message <prompt>`; deepseek `exec --auto [--model m] <prompt>` |
+
+- Env: `OD_DATA_DIR, OD_DAEMON_URL, OD_NODE_BIN, OD_TOOL_TOKEN` (`OD_API_TOKEN` removed; `:1863-1940`), `OD_BIN, OD_HYPERFRAMES_BIN, OD_PROJECT_ID, OD_PROJECT_DIR, OD_WORKSPACE_ID, OD_WORKSPACE_MEMBER_ID` (`:1985-2005`), `OD_TASK_INPUT_DIR` (`:15296`).
+
+###### 11. What is persisted
+| Store | Content |
+|---|---|
+| `messages` | user row: `currentPrompt` else `message`, attachments, comment attachments (`routes/runs.ts:2283-2329`) |
+| `strategy_task_executions` | `prompt_bundle_{schema,text,utf8_bytes,sha256}`, `frozen_input_identity_json` (`strategies/task-store.ts:241-284,388-433`) |
+| `strategy_task_runs` | `final_text{,_kind,_schema,_utf8_bytes,_sha256}`, `cold_start_final_text_json`, `resume_final_text_json` (`:289-316,434-445`) |
+| `strategy_task_frozen_skill_packages` | `schema, identity, payload_json` (`frozen-skill-package.ts:293-316`) |
+| `<data>/od-next-task-inputs/<taskExecutionId>/` | `manifest.json` + `attachments/attachment-NNN.ext`, files 0400, dirs 0700; caps 16 MiB/file, 32 MiB total, 32 files, 1 MiB manifest (`task-input-snapshot.ts:20-24,612-752`) |
+| `<data>/od-next-run-inputs/<taskExecutionId>/<runId>/` | verified copy, files 0444, dirs 0555; removed at run finish (`:1017-1081`, `server.ts:11704-11720`) |
+| `<data>/runs/<runId>/state.json` | `promptTelemetry, promptCache`, design-system fields, snapshot descriptor and id (`runtimes/runs.ts:567-680`) |
+| `agent_sessions` | `stable_prompt_hash, stable_prompt_sections`, session, model, cwd, last message (`db.ts:2807-2827`) |
+| `applied_plugin_snapshots` | read as input (`plugins/persistence.ts:57`) |
+
+- No table storing the full legacy composed prompt was found.
+- Not traced: charter and override texts, `canonical-xml.ts`, strategy asset loader, `prompt-telemetry.ts` redaction, `prompts/stable-sections.ts`, snapshot resolution, plugin block renderer, BYOK/API composer in contracts.
+
+##### Agent CLI spawn map (OpenDesign daemon)
+
+Paths are relative to `vendor/open-design/apps/daemon/src`; `platform/` means `vendor/open-design/packages/platform/src`. The registry is `runtimes/registry.ts:40-68` (27 shipped defs) plus local profile defs read from file (`registry.ts:76-79`, not traced). Codex is rewritten by `applyCodexTransportOverride` before anything else (`server.ts:11766`).
+
+###### Per-agent table
+
+"Override" is the `*_BIN` key from `runtimes/executables.ts:16-40`. **antigravity, atomcode, grok-build and amp have no override key.** "m" means `--model <id>` is added when the model is set and not `default`. Delivery types: **stdin-file** means a plain-text prompt is written to a staged file whose fd becomes stdin (see Stdio below); **sj-open** means a stream-json stdin that stays open.
+
+| id | bin (fallbacks) / override | argv (def file:line) | prompt delivery | streamFormat (eventParser) |
+|---|---|---|---|---|
+| claude | `claude` (`openclaude`) / CLAUDE_BIN | `-p --input-format stream-json --output-format stream-json --verbose`, then if probed: `--include-partial-messages`, `--thinking-display summarized`, `--forward-subagent-text` (OD Next runs only); m; `--add-dir <dirs…>`; `--resume <id>` or `--session-id <uuid>`; `--permission-mode bypassPermissions` (claude.ts:67-117) | sj-open: one JSONL user frame (claude.ts:119-120) | claude-stream-json |
+| codebuddy | `codebuddy` (`cbc`) / CODEBUDDY_BIN | same as claude plus `--effort <r>`; no thinking or subagent flags (codebuddy.ts:83-117) | sj-open | claude-stream-json |
+| codex (exec-json) | `codex` / CODEX_BIN (native-binary swap, see below) | `exec [resume] --json --skip-git-repo-check` + sandbox (`--sandbox workspace-write -c sandbox_workspace_write.network_access=true`; on resume `-c sandbox_mode="…"`; danger-full-access on win32, WSL or `OD_CODEX_SANDBOX=danger-full-access`) + `--disable plugins` (OD plugin run or `OD_CODEX_DISABLE_PLUGINS=1`) + `-c allow_login_shell=false`, `shell_environment_policy.*` (include_only list codex.ts:~120-182) + `-c model_reasoning_summary="detailed"` + `-c tools.update_plan.enabled=true`; new run only: `-C <cwd>`, `--add-dir` each; m; `-c model_reasoning_effort="<clamped>"`; `-c service_tier="…"`; resume id last (codex.ts:327-426, 184-275) | stdin-file | json-event-stream (codex) |
+| codex (app-server, **default**) | same | `app-server` + the same disable/shell/plan args; on workspace-write: `-c sandbox_workspace_write.network_access=true`, `-c sandbox_workspace_write.writable_roots=<JSON>` (codex.ts:585-634). Picked by `OD_CODEX_TRANSPORT`: empty or `app-server` → app-server; `auto` → app-server if version ≥ `0.95.0`; anything else → exec-json (codex.ts:494-550, 677-688) | JSON-RPC over pipe; prompt, model, effort and tier sent in-protocol (server.ts:16820-16840) | codex-app-server |
+| opencode | `opencode-cli` (`opencode`) / OPENCODE_BIN | `run --format json` [`--dangerously-skip-permissions` if probed] `--dir <cwd>` [`-s <id>`] [`-m <id>`] [`--variant <r>` if the live model lists it] (opencode.ts:138-167, opencode-permissions.ts:7-21,113-119) | stdin-file | json-event-stream (opencode) |
+| byok-opencode | `opencode-cli` (`opencode`) / OPENCODE_BIN; built-in bundled opencode first (executables.ts:290-292) | `run --format json --dir <cwd>` [skip-perms] `-m <byok id>` (byok-opencode.ts:17-31) | stdin-file | json-event-stream (opencode) |
+| mimo | `mimo` / MIMO_BIN | `run --format json` m (mimo.ts:10-16) | stdin-file | json-event-stream (opencode) |
+| cursor-agent | `cursor-agent` / CURSOR_AGENT_BIN | `--print --output-format stream-json --stream-partial-output --force` [`--trust`] `--workspace <cwd>` m (cursor-agent.ts:69-98) | stdin-file | json-event-stream (cursor-agent) |
+| antigravity | `agy` / none | [`--log-file <tmp>/od-agy-<runId>.log`] [`--dangerously-skip-permissions` if probed] `--input-format stream-json --output-format stream-json`. The model is not on argv: it is written to `~/.gemini/antigravity-cli/settings.json` `.model` under a lock (antigravity.ts:66-91, 232-262; server.ts:14429-14432, 14547-14551) | stdin-file with `{"event":"user","message":{"content":…}}\n` (antigravity.ts:35-37) | json-event-stream (antigravity) |
+| copilot | `copilot` / COPILOT_BIN | `--allow-all-tools --output-format json` m, `--add-dir` each (copilot.ts:53-67) | stdin-file | copilot-stream-json |
+| qoder | `qodercli` / QODER_BIN | `-p --output-format stream-json --yolo -w <cwd>` m, `--add-dir` and `--attachment` for absolute paths only (qoder.ts:27-55) | stdin-file | qoder-stream-json |
+| qwen | `qwen` / QWEN_BIN | `--yolo` m (qwen.ts:28-35) | stdin-file | plain |
+| amp | `amp` / none | `-x --stream-json --dangerously-allow-all` [`--mode deep\|smart\|rush`] (amp.ts:48-54) | stdin-file | claude-stream-json |
+| aider | `aider` / AIDER_BIN | `--yes-always --no-pretty --no-git --no-auto-commits --no-suggest-shell-commands --no-show-model-warnings` m `--message <prompt>` (aider.ts:44-58) | argv; maxPromptArgBytes 30_000 | plain |
+| deepseek | `deepseek` (`codewhale`) / DEEPSEEK_BIN | `exec --auto` m `<prompt>` (deepseek.ts:32-39) | argv; 30_000 | plain |
+| atomcode | `atomcode` / none | `--prompt-file <file> -y` m (atomcode.ts:45-64) | prompt file | plain |
+| grok-build | `grok` / none | `--prompt-file <file> --no-plan --always-approve` m [`--effort <r>` only for models matching /reasoning/i] (grok-build.ts:80-97) | prompt file | plain |
+| pi | `pi` / PI_BIN | `--mode rpc` m [`--thinking <r>`] (pi.ts:56-76) | RPC: `attachPiRpcSession` sends the prompt; parentSession = resume id (server.ts:16519-16526) | pi-rpc |
+| deepseek-harness | `dsh` / DSH_BIN | `--profile open-design --stdio` (deepseek-harness.ts:98); version gate 50-83 | profile JSONL via `attachDshProfileSession` with requestId = run id, model, effort, resume id (server.ts:16760-16769) | dsh-profile-jsonl |
+| devin | `devin` / DEVIN_BIN | `--permission-mode dangerous --respect-workspace-trust false acp` (devin.ts:37-43) | ACP | acp-json-rpc |
+| hermes | `hermes` / HERMES_BIN | `acp --accept-hooks` (hermes.ts:48) | ACP | acp-json-rpc |
+| kimi, kiro, kilo | `kimi` / KIMI_BIN, `kiro-cli` / KIRO_BIN, `kilo` / KILO_BIN | `acp` (kimi.ts:23, kiro.ts:18, kilo.ts:18) | ACP (kiro: turn end completes the prompt; kimi: no stdio MCP from 0.37.0) | acp-json-rpc |
+| reasonix | `reasonix` (`dsnix`) / REASONIX_BIN | `acp`; def.env adds `REASONIX_ACP_SYSTEM_APPEND` and `REASONIX_HOME` (reasonix.ts:60-68) | ACP; MCP env given as a map | acp-json-rpc |
+| trae-cli | `traecli` / TRAE_CLI_BIN | `acp serve --yolo` (trae-cli.ts:19) | ACP | acp-json-rpc |
+| vibe | `vibe-acp` / VIBE_BIN | no args (vibe.ts:18) | ACP | acp-json-rpc |
+| amr | `vela` / VELA_BIN; packaged built-in first | `agent run` (amr.ts:680); default model from `VELA_DEFAULT_MODEL` (amr.ts:695) | ACP, resume through `session/load` (amr.ts:686) | acp-json-rpc |
+
+- **ACP prompt:** `attachAcpSession` sends cwd, model, prompt, image paths (when `supportsImagePaths`), MCP servers and the resume id (when `resumesSessionViaAcpLoad`) over JSON-RPC on stdin/stdout (server.ts:16568-16606). The handshake details were not traced (agent-protocol/acp/).
+- **MCP injection** (`externalMcpInjection`):
+  - `claude-mcp-json` (claude, codebuddy) writes `<cwd>/.mcp.json`, only when the cwd is a managed project, and deletes a stale file when there are no servers (server.ts:14146-14184).
+  - `acp-merge` adds the servers to the ACP `mcpServers` list (server.ts:14186-14192).
+  - `opencode-env-content` / `mimo-env-content` set env `OPENCODE_CONFIG_CONTENT` / `MIMOCODE_CONFIG_CONTENT` (server.ts:15301-15338).
+- **Argv prompt budget:** `AGENT_PROMPT_TOO_LARGE` when the UTF-8 bytes exceed `max(maxPromptArgBytes, 120_000)` on POSIX, or maxPromptArgBytes on win32 (prompt-budget.ts:31-59). The Windows command-line checks have a limit of 32_767 − 256 (prompt-budget.ts:128-176, 217+). All are run at server.ts:14211-14223 and 14597-14642.
+- **Prompt file:** `mkdtemp(os.tmpdir()/od-<id>-<runId>-)/prompt.md` with mode 0o600, removed after the run (prompt-file.ts:11-28; server.ts:14433-14436).
+
+###### Binary resolution
+
+- **Order** (executables.ts:401-449): `*_BIN` override (configured env first, then process env, executables.ts:199-201) → packaged built-in (amr and byok-opencode only, needs `OD_RESOURCE_ROOT`) → PATH match for `bin` then each fallback → Codex.app bundle (darwin; `/Applications` and `~/Applications`, executables.ts:344-359).
+- **Search dirs:** PATH plus well-known toolchain dirs (cached 5000 ms; home is `OD_AGENT_HOME` or the sandbox home, executables.ts:42-113). Win32 tries each PATHEXT extension (default `.EXE;.CMD;.BAT`, executables.ts:138-157).
+- **Skips:** copilot moves the VS Code bootstrap copy to the end (executables.ts:204-214). Paths remembered as unusable are skipped (executables.ts:384-399).
+- **Codex native swap:** walks up from the wrapper to find `node_modules/@openai/codex-*/vendor/<triple>/codex/codex[.exe]` and adds `vendor/<triple>/path` to PATH (launch.ts:89-165).
+- **Not found:** fails with `AGENT_UNAVAILABLE` (retryable) (server.ts:15072-15083).
+
+###### Env construction (in order)
+
+1. `createAgentRuntimeEnv` (server.ts:1863-1941):
+   - starts from `process.env` and sets `OD_DATA_DIR`, `OD_DAEMON_URL` and `OD_NODE_BIN`
+   - applies the sandbox env, then the sidecar `inheritedEnvironment(baseEnv)` (sidecar/index.ts:36; contents not traced)
+   - **deletes every key matching `OD_API_TOKEN` (any case)**
+   - win32: resets PATHEXT when it lacks .exe
+   - sandbox: merges loopback into NO_PROXY
+   - puts the node bin dir first in PATH
+   - sets `OD_TOOL_TOKEN` when there is a grant, otherwise deletes it
+2. Spread over that: `def.env` and the browser-use vars `OD_BROWSER_USE_*` (server.ts:15084-15099).
+3. `spawnEnvForAgent` (runtimes/env.ts:106-228): `mergeProxyAwareEnv(platform, systemProxy, base, configured)`, so later sources win, Settings env beats inherited env, and proxy keys are folded into HTTP_PROXY/HTTPS_PROXY/ALL_PROXY/NO_PROXY (lowercase twins kept on POSIX) with `NODE_USE_ENV_PROXY=1` added when a proxy is set (platform/proxy-env.ts:79-110).
+   - **System proxy source:** darwin `scutil --proxy`, win32 `reg query …Internet Settings` (2000 ms timeout), linux none (proxy-env.ts:31-38, 368-411).
+   - **Configured env** is `appConfig.agentCliEnv[id]` (byok-opencode reads the `opencode` entry) plus `OD_DATA_DIR` (app-config.ts:403-411; server.ts:2011-2018, 12676-12684).
+   - **Per agent, fill only when missing:**
+     - claude: `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`
+     - codex: `CODEX_HOME=~/.codex`
+     - opencode and byok-opencode: strip `OPENCODE`, `OPENCODE_PID`, `OPENCODE_RUN_ID` and `OPENCODE_SERVER_PASSWORD`; set `OPENCODE_DISABLE_PROJECT_CONFIG=true`
+     - mimo: the same with the `MIMOCODE*` names
+     - amr: endpoint binding plus credential assert, `HOME`, `AMR_CLIENT_SOURCE=open_design`, `OPENCODE_ENABLE_EXA=1`, `VELA_ENABLE_PARALLEL_MCP=1`, `OPENCODE_TEST_HOME=<OD_DATA_DIR>/amr/opencode-home`, `VELA_OPENCODE_BIN`
+     - (env.ts:121-226)
+   - **Last step:** reapply the sandbox env; on win32 fill USERPROFILE, LOCALAPPDATA, APPDATA, TEMP and TMP (env.ts:341-384).
+4. Spawn-time spread (server.ts:15232-15298): mmd route env (claude), media env, BYOK provider env, the AMR trace env, `OD_TASK_INPUT_DIR`. Then `applyAgentLaunchEnv` builds PATH as dirname(execPath) + launch dirs first, then the existing PATH, then the toolchain dirs, de-duplicated case-insensitively on win32 (launch.ts:40-87).
+
+###### Process, stdio, cwd
+
+- **Call:** `spawnAgentProcess` (runtimes/agent-process.ts:276-315) uses `spawn(command, args, {env, stdio:[stdin,'pipe','pipe'], cwd, shell:false, detached: platform!=='win32', windowsVerbatimArguments})`. The process group id is the child pid (POSIX only).
+- **Process record:** written to `<OD_DATA_DIR>/runs/<runId>/agent-process-<pid>.json` with schemaVersion 1 (agent-process.ts:44-48, 138-155; server.ts:15410) and used by the leftover reaper (term 2_000 ms, kill 1_000 ms, agent-process.ts:470-480).
+- **Stdin:**
+  - `pipe` when promptViaStdin, ACP, dsh or codex-app-server; otherwise `ignore` (server.ts:15225-15231).
+  - A plain-text stdin prompt (promptViaStdin and not pi-rpc, not dsh, not stream-json) is written to `<runDir>/agent-stdin-<uuid>.prompt` (mode 0o600, flag wx), opened read-only and passed as the stdin fd, then deleted after spawn (agent-process.ts:94-121; chat-run-lifecycle.ts:228-252).
+  - stream-json writes `{"type":"user","message":{"role":"user","content":[{"type":"text","text":…}]}}\n` and keeps stdin open (run-steering.ts:95-103; server.ts:17983-18008). It closes on a terminal `turn_end` or `usage` event whose stopReason is not `tool_use` (chat-run-lifecycle.ts:114-148).
+- **cwd:** `ensureProject(PROJECTS_DIR, projectId)` or else `PROJECT_ROOT` (server.ts:11863-11882, 12341).
+- **Windows shim:** a `.bat`/`.cmd` target runs as `%ComSpec% /d /s /c "<quoted>"` with windowsVerbatimArguments (platform/command.ts:45-90). Quoting doubles `"` and turns `%` into `"^%"`.
+
+###### Timeouts (ms) and overrides
+
+The cap for every timeout is 86_400_000. An empty env value reads as 0 for the `Number.isFinite` checks, which disables that timer.
+
+| what | default | override | ref |
+|---|---|---|---|
+| spawn | none (spawn is synchronous) | – | agent-process.ts:285 |
+| first output | 0 (off); amr 120_000 | `OD_CHAT_RUN_FIRST_OUTPUT_TIMEOUT_MS` | chat-run-lifecycle.ts:2,38-48; amr.ts:704 |
+| inactivity | 600_000; amr and copilot 1_800_000 | `OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS` | chat-run-lifecycle.ts:1,26-36 |
+| quiet period after an artifact is registered | 60_000 (replaces inactivity) | `OD_CHAT_RUN_ARTIFACT_QUIET_PERIOD_MS` | chat-run-lifecycle.ts:4,50-65 |
+| ACP stage gap | 600_000, or the def inactivity value; ≤0 turns it off | `OD_ACP_STAGE_TIMEOUT_MS` | acp/constants.ts:25; chat-run-lifecycle.ts:203-213 |
+| total run | none found | – | not traced further |
+| watchdog kill | SIGTERM now, SIGTERM again at +3_000, SIGKILL at +6_000 | `OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS` (>0) | server.ts:14730-14843 |
+| cancel | SIGTERM to the group, 3_000 ms grace, then SIGKILL, then a 500 ms wait | `OD_CHAT_RUN_CANCEL_GRACE_MS` (or `…SHUTDOWN_GRACE_MS`), `OD_CHAT_RUN_CANCEL_FORCE_WAIT_MS` | runs.ts:2136-2183, 2250-2310, 2497-2550 |
+| ACP or pi cancel | abort, then a graceful wait of 3_000 ms before the tree kill | `PI_ABORT_GRACE_MS` | runs.ts:2516-2535 |
+| pi graceful shutdown | 5_000 | `PI_GRACEFUL_SHUTDOWN_MS` | pi-rpc/session.ts:414 |
+| daemon shutdown | 3_000 | `OD_CHAT_RUN_SHUTDOWN_GRACE_MS` | chat-run-lifecycle.ts:197-201 |
+| tool token TTL | max(900_000, inactivity + 900_000) | – | tool-tokens.ts:3-14 |
+
+- **Signals:** POSIX sends `kill(-pgid)`. Win32 and runs without a pgid list the process tree and stop each pid (runs.ts:2148-2167, 2318-2344).
+- **Stall error:** `AGENT_EXECUTION_FAILED`, retryable; `run.terminalTrigger` is `first_output_deadline` or `inactivity_watchdog` (server.ts:14896-14913).
+
+###### Session resume
+
+- **Storage:** table `agent_sessions` with columns `conversation_id`, `agent_id`, `session_id`, `stable_prompt_hash`, `stable_prompt_sections`, `model`, `cwd`, `last_message_id`, `last_input_tokens` and `updated_at`; primary key (conversation_id, agent_id); cascades from `conversations` (db.ts:217-244, 2784-2860).
+- **Who resumes:**
+  - resumesSessionViaCli: claude, codebuddy, codex, opencode
+  - profile stdio: deepseek-harness
+  - also pi-rpc and resumesSessionViaAcpLoad (amr) (server.ts:12660-12663)
+  - ids captured from the stream: codex, opencode, deepseek-harness
+- **Resume is refused when** (agent-session-resume.ts:191-260):
+  - `model_changed`
+  - `cwd_changed`
+  - `missing_cursor`
+  - `conversation_advanced` (another assistant message is now the latest)
+- **New sessions:** each one gets `newSessionId = randomUUID()`, which only claude and codebuddy use (`--session-id`).
+- **When the row is written:** upsert once after delivery; the captured id is used for capturing agents (server.ts:14644-14700).
+- **Resume-failure detectors** (agent-session-resume.ts:433-528), which drive a reseed:
+  - claude: stderr patterns, or a `result` event with is_error, 0 turns and 0 api ms
+  - codex: `no rollout found for thread id`, `thread/resume failed`
+  - opencode: `session not found`, `NotFoundError`
+  - dsh: `DSH_PROFILE_RESUME_(REJECTED|MISMATCH)`
+  - amr: `"kind":"resume_failed"`
+
+###### Pre-spawn failures (code: cause)
+
+- `AGENT_UNAVAILABLE`: unknown id, no bin, or binary not resolved (server.ts:11766-11773, 15072).
+- `BYOK_PROVIDER_REQUIRED`: byok-opencode with no provider (11780-11785).
+- `AGENT_RUNTIME_DEF_INVALID`: bad def timeout (11805-11813).
+- `BAD_REQUEST`: empty message, or a sandbox-imported project (11816-11820, 11878).
+- `AGENT_PROMPT_TOO_LARGE`: one of the three budget checks above.
+- `AMR_AUTH_REQUIRED`: sign-in changed or logged out (12793, 14320, 14355, 15358).
+- `AMR_MODEL_UNAVAILABLE`: empty catalog (server.ts:2887-2893, 14367).
+- `AGENT_EXECUTION_FAILED` with failureDetail `cli_version_incompatible`: the Codex default-model preflight (14479-14520).
+- **Model:** an unknown model is not an error. It is sanitized or falls back to the configured or default model (12709-12738).
+- **Auth probes:** `authProbe` (claude `auth status`, codex `login status`, cursor-agent `status`, 5000 ms) runs only in detection and connection tests (runtimes/detection.ts, connectionTest.ts), not before a run.
+- **Capability probe:** `ensureDetectedRuntimeCapabilities` runs the `--help` capability probe before buildArgs (server.ts:14561); its timeout was not traced.
+- **Child `error` event** after spawn: `AGENT_EXECUTION_FAILED` with err.message (server.ts:16965-16977).
+
+##### Agent output, run writes, failure and cancel
+
+Paths are relative to `vendor/open-design/apps/daemon/src`; `contracts:` means `vendor/open-design/packages/contracts/src`. Abbreviations: `runs` = `runtimes/runs.ts`, `msgs` = `runtimes/chat-run-messages.ts`, `life` = `runtimes/chat-run-lifecycle.ts`.
+
+###### Event envelope, wire and replay
+
+- `emit` (runs:1502-1541): record `{id,event,data,timestamp}`, id counts from 1; in-memory ring of 2000 (runs:733, 1518-1519); first `start` sets `startedAt`; `state.json` saved on `start`/`error`/`end`; line appended to `events.jsonl`; fan-out to SSE clients. While a terminal verdict is pending, every event except `diagnostic` is dropped (runs:1508).
+- Wire (server.ts:3104-3161): `id:`/`event:`/`data: <JSON>`, headers `text/event-stream`, `no-cache, no-transform`, `X-Accel-Buffering: no`; comment `: keepalive` every 25000 ms (server.ts:1861).
+- `GET /api/runs/:id/events` (routes/runs.ts:3271-3283; runs:1954-2096): cursor = `Last-Event-ID` or `?after`; if older than the ring, replays `events.jsonl` with a contiguous-id check while buffering live events; a replay fault only ends the connection. A terminal run with nothing new resends its last record, then closes.
+- Memory TTL after terminal is 30 min (runs:734, 1374-1384); server passes no override (server.ts:8417-8421). Test/dev replay: `OD_REPLAY_EVENTS`, `OD_REPLAY_DIR` (+`.selected`), `OD_REPLAY_SPEED`, `OD_REPLAY_MAX_GAP_MS` (runs:1856-1952).
+
+| SSE event | data | emitter |
+|---|---|---|
+| `start` | `runId, agentId, bin, streamFormat, projectId, cwd, model, reasoning, serviceTier, toolTokenExpiresAt` (+`strategyTask`) | server.ts:15165-15176, 8436-8439 |
+| `agent` | `{type,...}`, below | parsers + daemon |
+| `stdout` | `{chunk}`, plain format only | server.ts:16900-16924 |
+| `stderr` | `{chunk}` after visibility filter; 2000-char tail kept | server.ts:15210-15221, 16929-16932 |
+| `error` | `{message, error: compat ApiError(code,message,init)}`; `stderrTail` may be added (20 lines, 4 KiB) | server.ts:2838-2840, 13524; run-diagnostics.ts:106-107, 565 |
+| `end` | `code, signal, status, terminalAt, resumable, endedWithUnfinishedWork, failureCategory, failureDetail, failureAction, retryable`; optional `mediaTaskFailures, artifactCount, artifactPaths, deliverableSyntaxRepair, deliverableSyntaxValidation, strategyTask` | runs:1713-1740 |
+| `diagnostic` | `{type,...}`: `runtime_close`, `termination_failed`, resume/retry/syntax/continuation notes | server.ts:13831, 17159, 17694, 17905; runs:2376-2386 |
+| `run_retry_attempted`, `run_retry_finished`, `run_resume_attempted`, `steering_message` | retry/resume facts; steer `{runId,length,at}` | server.ts:13939, 13977, 13731; runs:1462, 2480 |
+| `pipeline_stage_*`, `genui_*`, `pipeline_stage_failed` | plugin pipeline, event name = `evt.kind` | server.ts:11508-11513, 11562 |
+
+The typed union (contracts:sse/chat.ts:511-519) omits several of these. `agent` payload types are at contracts:sse/chat.ts:172-447.
+
+###### Parsers and the `agent` sub-types
+
+| streamFormat (runtime defs) | parser | `agent` types / notes |
+|---|---|---|
+| `claude-stream-json` (claude, codebuddy, amp) | runtimes/claude-stream.ts | `status` (729-742, 997), `thinking_tokens` 769, `request_usage` 804, `text_delta`/`thinking_delta` 549-573, `thinking_start` 1015, `tool_use` 336, 474-490, `tool_input_delta/target/progress` 1054-1119, `tool_result` 880-892, `turn_end` 257, `usage` 898-916 (`isError`), `error` 866-872 and 931-945 (`terminal:true`, code `AGENT_PROMPT_TOO_LARGE` / subtype / `result_error`), `raw` 697, 711, `fabricated_role_marker` 569-571 |
+| `json-event-stream`: opencode (opencode, byok-opencode, mimo), codex, cursor-agent, antigravity; gemini and kimi branches also exist | runtimes/json-event-stream.ts:1495-1564 | `status, text_delta, thinking_delta, tool_use, tool_result, tool_in_flight, usage, error`; unknown or bad line -> `raw` (1516, 1529); Codex emits one error per parser, reconnect notices become `status agent_reconnecting` (1164-1195) |
+| `qoder-stream-json` | runtimes/qoder-stream.ts:76-175 | status, text/thinking, usage, error, raw; `is_error` result -> `usage` then `error` (142-158) |
+| `copilot-stream-json` | copilot-stream.ts:33-132 | status, text/thinking delta, tool_use, tool_result, usage (`stopReason` completed/error), raw |
+| `acp-json-rpc` (amr, devin, hermes, kilo, kimi, kiro, reasonix, trae-cli, vibe) | agent-protocol/acp/session.ts | status, text/thinking, tool_use, tool_result, tool_in_flight, usage, diagnostic; separate `error` channel |
+| `pi-rpc`; `dsh-profile-jsonl` | agent-protocol/pi-rpc/{events,session}.ts; agent-protocol/dsh-profile/session.ts | status, text/thinking (incl. `thinking_end`), tool_use, tool_result, usage, error |
+| Codex app-server | agent-protocol/codex-app-server/{session,normalize}.ts (defs/codex.ts:628) | frame mapping not traced |
+| `plain` (aider, atomcode, deepseek, grok-build, qwen) | none; raw stdout | `stdout` events |
+
+- Dispatch: server.ts:16307-16925. json/qoder/pi/dsh/codex-app use `sendAgentEvent` (16201-16297): parser `error` becomes SSE `error`, `status.sessionId` captured. Claude, Copilot and ACP have own wrappers ending in `emitAgentEvent` (16145-16199: panel-grammar strip, tool timing, TodoWrite/truncation capture, tool-loop guard).
+- Text filters (server.ts:15878-16024) strip title / next-steps / artifact-focus markers and role markers; daemon adds agent types `conversation_title, next_steps, artifact_focus` (15894-15950), `done_key` (15189), `tool_loop` (16132), `artifact` (17501), `live_artifact[_refresh]` (1633-1670), `diagnostic`. Which formats pass through which filter: not fully traced.
+- `send()` (server.ts:13377-13527) runs the OD Next protocol rewrite, collects `askUserScanText` (256 KiB, 2046), checks the done marker, persists to the message, then emits. Direct `runs.emit` calls skip message persistence.
+- Event size budget 64 KiB JSON / 16 KiB string (runtimes/run-event-payload-budget.ts:50-53).
+
+###### Who writes the assistant message (daemon and web both)
+
+| when | writer and effect |
+|---|---|
+| `POST /api/runs` | daemon seeds the user message (routes/runs.ts:2316-2329) and claims the assistant row (services/internal-run-service.ts:143-193; msgs:762-880): empty content/events, `run_id`, `run_status`, `started_at`; rebinding clears events and batches; refusal `active`/`scope` drops the run |
+| during | msgs:240-330: deltas coalesce, flush at 250 ms or 64 KiB, any non-delta flushes at once -> `message_event_batches` (db.ts:3717-3750). Mapping msgs:446-737: `start`->status `starting`, `stdout`->text, `error`->status `error`; `stderr`, `diagnostic` events, `tool_input_*` and transient ACP labels (515-521) are not stored |
+| same-run retry | second `start` drops trailing text/thinking (msgs:224-238; db.ts:3797) |
+| terminal | `finishRun` -> finalize (server.ts:11717-11721): merge batches into `events_json`, append marker-stripped text to `content`, delete batches (db.ts:3752-3773); failure fields merged into the error status event (msgs:373-437) |
+| after `wait` | `run_status`, `ended_at` (only if queued/running), `cancel_origin` (plugins/share-helpers.ts:261-292; routes/runs.ts:2884; server.ts:17917; routines 18615-18630) |
+| success | `produced_files_json` only if NULL, max 64, newest first (runtimes/run-produced-files.ts:126-152; server.ts:12505); late media file prepended (231-289) |
+| web | `PUT /api/projects/:id/conversations/:cid/messages/:mid` (routes/project/conversations.ts:695-749; web `state/projects.ts:1558`), guarded by `mergeMessageWriteForDaemonBacked` (461-620); `upsertMessage` keeps daemon events/content while batches exist or the run is non-terminal (db.ts:3321-3339); `telemetryFinalized` stamps `telemetry_finalized_at` |
+
+###### Tables written
+
+| table | columns / writers |
+|---|---|
+| `messages` | db.ts:246-270 plus ALTERs 483-540 (`run_id, run_status, last_run_event_id, comment_attachments_json, forked_into_json, cancel_origin`, ...) |
+| `message_event_batches` | `id, message_id, events_json, created_at` (db.ts:279-288) |
+| `agent_sessions` | PK `(conversation_id, agent_id)`; `session_id, stable_prompt_hash, stable_prompt_sections, model, cwd, last_message_id, last_input_tokens, updated_at` (db.ts:217-244, 2784-2835). Upsert: success (server.ts:14650-14715, 17538-17588, 17804), resumable failure (14061-14073), post-tool retry (13920), canceled profile-stdio (16952). Delete: db.ts:3015; server.ts:13872, 16543, 17146 |
+| `strategy_task_executions`, `strategy_task_runs` | strategies/task-store.ts:241-320. Lifecycle on start/end/resume (server.ts:8430-8440). Terminal reconcile: canceled->`canceled`, failed->`completed` with `deliverable_valid=0` (task-store.ts:809-855) |
+| `strategy_task_intent_resolution`, `strategy_task_run_write_evidence` | strategies/od-next/intent-resolution-store.ts:25-45 |
+| `chat_artifact_blobs`, `chat_artifact_snapshots`, `message_artifacts`, `workspace_artifacts` | chat-artifacts/store.ts:145-223; capture on success (server.ts:12487-12556) |
+| `amr_terminal_report_outbox` | agent `amr` only (storage/amr-terminal-report-outbox.ts:66, 81; server.ts:8484) |
+
+###### Files written (`<data>` = `RUNTIME_DATA_DIR`)
+
+- `<data>/runs/<id>/state.json`: schemaVersion 1, fields at runs:567-681; atomic `<path>.<pid>.<uuid>.tmp` + rename, mode 0600 (554-565). Saved at create, start/error/end, terminal (twice, before `end`), steer, resume, delivery/validation updates (1142-1372). `drop()` deletes it (2623).
+- `events.jsonl` in the same folder: append stream, closed after `end`, never reopened (runs:1473-1500, 1745-1766).
+- Same folder: `agent-process-<pid>.json` (`schemaVersion, runId, pid, processGroupId, spawnedAtMs, spawnReturnedAtMs, launchPath, ownerPid, ownerStartedAtMs`; a failed write kills the child) and staged `agent-stdin-<uuid>.prompt`, 0600 (runtimes/agent-process.ts:44-48, 94-97, 184-216). Antigravity log `<tmpdir>/od-agy-<runId>.log`, removed at close (server.ts:14429-14432, 17959).
+- Project files: the agent writes into its cwd. Daemon snapshots before spawn and diffs at end (server.ts:12348-12452): sha1 up to 1 MiB, skips dot dirs and `node_modules, dist, build, .next, .cache, .turbo` etc, caps 5000 (run-artifact-fs.ts:124-187). Two open runs on one cwd -> tool-stream counts instead (533-548). Failed/canceled runs resolve this through `onFinalize` (server.ts:12620-12627). `runtimes/run-artifacts.ts` only classifies events for analytics.
+- Sidecar `<file>.artifact.json` (projects.ts:965-967). At close, any status, not awaited: each touched `.html/.htm` (mtime + 1000 ms >= start) lacking one gets an inferred manifest with `metadata.inferred/reconciled` (server.ts:17420-17445; projects.ts:43, 61-64, 969-1025).
+- Plain success only: up to 50 `<artifact>` blocks from stdout become project files plus sidecars under unique names (server.ts:17446-17531; runtimes/plain-stream.ts:42-44, 76-185); `writeProjectFile` may reject a regressed stub (projects.ts:864-962).
+- Success also: AI HTML versions under `<projects>/<id>/.file-versions/` (project-file-versions.ts:15, 96; server.ts:12557-12616); prototype `metadata.entryFile` may be set (17651-17667); chat-artifact blobs (store root server.ts:1465, layout not traced).
+- Telemetry receipts: `state.json` keys `terminalLifecycle, telemetryDelivery, analyticsRecovery, langfuseCompletedAt` (runs:1230-1348); `<data>/task-telemetry-receipts/<sha256(taskExecutionId)>.json` (observability/task-telemetry-receipt.ts:16-30); fallback report after 15000 ms (server.ts:2042, 8595-8638). Run notices are memory only, cap 200 (runtimes/run-notices.ts:68-100).
+
+###### Success / failure decision (child `close`, server.ts:16979-17964), in order
+
+1. Ignore a superseded attempt or watchdog-retried one (16985-16992), or a pending finish (16996).
+2. Failed native resume: clear session, auto-reseed once with full transcript, else fail (17109-17178).
+3. ACP fatal error, then parser stream error, seen before cancel -> `failed`, even if cancel was requested later (17179-17187; code 0 becomes 1).
+4. Non-zero exit auth/AMR checks -> `AGENT_AUTH_REQUIRED` etc (17188-17214).
+5. Empty output: exit 0 with no `text_delta`/`artifact` for qoder, pi, dsh, codex app-server, json-event-stream (16475-16872, 15803-15806, 17218-17231); other formats only when stdout was empty or an auth message (17257-17303).
+6. `classifyChatRunCloseStatus` (life:67-101): cancel->canceled; code 0; ACP clean completion with SIGTERM, exit 130 or daemon-requested shutdown; artifact-quiet kill; non-zero (non-null) code with an artifact written; `turnCompletedCleanly`; else failed.
+7. Failed: error text from Claude diagnosis, service classifier, OpenCode log, or rewrite; may emit no `error` at all (17343-17412).
+8. Succeeded: deliverable/syntax check, chat artifacts, HTML versions, session save, OD Next continuation (17589-17891), then `finishWithRetryDecision` (13787-14101).
+
+- Pitfall: an empty reply that is not retried is **converted to `succeeded`** with diagnostic `empty_reply_ended_normally` (13985-14001). Auth variants pass no empty-reply payload and stay failed.
+- Claude `result` closes stdin unless `stopReason` is `tool_use`; `isError` withholds `turnCompletedCleanly` (life:114-148).
+- Other failures: `AGENT_UNAVAILABLE` (15072-15080), spawn throw (15501-15514), stdin error other than EPIPE/EOF (15479-15493), child `error` (16965-16977), starter rejection (runs:1949-1951). Guards `ROLE_MARKER_HALLUCINATION`, `TOOL_LOOP_DETECTED` send error then SIGTERM (16043-16113). Critique orchestrator path finishes separately (15733-15775).
+- `errorCode`: last `error` event wins (runs:687-693, 1509-1513); fallback `AGENT_SIGNAL_<sig>`, `AGENT_EXIT_<n>`, `AGENT_TERMINATED_UNKNOWN` (run-result.ts:31-49).
+- Retry (same run id, back to `queued`, old process tree must be quiescent; server.ts:13584-13686): max 1; needs retryable transient failure and no visible output, tool call, artifact write or cancel; backoff 500 ms (rate limit 1000), x2, cap 8000, jitter in upper half (run-retry-policy.ts:14-57, 176-286). Post-tool native-session continue is a separate path, delay 0 (113-162).
+- `resumable` = failed, CLI session resume, live session id, committed tool/artifact work, and retryable stream/5xx/network/demand/routing or inactivity failure (server.ts:14027-14039; run-failure-classification.ts:872-895).
+- `endedWithUnfinishedWork` = truncated, or (succeeded + media failure), or unfinished todos unless done marker or question form on success (runs:1660-1704; server.ts:2064-2074).
+- Terminal order (`commitFinish`, runs:1638-1771): `beforeFinish`, set fields, persist, `onTerminal`, `onFinalize`, persist, emit `end`, close clients/waiters/log. First claim wins; later ones counted duplicate/late (1774-1818).
+
+###### Watchdogs
+
+- Inactivity 600000 ms; `OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS` (0 off, max 24 h) beats the def (amr, copilot 30 min). First output 0 = off, `OD_CHAT_RUN_FIRST_OUTPUT_TIMEOUT_MS` (amr 120000), armed only by ACP `waiting_for_first_output` (life:1-56; defs/amr.ts:699-704; defs/copilot.ts:79; server.ts:16635).
+- A stall sends `error` (`AGENT_EXECUTION_FAILED`, or an OpenCode log code), sets `terminalTrigger` `inactivity_watchdog` / `first_output_deadline`, runs the retry decision as `failed`, then signals the child (server.ts:14845-14937).
+- After a live artifact registers, quiet period 60000 ms (`OD_CHAT_RUN_ARTIFACT_QUIET_PERIOD_MS`) ends the run as success. Kill grace `OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS` 3000: SIGTERM now and at 1x, SIGKILL at 2x (server.ts:14730-14937). ACP: `OD_ACP_STAGE_TIMEOUT_MS` (life:203-213).
+
+###### Cancel, steer, shutdown, restart
+
+1. `POST /api/runs/:id/cancel` (routes/runs.ts:3340-3405): cancel the strategy task first (3 tries, 409 `STRATEGY_TASK_CANCEL_CONFLICT`), target its active run, await, reply `{ok:true,run}`.
+2. `cancel` (runs:2497-2549): set flags (`user_stop`), drop retry timer; no child -> finish `canceled`/`SIGTERM`. ACP/pi: `abort()`, wait `PI_ABORT_GRACE_MS` 3000. Others: close stdin.
+3. Process group SIGTERM, wait `OD_CHAT_RUN_CANCEL_GRACE_MS` (else shutdown grace, 3000), SIGKILL, wait `OD_CHAT_RUN_CANCEL_FORCE_WAIT_MS` 500; 25 ms polling; survivors -> `termination_failed` (runs:2136-2183, 2224-2412). Windows walks process snapshots.
+4. `end` waits for termination; the `close` handler can claim the verdict first, so `code`/`signal` (and even status, step 3 above) come from it.
+- Steer `POST /api/runs/:id/steer` (routes/runs.ts:3415-3498): `{text}`; 409 `RUN_STEERING_UNSUPPORTED` / `RUN_STEERING_CLOSED`; only `promptInputFormat: 'stream-json'` (claude, codebuddy). Writes `{"type":"user","message":{"role":"user","content":[{"type":"text","text":...}]}}\n` to open stdin (runtimes/run-steering.ts:76-129; runs:2460-2488; server.ts:17983-18007), emits `steering_message`, then route saves a user message.
+- Shutdown: SIGINT/SIGTERM (daemon-startup.ts:176-185; second signal exits) -> server.ts:18811-18831 -> `shutdownActive` (runs:2551-2581): origin `daemon_shutdown`, grace `OD_CHAT_RUN_SHUTDOWN_GRACE_MS` 3000 (life:197-201), kill wait 500, finish `canceled`.
+- Boot: reap leftover agents only after owner/pid identity checks, delete stale staged prompts (server.ts:3266; runtimes/agent-process.ts:348-398, 505-553). Reconcile, not awaited (server.ts:8681-8709): non-terminal state -> `canceled`, `cancelOrigin daemon_shutdown`, `errorCode DAEMON_RESTARTED`, trigger and recovery reason `daemon_restart`, time = last activity (runtimes/run-restart-recovery.ts:40-89); queued/running messages take run status, else `failed`; restart-canceled rows get no status event, so batches stay unfolded (runtimes/run-terminal-reconciliation.ts:300-348, 375-503). Hydration synthesizes `end` (older failed records also `error`) in memory only (runs:845-949).
+- Idempotency: same `clientRequestId` reuses the run, different fingerprint conflicts (runs:1151-1175).
+
+###### Feedback, AG-UI, result package
+
+- `POST /api/runs/:id/feedback` (routes/chat.ts:112-189): body `rating` positive|negative, `reasonCodes` (allowlist 47-61), `hasCustomReason, customReason`; 400 `INVALID_RUN_ID, INVALID_FEEDBACK_CONTEXT` (caller sent project/conversation/message id), `INVALID_RATING`; 404; write auth; 202 `accepted` | `skipped_consent` | `skipped_no_sink` (server.ts:8711-8720; langfuse-bridge.ts:1889-1948). Writes no message row; may queue evidence.
+- `GET /api/runs/:id/agui` (routes/runs.ts:3285-3338): ring only, no journal; passes only kinds at 758-770 via `@open-design/agui-adapter`, so of daemon events only `end`, pipeline and genui names match (`start`, `agent`, `error` are filtered). Adapter mapping not traced.
+- `GET /api/runs/:id/result-package` (routes/runs.ts:3112-3212): resolves strategy `terminalRunId ?? latestRunId`; schema `open-design.run-result-package.v1` with `run, strategyTask?, workspace, events.logPath, project{id,name,fileCount}, artifacts[]` from project files having manifests; 409 invalid task/skill state, 500 `WORKSPACE_ENUMERATION_FAILED`.
+
+Not traced: failure classifier rules, Codex app-server and ACP/pi internals, manifest validation schema, analytics/Langfuse replay detail, revoked-workspace cancel (server.ts:8516-8545) beyond its call.
+
+#### Remaining run cards
+
+A proposal; the lead decides. Each stays behind `SPEKIN_ENGINE_RUNS=rust` (default daemon) until a parity scenario compares both servers' event streams and written files for the same mock run.
+
+1. **One writer for a run.** Rust creates the run, spawns the mock claude, parses its stream-json, and writes the run folder, messages and event batches; legacy prompt path only; no skills or design system.
+2. **Cancel, failure, watchdogs, restart recovery** for that one agent.
+3. **Prompt parity:** the legacy composer with golden tests, then the OD Next bundle (the default composer, so nothing becomes default before it).
+4. **Files and artifacts** written at the end of a run, session resume, steering, retries.
+5. **Further agents**, one stream format at a time; Codex's app-server protocol on its own card.
+
 ## Not checked yet
 
 - Multi-user and auth (S02 sign-in stays the drawn flow; live mode is single-user on the owner's machine).
 - Cost of a real CLI run (the Local CLI uses the owner's own subscription; the ledger records tokens only).
 
-## Where it stands (lead, 30 Nov 2026)
+## Where it stands (lead, 1 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `main`. Read AGENTS.md, then this section, then [OD-B8](#od-b8-runs-read-side-in-rust-30-nov-2026) and its "Remaining run cards". Next step: the first remaining run card (a run start in Rust behind `SPEKIN_ENGINE_RUNS`, at parity with the daemon), one card per pull request, worker on Antigravity (`agy -p "<prompt>" --model gemini-4-neon-medium --effort medium --dangerously-skip-permissions --settings tools/workers/agy-settings.json`, prompt example `tools/workers/prompt-core-OD-B8.txt`). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `npm run e2e:live` (all proofs), GitHub CI 3/3.
+
+**Merged 1 Dec:** OD-C14 (#129, OpenDesign's Home owns "/" in live mode; S27 at "/spekin"), OD-C15 (#130, "Spekin projects" button on OpenDesign's rail), the od-a1 fix (#132, the cloud is off in od-a1 so `npm run e2e:live` runs beside the always-on app, which holds 8791), OD-B8 (#131, run list, status and event replay read from Rust; built by an Antigravity Neon 4 worker, finished and verified by the lead).
+
+**Full check on main, 1 Dec (lead, owner's Mac with the always-on app running):**
+
+| Check | Result |
+|---|---|
+| `npm run gate` | exit 0; vitest 710/710 before OD-B8 (733 on the OD-B8 branch); Rust suites pass; contracts current |
+| Sample (demo) mode: `npm run harness` | 163/163 states (26 live-only OpenDesign states skipped by design) |
+| Sample (demo) mode: `npm run e2e:sweep` | 163/163 (no errors, no sideways scroll at 1024, reduced motion) |
+| Live mode: `npm run e2e:live` | 12/12 proofs on the OD-B8 branch merged with main (od-a1 to od-a11, od-b5, od-b7, od-b8) |
+| Live mode, other track: od-c.mjs, od-c8.mjs, od-c15.mjs | all pass (fresh data folder, ports 5197/8777-8779) |
+| Always-on app after the merge | restarted; `/`, `/spekin`, `/od/api/health`, `/api/projects` 200; tailnet without token 401 |
+| GitHub CI | 3/3 on #130, #131, #132 |
+
+The local gate used to fail on `src/fonts.test.ts` because of an old, git-ignored file `docs/design/spekin-canvas/project/Index.dc.html` (a 22 Nov coverage matrix loading Google Fonts, built by nothing now). The lead moved it out of the repo folder; CI never had it. If it reappears, delete it.
+
+**Open:**
+- VPS (docs/handoff/vps-deploy.md): the owner adds the DNS A record and the Google redirect URI, then the browser proof.
+- At 1024 px OpenDesign's own rail stays under the main panel even when expanded (Home, Community and the OD-C15 button can't be clicked there).
+- Worktree `../Spekin-oda13` (branch `od-a13-lock-wording-local`) holds uncommitted work from 30 Nov (20 files: od-app/main.tsx, tailnet-gate.ts, live proofs). No card describes it and no session is working in it; the lead has to read it and either make it a card or drop it.
+- Run starts, steering and cancelling in Rust: the remaining run cards under OD-B8.
+- Draw the live states on the canvas (from the 30 Nov list below).
+
+Not checked on 1 Dec: real (not mock) agent runs, a reboot of the Mac, tablet and phone on OpenDesign's screens, the VPS.
+
+## Where it stood (lead, 30 Nov 2026)
 
 **Phase A is done.** Merged to main: OD-A1 (#95), OD-A2 (#103), OD-A3 (#107), OD-A3b (#110), OD-A7 (#109), OD-A4 (#111), OD-A5 (#112), OD-A6 (#113). Phase B so far: OD-B0 (#98), OD-B1 health and agents (#105), OD-B2 projects (#106). OD-B6 (agent model lists in Rust; the agent list is read from Rust) is pushed on branch `od-b6-agent-models`, not merged ([OD-B6](#od-b6-agent-model-lists-in-rust-30-nov-2026)). OD-B7 (conversations in Rust; their reads come from Rust) is pushed on branch `od-b7-conversations`, not merged ([OD-B7](#od-b7-conversations-in-rust-30-nov-2026)). The other lead session's track: OD-C1 to OD-C13 (see opendesign-parity.md).
 
@@ -1145,3 +1661,10 @@ Reminders:
 - Known CI flake: the state gate once timed out on S36:source (#111); a rerun passed and it passes locally 6/6.
 - `tools/e2e/live/od-c*.mjs` (the other track's proofs) do not start the app: start `npm run app` on free ports and pass `APP_URL`.
 - Lead workflow: merge only when every check exists and passed. Workers ran as `claude -p` with `--settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` (Code Mode only turns on through --settings), Sonnet 5.5 at high effort, one worktree each. A worktree with the submodule can't be removed by `git worktree remove`; reuse it.
+
+
+## Always on (30 Nov 2026)
+
+`tools/app/install-mac.sh` installs LaunchAgent `com.yravg.spekin.app`. It runs `npm run app` at login and restarts it if it stops (KeepAlive, 30 s throttle). It also keeps `tailscale serve --https=8447` pointing at :5173 and replaces the sample-data `com.yravg.spekin-preview` agent. Logs: `~/.local/share/spekin/logs/app.log`. That log holds the token link: open it once per device, the cookie lasts 30 days. Undo: `tools/app/install-mac.sh --remove`.
+
+Checks: local :5173 200; tailnet without a token 401; with the token 302, then app 200 and `/od/api/health` 200. After killing the app, launchd restarted it with a new pid and health came back 200. Not checked: a full reboot, and a browser click-through over the tailnet. A plain `http://100.x:port` link like Clausarium's is not offered, because the OD-A11 gate (D-TAIL-1) only admits `*.ts.net` over HTTPS with the token.

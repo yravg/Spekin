@@ -17,7 +17,7 @@ mod comments;
 pub(crate) mod db;
 mod events;
 mod messages;
-mod tasks;
+pub(crate) mod tasks;
 mod threads;
 
 use axum::{

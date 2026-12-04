@@ -1,0 +1,15 @@
+{
+  "method": "GET",
+  "path": "/api/runs/meranti-run-bare/events",
+  "query": "",
+  "headers": {},
+  "body": null,
+  "status": 200,
+  "kind": "events",
+  "events": [],
+  "ended": true,
+  "responseHeaders": {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache, no-transform"
+  }
+}

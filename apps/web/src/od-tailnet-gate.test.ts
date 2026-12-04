@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // Imported by a name TypeScript does not follow, so the gate's node imports stay out of the web check
 // (as vite-od.ts). `npm run gate` runs this file.
 const GATE = '../od-app/tailnet-gate';
-const { fromThisComputer, guardServer, tokenReader } = await import(/* @vite-ignore */ GATE);
+const { fromThisComputer, guardServer, tokenReader, frontUser, frontFromEnv } = await import(/* @vite-ignore */ GATE);
 
 // OD-A11 (D-TAIL-1): a request from another device reaches the live app only with the install's
 // secret. A real HTTP server stands in for vite; its handler is whatever lies behind the gate.
@@ -367,5 +367,71 @@ describe('the token file', () => {
     writeFileSync(at, two);
     expect(read()).toBe(two);
     expect(tokenReader(undefined)()).toBeNull();
+  });
+});
+
+// The VPS: Google sign-in (oauth2-proxy on the same machine) names who signed in.
+describe('behind a sign-in proxy (SPEKIN_FRONT_*)', () => {
+  const PUB = 'spekin.example.io';
+  const front = { host: PUB, emails: ['Owner@Example.com'] };
+  const viaProxy = (more: Record<string, string> = {}) => ({ host: PUB, 'x-forwarded-for': '203.0.113.9', 'x-forwarded-proto': 'https', 'x-forwarded-email': 'owner@example.com', ...more });
+  let fs: Server;
+  let fport = 0;
+  let fseen: { url: string; headers: IncomingHttpHeaders }[] = [];
+  const fask = (path: string, headers: Record<string, string>, method = 'GET') =>
+    new Promise<Answer>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: fport, path, method, headers }, (res) => {
+        let body = '';
+        res.on('data', (c) => (body += c));
+        res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  beforeEach(async () => {
+    fseen = [];
+    fs = createServer((req, res) => {
+      fseen.push({ url: req.url!, headers: { ...req.headers } });
+      res.end('APP');
+    });
+    guardServer(fs, { token: () => null, webPort: 5173, front });
+    await new Promise<void>((done) => fs.listen(0, '127.0.0.1', done));
+    fport = (fs.address() as AddressInfo).port;
+  });
+  afterEach(() => new Promise<void>((done) => void fs.close(() => done())));
+
+  it('lets the listed address in, made local, with no token on this machine', async () => {
+    const a = await fask('/', viaProxy());
+    expect(a.status).toBe(200);
+    expect(a.body).toBe('APP');
+    expect(fseen[0]!.headers.host).toBe('127.0.0.1:5173');
+    expect(fseen[0]!.headers['x-forwarded-email']).toBeUndefined();
+    expect(fromThisComputer(fseen[0]!.headers)).toBe(true);
+  });
+  it('refuses another address, no address, and the wrong host', async () => {
+    expect((await fask('/', viaProxy({ 'x-forwarded-email': 'someone@example.com' }))).status).toBe(401);
+    const none = viaProxy();
+    delete none['x-forwarded-email'];
+    expect((await fask('/', none)).status).toBe(401);
+    expect((await fask('/', viaProxy({ host: 'evil.example.io' }))).status).toBe(401);
+    expect((await fask('/', viaProxy({ host: 'yard.tail1234.ts.net' }))).status).toBe(401);
+    expect(fseen).toHaveLength(0);
+  });
+  it('keeps the cross-site rules: a change from another origin is 403, from its own page goes on', async () => {
+    expect((await fask('/api/projects', viaProxy({ origin: 'https://evil.example.io' }), 'POST')).status).toBe(403);
+    expect((await fask('/api/projects', viaProxy(), 'POST')).status).toBe(403);
+    const own = await fask('/api/projects', viaProxy({ origin: 'https://' + PUB }), 'POST');
+    expect(own.status).toBe(200);
+    expect(fseen.at(-1)!.headers.origin).toBe('http://127.0.0.1:5173');
+  });
+  it('believes the header only from a loopback peer, and reads the env', () => {
+    const h = { host: PUB, 'x-forwarded-email': 'OWNER@example.com ' };
+    expect(frontUser(h, '127.0.0.1', front)).toBe('owner@example.com');
+    expect(frontUser(h, '10.0.1.5', front)).toBeNull();
+    expect(frontUser(h, '127.0.0.1', null)).toBeNull();
+    expect(frontUser({ ...h, 'x-forwarded-email': ['owner@example.com', 'x'] }, '127.0.0.1', front)).toBeNull();
+    expect(frontFromEnv({ SPEKIN_FRONT_HOST: PUB, SPEKIN_FRONT_EMAILS: 'a@b.io, bad, c@d.io' })).toEqual({ host: PUB, emails: ['a@b.io', 'c@d.io'] });
+    expect(frontFromEnv({ SPEKIN_FRONT_HOST: PUB })).toBeNull();
+    expect(frontFromEnv({})).toBeNull();
   });
 });

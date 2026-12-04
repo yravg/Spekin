@@ -74,6 +74,11 @@ impl EngineProjects {
         })
     }
 
+    /// The engine's run folders (OD-B8).
+    pub fn runs(&self) -> PathBuf {
+        self.files.with_file_name("runs")
+    }
+
     /// The engine's database, when it is there. Asked each time: the engine may start later.
     fn engine(&self) -> Option<&Path> {
         self.database.is_file().then_some(self.database.as_path())

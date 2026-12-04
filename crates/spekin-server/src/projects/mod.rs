@@ -45,6 +45,10 @@ pub(crate) use store::{EngineProjects, ProjectDoc};
 
 type Answer = Result<Json<Value>, Refusal>;
 
+pub(crate) fn engine_projects(state: &AppState) -> Result<&EngineProjects, Refusal> {
+    projects(state)
+}
+
 fn projects(state: &AppState) -> Result<&EngineProjects, Refusal> {
     state.engine_projects.as_ref().ok_or_else(|| {
         Refusal::new(
@@ -101,7 +105,7 @@ fn body_fields(headers: &HeaderMap, body: &Bytes) -> Result<Map<String, Value>, 
 
 /// Whether the request speaks for a workspace member, which binds what it makes to a cloud
 /// workspace. Workspaces are not ported.
-fn in_a_workspace(headers: &HeaderMap) -> bool {
+pub(crate) fn in_a_workspace(headers: &HeaderMap) -> bool {
     ["x-od-workspace-id", "x-od-workspace-member-id"]
         .iter()
         .all(|name| headers.get(*name).is_some_and(|v| !v.is_empty()))
