@@ -79,6 +79,13 @@ async fn main() {
     {
         state = state.with_engine_started(at);
     }
+    // OD-B9: run starts in Rust only when asked for; the daemon starts them otherwise.
+    if std::env::var("SPEKIN_ENGINE_RUNS").as_deref() == Ok("rust") {
+        let root = std::env::var_os("SPEKIN_OD_ROOT")
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from);
+        state = state.with_engine_runs(root);
+    }
     // Reference images older than thirty days go at start; the app starts the engine first.
     let purge = state.clone();
     tokio::spawn(async move {

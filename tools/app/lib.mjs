@@ -43,6 +43,10 @@ export function appConfig(env, home, root) {
   if (twice !== undefined) throw new Error('port ' + twice + ' is set for two services; SPEKIN_OD_PORT, SPK_API_PORT and SPK_WEB_PORT (and SPEKIN_CLOUD_PORT) must differ');
   const engineRoutes = env.SPEKIN_ENGINE_ROUTES || DEFAULT_ENGINE_ROUTES;
   if (engineRoutes !== 'daemon' && engineRoutes !== 'rust') throw new Error('SPEKIN_ENGINE_ROUTES must be "daemon" or "rust", not "' + engineRoutes + '"');
+  // OD-B9: who starts a run. "rust" needs the Rust routes too (a Rust run's status, events and stop go there).
+  const engineRuns = env.SPEKIN_ENGINE_RUNS || 'daemon';
+  if (engineRuns !== 'daemon' && engineRuns !== 'rust') throw new Error('SPEKIN_ENGINE_RUNS must be "daemon" or "rust", not "' + engineRuns + '"');
+  if (engineRuns === 'rust' && engineRoutes !== 'rust') throw new Error('SPEKIN_ENGINE_RUNS=rust needs SPEKIN_ENGINE_ROUTES=rust');
   const data = env.SPEKIN_DATA ? (isAbsolute(env.SPEKIN_DATA) ? env.SPEKIN_DATA : resolve(root, env.SPEKIN_DATA)) : join(home, '.spekin');
   const target = env.CARGO_TARGET_DIR ? (isAbsolute(env.CARGO_TARGET_DIR) ? env.CARGO_TARGET_DIR : resolve(root, env.CARGO_TARGET_DIR)) : join(root, 'target');
   return {
@@ -56,6 +60,7 @@ export function appConfig(env, home, root) {
     cloud,
     cloudPort,
     engineRoutes,
+    engineRuns,
     cloudDataDir: join(data, 'cloud'),
     velaBin: join(target, 'debug', process.platform === 'win32' ? 'spekin-vela.exe' : 'spekin-vela'),
   };
@@ -86,6 +91,9 @@ export function daemonEnv(base, cfg) {
     OD_WEB_PORT: String(cfg.webPort),
     OPEN_DESIGN_VELA_TELEMETRY: '0',
     OD_NEXT_TASK_OBSERVABILITY_MODE: 'off',
+    // OD-B9: Rust writes the legacy run, so with SPEKIN_ENGINE_RUNS=rust the daemon composes legacy runs too
+    // and both servers start a run the same way.
+    ...(cfg.engineRuns === 'rust' ? { OD_NEXT_STRATEGY_ROLLOUT: 'off' } : {}),
   };
 }
 
@@ -109,7 +117,12 @@ export function serverEnv(base, cfg, odStartedAt) {
   const started = odStartedAt === undefined ? {} : { SPEKIN_OD_STARTED_AT: String(odStartedAt) };
   // SPEKIN_DATA is absolute here: the server keeps real projects in `projects/` beside the daemon's `od/`.
   // OD-B5: the server also lists agents, so it finds the cloud's as the daemon does.
-  return { ...withSpekinCloud(shell, cfg), ...started, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort };
+  return { ...withSpekinCloud(shell, cfg), ...started, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort, ...runsEnv(cfg) };
+}
+
+/** OD-B9: the Rust server starts runs only when told to, and then needs the engine's install for its skills folders. */
+function runsEnv(cfg) {
+  return cfg.engineRuns === 'rust' ? { SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_OD_ROOT: cfg.odDir } : { SPEKIN_ENGINE_RUNS: 'daemon' };
 }
 
 export function webEnv(base, cfg) {
@@ -117,7 +130,7 @@ export function webEnv(base, cfg) {
   // The live app reaches both back ends through the dev proxy, never directly.
   delete env.VITE_API_BASE;
   // OD-A11: the web server asks other devices for this install's token.
-  return { ...env, SPEKIN_TAILNET_TOKEN_FILE: tailnetTokenFile(cfg.data), VITE_SPK_DATA: 'api', SPK_WEB_PORT: String(cfg.webPort), SPK_API_PORT: String(cfg.apiPort), SPEKIN_OD_PORT: String(cfg.odPort), SPEKIN_ENGINE_ROUTES: cfg.engineRoutes };
+  return { ...env, SPEKIN_TAILNET_TOKEN_FILE: tailnetTokenFile(cfg.data), VITE_SPK_DATA: 'api', SPK_WEB_PORT: String(cfg.webPort), SPK_API_PORT: String(cfg.apiPort), SPEKIN_OD_PORT: String(cfg.odPort), SPEKIN_ENGINE_ROUTES: cfg.engineRoutes, SPEKIN_ENGINE_RUNS: cfg.engineRuns };
 }
 
 /** `stamp` is what the last build recorded: the submodule commit and the Node ABI (native modules). */

@@ -256,6 +256,15 @@ pub struct AppState {
     engine_url: Option<String>,
     /// OD-B8: when the engine now running started, in milliseconds; `None` when not told.
     engine_started: Option<i64>,
+    /// OD-B9: `SPEKIN_ENGINE_RUNS=rust`: this server may start runs (default: the daemon does).
+    engine_runs_rust: bool,
+    /// OD-B9: the runs this server started.
+    live_runs: Arc<runs::live::LiveRuns>,
+    /// OD-B9: OpenDesign's checkout (`SPEKIN_OD_ROOT`), whose skill and design-system folders an
+    /// agent may read, as the daemon grants them.
+    od_root: Option<std::path::PathBuf>,
+    /// OD-B9: the claude CLI to spawn, when not found as the daemon finds it (tests).
+    agent_bin: Option<std::path::PathBuf>,
     /// OD-A5: one reference upload at a time.
     uploads: Arc<tokio::sync::Mutex<()>>,
     /// OD-A10: one decision on a style draft at a time.
@@ -289,6 +298,10 @@ impl AppState {
             agents: Arc::new(agents::AgentHost::from_process()),
             engine_url: None,
             engine_started: None,
+            engine_runs_rust: false,
+            live_runs: Arc::default(),
+            od_root: None,
+            agent_bin: None,
             uploads: Arc::default(),
             design: Arc::default(),
         }
@@ -302,6 +315,19 @@ impl AppState {
 
     /// When the engine now running started (`SPEKIN_OD_STARTED_AT`, milliseconds): a run that ended
     /// before then is one the engine reads from its folder too (OD-B8).
+    /// OD-B9: let this server start runs (`SPEKIN_ENGINE_RUNS=rust`), with OpenDesign's checkout.
+    pub fn with_engine_runs(mut self, od_root: Option<std::path::PathBuf>) -> Self {
+        self.engine_runs_rust = true;
+        self.od_root = od_root;
+        self
+    }
+
+    /// OD-B9: spawn this claude CLI rather than the one `CLAUDE_BIN` or PATH gives.
+    pub fn with_agent_bin(mut self, bin: std::path::PathBuf) -> Self {
+        self.agent_bin = Some(bin);
+        self
+    }
+
     pub fn with_engine_started(mut self, at: i64) -> Self {
         self.engine_started = Some(at);
         self

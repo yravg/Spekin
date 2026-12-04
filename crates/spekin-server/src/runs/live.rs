@@ -1,0 +1,316 @@
+//! OD-B9: the runs this server started (behind `SPEKIN_ENGINE_RUNS=rust`), held in memory as the
+//! daemon holds its own (`createChatRunService`, vendor/open-design/apps/daemon/src/runtimes/runs.ts):
+//! every event is numbered from 1, appended to `od/runs/<id>/events.jsonl` and sent to the open
+//! event streams; `state.json` is rewritten whole (by rename, mode 0600) when the run starts, fails
+//! and ends. A run that ended stays here for 30 minutes, then its folder answers for it (OD-B8).
+//!
+//! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
+
+use std::collections::HashMap;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use tokio::sync::broadcast;
+
+use super::js::Js;
+
+/// How long an ended run stays in memory (`ttlMs` in the daemon).
+const KEPT_AFTER_END: Duration = Duration::from_secs(30 * 60);
+
+/// One event as it is sent and journalled.
+#[derive(Debug, Clone)]
+pub(crate) struct Frame {
+    pub id: u64,
+    pub event: String,
+    /// `JSON.stringify(data)`.
+    pub data: String,
+    pub timestamp: f64,
+}
+
+impl Frame {
+    /// The journal line, `JSON.stringify({id, event, data, timestamp})`.
+    fn line(&self) -> String {
+        let mut event = String::new();
+        let quoted = Js::Str(self.event.clone()).stringify();
+        event.push_str(&quoted);
+        format!(
+            "{{\"id\":{},\"event\":{event},\"data\":{},\"timestamp\":{}}}\n",
+            self.id,
+            self.data,
+            super::js::number(self.timestamp)
+        )
+    }
+}
+
+/// The fields of a run's record (`durableRunState`), in the daemon's order.
+#[derive(Debug, Clone)]
+pub(crate) struct Record {
+    pub id: String,
+    pub project_id: String,
+    pub conversation_id: String,
+    pub assistant_message_id: String,
+    pub client_request_id: Js,
+    pub request_fingerprint: String,
+    pub strategy_rollout_decision: Js,
+    pub app_version_info: Js,
+    pub status: String,
+    pub created_at: f64,
+    pub updated_at: f64,
+    pub started_at: Option<f64>,
+    pub terminal_at: Option<f64>,
+    pub exit_code: Option<f64>,
+    pub signal: Option<String>,
+    pub error: Option<String>,
+    pub error_code: Option<String>,
+    pub cancel_origin: Option<String>,
+    pub ended_with_unfinished_work: bool,
+    pub user_prompt: String,
+    pub client_type: String,
+}
+
+impl Record {
+    /// `durableRunState(run)` for the fields a run started here has.
+    pub fn state(&self) -> Js {
+        let opt = |v: &Option<String>| v.clone().map_or(Js::Null, Js::Str);
+        let mut state = Js::obj()
+            .with("schemaVersion", 1.0)
+            .with("id", self.id.as_str())
+            .with("projectId", self.project_id.as_str())
+            .with("conversationId", self.conversation_id.as_str())
+            .with("assistantMessageId", self.assistant_message_id.as_str())
+            .with("clientRequestId", self.client_request_id.clone())
+            .with("requestFingerprint", self.request_fingerprint.as_str())
+            .with("appliedPluginSnapshotId", Js::Null)
+            .with(
+                "strategyRolloutDecision",
+                self.strategy_rollout_decision.clone(),
+            )
+            .with("agentId", "claude")
+            .with("appVersionInfo", self.app_version_info.clone())
+            .with("status", self.status.as_str())
+            .with("createdAt", self.created_at)
+            .with("updatedAt", self.updated_at);
+        state.set("startedAt", self.started_at.map_or(Js::Null, Js::Num));
+        state
+            .with("terminalAt", self.terminal_at.map_or(Js::Null, Js::Num))
+            .with("exitCode", self.exit_code.map_or(Js::Null, Js::Num))
+            .with("signal", opt(&self.signal))
+            .with("error", opt(&self.error))
+            .with("errorCode", opt(&self.error_code))
+            .with("failureCategory", Js::Null)
+            .with("failureDetail", Js::Null)
+            .with("failureAction", Js::Null)
+            .with("retryable", Js::Null)
+            .with("cancelOrigin", opt(&self.cancel_origin))
+            .with("terminalTrigger", Js::Null)
+            .with("resumable", false)
+            .with("artifactCount", 0.0)
+            .with("endedWithUnfinishedWork", self.ended_with_unfinished_work)
+            .with("userPrompt", self.user_prompt.as_str())
+            .with("designSystemSelectionSource", "none")
+            .with("clientType", self.client_type.as_str())
+            .with("workspaceScope", Js::Null)
+            .with("cumulativeRetryAttemptCount", 0.0)
+            .with("manualResumeAttemptCount", 0.0)
+            .with("rechargeWaitDurationMs", 0.0)
+    }
+}
+
+/// What a run holds while it lives.
+pub(crate) struct Inner {
+    pub record: Record,
+    pub frames: Vec<Frame>,
+    next_id: u64,
+    journal: Option<std::fs::File>,
+    journal_closed: bool,
+    /// The agent's process group, for a stop.
+    pub child_group: Option<i32>,
+    pub cancel_requested: bool,
+}
+
+impl Inner {
+    pub fn finished(&self) -> bool {
+        matches!(
+            self.record.status.as_str(),
+            "succeeded" | "failed" | "canceled"
+        )
+    }
+}
+
+/// One run this server started.
+pub(crate) struct LiveRun {
+    pub folder: PathBuf,
+    inner: Mutex<Inner>,
+    tx: broadcast::Sender<Frame>,
+}
+
+impl LiveRun {
+    pub fn new(folder: PathBuf, record: Record) -> Arc<LiveRun> {
+        let (tx, _) = broadcast::channel(4096);
+        Arc::new(LiveRun {
+            folder,
+            inner: Mutex::new(Inner {
+                record,
+                frames: Vec::new(),
+                next_id: 1,
+                journal: None,
+                journal_closed: false,
+                child_group: None,
+                cancel_requested: false,
+            }),
+            tx,
+        })
+    }
+
+    pub fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The live events after `cursor`, and a receiver for the rest; `None` once the run ended.
+    pub fn follow(&self, cursor: f64) -> (Vec<Frame>, Option<broadcast::Receiver<Frame>>) {
+        let inner = self.lock();
+        #[allow(clippy::cast_precision_loss)] // Event numbers stay far below 2^53.
+        let after: Vec<Frame> = inner
+            .frames
+            .iter()
+            .filter(|f| f.id as f64 > cursor)
+            .cloned()
+            .collect();
+        let rx = (!inner.finished()).then(|| self.tx.subscribe());
+        (after, rx)
+    }
+
+    /// `emit(run, event, data, timestamp)`: number the event, keep it, write it to the journal and
+    /// send it. `start`, `error` and `end` also save the record. Returns the frame.
+    pub fn emit(&self, event: &str, data: &Js, timestamp: f64, save: bool) -> Frame {
+        let mut inner = self.lock();
+        if event == "error" {
+            let read = |v: Option<&Js>| {
+                v.and_then(Js::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+            };
+            let nested = data.get("error");
+            if let Some(message) =
+                read(nested.and_then(|e| e.get("message"))).or_else(|| read(data.get("message")))
+            {
+                inner.record.error = Some(message);
+            }
+            if let Some(code) =
+                read(nested.and_then(|e| e.get("code"))).or_else(|| read(data.get("code")))
+            {
+                inner.record.error_code = Some(code);
+            }
+        }
+        let frame = Frame {
+            id: inner.next_id,
+            event: event.to_owned(),
+            data: data.stringify(),
+            timestamp,
+        };
+        inner.next_id += 1;
+        inner.frames.push(frame.clone());
+        if inner.frames.len() > 2000 {
+            let extra = inner.frames.len() - 2000;
+            inner.frames.drain(..extra);
+        }
+        inner.record.updated_at = timestamp;
+        if event == "start" && inner.record.started_at.is_none() {
+            inner.record.started_at = Some(timestamp);
+        }
+        if save && matches!(event, "start" | "error" | "end") {
+            save_state(&self.folder, &inner.record);
+        }
+        if !inner.journal_closed {
+            if inner.journal.is_none() {
+                let _ = std::fs::create_dir_all(&self.folder);
+                inner.journal = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(self.folder.join("events.jsonl"))
+                    .ok();
+            }
+            if let Some(journal) = inner.journal.as_mut() {
+                let _ = journal.write_all(frame.line().as_bytes());
+            }
+        }
+        if event == "end" {
+            inner.journal = None;
+            inner.journal_closed = true;
+        }
+        let _ = self.tx.send(frame.clone());
+        frame
+    }
+
+    pub fn save(&self) {
+        let inner = self.lock();
+        save_state(&self.folder, &inner.record);
+    }
+}
+
+/// `atomicWriteJson`: `state.json` written whole beside it and renamed over it, mode 0600.
+pub(crate) fn save_state(folder: &Path, record: &Record) {
+    let _ = std::fs::create_dir_all(folder);
+    let path = folder.join("state.json");
+    let temp = folder.join(format!(
+        "state.json.{}.{}.tmp",
+        std::process::id(),
+        crate::projects::new_id()
+    ));
+    let text = record.state().stringify() + "\n";
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    let written = options
+        .open(&temp)
+        .and_then(|mut file| file.write_all(text.as_bytes()))
+        .and_then(|()| std::fs::rename(&temp, &path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+}
+
+/// The runs this server started, by id.
+#[derive(Default)]
+pub(crate) struct LiveRuns {
+    runs: Mutex<HashMap<String, Arc<LiveRun>>>,
+}
+
+impl LiveRuns {
+    fn map(&self) -> MutexGuard<'_, HashMap<String, Arc<LiveRun>>> {
+        self.runs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn get(&self, id: &str) -> Option<Arc<LiveRun>> {
+        self.map().get(id).cloned()
+    }
+
+    pub fn insert(&self, run: Arc<LiveRun>) {
+        let id = run.lock().record.id.clone();
+        self.map().insert(id, run);
+    }
+
+    /// Whether a run in this conversation is still working.
+    pub fn working_in(&self, conversation: &str) -> bool {
+        self.map().values().any(|run| {
+            let inner = run.lock();
+            inner.record.conversation_id == conversation && !inner.finished()
+        })
+    }
+
+    /// Forget a run 30 minutes after it ended; its folder answers for it after that.
+    pub fn forget_later(self: &Arc<Self>, id: String) {
+        let runs = Arc::clone(self);
+        tokio::spawn(async move {
+            tokio::time::sleep(KEPT_AFTER_END).await;
+            runs.map().remove(&id);
+        });
+    }
+}

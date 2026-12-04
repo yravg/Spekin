@@ -26,6 +26,7 @@ import { isOdPage, rewriteDaemonPaths, rebrandText, applyFileRewrites } from './
 import { fromOdScreens, guard, guardRoute } from './od-app/projects-guard';
 import { localMedia } from './od-app/local-media-serve';
 import { rustUrl, type EngineRoutes } from './od-app/engine-routes';
+import { isRunStart, startRun, type EngineRuns } from './od-app/run-starts';
 
 // OpenDesign's own marks (audit C1) are replaced by Spekin's mark; everything else in public/ is served as is.
 const BRAND_FILES = new Set(['/logo.svg', '/logo-mark.svg', '/logo-scan.svg', '/logo-tiles.svg', '/logo-03.svg', '/brand-icon.svg', '/app-icon.svg', '/auth-symbol.svg', '/official_badge.svg']);
@@ -165,16 +166,38 @@ export function odProjectsGuard(o: { api: string; od: string; live: boolean; all
  * `prefix` is made anew for each server and stands in the URL only between here and the proxy.
  * Same loopback-only rule as the proxy: anything else is left alone, and /od answers it 404.
  */
-export function odRustRoutes(o: { api: string; live: boolean; mode: EngineRoutes; prefix: string; allowed: (headers: Record<string, unknown>) => boolean }): Plugin {
+export function odRustRoutes(o: { api: string; od: string; live: boolean; mode: EngineRoutes; runs: EngineRuns; prefix: string; allowed: (headers: Record<string, unknown>) => boolean }): Plugin {
   return {
     name: 'spekin-engine-routes',
     configureServer(server) {
       if (!o.live || o.mode !== 'rust') return;
       server.config.logger.info('[od] engine routes: rust (ported reads from ' + o.api + ', the rest from the daemon)');
-      server.middlewares.use((req, _res, next) => {
+      if (o.runs === 'rust') server.config.logger.info('[od] run starts: rust takes the plain first turn it writes at parity (OD-B9), the daemon the rest');
+      server.middlewares.use((req, res, next) => {
         if (!o.allowed(req.headers)) return next();
+        // OD-B9: a run start is read here (the body decides) and forwarded to the server that takes it.
+        if (o.runs === 'rust' && isRunStart(req.method ?? 'GET', req.url ?? '/')) {
+          const chunks: Buffer[] = [];
+          req.on('data', (c: Buffer) => chunks.push(c));
+          req.on('end', () => {
+            const headers = Object.fromEntries(Object.entries(req.headers).filter((e): e is [string, string] => typeof e[1] === 'string'));
+            startRun({ url: req.url ?? '/', headers, body: Buffer.concat(chunks).toString('utf8') }, { api: o.api, od: o.od, fetch: (u, init) => fetch(u, init) })
+              .then((r) => {
+                res.statusCode = r.status;
+                res.setHeader('Content-Type', r.type);
+                if (r.engine === 'rust') res.setHeader('x-spekin-engine', 'rust');
+                res.end(r.body);
+              })
+              .catch((e: unknown) => {
+                res.statusCode = 502;
+                res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                res.end(JSON.stringify({ code: 'spekin_run_start_failed', message: String(e) }));
+              });
+          });
+          return;
+        }
         const request = { method: req.method ?? 'GET', url: req.url ?? '/', headers: req.headers };
-        void rustUrl(request, { api: o.api, fetch: (url) => fetch(url, { signal: AbortSignal.timeout(2000) }) })
+        void rustUrl(request, { api: o.api, fetch: (url) => fetch(url, { signal: AbortSignal.timeout(2000) }) }, { runs: o.runs })
           .then((url) => {
             if (url) req.url = o.prefix + url;
             next();
