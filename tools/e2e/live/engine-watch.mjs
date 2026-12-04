@@ -3,6 +3,7 @@
 // from the OD-C12 guard in front of it). The mode is SPEKIN_ENGINE_ROUTES, as `npm run app` reads
 // it, and report() fails the proof when the answers do not match it.
 import { DEFAULT_ENGINE_ROUTES } from '../../app/lib.mjs';
+import { guardLocal } from '../local-only.mjs';
 
 export const engineMode = process.env.SPEKIN_ENGINE_ROUTES || DEFAULT_ENGINE_ROUTES;
 
@@ -30,13 +31,27 @@ export function engineWatch(name) {
     who.set(what, (who.get(what) ?? 0) + 1);
   };
   const total = (map) => [...map.values()].reduce((a, b) => a + b, 0);
+  // OD-A13: every request a watched browser made to another computer. It was stopped, and the proof fails.
+  const outside = [];
+  let watched = 0;
+  const nothingLeft = (what) => {
+    if (outside.length) throw new Error(name + ': ' + what + ': the browser asked another computer: ' + [...new Set(outside)].slice(0, 6).join(', '));
+  };
   return {
     answered,
     /** A call a proof made itself, with fetch. */
     fetched: (method, url, response) => record(method, url, Object.fromEntries(response.headers)),
-    /** Every page and frame of a Playwright browser context. */
-    watch: (context) => context.on('response', (r) => record(r.request().method(), r.url(), r.headers())),
+    /** Every page and frame of a Playwright browser context. Await it before the context opens a page.
+     * `also` names the tailnet hosts the proof itself opens the app at. */
+    async watch(context, { also } = {}) {
+      watched++;
+      context.on('response', (r) => record(r.request().method(), r.url(), r.headers()));
+      await guardLocal(context, outside, { also });
+    },
+    nothingLeft,
     report() {
+      nothingLeft('the run');
+      if (watched) console.log('[' + name + '] 0 requests to another computer from ' + watched + ' browser context(s)');
       for (const [who, map] of Object.entries(answered)) {
         const lines = [...map].sort(([a], [b]) => a.localeCompare(b)).map(([what, n]) => what + ' ×' + n);
         console.log('[' + name + '] engine routes=' + engineMode + ': ' + who + ' answered ' + total(map) + ' engine call(s)' + (lines.length ? ':\n    ' + lines.join('\n    ') : ''));

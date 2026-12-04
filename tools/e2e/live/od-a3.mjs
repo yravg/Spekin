@@ -168,7 +168,7 @@ try {
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  answers.watch(context);
+  await answers.watch(context);
   const page = await context.newPage();
   const pageErrors = [];
   const consoleErrors = [];
