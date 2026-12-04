@@ -16,18 +16,38 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { daemonEnv, serverEnv } from '../app/lib.mjs';
 import { createAgentsFixture, fixtureEnv, linkNodeTools } from './fixture.mjs';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const odDir = join(repo, 'vendor', 'open-design');
 const mock = join(repo, 'tools', 'e2e', 'live', 'mock');
+const { redactPromptText } = await import(pathToFileURL(join(odDir, 'apps', 'daemon', 'dist', 'prompt-telemetry.js')).href);
 const dump = process.argv.includes('--dump') ? process.argv[process.argv.indexOf('--dump') + 1] : null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });
 
-/** The turns compared: a plain answer, and one where the agent writes a file. */
+/**
+ * The turns compared: a plain answer, one where the agent writes a file, and (OD-B10) the inputs a
+ * plain turn's prompt reads: the UI locale, a model, files already in the project, the user-level
+ * custom instructions of the app's settings.
+ */
 const SCENARIOS = [
   { name: 'answer', message: 'Show the notes of the gate log [mock:md]' },
   { name: 'write', message: 'Make a gate log page' },
+  { name: 'locale', message: 'Show the notes of the gate log [mock:md]', body: { locale: 'zh-CN' } },
+  { name: 'model', message: 'Show the notes of the gate log [mock:md]', body: { model: 'claude-sonnet-4-5', locale: 'en' } },
+  {
+    name: 'files',
+    message: 'Show what the gate log holds [mock:md]',
+    files: { 'gate-log.html': '<!doctype html><title>Gate log</title>', 'notes/tuesday.md': '# Tuesday\nTwo trucks in.\n', 'notes/empty.txt': '' },
+  },
+  {
+    name: 'instructions',
+    message: 'Show the notes of the gate log [mock:md]',
+    body: { locale: 'fr' },
+    appConfig: { customInstructions: '  Write for the Meranti Yard gate crew.\nKeep it short.  ' },
+  },
 ];
 
 /** What each side is allowed to differ in, and why. Ids and times only. */
@@ -48,8 +68,6 @@ const NORMALISED = [
 const EXCLUDED = {
   state: {
     requestFingerprint: 'run card 4 (request dedupe: the fingerprint of the body)',
-    promptTelemetry: 'run card 3 (the composed prompt)',
-    promptCache: 'run card 3 (the composed prompt)',
     analyticsTelemetry: 'run card 6 (telemetry)',
     terminalLifecycle: 'run card 6 (telemetry)',
     deliverableValid: 'run card 4 (end-of-run files and artifacts)',
@@ -69,10 +87,10 @@ const EXCLUDED = {
   status: {
     artifactCount: 'run card 4', artifactPaths: 'run card 4', deliverableValid: 'run card 4', deliverableValidation: 'run card 4',
     deliverableSyntaxValidation: 'run card 4', deliverableEntryFile: 'run card 4', deliverableArtifactKind: 'run card 4',
-    requestFingerprint: 'run card 4', promptCache: 'run card 3', terminalLifecycle: 'run card 6', analyticsTelemetry: 'run card 6',
+    requestFingerprint: 'run card 4', terminalLifecycle: 'run card 6', analyticsTelemetry: 'run card 6',
   },
-  // Measured from analyticsTelemetry and promptCache, which come with their cards.
-  statusDiagnostics: { timing: 'run card 6 (telemetry)', 'cache.stablePromptCacheHit': 'run card 3', 'cache.stablePromptCacheMissReason': 'run card 3' },
+  // Measured from analyticsTelemetry, which comes with its card.
+  statusDiagnostics: { timing: 'run card 6 (telemetry)' },
   messages: { produced_files_json: 'run card 4' },
   tables: { agent_sessions: 'run card 4 (session resume)', message_artifacts: 'run card 4', workspace_artifacts: 'run card 4', chat_artifact_snapshots: 'run card 4' },
 };
@@ -96,20 +114,26 @@ function serverBin() {
 }
 
 /** Run one turn on a fresh data folder, started by the daemon or by Rust, and keep what it left. */
-async function scenario(engine, message, server) {
+async function scenario(engine, sc, server, ports) {
+  const message = sc.message;
   const root = createAgentsFixture(mkdtempSync(join(tmpdir(), 'spk-odb9-')));
   linkNodeTools(root);
   const data = join(root, 'data');
   const base = fixtureEnv(root);
   const env = { ...base, PATH: mock + delimiter + base.PATH };
-  const cfg = { root: repo, odDir, data, odDataDir: join(data, 'od'), cloudDataDir: join(data, 'cloud'), cloud: false, odPort: await freePort(), apiPort: await freePort(), webPort: await freePort(), engineRoutes: 'rust', engineRuns: 'rust' };
+  const cfg = { root: repo, odDir, data, odDataDir: join(data, 'od'), cloudDataDir: join(data, 'cloud'), cloud: false, ...ports, engineRoutes: 'rust', engineRuns: 'rust' };
+  // OD-B10: the app's settings the prompt reads (user-level custom instructions).
+  if (sc.appConfig) {
+    mkdirSync(join(data, 'od'), { recursive: true });
+    writeFileSync(join(data, 'od', 'app-config.json'), JSON.stringify(sc.appConfig));
+  }
   const OD = 'http://127.0.0.1:' + cfg.odPort;
   const API = 'http://127.0.0.1:' + cfg.apiPort;
   const children = [spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] })];
   try {
     await waitFor(OD + '/api/health', children[0], 90_000);
     if (engine === 'rust') {
-      children.push(spawn(server, [], { cwd: repo, env: serverEnv(env, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
+      children.push(spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim' }, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
       await waitFor(API + '/api/health', children[1], 30_000);
     }
     const call = async (url, body) => {
@@ -119,8 +143,13 @@ async function scenario(engine, message, server) {
     const id = 'meranti-gate';
     const made = await call(OD + '/api/projects', { id, conversationId: id + '-chat', name: 'Meranti gate log' });
     if (made.status >= 300) throw new Error('project: ' + made.status + ' ' + made.text);
+    for (const [path, text] of Object.entries(sc.files ?? {})) {
+      const file = join(data, 'od', 'projects', id, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    }
     const key = id + '-turn-1';
-    const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null };
+    const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
     const at = engine === 'rust' ? API + '/od/api' : OD + '/api';
     if (engine === 'rust') {
       const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
@@ -144,6 +173,8 @@ async function scenario(engine, message, server) {
       journal: readFileSync(join(data, 'od', 'runs', runId, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)),
       state: JSON.parse(readFileSync(join(data, 'od', 'runs', runId, 'state.json'), 'utf8')),
       runFiles: readdirSync(join(data, 'od', 'runs', runId)).sort(),
+      // The prompt the mock claude received (tools/e2e/live/mock/claude.mjs writes it to .mock/ in the project folder).
+      prompts: mockPrompts(join(data, 'od', 'projects', id)),
       messages: rows("SELECT * FROM messages ORDER BY position").map((m) => ({ ...m, events_json: JSON.parse(m.events_json ?? 'null') })),
       submissions: rows('SELECT * FROM project_user_submissions'),
       batches: rows('SELECT COUNT(*) AS n FROM message_event_batches')[0].n,
@@ -159,6 +190,58 @@ async function scenario(engine, message, server) {
     await sleep(200);
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+/** The prompt files the mock claude wrote in the project folder, oldest first. */
+function mockPrompts(dir) {
+  let names = [];
+  try { names = readdirSync(join(dir, '.mock')).filter((n) => n.startsWith('prompt-')).sort(); } catch {}
+  return names.map((n) => readFileSync(join(dir, '.mock', n), 'utf8'));
+}
+
+/**
+ * OD-B10: the prompt the agent received and the run's promptTelemetry and promptCache. The run's done
+ * key (fresh every run) is in the prompt, so three fingerprints cover it; each is checked against this
+ * side's own text with the daemon's own redaction (the compiled prompt-telemetry.js) and then marked,
+ * and the key is written <key>. Every other fingerprint, the stable prompt hash and all sizes are
+ * compared as they are. The records are taken out of state.json and the status answer with a marker
+ * in their place, so the key order is still compared.
+ */
+/** The status answer is compared without key order (NORMALISED). */
+const sortedKeys = (v) => Object.fromEntries(Object.keys(v ?? {}).sort().map((k) => [k, v[k]]));
+
+function promptRecords(side) {
+  const key = side.sse.frames.find((f) => f.event === 'agent' && f.data?.type === 'done_key')?.data?.key;
+  const t = side.state.promptTelemetry;
+  if (!key || !t || !side.state.promptCache) throw new Error(side.engine + ': no done key, promptTelemetry or promptCache');
+  if (side.prompts.length !== 1) throw new Error(side.engine + ': the mock received ' + side.prompts.length + ' prompts');
+  const sent = side.prompts[0].replace(/^user\nuser\ntext\n/, '');
+  const sha = (s) => 'sha256:' + createHash('sha256').update(s, 'utf8').digest('hex');
+  const client = t.sections.find((s) => s.kind === 'clientSystemPrompt');
+  if (t.promptFingerprint !== sha(redactPromptText(sent))) throw new Error(side.engine + ': promptFingerprint is not the redacted prompt the agent received');
+  if (client.truncated || client.fingerprint !== sha(client.redactedContent)) throw new Error(side.engine + ': the client section fingerprint is not its content');
+  if (t.stackFingerprint !== sha(JSON.stringify(t.sections.map(({ kind, ordinal, fingerprint }) => ({ kind, ordinal, fingerprint }))))) throw new Error(side.engine + ': stackFingerprint');
+  // The redaction can match inside the key itself (digits read as a phone number), so the sizes of
+  // the redacted text depend on the key too: each is checked against this side's prompt.
+  const clientText = sent.slice(sent.indexOf('Turn completion marker:'), sent.indexOf('\n\n## Design Files workspace'));
+  const bytes = (s) => Buffer.byteLength(s ?? '');
+  if (client.redactedContent !== redactPromptText(clientText) || client.redactedBytes !== bytes(client.redactedContent)) throw new Error(side.engine + ': the client section is not the redacted client instructions of the prompt');
+  if (t.redactedBytes !== bytes(redactPromptText(sent))) throw new Error(side.engine + ': redactedBytes');
+  if (t.redactedContentBytes !== t.sections.reduce((n, s) => n + bytes(s.redactedContent), 0)) throw new Error(side.engine + ': redactedContentBytes');
+  t.promptFingerprint = '<checked: the redacted prompt>';
+  t.stackFingerprint = '<checked: the sections>';
+  t.redactedBytes = '<checked: the redacted prompt>';
+  t.redactedContentBytes = '<checked: the sections>';
+  client.fingerprint = '<checked: its content>';
+  client.redactedBytes = '<checked: its content>';
+  client.redactedContent = '<checked: the redacted client instructions of the prompt>';
+  const swap = (s) => s.split(key).join('<key>');
+  const records = { prompt: swap(sent).split(side.data).join('<data>'), promptBytes: Buffer.byteLength(sent), promptTelemetry: t, promptCache: side.state.promptCache, statusPromptCache: sortedKeys(side.status.promptCache) };
+  side.state.promptTelemetry = '<promptTelemetry>';
+  side.state.promptCache = '<promptCache>';
+  side.status.promptCache = '<promptCache>';
+  delete side.prompts;
+  return records;
 }
 
 function frames(text) {
@@ -237,13 +320,23 @@ function differences(a, b, path = '') {
 const server = serverBin();
 let failed = 0;
 console.log('Normalised: ' + NORMALISED.length + ' kinds (ids and times only). Excluded until their card: ' + Object.values(EXCLUDED).reduce((n, o) => n + Object.keys(o).length, 0) + ' fields, events or tables.');
-for (const { name, message } of SCENARIOS) {
-  const daemon = await scenario('daemon', message, server);
-  const rust = await scenario('rust', message, server);
+for (const sc of SCENARIOS) {
+  const { name } = sc;
+  // Both sides on the same ports: the engine's address is in the prompt.
+  const ports = { odPort: await freePort(), apiPort: await freePort(), webPort: await freePort() };
+  const daemon = await scenario('daemon', sc, server, ports);
+  const rust = await scenario('rust', sc, server, ports);
   if (rust.startedBy !== 'rust') throw new Error('the Rust start did not come from Rust');
   delete daemon.startedBy;
   delete rust.startedBy;
+  if (dump) {
+    mkdirSync(dump, { recursive: true });
+    for (const side of [daemon, rust]) writeFileSync(join(dump, name + '.' + side.engine + '.raw.json'), JSON.stringify({ prompts: side.prompts, promptTelemetry: side.state.promptTelemetry, promptCache: side.state.promptCache, statusCache: side.status.executionDiagnostics?.cache, statusPromptCache: side.status.promptCache }, null, 1));
+  }
+  const [dp, rp] = [promptRecords(daemon), promptRecords(rust)];
   const [d, r] = [normalise(exclude(daemon)), normalise(exclude(rust))];
+  d.promptRecords = dp;
+  r.promptRecords = rp;
   delete d.engine;
   delete r.engine;
   if (dump) {
@@ -256,7 +349,7 @@ for (const { name, message } of SCENARIOS) {
   d.status = sorted(d.status);
   r.status = sorted(r.status);
   const diff = differences(d, r);
-  const counts = 'SSE ' + d.sse.frames.length + '/' + r.sse.frames.length + ' frames, journal ' + d.journal.length + '/' + r.journal.length + ' lines, ' + d.messages.length + '/' + r.messages.length + ' messages';
+  const counts = 'SSE ' + d.sse.frames.length + '/' + r.sse.frames.length + ' frames, journal ' + d.journal.length + '/' + r.journal.length + ' lines, ' + d.messages.length + '/' + r.messages.length + ' messages, prompt ' + dp.promptBytes + '/' + rp.promptBytes + ' bytes';
   if (diff.length) {
     failed++;
     console.log('FAIL ' + name + ' (' + counts + '): ' + diff.length + ' difference(s)');

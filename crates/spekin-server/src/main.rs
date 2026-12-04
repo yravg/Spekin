@@ -85,6 +85,13 @@ async fn main() {
             .filter(|v| !v.is_empty())
             .map(std::path::PathBuf::from);
         state = state.with_engine_runs(root);
+        // OD-B10: the legacy composer is ported, the OD Next bundle is not.
+        if std::env::var("OD_NEXT_STRATEGY_ROLLOUT").as_deref() == Ok("off") {
+            state = state.with_od_next_rollout_off();
+        }
+        if std::env::var("SPEKIN_RUNS_PROMPT_TOOL_TOKEN").as_deref() == Ok("claim") {
+            state = state.with_prompt_claiming_tool_token();
+        }
     }
     // Reference images older than thirty days go at start; the app starts the engine first.
     let purge = state.clone();

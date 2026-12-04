@@ -35,6 +35,7 @@ use super::claude_stream::{ClaudeStream, Options, stamp_tool_timing};
 use super::js::Js;
 use super::live::{Frame, LiveRun, Record};
 use super::persist::{self, Pending, Turns};
+use super::prompt;
 use crate::AppState;
 use crate::projects::{self, EngineProjects, Refusal};
 
@@ -55,6 +56,12 @@ pub(crate) struct Ask {
     pub assistant_message: String,
     pub client_request: Option<String>,
     pub client_type: String,
+    /// The run's UI locale (the prompt states it).
+    pub locale: Option<String>,
+    /// The model asked for; `None` for the CLI's default.
+    pub model: Option<String>,
+    /// The app's user-level custom instructions (`app-config.json`), read when the start is taken.
+    pub user_instructions: String,
 }
 
 /// Body keys the web client sends for a plain turn, with the values that keep it plain.
@@ -74,9 +81,19 @@ fn plain_value(key: &str, value: &Js) -> bool {
         "submission" | "skillId" | "designSystemId" | "reasoning" | "serviceTier" => {
             matches!(value, Js::Null)
         }
-        "model" => matches!(value, Js::Null) || value.as_str() == Some("default"),
+        // A model name as claude takes it after `--model` (never a flag).
+        "model" => {
+            matches!(value, Js::Null)
+                || value.as_str().is_some_and(|m| {
+                    !m.is_empty()
+                        && m.len() <= 100
+                        && !m.starts_with('-')
+                        && m.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b".-_:/[]".contains(&b))
+                })
+        }
         "skillIds" | "attachments" | "commentAttachments" => empty_list(value),
-        // Only the prompt reads the locale, and the prompt is not ported (OD-B9 limits).
+        // Only the prompt reads the locale (OD-B10 composes it).
         "locale" => matches!(value, Js::Null | Js::Str(_)),
         _ => false,
     }
@@ -88,6 +105,12 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         return Err("a workspace request".into());
     }
     let text = std::str::from_utf8(body).map_err(|_| "a body that is not UTF-8".to_owned())?;
+    // A lone UTF-16 surrogate can only come as an escape; this server's strings cannot hold one, so
+    // the prompt would not be the daemon's. Escaped pairs are left to the daemon too (browsers send
+    // text as UTF-8).
+    if surrogate_escape().is_match(text) {
+        return Err("a body with an escaped UTF-16 surrogate".into());
+    }
     let body = Js::parse(text).ok_or("a body that is not JSON")?;
     let Js::Obj(entries) = &body else {
         return Err("a body that is not an object".into());
@@ -119,15 +142,29 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         "web".to_owned()
     };
     need("agentId")?;
+    let (message, prompt) = (need("message")?, need("currentPrompt")?);
+    // OD-B10: what the ported composer does not compose stays the daemon's.
+    if prompt::may_signal(&message) || prompt::may_signal(&prompt) {
+        return Err(
+            "a turn that names a deck, media or a platform (the daemon adds its blocks for those)"
+                .into(),
+        );
+    }
+    if prompt::may_be_form_answers(&prompt) {
+        return Err("a turn of form answers".into());
+    }
     Ok(Ask {
         project: need("projectId")?,
         conversation: need("conversationId")?,
-        message: need("message")?,
-        prompt: need("currentPrompt")?,
+        message,
+        prompt,
         user_message: need("userMessageId")?,
         assistant_message: need("assistantMessageId")?,
         client_request: text("clientRequestId"),
         client_type,
+        locale: text("locale"),
+        model: text("model").filter(|m| m != "default"),
+        user_instructions: String::new(),
     })
 }
 
@@ -156,7 +193,8 @@ fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
     }
     let conversation: Option<i64> = db
         .query_row(
-            "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design') \
+            "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design' \
+               AND intent_signals_json IS NULL) \
                FROM conversations WHERE id = ?1 AND project_id = ?2",
             [&ask.conversation, &ask.project],
             |r| r.get(0),
@@ -198,6 +236,55 @@ fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
     Ok(())
 }
 
+fn surrogate_escape() -> &'static regex::Regex {
+    static PATTERN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    PATTERN.get_or_init(|| regex::Regex::new(r"\\[uU][dD][89a-fA-F]").expect("pattern"))
+}
+
+/// The engine's own settings a plain prompt reads, from its data folder (the parent of `runs`):
+/// the user-level custom instructions (`app-config.json`), or why the start is the daemon's:
+/// personal memory to inject or extract (`memory/`), or external MCP servers (`mcp-config.json`).
+fn engine_settings(runs: &Path) -> Result<String, String> {
+    let data = runs.parent().unwrap_or(runs);
+    let read = |path: PathBuf| -> Option<Value> {
+        serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    };
+    let memory = data.join("memory");
+    let config = read(memory.join(".config.json")).unwrap_or(Value::Null);
+    if config.get("chatExtractionEnabled") == Some(&Value::Bool(true)) {
+        return Err("a computer that extracts personal memory from chat".into());
+    }
+    let has_entries = std::fs::read_dir(&memory).is_ok_and(|dir| {
+        dir.flatten().any(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.ends_with(".md") && name != "MEMORY.md"
+        })
+    });
+    if has_entries && config.get("enabled") != Some(&Value::Bool(false)) {
+        return Err("a computer with personal memory".into());
+    }
+    let mcp = read(data.join("mcp-config.json"));
+    if mcp
+        .as_ref()
+        .and_then(|m| m.get("servers"))
+        .and_then(Value::as_array)
+        .is_some_and(|s| !s.is_empty())
+    {
+        return Err("a computer with external MCP servers".into());
+    }
+    let instructions = read(data.join("app-config.json"))
+        .and_then(|c| {
+            c.get("customInstructions")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
+    if instructions.encode_utf16().count() > 5000 {
+        return Err("custom instructions over 5,000 characters".into());
+    }
+    Ok(instructions)
+}
+
 /// The agent binary as the daemon resolves it: `CLAUDE_BIN`, else `claude` then `openclaude` on PATH.
 fn agent_binary() -> Option<PathBuf> {
     if let Some(bin) = std::env::var_os("CLAUDE_BIN").filter(|v| !v.is_empty()) {
@@ -228,6 +315,18 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<(Ask, Pat
         return Err(refuse("a conversation with a working run".into()));
     }
     plain_records(projects, &ask).map_err(refuse)?;
+    if state.engine_url.is_none() {
+        return Err(refuse(
+            "a server not told the engine's address (the prompt names it)".into(),
+        ));
+    }
+    if !state.od_next_rollout_off {
+        return Err(refuse(
+            "an engine whose OD Next rollout is not off (the OD Next bundle is not ported)".into(),
+        ));
+    }
+    let mut ask = ask;
+    ask.user_instructions = engine_settings(&projects.runs()).map_err(refuse)?;
     let bin = state
         .agent_bin
         .clone()
@@ -359,6 +458,9 @@ pub(crate) async fn start(
         ended_with_unfinished_work: false,
         user_prompt: ask.prompt.clone(),
         client_type: ask.client_type.clone(),
+        model: ask.model.clone(),
+        prompt_telemetry: None,
+        prompt_cache: None,
     };
     let run = LiveRun::new(projects.runs().join(&id), record);
     run.save();
@@ -408,6 +510,7 @@ pub(crate) async fn start(
         bin,
         engine_url: state.engine_url.clone(),
         od_root: state.od_root.clone(),
+        claims_tool_token: state.prompt_claims_tool_token,
     };
     let live = Arc::clone(&state.live_runs);
     tokio::spawn(async move {
@@ -433,6 +536,9 @@ struct Job {
     bin: PathBuf,
     engine_url: Option<String>,
     od_root: Option<PathBuf>,
+    /// The prompt says a tool token is granted, as the daemon's does, though none is
+    /// (`SPEKIN_RUNS_PROMPT_TOOL_TOKEN=claim`, parity scenarios only; run card 4 brings the token).
+    claims_tool_token: bool,
 }
 
 /// What the agent's output has told us so far.
@@ -501,6 +607,9 @@ impl Job {
         if help.contains("--thinking-display") {
             args.extend(["--thinking-display".into(), "summarized".into()]);
         }
+        if let Some(model) = &self.ask.model {
+            args.extend(["--model".into(), model.clone()]);
+        }
         if let Some(root) = &self.od_root {
             args.push("--add-dir".into());
             for dir in ["skills", "design-systems"] {
@@ -512,10 +621,29 @@ impl Job {
         args
     }
 
-    /// The prompt. The daemon's composed system prompt is not ported (OD-B9 limits): the agent gets
-    /// the legacy payload's user request section only.
-    fn prompt(&self) -> String {
-        format!("# User request\n\n{}", self.ask.message)
+    /// OD-B10: the daemon's legacy prompt for this turn (`prompt::compose`), with the run's done
+    /// key, the project's files and folders as the files API lists them, and the engine's address.
+    fn compose(&self, cwd: &Path, key: &str) -> prompt::Composed {
+        let entries = |list: Result<Vec<Value>, _>| -> Vec<prompt::Entry> {
+            list.map(|v| v.iter().map(prompt::Entry::from_value).collect())
+                .unwrap_or_default()
+        };
+        let files = entries(crate::files::disk::list(cwd, None));
+        let folders = entries(crate::files::disk::folders(cwd));
+        let cwd = cwd.to_string_lossy();
+        prompt::compose(&prompt::Input {
+            locale: self.ask.locale.as_deref(),
+            user_instructions: &self.ask.user_instructions,
+            daemon_url: self.engine_url.as_deref().unwrap_or_default(),
+            tool_token: self.claims_tool_token,
+            done_key: key,
+            cwd: Some(&cwd),
+            files: &files,
+            folders: &folders,
+            message: &self.ask.message,
+            current_prompt: &self.ask.prompt,
+            resume: None,
+        })
     }
 
     async fn drive(self) {
@@ -541,16 +669,23 @@ impl Job {
             .with("streamFormat", "claude-stream-json")
             .with("projectId", self.ask.project.as_str())
             .with("cwd", cwd.to_string_lossy().into_owned())
-            .with("model", Js::Null)
+            .with("model", self.ask.model.clone())
             .with("reasoning", Js::Null)
             .with("serviceTier", Js::Null)
             .with("toolTokenExpiresAt", Js::Null);
         self.send(&mut pending, "start", &start);
+        let key = done_key();
         self.send(
             &mut pending,
             "agent",
-            &Js::obj().with("type", "done_key").with("key", done_key()),
+            &Js::obj().with("type", "done_key").with("key", key.as_str()),
         );
+        let composed = self.compose(&cwd, &key);
+        {
+            let mut inner = self.run.lock();
+            inner.record.prompt_telemetry = Some(composed.telemetry.clone());
+            inner.record.prompt_cache = Some(composed.cache.clone());
+        }
         let mut command = tokio::process::Command::new(&self.bin);
         command
             .args(&argv)
@@ -570,7 +705,10 @@ impl Job {
         }
         let mut seen = Seen::default();
         let outcome = match command.spawn() {
-            Ok(child) => self.pump(child, &session, &mut pending, &mut seen).await,
+            Ok(child) => {
+                self.pump(child, &session, &composed.prompt, &mut pending, &mut seen)
+                    .await
+            }
             Err(error) => {
                 let message = format!("failed to start claude: {error}");
                 self.send(
@@ -626,6 +764,7 @@ impl Job {
         &self,
         mut child: tokio::process::Child,
         _session: &str,
+        prompt: &str,
         pending: &mut Pending,
         seen: &mut Seen,
     ) -> (Option<f64>, Option<String>) {
@@ -636,9 +775,7 @@ impl Job {
             "message",
             Js::obj().with("role", "user").with(
                 "content",
-                Js::Arr(vec![
-                    Js::obj().with("type", "text").with("text", self.prompt()),
-                ]),
+                Js::Arr(vec![Js::obj().with("type", "text").with("text", prompt)]),
             ),
         );
         let mut stdin = child.stdin.take();

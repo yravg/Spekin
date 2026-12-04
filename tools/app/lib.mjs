@@ -120,9 +120,12 @@ export function serverEnv(base, cfg, odStartedAt) {
   return { ...withSpekinCloud(shell, cfg), ...started, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort, ...runsEnv(cfg) };
 }
 
-/** OD-B9: the Rust server starts runs only when told to, and then needs the engine's install for its skills folders. */
+/**
+ * OD-B9: the Rust server starts runs only when told to, and then needs the engine's install for its skills folders.
+ * OD-B10: it is told the engine's OD Next rollout is off (daemonEnv sets it), so it composes the legacy prompt the engine would.
+ */
 function runsEnv(cfg) {
-  return cfg.engineRuns === 'rust' ? { SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_OD_ROOT: cfg.odDir } : { SPEKIN_ENGINE_RUNS: 'daemon' };
+  return cfg.engineRuns === 'rust' ? { SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_OD_ROOT: cfg.odDir, OD_NEXT_STRATEGY_ROLLOUT: 'off' } : { SPEKIN_ENGINE_RUNS: 'daemon' };
 }
 
 export function webEnv(base, cfg) {

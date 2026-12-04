@@ -11,7 +11,7 @@
 //! design token suggestions, the package audit, archive and export.
 
 mod bridges;
-mod disk;
+pub(crate) mod disk;
 mod fail;
 mod manifest;
 mod names;
