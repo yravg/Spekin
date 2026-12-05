@@ -2066,7 +2066,7 @@ The daemon checks a tool token only against its own in-memory registry (`/api/to
 
 #### Known differences and limits
 
-- **Syntax check not ported (card 4c):** the daemon runs `web-syntax@1` (Babel parser, cheerio) on a succeeded run's deliverable and may rewrite it (`host-safe-fixer@2`); Rust neither checks nor repairs, and sends no `deliverable_syntax_validation` diagnostic or `end.deliverableSyntaxValidation`.
+- **Syntax check not ported (card 4c):** the daemon runs `web-syntax@1` (Babel parser, cheerio) on a succeeded run's deliverable and may rewrite it (`host-safe-fixer@2`); Rust neither checks nor repairs, and sends no `deliverable_syntax_validation` diagnostic or `end.deliverableSyntaxValidation`. Done in OD-B16.
 - **Resume failure:** when claude cannot resume a session the daemon reseeds the turn once with the full prompt; Rust does not (run card 2).
 - **Task lists:** a follow-up in a conversation whose earlier turn declared a task list (`TodoWrite`) is left to the daemon, which recalls the list (card 4d).
 - **Contention:** Rust's baselines see only Rust's runs, so a daemon run in the same folder at the same time does not mark the Rust run contended; a contended run reports `artifactCount` 0 where the daemon counts the tool stream.
@@ -2077,7 +2077,7 @@ The daemon checks a tool token only against its own in-memory registry (`/api/to
 
 #### What still blocks `rust` as the default
 
-Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), run card 3f and routing the OD Next create (3e is done in OD-B14 behind an opt-in; until 3f and the routing card 3g, `npm run app` turns the rollout off for `rust`), card 4b (tool token), card 4c (deliverable syntax check), card 4d (task-list recall on follow-ups), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata (the plugin path of run card 3).
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), run card 3f and routing the OD Next create (3e is done in OD-B14 behind an opt-in; until 3f and the routing card 3g, `npm run app` turns the rollout off for `rust`), card 4b (tool token), card 4c (deliverable syntax check), card 4d (task-list recall on follow-ups), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata (the plugin path of run card 3). Card 4c: done in OD-B16.
 
 #### Status
 
@@ -2097,7 +2097,7 @@ Run card 2 (failure classification, retries, watchdog, cancel timings, restart r
 #### Left, as cards
 
 1. **Card 4b, the tool token:** the tool endpoints (`/api/tools/*`, project export) in Rust, or a token hand-off the daemon accepts; then Rust grants the token, and the prompt line and `SPEKIN_RUNS_PROMPT_TOOL_TOKEN` go.
-2. **Card 4c, the deliverable syntax check:** `web-syntax@1` and `host-safe-fixer@2` (`finalizeSuccessfulRunDeliverable`), the diagnostic and `end.deliverableSyntaxValidation`.
+2. **Card 4c, the deliverable syntax check:** `web-syntax@1` and `host-safe-fixer@2` (`finalizeSuccessfulRunDeliverable`), the diagnostic and `end.deliverableSyntaxValidation`. Done in OD-B16.
 3. **Card 4d, task lists on follow-ups:** the daemon's recall of an earlier turn's `TodoWrite` list, so those follow-ups stay in Rust.
 4. Into **run card 2**: the resume reseed after a failed `--resume`.
 
@@ -2164,17 +2164,17 @@ The card routes the create only if 3e and 3f are both at 100%. 3e is, for first 
 #### Known differences and limits
 
 - **Production-ready marker (3f-1):** Rust settles such a reply as ended; the daemon starts the production continuation run.
-- **Sub-agent coverage:** Rust's `child_evidence_coverage_v1` reports no children; Task sub-agents in a claude run are not counted.
-- **Empty-answer autofill:** Rust sends `filesystem_empty_answer_autofilled` only for OD Next runs; the daemon sends it for any filesystem run that wrote files and showed no text, legacy runs too (card 4e).
+- **Sub-agent coverage:** Rust's `child_evidence_coverage_v1` reports no children; Task sub-agents in a claude run are not counted. Still open after OD-B16 (card 4e-2).
+- **Empty-answer autofill:** Rust sends `filesystem_empty_answer_autofilled` only for OD Next runs; the daemon sends it for any filesystem run that wrote files and showed no text, legacy runs too (card 4e). Done for legacy runs in OD-B16.
 - **Lowercasing:** the legacy block filter lowercases ASCII only; JavaScript's `toLowerCase` is Unicode. Only a reply with letters whose lowercase changes length (such as `İ`) before a block could split differently. Not fuzzed.
 - **Tool token (card 4b):** Rust grants none, so the session's stable prompt hash differs from the daemon's. When the daemon resumes a Rust turn, its `promptCache` reports `stable-prompt-changed` where daemon after daemon reports none. The prompt it sends is the same (2,618 bytes); the proof prints this as a note.
-- **Syntax check (card 4c):** the `deliverable_syntax_validation` diagnostic is not sent; the proof leaves it out of the compared frames.
+- **Syntax check (card 4c):** the `deliverable_syntax_validation` diagnostic is not sent; the proof leaves it out of the compared frames. Done in OD-B16: sent and compared.
 - **Runs list:** `/od/api/runs?projectId=` lists a live Rust OD Next run without `strategyTask`.
 - **Rollout:** only effective mode `active` is taken; `observe` and any refusal from the create's decision stay with the daemon.
 
 #### What still blocks `rust` as the default
 
-Run card 3f (3f-1 to 3f-3) and routing the create (3g): done in OD-B15. Still: run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata.
+Run card 3f (3f-1 to 3f-3) and routing the create (3g): done in OD-B15. Still: run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. Card 4c and the legacy autofill of 4e: done in OD-B16; 4e-2 (sub-agent coverage) is still open.
 
 #### Status
 
@@ -2196,7 +2196,7 @@ Run card 3f (3f-1 to 3f-3) and routing the create (3g): done in OD-B15. Still: r
 2. **Run card 3f-2, the follow-up create:** the follow-up task with `continued_from_task_execution_id` and the prior transcript in its bundle (the OD-B11 composer refuses it today). Done in OD-B15.
 3. **Run card 3f-3, the resumed delta** for OD Next follow-ups (`composeResumedRequest` with `agent_sessions`). Golden: Rust after Rust. Done in OD-B15.
 4. **Card 3g, route the create:** drop the opt-in, stop turning the rollout off for `rust` in `tools/app/lib.mjs`, and update the od-b11 and od-b12 proofs, which expect the refusal. Done in OD-B15.
-5. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`.
+5. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`. The legacy autofill is done in OD-B16; the sub-agent coverage is card 4e-2.
 
 #### Not checked
 
@@ -2236,12 +2236,12 @@ Run cards 3f-1 to 3f-3 and card 3g, behind `SPEKIN_ENGINE_RUNS=rust`. The defaul
 
 - Rust grants no tool token (card 4b): the stable prompt hash in promptCache differs from the daemon's; the prompt bytes are equal. od-b11 now notes this instead of comparing it in the rust mode.
 - The cold production transport (no session to resume) is covered by prompt-golden only; every live run and scenario resumed.
-- The deliverable syntax diagnostic (card 4c) is not sent by Rust, as in OD-B14.
+- The deliverable syntax diagnostic (card 4c) is not sent by Rust, as in OD-B14. Done in OD-B16.
 - Only effective mode `active` is taken; `observe` stays the daemon's.
 
 #### What still blocks `rust` as the default
 
-Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs, sub-agent coverage), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. OD Next follow-ups and the routing (3f, 3g) no longer block.
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs, sub-agent coverage), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. OD Next follow-ups and the routing (3f, 3g) no longer block. Card 4c and the legacy autofill of 4e: done in OD-B16; 4e-2 (sub-agent coverage) is still open.
 
 #### Status
 
@@ -2266,9 +2266,9 @@ Overall: done, part open (the default stays `daemon`).
 
 #### Left, as cards
 
-1. **Card 4c:** the deliverable syntax check in Rust (`diagnostic:deliverable_syntax_validation`).
+1. **Card 4c:** the deliverable syntax check in Rust (`diagnostic:deliverable_syntax_validation`). Done in OD-B16.
 2. **Card 4b:** the tool token, so the stable prompt hash matches.
-3. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`.
+3. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`. Part done in OD-B16 (the legacy autofill); the sub-agent coverage is card 4e-2.
 4. Then 4d, 2, 3c, 5, 6 as listed in "What still blocks".
 
 #### Not checked
@@ -2279,6 +2279,86 @@ Overall: done, part open (the default stays `daemon`).
 - `OD_NEXT_CONTINUATION_FAILED` end to end (a hand-off that cannot be written); unit paths only.
 - A Rust server restart between a marker reply and its production run.
 - `observe` mode and task types other than discovery end to end.
+- OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
+- `npm run e2e:live` as a whole (the lead runs it).
+
+### OD-B16: the end-of-run checks in Rust, the deliverable syntax check and the empty answer (5 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-b16-end-of-run-checks` (or `main` once its pull request is merged). Read AGENTS.md, then this section with its "What still blocks `rust` as the default" and "Left, as cards". Next step: **card 4e-2, Task sub-agents counted in `child_evidence_coverage_v1`** (then 4b, 4d, 2, 3c, 5, 6, one card per pull request). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test -p spekin-server --release`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/run-start-golden.mjs` (24/24), `node tools/parity/syntax-golden.mjs` and the other goldens in `tools/parity/`, and the live proofs od-b9 to od-b16 in both modes (`SPEKIN_ENGINE_RUNS=daemon|rust node tools/e2e/live/od-b16.mjs`, ports 5481/9481/9482).
+
+Card 4c and the first half of card 4e, behind `SPEKIN_ENGINE_RUNS=rust`, for every run Rust takes (legacy and OD Next). The default stays `daemon`.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| 1. The deliverable syntax check (`web-syntax@1`, `checkDeliverableSyntax`): the entry and the related code files (`renderDependencyTouchedPaths`), the limits (100 files, 2 MiB a file, 8 MiB in all), paths outside the project and symlinks out of it, the candidate hash, which inline scripts are parsed and with which parser options, the fatal HTML parse errors, the diagnostic codes (`stableCode`) and the result | `crates/spekin-server/src/runs/syntax/check.rs` |
+| 2. The safe fixer (`host-safe-fixer@2`, deliverable-syntax-safe-fix.ts and deliverable-syntax-quotes.ts): its six rules (`insert_missing_closing_delimiter`, `close_unterminated_block_comment`, `close_unterminated_string`, `close_unterminated_template`, `normalize_mismatched_string_quote`, `normalize_html_attribute_quotes`), its refusals, and the guarded commit (content checked twice around a sibling temporary file, then an atomic rename); all offsets in UTF-16 units as the daemon's | `syntax/fix.rs`, `syntax/text.rs` |
+| 3. The finalizer (`finalizeDeliverableSyntax`): the loop of checks and staged patches (8 patches, 32 edited characters, 1 s), the repair decision, the metrics, the `finalization` summary, the `internal_error` outcome; the `deliverable_syntax_validation` diagnostic and the delivery window (`recordDeliverableSyntaxDelivery`); `OD_DELIVERABLE_SYNTAX_FINALIZER` read as the daemon reads it | `syntax/mod.rs` |
+| 4. The parsers asked (see the decision below) | `syntax/oracle.mjs`, `syntax/oracle.rs` |
+| 5. The end of a run: after the deliverable verdict and before the artifact rows and page versions read the files, the check and its repair; `deliverableSyntaxValidation` and `deliverableSyntaxRepair` on the run (`state.json`, the status answer, `end`, in the daemon's places), the diagnostic before `html_version_snapshot_failed`; the deliverable check of an OD Next run now passes `allowIndependentOutput` (and `allowMultipleOutputCandidates` for a discovery task) as the daemon does | `runs/start.rs` (`end_of_run`, `finish`), `runs/live.rs` |
+| 6. Card 4e, first half: `filesystem_empty_answer_autofilled` for legacy runs, and the fallback reply (`filesystemEmptyAnswerFallbackText`, "Wrote index.html.") a legacy run shows | `start.rs` (`empty_answer`, `empty_answer_text`) |
+| 7. Golden from the compiled daemon: 47 cases, and the parsers' answers the Rust test replays (`syntax_tape.json`, checked against the parsers by the golden script) | `tools/parity/syntax-golden.mjs`; `runs/golden/syntax.json`, `runs/golden/syntax_tape.json`; `syntax/tests.rs` (3 tests) |
+| 8. Mock claude: `[mock:syntaxfix]` (a script missing a closing paren), `[mock:syntaxbad]` (a stray closing brace), `[mock:quiet]` (writes index.html, no text) | `tools/e2e/live/mock/claude.mjs` |
+| 9. Run-start scenarios and the live proof | `tools/parity/run-start-golden.mjs`, `tools/e2e/live/od-b16.mjs` |
+
+#### Decision: the parsers are the daemon's own; every rule around them is Rust's
+
+What `web-syntax@1` reports is `@babel/parser`'s own error message and position (Babel has some 200 error templates, with the `jsx` and `typescript` plugins for `text/babel` scripts), parse5's error codes and locations through cheerio, and acorn's tokens in the fixer's rules. A Rust parser (oxc, swc, boa) gives other messages and positions, so byte-equal output for any page would mean porting Babel. So the port keeps every rule in Rust (which files, limits, hashing, which scripts and options, the codes, the repair decision, the metrics, the six fixer rules, the commit, the finalizer loop, the event and the record fields) and asks the three parsers, the daemon's pinned copies (`@babel/parser` 7.29.3, cheerio 1.2.0, acorn 8.15.0 under `$SPEKIN_OD_ROOT/apps/daemon/node_modules`), through `syntax/oracle.mjs`: one `node` process per finished run whose deliverable is a valid Web page, one JSON line per question. `npm run app` builds the daemon and sets `SPEKIN_OD_ROOT` for `rust`, so both are always there in the app; without them the check gives the daemon's `internal_error` outcome (status `incomplete`), never a failed run (unit test). **Recommendation:** keep it. A native parser (card 4c-2 below) only if node is to leave the run path, accepting that its messages would differ from the daemon's.
+
+#### Compared, and how
+
+- `node tools/parity/syntax-golden.mjs`: 47 cases from the compiled daemon's `finalizeDeliverableSyntax`, with its clocks replaced by counters so the Rust test gives the same: valid pages (no script, external script, a `application/json` script), each of the 7 fatal HTML errors (eof in tag, comment, doctype, cdata, before tag name, script and style text, script comment-like text) and a non-fatal one not reported, every fixer rule repairing (paren, brace, bracket, comment, template, string, mismatched quote, HTML attribute quotes, two patches in a row, a module script, a related file, an entry that is a script), the refusals (a string over lines, a stray brace, a missing semicolon, an apostrophe, a JSX closing tag, a TypeScript error, two errors, an HTML error, errors in two files), files and limits (missing, outside the project, a symlink out of it, mjs and cjs, a TSX file, a non-web entry, a missing entry, a deck, a process tree not quiescent), offsets after an emoji, CRLF, an error on the script tag's line. Every validation (JSON text) and every file after repair equal; the 115 parser answers of the tape equal to what the parsers answer now. Seen failing: one rule name changed in Rust made 1 of 47 differ.
+- `node tools/parity/run-start-golden.mjs`: 24 of 24 scenarios equal. `deliverableSyntaxValidation` (state, status, `end`) and the `deliverable_syntax_validation` diagnostic moved from the excluded list into the compared fields (excluded now 7: `analyticsTelemetry`, `terminalLifecycle`, `producedFiles`, `toolTokenExpiresAt` and the status timing, all run card 6 or 4b). New scenarios: `syntax repaired` (repairable, then pass, `insert_missing_closing_delimiter`), `syntax refused` (repairable, `warn no_safe_fix`), `empty answer` (the autofill and its text), `od-next syntax repaired`; the valid page is `write`. In those four the project's files after the run are compared too (4, and 10 for OD Next). New normalisation: the check's durations measured on the clock (keys ending in `DurationMs`).
+- `tools/e2e/live/od-b16.mjs` writes a record per mode (the page after repair, its AI versions, the validation, the repair state, the status answer's validation, the diagnostics, the autofill, the replies, the run status) and compares 18/18 keys.
+- `od-b14.mjs` and `od-b15.mjs` no longer leave the `deliverable_syntax_validation` diagnostic out of their compared frames.
+
+#### Known differences and limits
+
+- **The parsers run in node** (decision above). The check of a run costs one `node` start; not measured.
+- **Sub-agent coverage (card 4e-2):** Rust's `child_evidence_coverage_v1` still reports no children; Task sub-agents in a claude run are not counted. The daemon publishes it only for a run with a strategy task, so only OD Next runs show the difference, and only when the agent starts a sub-agent.
+- **One finalizer call per run:** `previousMetrics` and the repair state of an earlier attempt of the same run are not carried, as Rust runs have no retries yet (run card 2).
+- **Live proof page error:** while the run still holds the unrepaired page, Spekin's preview runs its broken script once ("missing ) after argument list"); the proof checks that this is the only error, then reloads and checks 0 page errors with the repaired script running in the preview. Both modes show the same.
+
+#### What still blocks `rust` as the default
+
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4d (task-list recall), 4e-2 (sub-agent coverage), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. Card 4c and the legacy autofill of 4e no longer block.
+
+#### Status
+
+| Item | Status | Commit |
+|---|---|---|
+| 4c the syntax check, fixer and finalizer, golden 47 | done | 87d5b50 |
+| 4c at the end of a Rust run (state, status, end, diagnostic) | done | 9b32974 |
+| 4e-1 the empty answer for legacy runs | done | 9b32974 |
+| 4e-2 sub-agents in `child_evidence_coverage_v1` | open | (card below) |
+| run-start scenarios, live proof od-b16, od-b14/od-b15 compare the diagnostic | done | 9b32974, 1c5319a, 15e6092 |
+| `rust` as the default | open | (cards above) |
+
+Overall: done, part open (4e-2; the default stays `daemon`).
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `cargo test -p spekin-server --release`: 299 passed, 0 failed (3 new in `runs::syntax`). `cargo clippy --release --all-targets -- -D warnings`: clean. `cargo fmt --check`: clean.
+- `node tools/parity/syntax-golden.mjs`: exit 0, 47 cases (allow 23, warn no_safe_fix 18, warn check_incomplete 5, skip 1), golden current; tape 115 answers, 0 differ from the parsers.
+- `node tools/parity/run-start-golden.mjs`: exit 0, 24/24 scenarios equal (the 20 earlier ones unchanged). `syntax repaired` 18/18 SSE frames, `syntax refused` 18/18, `empty answer` 15/15, `od-next syntax repaired` 25/25 (create replay 134/134 values), each with the project's files compared.
+- Goldens current, all exit 0: prompt 32 cases (OD Next 65, 6/6 files), od-next-create 43 environments x 6 turns (2/2 files), artifact-fs 61 tree and 13 path cases, produced 38, html-versions 48, deliverable 140; usage 503, timing 430, status 135, question-form 1,021, claude-stream 534 stream cases. `git status` clean after them.
+- `npm run gate`: exit 0 (rules ok 1,673 files; licences 198 npm, 268 crates, 0 Python; 45 boards, 246 states; Vitest 71 files, 772 tests). `npm run gate:od:fixture`: exit 0, runs ported 100% (with the other groups).
+- `tools/e2e/live/od-b16.mjs` (5481/9481/9482, mock claude): daemon exit 0, 25 PASS (daemon 2 chat starts); rust exit 0, 25 PASS (rust 2, daemon 0), equal to the daemon mode in 18/18 records. The repaired page on disk, `deliverableSyntaxValidation` repairable then pass (`insert_missing_closing_delimiter`, committed 1), `deliverableSyntaxRepair` attempt 1 by `host_safe_fixer`, one diagnostic (pass, 2 checks), the same validation in the status answer and `end`, the repaired page as the AI version; after a reload the preview runs the repaired script with 0 page errors; the quiet run's `filesystem_empty_answer_autofilled` (index.html) and reply "Wrote index.html."; 0 page errors on Spekin's screens, no sideways scroll (1440 <= 1440), Ctrl+C left no process.
+- Earlier proofs, both modes, all exit 0: `od-b9`, `od-b10` (rust: 464 lines, 1 differs, the tool-token line, as before), `od-b11` (1,103 lines, 0 differ), `od-b12` (create 134 values, equal), `od-b13` (9/9), `od-b14` (9/9, now with the syntax diagnostic compared), `od-b15` (10/10, the same).
+
+#### Left, as cards
+
+1. **Card 4e-2, sub-agent coverage:** `claude-child-evidence.ts` (1,109 lines: `createClaudeChildEvidenceCollector`, `adaptClaudeChildRuntimeFactV1`, `adaptClaudeChildToolRuntimeFactV1`) fed from the claude stream (the `Task` tool uses and the frames with a `parent_tool_use_id`), `finishOpenChildEvidence` at the close, and what it publishes (`child_evidence_coverage_v1` with `knownChildCount`, the `normalized_agent_observation_v1` diagnostics if any). Golden from the daemon's collector; a mock `[mock:task]` that starts a sub-agent; a run-start scenario with it on the OD Next path.
+2. **Card 4c-2 (only if the owner wants node out of the run path):** a native parser instead of `oracle.mjs`, with the messages it cannot match listed.
+3. Then 4b, 4d, 2, 3c, 5, 6 as listed in "What still blocks".
+
+#### Not checked
+
+- A real claude CLI: only the mock claude.
+- Windows and Linux on this machine (GitHub CI runs Linux and replays the parser tape there).
+- A commit conflict (the page edited while it is checked), a page over the size limits, the repair budget running out and node missing, end to end (golden or unit test only).
+- How long the check takes in a run (one node start, the parse): not measured.
 - OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
 - `npm run e2e:live` as a whole (the lead runs it).
 
