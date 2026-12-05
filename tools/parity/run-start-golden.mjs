@@ -8,7 +8,7 @@
 //   node tools/parity/run-start-golden.mjs            compare, exit 0 when equal
 //   node tools/parity/run-start-golden.mjs --dump DIR also write both sides to DIR
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -73,6 +73,7 @@ const NORMALISED = [
   'the agent process id (childPid, processGroupId in the status answer): <pid>',
   'OD Next task ids (odnext_ + 32 hex): <odnext>',
   'times in milliseconds inside JSON text, under a key ending in At (the applied snapshot a message keeps): <time>',
+  'OD-B12, the OD Next create Rust writes on its own data folder: the run done key inside the bundle text (<od-production-ready key="...">): <key>; the strategy task rows\' revision and display timing, which the agent start sets and a create does not, are compared in the replay and left out here',
   'the status answer is compared as JSON values, its key order not (as the OD-B8 parity gate reads answers); the run folder, events and rows keep the order compared',
 ];
 
@@ -133,7 +134,8 @@ async function scenario(engine, sc, server, ports) {
   const data = join(root, 'data');
   const base = fixtureEnv(root);
   // OD-B11: an explicit rollout reaches both servers (tools/app/lib.mjs), as in the app.
-  const env = { ...base, PATH: mock + delimiter + base.PATH, ...(sc.rollout ? { OD_NEXT_STRATEGY_ROLLOUT: sc.rollout } : {}) };
+  // OD-B12: an OD Next turn is held after the agent got its prompt, so the create can be read while the run works.
+  const env = { ...base, PATH: mock + delimiter + base.PATH, ...(sc.rollout ? { OD_NEXT_STRATEGY_ROLLOUT: sc.rollout, SPEKIN_MOCK_HOLD_MS: '3000' } : {}) };
   const cfg = { root: repo, odDir, data, odDataDir: join(data, 'od'), cloudDataDir: join(data, 'cloud'), cloud: false, ...ports, engineRoutes: 'rust', engineRuns: 'rust' };
   // OD-B10: the app's settings the prompt reads (user-level custom instructions).
   if (sc.appConfig) {
@@ -174,6 +176,14 @@ async function scenario(engine, sc, server, ports) {
     const started = await call(at + '/runs', body);
     const runId = JSON.parse(started.text).runId;
     if (!runId) throw new Error(engine + ' start: ' + started.status + ' ' + started.text);
+    let create = null;
+    if (sc.rollout) {
+      await sleep(1500);
+      create = readCreate(data, id, JSON.parse(started.text), runId);
+      create.body = body;
+      create.env = env;
+      create.replayed = replayCreate({ engine, data, create, runId }, server, ports);
+    }
     const sse = await call(at + '/runs/' + runId + '/events');
     await sleep(1500);
     const status = await call(at + '/runs/' + runId);
@@ -199,12 +209,143 @@ async function scenario(engine, sc, server, ports) {
       tables,
       data,
       odNext: sc.rollout ? rows('SELECT snapshot_id FROM strategy_task_executions') : null,
+      create,
     };
     db.close();
     return out;
   } finally {
     for (const child of children.reverse()) child.kill('SIGKILL');
     await sleep(200);
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/**
+ * OD-B12: what an OD Next create wrote, read while the run is held (the daemon's) or after Rust wrote
+ * it (`answer` is the 202 answer, or the Rust create's): the applied snapshot, the strategy task,
+ * its run, its frozen skills, the devloop rows, the user message's snapshot copy, the run state's OD
+ * Next fields, the frozen task inputs and the staged device shells (text and modes), and the
+ * pipeline frames of the run journal.
+ */
+function readCreate(data, id, answer, runId) {
+  const od = join(data, 'od');
+  const db = new DatabaseSync(join(od, 'app.sqlite'));
+  const all = (t) => db.prepare('SELECT * FROM "' + t + '"').all().map((r) => ({ ...r }));
+  const rows = Object.fromEntries(CREATE_TABLES.map((t) => [t, all(t)]));
+  const message = db.prepare("SELECT applied_plugin_snapshot_json AS j FROM messages WHERE role = 'user'").get()?.j ?? null;
+  db.close();
+  const task = rows.strategy_task_executions[0];
+  const mode = (p) => (statSync(p).mode & 0o777).toString(8);
+  const files = {};
+  const inputs = join(od, 'od-next-task-inputs', task.task_execution_id);
+  files['od-next-task-inputs/' + task.task_execution_id + '/'] = mode(inputs);
+  files['od-next-task-inputs/' + task.task_execution_id + '/attachments/'] = mode(join(inputs, 'attachments'));
+  files['od-next-task-inputs/' + task.task_execution_id + '/manifest.json'] = readFileSync(join(inputs, 'manifest.json'), 'utf8');
+  files['od-next-task-inputs/' + task.task_execution_id + '/manifest.json mode'] = mode(join(inputs, 'manifest.json'));
+  const shells = join(od, 'projects', id, '.od-frames');
+  for (const name of readdirSync(shells).sort()) files['projects/' + id + '/.od-frames/' + name] = readFileSync(join(shells, name), 'utf8');
+  let state = null;
+  let frames = [];
+  if (runId) {
+    const s = JSON.parse(readFileSync(join(od, 'runs', runId, 'state.json'), 'utf8'));
+    state = { appliedPluginSnapshotId: s.appliedPluginSnapshotId, strategyRolloutDecision: s.strategyRolloutDecision, odNextTaskInputSnapshot: s.odNextTaskInputSnapshot };
+    frames = readFileSync(join(od, 'runs', runId, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+      .filter((e) => e.event.startsWith('pipeline_stage_')).map(({ event, data: d, timestamp }) => ({ event, data: d, timestamp }));
+  }
+  const pick = (o) => o && { appliedPluginSnapshotId: o.appliedPluginSnapshotId, pluginId: o.pluginId, taskExecutionId: o.taskExecutionId, strategyTask: o.strategyTask };
+  return { answer: pick(answer), state, message, rows, files, frames };
+}
+
+const CREATE_TABLES = ['applied_plugin_snapshots', 'strategy_task_executions', 'strategy_task_runs', 'strategy_task_frozen_skill_packages', 'run_devloop_iterations'];
+/** What the agent start (not the create) sets on the create's rows: compared in the replay only. */
+const AT_AGENT_START = { strategy_task_executions: ['revision'], strategy_task_runs: ['display_timing_json'] };
+
+/** The Rust create (spekin-od-next-create) of a turn: given minted ids and times it replays, else it mints. */
+function rustCreateBin(server, input, env) {
+  const ran = spawnSync(join(dirname(server), 'spekin-od-next-create'), [], { input: JSON.stringify(input), encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
+  if (ran.status !== 0) throw new Error('spekin-od-next-create: ' + ran.stderr);
+  const out = JSON.parse(ran.stdout);
+  if (out.refused) throw new Error('the Rust OD Next create refused the turn: ' + out.refused);
+  return out;
+}
+
+/**
+ * OD-B12: the Rust create replayed with the ids and times of a create the daemon made (one side of
+ * a scenario, read while its run is held): every row, file, frame and field it computes must equal
+ * what the daemon wrote, byte for byte, but for what the agent start sets (AT_AGENT_START). Returns
+ * the number of values compared.
+ */
+function replayCreate(side, server, ports) {
+  const c = side.create;
+  const task = c.rows.strategy_task_executions[0];
+  const doneKey = /<od-production-ready key="([0-9a-f]{16})" \/>/.exec(task.prompt_bundle_text)?.[1];
+  const stage = (r, kind) => c.frames.find((f) => f.event === kind && f.data.stageId === r.stage_id)?.data;
+  const minted = {
+    runId: side.runId, snapshotId: c.answer.appliedPluginSnapshotId, taskExecutionId: c.answer.taskExecutionId, doneKey,
+    appliedAt: c.rows.applied_plugin_snapshots[0].applied_at, createdAt: task.created_at, observedAt: c.answer.strategyTask.display.observedAt,
+    stages: c.rows.run_devloop_iterations.map((r) => ({ rowId: r.id, startedAt: stage(r, 'pipeline_stage_started').startedAt, endedAt: r.ended_at, completedAt: stage(r, 'pipeline_stage_completed').completedAt })),
+  };
+  const rust = rustCreateBin(server, { odRoot: odDir, odData: join(side.data, 'od'), daemonUrl: 'http://127.0.0.1:' + ports.odPort, body: c.body, minted }, c.env);
+  const diffs = [];
+  let compared = 0;
+  const same = (path, a, b) => { compared++; if (JSON.stringify(a) !== JSON.stringify(b)) diffs.push(path + ': daemon ' + JSON.stringify(a)?.slice(0, 200) + ' | rust ' + JSON.stringify(b)?.slice(0, 200)); };
+  for (const t of CREATE_TABLES) {
+    same(t + ' rows', c.rows[t].length, rust.rows[t].length);
+    c.rows[t].forEach((row, i) => {
+      same(t + ' columns', Object.keys(row), Object.keys(rust.rows[t][i] ?? {}));
+      for (const [k, v] of Object.entries(row)) if (!AT_AGENT_START[t]?.includes(k)) same(t + '.' + k, v, rust.rows[t][i]?.[k]);
+    });
+  }
+  same('messages.applied_plugin_snapshot_json', c.message, rust.messageAppliedPluginSnapshotJson);
+  same('202 answer', c.answer, rust.answer);
+  same('state.json', c.state, rust.state);
+  same('pipeline frames', c.frames, rust.frames);
+  for (const [p, text] of Object.entries(c.files)) if (!p.endsWith('/') && !p.endsWith(' mode')) same(p, text, rust.files[p]);
+  same('files', Object.keys(c.files).filter((p) => !p.endsWith('/') && !p.endsWith(' mode')).sort(), Object.keys(rust.files).sort());
+  if (diffs.length) throw new Error(side.engine + ': the Rust OD Next create is not the daemon\'s:\n  ' + diffs.slice(0, 20).join('\n  '));
+  delete c.body;
+  delete c.env;
+  return compared;
+}
+
+/**
+ * OD-B12: Rust writes an OD Next create on its own fresh data folder (the project made by the daemon,
+ * which is then stopped), and what it wrote is read back as the daemon's create is.
+ */
+async function rustWrittenCreate(sc, server, ports) {
+  const root = createAgentsFixture(mkdtempSync(join(tmpdir(), 'spk-odb12-')));
+  linkNodeTools(root);
+  const data = join(root, 'data');
+  const base = fixtureEnv(root);
+  const env = { ...base, PATH: mock + delimiter + base.PATH, OD_NEXT_STRATEGY_ROLLOUT: sc.rollout };
+  const cfg = { root: repo, odDir, data, odDataDir: join(data, 'od'), cloudDataDir: join(data, 'cloud'), cloud: false, ...ports, engineRoutes: 'rust', engineRuns: 'rust' };
+  if (sc.appConfig) {
+    mkdirSync(join(data, 'od'), { recursive: true });
+    writeFileSync(join(data, 'od', 'app-config.json'), JSON.stringify(sc.appConfig));
+  }
+  const OD = 'http://127.0.0.1:' + cfg.odPort;
+  const daemon = spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] });
+  try {
+    await waitFor(OD + '/api/health', daemon, 90_000);
+    const id = 'meranti-gate';
+    const made = await fetch(OD + '/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, conversationId: id + '-chat', name: 'Meranti gate log' }) });
+    if (made.status >= 300) throw new Error('project: ' + made.status);
+  } finally {
+    daemon.kill('SIGKILL');
+    await sleep(300);
+  }
+  try {
+    const key = 'meranti-gate-turn-1';
+    const body = { agentId: 'claude', projectId: 'meranti-gate', conversationId: 'meranti-gate-chat', message: sc.message, currentPrompt: sc.message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
+    const rust = rustCreateBin(server, { odRoot: odDir, odData: join(data, 'od'), daemonUrl: OD, body, write: true }, env);
+    const written = readCreate(data, 'meranti-gate', rust.answer, null);
+    // No run exists on Rust's side (the start is not routed): the run's fields and frames are the create's answer.
+    written.state = rust.state;
+    written.message = rust.messageAppliedPluginSnapshotJson;
+    written.frames = rust.frames;
+    written.data = data;
+    return written;
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
@@ -386,11 +527,44 @@ for (const sc of SCENARIOS) {
   if (rust.startedBy !== (sc.rollout ? 'daemon' : 'rust')) throw new Error(sc.rollout ? 'Rust started a turn the OD Next rollout takes' : 'the Rust start did not come from Rust');
   delete daemon.startedBy;
   delete rust.startedBy;
+  if (!sc.rollout) {
+    delete daemon.create;
+    delete rust.create;
+  }
   if (dump) {
     mkdirSync(dump, { recursive: true });
     for (const side of [daemon, rust]) writeFileSync(join(dump, name + '.' + side.engine + '.raw.json'), JSON.stringify({ prompts: side.prompts, promptTelemetry: side.state.promptTelemetry, promptCache: side.state.promptCache, statusCache: side.status.executionDiagnostics?.cache, statusPromptCache: side.status.promptCache }, null, 1));
   }
   const [dp, rp] = sc.rollout ? [odNextRecords(daemon, sc, ports, server), odNextRecords(rust, sc, ports, server)] : [promptRecords(daemon), promptRecords(rust)];
+  // OD-B12: the OD Next create, replayed by Rust on both sides (in scenario) and written by Rust on its own.
+  let createNote = '';
+  if (sc.rollout) {
+    const written = await rustWrittenCreate(sc, server, ports);
+    const onlyCreate = (side, create) => {
+      const c = structuredClone(create);
+      delete c.replayed;
+      for (const [t, cols] of Object.entries(AT_AGENT_START)) for (const row of c.rows[t]) for (const col of cols) delete row[col];
+      // File names carry the task id: <odnext>, as in the values.
+      c.files = Object.fromEntries(Object.entries(c.files).map(([k, v]) => [k.replace(/odnext_[0-9a-f]{32}/, '<odnext>'), v]));
+      const keyed = (s) => s.replace(/<od-production-ready key="[0-9a-f]{16}" \/>/g, '<od-production-ready key="<key>" />');
+      for (const row of [...c.rows.strategy_task_executions, ...c.rows.strategy_task_runs]) {
+        if (row.prompt_bundle_text) row.prompt_bundle_text = keyed(row.prompt_bundle_text);
+        if (row.final_text) row.final_text = keyed(row.final_text);
+      }
+      return normalise({ data: side, create: c }).create;
+    };
+    const cd = onlyCreate(daemon.data, daemon.create);
+    const cw = onlyCreate(written.data, { answer: written.answer, state: written.state, message: written.message, rows: written.rows, files: written.files, frames: written.frames });
+    const createDiff = differences(cd, cw, 'create');
+    if (createDiff.length) {
+      failed++;
+      console.log('FAIL ' + name + ' create written by Rust: ' + createDiff.length + ' difference(s)');
+      for (const line of createDiff.slice(0, 40)) console.log('  ' + line);
+    }
+    createNote = '; OD Next create: Rust replay = daemon on both sides (' + daemon.create.replayed + ' / ' + rust.create.replayed + ' values), Rust-written create = daemon\'s (' + Object.keys(cw.rows).reduce((n, t) => n + cw.rows[t].length, 0) + ' rows, ' + Object.keys(cw.files).length + ' files and modes, ' + cw.frames.length + ' frames)' + (createDiff.length ? ' FAILED' : '');
+    delete daemon.create;
+    delete rust.create;
+  }
   const [d, r] = [normalise(exclude(daemon)), normalise(exclude(rust))];
   d.promptRecords = dp;
   r.promptRecords = rp;
@@ -411,7 +585,7 @@ for (const sc of SCENARIOS) {
     failed++;
     console.log('FAIL ' + name + ' (' + counts + '): ' + diff.length + ' difference(s)');
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
-  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', the daemon started it in both modes; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides)' : ', daemon = rust)'));
+  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', the daemon started it in both modes; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + ')' : ', daemon = rust)'));
 }
 console.log(failed ? failed + ' of ' + SCENARIOS.length + ' scenario(s) differ' : 'run-start parity: ' + SCENARIOS.length + '/' + SCENARIOS.length + ' scenarios equal');
 process.exit(failed ? 1 : 0);

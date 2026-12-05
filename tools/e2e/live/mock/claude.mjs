@@ -14,7 +14,8 @@
 // A Spekin style prompt (card OD-A5, apps/web/src/style/style-prompts.ts) newer than any marker reads
 // the listed reference images and writes DESIGN.md ("Set <token> to <value>" changes that row).
 // Every prompt received is kept in .mock/prompt-<time>.txt of the project folder, so a proof can see
-// what a run was told.
+// what a run was told. SPEKIN_MOCK_HOLD_MS (OD-B12) holds the run that long after the prompt is kept,
+// so a parity tool can read what the start wrote while the run is still working.
 // Card OD-A4 (apps/web/src/data/frame-edit.ts), the newest of these wins the same way:
 //   [spekin:edit]      replace the text of the one element the prompt gives (by its outer HTML)
 //   [spekin:takes]     write each take file the prompt lists, from the page it names
@@ -279,6 +280,8 @@ function said(raw) {
 const text = said(prompt);
 await mkdir(join(process.cwd(), '.mock'), { recursive: true });
 await writeFile(join(process.cwd(), '.mock', 'prompt-' + Date.now() + '-' + process.pid + '.txt'), text);
+const hold = Number(process.env.SPEKIN_MOCK_HOLD_MS || 0);
+if (hold > 0) await new Promise((resolve) => setTimeout(resolve, hold));
 const planningAt = text.lastIndexOf('[spekin:planning:');
 const styleAt = text.lastIndexOf('[spekin:style:');
 const editAt = text.lastIndexOf('[spekin:edit]');
