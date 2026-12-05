@@ -50,6 +50,7 @@ const mcpConfig = await load('mcp-config.js');
 const mcpTokens = await load('mcp-tokens.js');
 const toolBundle = await load('run-tool-bundle.js');
 const daemonDb = await load('db.js');
+const craft = await load('craft.js');
 
 const SEP = '\n\n---\n\n';
 // server.ts startChatRun, the legacy echo guard (not exported).
@@ -64,6 +65,8 @@ const system = (locale, userInstructions, extra = {}) => sys.composeSystemPrompt
   agentId: 'claude',
   memoryBody: extra.memoryBody ?? '',
   memoryHooks: extra.memoryHooks ?? { profile: true, rewrite: true, verify: true },
+  craftBody: extra.craftBody,
+  craftSections: extra.craftSections,
   locale: typeof locale === 'string' ? locale : undefined,
   sessionMode: 'design',
   streamFormat: 'claude-stream-json',
@@ -150,6 +153,15 @@ const formTranscript = '## Full conversation transcript';
 for (const [id, last] of [['discovery', formDiscovery], ['SENTINELFORMID', formGeneric]]) {
   must(formTurn(id) === [formHead, '[form answers — ' + id + ']', 'SENTINEL-ANSWERS', '', formAnswered.split('{{FORM_ID}}').join(id), last].join('\n') + '\n\n' + formTranscript + '\n\nSENTINEL-MESSAGE', 'form transition pieces');
 }
+// The craft references a deck turn loads (after the custom instructions, before the tail).
+const CRAFT_SENTINEL = 'SENTINEL-CRAFT-BODY';
+const craftText = (sections) => insertion(system(undefined, '', { craftBody: ' ' + CRAFT_SENTINEL + '\n', craftSections: sections }), userAt, 'craft block');
+const craftLabelled = craftText(['typography', 'color']);
+const craftHead = craftLabelled.slice(0, craftLabelled.indexOf(' — typography, color'));
+const craftIntro = craftLabelled.slice(craftHead.length + ' — typography, color'.length, craftLabelled.indexOf(CRAFT_SENTINEL));
+must(craftLabelled === craftHead + ' — typography, color' + craftIntro + CRAFT_SENTINEL, 'craft block pieces');
+must(craftText([]) === craftHead + craftIntro + CRAFT_SENTINEL, 'craft block without sections');
+must(system(undefined, 'SENTINEL-USER-TEXT', { craftBody: CRAFT_SENTINEL, craftSections: [] }) === withUser.slice(0, withUser.indexOf('SENTINEL-USER-TEXT') + 'SENTINEL-USER-TEXT'.length) + craftHead + craftIntro + CRAFT_SENTINEL + base.slice(userAt), 'craft block after the custom instructions');
 // OD-B18 (card 2b): the request a refused session was working on (renderResumeContinuationContext).
 const continuationOne = srv.renderResumeContinuationContext('  SENTINEL-REQUEST\n ');
 const continuationHead = continuationOne.slice(0, continuationOne.indexOf('SENTINEL-REQUEST'));
@@ -187,6 +199,8 @@ const assets = {
   mcpTail,
   continuationHead,
   continuationTail,
+  craftHead,
+  craftIntro,
   runtimeTool: toolYes.map((line, i) => (i === tokenAt ? '{{TOKEN_LINE}}' : line)).join('\n'),
   tokenYes: toolYes[tokenAt],
   tokenNo: toolNo[tokenAt],
@@ -218,7 +232,7 @@ function formOverrideFor(currentPrompt) {
 
 /** OD-B19: `derived` is what startChatRun reads for the turn (see derive below); none for a plain turn. */
 function compose(input, derived = {}) {
-  const daemonSystemPrompt = system(input.locale, input.userInstructions, { ...(derived.signals ?? {}), memoryBody: derived.memoryBody, memoryHooks: derived.memoryHooks });
+  const daemonSystemPrompt = system(input.locale, input.userInstructions, { ...(derived.signals ?? {}), memoryBody: derived.memoryBody, memoryHooks: derived.memoryHooks, craftBody: derived.craftBody, craftSections: derived.craftSections });
   const formOverride = formOverrideFor(input.currentPrompt);
   const mcpDirective = sys.renderConnectedExternalMcpDirective(derived.connectedMcp ?? []);
   const runtimeToolPrompt = srv.createAgentRuntimeToolPrompt(input.daemonUrl, input.toolToken ? { token: 'granted' } : null);
@@ -364,6 +378,8 @@ for (const [i, taskList] of taskLists.entries()) {
 // turn's data directory holds (paths under it, whole-second mtimes); `signals` is the stored
 // `conversations.intent_signals_json` (`noRow`: the conversation has no row).
 const CONVERSATION = 'meranti-chat';
+// OD's own craft files a plain turn can ask for (the golden carries them; vendor is a submodule).
+const odCraft = ['typography.md'].map((name) => ({ name, content: readFileSync(resolve(root, 'vendor/open-design/craft', name), 'utf8') }));
 function latchDb(signals) {
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE conversations (id TEXT PRIMARY KEY, intent_signals_json)');
@@ -402,6 +418,20 @@ async function derive(input) {
     let memoryBody = '';
     try { memoryBody = await memory.composeMemoryBody(dir); } catch {}
     const cfg = await memory.readMemoryConfig(dir);
+    // The craft references (composeDaemonSystemPrompt: resolveCraftRequirements for a plain project,
+    // loadCraftSections from CRAFT_DIR, here the turn's own craft/ holding OD's files or the case's).
+    const craftDir = join(dir, 'craft');
+    mkdirSync(craftDir, { recursive: true });
+    for (const f of input.craft ?? odCraft) writeFileSync(join(craftDir, f.name), f.content);
+    const requested = craft.resolveCraftRequirements({ isWebCloneRun: false, metadataKind: undefined, skillModes: new Set(), freeformDeckSignal: derived.signals?.deck === true, skillRequires: [], designSystemApplies: [], designSystemExemptions: [] });
+    if (requested.length > 0) {
+      const loaded = await craft.loadCraftSections(craftDir, requested);
+      if (loaded.body) {
+        derived.craftBody = loaded.body;
+        derived.craftSections = loaded.sections;
+      }
+    }
+    record.craft = { requested, body: derived.craftBody ?? null, sections: derived.craftSections ?? null };
     derived.memoryBody = memoryBody;
     derived.memoryHooks = { profile: cfg.profileEnabled, rewrite: cfg.rewriteEnabled, verify: cfg.verifyEnabled };
     Object.assign(record, { memoryBody, memoryConfig: { enabled: cfg.enabled, chatExtractionEnabled: cfg.chatExtractionEnabled, ...derived.memoryHooks } });
@@ -521,6 +551,9 @@ const said = (message, over = {}) => turn({ message, currentPrompt: message, ...
 const derivedTurns = [
   ['deck turn', said('Make a pitch deck for the Meranti Yard gate crew')],
   ['media turn', said('Add a logo image to the gate log page')],
+  ['deck turn, no craft file', said('Make a pitch deck for the gate crew', { craft: [] })],
+  ['deck turn, blank craft file', said('Make a pitch deck for the gate crew', { craft: [{ name: 'typography.md', content: ' \n\t ' }] })],
+  ['deck turn, own craft file', said('Slides for the gate crew', { craft: [{ name: 'typography.md', content: '\ufeff  Meranti Yard type: 1.5 leading.\r\n\r\n' }], userInstructions: 'Short sentences.', data: memorySets.small })],
   ['platform turn', said('An iOS app for the gate crew')],
   ['platform turn, mobile app', said('Make a mobile app for the gate', { signals: { stored: 'not json' } })],
   ['platform turn, responsive veto', said('A responsive mobile app page')],
@@ -594,6 +627,32 @@ for (const [name, input] of [
   ['MCP token to refresh, server disabled', said('Make a gate log page', { data: [mcpServers, mcpTokenFile({ 'yard-off': { accessToken: 'meranti-access-1', refreshToken: 'meranti-refresh-1', expiresAt: NOW - 1 } })] })],
 ]) {
   derivations.push({ name, input, derived: (await derive(input)).record });
+}
+// OD-B19: craft.ts alone: which sections a run asks for, and what loading them gives.
+const craftResolves = [
+  {},
+  { freeformDeckSignal: true },
+  { freeformDeckSignal: true, metadataKind: 'other' },
+  { freeformDeckSignal: true, metadataKind: 'prototype' },
+  { metadataKind: 'deck' },
+  { skillModes: [' Deck '] },
+  { skillModes: ['prototype'], freeformDeckSignal: true },
+  { isWebCloneRun: true, metadataKind: 'deck', skillRequires: ['color'] },
+  { skillRequires: ['Color', ' color', 'bad slug', 'TYPOGRAPHY', '-x', 7], designSystemApplies: ['laws-of-ux', 'color'], designSystemExemptions: ['COLOR'], freeformDeckSignal: true },
+].map((input) => ({ input, requested: craft.resolveCraftRequirements({ ...input, ...(input.skillModes ? { skillModes: new Set(input.skillModes) } : {}) }) }));
+const craftLoads = [];
+for (const [requested, files] of [
+  [['typography'], [{ name: 'typography.md', content: '  Type.\n' }]],
+  [['Typography', ' color ', 'typography', 'bad slug', 'missing', 5, 'empty', 'dir', '\u212Aerning'], [{ name: 'typography.md', content: 'T' }, { name: 'color.md', content: '\r\nC é 🚢\r\n' }, { name: 'empty.md', content: '  ' }, { name: 'dir.md/x', content: 'not a file' }, { name: 'kerning.md', content: 'K' }]],
+  [[], [{ name: 'typography.md', content: 'T' }]],
+]) {
+  const dir = mkdtempSync(join(tmpdir(), 'spk-odb19-craft-'));
+  try {
+    for (const f of files) { mkdirSync(dirname(join(dir, f.name)), { recursive: true }); writeFileSync(join(dir, f.name), f.content); }
+    craftLoads.push({ requested, files, loaded: await craft.loadCraftSections(dir, requested) });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 // OD-B19: the project `.mcp.json` for claude (mcp-config.ts buildClaudeMcpJson, mergeAuthHeader,
 // effectiveMcpAuthMode), derivation only.
@@ -1135,7 +1194,7 @@ const followGoldenText = JSON.stringify({ about: 'Written by tools/parity/prompt
 must(!followAssetsText.includes(root) && !followGoldenText.includes(root), 'no local path in the OD-B15 files');
 
 const assetsText = JSON.stringify(assets, null, 1) + '\n';
-const goldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B10).', cases, derivations, signals, redactions, todoRecalls }) + '\n';
+const goldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B10).', cases, derivations, odCraft, craftResolves, craftLoads, signals, redactions, todoRecalls }) + '\n';
 if (process.argv.includes('--write')) {
   writeFileSync(assetsPath, assetsText);
   writeFileSync(goldenPath, goldenText);

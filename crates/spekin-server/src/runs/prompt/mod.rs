@@ -17,6 +17,8 @@
 
 // OD-B19 (card 3c): the derivations a Rust start passes to [`compose_with`]; start.rs wires them.
 #[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod craft;
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod intent;
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod mcp;
@@ -71,6 +73,8 @@ struct Text {
     mcp_tail: String,
     continuation_head: String,
     continuation_tail: String,
+    craft_head: String,
+    craft_intro: String,
     runtime_tool: String,
     token_yes: String,
     token_no: String,
@@ -144,6 +148,7 @@ pub(crate) fn system_prompt(
     user_instructions: &str,
     signals: &intent::Signals,
     memory: &memory::Memory,
+    craft: Option<&craft::Craft>,
 ) -> String {
     let t = text();
     let mut out = t.system_head.clone();
@@ -171,6 +176,19 @@ pub(crate) fn system_prompt(
     if !user.is_empty() {
         out.push_str(&t.user_instructions_head);
         out.push_str(user);
+    }
+    // OD-B19: the craft references (`## Active craft references — <sections>`).
+    if let Some(craft) = craft {
+        let body = js_trim(&craft.body);
+        if !body.is_empty() {
+            out.push_str(&t.craft_head);
+            if !craft.sections.is_empty() {
+                out.push_str(" — ");
+                out.push_str(&craft.sections.join(", "));
+            }
+            out.push_str(&t.craft_intro);
+            out.push_str(body);
+        }
     }
     out.push_str(&t.system_tail);
     // The turn-variable blocks, in the daemon's order (`slimTurnVariableParts`).
@@ -549,12 +567,23 @@ pub(crate) fn prompt_cache(resume: Option<&Resume>, hash: &str) -> Js {
 
 /// The daemon's legacy prompt for a turn with what startChatRun derived for it.
 pub(crate) fn compose_with(input: &Input<'_>, extra: &Extra<'_>) -> Composed {
+    compose_with_craft(input, extra, None)
+}
+
+/// [`compose_with`] with the turn's craft references ([`craft::load`] of
+/// [`craft::plain_requirements`]; a deck turn's typography section).
+pub(crate) fn compose_with_craft(
+    input: &Input<'_>,
+    extra: &Extra<'_>,
+    craft: Option<&craft::Craft>,
+) -> Composed {
     let t = text();
     let daemon_system = system_prompt(
         input.locale,
         input.user_instructions,
         &extra.signals,
         &extra.memory,
+        craft,
     );
     let runtime_tool = runtime_tool_prompt(input.daemon_url, input.tool_token);
     // The body's `systemPrompt` is never sent on a turn taken here: the third stable part is empty.

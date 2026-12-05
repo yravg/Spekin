@@ -40,11 +40,12 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
             mcp_connected: &d.mcp.connected,
             resume_continuation_original_request: i["continuation"].as_str(),
         });
+        let craft = derived.as_ref().and_then(|d| d.craft.as_ref());
         let resume = match i["resume"]["stored"].as_str() {
             None => None,
             Some(stored) => {
                 resumed += 1;
-                let current = compose_with(
+                let current = compose_with_craft(
                     &Input {
                         locale: i["locale"].as_str(),
                         user_instructions: s("userInstructions"),
@@ -60,6 +61,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
                         task_list: &task_list,
                     },
                     &extra,
+                    craft,
                 )
                 .stable_hash;
                 Some(Resume {
@@ -67,7 +69,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
                 })
             }
         };
-        let composed = compose_with(
+        let composed = compose_with_craft(
             &Input {
                 locale: i["locale"].as_str(),
                 user_instructions: s("userInstructions"),
@@ -83,6 +85,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
                 task_list: &task_list,
             },
             &extra,
+            craft,
         );
         assert_eq!(
             composed.prompt,
@@ -117,6 +120,22 @@ struct Derived {
     signals: intent::Signals,
     memory: memory::Memory,
     mcp: mcp::Servers,
+    craft: Option<craft::Craft>,
+}
+
+/// OD's craft files the golden carries (`odCraft`).
+fn od_craft() -> &'static Value {
+    static OD: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    OD.get_or_init(|| golden()["odCraft"].clone())
+}
+
+/// Files under a directory (`name`, `content`).
+fn write_files(dir: &std::path::Path, files: &Value) {
+    for f in files.as_array().into_iter().flatten() {
+        let path = dir.join(f["name"].as_str().expect("name"));
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, f["content"].as_str().expect("content")).expect("write");
+    }
 }
 
 fn signals_value(s: &intent::Signals) -> Value {
@@ -204,6 +223,33 @@ fn derive(name: &str, i: &Value, record: &Value) -> Derived {
         "{name}: stored signals"
     );
     let dir = data_dir(&i["data"]);
+    let craft_dir = dir.path().join("craft");
+    std::fs::create_dir_all(&craft_dir).expect("craft dir");
+    write_files(
+        &craft_dir,
+        if i["craft"].is_array() {
+            &i["craft"]
+        } else {
+            od_craft()
+        },
+    );
+    let requested = craft::plain_requirements(signals.deck);
+    assert_eq!(
+        serde_json::json!(requested),
+        record["craft"]["requested"],
+        "{name}: craft requested"
+    );
+    let craft = craft::load(&craft_dir, &requested);
+    assert_eq!(
+        craft.as_ref().map(|c| c.body.as_str()),
+        record["craft"]["body"].as_str(),
+        "{name}: craft body"
+    );
+    assert_eq!(
+        craft.as_ref().map(|c| serde_json::json!(c.sections)),
+        (!record["craft"]["sections"].is_null()).then(|| record["craft"]["sections"].clone()),
+        "{name}: craft sections"
+    );
     let cfg = memory::config(dir.path());
     assert_eq!(
         serde_json::json!({
@@ -243,6 +289,7 @@ fn derive(name: &str, i: &Value, record: &Value) -> Derived {
         signals,
         memory,
         mcp,
+        craft,
     }
 }
 
@@ -331,6 +378,63 @@ fn mcp_json_is_written_only_under_the_projects_root() {
     ));
     assert!(!mcp::managed_project_cwd("", &root));
     assert!(!mcp::managed_project_cwd(&format!("{root}{sep}x"), ""));
+}
+
+/// OD-B19: craft.ts alone: the sections a run asks for and what loading them gives.
+#[test]
+fn craft_is_the_daemons() {
+    let golden = golden();
+    let strs = |v: &Value| -> Vec<String> {
+        v.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|x| x.as_str().map(str::to_owned))
+            .collect()
+    };
+    let resolves = golden["craftResolves"].as_array().expect("craftResolves");
+    assert!(resolves.len() >= 8);
+    for case in resolves {
+        let i = &case["input"];
+        let (modes, requires, applies, exempt) = (
+            strs(&i["skillModes"]),
+            strs(&i["skillRequires"]),
+            strs(&i["designSystemApplies"]),
+            strs(&i["designSystemExemptions"]),
+        );
+        fn refs(v: &[String]) -> Vec<&str> {
+            v.iter().map(String::as_str).collect()
+        }
+        let (modes, requires, applies, exempt) =
+            (refs(&modes), refs(&requires), refs(&applies), refs(&exempt));
+        let got = craft::requirements(&craft::Requirements {
+            web_clone: i["isWebCloneRun"].as_bool().unwrap_or_default(),
+            metadata_kind: i["metadataKind"].as_str(),
+            skill_modes: &modes,
+            freeform_deck_signal: i["freeformDeckSignal"].as_bool().unwrap_or_default(),
+            skill_requires: &requires,
+            design_system_applies: &applies,
+            design_system_exemptions: &exempt,
+        });
+        assert_eq!(serde_json::json!(got), case["requested"], "{i}");
+    }
+    let loads = golden["craftLoads"].as_array().expect("craftLoads");
+    assert!(loads.len() >= 3);
+    for case in loads {
+        let dir = tempfile::tempdir().expect("craft dir");
+        write_files(dir.path(), &case["files"]);
+        let got = craft::load(dir.path(), &strs(&case["requested"]));
+        let want = &case["loaded"];
+        assert_eq!(
+            got.as_ref().map_or("", |c| c.body.as_str()),
+            want["body"].as_str().unwrap_or_default(),
+            "{}",
+            case["requested"]
+        );
+        assert_eq!(
+            serde_json::json!(got.map(|c| c.sections).unwrap_or_default()),
+            want["sections"]
+        );
+    }
 }
 
 /// OD-B19: the exact detectors agree with the daemon on every recorded text.
