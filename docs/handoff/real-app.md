@@ -2068,7 +2068,7 @@ The daemon checks a tool token only against its own in-memory registry (`/api/to
 
 - **Syntax check not ported (card 4c):** the daemon runs `web-syntax@1` (Babel parser, cheerio) on a succeeded run's deliverable and may rewrite it (`host-safe-fixer@2`); Rust neither checks nor repairs, and sends no `deliverable_syntax_validation` diagnostic or `end.deliverableSyntaxValidation`. Done in OD-B16.
 - **Resume failure:** when claude cannot resume a session the daemon reseeds the turn once with the full prompt; Rust does not (run card 2).
-- **Task lists:** a follow-up in a conversation whose earlier turn declared a task list (`TodoWrite`) is left to the daemon, which recalls the list (card 4d).
+- **Task lists:** a follow-up in a conversation whose earlier turn declared a task list (`TodoWrite`) is left to the daemon, which recalls the list (card 4d). Done in OD-B17.
 - **Contention:** Rust's baselines see only Rust's runs, so a daemon run in the same folder at the same time does not mark the Rust run contended; a contended run reports `artifactCount` 0 where the daemon counts the tool stream.
 - **In memory, as the daemon:** the request map and the diff's absolute paths live in the server; after a Rust server restart a repeat of an earlier request is not recognised, and a run read back from disk gets no deliverable verdict from the status read.
 - **Inferred sidecars** are written before the success steps; the daemon starts them without waiting. No compared output differs.
@@ -2077,7 +2077,7 @@ The daemon checks a tool token only against its own in-memory registry (`/api/to
 
 #### What still blocks `rust` as the default
 
-Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), run card 3f and routing the OD Next create (3e is done in OD-B14 behind an opt-in; until 3f and the routing card 3g, `npm run app` turns the rollout off for `rust`), card 4b (tool token), card 4c (deliverable syntax check), card 4d (task-list recall on follow-ups), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata (the plugin path of run card 3). Card 4c: done in OD-B16.
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), run card 3f and routing the OD Next create (3e is done in OD-B14 behind an opt-in; until 3f and the routing card 3g, `npm run app` turns the rollout off for `rust`), card 4b (tool token), card 4c (deliverable syntax check), card 4d (task-list recall on follow-ups), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata (the plugin path of run card 3). Card 4c: done in OD-B16. Card 4d: done in OD-B17.
 
 #### Status
 
@@ -2098,7 +2098,7 @@ Run card 2 (failure classification, retries, watchdog, cancel timings, restart r
 
 1. **Card 4b, the tool token:** the tool endpoints (`/api/tools/*`, project export) in Rust, or a token hand-off the daemon accepts; then Rust grants the token, and the prompt line and `SPEKIN_RUNS_PROMPT_TOOL_TOKEN` go.
 2. **Card 4c, the deliverable syntax check:** `web-syntax@1` and `host-safe-fixer@2` (`finalizeSuccessfulRunDeliverable`), the diagnostic and `end.deliverableSyntaxValidation`. Done in OD-B16.
-3. **Card 4d, task lists on follow-ups:** the daemon's recall of an earlier turn's `TodoWrite` list, so those follow-ups stay in Rust.
+3. **Card 4d, task lists on follow-ups:** the daemon's recall of an earlier turn's `TodoWrite` list, so those follow-ups stay in Rust. Done in OD-B17.
 4. Into **run card 2**: the resume reseed after a failed `--resume`.
 
 #### Not checked
@@ -2164,7 +2164,7 @@ The card routes the create only if 3e and 3f are both at 100%. 3e is, for first 
 #### Known differences and limits
 
 - **Production-ready marker (3f-1):** Rust settles such a reply as ended; the daemon starts the production continuation run.
-- **Sub-agent coverage:** Rust's `child_evidence_coverage_v1` reports no children; Task sub-agents in a claude run are not counted. Still open after OD-B16 (card 4e-2).
+- **Sub-agent coverage:** Rust's `child_evidence_coverage_v1` reports no children; Task sub-agents in a claude run are not counted. Still open after OD-B16 (card 4e-2). Done in OD-B17.
 - **Empty-answer autofill:** Rust sends `filesystem_empty_answer_autofilled` only for OD Next runs; the daemon sends it for any filesystem run that wrote files and showed no text, legacy runs too (card 4e). Done for legacy runs in OD-B16.
 - **Lowercasing:** the legacy block filter lowercases ASCII only; JavaScript's `toLowerCase` is Unicode. Only a reply with letters whose lowercase changes length (such as `İ`) before a block could split differently. Not fuzzed.
 - **Tool token (card 4b):** Rust grants none, so the session's stable prompt hash differs from the daemon's. When the daemon resumes a Rust turn, its `promptCache` reports `stable-prompt-changed` where daemon after daemon reports none. The prompt it sends is the same (2,618 bytes); the proof prints this as a note.
@@ -2174,7 +2174,7 @@ The card routes the create only if 3e and 3f are both at 100%. 3e is, for first 
 
 #### What still blocks `rust` as the default
 
-Run card 3f (3f-1 to 3f-3) and routing the create (3g): done in OD-B15. Still: run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. Card 4c and the legacy autofill of 4e: done in OD-B16; 4e-2 (sub-agent coverage) is still open.
+Run card 3f (3f-1 to 3f-3) and routing the create (3g): done in OD-B15. Still: run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. Card 4c and the legacy autofill of 4e: done in OD-B16; 4e-2 (sub-agent coverage) is still open. Cards 4d and 4e-2: done in OD-B17.
 
 #### Status
 
@@ -2196,7 +2196,7 @@ Run card 3f (3f-1 to 3f-3) and routing the create (3g): done in OD-B15. Still: r
 2. **Run card 3f-2, the follow-up create:** the follow-up task with `continued_from_task_execution_id` and the prior transcript in its bundle (the OD-B11 composer refuses it today). Done in OD-B15.
 3. **Run card 3f-3, the resumed delta** for OD Next follow-ups (`composeResumedRequest` with `agent_sessions`). Golden: Rust after Rust. Done in OD-B15.
 4. **Card 3g, route the create:** drop the opt-in, stop turning the rollout off for `rust` in `tools/app/lib.mjs`, and update the od-b11 and od-b12 proofs, which expect the refusal. Done in OD-B15.
-5. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`. The legacy autofill is done in OD-B16; the sub-agent coverage is card 4e-2.
+5. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`. The legacy autofill is done in OD-B16; the sub-agent coverage is card 4e-2, done in OD-B17.
 
 #### Not checked
 
@@ -2241,7 +2241,7 @@ Run cards 3f-1 to 3f-3 and card 3g, behind `SPEKIN_ENGINE_RUNS=rust`. The defaul
 
 #### What still blocks `rust` as the default
 
-Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs, sub-agent coverage), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. OD Next follow-ups and the routing (3f, 3g) no longer block. Card 4c and the legacy autofill of 4e: done in OD-B16; 4e-2 (sub-agent coverage) is still open.
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs, sub-agent coverage), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. OD Next follow-ups and the routing (3f, 3g) no longer block. Card 4c and the legacy autofill of 4e: done in OD-B16; 4e-2 (sub-agent coverage) is still open. Cards 4d and 4e-2: done in OD-B17.
 
 #### Status
 
@@ -2268,8 +2268,8 @@ Overall: done, part open (the default stays `daemon`).
 
 1. **Card 4c:** the deliverable syntax check in Rust (`diagnostic:deliverable_syntax_validation`). Done in OD-B16.
 2. **Card 4b:** the tool token, so the stable prompt hash matches.
-3. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`. Part done in OD-B16 (the legacy autofill); the sub-agent coverage is card 4e-2.
-4. Then 4d, 2, 3c, 5, 6 as listed in "What still blocks".
+3. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`. Part done in OD-B16 (the legacy autofill); the sub-agent coverage is card 4e-2, done in OD-B17.
+4. Then 4d, 2, 3c, 5, 6 as listed in "What still blocks". 4d: done in OD-B17.
 
 #### Not checked
 
@@ -2316,13 +2316,13 @@ What `web-syntax@1` reports is `@babel/parser`'s own error message and position 
 #### Known differences and limits
 
 - **The parsers run in node** (decision above). The check of a run costs one `node` start; not measured.
-- **Sub-agent coverage (card 4e-2):** Rust's `child_evidence_coverage_v1` still reports no children; Task sub-agents in a claude run are not counted. The daemon publishes it only for a run with a strategy task, so only OD Next runs show the difference, and only when the agent starts a sub-agent.
+- **Sub-agent coverage (card 4e-2):** Rust's `child_evidence_coverage_v1` still reports no children; Task sub-agents in a claude run are not counted. The daemon publishes it only for a run with a strategy task, so only OD Next runs show the difference, and only when the agent starts a sub-agent. Done in OD-B17.
 - **One finalizer call per run:** `previousMetrics` and the repair state of an earlier attempt of the same run are not carried, as Rust runs have no retries yet (run card 2).
 - **Live proof page error:** while the run still holds the unrepaired page, Spekin's preview runs its broken script once ("missing ) after argument list"); the proof checks that this is the only error, then reloads and checks 0 page errors with the repaired script running in the preview. Both modes show the same.
 
 #### What still blocks `rust` as the default
 
-Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4d (task-list recall), 4e-2 (sub-agent coverage), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. Card 4c and the legacy autofill of 4e no longer block.
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4d (task-list recall), 4e-2 (sub-agent coverage), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. Card 4c and the legacy autofill of 4e no longer block. Cards 4d and 4e-2: done in OD-B17.
 
 #### Status
 
@@ -2349,9 +2349,9 @@ Overall: done, part open (4e-2; the default stays `daemon`).
 
 #### Left, as cards
 
-1. **Card 4e-2, sub-agent coverage:** `claude-child-evidence.ts` (1,109 lines: `createClaudeChildEvidenceCollector`, `adaptClaudeChildRuntimeFactV1`, `adaptClaudeChildToolRuntimeFactV1`) fed from the claude stream (the `Task` tool uses and the frames with a `parent_tool_use_id`), `finishOpenChildEvidence` at the close, and what it publishes (`child_evidence_coverage_v1` with `knownChildCount`, the `normalized_agent_observation_v1` diagnostics if any). Golden from the daemon's collector; a mock `[mock:task]` that starts a sub-agent; a run-start scenario with it on the OD Next path.
+1. **Card 4e-2, sub-agent coverage:** `claude-child-evidence.ts` (1,109 lines: `createClaudeChildEvidenceCollector`, `adaptClaudeChildRuntimeFactV1`, `adaptClaudeChildToolRuntimeFactV1`) fed from the claude stream (the `Task` tool uses and the frames with a `parent_tool_use_id`), `finishOpenChildEvidence` at the close, and what it publishes (`child_evidence_coverage_v1` with `knownChildCount`, the `normalized_agent_observation_v1` diagnostics if any). Golden from the daemon's collector; a mock `[mock:task]` that starts a sub-agent; a run-start scenario with it on the OD Next path. Done in OD-B17 (the collector, its facts and the coverage; the observation adapters are telemetry, see OD-B17).
 2. **Card 4c-2 (only if the owner wants node out of the run path):** a native parser instead of `oracle.mjs`, with the messages it cannot match listed.
-3. Then 4b, 4d, 2, 3c, 5, 6 as listed in "What still blocks".
+3. Then 4b, 4d, 2, 3c, 5, 6 as listed in "What still blocks". 4d: done in OD-B17.
 
 #### Not checked
 
@@ -2359,6 +2359,86 @@ Overall: done, part open (4e-2; the default stays `daemon`).
 - Windows and Linux on this machine (GitHub CI runs Linux and replays the parser tape there).
 - A commit conflict (the page edited while it is checked), a page over the size limits, the repair budget running out and node missing, end to end (golden or unit test only).
 - How long the check takes in a run (one node start, the parse): not measured.
+- OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
+- `npm run e2e:live` as a whole (the lead runs it).
+
+### OD-B17: what the claude stream tells, task lists on follow-ups and sub-agent coverage, in Rust (5 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-b17-task-lists-sub-agents` (or `main` once its pull request is merged). Read AGENTS.md, then this section with its "What still blocks `rust` as the default" and "Left, as cards". Next step: **run card 2, failures, retries and watchdogs in Rust** (then 3c, 4b, 5, 6, one card per pull request). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test -p spekin-server --release`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/run-start-golden.mjs` (28/28), `node tools/parity/prompt-golden.mjs`, `node tools/parity/child-evidence-golden.mjs` and the other goldens in `tools/parity/`, and the live proofs od-b9 to od-b17 in both modes (`SPEKIN_ENGINE_RUNS=daemon|rust node tools/e2e/live/od-b17.mjs`, ports 5491/9491/9492).
+
+Cards 4d and 4e-2, behind `SPEKIN_ENGINE_RUNS=rust`. The default stays `daemon`.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| 1. Card 4d, the task-list recall: `latestTodoWriteInputForConversation` (the latest of the conversation's last 8 replies, this turn's own left out, whose events hold a `TodoWrite`-like tool use: `TodoWrite`, `todo_write`, `update_plan`, `write_todos`, `…__todowrite`), `recalledTodosFromTodoWriteInput` (every item of `todos` or `plan`, its wording from `content`/`step`/`description`/`label`/`text`, its status or `completed: true`), `renderUnfinishedTodoRecall` (nothing when every item is completed), placed before the user's words in `composeChatUserRequestForAgent` | `crates/spekin-server/src/runs/prompt/todo_recall.rs` (new); `prompt/mod.rs` (`user_request`, `Input.task_list`) |
+| 2. The refusal is gone: a plain follow-up whose earlier turn declared a task list is Rust's (`turn_in`); legacy turns only, as the daemon threads the recall into no OD Next request (its bundle is the turn's input) | `runs/start.rs` (`turn_in`, `compose`) |
+| 3. Card 4e-2, the sub-agent evidence collector (`createClaudeChildEvidenceCollector` and `buildSafeChildPromptTelemetry`): the `Task`/`Agent` tool uses that start a sub-agent, the frames with a `parent_tool_use_id`, the sub-agent's own tool calls and results, the `Task` result (`tool_use_result`: status, agent id and type, model, usage, duration), the session and every conflict (session changed, parent rebound, agent type rebound, agent id reused, terminal state, tool name rebound, tool call reused); its facts sent as `claude_child_runtime_fact` and `claude_child_tool_runtime_fact` diagnostics in the stream's order; at the close `finishOpenChildEvidence` (open ones failed or canceled) and `child_evidence_coverage_v1` (`knownChildCount`, availability, limitations, diagnostic counts) | `runs/claude_stream/child.rs` (new, pure, no I/O) |
+| 4. Wiring, as `observeClaudeNativeChildBehavior`: a claude run with a strategy task (OD Next first turns, production runs, follow-ups) reads every frame through the collector, keeps a sub-agent's own frames out of the reply (`suppressForwardedSubagentEvents`), and passes `--forward-subagent-text` when the CLI's `--help` lists it; legacy runs are unchanged | `claude_stream/mod.rs` (`Options.observe_children`, `finish_children`), `start.rs` (`drive`, `handle`, `argv`); the old fixed coverage `od_next_run::child_coverage` is gone |
+| 5. Goldens from the compiled daemon: `child-evidence-golden.mjs` (42 cases, 128 facts; fed through the daemon's own `createClaudeStreamHandler` as the daemon wires it, a line a chunk on a counting clock; two cases are the mock claude's real `[mock:task]` output); `prompt-golden.mjs` now also records 8 turns with a task list and 15 recall cases | `tools/parity/child-evidence-golden.mjs` (new), `runs/golden/child_evidence.json`; `tools/parity/prompt-golden.mjs`, `runs/golden/prompt.json`; tests `child_evidence_matches_the_daemon`, `the_task_list_recall_is_the_daemons` |
+| 6. Mock claude: `[mock:todo]` (a `TodoWrite` with one step done and two open, then index.html), `[mock:task]` (a `Task` sub-agent whose Glob call and answer carry `parent_tool_use_id`, then index.html); `--help` lists `--forward-subagent-text` | `tools/e2e/live/mock/claude.mjs` |
+| 7. Run-start scenarios and the live proof | `tools/parity/run-start-golden.mjs`, `tools/e2e/live/od-b17.mjs` (new) |
+
+#### Decision: the collector lives in the server crate, the observation adapters stay with telemetry
+
+The collector is pure logic but reads and writes the daemon's JSON with JavaScript's key order (`runs::js::Js`) and reuses the prompt redaction (`redactPromptText`) already in `crates/spekin-server`; moving those to `spekin-core` would move half the run port with them. So it is a pure module of the server crate (`claude_stream/child.rs`, no I/O, its own golden). The card also names `adaptClaudeChildRuntimeFactV1` and `adaptClaudeChildToolRuntimeFactV1`: in the daemon they are called only by the task observation rollout (`observability/task-observation-rollout.ts`), which turns a finished run's facts into `normalized_agent_observation_v1` observations for the observation export; nothing a run writes (events, rows, state, status) comes from them, and a claude run sends no `normalized_agent_observation_v1` diagnostic (only codex runs do). They go with run card 6 (telemetry), card 4e-3 below. **Recommendation:** keep it so.
+
+#### Compared, and how
+
+- `node tools/parity/child-evidence-golden.mjs`: 42 cases from the compiled daemon (no children with each close, one task through its whole life, a sub-agent's stream events dropped, `Agent` as the tool name, a task with no prompt or type, open at each close, a failed child tool, an assistant error, every `tool_use_result` status, an unknown stop reason, nested tasks, an unknown parent, the session changed, init after a task, no init, every conflict, unsafe tool names, a prompt with paths and keys redacted, a prompt over the 16 KiB limit, usage edge values, frames that are not records, the mock's real output); every event and fact equal as `JSON.stringify` text. Seen failing: a changed code in the golden made 5 of 42 cases differ.
+- `node tools/parity/prompt-golden.mjs`: 40 cases (the 32 earlier ones unchanged), 4 task-list inputs each fresh and resumed (recall when a step is open, none when all are completed or the list is empty), 15 recall cases (the latest of several lists, a list with no input, `update_plan` with `plan`/`step`, every wording key, odd statuses, the live `type` shape the daemon does not read, an array input); 6/6 files current.
+- `node tools/parity/run-start-golden.mjs`: 28 of 28 scenarios equal (the 24 earlier ones unchanged). New: `task list` (Rust after Rust; turn 2 prompt 6,516 bytes with the recall, checked to be there on both sides), `task list after daemon` (Rust after the daemon, the same), `od-next task` (SSE 33/33 frames; 2 child and 2 tool facts, coverage complete with 1 known, checked), `task` (a legacy run with a sub-agent: no collector, the frames shown as the daemon shows them; SSE 28/28). Seen failing: with the recall turned off in Rust, `task list` differed in exactly the recall block (6,516 against 5,618 bytes).
+- `tools/e2e/live/od-b17.mjs` writes a record per mode (the task list declared, the recall block, the request after it, the replies, the run states, the page; the facts, the coverage, the tool calls shown, the reply, the page) and compares 14/14 keys.
+
+#### Known differences and limits
+
+- **Observation adapters:** `adaptClaudeChildRuntimeFactV1` and `adaptClaudeChildToolRuntimeFactV1` are not ported (decision above; card 4e-3 with run card 6).
+- **The `timeout` close:** the daemon closes open sub-agents with `timeout` after its first-output deadline or inactivity watchdog; Rust has no watchdogs yet (run card 2), so a Rust run closes them as `complete` (open ones then `stream_incomplete`), `canceled` or `stream_incomplete`. The golden covers `timeout` in the collector.
+- **Clock:** a fact's times are the time its stdout chunk was read; the daemon reads `Date.now()` per fact. Same millisecond in practice; the parity tools normalise times.
+- **Recall and the continuation directive:** the daemon also puts the request a refused session was working on before the recall (`resumeContinuationOriginalRequest`); Rust has no resume reseed yet (run card 2), so that block never comes.
+- **Unfolded events:** a follow-up whose earlier reply still has unfolded event batches stays the daemon's, as before; the recall reads the folded `events_json` only.
+- **`--forward-subagent-text`:** sent on OD Next runs when the CLI's `--help` lists it, as the daemon's capability probe does; the mock now lists it, so the OD Next proofs pass it in both modes.
+
+#### What still blocks `rust` as the default
+
+Run card 2 (failure classification, retries, watchdog and the `timeout` close of open sub-agents, cancel timings, restart reconcile, resume reseed and its continuation context), run card 3c (deck, media and platform blocks, form answers, memory, MCP), card 4b (tool token), run card 5 (other agents), run card 6 (telemetry, with the observation adapters of 4e-3), and Spekin projects with metadata. Cards 4d and 4e-2 no longer block.
+
+#### Status
+
+| Item | Status | Commit |
+|---|---|---|
+| 4d the task-list recall, the refusal gone, prompt golden 8 turns and 15 recall cases | done | c12fc32 |
+| 4e-2 the sub-agent collector, its facts and coverage, OD Next wiring, `--forward-subagent-text`, golden 42 cases | done | 131fd10, 95b488a |
+| mock `[mock:todo]` and `[mock:task]`, run-start scenarios (28/28) | done | 2ccea6f |
+| live proof od-b17 | done | 8db81ba |
+| 4e-3 the observation adapters (telemetry) | open | (card below) |
+| `rust` as the default | open | (cards above) |
+
+Overall: done, part open (4e-3 goes with run card 6; the default stays `daemon`).
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `cargo test -p spekin-server --release`: 301 passed, 0 failed (2 new: `child_evidence_matches_the_daemon`, `the_task_list_recall_is_the_daemons`). `cargo clippy --release --all-targets -- -D warnings`: clean. `cargo fmt --check`: clean.
+- `node tools/parity/child-evidence-golden.mjs`: exit 0, 42 cases, 128 facts, golden current.
+- `node tools/parity/run-start-golden.mjs`: exit 0, 28/28 scenarios equal.
+- Goldens current, all exit 0: prompt 40 cases (6/6 files), od-next-create 43 environments x 6 turns (2/2 files), syntax 47, artifact-fs 61 tree and 13 path cases, produced 38, html-versions 48, deliverable 140; usage 503, timing 430, status 135, question-form 1,021, claude-stream 534 stream cases, preview golden; `git status` clean after them.
+- `npm run gate`: exit 0 (rules ok 1,679 files; licences 198 npm, 268 crates, 0 Python; 45 boards, 246 states; Vitest 71 files, 772 tests). `npm run gate:od:fixture`: exit 0, runs and the other 11 groups ported 100%.
+- `tools/e2e/live/od-b17.mjs` (5491/9491/9492, mock claude): daemon exit 0, 36 PASS (daemon 3 chat starts); rust exit 0, 36 PASS (rust 3, daemon 0), equal to the daemon mode in 14/14 records both ways. The follow-up after the task list is taken by Rust; its request opens with the recall (the three steps with their statuses), then "Change it [mock:v2]"; the OD Next run's sub-agent: `claude_child_runtime_fact` started then completed (agent type, redacted prompt of 71 bytes), the Glob call started then completed, `child_evidence_coverage_v1` complete with 1 known, the sub-agent's frames not shown, the `Task` call shown; 0 page errors, no sideways scroll (1440 <= 1440) in both phases, Ctrl+C left no process after each of the two app runs.
+- Earlier proofs, both modes, all exit 0, 0 FAIL (daemon mode first, so the rust run compares): `od-b9` daemon 23, rust 23 PASS; `od-b10` 16 / 18 (464 lines, 1 differs, the tool-token line, as before); `od-b11` 18 / 20 (1,103 lines, 0 differ); `od-b12` 17 / 18 (create 134 values, equal); `od-b13` 33 / 34 (9/9 records); `od-b14` 23 / 24 (9/9); `od-b15` 28 / 29 (10/10); `od-b16` 24 / 25 (18/18). None needed a change: the mock's new `--help` line adds `--forward-subagent-text` to OD Next runs in both modes, which no earlier proof compares.
+
+#### Left, as cards
+
+1. **Card 4e-3 (with run card 6), the observation adapters:** `adaptClaudeChildRuntimeFactV1`, `adaptClaudeChildToolRuntimeFactV1` and the task observation export that calls them (`observability/task-observation-rollout.ts`, `runtime-child-observations.ts`), golden from the daemon's adapters on the facts of `child_evidence.json`.
+2. Into **run card 2**: the `timeout` close of open sub-agents with the watchdogs, and the continuation context before the recall with the resume reseed.
+3. Then 2, 3c, 4b, 5, 6 as listed in "What still blocks".
+
+#### Not checked
+
+- A real claude CLI and its real sub-agent frames: only the mock claude (its frames follow the shapes the daemon's collector reads; the golden adds made-up ones).
+- Windows and Linux on this machine (GitHub CI runs Linux).
+- A follow-up after a task list on a resumed session that claude refuses (no reseed in Rust, run card 2).
+- A sub-agent in a production run or an OD Next follow-up end to end (the same code path; golden and the first turn only).
 - OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
 - `npm run e2e:live` as a whole (the lead runs it).
 
