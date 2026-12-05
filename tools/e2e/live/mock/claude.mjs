@@ -15,6 +15,9 @@
 //                      daemon's safe fixer repairs it)
 //   [mock:syntaxbad]   (OD-B16) write index.html with a stray closing brace (the fixer refuses)
 //   [mock:quiet]       (OD-B16) write index.html and answer with no text (the empty-answer fallback)
+//   [mock:todo]        (OD-B17) declare a task list (TodoWrite: one step done, two open), write index.html
+//   [mock:task]        (OD-B17) start a Task sub-agent that looks at the folder (its own frames carry
+//                      parent_tool_use_id), then write index.html
 //   [mock:steer]       (OD-B13) wait up to 20 s for one more stream-json user line (a steer), keep it
 //                      in .mock/steer-<time>.txt and answer with it, write nothing
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
@@ -40,7 +43,7 @@ if (argv[0] === 'auth') {
   process.exit(0);
 }
 if (argv.includes('--help')) {
-  console.log('Usage: claude -p [options]\n  --input-format\n  --output-format\n  --include-partial-messages\n  --add-dir\n  --permission-mode');
+  console.log('Usage: claude -p [options]\n  --input-format\n  --output-format\n  --include-partial-messages\n  --forward-subagent-text\n  --add-dir\n  --permission-mode');
   process.exit(0);
 }
 
@@ -209,13 +212,28 @@ Buttons are filled.
   await reply(events, '150');
 }
 
-async function reply(events, delay) {
+async function reply(events, delay, transform = (line) => line) {
   process.env.OD_MOCKS_TEXT_DELTAS = '1';
   process.env.OD_MOCKS_DELTA_CHARS = '12';
   process.env.OD_MOCKS_DELTA_MS = delay;
   const { renderAsClaude } = await import(new URL('../../../../vendor/open-design/mocks/lib/format-claude.mjs', import.meta.url).href);
-  await renderAsClaude(events, { maxSleepMs: 0 });
+  await renderAsClaude(events, { maxSleepMs: 0, emit: (s) => process.stdout.write(transform(s)) });
   process.exit(0);
+}
+
+/** OD-B17: a Task sub-agent's own frames, before the Task's result, as Claude Code forwards them. */
+const TASK_ID = 'toolu_mock_task';
+function subAgent(line) {
+  const frame = JSON.parse(line);
+  const block = frame.type === 'user' ? frame.message?.content?.[0] : null;
+  if (block?.tool_use_id !== TASK_ID) return line;
+  const sub = (message) => JSON.stringify({ type: 'assistant', parent_tool_use_id: TASK_ID, message: { role: 'assistant', ...message } }) + '\n';
+  const subResult = JSON.stringify({ type: 'user', parent_tool_use_id: TASK_ID, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_mock_sub_glob', content: 'No files found' }] } }) + '\n';
+  frame.tool_use_result = { status: 'completed', agentId: 'agent-mock-1', agentType: 'general-purpose', resolvedModel: 'claude-mock-1', totalDurationMs: 1200, totalTokens: 345, usage: { input_tokens: 200, output_tokens: 145 }, content: [{ type: 'text', text: block.content }] };
+  return sub({ id: 'msg_mock_sub_1', content: [{ type: 'tool_use', id: 'toolu_mock_sub_glob', name: 'Glob', input: { pattern: '*.html' } }], stop_reason: 'tool_use' })
+    + subResult
+    + sub({ id: 'msg_mock_sub_2', content: [{ type: 'text', text: 'The folder has no index.html yet.' }], stop_reason: 'end_turn' })
+    + JSON.stringify(frame) + '\n';
 }
 
 /** The page with the text of one element changed, as an agent told to touch only that element would. */
@@ -303,7 +321,7 @@ if (newest(planningAt)) await planning(text.slice(planningAt));
 if (newest(editAt)) await editElement(text.slice(editAt));
 if (newest(takesAt)) await takes(text.slice(takesAt));
 
-const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet)\]/g)];
+const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet|todo|task)\]/g)];
 // OD-B15: an OD Next production turn (resumed, or the cold bundle that quotes the plan) builds.
 const production = /<open_design_request_turn [^>]*stage="production"/.test(text) || text.includes('Resume the accepted plan');
 const mode = production ? 'v1' : marks.length ? marks[marks.length - 1][1] : 'v1';
@@ -396,6 +414,25 @@ else if (mode === 'syntaxfix' || mode === 'syntaxbad') {
   await write(1, broken(mode));
   events.push({ type: 'report', content: 'Drew the gate log as index.html.' });
 } else if (mode === 'quiet') await write(1);
+else if (mode === 'todo') {
+  events.push(
+    { type: 'tool_call', obs_id: 'toolu_mock_todo', name: 'TodoWrite', input: { todos: [
+      { content: 'Draw the gate log table', status: 'completed', activeForm: 'Drawing the gate log table' },
+      { content: 'Add the crane filter', status: 'in_progress', activeForm: 'Adding the crane filter' },
+      { content: 'Check the page on a phone', status: 'pending', activeForm: 'Checking the page on a phone' },
+    ] } },
+    { type: 'tool_result', obs_id: 'toolu_mock_todo', output: 'Todos have been modified successfully.', status: 'ok' },
+  );
+  await write(1);
+  events.push({ type: 'report', content: 'Drew the gate log table as index.html; the crane filter and the phone check are still open.' });
+} else if (mode === 'task') {
+  events.push(
+    { type: 'tool_call', obs_id: TASK_ID, name: 'Task', input: { description: 'Check the folder', prompt: 'List the files in the project folder and say whether index.html exists.', subagent_type: 'general-purpose' } },
+    { type: 'tool_result', obs_id: TASK_ID, output: 'The folder has no index.html yet.', status: 'ok' },
+  );
+  await write(1);
+  events.push({ type: 'report', content: 'A helper checked the folder first; drew the gate log as index.html.' });
+}
 else {
   const version = mode === 'v2' ? 2 : 1;
   await write(version);
@@ -404,4 +441,4 @@ else {
     content: version === 1 ? 'Drew the budget tracker as index.html. It is a draft for you to review.' : 'Changed the budget tracker: new background and the new spent figure.',
   });
 }
-await reply(events, slow ? '600' : '20');
+await reply(events, slow ? '600' : '20', mode === 'task' ? subAgent : undefined);

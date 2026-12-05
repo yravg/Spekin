@@ -13,8 +13,10 @@
 // Needs the engine built (vendor/open-design/apps/daemon/dist). Each case is made-up stream-json
 // lines (Meranti Yard only), fed one line a chunk: line i at 1_700_000_000_000 + i, flush() and the
 // close at 1_700_000_000_000 + (number of lines). The Rust test feeds the same lines at the same times.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -280,18 +282,28 @@ add('main text is kept, only child frames are dropped', [
 ]);
 add('frames that are not records', ['[1,2]', '"text"', 'null', 'not json', init()]);
 
-// The live proofs' mock claude, [mock:task] mode, as it prints it.
-add('mock task', mockTaskLines());
+// The live proofs' mock claude (tools/e2e/live/mock/claude.mjs), [mock:task] mode, as it prints it in a
+// temporary folder: its random session and message ids numbered, the folder written as /tmp/meranti.
+add('mock task', mockLines('Make a gate log page [mock:task]'));
+add('mock task, canceled', mockLines('Make a gate log page [mock:task]').slice(0, 4), 'canceled');
 
-function mockTaskLines() {
-  return [
-    init('mock-session'),
-    j({ type: 'assistant', message: { id: 'msg_mock_task', role: 'assistant', content: [task('toolu_mock_task', { description: 'Check the folder', prompt: 'List the files in the project folder and say whether index.html exists.', subagent_type: 'general-purpose' })], stop_reason: 'tool_use', usage: { input_tokens: 12, output_tokens: 600, cache_creation_input_tokens: 0, cache_read_input_tokens: 3 } } }),
-    j({ type: 'assistant', parent_tool_use_id: 'toolu_mock_task', message: { id: 'msg_mock_sub_1', role: 'assistant', content: [tool('toolu_mock_sub_glob', 'Glob', { pattern: '*.html' })], stop_reason: 'tool_use' } }),
-    j({ type: 'user', parent_tool_use_id: 'toolu_mock_task', message: { role: 'user', content: [result('toolu_mock_sub_glob', 'No files found')] } }),
-    j({ type: 'assistant', parent_tool_use_id: 'toolu_mock_task', message: { id: 'msg_mock_sub_2', role: 'assistant', content: [text('The folder has no index.html yet.')], stop_reason: 'end_turn' } }),
-    j({ type: 'user', message: { role: 'user', content: [result('toolu_mock_task', 'The folder has no index.html yet.')] }, tool_use_result: done('agent-mock-1') }),
-  ];
+function mockLines(prompt) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'spk-child-golden-')));
+  try {
+    mkdirSync(join(dir, '.mock'));
+    const input = JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt }] } }) + '\n';
+    const out = spawnSync(process.execPath, [resolve(root, 'tools/e2e/live/mock/claude.mjs'), '-p'], { cwd: dir, input, encoding: 'utf8', timeout: 30_000 });
+    if (out.status !== 0) throw new Error('mock claude: exit ' + out.status + ' ' + out.stderr);
+    const ids = new Map();
+    const number = (s, re, name) => s.replace(re, (m) => { if (!ids.has(m)) ids.set(m, name + ids.size); return ids.get(m); });
+    return out.stdout.split('\n').filter((l) => l.trim()).map((line) => {
+      let s = line.split(dir).join('/tmp/meranti');
+      s = number(s, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'mock-session-');
+      return number(s, /msg_[0-9a-f]{24}/g, 'msg_mock_');
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 const golden = JSON.stringify({ cases: cases.map((c) => ({ ...c, events: run(c.lines, c.reason) })) }, null, 1) + '\n';
