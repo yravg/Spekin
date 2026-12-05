@@ -59,8 +59,8 @@ fn input<'a>(i: &'a Value, x: &'a Extra) -> Input<'a> {
         memory_body: x.derived.as_ref().map_or("", |d| d.memory.body.as_str()),
         craft: x.derived.as_ref().and_then(|d| d.craft.as_ref()),
         connected_mcp: &x.mcp,
-        attachments: "",
-        request_input_facts: "",
+        attachments: s("attachments").unwrap_or_default(),
+        request_input_facts: s("requestInputFacts").unwrap_or_default(),
     }
 }
 
