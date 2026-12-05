@@ -6,11 +6,13 @@
 //   2. A chat follow-up in that project.
 //   3. A deck turn in it: the OD Next deck framework is not ported, so the daemon starts it in both modes.
 //   4. A New project (the dialog from Home), then its first turn in Spekin's chat.
-//   5. A media turn on a plain project (the legacy composer with card 3c's signals).
-//   6. Counts which server started each run (rust 4 + daemon 1 with rust; daemon 5 with daemon), writes
+//   5. A media turn on a plain project: with the rollout on it is on the OD Next path too (the daemon's).
+//   6. The app started again with the OD Next rollout off: a media turn, then a deck turn (the craft
+//      references) on that plain project, through the legacy composer of card 3c.
+//   7. Counts which server started each run (rust 5 + daemon 1 with rust; daemon 6 with daemon), writes
 //      what each project's turns left (replies, run records, journals, files, the project's binding) to
 //      tools/e2e/out/od-b19-<mode>.json and compares it with the other mode's when that file is there.
-//   7. 0 page errors, no sideways scroll, and Ctrl+C leaves no process.
+//   8. 0 page errors, no sideways scroll, and Ctrl+C leaves no process.
 // Fictional content only. Ports OD_B19_{WEB,API,OD}_PORT (5511, 9511, 9512).
 // Run: SPEKIN_ENGINE_RUNS=daemon node tools/e2e/live/od-b19.mjs, then SPEKIN_ENGINE_RUNS=rust (either order).
 import { execFileSync, spawn } from 'node:child_process';
@@ -81,7 +83,7 @@ mkdirSync(OUT, { recursive: true });
 const data = mkdtempSync(join(tmpdir(), 'spekin-od-b19-'));
 const logFile = join(OUT, 'od-b19-app.log');
 const log = createWriteStream(logFile);
-const env = { ...process.env, PATH: MOCKS + delimiter + process.env.PATH, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od), SPEKIN_CLOUD: 'off', SPEKIN_ENGINE_ROUTES: engineMode, SPEKIN_ENGINE_RUNS: runsMode, };
+const env = { ...process.env, PATH: MOCKS + delimiter + process.env.PATH, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od), SPEKIN_CLOUD: 'off', SPEKIN_ENGINE_ROUTES: engineMode, SPEKIN_ENGINE_RUNS: runsMode };
 delete env.DATABASE_URL;
 delete env.CLAUDE_BIN;
 let output = '';
@@ -253,7 +255,8 @@ try {
   /** What a project's turns left: replies, run records and journals, and the project's files. */
   const projectRecord = async (id) => {
     const out = {};
-    for (const [i, r] of replyRows(id).entries()) {
+    const turns = rows("SELECT m.content, m.run_id, m.run_status FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.project_id = ? AND m.role = 'assistant' ORDER BY m.created_at, m.position", id);
+    for (const [i, r] of turns.entries()) {
       out['turn' + (i + 1)] = { reply: r.content, runStatus: r.run_status, ...runRecord(await statusOf(r.run_id), r.run_id) };
     }
     const dir = join(data, 'od', 'projects', id);
@@ -313,22 +316,36 @@ try {
   records.created = await projectRecord(fresh);
   await page.screenshot({ path: join(OUT, 'od-b19-new-project-' + runsMode + '.png') });
 
-  // 5. A turn with a media signal on a plain project (the legacy composer, card 3c).
-  check((await ask(turn('b19-media', 'Make a poster for the Meranti yard gate [mock:md]'))).served === rustRuns, 'a legacy media turn is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon'));
+  // 5. With the OD Next rollout on (a normal user's default), a media turn is on the OD Next path
+  //    too, whose media block is not ported: the daemon's in both modes.
+  check((await ask(turn('b19-media', 'Make a poster for the Meranti yard gate [mock:md]'))).served === false, 'an OD Next media turn is left to the daemon');
+
+  // 6. The legacy composer (card 3c): the app started again with the OD Next rollout off
+  //    (OD_NEXT_STRATEGY_ROLLOUT=off, as Settings → Labs → Design Harness can set it), then a media
+  //    turn and a deck turn (the craft references) on the plain project.
+  await stopApp();
+  env.OD_NEXT_STRATEGY_ROLLOUT = 'off';
+  await startApp();
+  const mediaAnswer = await ask(turn('b19-media', 'Make a poster for the Meranti yard gate [mock:md]'));
+  check(mediaAnswer.served === rustRuns, 'a legacy media turn is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon') + (mediaAnswer.served === rustRuns ? '' : ': ' + mediaAnswer.reason));
   await page.goto(WEB + '/p/b19-media/design', { waitUntil: 'networkidle' });
   await send('Make a poster for the Meranti yard gate [mock:md]');
-  await ended('media turn', 1);
-  await startedBy('media turn', who);
-  records.media = await projectRecord('b19-media');
+  await ended('legacy media turn', 1);
+  await startedBy('legacy media turn', who);
+  await send('Now make a three-slide deck of it [mock:md]');
+  await ended('legacy deck turn', 2);
+  await startedBy('legacy deck turn', who);
+  records.legacy = await projectRecord('b19-media');
+  await page.screenshot({ path: join(OUT, 'od-b19-legacy-' + runsMode + '.png') });
 
   note('run starts: rust ' + starts.rust + ', daemon ' + starts.daemon);
-  check(starts.rust === (rustRuns ? 4 : 0) && starts.daemon === (rustRuns ? 1 : 5), 'Rust started ' + starts.rust + ' and the daemon ' + starts.daemon + ' of the 5 runs, as SPEKIN_ENGINE_RUNS=' + runsMode + ' says');
+  check(starts.rust === (rustRuns ? 5 : 0) && starts.daemon === (rustRuns ? 1 : 6), 'Rust started ' + starts.rust + ' and the daemon ' + starts.daemon + ' of the 6 runs, as SPEKIN_ENGINE_RUNS=' + runsMode + ' says');
   check(failed.length === 0, 'no run call failed in the browser' + (failed.length ? ': ' + failed.join(' ; ') : ''));
   check(pageErrors.length === 0, 'Spekin\'s screens: 0 page errors' + (pageErrors.length ? ': ' + pageErrors.join(' | ') : ''));
   const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   check(scroll <= inner + 2, 'no sideways scroll (' + scroll + ' <= ' + inner + ')');
 
-  // 6. Compare with the other mode.
+  // 7. Compare with the other mode.
   const normal = (v) => JSON.parse(JSON.stringify(v).split(data).join('<data>').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>').replace(/msg_[0-9a-f]{24}/g, '<msg>'));
   const record = normal(records);
   writeFileSync(join(OUT, 'od-b19-' + runsMode + '.json'), JSON.stringify(record, null, 1));
