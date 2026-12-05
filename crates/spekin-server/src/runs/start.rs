@@ -39,7 +39,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::claude_stream::child::Termination;
 use super::claude_stream::{ClaudeStream, Options, stamp_tool_timing};
+use super::failure;
 use super::js::Js;
+use super::ledger;
 use super::live::{Frame, LiveRun, Record};
 use super::persist::{self, Pending, Turns};
 use super::prompt;
@@ -817,6 +819,13 @@ pub(crate) async fn start(
         error: None,
         error_code: None,
         cancel_origin: None,
+        failure_category: None,
+        failure_detail: None,
+        failure_action: None,
+        retryable: None,
+        terminal_trigger: None,
+        resumable: false,
+        retry_attempt_count: None,
         ended_with_unfinished_work: false,
         user_prompt: ask.prompt.clone(),
         client_type: ask.client_type.clone(),
@@ -1121,6 +1130,9 @@ struct EndInput {
     run_start_ms: f64,
     baseline_entry: Option<String>,
     succeeded: bool,
+    /// OD-B18: whether this close reconciles the inferred sidecars (the close handler's main path;
+    /// a stream error, an auth or empty-output verdict and the watchdog skip it).
+    sidecars: bool,
     /// OD-B16: OpenDesign's checkout, whose daemon's parsers the syntax check asks.
     od_root: Option<PathBuf>,
     /// OD-B16: for an OD Next run, whether its task is a discovery task (the deliverable check's
@@ -1167,7 +1179,10 @@ fn project_metadata(db: &rusqlite::Connection, project: &str) -> Option<Js> {
 fn end_of_run(input: &EndInput) -> EndWork {
     let mut work = EndWork::default();
     let ask = &input.ask;
-    let _ = html_versions::reconcile_run_html_manifests(Path::new(&input.cwd), input.run_start_ms);
+    if input.sidecars {
+        let _ =
+            html_versions::reconcile_run_html_manifests(Path::new(&input.cwd), input.run_start_ms);
+    }
     let baseline = baselines()
         .lock()
         .ok()
@@ -1431,6 +1446,15 @@ struct Seen {
     stream_error: Option<String>,
     stdout_bytes: usize,
     stderr_tail: String,
+    /// OD-B18: the last 2000 characters of stdout (`agentStdoutTail`), whether any came
+    /// (`childStdoutSeen`), the watchdog's phase notes (`lastAgentEventPhase`,
+    /// `lastToolResultChars`), and whether a stream error came before a stop.
+    stdout_tail: String,
+    stdout_seen: bool,
+    /// OD-B18: the session this attempt asked claude to resume.
+    resume_session: Option<String>,
+    phase: String,
+    tool_result_chars: usize,
     /// OD-B13: this attempt's `usage` events (`createPhysicalAgentSessionUsageTracker`).
     usage: Vec<super::journal::Record>,
     /// OD-B14: the reply filter of an OD Next run (`createOdNextRunProtocol`).
@@ -1448,6 +1472,25 @@ struct Seen {
 impl Job {
     /// `send(event, data)`: fold the event into the assistant's turn, then emit it.
     fn send(&self, pending: &mut Pending, event: &str, data: &Js) -> bool {
+        // OD-B18: an error card carries the attempt's stderr tail (`withFailureStderrTail`).
+        let decorated;
+        let data = if event == "error"
+            && data.is_record()
+            && data.get("stderrTail").and_then(Js::as_str).is_none()
+        {
+            let window = self.run.lock().stderr_window.clone();
+            match failure::failure_card_stderr_tail(&window) {
+                Some(tail) => {
+                    let mut with = data.clone();
+                    with.set("stderrTail", Js::from(tail));
+                    decorated = with;
+                    &decorated
+                }
+                None => data,
+            }
+        } else {
+            data
+        };
         let mut flush_now = false;
         if let Some(stored) = persist::persisted(event, data) {
             flush_now = pending.push(stored);
@@ -1565,6 +1608,44 @@ impl Job {
     }
 
     async fn drive(self) -> Option<Job> {
+        // OD-B18 (run card 2): a same-run retry and the resume reseed run the turn again on the
+        // same run (`scheduleRetryRestart`), after the policy's backoff.
+        loop {
+            match self.attempt().await {
+                Step::Done(next) => return next,
+                Step::Again(delay) => {
+                    if !self.backoff(delay).await {
+                        return None;
+                    }
+                }
+            }
+        }
+    }
+
+    /// OD-B18: the retry's backoff, cancel-aware: a stop while the run waits ends it `canceled`
+    /// (`cancel` with no child, runs.ts 2497-2510). False when the run ended so.
+    async fn backoff(&self, delay: u64) -> bool {
+        let until = tokio::time::Instant::now() + Duration::from_millis(delay);
+        loop {
+            if self.run.lock().cancel_requested {
+                self.end_queued_cancel().await;
+                return false;
+            }
+            let left = until.saturating_duration_since(tokio::time::Instant::now());
+            if left.is_zero() {
+                return true;
+            }
+            tokio::time::sleep(left.min(Duration::from_millis(25))).await;
+        }
+    }
+
+    /// One attempt (`startChatRun`): the session, the start, the prompt, the agent, its close.
+    async fn attempt(&self) -> Step {
+        {
+            let mut inner = self.run.lock();
+            inner.stderr_window.clear();
+            inner.attempts.started += 1;
+        }
         let cwd = self.projects.folder(&self.ask.project);
         let _ = std::fs::create_dir_all(&cwd);
         let cwd_text = cwd.to_string_lossy().into_owned();
@@ -1748,6 +1829,8 @@ impl Job {
         }
         let mut seen = Seen {
             protocol: self.on_od_next().then(|| od_next_run::Protocol::new(&key)),
+            resume_session: turn.resumed.then(|| turn.session.clone()),
+            phase: "spawn pending".to_owned(),
             ..Seen::default()
         };
         let outcome = match command.spawn() {
@@ -1756,13 +1839,20 @@ impl Job {
                     .await
             }
             Err(error) => {
-                let message = format!("failed to start claude: {error}");
+                // OD-B18: `spawn failed: …`, then the run ends `failed` with no retry decision
+                // (server.ts 15501-15514).
+                let message = format!("spawn failed: {error}");
                 self.send(
                     &mut pending,
                     "error",
-                    &error_payload("AGENT_EXECUTION_FAILED", &message),
+                    &failure::sse_error_payload("AGENT_EXECUTION_FAILED", &message, &Js::obj()),
                 );
-                (Some(1.0), None)
+                Outcome {
+                    code: Some(1.0),
+                    signal: None,
+                    watchdog: false,
+                    spawn_failed: true,
+                }
             }
         };
         self.finish(&mut pending, &mut seen, outcome, &turn).await
@@ -1812,7 +1902,7 @@ impl Job {
         prompt: &str,
         pending: &mut Pending,
         seen: &mut Seen,
-    ) -> (Option<f64>, Option<String>) {
+    ) -> Outcome {
         if let Some(pid) = child.id().and_then(|p| i32::try_from(p).ok()) {
             self.run.lock().child_group = Some(pid);
         }
@@ -1844,17 +1934,31 @@ impl Job {
         });
         let mut out_buf = vec![0_u8; 64 * 1024];
         let mut err_buf = vec![0_u8; 8 * 1024];
+        // OD-B18: stderr is read as UTF-8 text across chunks (`setEncoding('utf8')`).
+        let mut err_bytes: Vec<u8> = Vec::new();
         let mut deadline: Option<tokio::time::Instant> = None;
+        // OD-B18 (run card 2): the inactivity watchdog (`noteAgentActivity`), armed at the spawn and
+        // pushed back by every stdout and stderr chunk.
+        let inactivity = inactivity_timeout_ms();
+        let arm = || {
+            (inactivity > 0)
+                .then(|| tokio::time::Instant::now() + Duration::from_millis(inactivity))
+        };
+        let mut stall = arm();
         loop {
             if stdout.is_none() && stderr.is_none() {
                 break;
             }
             let timer = deadline;
+            let stall_at = stall;
             tokio::select! {
                 read = async { stdout.as_mut().expect("open").read(&mut out_buf).await }, if stdout.is_some() => {
                     match read {
                         Ok(n) if n > 0 => {
                             seen.stdout_bytes += n;
+                            seen.stdout_seen = true;
+                            stall = arm();
+                            push_tail(&mut seen.stdout_tail, &String::from_utf8_lossy(&out_buf[..n]), 2000);
                             let events = parser.feed(&out_buf[..n], now());
                             self.handle(events, pending, seen, &mut deadline).await;
                         }
@@ -1864,10 +1968,12 @@ impl Job {
                 read = async { stderr.as_mut().expect("open").read(&mut err_buf).await }, if stderr.is_some() => {
                     match read {
                         Ok(n) if n > 0 => {
-                            seen.stderr_tail.push_str(&String::from_utf8_lossy(&err_buf[..n]));
-                            let keep = seen.stderr_tail.len().saturating_sub(2000);
-                            let at = (keep..=seen.stderr_tail.len()).find(|i| seen.stderr_tail.is_char_boundary(*i)).unwrap_or(0);
-                            seen.stderr_tail.drain(..at);
+                            stall = arm();
+                            err_bytes.extend_from_slice(&err_buf[..n]);
+                            let text = take_utf8(&mut err_bytes);
+                            if !text.is_empty() {
+                                self.stderr_chunk(pending, seen, &text);
+                            }
                         }
                         _ => stderr = None,
                     }
@@ -1876,7 +1982,39 @@ impl Job {
                     deadline = None;
                     self.flush(pending);
                 }
+                () = async { tokio::time::sleep_until(stall_at.expect("set")).await }, if stall_at.is_some() => {
+                    // `failForInactivity`: the stall error, then the verdict; the agent is signalled
+                    // after it (TERM now, TERM again after the grace, KILL after twice the grace).
+                    self.stall(pending, seen, inactivity);
+                    drop(self.run.stdin.lock().await.take());
+                    let group = self.run.lock().child_group;
+                    let grace = kill_grace_ms();
+                    tokio::spawn(async move {
+                        if let Some(group) = group {
+                            signal_group(group, "TERM");
+                        }
+                        tokio::time::sleep(Duration::from_millis(grace)).await;
+                        if let Some(group) = group {
+                            signal_group(group, "TERM");
+                        }
+                        tokio::time::sleep(Duration::from_millis(grace)).await;
+                        if let Some(group) = group {
+                            signal_group(group, "KILL");
+                        }
+                        let _ = child.wait().await;
+                    });
+                    return Outcome {
+                        code: Some(1.0),
+                        signal: None,
+                        watchdog: true,
+                        spawn_failed: false,
+                    };
+                }
             }
+        }
+        if !err_bytes.is_empty() {
+            let text = String::from_utf8_lossy(&err_bytes).into_owned();
+            self.stderr_chunk(pending, seen, &text);
         }
         let status = child.wait().await.ok();
         let events = parser.flush(now());
@@ -1911,7 +2049,12 @@ impl Job {
                     .with("coverage", coverage),
             );
         }
-        (code, signal)
+        Outcome {
+            code,
+            signal,
+            watchdog: false,
+            spawn_failed: false,
+        }
     }
 
     /// The claude callback of `startChatRun` and `emitAgentEvent` for each parsed event.
@@ -1945,20 +2088,30 @@ impl Job {
                 if self.run.lock().cancel_requested || seen.stream_error.is_some() {
                     continue;
                 }
-                let message = ev
-                    .get("message")
-                    .and_then(Js::as_str)
-                    .filter(|m| !m.is_empty())
-                    .unwrap_or("Claude Code stream error")
-                    .to_owned();
-                seen.stream_error = Some(message.clone());
-                self.send(
-                    pending,
-                    "error",
-                    &error_payload("AGENT_EXECUTION_FAILED", &message),
-                );
+                // OD-B18: an error frame on a refused `--resume` is held back, so the close
+                // handler's reseed stays invisible (`agent_resume_failed_suppressed`).
+                let reseeded = self.run.lock().attempts.reseeded;
+                if let Some(session) = seen.resume_session.clone()
+                    && !reseeded
+                    && resume_refused(seen, &session)
+                {
+                    self.run.emit(
+                        "diagnostic",
+                        &Js::obj()
+                            .with("type", "agent_resume_failed_suppressed")
+                            .with("agent_id", "claude")
+                            .with("reason", "resume_failed")
+                            .with("previous_session_id", session.as_str()),
+                        now(),
+                        true,
+                    );
+                    continue;
+                }
+                self.stream_error(pending, seen, &ev);
                 continue;
             }
+            // OD-B18: what the watchdog's message names (`summarizeAgentEventForInactivity`).
+            seen.phase = phase_of(&ev, &mut seen.tool_result_chars);
             // OD-B14: an OD Next run's text goes through the reply filter; what it holds is not sent.
             if ty == "text_delta" {
                 if let Some(protocol) = seen.protocol.as_mut()
@@ -2029,47 +2182,74 @@ impl Job {
         }
     }
 
-    /// The child closed: the verdict, the closing diagnostics and `commitFinish`.
+    /// The child closed, or the watchdog gave up on it: the close handler (server.ts 16979-17420)
+    /// up to its verdict, the end of the run on disk, then `finishWithRetryDecision` (13787-14101).
     async fn finish(
         &self,
         pending: &mut Pending,
         seen: &mut Seen,
-        (code, signal): (Option<f64>, Option<String>),
+        outcome: Outcome,
         turn: &Turn,
-    ) -> Option<Job> {
+    ) -> Step {
+        let Outcome {
+            code,
+            signal,
+            watchdog,
+            spawn_failed,
+        } = outcome;
         let canceled = self.run.lock().cancel_requested;
-        let mut next = None;
-        let status = if canceled {
-            "canceled"
-        } else if seen.stream_error.is_none() && code == Some(0.0) {
-            "succeeded"
+        let close = if spawn_failed {
+            // A spawn that throws ends the run with no close diagnostic and no retry decision.
+            Close::new("failed", code, signal).direct()
+        } else if watchdog {
+            // `failForInactivity` sent its error; the verdict is `failed` with code 1.
+            Close::new("failed", Some(1.0), None).without_sidecars()
+        } else if let Some(step) = self.reseed(pending, seen, canceled, code, signal.as_deref()) {
+            match step {
+                Reseed::Again => return Step::Again(0),
+                Reseed::Fail(close) => close,
+            }
+        } else if seen.stream_error.is_some() {
+            // A stream error seen before any stop (17184-17187); code 0 becomes 1.
+            let code = if code == Some(0.0) {
+                Some(1.0)
+            } else {
+                code.or(Some(1.0))
+            };
+            Close::new("failed", code, signal)
+                .rpc("stream_error")
+                .without_sidecars()
+        } else if let Some(close) =
+            self.auth_or_empty(pending, seen, canceled, code, signal.as_deref())
+        {
+            close
         } else {
-            "failed"
+            // `classifyChatRunCloseStatus` (chat-run-lifecycle.ts 67-101).
+            let effects = self.run.lock().ledger.side_effects();
+            let produced = effects.artifact_write_seen || effects.live_artifact_seen;
+            let status = if canceled {
+                "canceled"
+            } else if code == Some(0.0)
+                || (code.is_some_and(|c| c != 0.0) && produced)
+                || seen.turn_completed_cleanly
+            {
+                "succeeded"
+            } else {
+                "failed"
+            };
+            if status == "failed" {
+                self.close_error(pending, seen, code, signal.as_deref(), &turn.cwd);
+            }
+            Close::new(status, code, signal)
         };
+        let status = close.status;
         // OD-B14: success releases the reply the filter still holds before anything else.
         let mut reply = None;
         if status == "succeeded" {
             reply = self.release_reply(pending, seen);
         }
-        if status == "failed" && seen.stream_error.is_none() {
-            let tail = seen.stderr_tail.trim();
-            let message = if tail.is_empty() {
-                format!(
-                    "Agent exited with code {}",
-                    code.map_or("null".into(), super::js::number)
-                )
-            } else {
-                tail.to_owned()
-            };
-            self.send(
-                pending,
-                "error",
-                &error_payload("AGENT_EXECUTION_FAILED", &message),
-            );
-        }
         // OD-B13: the end of the run on disk: sidecars, the artifact outcome, and on success the
         // produced files, chat artifact rows and AI versions (`end_of_run`).
-        // OD-B16: read before the literal below, whose `run_id` holds the run's lock to its end.
         let od_next_discovery = self.on_od_next().then(|| {
             let inner = self.run.lock();
             inner
@@ -2087,6 +2267,7 @@ impl Job {
             run_start_ms: turn.run_start_ms,
             baseline_entry: turn.baseline_entry.clone(),
             succeeded: status == "succeeded",
+            sidecars: close.sidecars,
             od_root: self.od_root.clone(),
             od_next_discovery,
         };
@@ -2124,34 +2305,7 @@ impl Job {
         }
         if status == "succeeded" {
             // OD-B13: `persistDeliveredAgentSessionState`: the session the next turn resumes.
-            let tokens = super::usage::scan(&seen.usage, None);
-            let tokens = tokens
-                .get("input_tokens_effective")
-                .and_then(Value::as_f64)
-                .or_else(|| tokens.get("input_tokens").and_then(Value::as_f64));
-            if let Ok(db) = self.projects.chat() {
-                let known: bool = db
-                    .query_row(
-                        "SELECT COUNT(*) > 0 FROM conversations WHERE id = ?1",
-                        [&self.ask.conversation],
-                        |r| r.get(0),
-                    )
-                    .unwrap_or(false);
-                if known {
-                    let _ = session::upsert(
-                        &db,
-                        &self.ask.conversation,
-                        &turn.session,
-                        &turn.stable_hash,
-                        &turn.sections,
-                        self.ask.model.as_deref(),
-                        &turn.cwd,
-                        &self.ask.assistant_message,
-                        tokens,
-                        now(),
-                    );
-                }
-            }
+            self.save_session(seen, turn);
             self.send(
                 pending,
                 "diagnostic",
@@ -2162,25 +2316,909 @@ impl Job {
                 )),
             );
         }
-        // OD-B14: the task's verdict: the settlement of the turn, or the terminal reconcile of a
-        // failed or stopped run; then the reply a failed run's filter still held.
+        self.decide(pending, seen, turn, close, &work, reply).await
+    }
+
+    /// OD-B13: the conversation's agent session row after a delivered (or resumable) turn.
+    fn save_session(&self, seen: &Seen, turn: &Turn) {
+        let tokens = super::usage::scan(&seen.usage, None);
+        let tokens = tokens
+            .get("input_tokens_effective")
+            .and_then(Value::as_f64)
+            .or_else(|| tokens.get("input_tokens").and_then(Value::as_f64));
+        if let Ok(db) = self.projects.chat() {
+            let known: bool = db
+                .query_row(
+                    "SELECT COUNT(*) > 0 FROM conversations WHERE id = ?1",
+                    [&self.ask.conversation],
+                    |r| r.get(0),
+                )
+                .unwrap_or(false);
+            if known {
+                let _ = session::upsert(
+                    &db,
+                    &self.ask.conversation,
+                    &turn.session,
+                    &turn.stable_hash,
+                    &turn.sections,
+                    self.ask.model.as_deref(),
+                    &turn.cwd,
+                    &self.ask.assistant_message,
+                    tokens,
+                    now(),
+                );
+            }
+        }
+    }
+
+    /// OD-B18 (card item 4): a refused `--resume` (17109-17178). The stale session row is
+    /// cleared and the turn runs once more with a fresh session and the full prompt; a second
+    /// refusal in one run ends it. An OD Next run that cannot prove a safe cold restart ends
+    /// `AGENT_SESSION_RESUME_FAILED`.
+    fn reseed(
+        &self,
+        pending: &mut Pending,
+        seen: &Seen,
+        canceled: bool,
+        code: Option<f64>,
+        signal: Option<&str>,
+    ) -> Option<Reseed> {
+        if canceled {
+            return None;
+        }
+        let session = seen.resume_session.clone()?;
+        let policy = failure::resolve_agent_resume_failure_policy(
+            &Js::obj()
+                .with("agentId", "claude")
+                .with("stderr", seen.stderr_tail.as_str())
+                .with("stdout", seen.stdout_tail.as_str())
+                .with("isResuming", true)
+                .with("resumeSessionId", session.as_str()),
+        );
+        if !policy
+            .get("autoReseedFullTranscript")
+            .is_some_and(Js::truthy)
+        {
+            return None;
+        }
+        let signal = signal.map(str::to_owned);
+        let code = code.or(Some(1.0));
         if self.on_od_next() {
-            next = self.settle_task(status, &work, seen, reply.as_ref(), pending);
+            let effects = self.run.lock().ledger.side_effects();
+            let quiet = !effects.tool_call_seen
+                && !effects.artifact_write_seen
+                && !effects.live_artifact_seen
+                && !effects.user_visible_output_seen;
+            if self.production.is_none() || !quiet {
+                self.send(
+                    pending,
+                    "error",
+                    &failure::sse_error_payload(
+                        "AGENT_SESSION_RESUME_FAILED",
+                        "The OD Next native session is unavailable and a safe cold restart cannot be proven.",
+                        &Js::obj().with("retryable", false),
+                    ),
+                );
+                return Some(Reseed::Fail(
+                    Close::new("failed", code, signal).without_sidecars(),
+                ));
+            }
+        }
+        if let Ok(db) = self.projects.chat() {
+            let _ = session::clear(&db, &self.ask.conversation);
+        }
+        let first = {
+            let mut inner = self.run.lock();
+            let first = !inner.attempts.reseeded;
+            inner.attempts.reseeded = true;
+            first
+        };
+        if first {
+            self.flush(pending);
+            let at = now();
+            let previous = self.last_recovery().unwrap_or_else(Js::obj);
+            let recovery = session::auto_reseeded_recovery(&previous, Some(&session), at);
+            self.run.emit(
+                "diagnostic",
+                &session::diagnostic(recovery.clone()),
+                at,
+                true,
+            );
+            self.run.emit(
+                "diagnostic",
+                &Js::obj()
+                    .with("type", "agent_resume_auto_reseed")
+                    .with("agent_id", "claude")
+                    .with("reason", "resume_failed")
+                    .with("previous_session_id", session.as_str())
+                    .with("stale_session_cleared", true)
+                    .with("nativeSessionRecovery", recovery),
+                now(),
+                true,
+            );
+            self.tear_down();
+            return Some(Reseed::Again);
+        }
+        self.send(
+            pending,
+            "error",
+            &failure::sse_error_payload(
+                "AGENT_EXECUTION_FAILED",
+                "The previous session could not be resumed (it may have expired). Resend your message to continue with a fresh session.",
+                &Js::obj().with("retryable", true),
+            ),
+        );
+        Some(Reseed::Fail(
+            Close::new("failed", code, signal)
+                .direct()
+                .without_sidecars(),
+        ))
+    }
+
+    /// The latest recovery record this run published (`run.nativeSessionRecovery`).
+    fn last_recovery(&self) -> Option<Js> {
+        let inner = self.run.lock();
+        inner.frames.iter().rev().find_map(|f| {
+            if f.event != "diagnostic" {
+                return None;
+            }
+            let data = Js::parse(&f.data)?;
+            (data.get("type").and_then(Js::as_str) == Some("native_session_recovery"))
+                .then(|| data.get("nativeSessionRecovery").cloned())
+                .flatten()
+        })
+    }
+
+    /// OD-B18: the auth and empty-output checks of the close handler (17188-17303).
+    fn auth_or_empty(
+        &self,
+        pending: &mut Pending,
+        seen: &Seen,
+        canceled: bool,
+        code: Option<f64>,
+        signal: Option<&str>,
+    ) -> Option<Close> {
+        if canceled {
+            return None;
+        }
+        let tails = format!("{}\n{}", seen.stderr_tail, seen.stdout_tail);
+        let auth = failure::classify_agent_auth_failure("claude", &tails);
+        let missing = auth
+            .as_ref()
+            .is_some_and(|a| a.get("status").and_then(Js::as_str) == Some("missing"));
+        let message = |fallback: &str| {
+            auth.as_ref()
+                .and_then(|a| a.get("message"))
+                .and_then(Js::as_str)
+                .map_or_else(|| fallback.to_owned(), str::to_owned)
+        };
+        let signal = signal.map(str::to_owned);
+        let auth_error = |pending: &mut Pending, text: String| {
+            self.send(
+                pending,
+                "error",
+                &failure::sse_error_payload(
+                    "AGENT_AUTH_REQUIRED",
+                    &text,
+                    &Js::obj().with("retryable", true),
+                ),
+            );
+        };
+        if code != Some(0.0) {
+            if missing {
+                auth_error(pending, message(failure::CURSOR_AUTH_GUIDANCE));
+                return Some(Close::new("failed", code.or(Some(1.0)), signal).without_sidecars());
+            }
+            return None;
+        }
+        if seen.stdout_seen {
+            if missing {
+                auth_error(
+                    pending,
+                    message(
+                        "Claude Code authentication required. Please re-authenticate and retry.",
+                    ),
+                );
+                return Some(Close::new("failed", Some(0.0), signal).without_sidecars());
+            }
+            return None;
+        }
+        if auth.is_some() {
+            auth_error(
+                pending,
+                message("Claude Code authentication expired. Please re-authenticate and retry."),
+            );
+            return Some(
+                Close::new("failed", Some(0.0), signal)
+                    .rpc("empty_output")
+                    .without_sidecars(),
+            );
+        }
+        let empty = failure::sse_error_payload(
+            "AGENT_EXECUTION_FAILED",
+            "Claude Code returned an empty response. This may indicate an expired session — try re-authenticating the agent.",
+            &Js::obj().with("retryable", true),
+        );
+        Some(
+            Close::new("failed", Some(0.0), signal)
+                .rpc("empty_output")
+                .empty_reply(empty)
+                .without_sidecars(),
+        )
+    }
+
+    /// OD-B18: the error of a failed close (17343-17412): the claude CLI's own diagnosis, the
+    /// service classifier, or the agent's stderr (or stdout) as it is; nothing when both are empty.
+    fn close_error(
+        &self,
+        pending: &mut Pending,
+        seen: &Seen,
+        code: Option<f64>,
+        signal: Option<&str>,
+        cwd: &str,
+    ) {
+        let tails = format!("{}\n{}", seen.stderr_tail, seen.stdout_tail);
+        let diagnostic = failure::diagnose_claude_cli_failure(&self.diagnosis_input(
+            code,
+            signal,
+            &seen.stderr_tail,
+            &seen.stdout_tail,
+            cwd,
+        ));
+        let service = failure::classify_agent_service_failure(&tails);
+        let either = if seen.stderr_tail.is_empty() {
+            seen.stdout_tail.as_str()
+        } else {
+            seen.stderr_tail.as_str()
+        };
+        let payload = if let Some(diagnostic) = diagnostic {
+            let code = diagnostic
+                .get("code")
+                .and_then(Js::as_str)
+                .map(str::to_owned)
+                .or(service.map(str::to_owned))
+                .unwrap_or_else(|| "AGENT_EXECUTION_FAILED".to_owned());
+            let message = diagnostic
+                .get("message")
+                .and_then(Js::as_str)
+                .unwrap_or_default();
+            let mut init = Js::obj();
+            if let Some(retryable) = diagnostic.get("retryable") {
+                init.set("retryable", retryable.clone());
+            }
+            init.set(
+                "details",
+                Js::obj().with(
+                    "detail",
+                    diagnostic.get("detail").cloned().unwrap_or(Js::Null),
+                ),
+            );
+            failure::sse_error_payload(&code, message, &init)
+        } else if let Some(service) = service {
+            let detail = ledger::js_trim(either);
+            let detail = if detail.is_empty() {
+                "The model service returned an error."
+            } else {
+                detail
+            };
+            failure::sse_error_payload(&service, detail, &Js::obj().with("retryable", true))
+        } else {
+            let rewritten = failure::rewrite_known_agent_stream_error(
+                "claude",
+                ledger::js_trim(either),
+                &tails,
+            );
+            if rewritten == "Agent stream error" {
+                return;
+            }
+            failure::with_acp_handshake_failure_guidance(
+                &failure::sse_error_payload(
+                    "AGENT_EXECUTION_FAILED",
+                    &rewritten,
+                    &Js::obj().with("retryable", true),
+                ),
+                Some("Claude Code"),
+            )
+        };
+        self.send(pending, "error", &payload);
+    }
+
+    /// OD-B18: a claude stream `error` frame (server.ts 16343-16408).
+    fn stream_error(&self, pending: &mut Pending, seen: &mut Seen, ev: &Js) {
+        let message = ev
+            .get("message")
+            .and_then(Js::as_str)
+            .filter(|m| !m.is_empty())
+            .unwrap_or("Claude Code stream error")
+            .to_owned();
+        let code = ev.get("code").and_then(Js::as_str).unwrap_or_default();
+        let failure_text =
+            [message.as_str(), code, &seen.stdout_tail, &seen.stderr_tail].join("\n");
+        let structured =
+            matches!(ev.get("terminal"), Some(Js::Bool(true))) && code == "AGENT_PROMPT_TOO_LARGE";
+        let cwd = self
+            .projects
+            .folder(&self.ask.project)
+            .to_string_lossy()
+            .into_owned();
+        let (diagnostic, service) = if structured {
+            (None, None)
+        } else {
+            (
+                failure::diagnose_claude_cli_failure(&self.diagnosis_input(
+                    Some(1.0),
+                    None,
+                    &seen.stderr_tail,
+                    &failure_text,
+                    &cwd,
+                )),
+                failure::classify_agent_service_failure(&failure_text),
+            )
+        };
+        let shown = if structured {
+            message.clone()
+        } else {
+            diagnostic
+                .as_ref()
+                .and_then(|d| d.get("message"))
+                .and_then(Js::as_str)
+                .map_or_else(
+                    || failure::rewrite_known_agent_stream_error("claude", &message, &failure_text),
+                    str::to_owned,
+                )
+        };
+        seen.stream_error = Some(shown.clone());
+        let error_code = if structured {
+            "AGENT_PROMPT_TOO_LARGE".to_owned()
+        } else {
+            diagnostic
+                .as_ref()
+                .and_then(|d| d.get("code"))
+                .and_then(Js::as_str)
+                .map(str::to_owned)
+                .or_else(|| service.map(str::to_owned))
+                .unwrap_or_else(|| "AGENT_EXECUTION_FAILED".to_owned())
+        };
+        let retryable = if structured {
+            Js::Bool(false)
+        } else {
+            diagnostic
+                .as_ref()
+                .and_then(|d| d.get("retryable"))
+                .filter(|r| !matches!(r, Js::Null))
+                .cloned()
+                .unwrap_or_else(|| {
+                    Js::Bool(matches!(
+                        service.as_deref(),
+                        Some("AGENT_AUTH_REQUIRED" | "RATE_LIMITED")
+                    ))
+                })
+        };
+        let mut init = Js::obj().with("retryable", retryable);
+        if let Some(d) = &diagnostic {
+            init.set(
+                "details",
+                Js::obj().with("detail", d.get("detail").cloned().unwrap_or(Js::Null)),
+            );
+        }
+        let payload = failure::with_acp_handshake_failure_guidance(
+            &failure::sse_error_payload(&error_code, &shown, &init),
+            Some("Claude Code"),
+        );
+        self.send(pending, "error", &payload);
+    }
+
+    /// `diagnoseClaudeCliFailure`'s input: the exit, the tails, the agent's environment and binary.
+    fn diagnosis_input(
+        &self,
+        code: Option<f64>,
+        signal: Option<&str>,
+        stderr: &str,
+        stdout: &str,
+        cwd: &str,
+    ) -> Js {
+        let mut env = Js::obj();
+        for (k, v) in std::env::vars() {
+            if !k.eq_ignore_ascii_case("OD_API_TOKEN") {
+                env.set(&k, Js::Str(v));
+            }
+        }
+        for (k, v) in self.env(Path::new(cwd)) {
+            env.set(&k, Js::Str(v));
+        }
+        Js::obj()
+            .with("agentId", "claude")
+            .with("exitCode", code.map_or(Js::Null, Js::Num))
+            .with("signal", signal.map_or(Js::Null, Js::from))
+            .with("stderrTail", stderr)
+            .with("stdoutTail", stdout)
+            .with("env", env)
+            .with("resolvedBin", self.bin.to_string_lossy().into_owned())
+    }
+
+    /// OD-B18: one stderr chunk: kept for the failure text and sent (`emitVisibleAgentStderr`).
+    fn stderr_chunk(&self, pending: &mut Pending, seen: &mut Seen, text: &str) {
+        push_tail(&mut seen.stderr_tail, text, 2000);
+        {
+            let mut inner = self.run.lock();
+            push_tail(&mut inner.stderr_window, text, 32 * 1024);
+        }
+        if self.send(pending, "stderr", &Js::obj().with("chunk", text)) {
+            self.flush(pending);
+        }
+    }
+
+    /// OD-B18: `failForInactivity` (server.ts 14845-14937): the stall error, and the trigger.
+    fn stall(&self, pending: &mut Pending, seen: &Seen, timeout_ms: u64) {
+        #[allow(clippy::cast_precision_loss)] // A timeout far below 2^53 ms.
+        let seconds = js_round(timeout_ms as f64 / 1000.0);
+        let message = format!(
+            "Agent stalled without emitting any new output for {}s. The model or CLI likely hung while generating. Phase details: spawned agent claude; stdout arrived: {}; last agent event: {}; largest tool result observed: {} chars. Retry the turn, pick a different model, or start a new conversation if the prior context is very large.",
+            super::js::number(seconds),
+            if seen.stdout_seen { "yes" } else { "no" },
+            seen.phase,
+            seen.tool_result_chars,
+        );
+        self.run.lock().record.terminal_trigger = Some("inactivity_watchdog".into());
+        self.send(
+            pending,
+            "error",
+            &failure::sse_error_payload(
+                "AGENT_EXECUTION_FAILED",
+                &message,
+                &Js::obj().with("retryable", true),
+            ),
+        );
+    }
+
+    /// OD-B18: `tearDownAttemptForRetry`: the attempt's process group is stopped and the run
+    /// goes back to `queued` with the attempt's verdict cleared.
+    fn tear_down(&self) {
+        let group = {
+            let mut inner = self.run.lock();
+            inner.record.status = "queued".into();
+            inner.record.updated_at = now();
+            inner.record.exit_code = None;
+            inner.record.signal = None;
+            inner.record.error = None;
+            inner.record.error_code = None;
+            inner.record.terminal_trigger = None;
+            inner.child_group.take()
+        };
+        if let Some(group) = group {
+            signal_group(group, "TERM");
+        }
+    }
+
+    /// OD-B18: `finishWithRetryDecision`: the close diagnostic, the failure classification, a
+    /// same-run retry or the end of the run.
+    async fn decide(
+        &self,
+        pending: &mut Pending,
+        seen: &mut Seen,
+        turn: &Turn,
+        close: Close,
+        work: &EndWork,
+        reply: Option<od_next_run::Reply>,
+    ) -> Step {
+        let canceled = self.run.lock().cancel_requested;
+        if close.direct {
+            self.flush(pending);
+            let next = if self.on_od_next() {
+                let next = self.settle_task(close.status, work, seen, reply.as_ref(), pending);
+                if reply.is_none() {
+                    self.release_reply(pending, seen);
+                }
+                next
+            } else {
+                None
+            };
+            self.conclude(pending, seen, close.status, close.code, close.signal, work)
+                .await;
+            return Step::Done(next);
+        }
+        if let Some(empty) = &close.empty_reply {
+            let mut inner = self.run.lock();
+            let error = empty.get("error");
+            if let Some(m) = error.and_then(|e| e.get("message")).and_then(Js::as_str) {
+                inner.record.error = Some(m.to_owned());
+            }
+            if let Some(c) = error.and_then(|e| e.get("code")).and_then(Js::as_str) {
+                inner.record.error_code = Some(c.to_owned());
+            }
+        }
+        self.flush(pending);
+        let (code, signal) = (close.code, close.signal.clone());
+        let rpc = close.rpc.map_or_else(
+            || {
+                if canceled || close.status == "canceled" {
+                    "cancel_requested"
+                } else if signal.is_some() {
+                    "signal"
+                } else {
+                    match code {
+                        Some(c) if c == 0.0 => "exit_0",
+                        Some(_) => "exit_nonzero",
+                        None => "unknown",
+                    }
+                }
+                .to_owned()
+            },
+            str::to_owned,
+        );
+        let mut runtime_close = Js::obj()
+            .with("type", "runtime_close")
+            .with("rpc_close_reason", rpc)
+            .with("status", close.status);
+        if let Some(c) = code {
+            runtime_close.set("exit_code", Js::Num(c));
+        }
+        if let Some(s) = &signal {
+            runtime_close.set("signal", Js::from(s.as_str()));
+        }
+        let (failure, error_code, decision) =
+            self.classify(close.status, code, signal.as_deref(), Some(&runtime_close));
+        let retry = decision.get("shouldRetry").is_some_and(Js::truthy);
+        // A transient empty reply that is not retried ends normally (P0-24 Q6).
+        let mut status = close.status;
+        if close.empty_reply.is_some() && !retry {
+            status = "succeeded";
+        }
+        let mut next = None;
+        if !retry && self.on_od_next() {
+            next = self.settle_task(status, work, seen, reply.as_ref(), pending);
             if reply.is_none() {
                 self.release_reply(pending, seen);
             }
         }
-        let reason = match (code, &signal) {
-            (Some(c), _) => format!("exit_{}", super::js::number(c)),
-            (None, Some(s)) => format!("signal_{s}"),
-            _ => "exit_unknown".to_owned(),
+        self.run.emit("diagnostic", &runtime_close, now(), true);
+        if retry {
+            let index = decision
+                .get("retryAttemptIndex")
+                .and_then(Js::as_f64)
+                .unwrap_or(1.0);
+            {
+                let mut inner = self.run.lock();
+                if inner.attempts.count <= 0.0 {
+                    inner.attempts.origin_failure.clone_from(&failure);
+                    inner.attempts.origin_error_code.clone_from(&error_code);
+                }
+                inner.attempts.count = index;
+                inner.attempts.max_attempts = decision.get("retryMaxAttempts").cloned();
+                inner.attempts.strategy = decision.get("retryStrategy").cloned();
+                inner.record.retry_attempt_count = Some(index);
+            }
+            if let Some(empty) = &close.empty_reply {
+                self.send(pending, "error", empty);
+                self.flush(pending);
+            }
+            let data = self
+                .analytics_base(&decision, failure.as_ref(), error_code.as_deref())
+                .with(
+                    "retry_reason",
+                    decision.get("retryReason").cloned().unwrap_or(Js::Null),
+                )
+                .with(
+                    "retry_delay_ms",
+                    decision.get("retryDelayMs").cloned().unwrap_or(Js::Null),
+                );
+            self.run.emit("run_retry_attempted", &data, now(), true);
+            self.tear_down();
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // A delay in ms.
+            let delay = decision
+                .get("retryDelayMs")
+                .and_then(Js::as_f64)
+                .unwrap_or(0.0)
+                .max(0.0) as u64;
+            return Step::Again(delay);
+        }
+        let (failure, error_code, decision) = if status == close.status {
+            (failure, error_code, decision)
+        } else {
+            {
+                let mut inner = self.run.lock();
+                inner.record.error = None;
+                inner.record.error_code = None;
+            }
+            let empty = close.empty_reply.as_ref().and_then(|e| e.get("error"));
+            self.send(
+                pending,
+                "agent",
+                &Js::obj()
+                    .with("type", "diagnostic")
+                    .with("name", "empty_reply_ended_normally")
+                    .with("source", "daemon-run-finalize")
+                    .with(
+                        "code",
+                        empty
+                            .and_then(|e| e.get("code"))
+                            .cloned()
+                            .unwrap_or(Js::Null),
+                    )
+                    .with(
+                        "message",
+                        empty
+                            .and_then(|e| e.get("message"))
+                            .cloned()
+                            .unwrap_or(Js::Null),
+                    ),
+            );
+            self.flush(pending);
+            self.classify(status, code, signal.as_deref(), None)
         };
-        let close = Js::obj()
-            .with("type", "runtime_close")
-            .with("rpc_close_reason", reason)
+        let failed = status == "failed";
+        let effects = self.run.lock().ledger.side_effects();
+        let committed =
+            effects.tool_call_seen || effects.artifact_write_seen || effects.live_artifact_seen;
+        let resumable = failed
+            && committed
+            && !turn.session.is_empty()
+            && failure.as_ref().is_some_and(failure::is_resumable_failure);
+        let field = |key: &str| {
+            failure
+                .as_ref()
+                .filter(|_| failed)
+                .and_then(|f| f.get(key))
+                .and_then(Js::as_str)
+                .map(str::to_owned)
+        };
+        let (category, detail, action) = (
+            field("failure_category"),
+            field("failure_detail"),
+            field("user_action"),
+        );
+        let retryable = failure
+            .as_ref()
+            .filter(|_| failed)
+            .and_then(|f| f.get("retryable"))
+            .and_then(|r| match r {
+                Js::Bool(b) => Some(*b),
+                _ => None,
+            });
+        {
+            let mut inner = self.run.lock();
+            inner.record.resumable = resumable;
+            inner.record.failure_category.clone_from(&category);
+            inner.record.failure_detail.clone_from(&detail);
+            inner.record.failure_action.clone_from(&action);
+            inner.record.retryable = retryable;
+        }
+        if failed && (category.is_some() || detail.is_some()) {
+            let (error, code_now) = {
+                let inner = self.run.lock();
+                (inner.record.error.clone(), inner.record.error_code.clone())
+            };
+            if let Ok(mut db) = self.projects.chat() {
+                let _ = persist::failure_classification(
+                    &mut db,
+                    &self.ask.assistant_message,
+                    &persist::Classification {
+                        category: category.as_deref(),
+                        detail: detail.as_deref(),
+                        action: action.as_deref(),
+                        retryable,
+                        error_code: code_now.as_deref(),
+                        error: error.as_deref(),
+                    },
+                );
+            }
+        }
+        if resumable {
+            self.save_session(seen, turn);
+            self.send(
+                pending,
+                "diagnostic",
+                &session::diagnostic(session::captured_recovery(
+                    &turn.session,
+                    turn.resumed,
+                    now(),
+                )),
+            );
+            self.flush(pending);
+        }
+        self.finalize_retry_telemetry(status, &decision, failure.as_ref(), error_code.as_deref());
+        self.conclude(pending, seen, status, code, signal, work)
+            .await;
+        Step::Done(next)
+    }
+
+    /// `classifyRunFailure` and `decideSafeRunRetry` over the run's events (with the close
+    /// diagnostic about to be sent, which the classifier reads).
+    fn classify(
+        &self,
+        status: &str,
+        code: Option<f64>,
+        signal: Option<&str>,
+        runtime_close: Option<&Js>,
+    ) -> (Option<Js>, Option<String>, Js) {
+        let (record, mut events, effects, admission, attempts) = {
+            let inner = self.run.lock();
+            #[allow(clippy::cast_precision_loss)] // Event numbers stay far below 2^53.
+            let events: Vec<Js> = inner
+                .frames
+                .iter()
+                .map(|f| {
+                    Js::obj()
+                        .with("id", f.id as f64)
+                        .with("event", f.event.as_str())
+                        .with("data", Js::parse(&f.data).unwrap_or(Js::Null))
+                        .with("timestamp", f.timestamp)
+                })
+                .collect();
+            (
+                inner.record.clone(),
+                events,
+                inner.ledger.side_effects(),
+                inner.ledger.admission,
+                inner.attempts.count,
+            )
+        };
+        if let Some(close) = runtime_close {
+            let id = events
+                .last()
+                .and_then(|e| e.get("id"))
+                .and_then(Js::as_f64)
+                .unwrap_or(0.0)
+                + 1.0;
+            events.push(
+                Js::obj()
+                    .with("id", id)
+                    .with("event", "diagnostic")
+                    .with("data", close.clone())
+                    .with("timestamp", now()),
+            );
+        }
+        let opt = |v: &Option<String>| v.as_deref().map_or(Js::Null, Js::from);
+        let status_js = Js::obj()
             .with("status", status)
-            .with("exit_code", code.map_or(Js::Null, Js::Num));
-        self.send(pending, "diagnostic", &close);
+            .with("error", opt(&record.error))
+            .with("errorCode", opt(&record.error_code))
+            .with("exitCode", code.map_or(Js::Null, Js::Num))
+            .with("signal", signal.map_or(Js::Null, Js::from));
+        let result = failure::run_result_from_status(status);
+        let error_code = failure::derive_run_error_code(&status_js);
+        let mut input = Js::obj().with("result", result).with("status", status_js);
+        if let Some(c) = &error_code {
+            input.set("errorCode", Js::from(c.as_str()));
+        }
+        let input = input
+            .with("agentId", "claude")
+            .with("cancelOrigin", opt(&record.cancel_origin))
+            .with("terminalTrigger", opt(&record.terminal_trigger))
+            .with("events", Js::Arr(events))
+            .with("admissionEvidence", admission.to_js());
+        let failure = failure::classify_run_failure(&input);
+        let decision = failure::decide_safe_run_retry(
+            &Js::obj()
+                .with("result", result)
+                .with("failure", failure.clone().unwrap_or(Js::Null))
+                .with("attemptCount", attempts)
+                .with("sideEffects", effects.to_js()),
+            random_unit(),
+        );
+        (failure, error_code, decision)
+    }
+
+    /// `retryAnalyticsBase` for this run (a plain project: never a design-system run).
+    fn analytics_base(&self, decision: &Js, failure: Option<&Js>, error_code: Option<&str>) -> Js {
+        let run_id = self.run.lock().record.id.clone();
+        let model = self
+            .ask
+            .model
+            .as_deref()
+            .map(ledger::js_trim)
+            .filter(|m| !m.is_empty())
+            .unwrap_or("default")
+            .to_owned();
+        let mut input = Js::obj()
+            .with("runProjectKind", Js::Null)
+            .with("designSystemId", Js::Null)
+            .with("projectId", self.ask.project.as_str())
+            .with("conversationId", self.ask.conversation.as_str())
+            .with(
+                "run",
+                Js::obj()
+                    .with("id", run_id.as_str())
+                    .with("projectId", self.ask.project.as_str())
+                    .with("conversationId", self.ask.conversation.as_str()),
+            )
+            .with("agentProviderId", "claude_code")
+            .with("modelId", model)
+            .with("decision", decision.clone());
+        if let Some(f) = failure {
+            input.set("failure", f.clone());
+        }
+        if let Some(c) = error_code {
+            input.set("errorCode", Js::from(c));
+        }
+        failure::retry_analytics_base(&input)
+    }
+
+    /// `finalizeRetryTelemetry`: `run_retry_finished` once a retry was decided or a failure was not retried.
+    fn finalize_retry_telemetry(
+        &self,
+        status: &str,
+        decision: &Js,
+        failure: Option<&Js>,
+        error_code: Option<&str>,
+    ) {
+        let (count, max, strategy, origin_failure, origin_code, canceled) = {
+            let inner = self.run.lock();
+            (
+                inner.attempts.count,
+                inner.attempts.max_attempts.clone(),
+                inner.attempts.strategy.clone(),
+                inner.attempts.origin_failure.clone(),
+                inner.attempts.origin_error_code.clone(),
+                inner.cancel_requested,
+            )
+        };
+        let result = failure::run_result_from_status(status);
+        if count <= 0.0 && result != "failed" {
+            return;
+        }
+        let retry_result = if count > 0.0 {
+            match result {
+                "success" => "success",
+                "failed" => "failed",
+                _ => "suppressed",
+            }
+        } else {
+            "suppressed"
+        };
+        let suppressed = if retry_result == "suppressed" {
+            if canceled {
+                Some(Js::from("cancel_requested"))
+            } else {
+                decision
+                    .get("retrySuppressedReason")
+                    .filter(|r| r.truthy())
+                    .cloned()
+            }
+        } else {
+            None
+        };
+        let mut event_decision = decision.clone();
+        if count > 0.0 {
+            event_decision.set("retryAttemptIndex", Js::Num(count));
+            if let Some(max) = max {
+                event_decision.set("retryMaxAttempts", max);
+            }
+            if let Some(strategy) = strategy {
+                event_decision.set("retryStrategy", strategy);
+            }
+        }
+        let success = retry_result == "success";
+        let event_failure = if success {
+            origin_failure.as_ref().or(failure)
+        } else {
+            failure
+        };
+        let event_code = if success {
+            origin_code.as_deref().or(error_code)
+        } else {
+            error_code
+        };
+        let mut data = self
+            .analytics_base(&event_decision, event_failure, event_code)
+            .with("retry_result", retry_result);
+        if let Some(reason) = suppressed {
+            data.set("retry_suppressed_reason", reason);
+        }
+        self.run.emit("run_retry_finished", &data, now(), true);
+    }
+
+    /// `commitFinish`: the record, `state.json`, the message and the `end` event.
+    async fn conclude(
+        &self,
+        pending: &mut Pending,
+        seen: &mut Seen,
+        status: &str,
+        code: Option<f64>,
+        signal: Option<String>,
+        work: &EndWork,
+    ) {
+        let canceled = self.run.lock().cancel_requested;
         // OD-B16 (card 4e): legacy runs too, as the daemon does for every filesystem run.
         if status == "succeeded" {
             self.empty_answer(pending, seen);
@@ -2219,12 +3257,23 @@ impl Job {
             let _ = persist::finalize(&mut db, &self.ask.assistant_message);
         }
         self.run.save();
+        let (resumable, category, detail, action, retryable) = {
+            let inner = self.run.lock();
+            (
+                inner.record.resumable,
+                inner.record.failure_category.clone(),
+                inner.record.failure_detail.clone(),
+                inner.record.failure_action.clone(),
+                inner.record.retryable,
+            )
+        };
+        let opt = |v: &Option<String>| v.as_deref().map_or(Js::Null, Js::from);
         let end = Js::obj()
             .with("code", code.map_or(Js::Null, Js::Num))
             .with("signal", signal.clone())
             .with("status", status)
             .with("terminalAt", terminal)
-            .with("resumable", false)
+            .with("resumable", resumable)
             .with("endedWithUnfinishedWork", unfinished)
             .with("artifactCount", work.artifact_count);
         let end = match &work.artifact_paths {
@@ -2235,8 +3284,8 @@ impl Job {
             None => end,
         };
         let mut end = end
-            .with("failureCategory", Js::Null)
-            .with("failureDetail", Js::Null);
+            .with("failureCategory", opt(&category))
+            .with("failureDetail", opt(&detail));
         {
             let inner = self.run.lock();
             if let Some(repair) = &inner.record.deliverable_syntax_repair {
@@ -2247,8 +3296,8 @@ impl Job {
             }
         }
         let end = end
-            .with("failureAction", Js::Null)
-            .with("retryable", Js::Null);
+            .with("failureAction", opt(&action))
+            .with("retryable", retryable.map_or(Js::Null, Js::Bool));
         let end = self.with_task_end(end, terminal, status);
         self.run.emit("end", &end, terminal, false);
         if self.on_od_next() {
@@ -2263,8 +3312,268 @@ impl Job {
                 );
             }
         }
-        next
     }
+
+    /// OD-B18: a stop while the run waits out a retry's backoff: no child, so the run ends
+    /// `canceled` with `SIGTERM` (runs.ts 2497-2510), and the message is settled.
+    async fn end_queued_cancel(&self) {
+        let terminal = now();
+        let (artifact_count, artifact_paths) = {
+            let mut inner = self.run.lock();
+            inner.record.status = "canceled".into();
+            inner.record.exit_code = None;
+            inner.record.signal = Some("SIGTERM".into());
+            inner.record.updated_at = terminal;
+            inner.record.terminal_at = Some(terminal);
+            inner.record.cancel_origin = Some("user_stop".into());
+            (
+                inner.record.artifact_count,
+                inner.record.artifact_paths.clone(),
+            )
+        };
+        self.run.save();
+        if let Ok(mut db) = self.projects.chat() {
+            let _ = persist::finalize(&mut db, &self.ask.assistant_message);
+        }
+        let mut end = Js::obj()
+            .with("code", Js::Null)
+            .with("signal", "SIGTERM")
+            .with("status", "canceled")
+            .with("terminalAt", terminal)
+            .with("resumable", false)
+            .with("endedWithUnfinishedWork", false)
+            .with("artifactCount", artifact_count);
+        if let Some(paths) = artifact_paths {
+            end.set(
+                "artifactPaths",
+                Js::Arr(paths.iter().map(|p| Js::from(p.as_str())).collect()),
+            );
+        }
+        let end = end
+            .with("failureCategory", Js::Null)
+            .with("failureDetail", Js::Null)
+            .with("failureAction", Js::Null)
+            .with("retryable", Js::Null);
+        let end = self.with_task_end(end, terminal, "canceled");
+        self.run.emit("end", &end, terminal, false);
+        if let Ok(db) = self.projects.chat() {
+            let _ = persist::settle(&db, &self.ask.assistant_message, "canceled", now());
+            let _ = db.execute(
+                "UPDATE messages SET cancel_origin = 'user_stop' WHERE id = ?1",
+                [&self.ask.assistant_message],
+            );
+        }
+    }
+}
+
+/// OD-B18: what an attempt's agent did: its exit, or the watchdog's give-up, or a failed spawn.
+struct Outcome {
+    code: Option<f64>,
+    signal: Option<String>,
+    watchdog: bool,
+    spawn_failed: bool,
+}
+
+/// OD-B18: after an attempt: run it again after a delay (ms), or the run ended.
+enum Step {
+    Again(u64),
+    Done(Option<Job>),
+}
+
+/// OD-B18: what the resume reseed decided.
+enum Reseed {
+    Again,
+    Fail(Close),
+}
+
+/// OD-B18: the verdict the close handler hands `finishWithRetryDecision`.
+struct Close {
+    status: &'static str,
+    code: Option<f64>,
+    signal: Option<String>,
+    /// `markRpcCloseReason`.
+    rpc: Option<&'static str>,
+    /// An empty reply's error frame, sent only if the attempt is retried.
+    empty_reply: Option<Js>,
+    /// `finishStrategyAwarePhysicalRun` with no close diagnostic or retry decision.
+    direct: bool,
+    /// Whether the close reconciles the inferred sidecars (the close handler's main path only).
+    sidecars: bool,
+}
+
+impl Close {
+    fn new(status: &'static str, code: Option<f64>, signal: Option<String>) -> Close {
+        Close {
+            status,
+            code,
+            signal,
+            rpc: None,
+            empty_reply: None,
+            direct: false,
+            sidecars: true,
+        }
+    }
+    fn rpc(mut self, reason: &'static str) -> Close {
+        self.rpc = Some(reason);
+        self
+    }
+    fn empty_reply(mut self, payload: Js) -> Close {
+        self.empty_reply = Some(payload);
+        self
+    }
+    fn direct(mut self) -> Close {
+        self.direct = true;
+        self
+    }
+    fn without_sidecars(mut self) -> Close {
+        self.sidecars = false;
+        self
+    }
+}
+
+/// OD-B18: `resolveChatRunInactivityTimeoutMs` for claude (no def default):
+/// `OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS` read as JavaScript's `Number()` reads it (empty is 0, which
+/// turns the watchdog off), floored and capped at 24 h; else 600000.
+fn inactivity_timeout_ms() -> u64 {
+    match env_number("OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS") {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Clamped first.
+        Some(v) if v.is_finite() => v.floor().clamp(0.0, 86_400_000.0) as u64,
+        _ => 600_000,
+    }
+}
+
+/// OD-B18: `OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS` (> 0), else 3000.
+fn kill_grace_ms() -> u64 {
+    grace_env("OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS").unwrap_or(3_000)
+}
+
+/// A positive finite millisecond setting, as `Number(raw) > 0` reads it.
+fn grace_env(name: &str) -> Option<u64> {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Positive and finite.
+    env_number(name)
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .map(|v| v.min(86_400_000.0) as u64)
+}
+
+/// JavaScript's `Number(process.env[name])`: None when unset or not a number, 0 for an empty value.
+fn env_number(name: &str) -> Option<f64> {
+    let raw = std::env::var(name).ok()?;
+    let t = ledger::js_trim(&raw);
+    if t.is_empty() {
+        return Some(0.0);
+    }
+    if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        #[allow(clippy::cast_precision_loss)]
+        return u64::from_str_radix(hex, 16).ok().map(|v| v as f64);
+    }
+    match t {
+        "Infinity" | "+Infinity" => Some(f64::INFINITY),
+        "-Infinity" => Some(f64::NEG_INFINITY),
+        _ if t
+            .chars()
+            .any(|c| c.is_ascii_alphabetic() && c != 'e' && c != 'E') =>
+        {
+            None
+        }
+        _ => t.parse::<f64>().ok(),
+    }
+}
+
+/// JavaScript's `Math.round`.
+fn js_round(v: f64) -> f64 {
+    (v + 0.5).floor()
+}
+
+/// A number in [0, 1) for the retry jitter (`Math.random`).
+fn random_unit() -> f64 {
+    let id = projects::new_id().replace('-', "");
+    let bits = u64::from_str_radix(id.get(..13).unwrap_or("0"), 16).unwrap_or(0);
+    #[allow(clippy::cast_precision_loss)] // 52 bits fit a double.
+    let unit = bits as f64 / 4_503_599_627_370_496.0;
+    unit
+}
+
+/// Keep the last `units` UTF-16 units of `buf + add` (`.slice(-units)`).
+fn push_tail(buf: &mut String, add: &str, units: usize) {
+    buf.push_str(add);
+    let mut count = 0;
+    let mut cut = buf.len();
+    for (i, c) in buf.char_indices().rev() {
+        let n = c.len_utf16();
+        if count + n > units {
+            break;
+        }
+        count += n;
+        cut = i;
+    }
+    if cut > 0 {
+        buf.drain(..cut);
+    }
+}
+
+/// The complete UTF-8 text at the start of `bytes`, leaving an unfinished character for the next chunk.
+fn take_utf8(bytes: &mut Vec<u8>) -> String {
+    let keep = match std::str::from_utf8(bytes) {
+        Err(e) if e.error_len().is_none() => bytes.len() - e.valid_up_to(),
+        _ => 0,
+    };
+    let rest = bytes.split_off(bytes.len() - keep);
+    let text = String::from_utf8_lossy(bytes).into_owned();
+    *bytes = rest;
+    text
+}
+
+/// `summarizeAgentEventForInactivity`.
+fn phase_of(ev: &Js, tool_result_chars: &mut usize) -> String {
+    let ty = ev.get("type").and_then(Js::as_str).unwrap_or("unknown");
+    let len = |v: Option<&Js>| {
+        v.and_then(Js::as_str)
+            .map_or(0, |s| s.encode_utf16().count())
+    };
+    match ty {
+        "tool_result" => {
+            let n = len(ev.get("content"));
+            *tool_result_chars = (*tool_result_chars).max(n);
+            format!("tool_result:{n} chars")
+        }
+        "tool_use" => format!(
+            "tool_use:{}",
+            ev.get("name")
+                .and_then(Js::as_str)
+                .filter(|n| !n.is_empty())
+                .unwrap_or("unknown")
+        ),
+        "text_delta" | "thinking_delta" => {
+            let n = if ev.get("delta").and_then(Js::as_str).is_some() {
+                len(ev.get("delta"))
+            } else {
+                len(ev.get("text"))
+            };
+            format!("{ty}:{n} chars")
+        }
+        "status" => format!(
+            "status:{}",
+            ev.get("label")
+                .and_then(Js::as_str)
+                .filter(|l| !l.is_empty())
+                .unwrap_or("unknown")
+        ),
+        other => other.to_owned(),
+    }
+}
+
+/// `resolveAgentResumeFailurePolicy(...).resumeFailed` for this attempt's tails.
+fn resume_refused(seen: &Seen, session: &str) -> bool {
+    failure::resolve_agent_resume_failure_policy(
+        &Js::obj()
+            .with("agentId", "claude")
+            .with("stderr", seen.stderr_tail.as_str())
+            .with("stdout", seen.stdout_tail.as_str())
+            .with("isResuming", true)
+            .with("resumeSessionId", session),
+    )
+    .get("resumeFailed")
+    .is_some_and(Js::truthy)
 }
 
 fn is_todo_write(name: Option<&str>) -> bool {

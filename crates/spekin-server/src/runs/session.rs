@@ -433,6 +433,26 @@ pub(crate) fn captured_recovery(session: &str, resumed: bool, at: f64) -> Js {
     )
 }
 
+/// OD-B18: `markNativeSessionAutoReseeded` (native-session-recovery.ts): the refused session's
+/// handle on the attempt's record, its state `auto_reseeded`, the reason `resume_failed`.
+pub(crate) fn auto_reseeded_recovery(previous: &Js, previous_session: Option<&str>, at: f64) -> Js {
+    let mut out = previous.clone();
+    out.set("state", Js::from("auto_reseeded"));
+    out.set("handle", handle(previous_session));
+    out.set("fallbackReason", Js::from("resume_failed"));
+    out.set("updatedAt", Js::Num(at));
+    out
+}
+
+/// OD-B18: `clearAgentSession` (db.ts): the conversation's claude session is gone, so the next
+/// attempt starts a fresh one.
+pub(crate) fn clear(db: &Connection, conversation: &str) -> rusqlite::Result<usize> {
+    db.execute(
+        "DELETE FROM agent_sessions WHERE conversation_id = ?1 AND agent_id = 'claude'",
+        [conversation],
+    )
+}
+
 /// The diagnostic event that carries a recovery record.
 pub(crate) fn diagnostic(recovery: Js) -> Js {
     Js::obj()

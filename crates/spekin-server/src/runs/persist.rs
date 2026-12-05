@@ -493,6 +493,84 @@ pub(crate) fn append_batch(
 }
 
 /// `finalizeMessageAgentEvents`: fold the batches into the message.
+/// OD-B18: a failed run's classification, merged into its message's last error status
+/// (`persistRunFailureClassification`, chat-run-messages.ts 373-437), so a reload shows the
+/// same failure guidance the live stream did.
+pub(crate) struct Classification<'a> {
+    pub category: Option<&'a str>,
+    pub detail: Option<&'a str>,
+    pub action: Option<&'a str>,
+    pub retryable: Option<bool>,
+    pub error_code: Option<&'a str>,
+    pub error: Option<&'a str>,
+}
+
+pub(crate) fn failure_classification(
+    db: &mut Connection,
+    message: &str,
+    c: &Classification<'_>,
+) -> rusqlite::Result<()> {
+    if c.category.is_none() && c.detail.is_none() {
+        return Ok(());
+    }
+    finalize(db, message)?;
+    let row: Option<Option<String>> = db
+        .query_row(
+            "SELECT events_json FROM messages WHERE id = ?1",
+            [message],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(raw) = row else {
+        return Ok(());
+    };
+    let mut events = parse_list(raw);
+    let idx = events.iter().rposition(|e| {
+        e.is_record() && kind(e) == "status" && e.get("label").and_then(Js::as_str) == Some("error")
+    });
+    let mut enriched = idx
+        .map(|i| events[i].clone())
+        .unwrap_or_else(|| Js::obj().with("kind", "status").with("label", "error"));
+    for (key, value) in [
+        ("failureCategory", c.category),
+        ("failureDetail", c.detail),
+        ("failureAction", c.action),
+    ] {
+        if let Some(value) = value {
+            enriched.set(key, Js::from(value));
+        }
+    }
+    if let Some(retryable) = c.retryable {
+        enriched.set("retryable", Js::Bool(retryable));
+    }
+    if let Some(code) = c.error_code
+        && enriched.get("code").and_then(Js::as_str).is_none()
+    {
+        enriched.set("code", Js::from(code));
+    }
+    match idx {
+        Some(i) => {
+            if enriched.stringify() == events[i].stringify() {
+                return Ok(());
+            }
+            events[i] = enriched;
+        }
+        None => {
+            if let Some(error) = c.error
+                && enriched.get("detail").and_then(Js::as_str).is_none()
+            {
+                enriched.set("detail", Js::from(error));
+            }
+            events.push(enriched);
+        }
+    }
+    db.execute(
+        "UPDATE messages SET events_json = ?1 WHERE id = ?2",
+        params![serialize_run_events_for_storage(&events), message],
+    )?;
+    Ok(())
+}
+
 pub(crate) fn finalize(db: &mut Connection, message: &str) -> rusqlite::Result<()> {
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let row: Option<Option<String>> = tx

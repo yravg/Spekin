@@ -121,6 +121,7 @@ const NORMALISED = [
   'OD-B13, the end of a run: file times in milliseconds inside JSON text (mtime, and createdAt in a pretty-printed version manifest): <time>; the project\'s files are listed as [path, text] pairs so the version ids in their names are numbered as ids',
   'OD-B16, the deliverable syntax check: its durations measured on the clock (keys ending in DurationMs: checkerDurationMs, repairDurationMs, safeFixProposalDurationMs, repairWindowDurationMs, repairToDeliveryDurationMs, repairToTerminalDurationMs): <ms>',
   'OD-B14, the end of an OD Next run: the span times inside a task run\'s display timing JSON ("start", "end"): <time>',
+  'OD-B18, failures and retries: the random back-off of a retry (retry_delay_ms in run_retry_attempted): <ms>',
   'OD-B15, follow-up turns: run done keys inside text (key="...", "key is ..."): <key>; the production run\'s assistant message and client request ids (odnext_assistant_ + 32 hex, odnext_run_ + 40 hex, hashes of the task id): <odnext_assistant>, <odnext_run>',
 ];
 
@@ -678,6 +679,8 @@ function normalise(side) {
       // A measured duration in the status diagnostics: { durationMs: { value, ... } }.
       if (key === 'value' && /DurationMs$|^durationMs$/.test(parent ?? '')) return '<ms>';
       if (/^(childPid|processGroupId)$/.test(key ?? '')) return '<pid>';
+      // OD-B18: a retry's back-off has a random jitter (run_retry_attempted retry_delay_ms).
+      if (key === 'retry_delay_ms') return '<ms>';
       return v >= 1e12 ? '<time>' : v;
     }
     if (typeof v === 'string') {
