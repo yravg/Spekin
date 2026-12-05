@@ -137,7 +137,8 @@ function compose(input) {
   const promptCache = pi.describeStablePromptCache({ isResuming: resuming, storedStablePromptHash: stored, currentStableHash, storedStableSections: null, currentStableSections: null });
   const hostProtocol = contracts.renderChatTurnHostProtocolInstructions(input.doneKey, 'ordinary', typeof input.locale === 'string' ? input.locale : undefined);
   const cwdHint = pi.formatDesignFilesWorkspaceHint(input.cwd, input.files, input.folders);
-  const userRequestPrompt = srv.composeChatUserRequestForAgent(input.message, input.currentPrompt, { skipTranscript: resuming });
+  // OD-B17 (card 4d): a later turn carries the task list an earlier turn last declared.
+  const userRequestPrompt = srv.composeChatUserRequestForAgent(input.message, input.currentPrompt, { skipTranscript: resuming, ...(input.taskList ? { previousTurnTaskList: input.taskList } : {}) });
   const { composedPrompt, clientInstructionPrompt } = pi.composeChatAgentTextPayload({
     formOverride: '',
     daemonSystemPrompt: includeStable ? daemonSystemPrompt : '',
@@ -244,6 +245,44 @@ for (const locale of locales) {
   const input = { locale: locale ?? null, userInstructions: '', daemonUrl: 'http://127.0.0.1:61535', toolToken: true, doneKey: 'bcae58e337436a2d', cwd: cwds[0], files: [], folders: [], message: 'Make a gate log page', currentPrompt: 'Make a gate log page', resume: null };
   cases.push({ name: 'locale ' + JSON.stringify(locale), input, ...compose(input) });
 }
+// OD-B17 (card 4d): turns whose conversation declared a task list earlier (the whole snapshot recalled).
+const taskLists = [
+  [{ content: 'Draw the gate log table', status: 'completed' }, { content: 'Add the crane filter', status: 'in_progress' }, { content: 'Check the page on a phone', status: 'pending' }],
+  [{ content: 'Draw the gate log table', status: 'completed' }, { content: 'Add the crane filter', status: 'completed' }],
+  [{ content: '  Gate log — Tuesday ✓ 你好 🚢  ', status: 'blocked' }, { content: 'line one\nline two', status: ' ' }],
+  [],
+];
+for (const [i, taskList] of taskLists.entries()) {
+  for (const resume of [null, { stored: 'same' }]) {
+    const message = i === 2 ? '' : 'Carry on with the gate log';
+    const input = { locale: i === 2 ? 'zh-CN' : null, userInstructions: '', daemonUrl: 'http://127.0.0.1:61535', toolToken: true, doneKey: 'bcae58e337436a2d', cwd: cwds[0], files: [], folders: [], message, currentPrompt: message, resume, taskList };
+    cases.push({ name: 'task list ' + i + (resume ? ' resumed' : ''), input, ...compose(input) });
+  }
+}
+// The recall pieces alone: the latest TodoWrite input of a message's persisted events, the plan it
+// recalls and the block it renders (contracts/prompts/todo-recall.ts).
+const todoEvents = [
+  [],
+  [{ kind: 'text', text: 'hi' }],
+  [{ kind: 'tool_use', id: 't1', name: 'TodoWrite', input: { todos: [{ content: 'A', status: 'completed' }, { content: 'B', status: 'pending', activeForm: 'Doing B' }] } }],
+  [{ kind: 'tool_use', id: 't1', name: 'TodoWrite', input: { todos: [{ content: 'Old', status: 'pending' }] } }, { kind: 'tool_use', id: 't2', name: 'todo_write', input: { todos: [{ content: 'New', status: 'in_progress' }] } }],
+  [{ kind: 'tool_use', id: 't1', name: 'TodoWrite', input: { todos: [{ content: 'Kept', status: 'pending' }] } }, { kind: 'tool_use', id: 't2', name: 'TodoWrite' }],
+  [{ kind: 'tool_use', id: 't1', name: 'update_plan', input: { plan: [{ step: 'Step one', status: 'completed' }, { step: 'Step two' }] } }],
+  [{ kind: 'tool_use', name: 'mcp__yard__todo_write', input: { todos: [{ description: 'D' }, { label: 'L', completed: true }, { text: 'T', status: '' }, { content: '   ', step: 'S' }, { content: 5 }, 'plain', null, ['x']] } }],
+  [{ kind: 'tool_use', name: 'WRITE_TODOS', input: { todos: 'not a list', plan: [{ content: 'P' }] } }],
+  [{ kind: 'tool_use', name: 'TodoWriter', input: { todos: [{ content: 'not a todo tool' }] } }],
+  [{ type: 'tool_use', name: 'TodoWrite', input: { todos: [{ content: 'live shape, not persisted' }] } }],
+  [{ kind: 'tool_use', name: 'TodoWrite', input: [{ content: 'array input' }] }],
+  [{ kind: 'tool_use', name: 'TodoWrite', input: { todos: [] } }],
+  [{ kind: 'tool_use', name: 'TodoWrite', input: { todos: [{ content: 'All done', status: 'completed' }] } }],
+  [{ kind: 'tool_use', name: 'TodoWrite', input: { todos: [{ content: 'Crane ✓ 🚢', status: 'COMPLETED' }, { content: 'x', status: 7 }] } }],
+  [null, 3, { kind: 'tool_use', name: 5 }, { kind: 'tool_use', name: 'x__todowrite', input: { todos: [{ content: 'suffix name' }] } }],
+];
+const todoRecalls = todoEvents.map((events) => {
+  const input = contracts.latestTodoWriteInputFromEvents(events);
+  const recalled = contracts.recalledTodosFromTodoWriteInput(input);
+  return { events, input: input === undefined ? null : input, recalled, rendered: contracts.renderUnfinishedTodoRecall(recalled) };
+});
 const signalTexts = [
   'Make a gate log page', 'Make a pitch deck for the yard', 'slides', 'Slideshow!', 'PowerPoint', 'keynote-style', 'a carousel', '做一个幻灯片',
   'Add a logo image', 'a short video', 'voiceover please', 'icon set', '配图', 'An iOS app', 'Android app', 'responsive page', 'mobile app for the gate',
@@ -701,7 +740,7 @@ const followGoldenText = JSON.stringify({ about: 'Written by tools/parity/prompt
 must(!followAssetsText.includes(root) && !followGoldenText.includes(root), 'no local path in the OD-B15 files');
 
 const assetsText = JSON.stringify(assets, null, 1) + '\n';
-const goldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B10).', cases, signals, redactions }) + '\n';
+const goldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B10).', cases, signals, redactions, todoRecalls }) + '\n';
 if (process.argv.includes('--write')) {
   writeFileSync(assetsPath, assetsText);
   writeFileSync(goldenPath, goldenText);

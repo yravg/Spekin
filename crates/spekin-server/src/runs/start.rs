@@ -463,8 +463,8 @@ pub(crate) fn plain_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), Strin
 }
 
 /// OD-B13: the engine's records of a plain turn, the first or a later one. A later turn is taken
-/// when every earlier turn has ended and was folded into its message, and none of them declared a
-/// task list (the daemon recalls an unfinished one into the next prompt, which is not ported).
+/// when every earlier turn has ended and was folded into its message (OD-B17: a task list one of
+/// them declared is recalled into the prompt).
 pub(crate) fn turn_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String> {
     let fail = |e: rusqlite::Error| format!("the engine database: {e}");
     let turns: i64 = db
@@ -537,33 +537,8 @@ pub(crate) fn turn_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String
     {
         return Err("a conversation with a turn whose events are not folded".into());
     }
-    let mut events = db
-        .prepare(
-            "SELECT events_json FROM messages WHERE conversation_id = ?1 AND role = 'assistant'",
-        )
-        .map_err(fail)?;
-    let lists: Vec<Option<String>> = events
-        .query_map([&ask.conversation], |r| r.get(0))
-        .map_err(fail)?
-        .collect::<Result<_, _>>()
-        .map_err(fail)?;
-    for list in lists.into_iter().flatten() {
-        let declared = serde_json::from_str::<Value>(&list)
-            .ok()
-            .and_then(|v| v.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .any(|e| {
-                e.get("kind").and_then(Value::as_str) == Some("tool_use")
-                    && is_todo_write(e.get("name").and_then(Value::as_str))
-            });
-        if declared {
-            return Err(
-                "a conversation whose earlier turn declared a task list (the daemon recalls it)"
-                    .into(),
-            );
-        }
-    }
+    // OD-B17 (card 4d): a task list an earlier turn declared is recalled into this turn's request
+    // (`compose`), as the daemon does.
     Ok(())
 }
 
@@ -1557,6 +1532,22 @@ impl Job {
         let files = entries(crate::files::disk::list(cwd, None));
         let folders = entries(crate::files::disk::folders(cwd));
         let cwd = cwd.to_string_lossy();
+        // OD-B17 (card 4d): the task list an earlier turn last declared (`previousTurnTaskList`); an
+        // OD Next run sends its bundle instead, which carries none.
+        let task_list = if self.on_od_next() {
+            Vec::new()
+        } else {
+            self.projects
+                .chat()
+                .map(|db| {
+                    prompt::todo_recall::for_conversation(
+                        &db,
+                        &self.ask.conversation,
+                        &self.ask.assistant_message,
+                    )
+                })
+                .unwrap_or_default()
+        };
         prompt::compose(&prompt::Input {
             locale: self.ask.locale.as_deref(),
             user_instructions: &self.ask.user_instructions,
@@ -1569,6 +1560,7 @@ impl Job {
             message: &self.ask.message,
             current_prompt: &self.ask.prompt,
             resume,
+            task_list: &task_list,
         })
     }
 
