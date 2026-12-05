@@ -260,7 +260,10 @@ try {
   const composed = JSON.parse(execFileSync(composer, [], { input: JSON.stringify(input), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }));
   check(!composed.refused && composed.prompt === sent, 'the Rust OD Next composer gives the agent\'s bundle byte for byte (' + Buffer.byteLength(composed.prompt ?? '') + ' bytes)' + (composed.refused ? ': refused, ' + composed.refused : ''));
   check(JSON.stringify(composed.promptTelemetry) === JSON.stringify(state.promptTelemetry), 'state.json promptTelemetry = the Rust composer\'s (rawBytes ' + state.promptTelemetry?.rawBytes + ', ' + state.promptTelemetry?.sectionCount + ' section ' + state.promptTelemetry?.sections?.[0]?.kind + ', exact-send ' + state.promptTelemetry?.odNextExactSend?.utf8Bytes + ' bytes)');
-  check(JSON.stringify(composed.promptCache) === JSON.stringify(state.promptCache), 'state.json promptCache = the Rust composer\'s (' + state.promptCache?.missReason + ', stable hash ' + state.promptCache?.stablePromptHash?.slice(0, 12) + '…)');
+  // OD-B15 (card 3g): in the rust mode Rust ran the turn and grants no tool token (card 4b), so its stable
+  // prompt hash is the composer's without one; the prompt itself is the same bytes (checked above).
+  const cacheComposed = rustRuns ? JSON.parse(execFileSync(composer, [], { input: JSON.stringify({ ...input, toolToken: false }), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })) : composed;
+  check(JSON.stringify(cacheComposed.promptCache) === JSON.stringify(state.promptCache), 'state.json promptCache = the Rust composer\'s (' + state.promptCache?.missReason + ', stable hash ' + state.promptCache?.stablePromptHash?.slice(0, 12) + '…' + (rustRuns ? ', no tool token' : '') + ')');
   writeFileSync(join(OUT, 'od-b11-prompt-' + runsMode + '.txt'), normal);
   writeFileSync(join(OUT, 'od-b11-records-' + runsMode + '.json'), JSON.stringify({ promptBytes: Buffer.byteLength(sent), stablePromptHash: state.promptCache.stablePromptHash, rawBytes: state.promptTelemetry.rawBytes, redactedContent: state.promptTelemetry.sections[0].redactedContent }, null, 1));
   summary.bytes = Buffer.byteLength(sent);
@@ -273,7 +276,9 @@ try {
     summary.compared = { lines: a.length, differ: differ.length, bytes: Buffer.byteLength(normal) + '/' + Buffer.byteLength(theirs) };
     check(a.length === b.length && differ.length === 0, 'the prompt equals the ' + other + ' mode\'s, every one of ' + a.length + ' lines (' + differ.length + ' differ)');
     const records = JSON.parse(readFileSync(join(OUT, 'od-b11-records-' + other + '.json'), 'utf8'));
-    check(records.stablePromptHash === state.promptCache.stablePromptHash && records.rawBytes === state.promptTelemetry.rawBytes && records.redactedContent === state.promptTelemetry.sections[0].redactedContent, 'promptCache and promptTelemetry: the ' + other + ' mode\'s stable hash, size and kept redacted text');
+    // The stable hash differs across modes by the tool token alone (card 4b, noted, not compared).
+    if (records.stablePromptHash !== state.promptCache.stablePromptHash) note('stable prompt hash differs from the ' + other + ' mode\'s (tool token, card 4b)');
+    check(records.rawBytes === state.promptTelemetry.rawBytes && records.redactedContent === state.promptTelemetry.sections[0].redactedContent, 'promptTelemetry: the ' + other + ' mode\'s size and kept redacted text');
   } else {
     note('no ' + other + '-mode prompt in tools/e2e/out yet: run SPEKIN_ENGINE_RUNS=' + other + ' node tools/e2e/live/od-b11.mjs to compare');
   }

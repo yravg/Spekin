@@ -275,7 +275,8 @@ fn od_next_follow_of(db: &rusqlite::Connection, ask: &Ask) -> Result<OdFollow, S
     let run = latest
         .flatten()
         .ok_or("an OD Next follow-up whose latest reply has no run")?;
-    let task: Option<(
+    // The task, project, bundle, latest run, stage, outcome and bundle schema.
+    type FollowTask = (
         String,
         String,
         String,
@@ -283,7 +284,8 @@ fn od_next_follow_of(db: &rusqlite::Connection, ask: &Ask) -> Result<OdFollow, S
         String,
         String,
         Option<String>,
-    )> = db
+    );
+    let task: Option<FollowTask> = db
         .query_row(
             "SELECT e.task_execution_id, e.project_id, e.prompt_bundle_text, e.latest_run_id, \
                     e.input_stage, e.outcome, e.prompt_bundle_schema \
