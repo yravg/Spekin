@@ -1021,6 +1021,10 @@ pub(crate) struct CreateTurn<'a> {
     pub prior_transcript: &'a str,
     /// OD-B15: the task a follow-up continues (`continued_from_task_execution_id`).
     pub continued_from: Option<&'a str>,
+    /// OD-B19: the project's metadata (a Spekin project's), stated in the bundle.
+    pub metadata: Option<&'a Js>,
+    /// OD-B19 (A3): the body's `systemPrompt`, in the bundle's client instructions.
+    pub system_prompt: Option<&'a str>,
 }
 
 /// Everything a create writes and answers.
@@ -1154,18 +1158,22 @@ pub(crate) fn plan(
         .join("od-next-task-inputs")
         .join(&minted.task_execution_id);
     let (skill_identity, skill_payload) = empty_skill_package();
-    let composed = od_next::compose(&od_next::Input {
-        od_root: turn.od_root,
-        locale: turn.locale,
-        model: turn.model,
-        user_instructions: turn.user_instructions,
-        daemon_url: turn.daemon_url,
-        snapshot_id: &minted.snapshot_id,
-        done_key: &minted.done_key,
-        current_prompt: turn.current_prompt,
-        prior_transcript: turn.prior_transcript,
-        tool_token: true,
-    })?;
+    let composed = od_next::compose_with_system_prompt(
+        &od_next::Input {
+            od_root: turn.od_root,
+            locale: turn.locale,
+            model: turn.model,
+            user_instructions: turn.user_instructions,
+            daemon_url: turn.daemon_url,
+            snapshot_id: &minted.snapshot_id,
+            done_key: &minted.done_key,
+            current_prompt: turn.current_prompt,
+            prior_transcript: turn.prior_transcript,
+            tool_token: true,
+            metadata: turn.metadata,
+        },
+        turn.system_prompt,
+    )?;
     let bundle = composed.prompt;
     let bundle = bundle.as_str();
     #[allow(clippy::cast_precision_loss)] // A bundle's byte count fits a float exactly.
@@ -1524,12 +1532,18 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
     }
     let daemon_url = v["daemonUrl"].as_str().ok_or("no daemonUrl")?;
     let body = serde_json::to_vec(&v["body"]).map_err(|e| format!("body: {e}"))?;
-    let ask = match super::start::eligible(&body, &axum::http::HeaderMap::new()) {
+    let mut ask = match super::start::eligible(&body, &axum::http::HeaderMap::new()) {
         Ok(ask) => ask,
         Err(reason) => return refused(reason),
     };
+    // The OD Next create (a Spekin project's metadata is stated in its bundle).
+    ask.od_next = true;
+    if let Err(reason) = super::start::od_next_signals(&ask) {
+        return refused(reason);
+    }
     let mut db = Connection::open(od_data.join("app.sqlite"))
         .map_err(|e| format!("the engine database: {e}"))?;
+    let metadata = super::start::project_metadata_of(&db, &ask.project);
     // A replay (given ids, nothing written) reads a create the daemon already made, so the turn's
     // records are no longer those of a first turn.
     let replay = v.get("minted").is_some_and(serde_json::Value::is_object)
@@ -1577,6 +1591,8 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default(),
         continued_from: v.get("continuedFrom").and_then(serde_json::Value::as_str),
+        metadata: metadata.as_ref(),
+        system_prompt: ask.system_prompt.as_deref(),
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,

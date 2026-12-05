@@ -1,11 +1,13 @@
 // OD-B9 "One writer for a run": the live proof (docs/handoff/real-app.md, OD-B9). Starts `npm run app`
 // itself on free-standing ports with a temporary data folder and the mock claude, in the mode
 // SPEKIN_ENGINE_RUNS names (daemon by default; rust needs SPEKIN_ENGINE_ROUTES=rust, the default).
-//   1. The Rust server says whether it takes a start: with rust, a plain project's first turn; never
-//      a Spekin project (made with metadata), and nothing at all with daemon.
+//   1. The Rust server says whether it takes a start: with rust, a plain project's first turn and
+//      (OD-B19) a Spekin project's (made with metadata, on the OD Next path), never a turn it does not
+//      compose at 100% (an OD Next deck turn), and nothing at all with daemon.
 //   2. Spekin's chat on a plain project: the reply streams in, the run ends succeeded, and the daemon
 //      reads the turn back from the shared database and the run folder (one writer, both readers).
-//   3. Spekin's Home idea (a project with metadata): the start goes to the daemon in both modes.
+//   3. Spekin's Home idea (a project with metadata): OD-B19 moved it to Rust with rust; the daemon's
+//      with daemon.
 //   4. Stop: a slow run on a plain project is stopped through the app by the server that owns it.
 //   5. Counts which server answered each run start, 0 page errors, and Ctrl+C leaves no process
 //      (the agent the Rust server spawned included).
@@ -199,8 +201,11 @@ try {
   const plainAnswer = await ask(turn('b9-plain', 'Make a gate log page'));
   check(plainAnswer.served === rustRuns, 'a plain first turn is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon: ' + plainAnswer.reason));
   const spekinAnswer = await ask(turn('b9-spekin', 'Make a gate log page'));
-  check(spekinAnswer.served === false, 'a Spekin project (with metadata) is left to the daemon: ' + spekinAnswer.reason);
-  const direct = await rust('/od/api/runs', { method: 'POST', body: turn('b9-spekin', 'Make a gate log page') });
+  // OD-B19: a Spekin project's turn is Rust's with rust (it was the daemon's until OD-B18).
+  check(spekinAnswer.served === rustRuns, 'a Spekin project (with metadata) is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon: ' + spekinAnswer.reason));
+  const deckAnswer = await ask(turn('b9-spekin', 'Make a pitch deck for the gate crew'));
+  check(deckAnswer.served === false, 'an OD Next deck turn is left to the daemon: ' + deckAnswer.reason);
+  const direct = await rust('/od/api/runs', { method: 'POST', body: turn('b9-spekin', 'Make a pitch deck for the gate crew') });
   check(direct.status === 501, 'and a start Rust does not take is refused when sent to it directly (501)');
 
   browser = await chromium.launch({ headless: true });
@@ -240,14 +245,15 @@ try {
   const replay = await ok(app('/od/api/runs/' + runId + '/events', { head: false }), 'replay the run');
   check(replay.bytes.toString().includes('event: end'), 'the run replays to its end through the app (answered by ' + replay.who + ')');
 
-  // 3. Spekin's Home idea: a project with metadata, so the daemon's in both modes.
+  // 3. Spekin's Home idea: a project with metadata, Rust's with rust since OD-B19.
   const before = { ...starts };
   await page.goto(WEB + '/spekin', { waitUntil: 'networkidle' });
   await page.locator('.int-comp textarea').fill('A gate log for the Meranti yard');
   await page.getByRole('button', { name: 'Start' }).click();
   await page.waitForURL(/\/p\/[^/]+\/design$/);
   await until('the Home idea run ended succeeded', async () => (await replies.last().getAttribute('data-turn')) === 'succeeded', 120_000);
-  check(starts.daemon === before.daemon + 1 && starts.rust === before.rust, 'the Home idea run was started by the daemon');
+  const homeBy = rustRuns ? 'rust' : 'daemon';
+  check(starts[homeBy] === before[homeBy] + 1 && starts.rust + starts.daemon === before.rust + before.daemon + 1, 'the Home idea run was started by ' + (rustRuns ? 'Rust' : 'the daemon'));
 
   // 4. Stop, through the app: the server that owns the run stops it.
   const slow = await ok(app('/od/api/runs', { method: 'POST', body: turn('b9-stop', 'Talk slowly [mock:slow]') }), 'start the slow run');
@@ -262,7 +268,7 @@ try {
   check(agentsLeft.length === 0, 'no agent process is left after Stop');
 
   note('run starts: rust ' + starts.rust + ', daemon ' + starts.daemon);
-  check(starts.rust === (rustRuns ? 2 : 0), 'Rust started ' + starts.rust + ' run(s), as SPEKIN_ENGINE_RUNS=' + runsMode + ' says');
+  check(starts.rust === (rustRuns ? 3 : 0), 'Rust started ' + starts.rust + ' run(s), as SPEKIN_ENGINE_RUNS=' + runsMode + ' says');
   check(failed.length === 0, 'no run call failed in the browser' + (failed.length ? ': ' + failed.join(' ; ') : ''));
   check(pageErrors.length === 0, 'Spekin\'s screens: 0 page errors' + (pageErrors.length ? ': ' + pageErrors.join(' | ') : ''));
   const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);

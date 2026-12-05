@@ -389,38 +389,39 @@ async fn every_other_start_is_left_to_the_daemon() {
         assert_eq!(refused.status, StatusCode::NOT_IMPLEMENTED, "{why}");
     }
     // OD-B10: what the ported composer does not compose is the daemon's too.
-    let prompt_cases = [
-        (
-            "a deck",
-            with(
-                &body,
-                json!({ "message": "Make a pitch deck", "currentPrompt": "Make a pitch deck" }),
-            ),
+    let prompt_cases = [(
+        "a deck",
+        with(
+            &body,
+            json!({ "message": "Make a pitch deck", "currentPrompt": "Make a pitch deck" }),
         ),
+    )];
+    // OD-B19: a deck turn needs the daemon's craft folder, which a server without SPEKIN_OD_ROOT
+    // does not know.
+    for (why, case) in prompt_cases {
+        assert_eq!(served(&on, &case).await["served"], json!(false), "{why}");
+    }
+    // OD-B19 (card 3c): the legacy composer takes the media and platform signals and form answers.
+    let composed_cases = [
         (
             "media",
-            with(
-                &body,
-                json!({ "message": "Add a logo", "currentPrompt": "Add a logo" }),
-            ),
+            json!({ "message": "Add a logo", "currentPrompt": "Add a logo" }),
         ),
         (
             "a platform",
-            with(
-                &body,
-                json!({ "message": "An iOS app", "currentPrompt": "An iOS app" }),
-            ),
+            json!({ "message": "An iOS app", "currentPrompt": "An iOS app" }),
         ),
         (
             "form answers",
-            with(
-                &body,
-                json!({ "currentPrompt": "[form answers — discovery]\n- Output: a page" }),
-            ),
+            json!({ "currentPrompt": "[form answers — discovery]\n- Output: a page" }),
         ),
     ];
-    for (why, case) in prompt_cases {
-        assert_eq!(served(&on, &case).await["served"], json!(false), "{why}");
+    for (why, extra) in composed_cases {
+        assert_eq!(
+            served(&on, &with(&body, extra)).await["served"],
+            json!(true),
+            "{why}"
+        );
     }
     let surrogate = body
         .to_string()
@@ -443,10 +444,27 @@ async fn every_other_start_is_left_to_the_daemon() {
         "---\nname: gate crew\n---\n",
     )
     .expect("entry");
-    assert_eq!(served(&on, &body).await["served"], json!(false), "memory");
+    // OD-B19 (card 3c): personal memory is composed; chat memory extraction stays the daemon's.
+    assert_eq!(served(&on, &body).await["served"], json!(true), "memory");
+    std::fs::write(
+        od.join("memory/.config.json"),
+        r#"{"chatExtractionEnabled":true}"#,
+    )
+    .expect("config");
+    assert_eq!(
+        served(&on, &body).await["served"],
+        json!(false),
+        "memory extraction"
+    );
+    std::fs::remove_file(od.join("memory/.config.json")).expect("config gone");
     std::fs::remove_file(od.join("memory/gate_crew.md")).expect("entry gone");
-    std::fs::write(od.join("mcp-config.json"), r#"{"servers":[{"id":"yard"}]}"#).expect("mcp");
-    assert_eq!(served(&on, &body).await["served"], json!(false), "MCP");
+    // OD-B19: an enabled external MCP server goes to the project .mcp.json at spawn.
+    std::fs::write(
+        od.join("mcp-config.json"),
+        r#"{"servers":[{"id":"yard","command":"node","args":["yard.js"]}]}"#,
+    )
+    .expect("mcp");
+    assert_eq!(served(&on, &body).await["served"], json!(true), "MCP");
     std::fs::remove_file(od.join("mcp-config.json")).expect("mcp gone");
     assert_eq!(served(&on, &body).await["served"], json!(true));
     // An engine whose OD Next rollout is on composes the OD Next bundle, which is not ported.

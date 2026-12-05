@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::od_next::{Input, compose};
+use super::od_next::{Input, compose, compose_with_system_prompt};
 use crate::runs::js::Js;
 
 const GOLDEN: &str = include_str!("../golden/od_next.json");
@@ -32,6 +32,7 @@ fn input(i: &Value) -> Input<'_> {
         current_prompt: s("currentPrompt").unwrap_or_default(),
         prior_transcript: s("priorTranscript").unwrap_or_default(),
         tool_token: i["toolToken"].as_bool().unwrap_or_default(),
+        metadata: None,
     }
 }
 
@@ -87,7 +88,10 @@ fn every_od_next_case_is_the_daemons_bundle_telemetry_and_cache_or_left_to_it() 
     let (mut equal, mut refused_by_both, mut left) = (0, 0, 0);
     for case in cases {
         let name = case["name"].as_str().unwrap_or_default();
-        let composed = compose(&input(&case["input"]));
+        let composed = compose_with_system_prompt(
+            &input(&case["input"]),
+            case["input"]["systemPrompt"].as_str(),
+        );
         if case["refused"].is_string() {
             assert!(
                 composed.is_err(),
@@ -181,6 +185,7 @@ fn xml_text_is_split_around_cdata_ends_and_refused_with_forbidden_characters() {
         current_prompt: prompt,
         prior_transcript: "",
         tool_token: true,
+        metadata: None,
     };
     let split = compose(&base("a ]]> b\r\nc")).expect("composed").prompt;
     assert!(split.contains("<![CDATA[a ]]]]><![CDATA[> b\nc]]>"));

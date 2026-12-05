@@ -104,6 +104,31 @@ const SCENARIOS = [
   // A hard stop of the server running the turn, and its next start (restart reconcile).
   { name: 'restart', message: 'Make a gate log page [mock:slow]', restartAfter: 2500 },
   { name: 'refused resume', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:noresume]' }] },
+  // OD-B19 (card 2b): a run that fails after a tool call is continued in its native session with the
+  // daemon's continuation prompt, on a first turn and on a resumed one, legacy and OD Next.
+  { name: 'post-tool continue', tree: true, message: 'Make a gate log page [mock:posttool]', env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '1500', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 9000 },
+  { name: 'post-tool continue resumed', tree: true, turns: [{ message: 'Make a gate log page [mock:md]' }, { message: 'Change it [mock:posttool]' }], env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '1500', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 9000 },
+  // OD-B19 (run card 3c): the legacy composer's deck, media and platform blocks (signals latched on the
+  // conversation), a follow-up that keeps the latched signals, form answers, personal memory, and (card
+  // 2b) a continuation directive whose session cannot be resumed (the model changed).
+  { name: 'deck turn', message: 'Make a three-slide deck for the Meranti Yard gate crew [mock:md]' },
+  { name: 'media turn', message: 'Add the yard logo image to the gate log [mock:md]' },
+  { name: 'platform turn', message: 'Make the gate log a mobile app for the iOS phone [mock:md]' },
+  { name: 'latched follow-up', turns: [{ message: 'Make a poster for the gate log [mock:md]' }, { message: 'Change it [mock:v2]' }] },
+  { name: 'form answers', turns: [{ message: 'Make a gate log page [mock:md]' }, { message: '[form answers — discovery]\n- Audience: gate crew\n- Tone: calm', body: { message: '## user\nMake a gate log page [mock:md]\n\n## assistant\nWhich crew?\n\n## user\n[form answers — discovery]\n- Audience: gate crew\n- Tone: calm', currentPrompt: '[form answers — discovery]\n- Audience: gate crew\n- Tone: calm' } }] },
+  { name: 'memory', message: 'Show the notes of the gate log [mock:md]', dataFiles: { 'memory/MEMORY.md': '# Memory\n\nThe yard facts.\n\n- [Work profile](user_profile.md) — who I am\n- [Gate tone](feedback_gate_tone.md) — calm copy\n', 'memory/user_profile.md': '---\nname: Work profile\ndescription: who I am\ntype: profile\nsource: manual\n---\n\n- Role: Gate supervisor at Meranti Yard\n', 'memory/feedback_gate_tone.md': '---\nname: Gate tone\ndescription: calm copy\ntype: feedback\nsource: chat\n---\n\nKeep copy calm.\n' } },
+  { name: 'mcp servers', tree: true, message: 'Make a gate log page [mock:md]', dataFiles: { 'mcp-config.json': JSON.stringify({ servers: [{ id: 'meranti-gate', transport: 'http', url: 'https://mcp.meranti-yard.example/mcp', label: 'Meranti Gate', headers: { 'X-Yard': 'gate' } }, { id: 'yard-files', command: 'node', args: ['yard.js'], env: { YARD: 'meranti' }, label: 'Yard files' }, { id: 'yard-off', transport: 'http', url: 'https://off.meranti-yard.example/', enabled: false }] }) } },
+  { name: 'deck follow-up', turns: [{ message: 'Make a pitch deck for the gate log [mock:md]' }, { message: 'Change it [mock:v2]' }] },
+  { name: 'design system', turns: [{ message: 'Make a gate log page [mock:md]', body: { systemPrompt: '## Design system: Meranti Yard\n\nUse the yard palette: deep green #1f4d3a, sand #e9dfc8. Headings in a condensed sans; body 16px.' } }, { message: 'Change it [mock:v2]', body: { systemPrompt: '## Design system: Meranti Yard\n\nUse the yard palette: deep green #1f4d3a, sand #e9dfc8. Headings in a condensed sans; body 16px.' } }] },
+  { name: 'spekin design system', spekin: 'A gate log for the Meranti Yard', rollout: 'active', turns: [{ message: 'A gate log for the Meranti Yard [mock:ready]', body: { message: '## user\nA gate log for the Meranti Yard [mock:ready]', systemPrompt: '## Design system: Meranti Yard\n\nUse the yard palette: deep green #1f4d3a, sand #e9dfc8. Headings in a condensed sans; body 16px.' } }, { message: 'Change it [mock:v2]', body: { message: '## user\nA gate log for the Meranti Yard [mock:ready]\n\n## assistant\nDrew it.\n\n## user\nChange it [mock:v2]', priorTranscript: '## user\nA gate log for the Meranti Yard [mock:ready]\n\n## assistant\nDrew it.', systemPrompt: '## Design system: Meranti Yard\n\nUse the yard palette: deep green #1f4d3a, sand #e9dfc8. Headings in a condensed sans; body 16px.' } }] },
+  { name: 'continuation', turns: [{ message: 'Make a gate log page' }, { message: 'Continue the interrupted turn [mock:md]', body: { resumeContinuation: true, model: 'claude-sonnet-4-5' } }] },
+  // OD-B19: Spekin's own projects (metadata kind prototype, skipDiscoveryBrief, a pending prompt, the
+  // engine's automatic example-web-prototype binding) on the OD Next path: a Home idea, a New project
+  // that writes the page, and a chat follow-up in it, with the bodies Spekin's chat sends.
+  { name: 'spekin home', spekin: 'A budget tracker for the Meranti Yard crew', message: 'A budget tracker for the Meranti Yard crew [mock:md]', body: { message: '## user\nA budget tracker for the Meranti Yard crew [mock:md]' }, rollout: 'active' },
+  { name: 'spekin new project', tree: true, spekin: 'A gate log for the Meranti Yard', message: 'A gate log for the Meranti Yard', body: { message: '## user\nA gate log for the Meranti Yard' }, rollout: 'active' },
+  { name: 'spekin follow-up', spekin: 'A gate log for the Meranti Yard', rollout: 'active', turns: [{ message: 'A gate log for the Meranti Yard [mock:ready]', body: { message: '## user\nA gate log for the Meranti Yard [mock:ready]' } }, { message: 'Change it [mock:v2]', body: { message: '## user\nA gate log for the Meranti Yard [mock:ready]\n\n## assistant\nDrew it.\n\n## user\nChange it [mock:v2]', priorTranscript: '## user\nA gate log for the Meranti Yard [mock:ready]\n\n## assistant\nDrew it.' } }] },
+  { name: 'od-next post-tool continue', tree: true, message: 'Make a gate log page [mock:posttool]', rollout: 'active', env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '4000', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 15000 },
   {
     name: 'od-next settings',
     message: 'Show the gate log ]]> for Tuesday [mock:md]',
@@ -126,6 +151,7 @@ const NORMALISED = [
   'the agent process id (childPid, processGroupId in the status answer): <pid>',
   'OD Next task ids (odnext_ + 32 hex): <odnext>',
   'times in milliseconds inside JSON text, under a key ending in At (the applied snapshot a message keeps): <time>',
+  'OD-B19: the same inside JSON text kept as a JSON string (a Spekin project\'s scenario binding, boundAt, in a stored OD Next bundle): <time>; and in the prompt records the project\'s own snapshot id and bind time: <project snapshot>, <bound at>',
   'OD-B12, the OD Next create Rust writes on its own data folder: the run done key inside the bundle text (<od-production-ready key="...">): <key>; the strategy task rows\' revision and display timing, which the agent start sets and a create does not, are compared in the replay and left out here',
   'the status answer is compared as JSON values, its key order not (as the OD-B8 parity gate reads answers); the run folder, events and rows keep the order compared',
   'OD-B13, the end of a run: file times in milliseconds inside JSON text (mtime, and createdAt in a pretty-printed version manifest): <time>; the project\'s files are listed as [path, text] pairs so the version ids in their names are numbered as ids',
@@ -192,6 +218,11 @@ async function scenario(engine, sc, server, ports) {
     mkdirSync(join(data, 'od'), { recursive: true });
     writeFileSync(join(data, 'od', 'app-config.json'), JSON.stringify(sc.appConfig));
   }
+  // OD-B19: files in the engine's data folder (personal memory, the MCP configuration).
+  for (const [path, text] of Object.entries(sc.dataFiles ?? {})) {
+    mkdirSync(dirname(join(data, 'od', path)), { recursive: true });
+    writeFileSync(join(data, 'od', path), text);
+  }
   const OD = 'http://127.0.0.1:' + cfg.odPort;
   const API = 'http://127.0.0.1:' + cfg.apiPort;
   const startDaemon = () => spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] });
@@ -210,7 +241,8 @@ async function scenario(engine, sc, server, ports) {
       return { status: r.status, type: r.headers.get('content-type'), engine: r.headers.get('x-spekin-engine'), text: await r.text() };
     };
     const id = 'meranti-gate';
-    const made = await call(OD + '/api/projects', { id, conversationId: id + '-chat', name: 'Meranti gate log' });
+    // OD-B19: `spekin` makes the project as Spekin's Home and New project do (apps/web/src/data/od.ts).
+    const made = await call(OD + '/api/projects', { id, conversationId: id + '-chat', name: 'Meranti gate log', ...(sc.spekin ? { pendingPrompt: sc.spekin, metadata: { kind: 'prototype' }, skipDiscoveryBrief: true } : {}) });
     if (made.status >= 300) throw new Error('project: ' + made.status + ' ' + made.text);
     for (const [path, text] of Object.entries(sc.files ?? {})) {
       const file = join(data, 'od', 'projects', id, path);
@@ -220,9 +252,15 @@ async function scenario(engine, sc, server, ports) {
     if (sc.turns) return await turnsScenario({ engine, sc, data, id, call, OD, API });
     const key = id + '-turn-1';
     const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
-    // OD-B14: Rust takes OD Next first turns too (run cards 3d and 3e).
-    const at = engine === 'rust' ? API + '/od/api' : OD + '/api';
-    if (engine === 'rust') {
+    // OD-B14: Rust takes OD Next first turns too (run cards 3d and 3e). OD-B19: a scenario with
+    // `refuses` proves Rust hands the turn to the daemon, for the reason it names.
+    if (engine === 'rust' && sc.refuses) {
+      const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
+      if (served.served !== false || !String(served.reason).includes(sc.refuses)) throw new Error('Rust should refuse the turn (' + sc.refuses + '): ' + JSON.stringify(served));
+    }
+    const rustTakes = engine === 'rust' && !sc.refuses;
+    const at = rustTakes ? API + '/od/api' : OD + '/api';
+    if (rustTakes) {
       const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
       if (served.served !== true) throw new Error('Rust did not take the turn: ' + served.reason);
     }
@@ -277,6 +315,8 @@ async function scenario(engine, sc, server, ports) {
       batches: rows('SELECT COUNT(*) AS n FROM message_event_batches')[0].n,
       conversation: rows("SELECT * FROM conversations WHERE id = 'meranti-gate-chat'"),
       project: rows("SELECT id, last_user_query_at, updated_at FROM projects WHERE id = 'meranti-gate'"),
+      // OD-B19: the project's metadata (a Spekin project's binding), which an OD Next bundle states.
+      projectMetadata: rows("SELECT metadata_json FROM projects WHERE id = 'meranti-gate'")[0]?.metadata_json ?? null,
       tables,
       data,
       odNext: sc.rollout ? rows('SELECT snapshot_id FROM strategy_task_executions') : null,
@@ -296,7 +336,12 @@ async function scenario(engine, sc, server, ports) {
     for (const child of children.reverse()) child.kill('SIGKILL');
     await sleep(200);
     // A held mock claude (SPEKIN_MOCK_HOLD_MS) may still write its prompt while the folder goes.
-    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    try {
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (error) {
+      // A folder that cannot go is left (and said), so it never hides the scenario's own error.
+      console.warn('left ' + root + ' (' + error.code + ')');
+    }
   }
 }
 
@@ -312,6 +357,10 @@ function readCreate(data, id, answer, runId) {
   const db = new DatabaseSync(join(od, 'app.sqlite'));
   const all = (t) => db.prepare('SELECT * FROM "' + t + '"').all().map((r) => ({ ...r }));
   const rows = Object.fromEntries(CREATE_TABLES.map((t) => [t, all(t)]));
+  // OD-B19: a Spekin project's own pinned snapshot (example-web-prototype, made with the project) is
+  // not the create's; it is compared with the rest of the tables at the end of the run.
+  const pin = db.prepare('SELECT applied_plugin_snapshot_id AS id FROM projects WHERE id = ?').get(id)?.id ?? null;
+  rows.applied_plugin_snapshots = rows.applied_plugin_snapshots.filter((r) => r.id !== pin);
   const message = db.prepare("SELECT applied_plugin_snapshot_json AS j FROM messages WHERE role = 'user'").get()?.j ?? null;
   db.close();
   const task = rows.strategy_task_executions[0];
@@ -414,12 +463,17 @@ async function rustWrittenCreate(sc, server, ports) {
     mkdirSync(join(data, 'od'), { recursive: true });
     writeFileSync(join(data, 'od', 'app-config.json'), JSON.stringify(sc.appConfig));
   }
+  // OD-B19: files in the engine's data folder (personal memory, the MCP configuration).
+  for (const [path, text] of Object.entries(sc.dataFiles ?? {})) {
+    mkdirSync(dirname(join(data, 'od', path)), { recursive: true });
+    writeFileSync(join(data, 'od', path), text);
+  }
   const OD = 'http://127.0.0.1:' + cfg.odPort;
   const daemon = spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] });
   try {
     await waitFor(OD + '/api/health', daemon, 90_000);
     const id = 'meranti-gate';
-    const made = await fetch(OD + '/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, conversationId: id + '-chat', name: 'Meranti gate log' }) });
+    const made = await fetch(OD + '/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, conversationId: id + '-chat', name: 'Meranti gate log', ...(sc.spekin ? { pendingPrompt: sc.spekin, metadata: { kind: 'prototype' }, skipDiscoveryBrief: true } : {}) }) });
     if (made.status >= 300) throw new Error('project: ' + made.status);
   } finally {
     daemon.kill('SIGKILL');
@@ -438,7 +492,12 @@ async function rustWrittenCreate(sc, server, ports) {
     return written;
   } finally {
     // A held mock claude (SPEKIN_MOCK_HOLD_MS) may still write its prompt while the folder goes.
-    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    try {
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch (error) {
+      // A folder that cannot go is left (and said), so it never hides the scenario's own error.
+      console.warn('left ' + root + ' (' + error.code + ')');
+    }
   }
 }
 
@@ -615,19 +674,31 @@ function odNextRecords(side, sc, ports, server) {
   const key = /<od-production-ready key="([0-9a-f]{16})" \/>/.exec(sent)?.[1];
   const snapshotId = side.odNext?.[0]?.snapshot_id;
   if (!key || !snapshotId) throw new Error(side.engine + ': no done key or applied snapshot in the OD Next turn');
-  const input = { odRoot: odDir, locale: sc.body?.locale ?? null, model: sc.body?.model ?? null, userInstructions: sc.appConfig?.customInstructions ?? '', daemonUrl: 'http://127.0.0.1:' + ports.odPort, snapshotId, doneKey: key, currentPrompt: sc.message, toolToken: true };
+  // OD-B19: a Spekin project's metadata is stated in the bundle.
+  const metadata = side.projectMetadata ? JSON.parse(side.projectMetadata) : null;
+  const input = { odRoot: odDir, locale: sc.body?.locale ?? null, model: sc.body?.model ?? null, userInstructions: sc.appConfig?.customInstructions ?? '', daemonUrl: 'http://127.0.0.1:' + ports.odPort, snapshotId, doneKey: key, currentPrompt: sc.body?.currentPrompt ?? sc.message, toolToken: true, metadata };
   const ran = spawnSync(join(dirname(server), 'spekin-od-next-prompt'), [], { input: JSON.stringify(input), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   if (ran.status !== 0) throw new Error('spekin-od-next-prompt: ' + ran.stderr);
   const rust = JSON.parse(ran.stdout);
   if (rust.refused) throw new Error(side.engine + ': the Rust composer refused the turn: ' + rust.refused);
   if (rust.prompt !== sent) throw new Error(side.engine + ': the Rust OD Next bundle is not the one the agent received (' + Buffer.byteLength(rust.prompt) + ' vs ' + Buffer.byteLength(sent) + ' bytes)');
   if (JSON.stringify(rust.promptTelemetry) !== JSON.stringify(t)) throw new Error(side.engine + ': the Rust promptTelemetry is not the run\'s');
-  if (JSON.stringify(rust.promptCache) !== JSON.stringify(side.state.promptCache)) throw new Error(side.engine + ': the Rust promptCache is not the run\'s');
+  // OD-B19 (card 2b): a run continued in its native session resumed it on its last attempt, so its
+  // promptCache is a resumed one, not a first turn's; it is still compared between the sides below.
+  const continued = (side.sse?.frames ?? []).some((f) => f.event === 'run_retry_attempted' && f.data?.retry_strategy === 'native_session_continue');
+  if (!continued && JSON.stringify(rust.promptCache) !== JSON.stringify(side.state.promptCache)) throw new Error(side.engine + ': the Rust promptCache is not the run\'s');
   const checked = '<checked: equal to the Rust composer>';
   for (const field of ['promptFingerprint', 'stackFingerprint', 'redactedBytes']) t[field] = checked;
   for (const s of t.sections) { s.fingerprint = checked; s.redactedBytes = checked; }
   t.odNextExactSend.sha256 = checked;
-  const swap = (s) => s.split(key).join('<key>').split(snapshotId).join('<snapshot>');
+  // OD-B19: a Spekin project's binding (its own snapshot id and bind time) is fresh on each side.
+  const binding = metadata?.scenarioBinding;
+  const swap = (s) => {
+    let out = s.split(key).join('<key>').split(snapshotId).join('<snapshot>');
+    if (binding?.snapshotId) out = out.split(binding.snapshotId).join('<project snapshot>');
+    if (binding?.boundAt) out = out.split(String(binding.boundAt)).join('<bound at>');
+    return out;
+  };
   const records = { ...(side.prompts.length > 1 ? { earlierPrompts: side.prompts.slice(0, -1).map((p) => swap(p).replace(/key="[0-9a-f]{16}"/g, 'key="<key>"').split(side.data).join('<data>')) } : {}), prompt: swap(sent).split(side.data).join('<data>'), promptBytes: Buffer.byteLength(sent), rustComposer: 'equal', promptTelemetry: t, promptCache: side.state.promptCache, statusPromptCache: sortedKeys(side.status.promptCache) };
   side.state.promptTelemetry = '<promptTelemetry>';
   side.state.promptCache = '<promptCache>';
@@ -749,6 +820,9 @@ function normalise(side) {
       s = s.replace(/\bodnext_[0-9a-f]{32}\b/g, '<odnext>').replace(/("[A-Za-z]+At":)\d{12,}/g, '$1"<time>"');
       // OD-B13: file times in JSON text (produced_files_json mtime, a version manifest's createdAt).
       s = s.replace(/("(?:mtime|[A-Za-z]+At)":\s*)\d{12,}(\.\d+)?/g, '$1"<time>"');
+      // OD-B19: a time under a key ending in At inside JSON text that is itself inside JSON text (a
+      // Spekin project's scenario binding in a stored bundle: \"boundAt\": ...).
+      s = s.replace(/(\\+"[A-Za-z]+At\\+":\s*)\d{12,}/g, '$1<time>');
       // OD-B14: the span times of a task's display timing (display_timing_json).
       s = s.replace(/("(?:start|end)":)\d{12,}/g, '$1"<time>"');
       s = s.replace(/\bmsg_[0-9a-f]{24}\b/g, '<msg>').replace(/\b[0-9a-f]{64}\b/g, '<sha256>').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>');
@@ -864,7 +938,7 @@ for (const sc of RUN) {
     if (!compareTurns(sc, daemon, rust)) failed++;
     continue;
   }
-  if (rust.startedBy !== 'rust') throw new Error('the Rust start did not come from Rust');
+  if (rust.startedBy !== (sc.refuses ? 'daemon' : 'rust')) throw new Error('the Rust-mode start came from ' + rust.startedBy);
   delete daemon.startedBy;
   delete rust.startedBy;
   if (!sc.rollout) {

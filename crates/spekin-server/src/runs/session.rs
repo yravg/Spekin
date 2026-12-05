@@ -31,6 +31,8 @@ pub(crate) struct Context {
     pub stored_stable_hash: Option<String>,
     pub stored_sections: Option<Vec<(String, String)>>,
     pub invalidation: Option<&'static str>,
+    /// OD-B19: the stored row's cursor (`storedLastMessageId`), present even when the guard refused it.
+    pub stored_last_message: Option<String>,
 }
 
 /// `getAgentSessionRecord(db, conversation, 'claude')`.
@@ -138,6 +140,7 @@ pub(crate) fn resolve(
             None
         },
         invalidation: reason,
+        stored_last_message: record.as_ref().and_then(|r| r.last_message_id.clone()),
     })
 }
 
@@ -183,9 +186,15 @@ pub(crate) fn parse_sections(raw: Option<&str>) -> Option<Vec<(String, String)>>
 pub(crate) struct SectionInputs<'a> {
     /// `readMemoryConfig`: `profileEnabled`, `rewriteEnabled`, `verifyEnabled`.
     pub memory_hooks: [bool; 3],
+    /// OD-B19 (card 3c): the personal memory body and the latched deck, media and platform signals.
+    pub memory_body: &'a str,
+    pub signals: [bool; 3],
     pub user_instructions: &'a str,
     pub locale: Option<&'a str>,
     pub runtime_tool_prompt: &'a str,
+    /// OD-B19: the craft references a deck turn loads, and (A3) the body's `systemPrompt`.
+    pub craft: Option<&'a super::prompt::craft::Craft>,
+    pub client_system_prompt: Option<&'a str>,
 }
 
 /// `stableStringify` of `[[key, value], ...]` (object keys sorted by UTF-16 code unit).
@@ -226,7 +235,7 @@ pub(crate) fn sections(input: &SectionInputs<'_>) -> Vec<(String, String)> {
         (
             "memory",
             digest(&[
-                ("memoryBody", Js::from("")),
+                ("memoryBody", Js::from(input.memory_body)),
                 (
                     "memoryHooks",
                     Js::obj()
@@ -239,9 +248,9 @@ pub(crate) fn sections(input: &SectionInputs<'_>) -> Vec<(String, String)> {
         (
             "intent",
             digest(&[
-                ("freeformDeckSignal", Js::Bool(false)),
-                ("mediaHintSignal", Js::Bool(false)),
-                ("platformHintSignal", Js::Bool(false)),
+                ("freeformDeckSignal", Js::Bool(input.signals[0])),
+                ("mediaHintSignal", Js::Bool(input.signals[1])),
+                ("platformHintSignal", Js::Bool(input.signals[2])),
             ]),
         ),
         (
@@ -252,11 +261,26 @@ pub(crate) fn sections(input: &SectionInputs<'_>) -> Vec<(String, String)> {
                 ("streamFormat", Js::from("claude-stream-json")),
             ]),
         ),
-        (
-            "instructions",
-            digest(&[("userInstructions", Js::from(input.user_instructions))]),
-        ),
     ];
+    // OD-B19: the craft references (`craftBody`, `craftSections`), only when craft loaded.
+    if let Some(craft) = input.craft {
+        let sections = craft
+            .sections
+            .iter()
+            .map(|s| Js::from(s.as_str()))
+            .collect();
+        out.push((
+            "craft",
+            digest(&[
+                ("craftBody", Js::from(craft.body.as_str())),
+                ("craftSections", Js::Arr(sections)),
+            ]),
+        ));
+    }
+    out.push((
+        "instructions",
+        digest(&[("userInstructions", Js::from(input.user_instructions))]),
+    ));
     if let Some(locale) = input.locale {
         out.push(("locale", digest(&[("locale", Js::from(locale))])));
     }
@@ -275,6 +299,13 @@ pub(crate) fn sections(input: &SectionInputs<'_>) -> Vec<(String, String)> {
             ("runtimeToolPrompt", Js::from(input.runtime_tool_prompt)),
         ]),
     ));
+    // OD-B19 (A3): the body's `systemPrompt`, when it has one.
+    if let Some(system_prompt) = input.client_system_prompt {
+        out.push((
+            "client-system",
+            digest(&[("clientSystemPrompt", Js::from(system_prompt))]),
+        ));
+    }
     out.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
@@ -471,9 +502,13 @@ mod tests {
         let tool = super::super::prompt::runtime_tool_prompt("http://127.0.0.1:9452", true);
         let got = sections(&SectionInputs {
             memory_hooks: [true, true, true],
+            memory_body: "",
+            signals: [false; 3],
             user_instructions: "",
             locale: None,
             runtime_tool_prompt: &tool,
+            craft: None,
+            client_system_prompt: None,
         });
         assert_eq!(
             sections_json(&got),

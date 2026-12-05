@@ -1735,12 +1735,12 @@ Excluded until their card (37 fields, events or tables, each named in the script
 
 #### Left, as cards
 
-1. **Run card 2:** failure classification, retries, inactivity watchdog, cancel timings and `terminalTrigger`, restart reconcile of a run Rust started, for claude. OD-B18: done, but for the post-tool continue and the continuation context (card 2b).
-2. **Run card 3:** the legacy composer with golden tests (`promptTelemetry`, `promptCache`, the mock's prompt file equal), then the OD Next bundle; only then can `SPEKIN_ENGINE_RUNS=rust` be a default. The legacy composer is done ([OD-B10](#od-b10-the-run-prompt-in-rust-5-dec-2026)); the OD Next bundle is left as run card 3b, and the deck, media and platform blocks, form answers, memory and MCP as run card 3c (OD-B10, "Left, as cards").
+1. **Run card 2:** failure classification, retries, inactivity watchdog, cancel timings and `terminalTrigger`, restart reconcile of a run Rust started, for claude. OD-B18: done, but for the post-tool continue and the continuation context (card 2b). OD-B19: card 2b done.
+2. **Run card 3:** the legacy composer with golden tests (`promptTelemetry`, `promptCache`, the mock's prompt file equal), then the OD Next bundle; only then can `SPEKIN_ENGINE_RUNS=rust` be a default. The legacy composer is done ([OD-B10](#od-b10-the-run-prompt-in-rust-5-dec-2026)); the OD Next bundle is left as run card 3b, and the deck, media and platform blocks, form answers, memory and MCP as run card 3c (OD-B10, "Left, as cards"). OD-B19: run card 3c done in the legacy composer; on the OD Next path left as cards 3h and 3i ([OD-B19](#od-b19-card-2b-spekins-own-projects-and-run-card-3c-in-rust-5-dec-2026)).
 3. **Run card 4:** end-of-run files and artifacts (deliverable check, `.file-versions`, artifact rows, `produced_files_json`), `agent_sessions` and resume (second turns), request dedupe and `requestFingerprint`, the tool token, steering. Done but the tool token (blocked, card 4b) and the deliverable syntax check (card 4c) in [OD-B13](#od-b13-the-end-of-a-run-sessions-and-resume-dedupe-steering-in-rust-5-dec-2026).
 4. **Run card 5:** further agents, one stream format at a time.
 5. **Run card 6:** telemetry (`analyticsTelemetry`, `terminalLifecycle`, status timing diagnostics).
-6. **Spekin projects:** Spekin makes projects with metadata, so they reach Rust only after card 3 brings the plugin path (`example-web-prototype`).
+6. **Spekin projects:** Spekin makes projects with metadata, so they reach Rust only after card 3 brings the plugin path (`example-web-prototype`). OD-B19: done on the OD Next path (Home, New project, follow-ups); the legacy path is left as cards B1-B4.
 
 #### Not checked
 
@@ -1808,7 +1808,7 @@ The daemon's quirk that legacy inputs leave out project-level instructions is ke
 - **The tool token.** The daemon grants the agent `OD_TOOL_TOKEN` and its prompt says so; Rust grants none (run card 4), so its prompt says the token is not available. That one line is the only difference between the modes (live proof: 1 of 464 lines). `SPEKIN_RUNS_PROMPT_TOOL_TOKEN=claim` makes Rust's prompt claim the token without granting one; it exists for the parity scenario only and must never be set in the app.
 - **The OD Next bundle** is not ported. With `SPEKIN_ENGINE_RUNS=rust` the app turns the engine's rollout off, so all runs (the daemon's too) use the legacy composer; with the rollout on, Rust takes no start.
 - **Resume:** the composer has the rule (hash, `hit`, `missing-stored-hash`, stable parts left out; 5 resumed cases equal to the daemon: 3 with the stored hash equal, 2 with none), but no second turn reaches it: `agent_sessions` is still not written (run card 4). On `stable-prompt-changed` the daemon also names the changed sections; that is not ported.
-- Fewer turns reach Rust than in OD-B9 (the refusals above): words like "logo", "image", "responsive" or "mobile app" in a request send it to the daemon.
+- Fewer turns reach Rust than in OD-B9 (the refusals above): words like "logo", "image", "responsive" or "mobile app" in a request send it to the daemon. OD-B19: on the legacy path these turns are Rust's now; on the OD Next path still the daemon's (card 3h).
 - `legacy.json` is the vendored daemon's text: after a `vendor/open-design` update, `node tools/parity/prompt-golden.mjs` fails until `--write` is run and the Rust tests pass again. Like the other goldens it needs the built engine and is not in CI; the Rust tests that replay it are.
 - The positive AWS-key redaction is not in the golden texts (any `AKIA…` key shape breaks rule R7); the near miss is.
 
@@ -1833,7 +1833,7 @@ The daemon's quirk that legacy inputs leave out project-level instructions is ke
 #### Left, as cards
 
 1. **Run card 3b:** the OD Next bundle (part 9): frozen skill package, `doneKey` and bundle built at create time, the XML slots, the stable context blocks, the follow-up delta; golden-tested the same way (`prompt-golden.mjs` plus a run-start scenario with the rollout on). Then `npm run app` need not turn the rollout off for `rust`. The bundle is done ([OD-B11](#od-b11-the-od-next-bundle-in-rust-5-dec-2026)); the run around it is left as run cards 3d to 3f there, and `npm run app` still turns the rollout off for `rust`.
-2. **Run card 3c (smaller):** the deck, media and platform blocks, form answers, memory and MCP in the legacy composer, so those turns stay in Rust.
+2. **Run card 3c (smaller):** the deck, media and platform blocks, form answers, memory and MCP in the legacy composer, so those turns stay in Rust. Done in OD-B19.
 3. Run card 4 now also carries: grant the tool token (then the prompt line and the parity switch go), write `agent_sessions.stable_prompt_hash` from `Composed::stable_hash`, and the changed sections of `stable-prompt-changed`. The hash and the changed sections are done in [OD-B13](#od-b13-the-end-of-a-run-sessions-and-resume-dedupe-steering-in-rust-5-dec-2026); the tool token is blocked there (card 4b).
 
 #### Not checked
@@ -2474,8 +2474,8 @@ The daemon settles every run its database holds as running. Rust keeps no run ta
 
 #### Known differences and limits
 
-- **Post-tool native-session continue:** the daemon continues a resumed claude session that failed after a tool call (`decidePostToolResumeRecovery`, `POST_TOOL_RESUME_CONTINUATION_PROMPT`). Rust has the decision (golden-equal) but does not run it, so such a run ends failed in Rust. Card 2b.
-- **The continuation context:** a start with `resumeContinuation` (the request a refused session was working on, `resumeContinuationOriginalRequest` before the task-list recall) is still declined by Rust and goes to the daemon; with it, `endFailedAutomaticContinuation`. Card 2b.
+- **Post-tool native-session continue:** the daemon continues a resumed claude session that failed after a tool call (`decidePostToolResumeRecovery`, `POST_TOOL_RESUME_CONTINUATION_PROMPT`). Rust has the decision (golden-equal) but does not run it, so such a run ends failed in Rust. Card 2b. OD-B19: done.
+- **The continuation context:** a start with `resumeContinuation` (the request a refused session was working on, `resumeContinuationOriginalRequest` before the task-list recall) is still declined by Rust and goes to the daemon; with it, `endFailedAutomaticContinuation`. Card 2b. OD-B19: done (`endFailedAutomaticContinuation` cannot be reached from a start Rust takes).
 - **First-output deadline:** the daemon's applies to ACP agents only; no claude run has one, so Rust has none.
 - **Artifact quiet period:** the watchdog's wait for a quiet artifact stream needs live artifacts (card 4b).
 - **Restart, event batching:** at a hard stop the daemon and Rust cut `message_event_batches` at different points; the folded events are equal.
@@ -2485,7 +2485,7 @@ The daemon settles every run its database holds as running. Rust keeps no run ta
 
 #### What still blocks `rust` as the default
 
-Yes, one more than before: **card 2b** (the post-tool native-session continue, the `resumeContinuation` context and `endFailedAutomaticContinuation`), then run card 3c (deck, media and platform blocks, form answers, memory, MCP), card 4b (tool token), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. Run card 2 itself no longer blocks.
+Yes, one more than before: **card 2b** (the post-tool native-session continue, the `resumeContinuation` context and `endFailedAutomaticContinuation`), then run card 3c (deck, media and platform blocks, form answers, memory, MCP), card 4b (tool token), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. Run card 2 itself no longer blocks. OD-B19: card 2b, run card 3c (legacy) and Spekin projects on the OD Next path done; what is left is in OD-B19's list.
 
 #### Status
 
@@ -2516,7 +2516,7 @@ Overall: done, part open (card 2b; the default stays `daemon`).
 
 #### Left, as cards
 
-1. **Card 2b, the post-tool native-session continue:** wire `decide_post_tool_resume` (already golden-equal) into the run loop with `POST_TOOL_RESUME_CONTINUATION_PROMPT`; take starts with `resumeContinuation` (`resumeContinuationOriginalRequest` before the task-list recall) and `endFailedAutomaticContinuation`; a mock mode that fails after a tool call on a resumed session, and run-start scenarios.
+1. **Card 2b (OD-B19: done), the post-tool native-session continue:** wire `decide_post_tool_resume` (already golden-equal) into the run loop with `POST_TOOL_RESUME_CONTINUATION_PROMPT`; take starts with `resumeContinuation` (`resumeContinuationOriginalRequest` before the task-list recall) and `endFailedAutomaticContinuation`; a mock mode that fails after a tool call on a resumed session, and run-start scenarios.
 2. Then 3c, 4b, 5, 6 as listed in "What still blocks".
 
 #### Not checked
@@ -2525,6 +2525,88 @@ Overall: done, part open (card 2b; the default stays `daemon`).
 - Windows and Linux on this machine (GitHub CI runs Linux); the signals go through `kill`, so Windows has no cancel path in Rust yet.
 - A Rust-only restart inside `npm run app` (the app stops as a whole; the golden covers the Rust-only path).
 - A reboot of the Mac during a run.
+- OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
+- `npm run e2e:live` as a whole (the lead runs it).
+
+### OD-B19: card 2b, Spekin's own projects and run card 3c in Rust (5 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-b19-spekin-projects` (or `main` once its pull request is merged). Read AGENTS.md, then this section with its "What still blocks `rust` as the default" and "Left, as cards". Next step: **run card 3h, the OD Next deck framework, media and platform contract blocks and form-override wording in Rust** (then 3i, A4, B1-B4, 4b, 5, 6; one card per pull request). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test --release`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/run-start-golden.mjs` (58/58), `node tools/parity/prompt-golden.mjs` and the other goldens in `tools/parity/`, and the live proofs od-b9 to od-b19 in both modes (`SPEKIN_ENGINE_RUNS=daemon|rust node tools/e2e/live/od-b19.mjs`, ports 5511/9511/9512).
+
+Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with the daemon after the run-start golden's normalisations.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| 1. Card 2b, the post-tool native-session continue: a failed claude run that had called a tool, holds a native session and failed transiently (`decidePostToolResumeRecovery`) runs again on the same run, resuming that session with `POST_TOOL_RESUME_CONTINUATION_PROMPT` (`run_retry_attempted` with `native_session_continue`, the captured-recovery diagnostic, the forced resume context); on OD Next the late `child_evidence_coverage_v1` facts the daemon persists after a watchdog stop. Starts with `resumeContinuation` are taken: the request before the refused session's anchor (`resumeContinuationOriginalRequest`) goes into the prompt when the session cannot be resumed. Mock mode `[mock:posttool]` (a tool call, then silence until the watchdog) | `runs/start.rs` (`continue_session`, `post_tool_decision`, `user_request_before`, `late_child_evidence`, `keep_late_events`), `runs/live.rs` (`ContinuePending`), `runs/session.rs`, `tools/e2e/live/mock/claude.mjs` |
+| 2. Spekin's own projects on the OD Next path: a project made by Home or New project (`metadata` `kind: prototype`, `skipDiscoveryBrief`, the automatic `scenarioBinding` to `example-web-prototype`, the pinned plugin snapshot, `pending_prompt`) is accepted, and the bundle states its metadata (`<od-next-context kind="fact" name="project-metadata">`, `OMITTED_PROJECT_METADATA_KEYS`); create and production run | `runs/start.rs` (`project_and_conversation`, `spekin_project`, `project_metadata_of`), `runs/prompt/od_next.rs` (`stable_json`), `runs/od_next_create.rs` |
+| 3. Run card 3c in the legacy composer: the intent signals (`extractUserAuthoredSignalText`, the deck, media and platform detectors, `latchConversationIntentSignals`), form answers, personal memory (`composeMemoryBody`), the MCP directive and the project `.mcp.json` claude loads (written or unlinked before each spawn), the deck turn's craft references (`resolveCraftRequirements`, `loadCraftSections` from `<SPEKIN_OD_ROOT>/craft`); the stable `memory`, `intent` and `craft` sections | `runs/prompt/intent.rs`, `memory.rs`, `mcp.rs`, `craft.rs` (new), `runs/prompt/mod.rs` (`compose_turn`), `runs/start.rs` (`legacy_inputs`, `project_mcp_json`, `legacy_settings`), `runs/session.rs` |
+| 4. A3, a design system's `systemPrompt` (Spekin sends a project's accepted design-system instructions on every turn, `apps/web/src/data/chat.ts`): legacy (third stable part, `client-system` section) and OD Next (`client_system_prompt`, stable hash, `client-system`) | `runs/prompt/mod.rs`, `runs/prompt/od_next.rs` (`compose_with_system_prompt`, `stable_with`), `runs/start.rs`, `runs/od_next_create.rs` |
+| 5. Refusals removed: legacy media, platform and deck signals, form answers, personal memory, enabled external MCP servers, `resumeContinuation`, `systemPrompt`, Spekin projects on OD Next. Kept: see "Known differences" | `runs/start.rs`, `tests/run_start.rs` |
+| 6. Goldens: prompt-golden 101 legacy cases and 71 OD Next (14 refused), with daemon-recorded memory, MCP, `.mcp.json`, craft and `systemPrompt` cases; run-start-golden 17 new scenarios (a scenario may name the refusal Rust must give) | `tools/parity/prompt-golden.mjs`, `runs/golden/prompt.json`, `runs/golden/od_next.json`, `tools/parity/run-start-golden.mjs` |
+| 7. Live proof from Spekin's own screens | `tools/e2e/live/od-b19.mjs` (new); `od-b9.mjs` and `od-b10.mjs` updated (below) |
+
+#### Compared, and how
+
+- `node tools/parity/run-start-golden.mjs`: 58 of 58 scenarios equal (the 41 earlier ones unchanged). New: `post-tool continue` (33 SSE frames), `post-tool continue resumed`, `od-next post-tool continue` (31 frames), `spekin home` (bundle 78,280 bytes, create 134/134 values), `spekin new project`, `spekin follow-up`, `deck turn` (prompt 77,835 bytes with the typography craft), `deck follow-up`, `media turn` (51,414), `platform turn` (43,195), `latched follow-up`, `form answers`, `memory` (43,958), `mcp servers` (the `.mcp.json` compared), `continuation`, `design system` (legacy, 42,321), `spekin design system` (OD Next, 78,407). One new normalisation: a nested `…At` time inside a JSON string (20 kinds).
+- `tools/e2e/live/od-b19.mjs`: from Spekin's own screens, in both modes, with the OD Next rollout as a normal user has it (on): an idea on Home, a follow-up, a deck turn, a New project and its first turn; an OD Next media turn asked of Rust; then the app started again with `OD_NEXT_STRATEGY_ROLLOUT=off` for a media turn and a deck turn through the legacy composer. It counts which server started each run and compares each project's turns (reply, run record, journal), files and binding with the other mode's record.
+
+#### Known differences and limits
+
+- **OD Next turns that name a deck, media or a platform, or carry form answers**, are the daemon's (`od_next_signals`): the OD Next deck framework, media and platform contract blocks and form-override wording are not ported. With the rollout on (the default), every Spekin turn takes the OD Next path, so a request with "logo", "image", "slides", "iOS" or "responsive" goes to the daemon. Card 3h.
+- **Memory and MCP on OD Next:** a computer with personal memory entries or any external MCP server configured sends OD Next turns to the daemon (`engine_settings`). Card 3i.
+- **Attachments and comment attachments** (Spekin's references and comments): the daemon's, both paths. Card A4.
+- **Spekin projects on the legacy path** (rollout off): the plugin, skill, stage and metadata blocks are not ported; the daemon's. Cards B1-B4.
+- **Chat memory extraction** (`chatExtractionEnabled`): the daemon's (it writes memory before the prompt and after the run).
+- **Craft under `OD_RESOURCE_ROOT`**, or a Rust server not told `SPEKIN_OD_ROOT`: a legacy deck turn is the daemon's.
+- **A `systemPrompt` that asks for the browser** (`isBrowserUseRequested` markers) or is blank: the daemon's.
+- **`endFailedAutomaticContinuation`** applies to a start with no cold final text; every start Rust takes carries it, so the branch cannot be reached from Rust and is not ported.
+- **Live proof, legacy phase:** `npm run app` reads the rollout at start, so the proof restarts the app with it off; Rust reads the rollout from the environment it was started with, not from a Settings change made while it runs.
+- **Changed earlier proofs:** `od-b9` counted a Home idea and a Spekin project as the daemon's; with `rust` they are Rust's now (rust 3 starts). `od-b10` asked a deck turn to be the daemon's; it is Rust's now, and a turn with an attachment is the refusal it checks instead.
+
+#### What still blocks `rust` as the default
+
+Card 2b and run card 3c (legacy) are done and Spekin projects no longer block. **Is a normal Spekin user's run now Rust's with `rust`?** Mostly, not all. An idea on Home, a New project's first turn and chat follow-ups in those projects (with or without an accepted design system) are Rust's, when the turn names no deck, media or platform, is not a form's answers, carries no attachment or comment, and the computer has no personal memory entries, external MCP servers or chat memory extraction. Those others go to the daemon and work. Still to come: **card 3h** (OD Next signal blocks and form answers), **card 3i** (memory and MCP on OD Next), **card A4** (attachments), cards B1-B4 (Spekin projects with the rollout off), card 4b (tool token), run card 5 (other agents), run card 6 (telemetry).
+
+#### Status
+
+| Item | Status | Commit |
+|---|---|---|
+| 1 card 2b: post-tool continue, `resumeContinuation` context | done | e8d7a1e, fa4e411 |
+| 2 Spekin's own projects on the OD Next path (Home, New project, follow-ups; metadata, pending prompt, plugin `example-web-prototype`, custom instructions, design system) | done | 19edf03, ee859f5, 67c1276 |
+| 2 Spekin projects on the legacy path; attachments | open | (cards B1-B4, A4) |
+| 3 run card 3c in the legacy composer: signals, form answers, memory, MCP and `.mcp.json`, craft, run context | done | f58573c, 0bb0ba7, fa4e411, 5e60b25, e900d9f, 67c1276 |
+| 3 the same blocks on the OD Next path | open | (cards 3h, 3i) |
+| run-start scenarios (58/58), live proof od-b19, od-b9 and od-b10 updated | done | fa4e411, 67c1276, 2d9545b, 8a0423a |
+| `rust` as the default | open | (cards above) |
+
+Overall: done, part open (the OD Next signal blocks, memory and MCP on OD Next, attachments, legacy Spekin projects; the default stays `daemon`).
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `cargo test --release` (workspace): 741 passed, 0 failed (`tests/run_start.rs` updated: media, platform, form answers, memory and an enabled MCP server are Rust's now; chat memory extraction and a deck turn without the craft folder stay refused). `cargo clippy --release --all-targets -- -D warnings`: clean. `cargo fmt --check`: clean.
+- `node tools/parity/run-start-golden.mjs`: exit 0, **58/58 scenarios equal** (20 kinds normalised, 9 fields excluded until their card).
+- `node tools/parity/prompt-golden.mjs`: exit 0, 101 cases, 54 signal texts, 62 redactions; OD Next 4 real turns equal to the glue, 71 cases. The other goldens current, all exit 0: od-next-create 43 environments x 6 turns (2/2 files), syntax 47, child-evidence 42 (128 facts), failure 405, artifact-fs 61 tree and 13 path cases, produced 38, html-versions 48, deliverable 140, usage 503, timing 430, status 135, question-form 1,021, claude-stream 534 stream cases; `git status` clean after them.
+- `npm run gate`: exit 0. `npm run gate:od:fixture`: exit 0 (runs and the other groups ported 100%).
+- `tools/e2e/live/od-b19.mjs` (5511/9511/9512, mock claude): daemon exit 0, 31 PASS, 0 FAIL (daemon 6 starts); rust exit 0, 31 PASS, 0 FAIL (rust 5: Home idea, follow-up, New project, legacy media, legacy deck; daemon 1: the OD Next deck turn); equal to the other mode in 12/12 records both ways (the three projects' turns, files and binding: `kind prototype`, plugin `example-web-prototype`, pinned). 0 page errors and no sideways scroll (1440 <= 1440).
+- Earlier proofs, both modes, all exit 0, 0 FAIL (daemon / rust PASS): `od-b9` 24 / 24 (rust 3 starts: plain turn, Home idea, slow run; updated); `od-b10` 19 / 19 (464 lines, 1 differs, the tool-token line, as before; updated); `od-b11` 20 / 18; `od-b12` 18 / 17; `od-b13` 34 / 33 (9/9 records); `od-b14` 24 / 23 (9/9); `od-b15` 29 / 28 (10/10); `od-b16` 25 / 24 (18/18); `od-b17` 36 / 35 (14/14); `od-b18` 53 / 54 (20/20).
+- Secret scan: the fixtures hold no key shapes (gate rule R7 passed).
+
+#### Left, as cards
+
+1. **Run card 3h, OD Next signals:** the deck framework (`packages/contracts/src/prompts/deck-framework.ts` as OD Next carries it), the media and platform contract blocks and the form-override wording in `runs/prompt/od_next.rs`, with prompt-golden cases and run-start scenarios (OD Next deck, media, platform and form-answer turns). The largest share of a normal user's turns still left to the daemon.
+2. **Card 3i, memory and MCP on OD Next:** the OD Next memory and MCP context, then drop the two refusals in `engine_settings`.
+3. **Card A4, attachments and comment attachments** (both paths; Spekin's references and comments).
+4. **Cards B1-B4, Spekin projects on the legacy path:** the plugin, skill, stage and metadata blocks of the legacy composer (only with the rollout off).
+5. Then 4b, 5, 6 as before.
+
+#### Not checked
+
+- A real claude CLI: only the mock claude.
+- Windows and Linux on this machine (GitHub CI runs Linux).
+- A Rust turn after a daemon turn that latched signals on the OD Next path (the proof's home project ends with the daemon's deck turn).
+- A real external MCP server started by claude from the `.mcp.json` (only the file is compared), and OAuth token refresh.
+- `OD_RESOURCE_ROOT` set (packaged OpenDesign); the craft refusal only.
 - OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
 - `npm run e2e:live` as a whole (the lead runs it).
 

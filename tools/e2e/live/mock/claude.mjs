@@ -29,6 +29,9 @@
 //                      error on stderr (the daemon retries it); later attempts write index.html
 //   [mock:noresume]    (OD-B18) refuse a --resume as claude does when the session is gone (stderr and
 //                      a result with is_error, 0 turns, 0 API time); without --resume write index.html v2
+//   [mock:posttool]    (OD-B19) call a tool (Glob), then stall (the inactivity watchdog ends the attempt;
+//                      (the daemon continues the native session with its continuation prompt, which
+//                      carries no marker, so the continued attempt writes index.html v1)
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
 // writes the four planning files; changed interview answers are written into them.
 // A Spekin style prompt (card OD-A5, apps/web/src/style/style-prompts.ts) newer than any marker reads
@@ -330,7 +333,7 @@ if (newest(planningAt)) await planning(text.slice(planningAt));
 if (newest(editAt)) await editElement(text.slice(editAt));
 if (newest(takesAt)) await takes(text.slice(takesAt));
 
-const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet|todo|task|crash|streamerror|silent|flaky|noresume|stubborn)\]/g)];
+const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet|todo|task|crash|streamerror|silent|flaky|noresume|stubborn|posttool)\]/g)];
 // OD-B15: an OD Next production turn (resumed, or the cold bundle that quotes the plan) builds.
 const production = /<open_design_request_turn [^>]*stage="production"/.test(text) || text.includes('Resume the accepted plan');
 const mode = production ? 'v1' : marks.length ? marks[marks.length - 1][1] : 'v1';
@@ -372,6 +375,16 @@ if (mode === 'noresume' && argv.includes('--resume')) {
   console.error('No conversation found with session ID: ' + sessionId);
   line({ type: 'result', subtype: 'error_during_execution', is_error: true, num_turns: 0, duration_ms: 12, duration_api_ms: 0, result: '', session_id: sessionId });
   process.exit(1);
+}
+
+// OD-B19 (card 2b): a committed tool call, then the upstream drops.
+if (mode === 'posttool') {
+  line({ type: 'system', subtype: 'init', session_id: sessionId, model: 'mock-claude', tools: ['Glob'] });
+  line({ type: 'assistant', message: { id: 'msg_mock_posttool', role: 'assistant', model: 'mock-claude', content: [{ type: 'tool_use', id: 'toolu_mock_posttool_glob', name: 'Glob', input: { pattern: '*.html' } }], stop_reason: 'tool_use' }, session_id: sessionId });
+  line({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_mock_posttool_glob', content: 'No files found' }] }, session_id: sessionId });
+  // Then nothing: the upstream stalls after the tool result, and the inactivity watchdog ends it.
+  await new Promise((resolve) => setTimeout(resolve, 120_000));
+  process.exit(0);
 }
 
 if (mode === 'stubborn') process.on('SIGTERM', () => {});

@@ -83,6 +83,12 @@ pub(crate) struct Ask {
     /// OD-B15 (run card 3f-2): an OD Next follow-up: the task it continues and its hand-off
     /// transcript (`resolveStrategyHandoff`, `strategyHandoffTranscript`).
     pub od_follow: Option<OdFollow>,
+    /// OD-B19 (card 2b): the body says its message is a continuation directive (`resumeContinuation`).
+    pub resume_continuation: bool,
+    /// OD-B19 (A3): the body's `systemPrompt` (a Spekin project's accepted design-system instructions).
+    pub system_prompt: Option<String>,
+    /// OD-B19: the project's metadata on the OD Next path (a Spekin project's), stated in the bundle.
+    pub project_metadata: Option<Js>,
 }
 
 /// OD-B15: the earlier task an OD Next follow-up continues.
@@ -92,6 +98,16 @@ pub(crate) struct OdFollow {
     /// The earlier task's frozen bundle (the resumed delta is composed against it).
     pub bundle: String,
     pub transcript: String,
+}
+
+/// `isBrowserUseRequested` (browser/browser-use-diagnostics.ts) for one text.
+fn browser_use_requested(text: &str) -> bool {
+    let tagged = text
+        .split(prompt::is_js_space)
+        .any(|word| word == "@agent-browser");
+    tagged
+        || text.contains("Browser tab context:")
+        || text.contains("Use the selected OpenDesign Browser tab as the bound target.")
 }
 
 /// Body keys the web client sends for a plain turn, with the values that keep it plain.
@@ -109,6 +125,16 @@ fn plain_value(key: &str, value: &Js) -> bool {
         // OD-B13: the chat sends the conversation so far on a follow-up turn; a legacy turn only
         // carries it into the request fingerprint (OD Next reads it, and the daemon keeps those).
         "priorTranscript" => matches!(value, Js::Null | Js::Str(_)),
+        // OD-B19 (card 2b): a continuation directive (`od run continue`, the chat's Continue).
+        "resumeContinuation" => matches!(value, Js::Null | Js::Bool(_)),
+        // OD-B19 (A3): a project's design-system instructions; not blank, and not one that asks for the
+        // browser (`isBrowserUseRequested`: its diagnostic is not ported).
+        "systemPrompt" => {
+            matches!(value, Js::Null)
+                || value
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty() && !browser_use_requested(s))
+        }
         "sessionMode" => value.as_str() == Some("design"),
         "submission" | "skillId" | "designSystemId" | "reasoning" | "serviceTier" => {
             matches!(value, Js::Null)
@@ -176,16 +202,6 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
     };
     need("agentId")?;
     let (message, prompt) = (need("message")?, need("currentPrompt")?);
-    // OD-B10: what the ported composer does not compose stays the daemon's.
-    if prompt::may_signal(&message) || prompt::may_signal(&prompt) {
-        return Err(
-            "a turn that names a deck, media or a platform (the daemon adds its blocks for those)"
-                .into(),
-        );
-    }
-    if prompt::may_be_form_answers(&prompt) {
-        return Err("a turn of form answers".into());
-    }
     Ok(Ask {
         project: need("projectId")?,
         conversation: need("conversationId")?,
@@ -201,6 +217,12 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         fingerprint,
         od_next: false,
         od_follow: None,
+        resume_continuation: body.get("resumeContinuation") == Some(&Js::Bool(true)),
+        system_prompt: body
+            .get("systemPrompt")
+            .and_then(Js::as_str)
+            .map(str::to_owned),
+        project_metadata: None,
     })
 }
 
@@ -390,6 +412,110 @@ fn signals_ok(ask: &Ask) -> &'static str {
     }
 }
 
+/// OD-B19: the project and conversation a turn here may have: a plain project (made through the engine
+/// API without metadata), or, on the OD Next path, a project Spekin's Home and New project make
+/// (`spekin_project`); a plain design conversation of it.
+fn project_and_conversation(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String> {
+    let fail = |e: rusqlite::Error| format!("the engine database: {e}");
+    type Row = (i64, Option<String>, Option<String>);
+    let project: Option<Row> = db
+        .query_row(
+            "SELECT (skill_id IS NULL AND design_system_id IS NULL AND custom_instructions IS NULL), \
+                    metadata_json, applied_plugin_snapshot_id FROM projects WHERE id = ?1",
+            [&ask.project],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(fail)?;
+    let Some((bare, metadata, snapshot)) = project else {
+        return Err("a project the engine does not have".into());
+    };
+    let plain = bare == 1 && metadata.is_none() && snapshot.is_none();
+    let pending: Option<i64> = db
+        .query_row(
+            "SELECT pending_prompt IS NULL FROM projects WHERE id = ?1",
+            [&ask.project],
+            |r| r.get(0),
+        )
+        .map_err(fail)?;
+    let spekin =
+        bare == 1 && ask.od_next && spekin_project(metadata.as_deref(), snapshot.as_deref());
+    if !(plain && pending == Some(1)) && !spekin {
+        return Err(if ask.od_next {
+            "a project with a skill, design system, plugin or metadata other than Spekin's own"
+                .into()
+        } else {
+            "a project with a skill, design system, plugin or metadata (on the legacy composer, which does not compose the plugin, skill, stage and metadata blocks yet)".into()
+        });
+    }
+    let conversation: Option<i64> = db
+        .query_row(
+            "SELECT ((applied_plugin_snapshot_id IS NULL OR applied_plugin_snapshot_id IS ?4) \
+               AND COALESCE(session_mode, 'design') = 'design' \
+               AND (?5 = 0 OR intent_signals_json IS NULL OR intent_signals_json = ?3)) \
+               FROM conversations WHERE id = ?1 AND project_id = ?2",
+            // OD-B19 (card 3c): a legacy turn composes the signals a conversation latched.
+            rusqlite::params![
+                ask.conversation,
+                ask.project,
+                signals_ok(ask),
+                snapshot,
+                ask.od_next
+            ],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(fail)?;
+    if conversation != Some(1) {
+        return Err("a conversation that is not a plain one of this project".into());
+    }
+    Ok(())
+}
+
+/// OD-B19: the project Spekin's Home and New project make (`POST /api/projects` with
+/// `metadata.kind = prototype`, `skipDiscoveryBrief` and a pending prompt): the engine binds it to its
+/// automatic default scenario, `example-web-prototype`, and pins that plugin's snapshot. On the OD
+/// Next path the rollout ignores the pin and the bundle only gains the metadata as a fact
+/// (`project-metadata`); the pending prompt is never read at a run start.
+fn spekin_project(metadata: Option<&str>, snapshot: Option<&str>) -> bool {
+    let Some(Js::Obj(entries)) = metadata.and_then(Js::parse) else {
+        return false;
+    };
+    let ok = entries.iter().all(|(key, value)| match key.as_str() {
+        "kind" => value.as_str() == Some("prototype"),
+        "skipDiscoveryBrief" => matches!(value, Js::Bool(_)),
+        "scenarioBinding" => {
+            let Js::Obj(binding) = value else {
+                return false;
+            };
+            binding.iter().all(|(k, v)| match k.as_str() {
+                "schemaVersion" | "boundAt" => matches!(v, Js::Num(_)),
+                "provenance" => v.as_str() == Some("automatic_default"),
+                "pluginId" => v.as_str() == Some("example-web-prototype"),
+                "taskProfile" => v.as_str() == Some("prototype"),
+                "snapshotId" => v.as_str().is_some() && v.as_str() == snapshot,
+                _ => false,
+            }) && value.get("snapshotId").is_some()
+        }
+        _ => false,
+    });
+    ok && entries.iter().any(|(k, _)| k == "kind")
+        && entries.iter().any(|(k, _)| k == "scenarioBinding")
+}
+
+/// OD-B19: a project's metadata as the OD Next bundle states it (`server.ts` 10556); `None` for a
+/// plain project.
+pub(crate) fn project_metadata_of(db: &rusqlite::Connection, project: &str) -> Option<Js> {
+    db.query_row(
+        "SELECT metadata_json FROM projects WHERE id = ?1",
+        [project],
+        |r| r.get::<_, Option<String>>(0),
+    )
+    .ok()
+    .flatten()
+    .and_then(|m| Js::parse(&m))
+}
+
 /// The records that must be plain for this server to take the turn.
 fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
     let db = projects
@@ -402,36 +528,7 @@ fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
 /// submission or agent session yet (OD-B12 reads it for the OD Next create too).
 pub(crate) fn plain_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String> {
     let fail = |e: rusqlite::Error| format!("the engine database: {e}");
-    let project: Option<(i64, i64)> = db
-        .query_row(
-            "SELECT (skill_id IS NULL AND design_system_id IS NULL AND pending_prompt IS NULL \
-               AND metadata_json IS NULL AND custom_instructions IS NULL \
-               AND applied_plugin_snapshot_id IS NULL), 1 FROM projects WHERE id = ?1",
-            [&ask.project],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()
-        .map_err(fail)?;
-    match project {
-        None => return Err("a project the engine does not have".into()),
-        Some((0, _)) => {
-            return Err("a project with a skill, design system, plugin or metadata".into());
-        }
-        Some(_) => {}
-    }
-    let conversation: Option<i64> = db
-        .query_row(
-            "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design' \
-               AND (intent_signals_json IS NULL OR intent_signals_json = ?3)) \
-               FROM conversations WHERE id = ?1 AND project_id = ?2",
-            rusqlite::params![ask.conversation, ask.project, signals_ok(ask)],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(fail)?;
-    if conversation != Some(1) {
-        return Err("a conversation that is not a plain one of this project".into());
-    }
+    project_and_conversation(db, ask)?;
     let count = |sql: &str, id: &str| -> Result<i64, String> {
         db.query_row(sql, [id], |r| r.get(0)).map_err(fail)
     };
@@ -480,34 +577,7 @@ pub(crate) fn turn_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String
         return plain_in(db, ask);
     }
     // The project, the message ids and the submission as for a first turn.
-    let project: Option<i64> = db
-        .query_row(
-            "SELECT (skill_id IS NULL AND design_system_id IS NULL AND pending_prompt IS NULL \
-               AND metadata_json IS NULL AND custom_instructions IS NULL \
-               AND applied_plugin_snapshot_id IS NULL) FROM projects WHERE id = ?1",
-            [&ask.project],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(fail)?;
-    match project {
-        None => return Err("a project the engine does not have".into()),
-        Some(0) => return Err("a project with a skill, design system, plugin or metadata".into()),
-        Some(_) => {}
-    }
-    let conversation: Option<i64> = db
-        .query_row(
-            "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design' \
-               AND (intent_signals_json IS NULL OR intent_signals_json = ?3)) \
-               FROM conversations WHERE id = ?1 AND project_id = ?2",
-            rusqlite::params![ask.conversation, ask.project, signals_ok(ask)],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(fail)?;
-    if conversation != Some(1) {
-        return Err("a conversation that is not a plain one of this project".into());
-    }
+    project_and_conversation(db, ask)?;
     let count = |sql: &str, id: &str| -> Result<i64, String> {
         db.query_row(sql, [id], |r| r.get(0)).map_err(fail)
     };
@@ -581,6 +651,86 @@ pub(crate) fn engine_settings(runs: &Path) -> Result<String, String> {
         return Err("a computer with external MCP servers".into());
     }
     let instructions = read(data.join("app-config.json"))
+        .and_then(|c| {
+            c.get("customInstructions")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
+    if instructions.encode_utf16().count() > 5000 {
+        return Err("custom instructions over 5,000 characters".into());
+    }
+    Ok(instructions)
+}
+
+/// OD-B10, OD-B19: the signals the OD Next composer here does not compose (its deck framework, media
+/// and platform blocks, the form-override wording): such a turn on the OD Next path is the daemon's.
+pub(crate) fn od_next_signals(ask: &Ask) -> Result<(), String> {
+    if prompt::may_signal(&ask.message) || prompt::may_signal(&ask.prompt) {
+        return Err(
+            "an OD Next turn that names a deck, media or a platform (the OD Next deck, media and platform blocks are not ported)"
+                .into(),
+        );
+    }
+    if prompt::may_be_form_answers(&ask.prompt) {
+        return Err(
+            "an OD Next turn of form answers (its form-override wording is not ported)".into(),
+        );
+    }
+    Ok(())
+}
+
+/// OD-B19: the daemon's `CRAFT_DIR` when this server knows it: `<OpenDesign checkout>/craft`.
+/// Under `OD_RESOURCE_ROOT` the daemon resolves its resources elsewhere (not ported): `None`.
+fn craft_dir(od_root: Option<&Path>) -> Option<PathBuf> {
+    if std::env::var_os("OD_RESOURCE_ROOT").is_some_and(|v| !v.is_empty()) {
+        return None;
+    }
+    Some(od_root?.join("craft"))
+}
+
+/// OD-B19 (card 3c): a legacy turn whose effective signals (this turn's, or the conversation's
+/// latched ones) name a deck gets the daemon's typography craft references (craft.ts); when this
+/// server does not know the daemon's craft folder ([`craft_dir`]) the turn is the daemon's.
+fn legacy_deck(projects: &EngineProjects, ask: &Ask, od_root: Option<&Path>) -> Result<(), String> {
+    if craft_dir(od_root).is_some() {
+        return Ok(());
+    }
+    let fresh = if std::env::var("OD_INTENT_SIGNAL_MODE").as_deref() == Ok("legacy") {
+        prompt::intent::detect(&[&ask.message, &ask.prompt])
+    } else {
+        prompt::intent::fresh(&ask.message, &ask.prompt)
+    };
+    let stored = projects
+        .chat()
+        .ok()
+        .and_then(|db| prompt::intent::read(&db, &ask.conversation).ok())
+        .unwrap_or_default();
+    if fresh.deck || stored.deck {
+        return Err("a legacy deck turn (the daemon's craft references are not ported)".into());
+    }
+    Ok(())
+}
+
+/// OD-B19 (card 3c): the engine's settings a legacy prompt reads: the user-level custom instructions,
+/// or why the start is the daemon's: chat memory extraction (it writes memory before the prompt and
+/// after the run), a memory entry this port does not read as the daemon does, an MCP configuration it
+/// may read differently or whose token the daemon would refresh over the network, instructions over
+/// 5,000 UTF-16 units. Enabled external MCP servers go to the project `.mcp.json` at spawn.
+pub(crate) fn legacy_settings(runs: &Path) -> Result<String, String> {
+    let data = runs.parent().unwrap_or(runs);
+    if prompt::memory::config(data).chat_extraction {
+        return Err("a computer that extracts personal memory from chat".into());
+    }
+    prompt::memory::read(data).map_err(|why| {
+        format!("personal memory this server does not read as the engine does ({why})")
+    })?;
+    prompt::mcp::servers(data, now(), false).map_err(|why| {
+        format!("an MCP configuration this server does not read as the engine does ({why})")
+    })?;
+    let instructions = std::fs::read(data.join("app-config.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         .and_then(|c| {
             c.get("customInstructions")
                 .and_then(Value::as_str)
@@ -707,8 +857,24 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
             ));
         }
         ask.od_next = true;
+        od_next_signals(&ask).map_err(refuse)?;
+        // OD-B19: a Spekin project's metadata, as the create reads it (server.ts 10556).
+        ask.project_metadata = projects
+            .chat()
+            .ok()
+            .and_then(|db| project_metadata_of(&db, &ask.project));
     }
-    ask.user_instructions = engine_settings(&projects.runs()).map_err(refuse)?;
+    // OD-B19 (card 3c): a legacy deck turn needs the daemon's craft folder.
+    if !ask.od_next {
+        legacy_deck(projects, &ask, state.od_root.as_deref()).map_err(refuse)?;
+    }
+    // OD-B19 (card 3c): a legacy turn reads the memory and MCP servers its prompt names.
+    ask.user_instructions = if ask.od_next {
+        engine_settings(&projects.runs())
+    } else {
+        legacy_settings(&projects.runs())
+    }
+    .map_err(refuse)?;
     let bin = state
         .agent_bin
         .clone()
@@ -972,6 +1138,8 @@ fn od_next_turn(
         user_instructions: &ask.user_instructions,
         prior_transcript: ask.od_follow.as_ref().map_or("", |f| f.transcript.as_str()),
         continued_from: ask.od_follow.as_ref().map(|f| f.task.as_str()),
+        metadata: ask.project_metadata.as_ref(),
+        system_prompt: ask.system_prompt.as_deref(),
     };
     let created = od_next_create::plan(&od_next_create::Policy::from_process(), &turn, minted)
         .map_err(refuse)?;
@@ -1457,6 +1625,9 @@ struct Seen {
     stdout_seen: bool,
     /// OD-B18: the session this attempt asked claude to resume.
     resume_session: Option<String>,
+    /// OD-B19: the input tokens a continued session last saw (`createPhysicalAgentSessionUsageTracker`
+    /// seeded with `nativeSessionContinuePending.lastInputTokens`).
+    seed_input_tokens: Option<f64>,
     phase: String,
     tool_result_chars: usize,
     /// OD-B13: this attempt's `usage` events (`createPhysicalAgentSessionUsageTracker`).
@@ -1579,7 +1750,17 @@ impl Job {
 
     /// OD-B10: the daemon's legacy prompt for this turn (`prompt::compose`), with the run's done
     /// key, the project's files and folders as the files API lists them, and the engine's address.
-    fn compose(&self, cwd: &Path, key: &str, resume: Option<prompt::Resume>) -> prompt::Composed {
+    ///
+    /// OD-B19 (card 2b): a post-tool continue sends `POST_TOOL_RESUME_CONTINUATION_PROMPT` as both
+    /// the message and the current prompt (server.ts 13951-13956).
+    fn compose(
+        &self,
+        cwd: &Path,
+        key: &str,
+        resume: Option<prompt::Resume>,
+        continuing: bool,
+        legacy: &Legacy,
+    ) -> prompt::Composed {
         let entries = |list: Result<Vec<Value>, _>| -> Vec<prompt::Entry> {
             list.map(|v| v.iter().map(prompt::Entry::from_value).collect())
                 .unwrap_or_default()
@@ -1603,7 +1784,7 @@ impl Job {
                 })
                 .unwrap_or_default()
         };
-        prompt::compose(&prompt::Input {
+        let input = prompt::Input {
             locale: self.ask.locale.as_deref(),
             user_instructions: &self.ask.user_instructions,
             daemon_url: self.engine_url.as_deref().unwrap_or_default(),
@@ -1612,11 +1793,146 @@ impl Job {
             cwd: Some(&cwd),
             files: &files,
             folders: &folders,
-            message: &self.ask.message,
-            current_prompt: &self.ask.prompt,
+            message: if continuing {
+                failure::POST_TOOL_RESUME_CONTINUATION_PROMPT
+            } else {
+                &self.ask.message
+            },
+            current_prompt: if continuing {
+                failure::POST_TOOL_RESUME_CONTINUATION_PROMPT
+            } else {
+                &self.ask.prompt
+            },
             resume,
             task_list: &task_list,
-        })
+        };
+        // OD-B19 (card 3c): the latched intent signals, the personal memory, the connected MCP
+        // servers and (card 2b) the request a continuation directive continues.
+        // OD-B19: a deck turn's craft references and (A3) the body's `systemPrompt`.
+        prompt::compose_turn(
+            &input,
+            &prompt::Extra {
+                signals: legacy.signals,
+                memory: legacy.memory.clone(),
+                mcp_connected: &legacy.mcp,
+                resume_continuation_original_request: legacy.original_request.as_deref(),
+            },
+            &prompt::Turn {
+                craft: legacy.craft.as_ref(),
+                system_prompt: self.ask.system_prompt.as_deref(),
+            },
+        )
+    }
+
+    /// OD-B19 (card 3c, card 2b): what a legacy turn's prompt reads besides its request, in
+    /// `startChatRun`'s order: the intent signals latched on the conversation (`latchConversationIntentSignals`,
+    /// or detected only under `OD_INTENT_SIGNAL_MODE=legacy`), the personal memory, the external MCP
+    /// servers holding a live token, and for a `resumeContinuation` whose session cannot be resumed the
+    /// request the stored session was working on (`resolveResumeContinuationSeed`,
+    /// `userRequestBeforeAssistantMessage`).
+    /// OD-B19: the project `.mcp.json` claude loads, as the daemon writes it before each spawn
+    /// (server.ts 14146-14185): the enabled external MCP servers into a managed project's cwd, or a
+    /// stale file unlinked when none is enabled. A failed write or unlink is only logged.
+    fn project_mcp_json(&self, cwd: &Path) {
+        let data = self
+            .projects
+            .runs()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let projects_dir = data.join("projects");
+        if !prompt::mcp::managed_project_cwd(
+            &cwd.to_string_lossy(),
+            &projects_dir.to_string_lossy(),
+        ) {
+            return;
+        }
+        let Ok(servers) = prompt::mcp::servers(&data, now(), false) else {
+            return;
+        };
+        let target = cwd.join(".mcp.json");
+        match prompt::mcp::claude_mcp_json(&servers) {
+            Some(text) => {
+                let written =
+                    std::fs::create_dir_all(cwd).and_then(|()| std::fs::write(&target, text));
+                if let Err(e) = written {
+                    eprintln!("[mcp-config] failed to write project .mcp.json: {e}");
+                }
+            }
+            None => {
+                if let Err(e) = std::fs::remove_file(&target)
+                    && e.kind() != std::io::ErrorKind::NotFound
+                {
+                    eprintln!("[mcp-config] failed to remove stale .mcp.json: {e}");
+                }
+            }
+        }
+    }
+
+    fn legacy_inputs(&self, ctx: &session::Context, continuing: bool) -> Legacy {
+        if self.on_od_next() {
+            return Legacy::default();
+        }
+        let data = self
+            .projects
+            .runs()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let (message, current) = if continuing {
+            (
+                failure::POST_TOOL_RESUME_CONTINUATION_PROMPT,
+                failure::POST_TOOL_RESUME_CONTINUATION_PROMPT,
+            )
+        } else {
+            (self.ask.message.as_str(), self.ask.prompt.as_str())
+        };
+        let signals = if std::env::var("OD_INTENT_SIGNAL_MODE").as_deref() == Ok("legacy") {
+            prompt::intent::detect(&[message, current])
+        } else {
+            let fresh = prompt::intent::fresh(message, current);
+            self.projects
+                .chat()
+                .ok()
+                .and_then(|db| prompt::intent::latch(&db, &self.ask.conversation, fresh).ok())
+                .unwrap_or(fresh)
+        };
+        let memory = prompt::memory::read(&data).unwrap_or_default();
+        let mcp = prompt::mcp::servers(&data, now(), false)
+            .map(|s| s.connected)
+            .unwrap_or_default();
+        let can_resume = ctx.is_resuming
+            && ctx
+                .resume_session_id
+                .as_deref()
+                .is_some_and(|s| !s.is_empty())
+            && ctx.invalidation.is_none();
+        let anchor = ctx
+            .stored_last_message
+            .as_deref()
+            .filter(|_| self.ask.resume_continuation && !can_resume)
+            .filter(|_| {
+                ctx.stored_session_id
+                    .as_deref()
+                    .is_some_and(|s| !s.is_empty())
+            })
+            .filter(|m| !m.is_empty());
+        let original_request = anchor.and_then(|anchor| {
+            let db = self.projects.chat().ok()?;
+            user_request_before(&db, &self.ask.conversation, anchor)
+        });
+        // OD-B19: the craft references the signals request (`resolveCraftRequirements`,
+        // `loadCraftSections` from the checkout's craft folder).
+        let craft = craft_dir(self.od_root.as_deref()).and_then(|dir| {
+            prompt::craft::load(&dir, &prompt::craft::plain_requirements(signals.deck))
+        });
+        Legacy {
+            signals,
+            memory,
+            mcp,
+            original_request,
+            craft,
+        }
     }
 
     async fn drive(self) -> Option<Job> {
@@ -1686,7 +2002,23 @@ impl Job {
                 stored_stable_hash: None,
                 stored_sections: None,
                 invalidation: None,
+                stored_last_message: None,
             });
+        // OD-B19 (card 2b): a post-tool continue resumes the exact session the interrupted attempt
+        // drove, with its stable prompt hash (`forceInternalResume`, server.ts 12812-12834).
+        let continuing = self.run.lock().attempts.continue_pending.take();
+        let ctx = match &continuing {
+            Some(p) => session::Context {
+                stored_session_id: Some(p.session.clone()),
+                resume_session_id: Some(p.session.clone()),
+                is_resuming: true,
+                stored_stable_hash: Some(p.stable_hash.clone()),
+                stored_sections: session::parse_sections(Some(&p.sections)),
+                invalidation: None,
+                ..ctx
+            },
+            None => ctx,
+        };
         let session = if ctx.is_resuming {
             ctx.resume_session_id.clone().unwrap_or_default()
         } else {
@@ -1757,7 +2089,8 @@ impl Job {
         let resume = ctx.is_resuming.then(|| prompt::Resume {
             stored_hash: ctx.stored_stable_hash.clone(),
         });
-        let mut composed = self.compose(&cwd, &key, resume);
+        let legacy = self.legacy_inputs(&ctx, continuing.is_some());
+        let mut composed = self.compose(&cwd, &key, resume, continuing.is_some(), &legacy);
         // OD-B14/OD-B15: an OD Next run sends its exact final text (the bundle, a resumed delta, the
         // production turn or the cold production bundle) and keeps its records.
         let od_sections = self.od_final_text(&key, &ctx).map(|od| {
@@ -1786,9 +2119,17 @@ impl Job {
         );
         let sections = session::sections(&session::SectionInputs {
             memory_hooks: session::memory_hooks(&data),
+            memory_body: &legacy.memory.body,
+            signals: [
+                legacy.signals.deck,
+                legacy.signals.media,
+                legacy.signals.platform,
+            ],
             user_instructions: &self.ask.user_instructions,
             locale: self.ask.locale.as_deref(),
             runtime_tool_prompt: &tool,
+            craft: legacy.craft.as_ref(),
+            client_system_prompt: self.ask.system_prompt.as_deref(),
         });
         if composed.cache.get("missReason").and_then(Js::as_str) == Some("stable-prompt-changed") {
             composed.cache.set(
@@ -1829,6 +2170,7 @@ impl Job {
             run_start_ms,
             baseline_entry,
         };
+        self.project_mcp_json(&cwd);
         let mut command = tokio::process::Command::new(&self.bin);
         command
             .args(&argv)
@@ -1849,6 +2191,7 @@ impl Job {
         let mut seen = Seen {
             protocol: self.on_od_next().then(|| od_next_run::Protocol::new(&key)),
             resume_session: turn.resumed.then(|| turn.session.clone()),
+            seed_input_tokens: continuing.as_ref().and_then(|p| p.input_tokens),
             phase: "spawn pending".to_owned(),
             ..Seen::default()
         };
@@ -2008,6 +2351,17 @@ impl Job {
                     drop(self.run.stdin.lock().await.take());
                     let group = self.run.lock().child_group;
                     let grace = kill_grace_ms();
+                    // OD-B19: an OD Next run's sub-agent evidence closes when the stopped agent's
+                    // stream ends, after the run has ended: the daemon keeps the facts and the
+                    // coverage on the message only, and drops them for an attempt it retries
+                    // (`publishRuntimeChildEvidenceCoverage`, `tearDownAttemptForRetry`).
+                    let late = self.late_child_evidence(&mut parser);
+                    let attempt = self.run.lock().attempts.started;
+                    let (run, projects, message) = (
+                        self.run.clone(),
+                        self.projects.clone(),
+                        self.ask.assistant_message.clone(),
+                    );
                     tokio::spawn(async move {
                         if let Some(group) = group {
                             signal_group(group, "TERM");
@@ -2021,6 +2375,7 @@ impl Job {
                             signal_group(group, "KILL");
                         }
                         let _ = child.wait().await;
+                        keep_late_events(&run, &projects, &message, attempt, &late).await;
                     });
                     return Outcome {
                         code: Some(1.0),
@@ -2081,6 +2436,26 @@ impl Job {
             watchdog: false,
             spawn_failed: false,
         }
+    }
+
+    /// OD-B19: what an OD Next run's stream would still say about its sub-agents when a watchdog
+    /// stop ends it (`finishOpenChildEvidence` with `timeout`), as the message keeps it.
+    fn late_child_evidence(&self, parser: &mut ClaudeStream) -> Vec<Js> {
+        if !self.on_od_next() {
+            return Vec::new();
+        }
+        let (facts, coverage) = parser.finish_children(Termination::Timeout, now());
+        let coverage = coverage.map(|c| {
+            Js::obj()
+                .with("type", "diagnostic")
+                .with("name", "child_evidence_coverage_v1")
+                .with("coverage", c)
+        });
+        facts
+            .iter()
+            .chain(coverage.iter())
+            .filter_map(|ev| persist::persisted("agent", ev))
+            .collect()
     }
 
     /// The claude callback of `startChatRun` and `emitAgentEvent` for each parsed event.
@@ -2346,12 +2721,18 @@ impl Job {
     }
 
     /// OD-B13: the conversation's agent session row after a delivered (or resumable) turn.
-    fn save_session(&self, seen: &Seen, turn: &Turn) {
+    /// The input tokens this attempt's session saw (`observedInputTokensForSession`).
+    fn session_tokens(seen: &Seen) -> Option<f64> {
         let tokens = super::usage::scan(&seen.usage, None);
-        let tokens = tokens
+        tokens
             .get("input_tokens_effective")
             .and_then(Value::as_f64)
-            .or_else(|| tokens.get("input_tokens").and_then(Value::as_f64));
+            .or_else(|| tokens.get("input_tokens").and_then(Value::as_f64))
+            .or(seen.seed_input_tokens)
+    }
+
+    fn save_session(&self, seen: &Seen, turn: &Turn) {
+        let tokens = Self::session_tokens(seen);
         if let Ok(db) = self.projects.chat() {
             let known: bool = db
                 .query_row(
@@ -2888,7 +3269,9 @@ impl Job {
         }
         let (failure, error_code, decision) =
             self.classify(close.status, code, signal.as_deref(), Some(&runtime_close));
-        let retry = decision.get("shouldRetry").is_some_and(Js::truthy);
+        // OD-B19 (card 2b): `decidePostToolResumeRecovery` before the same-run retry.
+        let post_tool = self.post_tool_decision(close.status, failure.as_ref(), canceled, turn);
+        let retry = post_tool.is_some() || decision.get("shouldRetry").is_some_and(Js::truthy);
         // A transient empty reply that is not retried ends normally (P0-24 Q6).
         let mut status = close.status;
         if close.empty_reply.is_some() && !retry {
@@ -2902,6 +3285,9 @@ impl Job {
             }
         }
         self.run.emit("diagnostic", &runtime_close, now(), true);
+        if let Some(post) = &post_tool {
+            return self.continue_session(pending, seen, turn, &close, post, failure, error_code);
+        }
         if retry {
             let index = decision
                 .get("retryAttemptIndex")
@@ -3050,6 +3436,103 @@ impl Job {
         self.conclude(pending, seen, status, code, signal, work)
             .await;
         Step::Done(next.map(Box::new))
+    }
+
+    /// OD-B19 (card 2b): `decidePostToolResumeRecovery` for this attempt (server.ts 13893-13902): claude
+    /// resumes a session by id, and every attempt here drives one. `None` unless it continues.
+    fn post_tool_decision(
+        &self,
+        status: &str,
+        failure: Option<&Js>,
+        canceled: bool,
+        turn: &Turn,
+    ) -> Option<Js> {
+        let (continues, total, effects) = {
+            let inner = self.run.lock();
+            (
+                inner.attempts.native_continues,
+                inner.attempts.count,
+                inner.ledger.side_effects(),
+            )
+        };
+        let mut side = effects.to_js();
+        side.set("cancelRequested", Js::Bool(canceled));
+        failure::decide_post_tool_resume(
+            &Js::obj()
+                .with("result", failure::run_result_from_status(status))
+                .with("failure", failure.cloned().unwrap_or(Js::Null))
+                .with("continuationAttemptCount", continues)
+                .with("totalRetryAttemptCount", total)
+                .with("sideEffects", side)
+                .with("supportsNativeSessionContinue", true)
+                .with("hasVerifiedAmrContinuation", false)
+                .with("hasNativeSession", !turn.session.is_empty()),
+            random_unit(),
+        )
+        .filter(|d| d.get("shouldRetry").is_some_and(Js::truthy))
+    }
+
+    /// OD-B19 (card 2b): the post-tool native-session continue (server.ts 13903-13958): the retry
+    /// state, the session row the next attempt resumes, its recovery record, the retry frame, then the
+    /// same run again with the continuation prompt and no backoff.
+    #[allow(clippy::too_many_arguments)] // The decision's inputs, as `decide` holds them.
+    fn continue_session(
+        &self,
+        pending: &mut Pending,
+        seen: &Seen,
+        turn: &Turn,
+        close: &Close,
+        post: &Js,
+        failure: Option<Js>,
+        error_code: Option<String>,
+    ) -> Step {
+        let index = post
+            .get("retryAttemptIndex")
+            .and_then(Js::as_f64)
+            .unwrap_or(1.0);
+        {
+            let mut inner = self.run.lock();
+            inner.attempts.origin_failure.clone_from(&failure);
+            inner.attempts.origin_error_code.clone_from(&error_code);
+            inner.attempts.count = index;
+            inner.attempts.native_continues += 1.0;
+            inner.attempts.max_attempts = post.get("retryMaxAttempts").cloned();
+            inner.attempts.strategy = post.get("retryStrategy").cloned();
+            inner.record.retry_attempt_count = Some(index);
+        }
+        self.save_session(seen, turn);
+        self.send(
+            pending,
+            "diagnostic",
+            &session::diagnostic(session::captured_recovery(
+                &turn.session,
+                turn.resumed,
+                now(),
+            )),
+        );
+        if let Some(empty) = &close.empty_reply {
+            self.send(pending, "error", empty);
+        }
+        self.flush(pending);
+        let data = self
+            .analytics_base(post, failure.as_ref(), error_code.as_deref())
+            .with(
+                "retry_reason",
+                post.get("retryReason").cloned().unwrap_or(Js::Null),
+            )
+            .with(
+                "retry_delay_ms",
+                post.get("retryDelayMs").cloned().unwrap_or(Js::Null),
+            );
+        self.run.emit("run_retry_attempted", &data, now(), true);
+        self.run.lock().attempts.continue_pending = Some(super::live::ContinuePending {
+            session: turn.session.clone(),
+            stable_hash: turn.stable_hash.clone(),
+            sections: turn.sections.clone(),
+            input_tokens: Self::session_tokens(seen),
+        });
+        self.tear_down();
+        Step::Again(0)
     }
 
     /// `classifyRunFailure` and `decideSafeRunRetry` over the run's events (with the close
@@ -3465,6 +3948,75 @@ impl Close {
 /// OD-B18: `resolveChatRunInactivityTimeoutMs` for claude (no def default):
 /// `OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS` read as JavaScript's `Number()` reads it (empty is 0, which
 /// turns the watchdog off), floored and capped at 24 h; else 600000.
+/// OD-B19 (card 3c, card 2b): what a legacy turn's prompt reads besides its request.
+#[derive(Default)]
+struct Legacy {
+    signals: prompt::intent::Signals,
+    memory: prompt::memory::Memory,
+    mcp: Vec<prompt::mcp::Server>,
+    original_request: Option<String>,
+    /// OD-B19: the craft references the turn's signals request (a deck: typography).
+    craft: Option<prompt::craft::Craft>,
+}
+
+/// `userRequestBeforeAssistantMessage` (db.ts 2941-2957): the latest user turn before the stored
+/// session's last reply, trimmed; `None` when the anchor is gone or nothing precedes it.
+fn user_request_before(
+    db: &rusqlite::Connection,
+    conversation: &str,
+    assistant: &str,
+) -> Option<String> {
+    let content: Option<String> = db
+        .query_row(
+            "SELECT content FROM messages WHERE conversation_id = ?1 AND role = 'user' \
+               AND position < (SELECT position FROM messages WHERE id = ?2) \
+             ORDER BY position DESC LIMIT 1",
+            rusqlite::params![conversation, assistant],
+            |r| r.get(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+        .flatten();
+    content
+        .map(|c| prompt::js_trim(&c).to_owned())
+        .filter(|c| !c.is_empty())
+}
+
+/// OD-B19: the late events of a stopped attempt, on its message once the run has ended with it; an
+/// attempt the run retried drops them.
+async fn keep_late_events(
+    run: &Arc<LiveRun>,
+    projects: &EngineProjects,
+    message: &str,
+    attempt: u32,
+    late: &[Js],
+) {
+    if late.is_empty() {
+        return;
+    }
+    let until = tokio::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        {
+            let inner = run.lock();
+            if inner.attempts.started != attempt {
+                return;
+            }
+            if inner.ended() {
+                break;
+            }
+        }
+        if tokio::time::Instant::now() >= until {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    if let Ok(mut db) = projects.chat() {
+        let _ = persist::append_batch(&db, message, late, now());
+        let _ = persist::finalize(&mut db, message);
+    }
+}
+
 fn inactivity_timeout_ms() -> u64 {
     match env_number("OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS") {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Clamped first.
@@ -4194,9 +4746,11 @@ impl Job {
                 .as_ref()
                 .map_or("", |f| f.transcript.as_str()),
             tool_token,
+            metadata: self.ask.project_metadata.as_ref(),
         };
-        prompt::od_next::compose(&input(self.claims_tool_token))
-            .or_else(|_| prompt::od_next::compose(&input(true)))
+        let system_prompt = self.ask.system_prompt.as_deref();
+        prompt::od_next::compose_with_system_prompt(&input(self.claims_tool_token), system_prompt)
+            .or_else(|_| prompt::od_next::compose_with_system_prompt(&input(true), system_prompt))
             .unwrap_or_else(|_| prompt::od_next::Composed {
                 prompt: Self::bundle(created),
                 telemetry: Js::Null,
@@ -4551,9 +5105,11 @@ impl Job {
         } else {
             (&p.cold, "bundle", prompt::od_next::bundle_schema())
         };
-        let (stable_hash, stable_sections) = prompt::od_next::stable(
+        // OD-B19 (A3): the production run copies the chat body, `systemPrompt` included.
+        let (stable_hash, stable_sections) = prompt::od_next::stable_with(
             self.engine_url.as_deref().unwrap_or_default(),
             self.claims_tool_token,
+            self.ask.system_prompt.as_deref(),
         );
         let base = Js::obj()
             .with("stablePromptHash", stable_hash.as_str())
