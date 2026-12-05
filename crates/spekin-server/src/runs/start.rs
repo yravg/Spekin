@@ -3713,7 +3713,12 @@ pub(crate) async fn cancel(
         if working {
             inner.cancel_requested = true;
         }
-        (inner.child_group, working && inner.record.od_next.is_some())
+        // Lead review of #155: a finished run keeps its old pid in `child_group`; signalling it could
+        // reach another process group that reused the pid, so only a working run is signalled.
+        (
+            inner.child_group.filter(|_| working),
+            working && inner.record.od_next.is_some(),
+        )
     };
     // OD-B14: the stop cancels the OD Next task first (`cancelStrategyTaskExecution`), so the end
     // event carries the canceled task.
