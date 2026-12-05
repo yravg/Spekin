@@ -247,6 +247,11 @@ function compose(input, derived = {}) {
   const hostProtocol = contracts.renderChatTurnHostProtocolInstructions(input.doneKey, 'ordinary', typeof input.locale === 'string' ? input.locale : undefined);
   const cwdHint = pi.formatDesignFilesWorkspaceHint(input.cwd, input.files, input.folders);
   // OD-B17 (card 4d): a later turn carries the task list an earlier turn last declared.
+  // OD-B21 (card A4): the references kept (resolveSafeProjectAttachments, given here) and the comments as sent.
+  const safeAttachments = input.attachments ?? [];
+  const safeComments = pi.normalizeCommentAttachments(input.comments ?? []);
+  const attachmentHint = pi.formatProjectAttachmentHint(safeAttachments);
+  const commentHint = pi.renderCommentAttachmentHint(safeComments);
   const userRequestPrompt = srv.composeChatUserRequestForAgent(input.message, input.currentPrompt, { skipTranscript: resuming, ...(input.taskList ? { previousTurnTaskList: input.taskList } : {}), ...(input.continuation !== undefined ? { resumeContinuationOriginalRequest: input.continuation } : {}) });
   const { composedPrompt, clientInstructionPrompt } = pi.composeChatAgentTextPayload({
     formOverride,
@@ -263,8 +268,8 @@ function compose(input, derived = {}) {
     linkedDirectoryReferences: '',
     echoGuard: ECHO_GUARD,
     requestOrStageText: userRequestPrompt,
-    projectAttachmentReferences: '',
-    commentAttachmentReferences: '',
+    projectAttachmentReferences: attachmentHint,
+    commentAttachmentReferences: commentHint,
     imageReferences: '',
     strategyInputStage: null,
   });
@@ -285,8 +290,8 @@ function compose(input, derived = {}) {
       { kind: 'pluginStagePrompt', content: '' },
       { kind: 'cwdHint', content: cwdHint, metadata: input.cwd ? [input.cwd] : [] },
       { kind: 'linkedDirsHint', content: '', metadata: [] },
-      { kind: 'attachments', content: '', metadata: [] },
-      { kind: 'commentAttachments', content: '', metadata: [] },
+      { kind: 'attachments', content: attachmentHint, metadata: safeAttachments },
+      { kind: 'commentAttachments', content: commentHint, metadata: safeComments },
       { kind: 'promptImagePaths', content: '', metadata: [] },
     ],
   });
@@ -367,6 +372,25 @@ for (const [i, taskList] of taskLists.entries()) {
     const input = { locale: i === 2 ? 'zh-CN' : null, userInstructions: '', daemonUrl: 'http://127.0.0.1:61535', toolToken: true, doneKey: 'bcae58e337436a2d', cwd: cwds[0], files: [], folders: [], message, currentPrompt: message, resume, taskList };
     cases.push({ name: 'task list ' + i + (resume ? ' resumed' : ''), input, ...compose(input) });
   }
+}
+
+// ---- OD-B21 (card A4): turns with Spekin's references (attachments) and comments (Edit element) ----
+// Comments as Spekin's frame edit sends them (apps/web/src/data/frame-edit.ts), and the shapes the
+// daemon's normaliser folds (no id, no order, blank fields, long text cut, a computed style, a query).
+const meranti = (over = {}) => ({ id: 'c-1', order: 1, filePath: 'gate-log.html', elementId: 'crane-table', selector: 'main > table.crane', label: 'Crane table', comment: 'Make the crane column wider', currentText: 'Crane  Bay\n Shift', pagePosition: { x: 12.4, y: 80.5, width: 640, height: 220.49 }, htmlHint: '<table class="crane">', ...over });
+const referenceTurns = [
+  { name: 'one image reference', attachments: ['references/gate-photo.png'] },
+  { name: 'references in order', attachments: ['references/gate-photo.png', 'notes/yard plan.pdf', 'a.md'] },
+  { name: 'one comment', comments: [meranti()] },
+  { name: 'comments sorted, defaults', comments: [meranti({ id: '', order: 3, label: '', currentText: '', htmlHint: '' }), meranti({ id: 'c-2', order: 1.5, comment: '', intent: '  widen\tthe   bay column  ' }), { filePath: 'x.html', elementId: 'no-selector' }, 'skip me', null] },
+  { name: 'comment long text and style', comments: [meranti({ currentText: 'Bay '.repeat(80), htmlHint: '<td data-crane="'.repeat(20), style: { color: ' #123 ', fontSize: '14px', bogus: 'x', paddingTop: ' ', borderRadius: 'r'.repeat(130) } })] },
+  { name: 'comment as a query', comments: [meranti({ commentContext: 'query', source: 'board-batch', order: -4 })] },
+  { name: 'references and a comment', attachments: ['references/gate-photo.png'], comments: [meranti()], resume: { stored: 'same' } },
+];
+for (const t of referenceTurns) {
+  const message = 'Change the crane table in gate-log.html: make it wider';
+  const input = { locale: null, userInstructions: '', daemonUrl: 'http://127.0.0.1:61535', toolToken: true, doneKey: 'bcae58e337436a2d', cwd: cwds[0], ...fileSets.some, message, currentPrompt: message, resume: t.resume ?? null, ...(t.attachments ? { attachments: t.attachments } : {}), ...(t.comments ? { comments: t.comments } : {}) };
+  cases.push({ name: 'references: ' + t.name, input, ...compose(input) });
 }
 
 // ---- OD-B19 (card 3c): turns whose prompt reads what startChatRun derives for them ----
