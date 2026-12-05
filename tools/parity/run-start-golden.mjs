@@ -239,7 +239,8 @@ async function scenario(engine, sc, server, ports) {
   } finally {
     for (const child of children.reverse()) child.kill('SIGKILL');
     await sleep(200);
-    rmSync(root, { recursive: true, force: true });
+    // A held mock claude (SPEKIN_MOCK_HOLD_MS) may still write its prompt while the folder goes.
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
@@ -380,7 +381,8 @@ async function rustWrittenCreate(sc, server, ports) {
     written.data = data;
     return written;
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    // A held mock claude (SPEKIN_MOCK_HOLD_MS) may still write its prompt while the folder goes.
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
