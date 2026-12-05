@@ -35,6 +35,7 @@ struct Assets {
     resume_follow: String,
     resume_discovery: String,
     handoff_preamble: String,
+    production_signals: String,
 }
 
 fn assets() -> &'static Assets {
@@ -47,6 +48,12 @@ fn assets() -> &'static Assets {
 /// `OD_NEXT_REQUEST_TURN_SCHEMA_V1`.
 pub(crate) fn request_turn_schema() -> &'static str {
     &assets().request_turn_schema
+}
+
+/// The intent signals a production run latches onto its conversation (its own text, scanned as the
+/// user's words, names media).
+pub(crate) fn production_signals() -> &'static str {
+    &assets().production_signals
 }
 
 /// `OD_NEXT_RESUME_REQUEST_SCHEMA`.
@@ -131,7 +138,10 @@ impl Reader<'_> {
             self.at += expected.len();
             Ok(())
         } else {
-            Err(format!("a bundle that is not canonical near byte {}", self.at))
+            Err(format!(
+                "a bundle that is not canonical near byte {}",
+                self.at
+            ))
         }
     }
 
@@ -370,8 +380,10 @@ pub(crate) fn production_turn(
 fn gate_key(client: &str) -> Option<&str> {
     static CELL: OnceLock<Regex> = OnceLock::new();
     let re = CELL.get_or_init(|| {
-        Regex::new(r#"^Plan-to-production continuation:[\s\S]*?<od-production-ready key="([a-f0-9]+)" />"#)
-            .expect("a valid pattern")
+        Regex::new(
+            r#"^Plan-to-production continuation:[\s\S]*?<od-production-ready key="([a-f0-9]+)" />"#,
+        )
+        .expect("a valid pattern")
     });
     re.captures(client)
         .and_then(|c| c.get(1))
@@ -380,7 +392,9 @@ fn gate_key(client: &str) -> Option<&str> {
 
 /// The request gate of a bundle's client prompt, and the client prompt without it (`custom`).
 fn split_client(client: &str) -> (String, &str) {
-    let gate = gate_key(client).map(od_next::production_ready).unwrap_or_default();
+    let gate = gate_key(client)
+        .map(od_next::production_ready)
+        .unwrap_or_default();
     let custom = if !gate.is_empty() && client.starts_with(&gate) {
         &client[gate.len()..]
     } else {
@@ -430,10 +444,7 @@ pub(crate) fn cold_production(
     context.remove("form_override");
     set_slot(context, "prior_transcript", &prior, &[]);
     let lead = format!("{}{payload}", assets().cold_lead);
-    match bundle
-        .child_mut("user_first_prompt")
-        .map(|n| &mut n.body)
-    {
+    match bundle.child_mut("user_first_prompt").map(|n| &mut n.body) {
         Some(Body::Text(text)) => *text = lead,
         _ => return Err("a bundle with no user_first_prompt".into()),
     }
@@ -530,8 +541,18 @@ pub(crate) fn resumed_request(current: &str, previous: &str) -> Result<Option<St
             String::new()
         },
         gate,
-        delta("Runtime tool environment", "runtime_tool_environment", context, prior),
-        delta("Workspace input references", "request_input_facts", context, prior),
+        delta(
+            "Runtime tool environment",
+            "runtime_tool_environment",
+            context,
+            prior,
+        ),
+        delta(
+            "Workspace input references",
+            "request_input_facts",
+            context,
+            prior,
+        ),
         delta("Selected run context", "run_context", context, prior),
         context.slot("form_override").to_owned(),
         delta("Attachment references", "attachments", meta, prior_meta),
@@ -580,7 +601,10 @@ pub(crate) fn handoff_transcript(
         format!("Original user request:\n{original}"),
         format!("Previous host state: {stage}/{outcome}."),
     ];
-    for m in kept.iter().filter(|m| matches!(m.role, "user" | "assistant")) {
+    for m in kept
+        .iter()
+        .filter(|m| matches!(m.role, "user" | "assistant"))
+    {
         let content = super::super::od_next_run::legacy_visible(m.content);
         if m.role == "assistant" {
             let lower = content.to_ascii_lowercase();

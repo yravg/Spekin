@@ -150,10 +150,12 @@ impl Record {
         if let Some(model) = &self.model {
             state.set("model", Js::Str(model.clone()));
         }
-        state = state
-            .with("designSystemSelectionSource", "none")
-            .with("clientType", self.client_type.as_str())
-            .with("workspaceScope", Js::Null);
+        state = state.with("designSystemSelectionSource", "none");
+        // OD-B15: a production run the daemon starts itself has no client type.
+        if !self.client_type.is_empty() {
+            state.set("clientType", Js::from(self.client_type.as_str()));
+        }
+        state.set("workspaceScope", Js::Null);
         for (key, value) in [
             ("promptTelemetry", &self.prompt_telemetry),
             ("promptCache", &self.prompt_cache),

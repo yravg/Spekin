@@ -600,17 +600,7 @@ pub(crate) fn settle(
     } else {
         "ended"
     };
-    let mut facts = Js::obj()
-        .with("physicalStatus", evidence.physical)
-        .with("deliverableValid", evidence.deliverable_valid)
-        .with("truncated", evidence.truncated)
-        .with("todoUnfinished", evidence.todo_unfinished)
-        .with("askedUserQuestion", asked)
-        .with("productionReady", reply.production_ready)
-        .with("emptyReply", js_trim(&reply.visible_text).is_empty());
-    if let Some(intent) = &task.intent {
-        facts.set("executionIntent", Js::from(intent.as_str()));
-    }
+    let facts = settlement_facts(&task, reply, evidence);
     let changed = tx.execute(
         "UPDATE strategy_task_executions
             SET revision = revision + 1,
@@ -642,6 +632,168 @@ pub(crate) fn settle(
     fail_intent(&tx, &task.task)?;
     tx.commit()?;
     Ok(Settled::Ended)
+}
+
+/// `StrategySettlementFactsV2` of a settled turn, in the schema's key order.
+fn settlement_facts(task: &Running, reply: &Reply, evidence: &Evidence<'_>) -> Js {
+    let mut facts = Js::obj()
+        .with("physicalStatus", evidence.physical)
+        .with("deliverableValid", evidence.deliverable_valid)
+        .with("truncated", evidence.truncated)
+        .with("todoUnfinished", evidence.todo_unfinished)
+        .with(
+            "askedUserQuestion",
+            super::question_form::emitted_renderable_question_form(&reply.visible_text),
+        )
+        .with("productionReady", reply.production_ready)
+        .with("emptyReply", js_trim(&reply.visible_text).is_empty());
+    if let Some(intent) = &task.intent {
+        facts.set("executionIntent", Js::from(intent.as_str()));
+    }
+    facts
+}
+
+/// OD-B15: the task a run is the latest run of, while it runs: its id, how many runs it has and its
+/// frozen bundle (what `prepareMarkerContinuation` reads).
+pub(crate) struct TaskOfRun {
+    pub task: String,
+    pub runs: usize,
+    pub bundle: String,
+}
+
+pub(crate) fn task_of_run(db: &Connection, run: &str) -> rusqlite::Result<Option<TaskOfRun>> {
+    let found = db
+        .query_row(
+            "SELECT e.task_execution_id, e.prompt_bundle_text,
+                    (SELECT COUNT(*) FROM strategy_task_runs r WHERE r.task_execution_id = e.task_execution_id)
+               FROM strategy_task_runs m JOIN strategy_task_executions e ON e.task_execution_id = m.task_execution_id
+              WHERE m.run_id = ?1 AND e.latest_run_id = ?1 AND e.outcome = 'running'",
+            [run],
+            |r| {
+                Ok(TaskOfRun {
+                    task: r.get(0)?,
+                    bundle: r.get(1)?,
+                    runs: usize::try_from(r.get::<_, i64>(2)?).unwrap_or_default(),
+                })
+            },
+        )
+        .optional();
+    match found {
+        Err(error) if missing_table(&error) => Ok(None),
+        other => other,
+    }
+}
+
+/// OD-B15: the production run that follows a production-ready marker, as the task records it.
+pub(crate) struct NextRun<'a> {
+    pub run_id: &'a str,
+    /// The production turn (`finalText`, a request turn).
+    pub final_text: &'a str,
+    /// `cold_start_final_text_json`: the cold production bundle's identity.
+    pub cold_json: &'a str,
+}
+
+/// OD-B15 (run card 3f-1), `prepareMarkerContinuation`'s claim: in one `IMMEDIATE` transaction the
+/// source turn is settled `plan_ready` (`continued`), the task moves to the production stage with
+/// the next run as its latest, and the next run's mapping is written with its production turn and
+/// cold bundle. `false` when the turn may not continue (nothing written; settle it as ended).
+pub(crate) fn continue_production(
+    db: &mut Connection,
+    run: &str,
+    reply: &Reply,
+    evidence: &Evidence<'_>,
+    next: &NextRun<'_>,
+    at: f64,
+) -> rusqlite::Result<bool> {
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let Some(task) = running(&tx, run)? else {
+        return Ok(false);
+    };
+    if evidence.physical != "succeeded" || !may_continue(&task, reply) {
+        return Ok(false);
+    }
+    let facts = settlement_facts(&task, reply, evidence);
+    let at = at.max(task.updated_at);
+    let mode = task.mode.clone().unwrap_or_else(|| "simple".to_owned());
+    let intent = task.intent.clone().unwrap_or_else(|| "produce".to_owned());
+    let settled = tx.execute(
+        "UPDATE strategy_task_executions
+            SET revision = revision + 1,
+                route = ?1, input_stage = ?2, outcome = 'plan_ready', execution_mode = ?3, execution_intent = ?4,
+                deliverable_valid = ?5,
+                blocked_reason_codes_json = NULL, blocked_visible_text = NULL,
+                latest_run_id = ?6, updated_at = ?7
+          WHERE task_execution_id = ?8 AND revision = ?9",
+        params![
+            task.route.as_deref().unwrap_or("full_plan"),
+            task.stage,
+            mode,
+            intent,
+            i64::from(evidence.deliverable_valid),
+            run,
+            at,
+            task.task,
+            task.revision,
+        ],
+    )?;
+    if settled != 1 {
+        return Ok(false);
+    }
+    tx.execute(
+        "UPDATE strategy_task_runs SET settlement_reason = 'continued', settlement_facts_json = ?1 WHERE run_id = ?2",
+        params![facts.stringify(), run],
+    )?;
+    let index: i64 = tx.query_row(
+        "SELECT COUNT(*) FROM strategy_task_runs WHERE task_execution_id = ?1",
+        [&task.task],
+        |r| r.get(0),
+    )?;
+    tx.execute(
+        "UPDATE strategy_task_executions
+            SET revision = revision + 1,
+                route = 'full_plan', input_stage = 'production', outcome = 'running', execution_mode = ?1,
+                execution_intent = ?2, deliverable_valid = 0,
+                blocked_reason_codes_json = NULL, blocked_visible_text = NULL,
+                latest_run_id = ?3, updated_at = ?4
+          WHERE task_execution_id = ?5 AND revision = ?6",
+        params![mode, intent, next.run_id, at, task.task, task.revision + 1],
+    )?;
+    #[allow(clippy::cast_precision_loss)] // A prompt's byte count fits a float exactly.
+    let bytes = next.final_text.len() as f64;
+    tx.execute(
+        "INSERT INTO strategy_task_runs (
+            task_execution_id, run_id, input_stage, task_run_index, source_run_id,
+            final_text_kind, final_text_schema, final_text, final_text_utf8_bytes, final_text_sha256, created_at
+          ) VALUES (?1, ?2, 'production', ?3, ?4, 'turn', ?5, ?6, ?7, ?8, ?9)",
+        params![
+            task.task,
+            next.run_id,
+            index,
+            run,
+            super::prompt::od_next_follow::request_turn_schema(),
+            next.final_text,
+            bytes,
+            super::prompt::od_next::sha256_hex(next.final_text),
+            at,
+        ],
+    )?;
+    tx.execute(
+        "UPDATE strategy_task_runs SET cold_start_final_text_json = ?1 WHERE run_id = ?2",
+        params![next.cold_json, next.run_id],
+    )?;
+    tx.commit()?;
+    Ok(true)
+}
+
+/// OD-B15 (run card 3f-3), `persistStrategyResumeText`: the delta a follow-up's first run sent, kept
+/// next to its whole bundle.
+pub(crate) fn keep_resume_text(db: &Connection, run: &str, identity: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE strategy_task_runs SET resume_final_text_json = ?1
+          WHERE run_id = ?2 AND task_run_index = 0 AND resume_final_text_json IS NULL",
+        params![identity, run],
+    )
+    .map(|_| ())
 }
 
 /// `reconcileStrategyTaskRunTerminal`: a failed or stopped run ends its running task.

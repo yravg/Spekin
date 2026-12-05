@@ -613,6 +613,12 @@ const plainTask = { bundle: resumeProbe({ message: 'Make a gate log page [mock:r
 const probeTranscript = transcriptOf('probe', [{ id: 'u1', role: 'user', content: 'SENTINEL-USER' }, { id: 'a1', role: 'assistant', content: 'SENTINEL-REPLY', runId: 'run-2' }], plainTask);
 must(probeTranscript.endsWith('\n\nOriginal user request:\nMake a gate log page [mock:ready]\n\nPrevious host state: production/completed.\n\nuser: SENTINEL-USER\n\nassistant: SENTINEL-REPLY'), 'hand-off transcript shape');
 const handoffPreamble = probeTranscript.slice(0, probeTranscript.indexOf('\n\nOriginal user request:\n'));
+// The intent signals a production run latches onto its conversation (server.ts: the turn's own text
+// is its message and current prompt, scanned as the user's words).
+const signalsOf = (text) => {
+  const texts = [sys.extractUserAuthoredSignalText(text), sys.extractUserAuthoredSignalText(text)];
+  return JSON.stringify({ deck: sys.detectDeckIntentSignal(...texts), media: sys.detectMediaIntentSignal(...texts), platform: sys.detectPlatformIntentSignal(...texts), devicePlatform: contracts.detectOdNextDevicePlatformFromText(...texts) ?? null });
+};
 const followAssets = {
   requestTurnSchema: contracts.OD_NEXT_REQUEST_TURN_SCHEMA_V1,
   resumeRequestSchema: contracts.OD_NEXT_RESUME_REQUEST_SCHEMA,
@@ -632,6 +638,9 @@ for (const [i, locale] of turnLocales.entries()) {
   const text = contracts.composeOdNextMarkerProductionTurn({ taskExecutionId: input.taskExecutionId, taskRunIndex: input.taskRunIndex, hostProtocolText: contracts.renderChatTurnHostProtocolInstructions(input.key, 'od_next_production', locale).text });
   followCases.turns.push({ input, text });
 }
+const productionSignals = signalsOf(followCases.turns[0].text);
+must(followCases.turns.every((t) => signalsOf(t.text) === productionSignals), 'every production turn latches the same intent signals');
+followAssets.productionSignals = productionSignals;
 const firstInputs = (over) => ({ odRoot: FICTIONAL_ROOT, locale: null, model: null, userInstructions: '', daemonUrl: 'http://127.0.0.1:9432', snapshotId: '06984999-a1ea-40b1-b7fb-c4173a01fd59', doneKey: 'b4970ee4017d45aa', message: 'Make a gate log page [mock:ready]', currentPrompt: 'Make a gate log page [mock:ready]', toolToken: true, ...over });
 const coldFirsts = [firstInputs({}), firstInputs({ locale: 'zh-CN', userInstructions: 'Keep the Meranti Yard colours.' }), firstInputs({ model: 'claude-sonnet-4-5', message: 'Gate log ]]> twice', currentPrompt: 'Gate log ]]> twice' }), firstInputs({ locale: 'fr', userInstructions: 'Line\r\nTwo </OD-next-CONTEXT> end ]]> x', priorTranscript: 'user: earlier\n\nassistant: earlier reply' })];
 const plans = ['Plan: one page for the Meranti Yard gate log, with the day\'s entries in a table.\n', 'Plan ]]> with a split\r\nand CRLF', '计划：一页。', '  spaced plan  '];

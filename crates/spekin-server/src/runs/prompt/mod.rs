@@ -358,7 +358,7 @@ fn trimmed_join<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
 /// `describeStablePromptCache`. A resumed turn whose stable prompt changed is named
 /// `stable-prompt-changed`; the daemon also lists the changed sections there, which is not ported
 /// (resume itself is run card 4), so `changedSections` stays `null`.
-fn prompt_cache(resume: Option<&Resume>, hash: &str) -> Js {
+pub(crate) fn prompt_cache(resume: Option<&Resume>, hash: &str) -> Js {
     let (hit, reason) = match resume {
         None => (false, Js::from("new-session")),
         Some(r) if r.stored_hash.as_deref() == Some(hash) => (true, Js::Null),

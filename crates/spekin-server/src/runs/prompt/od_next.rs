@@ -600,21 +600,12 @@ pub(crate) fn compose(input: &Input<'_>) -> Result<Composed, String> {
     let telemetry = exact_send(&prompt, "bundle", &assets().bundle_schema, "request");
     // promptCache: a task run's stable instructions at the start are no composed system prompt, no
     // stable context, the run's own tool prompt and no body `systemPrompt`.
-    let start_tool = runtime_tool_prompt(input.daemon_url, input.tool_token);
-    let stable_hash = sha256_hex(&["", "", js_trim(&start_tool), ""].join(SEP));
+    let (stable_hash, stable_sections) = stable(input.daemon_url, input.tool_token);
     let cache = Js::obj()
         .with("stablePromptHash", stable_hash.as_str())
         .with("hit", false)
         .with("missReason", "new-session")
         .with("changedSections", Js::Null);
-    let digest = sha256_hex(
-        &Js::Arr(vec![Js::Arr(vec![
-            Js::Str("runtimeToolPrompt".into()),
-            Js::Str(start_tool),
-        ])])
-        .stringify(),
-    );
-    let stable_sections = format!("{{\"runtime\":\"{}\"}}", &digest[..16]);
     Ok(Composed {
         prompt,
         telemetry,
@@ -649,6 +640,24 @@ pub(crate) fn exact_send(prompt: &str, kind: &str, schema: &str, stage: &str) ->
             .with("utf8Bytes", bytes),
     );
     telemetry
+}
+
+/// A task run's stable instructions at the start (no composed system prompt, no stable context, the
+/// run's own tool prompt, no body `systemPrompt`): their hash and `agent_sessions.stable_prompt_sections`.
+pub(crate) fn stable(daemon_url: &str, tool_token: bool) -> (String, String) {
+    let start_tool = runtime_tool_prompt(daemon_url, tool_token);
+    let stable_hash = sha256_hex(&["", "", js_trim(&start_tool), ""].join(SEP));
+    let digest = sha256_hex(
+        &Js::Arr(vec![Js::Arr(vec![
+            Js::Str("runtimeToolPrompt".into()),
+            Js::Str(start_tool),
+        ])])
+        .stringify(),
+    );
+    (
+        stable_hash,
+        format!("{{\"runtime\":\"{}\"}}", &digest[..16]),
+    )
 }
 
 /// `renderOdNextProductionReadyInstructions(key)`: the request turn's production-ready gate.

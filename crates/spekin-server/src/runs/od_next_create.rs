@@ -1576,9 +1576,7 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
             .get("priorTranscript")
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default(),
-        continued_from: v
-            .get("continuedFrom")
-            .and_then(serde_json::Value::as_str),
+        continued_from: v.get("continuedFrom").and_then(serde_json::Value::as_str),
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,

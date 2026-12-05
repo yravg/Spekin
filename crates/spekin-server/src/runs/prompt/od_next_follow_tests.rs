@@ -11,7 +11,8 @@ fn golden() -> Value {
 }
 
 fn prefix() -> String {
-    let v: Value = serde_json::from_str(include_str!("../golden/od_next.json")).expect("od_next golden");
+    let v: Value =
+        serde_json::from_str(include_str!("../golden/od_next.json")).expect("od_next golden");
     v["prefix"].as_str().expect("prefix").to_owned()
 }
 
@@ -52,7 +53,11 @@ fn production_turns_are_the_daemons() {
         .expect("turn");
         assert_eq!(text, case["text"].as_str().expect("text"), "{i}");
         let payload = request_turn_payload(&text).expect("payload");
-        assert!(payload.ends_with(&host_protocol(i["key"].as_str().expect("key"), i["locale"].as_str())[2]));
+        assert!(
+            payload.ends_with(
+                &host_protocol(i["key"].as_str().expect("key"), i["locale"].as_str())[2]
+            )
+        );
     }
 }
 
@@ -68,7 +73,10 @@ fn cold_production_bundles_are_the_daemons() {
             case["productionTurn"].as_str().expect("turn"),
         )
         .expect("cold");
-        assert_eq!(out, format!("{prefix}{}", case["bundleTail"].as_str().expect("tail")));
+        assert_eq!(
+            out,
+            format!("{prefix}{}", case["bundleTail"].as_str().expect("tail"))
+        );
         assert_eq!(sha256_hex(&out), case["sha256"].as_str().expect("sha"));
         assert_eq!(parse_bundle(&out).map(|_| ()), Ok(()));
     }
@@ -80,7 +88,10 @@ fn follow_up_bundles_carry_the_prior_transcript() {
     let prefix = prefix();
     for case in g["followUps"].as_array().expect("follow-ups") {
         let out = bundle(&case["input"]);
-        assert_eq!(out, format!("{prefix}{}", case["bundleTail"].as_str().expect("tail")));
+        assert_eq!(
+            out,
+            format!("{prefix}{}", case["bundleTail"].as_str().expect("tail"))
+        );
         assert_eq!(sha256_hex(&out), case["sha256"].as_str().expect("sha"));
     }
 }
@@ -91,7 +102,8 @@ fn resumed_deltas_are_the_daemons() {
     let cases = g["resumed"].as_array().expect("resumed");
     let mut full = 0;
     for case in cases {
-        let got = resumed_request(&bundle(&case["current"]), &bundle(&case["previous"])).expect("parsed");
+        let got =
+            resumed_request(&bundle(&case["current"]), &bundle(&case["previous"])).expect("parsed");
         let want = case["text"].as_str().map(str::to_owned);
         full += usize::from(want.is_none());
         assert_eq!(got, want, "{}", case["name"]);
@@ -121,9 +133,24 @@ fn hand_off_transcripts_are_the_daemons() {
             &said,
         )
         .expect("transcript");
-        assert_eq!(out, case["transcript"].as_str().expect("transcript"), "{}", case["name"]);
+        assert_eq!(
+            out,
+            case["transcript"].as_str().expect("transcript"),
+            "{}",
+            case["name"]
+        );
     }
-    let refused = handoff_transcript("x", "r", "request", "completed", &[Said { role: "assistant", content: "<artifact identifier=\"a\">x</artifact>", run_id: Some("r") }]);
+    let refused = handoff_transcript(
+        "x",
+        "r",
+        "request",
+        "completed",
+        &[Said {
+            role: "assistant",
+            content: "<artifact identifier=\"a\">x</artifact>",
+            run_id: Some("r"),
+        }],
+    );
     assert!(refused.is_err());
 }
 
@@ -135,14 +162,18 @@ fn a_bundle_reads_back_to_its_own_bytes() {
     assert_eq!(serialize(&parsed).expect("rendered"), first);
     assert!(parse_bundle(&first.replace("  <context>", " <context>")).is_err());
     assert!(parse_bundle(&format!("{first}\n")).is_err());
-    assert_eq!(first_prompt(&first).expect("first"), "Make a gate log page [mock:ready]");
+    assert_eq!(
+        first_prompt(&first).expect("first"),
+        "Make a gate log page [mock:ready]"
+    );
 }
 
 #[test]
 fn final_texts_are_kept_as_the_daemon_keeps_them() {
     assert_eq!(
         final_text_json("turn", "s/v1", "a\u{e9}"),
-        "{\"kind\":\"turn\",\"schema\":\"s/v1\",\"text\":\"a\u{e9}\",\"utf8Bytes\":3,\"sha256\":\"".to_owned()
+        "{\"kind\":\"turn\",\"schema\":\"s/v1\",\"text\":\"a\u{e9}\",\"utf8Bytes\":3,\"sha256\":\""
+            .to_owned()
             + &sha256_hex("a\u{e9}")
             + "\"}"
     );

@@ -66,6 +66,12 @@ const SCENARIOS = [
   // OD-B14: a follow-up turn on an OD Next conversation Rust started stays the daemon's (run card 3f);
   // what the daemon writes for it must not depend on who ran the first turn.
   { name: 'od-next then daemon', rollout: 'active', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:v2]', by: 'daemon' }] },
+  // OD-B15 (run cards 3f-1 to 3f-3): a plan reply with the production-ready marker and the production
+  // run that follows it; a follow-up on it with the resumed delta (Rust after Rust); the same
+  // follow-up after the daemon's marker turn and production run (Rust after the daemon).
+  { name: 'od-next marker', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]' }] },
+  { name: 'od-next follow-up', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]' }, { message: 'Change it [mock:v2]' }] },
+  { name: 'od-next after daemon', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]', by: 'daemon' }, { message: 'Change it [mock:v2]' }] },
   {
     name: 'od-next settings',
     message: 'Show the gate log ]]> for Tuesday [mock:md]',
@@ -92,6 +98,7 @@ const NORMALISED = [
   'the status answer is compared as JSON values, its key order not (as the OD-B8 parity gate reads answers); the run folder, events and rows keep the order compared',
   'OD-B13, the end of a run: file times in milliseconds inside JSON text (mtime, and createdAt in a pretty-printed version manifest): <time>; the project\'s files are listed as [path, text] pairs so the version ids in their names are numbered as ids',
   'OD-B14, the end of an OD Next run: the span times inside a task run\'s display timing JSON ("start", "end"): <time>',
+  'OD-B15, follow-up turns: run done keys inside text (key="...", "key is ..."): <key>; the production run\'s assistant message and client request ids (odnext_assistant_ + 32 hex, odnext_run_ + 40 hex, hashes of the task id): <odnext_assistant>, <odnext_run>',
 ];
 
 /** What Rust does not write at parity yet, with the card that brings it (docs/handoff/real-app.md, OD-B9). */
@@ -423,6 +430,22 @@ async function turnsScenario({ engine, sc, data, id, call, OD, API }) {
     }
     const sse = await call(at + '/runs/' + runId + '/events');
     await sleep(1500);
+    // OD-B15 (run card 3f-1): a reply with the production-ready marker hands the task on to a
+    // production run the same server starts; its end event names it (strategyTask.nextRunId).
+    const nextRunId = frames(sse.text).find((f) => f.event === 'end')?.data?.strategyTask?.nextRunId;
+    let production = null;
+    if (nextRunId) {
+      const psse = await call(at + '/runs/' + nextRunId + '/events');
+      await sleep(1500);
+      const pstatus = await call(at + '/runs/' + nextRunId);
+      production = {
+        sse: { type: psse.type, frames: frames(psse.text) },
+        status: JSON.parse(pstatus.text),
+        journal: readFileSync(join(data, 'od', 'runs', nextRunId, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)),
+        state: JSON.parse(readFileSync(join(data, 'od', 'runs', nextRunId, 'state.json'), 'utf8')),
+        runFiles: readdirSync(join(data, 'od', 'runs', nextRunId)).sort(),
+      };
+    }
     if (t.steer !== undefined) turn.steerLate = answer(await call(at + '/runs/' + runId + '/steer', { text: 'too late' }));
     if (t.repeat) {
       turn.repeat = answer(await call(at + '/runs', body));
@@ -441,6 +464,12 @@ async function turnsScenario({ engine, sc, data, id, call, OD, API }) {
       prompts: fresh.filter((n) => n.startsWith('prompt-')).map((n) => readFileSync(join(project, '.mock', n), 'utf8')),
       steered: fresh.filter((n) => n.startsWith('steer-')).map((n) => readFileSync(join(project, '.mock', n), 'utf8')),
     });
+    if (production) {
+      // The mock keeps one prompt a run, named by time: the request turn's, then the production run's.
+      production.prompts = turn.prompts.slice(1);
+      turn.prompts = turn.prompts.slice(0, 1);
+      turn.production = production;
+    }
     out.turns.push(turn);
   }
   const db = new DatabaseSync(join(data, 'od', 'app.sqlite'));
@@ -631,6 +660,10 @@ function normalise(side) {
       s = s.replace(/("(?:start|end)":)\d{12,}/g, '$1"<time>"');
       s = s.replace(/\bmsg_[0-9a-f]{24}\b/g, '<msg>').replace(/\b[0-9a-f]{64}\b/g, '<sha256>').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>');
       if (/^[0-9a-f]{16}$/.test(s)) s = '<key>';
+      // OD-B15: run done keys inside text (a production turn's host protocol, a bundle's gate) and
+      // the production run's ids, which hash the task id.
+      s = s.replace(/key=(\\?")[0-9a-f]{16}(\\?")/g, 'key=$1<key>$2').replace(/key is [0-9a-f]{16}/g, 'key is <key>');
+      s = s.replace(/\bodnext_assistant_[0-9a-f]{32}\b/g, '<odnext_assistant>').replace(/\bodnext_run_[0-9a-f]{40}\b/g, '<odnext_run>');
       return s;
     }
     if (Array.isArray(v)) return v.map((x) => walk(x));
@@ -648,6 +681,16 @@ function compareTurns(sc, daemon, rust) {
     for (const t of side.turns) {
       Object.assign(t, { engine: side.engine, data: side.data });
       t.promptRecords = sc.rollout ? odNextTurnRecords(t) : promptRecords(t);
+      if (t.production) {
+        const p = t.production;
+        Object.assign(p, { engine: side.engine, data: side.data });
+        p.promptRecords = odNextTurnRecords(p);
+        delete p.engine;
+        delete p.data;
+        const wp = { sse: p.sse, journal: p.journal, state: p.state, status: p.status, messages: [], tables: {} };
+        exclude(wp);
+        p.journal = wp.journal;
+      }
       delete t.engine;
       delete t.data;
       const w = { sse: t.sse, journal: t.journal, state: t.state, status: t.status, messages: [], tables: {} };
@@ -662,6 +705,7 @@ function compareTurns(sc, daemon, rust) {
     const n = normalise(side);
     for (const t of n.turns) {
       t.status = sorted(t.status);
+      if (t.production) t.production.status = sorted(t.production.status);
       for (const k of ['steer', 'steerLate', 'steerEmpty']) if (t[k]?.body?.run) t[k].body.run = sorted(t[k].body.run);
     }
     return n;
@@ -673,7 +717,7 @@ function compareTurns(sc, daemon, rust) {
     writeFileSync(join(dump, sc.name + '.rust.json'), JSON.stringify(r, null, 1));
   }
   const diff = differences(d, r);
-  const counts = d.turns.map((t, i) => 'turn ' + (i + 1) + ': SSE ' + t.sse.frames.length + '/' + r.turns[i]?.sse.frames.length + ', prompt ' + t.promptRecords.promptBytes + '/' + r.turns[i]?.promptRecords.promptBytes + ' bytes, ' + t.promptRecords.promptCache.missReason + '/' + r.turns[i]?.promptRecords.promptCache.missReason).join('; ') + '; ' + d.messages.length + '/' + r.messages.length + ' messages, ' + d.sessions.length + '/' + r.sessions.length + ' sessions';
+  const counts = d.turns.map((t, i) => 'turn ' + (i + 1) + ': SSE ' + t.sse.frames.length + '/' + r.turns[i]?.sse.frames.length + ', prompt ' + t.promptRecords.promptBytes + '/' + r.turns[i]?.promptRecords.promptBytes + ' bytes, ' + t.promptRecords.promptCache.missReason + '/' + r.turns[i]?.promptRecords.promptCache.missReason + (t.production ? ', production run SSE ' + t.production.sse.frames.length + '/' + r.turns[i]?.production?.sse.frames.length + ', prompt ' + t.production.promptRecords.promptBytes + '/' + r.turns[i]?.production?.promptRecords.promptBytes + ' bytes, ' + t.production.promptRecords.promptCache.missReason + '/' + r.turns[i]?.production?.promptRecords.promptCache.missReason : '')).join('; ') + '; ' + d.messages.length + '/' + r.messages.length + ' messages, ' + d.sessions.length + '/' + r.sessions.length + ' sessions';
   if (diff.length) {
     console.log('FAIL ' + sc.name + ' (' + counts + '): ' + diff.length + ' difference(s)');
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
