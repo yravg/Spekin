@@ -103,6 +103,13 @@ async fn main() {
             state = state.with_prompt_claiming_tool_token();
         }
     }
+    // OD-B18: runs this server left in flight when it stopped are settled before it serves.
+    let (interrupted, messages) = state.reconcile_interrupted_runs();
+    if interrupted > 0 || messages > 0 {
+        println!(
+            "settled {interrupted} interrupted runs and {messages} messages from the last start"
+        );
+    }
     // Reference images older than thirty days go at start; the app starts the engine first.
     let purge = state.clone();
     tokio::spawn(async move {

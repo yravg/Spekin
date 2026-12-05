@@ -19,6 +19,7 @@ pub(crate) mod od_next;
 pub(crate) mod od_next_follow;
 mod redact;
 pub(crate) use redact::redact_prompt_text;
+pub(crate) use redact::redact_secrets;
 mod telemetry;
 pub(crate) mod todo_recall;
 
@@ -29,7 +30,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use super::js::Js;
-use redact::JS_SPACE;
+pub(crate) use redact::JS_SPACE;
 pub(crate) use redact::is_js_space;
 use telemetry::Section;
 

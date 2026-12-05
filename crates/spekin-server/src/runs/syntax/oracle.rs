@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -195,11 +197,33 @@ fn offset(value: Option<&Value>) -> usize {
 /// The helper the node oracle runs.
 pub(crate) const HELPER: &str = include_str!("oracle.mjs");
 
+/// OD-B18: how long one parser answer may take before the helper is stopped
+/// (`SPEKIN_SYNTAX_HELPER_TIMEOUT_MS`, a positive whole number; 30 s otherwise). The daemon parses
+/// in its own process and has no such bound; a helper that hangs here would hold the run's close.
+const DEFAULT_ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
+
+fn answer_timeout() -> Duration {
+    std::env::var("SPEKIN_SYNTAX_HELPER_TIMEOUT_MS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|ms| *ms > 0)
+        .map_or(DEFAULT_ANSWER_TIMEOUT, Duration::from_millis)
+}
+
+/// The running helper: its process, its input, and its answer lines read on their own thread so a
+/// read can be bounded.
+struct Helper {
+    child: Child,
+    stdin: ChildStdin,
+    answers: Receiver<std::io::Result<String>>,
+}
+
 /// The daemon's parsers, asked through one `node` process per finalizer call.
 pub(crate) struct NodeOracle {
     node: PathBuf,
     package: PathBuf,
-    child: Option<(Child, ChildStdin, BufReader<ChildStdout>)>,
+    child: Option<Helper>,
+    timeout: Duration,
 }
 
 impl NodeOracle {
@@ -210,10 +234,17 @@ impl NodeOracle {
             node,
             package: od_root.join("apps").join("daemon").join("package.json"),
             child: None,
+            timeout: answer_timeout(),
         }
     }
 
-    fn start(&mut self) -> Result<&mut (Child, ChildStdin, BufReader<ChildStdout>), String> {
+    #[cfg(all(test, unix))]
+    fn with_timeout(mut self, timeout: Duration) -> NodeOracle {
+        self.timeout = timeout;
+        self
+    }
+
+    fn start(&mut self) -> Result<&mut Helper, String> {
         if self.child.is_none() {
             let mut child = Command::new(&self.node)
                 .arg("--input-type=module")
@@ -226,38 +257,83 @@ impl NodeOracle {
                 .spawn()
                 .map_err(|e| format!("node could not start: {e}"))?;
             let stdin = child.stdin.take().ok_or("node has no stdin")?;
-            let stdout = BufReader::new(child.stdout.take().ok_or("node has no stdout")?);
-            self.child = Some((child, stdin, stdout));
+            let stdout = child.stdout.take().ok_or("node has no stdout")?;
+            let (tx, answers) = mpsc::channel();
+            std::thread::spawn(move || read_answers(BufReader::new(stdout), &tx));
+            self.child = Some(Helper {
+                child,
+                stdin,
+                answers,
+            });
         }
         self.child
             .as_mut()
             .ok_or_else(|| "node did not start".to_owned())
     }
+
+    /// Stops the helper (a hung or broken one); the next question starts a new one.
+    fn stop(&mut self) {
+        if let Some(mut helper) = self.child.take() {
+            let _ = helper.child.kill();
+            let _ = helper.child.wait();
+        }
+    }
+}
+
+/// Sends each answer line on; an empty string is the helper's end.
+fn read_answers(mut stdout: BufReader<ChildStdout>, tx: &Sender<std::io::Result<String>>) {
+    loop {
+        let mut line = String::new();
+        let read = stdout.read_line(&mut line);
+        let done = !matches!(read, Ok(n) if n > 0);
+        if tx.send(read.map(|_| line)).is_err() || done {
+            return;
+        }
+    }
 }
 
 impl Oracle for NodeOracle {
     fn ask(&mut self, request: &Value) -> Result<Value, String> {
-        let (_, stdin, stdout) = self.start()?;
+        let timeout = self.timeout;
+        let helper = self.start()?;
         let mut line = request.to_string();
         line.push('\n');
-        stdin
+        let written = helper
+            .stdin
             .write_all(line.as_bytes())
-            .and_then(|()| stdin.flush())
-            .map_err(|e| format!("parser helper write: {e}"))?;
-        let mut answer = String::new();
-        let read = stdout
-            .read_line(&mut answer)
-            .map_err(|e| format!("parser helper read: {e}"))?;
-        if read == 0 {
-            return Err("parser helper ended".to_owned());
+            .and_then(|()| helper.stdin.flush());
+        if let Err(e) = written {
+            self.stop();
+            return Err(format!("parser helper write: {e}"));
         }
+        let answer = match helper.answers.recv_timeout(timeout) {
+            Ok(Ok(answer)) if !answer.is_empty() => answer,
+            Ok(Ok(_)) | Err(RecvTimeoutError::Disconnected) => {
+                self.stop();
+                return Err("parser helper ended".to_owned());
+            }
+            Ok(Err(e)) => {
+                self.stop();
+                return Err(format!("parser helper read: {e}"));
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                self.stop();
+                return Err(format!(
+                    "parser helper gave no answer in {} ms",
+                    timeout.as_millis()
+                ));
+            }
+        };
         serde_json::from_str(&answer).map_err(|e| format!("parser helper answer: {e}"))
     }
 }
 
 impl Drop for NodeOracle {
     fn drop(&mut self) {
-        if let Some((mut child, stdin, _)) = self.child.take() {
+        if let Some(Helper {
+            mut child, stdin, ..
+        }) = self.child.take()
+        {
             drop(stdin);
             let _ = child.wait();
         }
@@ -292,4 +368,50 @@ impl Oracle for TapeOracle<'_> {
 #[cfg(test)]
 fn preview(text: &str) -> String {
     text.chars().take(120).collect()
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Instant;
+
+    /// OD-B18: a helper that never answers is stopped after the bound, and the error is what the
+    /// check turns into its `internal_error` outcome; the next question starts a new helper.
+    #[test]
+    fn a_hung_helper_is_stopped_after_the_bound() {
+        let dir = tempfile::tempdir().unwrap();
+        let fake = dir.path().join("node");
+        std::fs::write(&fake, "#!/bin/sh\nexec sleep 30\n").unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut oracle = NodeOracle::new(fake, dir.path()).with_timeout(Duration::from_millis(200));
+        let started = Instant::now();
+        let err = oracle.ask(&json!({"op": "html", "text": ""})).unwrap_err();
+        assert_eq!(err, "parser helper gave no answer in 200 ms");
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
+        assert!(oracle.child.is_none(), "the hung helper is stopped");
+        let again = oracle.ask(&json!({"op": "html", "text": ""})).unwrap_err();
+        assert_eq!(again, "parser helper gave no answer in 200 ms");
+    }
+
+    /// A helper that ends without answering is an error at once, not a wait.
+    #[test]
+    fn a_helper_that_ends_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let fake = dir.path().join("node");
+        std::fs::write(&fake, "#!/bin/sh\nexit 0\n").unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut oracle = NodeOracle::new(fake, dir.path()).with_timeout(Duration::from_secs(20));
+        let started = Instant::now();
+        let err = oracle.ask(&json!({"op": "html", "text": ""})).unwrap_err();
+        assert!(
+            err == "parser helper ended" || err.starts_with("parser helper write"),
+            "{err}"
+        );
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
 }

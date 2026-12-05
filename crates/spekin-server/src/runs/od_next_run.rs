@@ -858,6 +858,8 @@ pub(crate) fn cancel(db: &mut Connection, run: &str, at: f64) -> rusqlite::Resul
 pub(crate) enum Source {
     Filesystem = 1,
     ToolStream = 2,
+    /// OD-B18: a failed or stopped run's outcome nobody measured.
+    Unknown = 4,
 }
 
 /// `recordStrategyRunWriteEvidence`: positive and unknown evidence is sticky.

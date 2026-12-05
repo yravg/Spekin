@@ -65,6 +65,16 @@ pub(crate) struct Record {
     pub error: Option<String>,
     pub error_code: Option<String>,
     pub cancel_origin: Option<String>,
+    /// OD-B18: the failure classification of a failed run (`failureCategory`, `failureDetail`,
+    /// `failureAction`, `retryable`), the watchdog that ended it (`terminalTrigger`), whether the
+    /// next turn can resume its session (`resumable`), and the same-run retries (`retryAttemptCount`).
+    pub failure_category: Option<String>,
+    pub failure_detail: Option<String>,
+    pub failure_action: Option<String>,
+    pub retryable: Option<bool>,
+    pub terminal_trigger: Option<String>,
+    pub resumable: bool,
+    pub retry_attempt_count: Option<f64>,
     pub ended_with_unfinished_work: bool,
     pub user_prompt: String,
     pub client_type: String,
@@ -134,13 +144,13 @@ impl Record {
             .with("signal", opt(&self.signal))
             .with("error", opt(&self.error))
             .with("errorCode", opt(&self.error_code))
-            .with("failureCategory", Js::Null)
-            .with("failureDetail", Js::Null)
-            .with("failureAction", Js::Null)
-            .with("retryable", Js::Null)
+            .with("failureCategory", opt(&self.failure_category))
+            .with("failureDetail", opt(&self.failure_detail))
+            .with("failureAction", opt(&self.failure_action))
+            .with("retryable", self.retryable.map_or(Js::Null, Js::Bool))
             .with("cancelOrigin", opt(&self.cancel_origin))
-            .with("terminalTrigger", Js::Null)
-            .with("resumable", false)
+            .with("terminalTrigger", opt(&self.terminal_trigger))
+            .with("resumable", self.resumable)
             .with("artifactCount", self.artifact_count);
         if let Some(paths) = &self.artifact_paths {
             state.set(
@@ -168,8 +178,12 @@ impl Record {
                 state.set(key, value.clone());
             }
         }
+        let mut state = state.with("cumulativeRetryAttemptCount", 0.0);
+        // OD-B18: set once a same-run retry or a reseed was decided (`retryAttemptCount`).
+        if let Some(count) = self.retry_attempt_count {
+            state.set("retryAttemptCount", Js::Num(count));
+        }
         let mut state = state
-            .with("cumulativeRetryAttemptCount", 0.0)
             .with("manualResumeAttemptCount", 0.0)
             .with("rechargeWaitDurationMs", 0.0);
         for (key, value) in &self.deliverable {
@@ -199,6 +213,30 @@ pub(crate) struct Inner {
     /// The agent's process group, for a stop.
     pub child_group: Option<i32>,
     pub cancel_requested: bool,
+    /// OD-B18: when a stop saw the agent gone (`recordChildExitObserved`), for the status answer.
+    pub child_exit_observed_at: Option<f64>,
+    /// OD-B18: the run's committed side effects, over every attempt (`sideEffectLedger`).
+    pub ledger: super::ledger::Ledger,
+    /// OD-B18: the same-run retries and the resume reseed (`retryAttemptCount`, `retryOriginFailure`,
+    /// `resumeAutoReseeded`, ...), and this attempt's stderr (`failureStderrWindow`, 32 KiB).
+    pub attempts: Attempts,
+    pub stderr_window: String,
+}
+
+/// OD-B18: what a run keeps across its attempts.
+#[derive(Debug, Default)]
+pub(crate) struct Attempts {
+    /// Attempts started (the first is 1).
+    pub started: u32,
+    /// `retryAttemptCount`, `retryMaxAttempts`, `retryStrategy`.
+    pub count: f64,
+    pub max_attempts: Option<Js>,
+    pub strategy: Option<Js>,
+    /// `retryOriginFailure`, `retryOriginErrorCode`: what made attempt 0 retry.
+    pub origin_failure: Option<Js>,
+    pub origin_error_code: Option<String>,
+    /// `resumeAutoReseeded`.
+    pub reseeded: bool,
 }
 
 impl Inner {
@@ -207,6 +245,12 @@ impl Inner {
             self.record.status.as_str(),
             "succeeded" | "failed" | "canceled"
         )
+    }
+
+    /// OD-B18: whether the `end` frame went out. The record turns terminal a little before it
+    /// (the message, the task's end), and a reader that stops at the status would miss it.
+    pub fn ended(&self) -> bool {
+        self.finished() && self.frames.last().is_some_and(|f| f.event == "end")
     }
 }
 
@@ -233,6 +277,10 @@ impl LiveRun {
                 journal_closed: false,
                 child_group: None,
                 cancel_requested: false,
+                child_exit_observed_at: None,
+                ledger: super::ledger::Ledger::default(),
+                attempts: Attempts::default(),
+                stderr_window: String::new(),
             }),
             tx,
             stdin: tokio::sync::Mutex::new(None),
@@ -253,7 +301,7 @@ impl LiveRun {
             .filter(|f| f.id as f64 > cursor)
             .cloned()
             .collect();
-        let rx = (!inner.finished()).then(|| self.tx.subscribe());
+        let rx = (!inner.ended()).then(|| self.tx.subscribe());
         (after, rx)
     }
 
@@ -287,6 +335,8 @@ impl LiveRun {
             timestamp,
         };
         inner.next_id += 1;
+        // OD-B18: `onEventEmitted` folds the side effects before the ring can drop the event.
+        inner.ledger.fold(event, data);
         inner.frames.push(frame.clone());
         if inner.frames.len() > 2000 {
             let extra = inner.frames.len() - 2000;
@@ -328,6 +378,11 @@ impl LiveRun {
 
 /// `atomicWriteJson`: `state.json` written whole beside it and renamed over it, mode 0600.
 pub(crate) fn save_state(folder: &Path, record: &Record) {
+    write_state(folder, &record.state());
+}
+
+/// OD-B18: a run's whole `state.json` (the restart reconcile rewrites one it read).
+pub(crate) fn write_state(folder: &Path, state: &Js) {
     let _ = std::fs::create_dir_all(folder);
     let path = folder.join("state.json");
     let temp = folder.join(format!(
@@ -335,7 +390,7 @@ pub(crate) fn save_state(folder: &Path, record: &Record) {
         std::process::id(),
         crate::projects::new_id()
     ));
-    let text = record.state().stringify() + "\n";
+    let text = state.stringify() + "\n";
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]

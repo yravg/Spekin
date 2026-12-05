@@ -79,6 +79,18 @@ impl EngineProjects {
         self.files.with_file_name("runs")
     }
 
+    /// OD-B18: the marks of the runs this server has in flight (`runs::restart`), in its own
+    /// folder beside the engine's.
+    pub fn in_flight(&self) -> PathBuf {
+        self.own_chat.with_file_name("runs-in-flight")
+    }
+
+    /// OD-B18: the marks of every run this server started, kept after they end: the engine never
+    /// holds such a run in memory, so this server reads it back from disk at any time.
+    pub fn owned_runs(&self) -> PathBuf {
+        self.own_chat.with_file_name("runs-owned")
+    }
+
     /// The engine's database, when it is there. Asked each time: the engine may start later.
     fn engine(&self) -> Option<&Path> {
         self.database.is_file().then_some(self.database.as_path())

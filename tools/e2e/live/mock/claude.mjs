@@ -7,6 +7,7 @@
 //   [mock:md]          answer in Markdown with raw HTML in it, write nothing
 //   [mock:slow]        talk for a minute, write nothing (for Stop)
 //   [mock:stopwrite]   rewrite index.html, version 3, then talk for a minute (for Stop)
+//   [mock:stubborn]    (OD-B18) ignore SIGTERM and talk for a minute (for Stop's SIGKILL)
 //   [mock:fail]        exit 1 with an error on stderr, write nothing
 //   [mock:failwrite]   rewrite index.html, version 4, then exit 1
 //   [mock:ready]       (OD-B15) an OD Next plan that ends with the run's production-ready marker
@@ -20,6 +21,14 @@
 //                      parent_tool_use_id), then write index.html
 //   [mock:steer]       (OD-B13) wait up to 20 s for one more stream-json user line (a steer), keep it
 //                      in .mock/steer-<time>.txt and answer with it, write nothing
+//   [mock:crash]       (OD-B18) die by SIGKILL before any output
+//   [mock:streamerror] (OD-B18) report an upstream error in the stream (a result with is_error after one
+//                      turn), then exit 1
+//   [mock:silent]      (OD-B18) say nothing for two minutes (for the inactivity watchdog)
+//   [mock:flaky]       (OD-B18) the first attempt in a folder fails before any output with an overloaded
+//                      error on stderr (the daemon retries it); later attempts write index.html
+//   [mock:noresume]    (OD-B18) refuse a --resume as claude does when the session is gone (stderr and
+//                      a result with is_error, 0 turns, 0 API time); without --resume write index.html v2
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
 // writes the four planning files; changed interview answers are written into them.
 // A Spekin style prompt (card OD-A5, apps/web/src/style/style-prompts.ts) newer than any marker reads
@@ -321,7 +330,7 @@ if (newest(planningAt)) await planning(text.slice(planningAt));
 if (newest(editAt)) await editElement(text.slice(editAt));
 if (newest(takesAt)) await takes(text.slice(takesAt));
 
-const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet|todo|task)\]/g)];
+const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet|todo|task|crash|streamerror|silent|flaky|noresume|stubborn)\]/g)];
 // OD-B15: an OD Next production turn (resumed, or the cold bundle that quotes the plan) builds.
 const production = /<open_design_request_turn [^>]*stage="production"/.test(text) || text.includes('Resume the accepted plan');
 const mode = production ? 'v1' : marks.length ? marks[marks.length - 1][1] : 'v1';
@@ -333,7 +342,40 @@ if (mode === 'fail' || mode === 'failwrite') {
   process.exit(1);
 }
 
-const slow = mode === 'slow' || mode === 'stopwrite';
+// OD-B18: failures, the watchdog, retries and a refused resume.
+const sessionArg = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : null);
+const sessionId = sessionArg('--resume') ?? sessionArg('--session-id') ?? '00000000-0000-4000-8000-000000000000';
+const line = (frame) => process.stdout.write(JSON.stringify(frame) + '\n');
+if (mode === 'crash') {
+  process.kill(process.pid, 'SIGKILL');
+  await new Promise(() => {});
+}
+if (mode === 'streamerror') {
+  line({ type: 'system', subtype: 'init', session_id: sessionId, model: 'mock-claude', tools: [] });
+  line({ type: 'result', subtype: 'error_during_execution', is_error: true, num_turns: 1, duration_ms: 900, duration_api_ms: 850, result: 'API Error: 500 Internal server error (Meranti mock)', session_id: sessionId });
+  process.exit(1);
+}
+if (mode === 'silent') {
+  await new Promise((resolve) => setTimeout(resolve, 120_000));
+  process.exit(0);
+}
+if (mode === 'flaky') {
+  const { readdir } = await import('node:fs/promises');
+  const tries = (await readdir(join(process.cwd(), '.mock'))).filter((f) => f.startsWith('flaky-')).length;
+  await writeFile(join(process.cwd(), '.mock', 'flaky-' + (tries + 1)), '');
+  if (tries === 0) {
+    console.error('API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}');
+    process.exit(1);
+  }
+}
+if (mode === 'noresume' && argv.includes('--resume')) {
+  console.error('No conversation found with session ID: ' + sessionId);
+  line({ type: 'result', subtype: 'error_during_execution', is_error: true, num_turns: 0, duration_ms: 12, duration_api_ms: 0, result: '', session_id: sessionId });
+  process.exit(1);
+}
+
+if (mode === 'stubborn') process.on('SIGTERM', () => {});
+const slow = mode === 'slow' || mode === 'stopwrite' || mode === 'stubborn';
 
 const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
 // OD-B16: the page with a syntax error in its script, for the deliverable syntax check.
@@ -405,7 +447,7 @@ if (mode === 'steer') {
   const keys = [...text.matchAll(/<od-production-ready key="([a-f0-9]+)" \/>/g)];
   const key = keys.length ? keys[keys.length - 1][1] : 'missing';
   events.push({ type: 'report', content: 'Plan: one page for the Meranti Yard gate log, with the day\'s entries in a table.\n<od-production-ready key="' + key + '" />' });
-} else if (mode === 'slow') talk();
+} else if (mode === 'slow' || mode === 'stubborn') talk();
 else if (mode === 'stopwrite') {
   await write(3);
   talk();
@@ -434,7 +476,7 @@ else if (mode === 'todo') {
   events.push({ type: 'report', content: 'A helper checked the folder first; drew the gate log as index.html.' });
 }
 else {
-  const version = mode === 'v2' ? 2 : 1;
+  const version = mode === 'v2' || mode === 'noresume' ? 2 : 1;
   await write(version);
   events.push({
     type: 'report',
