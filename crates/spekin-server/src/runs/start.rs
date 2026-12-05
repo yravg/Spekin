@@ -93,6 +93,14 @@ pub(crate) struct Ask {
     /// craft, the conversation's signals). The create composes from the same values, so a memory
     /// or MCP file changed between the check and the create cannot make a taken start fail.
     pub od_extras: Option<OdNextExtras>,
+    /// OD-B21 (card A4): the body's `attachments` (project-relative paths, Spekin's references).
+    pub attachments: Vec<String>,
+    /// OD-B21: the body's `commentAttachments` as sent, and normalised (`normalizeCommentAttachments`).
+    pub comments_raw: Js,
+    pub comments: Vec<Js>,
+    /// OD-B21: an OD Next turn's frozen task inputs (its references and the files a follow-up
+    /// inherits), read once at the check.
+    pub task_inputs: Option<super::task_inputs::TaskInputs>,
 }
 
 /// OD-B15: the earlier task an OD Next follow-up continues.
@@ -154,7 +162,13 @@ fn plain_value(key: &str, value: &Js) -> bool {
                             .all(|b| b.is_ascii_alphanumeric() || b".-_:/[]".contains(&b))
                 })
         }
-        "skillIds" | "attachments" | "commentAttachments" => empty_list(value),
+        "skillIds" => empty_list(value),
+        // OD-B21 (card A4): Spekin's references (project-relative paths) and comments (Edit element).
+        // A comment of a kind not ported is refused below (`references::normalize_comments`).
+        "attachments" => value
+            .as_array()
+            .is_some_and(|list| list.iter().all(|a| matches!(a, Js::Str(_)))),
+        "commentAttachments" => matches!(value, Js::Arr(_)),
         // Only the prompt reads the locale (OD-B10 composes it).
         "locale" => matches!(value, Js::Null | Js::Str(_)),
         _ => false,
@@ -183,6 +197,19 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         }
     }
     let fingerprint = request_fingerprint(entries);
+    // OD-B21 (card A4): the references and comments the turn carries.
+    let attachments: Vec<String> = body
+        .get("attachments")
+        .and_then(Js::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(Js::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    let comments_raw = body.get("commentAttachments").cloned().unwrap_or(Js::Null);
+    let comments = super::references::normalize_comments(&comments_raw)?;
     let text = |key: &str| body.get(key).and_then(Js::as_str).map(str::to_owned);
     let need = |key: &str| text(key).ok_or_else(|| format!("no {key}"));
     if body.get("sessionMode").is_none() {
@@ -228,6 +255,10 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
             .map(str::to_owned),
         project_metadata: None,
         od_extras: None,
+        attachments,
+        comments_raw,
+        comments,
+        task_inputs: None,
     })
 }
 
@@ -860,6 +891,22 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
             .chat()
             .ok()
             .and_then(|db| project_metadata_of(&db, &ask.project));
+        // OD-B21 (card A4): the turn's references frozen as the create freezes them, with the files
+        // of the task a follow-up continues; a reference the daemon's freeze refuses is the daemon's
+        // (its automatic rollout runs that turn on its legacy composer).
+        let inherited = match &ask.od_follow {
+            Some(follow) => inherited_inputs(projects, &follow.task).map_err(refuse)?,
+            None => Vec::new(),
+        };
+        let comments = ask.comments_raw.as_array().map_or(0, Vec::len);
+        let inputs = super::task_inputs::TaskInputs::freeze(
+            &projects.folder(&ask.project),
+            &ask.attachments,
+            &inherited,
+            comments,
+        )
+        .map_err(|why| refuse(format!("a reference the engine's freeze refuses ({why})")))?;
+        ask.task_inputs = Some(inputs);
     }
     // OD-B19 (card 3c): a legacy deck turn needs the daemon's craft folder.
     if !ask.od_next {
@@ -879,6 +926,35 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
         .or_else(agent_binary)
         .ok_or_else(|| refuse("a computer without the claude CLI".into()))?;
     Ok(Taken::Start(Box::new(ask), bin))
+}
+
+/// OD-B21 (card A4): the frozen files of the task a follow-up continues
+/// (`loadOdNextTaskInputSnapshot` with the manifest digest its frozen identity names).
+fn inherited_inputs(
+    projects: &EngineProjects,
+    task: &str,
+) -> Result<Vec<super::task_inputs::Frozen>, String> {
+    let db = projects
+        .chat()
+        .map_err(|_| "a server without the engine's database".to_owned())?;
+    let identity: String = db
+        .query_row(
+            "SELECT frozen_input_identity_json FROM strategy_task_executions WHERE task_execution_id = ?1",
+            [task],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("the continued task's identity: {e}"))?;
+    let sha = Js::parse(&identity)
+        .and_then(|j| j.get("taskInputManifestSha256").and_then(Js::as_str).map(str::to_owned))
+        .ok_or("a continued task without its input manifest digest")?;
+    let data = projects
+        .runs()
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default();
+    super::task_inputs::TaskInputs::load(&data.join("od-next-task-inputs"), task, &sha)
+        .map(|files| files.into_iter().map(|(_, f)| f).collect())
+        .map_err(|why| format!("a continued task whose inputs do not load ({why})"))
 }
 
 /// OD-B20: the bundle an OD Next create would compose for this turn, with stand-in ids, or why the
@@ -902,6 +978,7 @@ fn od_next_dry_run(
         .chat()
         .map_err(|_| "a server without the engine's database".to_owned())?;
     let extras = od_next_extras(&db, &data, Some(root), ask)?;
+    let inputs = ask.task_inputs.clone().unwrap_or_default();
     let root = root.to_string_lossy();
     prompt::od_next::compose_with_system_prompt(
         &prompt::od_next::Input {
@@ -919,6 +996,8 @@ fn od_next_dry_run(
             memory_body: &extras.memory,
             craft: extras.craft.as_ref(),
             connected_mcp: &extras.mcp,
+            attachments: &inputs.attachment_facts(),
+            request_input_facts: &inputs.workspace_facts(),
         },
         ask.system_prompt.as_deref(),
     )
@@ -1071,6 +1150,17 @@ pub(crate) async fn start(
             session_mode: "design",
             created_at: created,
             user_snapshot: od_next.as_ref().map(|c| c.message_snapshot.as_str()),
+            attachments_json: {
+                let seeded = super::references::seeded_attachments(
+                    &projects.folder(&ask.project),
+                    &ask.attachments,
+                );
+                (!seeded.is_empty()).then(|| Js::Arr(seeded).stringify())
+            },
+            comment_attachments_json: {
+                let seeded = super::references::seeded_comments(&ask.comments, &ask.comments_raw);
+                (!seeded.is_empty()).then(|| Js::Arr(seeded).stringify())
+            },
         };
         persist::seed(&mut db, &turns, || {
             let t = now();
@@ -1175,6 +1265,7 @@ fn od_next_turn(
             od_next_extras(&db, &data, state.od_root.as_deref(), ask).map_err(refuse)?
         }
     };
+    let no_inputs = super::task_inputs::TaskInputs::default();
     let mut minted = od_next_create::Minted::fresh();
     minted.run_id = run.to_owned();
     let turn = od_next_create::CreateTurn {
@@ -1194,6 +1285,7 @@ fn od_next_turn(
         memory_body: &extras.memory,
         craft: extras.craft.as_ref(),
         connected_mcp: &extras.mcp,
+        inputs: ask.task_inputs.as_ref().unwrap_or(&no_inputs),
     };
     let created = od_next_create::plan(&od_next_create::Policy::from_process(), &turn, minted)
         .map_err(refuse)?;
@@ -1864,6 +1956,9 @@ impl Job {
             resume,
             task_list: &task_list,
         };
+        // OD-B21 (card A4): the references inside the project folder that exist.
+        let attachments =
+            super::references::safe_project_attachments(Path::new(&*cwd), &self.ask.attachments);
         // OD-B19 (card 3c): the latched intent signals, the personal memory, the connected MCP
         // servers and (card 2b) the request a continuation directive continues.
         // OD-B19: a deck turn's craft references and (A3) the body's `systemPrompt`.
@@ -1874,6 +1969,8 @@ impl Job {
                 memory: legacy.memory.clone(),
                 mcp_connected: &legacy.mcp,
                 resume_continuation_original_request: legacy.original_request.as_deref(),
+                attachments: &attachments,
+                comments: &self.ask.comments,
             },
             &prompt::Turn {
                 craft: legacy.craft.as_ref(),
@@ -4808,6 +4905,8 @@ impl Job {
             memory_body: &created.memory_body,
             craft: created.craft.as_ref(),
             connected_mcp: &created.connected_mcp,
+            attachments: &created.attachment_facts,
+            request_input_facts: &created.request_input_facts,
         };
         let system_prompt = self.ask.system_prompt.as_deref();
         prompt::od_next::compose_with_system_prompt(&input(self.claims_tool_token), system_prompt)

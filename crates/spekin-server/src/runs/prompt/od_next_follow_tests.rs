@@ -33,6 +33,8 @@ fn input(i: &Value) -> Input<'_> {
         memory_body: "",
         craft: None,
         connected_mcp: "",
+        attachments: "",
+        request_input_facts: "",
     }
 }
 

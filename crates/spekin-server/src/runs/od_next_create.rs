@@ -1030,6 +1030,9 @@ pub(crate) struct CreateTurn<'a> {
     pub memory_body: &'a str,
     pub craft: Option<&'a crate::runs::prompt::craft::Craft>,
     pub connected_mcp: &'a str,
+    /// OD-B21 (card A4): the turn's frozen references (and a follow-up's inherited files) and its
+    /// comment count.
+    pub inputs: &'a crate::runs::task_inputs::TaskInputs,
 }
 
 /// Everything a create writes and answers.
@@ -1059,6 +1062,10 @@ pub(crate) struct Created {
     pub memory_body: String,
     pub craft: Option<crate::runs::prompt::craft::Craft>,
     pub connected_mcp: String,
+    /// OD-B21 (card A4): the frozen task inputs and the two bundle slots they fill.
+    pub inputs: crate::runs::task_inputs::TaskInputs,
+    pub attachment_facts: String,
+    pub request_input_facts: String,
 }
 
 /// `projectStrategyTask` right after the create: one run, nothing timed yet.
@@ -1161,7 +1168,11 @@ pub(crate) fn plan(
         .unwrap_or_default();
     let package_hash = text(&binding, "packageHash").unwrap_or_default().to_owned();
     let configuration = task_configuration("discovery", turn.locale, turn.model)?;
-    let manifest = task_input_manifest(&minted.task_execution_id, &configuration);
+    let manifest = turn
+        .inputs
+        .manifest(&minted.task_execution_id, &configuration);
+    let attachment_facts = turn.inputs.attachment_facts();
+    let request_input_facts = turn.inputs.workspace_facts();
     let manifest_sha256 = sha256_hex(manifest.as_bytes());
     let snapshot_dir = turn
         .od_data
@@ -1184,6 +1195,8 @@ pub(crate) fn plan(
             memory_body: turn.memory_body,
             craft: turn.craft,
             connected_mcp: turn.connected_mcp,
+            attachments: &attachment_facts,
+            request_input_facts: &request_input_facts,
         },
         turn.system_prompt,
     )?;
@@ -1362,6 +1375,9 @@ pub(crate) fn plan(
         memory_body: turn.memory_body.to_owned(),
         craft: turn.craft.cloned(),
         connected_mcp: turn.connected_mcp.to_owned(),
+        inputs: turn.inputs.clone(),
+        attachment_facts,
+        request_input_facts,
     })
 }
 
@@ -1412,17 +1428,22 @@ pub(crate) fn write(db: &mut Connection, created: &Created) -> Result<(), String
     let root = created.snapshot_dir.parent().ok_or("no task input root")?;
     make_dir(root, true).map_err(|e| format!("od-next-task-inputs: {e}"))?;
     make_dir(&created.snapshot_dir, false).map_err(|e| format!("the task input folder: {e}"))?;
-    let frozen = make_dir(&created.snapshot_dir.join("attachments"), false).and_then(|()| {
-        write_read_only(
-            &created.snapshot_dir.join("manifest.json"),
-            created.manifest.as_bytes(),
-        )
-    });
     let undo = |why: String| {
         let _ = std::fs::remove_dir_all(&created.snapshot_dir);
         why
     };
-    frozen.map_err(|e| undo(format!("the task input manifest: {e}")))?;
+    make_dir(&created.snapshot_dir.join("attachments"), false)
+        .map_err(|e| undo(format!("the task input attachments: {e}")))?;
+    // OD-B21 (card A4): the frozen copies before the manifest that names them.
+    created
+        .inputs
+        .write_files(&created.snapshot_dir)
+        .map_err(undo)?;
+    write_read_only(
+        &created.snapshot_dir.join("manifest.json"),
+        created.manifest.as_bytes(),
+    )
+    .map_err(|e| undo(format!("the task input manifest: {e}")))?;
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(|e| undo(format!("the engine database: {e}")))?;
@@ -1615,6 +1636,7 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
         memory_body: &extras.memory,
         craft: extras.craft.as_ref(),
         connected_mcp: &extras.mcp,
+        inputs: &crate::runs::task_inputs::TaskInputs::default(),
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,

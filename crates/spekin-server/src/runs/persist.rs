@@ -629,6 +629,10 @@ pub(crate) struct Turns<'a> {
     pub created_at: f64,
     /// OD-B14: the applied OD Next snapshot the user's message keeps (`applied_plugin_snapshot_json`).
     pub user_snapshot: Option<&'a str>,
+    /// OD-B21 (card A4): the user turn's references and comments as the run-create seeds them
+    /// (`seededUserMessageAttachmentFields`), `None` when the turn has none.
+    pub attachments_json: Option<String>,
+    pub comment_attachments_json: Option<String>,
 }
 
 /// The next position in a conversation.
@@ -661,9 +665,18 @@ pub(crate) fn seed(
     let at = now();
     let position = next_position(&tx, t.conversation)?;
     tx.execute(
-        "INSERT INTO messages (id, conversation_id, role, content, session_mode, started_at, ended_at, position, created_at) \
-         VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?5, ?6, ?5)",
-        params![t.user_message, t.conversation, t.user_text, t.session_mode, at, position],
+        "INSERT INTO messages (id, conversation_id, role, content, session_mode, started_at, ended_at, position, created_at, attachments_json, comment_attachments_json) \
+         VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?5, ?6, ?5, ?7, ?8)",
+        params![
+            t.user_message,
+            t.conversation,
+            t.user_text,
+            t.session_mode,
+            at,
+            position,
+            t.attachments_json,
+            t.comment_attachments_json
+        ],
     )?;
     if let Some(snapshot) = t.user_snapshot {
         tx.execute(

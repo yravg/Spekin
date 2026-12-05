@@ -522,6 +522,12 @@ pub(crate) struct Extra<'a> {
     /// OD-B18 (card 2b): the request a refused session was working on, when this turn continues it
     /// (`resumeContinuationOriginalRequest`).
     pub resume_continuation_original_request: Option<&'a str>,
+    /// OD-B21 (card A4): the project references inside the project folder that exist
+    /// (`resolveSafeProjectAttachments`), listed after the request (`formatProjectAttachmentHint`).
+    pub attachments: &'a [String],
+    /// OD-B21: the normalised comment attachments (`normalizeCommentAttachments`), stated after
+    /// the request (`renderCommentAttachmentHint`).
+    pub comments: &'a [Js],
 }
 
 /// The composed prompt and what the run records of it.
@@ -644,8 +650,22 @@ pub(crate) fn compose_turn(input: &Input<'_>, extra: &Extra<'_>, turn: &Turn<'_>
         prompt.push_str(&t.echo_guard);
         prompt.push_str("\n\n---\n");
     }
+    let attachment_hint = crate::runs::references::project_attachment_hint(extra.attachments);
+    let comment_hint = crate::runs::references::comment_hint(extra.comments);
     prompt.push_str("# User request\n\n");
     prompt.push_str(&request);
+    prompt.push_str(&attachment_hint);
+    prompt.push_str(&comment_hint);
+    let comment_paths: Vec<String> = extra
+        .comments
+        .iter()
+        .map(|c| {
+            c.get("filePath")
+                .and_then(Js::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect();
     let cwd_paths = input.cwd.map(|c| vec![c.to_owned()]).unwrap_or_default();
     let none = || Some(Vec::new());
     let sections = [
@@ -721,13 +741,15 @@ pub(crate) fn compose_turn(input: &Input<'_>, extra: &Extra<'_>, turn: &Turn<'_>
         },
         Section {
             kind: "attachments",
-            content: "",
-            metadata: none(),
+            content: &attachment_hint,
+            metadata: Some(extra.attachments.to_vec()),
         },
+        // Each comment's file path (its extension) and, in telemetry, its selection kind: every
+        // comment this server composes is an element selection.
         Section {
             kind: "commentAttachments",
-            content: "",
-            metadata: none(),
+            content: &comment_hint,
+            metadata: Some(comment_paths),
         },
         Section {
             kind: "promptImagePaths",
