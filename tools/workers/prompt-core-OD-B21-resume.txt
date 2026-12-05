@@ -1,0 +1,45 @@
+RESUMING. This card was started by an earlier worker that was stopped on 5 Dec when the owner changed the worker model; nothing of its work was discarded. Branch `od-b21-attachments` already holds 9 commits on top of main 46730c0 (run `git log --oneline 46730c0..HEAD`): item 3 (the create composes from the dry run's memory, MCP and craft) is done in e6903a6; the task_inputs and references modules, eligibility, the OD Next freeze, the projection folder, a run_start test, prompt-golden legacy and OD Next reference/comment turns and a task-inputs golden are committed; the last commit 2415e16 is marked WIP: run-start golden scenarios for references and comments and some task-input wiring, left mid-edit and NOT yet checked. Start by reading those commits and the WIP diff, run the checks below to see where it stands, finish what is open, and do not redo what is committed and passing. The live proof od-b21.mjs, the handoff section and the pull request are not done yet.
+
+Worker model (owner rule, 5 Dec 2026): you run as Grok 4.7 Fast. Do not start any sub-agent or other model; never Claude Opus.
+
+You are build worker B21 on Spekin (github.com/yravg/Spekin). Lane: core. Card: OD-B21, "references and comments on a turn in Rust: card A4 (attachments and comment attachments, both paths), then chat memory extraction" (left by OD-B20). One card, one pull request.
+
+Worktree: the current folder (../Spekin-odb21), branch `od-b21-attachments`, cut from main 46730c0. Run `npm ci` first (and `git submodule update --init` if vendor/open-design is empty). Commit as you go so a stop loses little.
+
+Read first: AGENTS.md; docs/handoff/real-app.md sections "OD-B11" (the OD Next bundle), "OD-B19" and "OD-B20" (decisions, known differences, "Left, as cards", Not checked); under OD-B8, "How a run works": "Prompt assembly" parts 3, 7, 8 and 9. The owner's Mac summarises long reads: read those sections in ranges under 100 lines (sed -n a,bp) so you see the exact text. Then crates/spekin-server/src/runs/ (start.rs `plain_value`/`check`/`legacy_settings`/`od_next_extras`/`od_next_dry_run`, prompt/od_next.rs, prompt/mod.rs, prompt/memory.rs, od_next_create.rs), tools/parity/run-start-golden.mjs, tools/parity/prompt-golden.mjs, tools/e2e/live/od-b20.mjs, the mock claude, how Spekin sends references and comments (apps/web), and the daemon sources they cite in vendor/open-design/apps/daemon/src (task-input-snapshot.ts, the bundle's attachments slot, memory-llm.ts) and packages/contracts/src/prompts.
+
+## Your job (card text from OD-B20's "Left, as cards")
+
+1. "Card A4, attachments and comment attachments (both paths; Spekin's references and comments). OD Next: the task-input snapshot's attachment freeze (`task-input-snapshot.ts`: path checks, regular non-symlink files, per-file and per-task byte and count caps, image type by the bytes, `attachments/attachment-NNN.ext` read-only copies with their SHA-256, `requestInputFacts` with `attachmentTransport` in the manifest, the projection folder the run reads, inherited attachments on a follow-up), the bundle's `attachments` slot (`serializeOdNextAttachmentFactsV1`), the resumed delta's "Attachment references" line; the legacy composer's project, comment and image references. Prompt-golden real turns with an image reference and a comment, run-start scenarios, then drop the `attachments`/`commentAttachments` refusal in `plain_value`."
+2. "Chat memory extraction (`chatExtractionEnabled`): the memory written before the prompt and after the run (memory-llm.ts); needs a mock for its LLM call." Only if it fits after item 1 at 100%.
+3. Lead review note on OD-B20: `od_next_turn` reads memory and MCP again after `od_next_dry_run` said Rust takes the run; if those files change in between, the create fails instead of the turn going to the daemon. Either carry the dry run's extras into the create, or write why the window is harmless. Small; do it first.
+
+Build, behind `SPEKIN_ENGINE_RUNS=rust` (default stays `daemon`), byte-equal with the daemon after the listed normalisations (the prompt the mock receives, SSE events, status answers, `state.json`, database rows, written files including the frozen attachment copies and their manifest):
+- Items above, each with prompt-golden cases recorded from the daemon and run-start scenarios; remove each refusal you make obsolete, keep every refusal for what is not at 100% (never two writers for one run, never a short prompt). Attachment edge cases at least: a symlink, a path outside the project, a file over the per-file cap, too many files, an image whose extension lies about its bytes, a follow-up that inherits attachments.
+- Parity: all earlier run-start scenarios stay equal (67/67 now).
+- Do NOT flip the default. Update in the handoff what still blocks `rust` as a default after your card, and answer again plainly: is a normal Spekin user's run (Home idea, New project, chat follow-ups, deck/media/platform words, form answers, references and comments, memory on) now all Rust's with `rust`?
+- A live proof tools/e2e/live/od-b21.mjs on ports 5531/9531/9532 (env OD_B21_WEB_PORT/OD_B21_API_PORT/OD_B21_OD_PORT), from Spekin's own screens: a turn with an image reference, a turn with a comment, a follow-up after them, both modes, mock claude, counting which server started each run and comparing the records (and the frozen attachment files) across the modes, 0 page errors, no sideways scroll.
+- If the card does not fit honestly, ship at 100% in the order 3, 1, 2, and write exactly what is left as cards.
+
+Write an "OD-B21" section in docs/handoff/real-app.md after OD-B20 (status, evidence with measured numbers, known limits, Not checked, next card). Edit only that section and the earlier "Left, as cards", "Known differences" and "What still blocks" lists it changes.
+
+## Checks that must pass
+- `npm run gate` exit 0; `npm run gate:od:fixture` exit 0 (all groups still 100%).
+- `cargo test --release` for the crates you touch, `cargo clippy --release --all-targets -- -D warnings` clean, `cargo fmt --check` clean.
+- Every golden in tools/parity/ (prompt, run-start, od-next-create, syntax, child-evidence, failure, artifact-fs, produced, html-versions, deliverable, usage, timing, status, question-form, claude-stream) equal or current.
+- `node tools/e2e/live/od-b9.mjs` (5411/9411/9412) through `od-b20.mjs` (5521/9521/9522; each proof's ports are in its header) still pass both ways, and your od-b21 proof passes both ways. If your card changes what an earlier proof expects (od-b9, od-b11 and od-b20 count an attachment or comment turn as refused or as the daemon's), update that proof to the new truth and say so in the handoff.
+- GitHub CI runs on Linux: file names that differ only by case, directory sizes, file modes and process signals differ from macOS.
+- The gate's secret scan flags realistic-looking keys; use the `sk-test-FAKE…` form in fixtures. Images, references, comments and memory entries in fixtures are fictional (Meranti Yard) only; generate test images, never copy one from the machine.
+
+## Rules (all workers)
+
+- Work ONLY inside your worktree folder. Never touch other folders, never push to main, never merge any pull request, never force-push, never delete branches or worktrees, never `git reset --hard`, never `rm -rf` outside your own temp folders.
+- Rust core, TS UI, no Python. Business rules in crates/. No secrets, no real client data (fixtures: fictional Meranti Yard only). Everything is public (Apache-2.0). Do not commit OpenDesign prompt text you did not need; fixtures recorded from the daemon are fine (Apache-2.0, NOTICE already lists OpenDesign).
+- Don't edit boards or anything under docs/design/, AGENTS.md, docs/handoff/implementation.md, CI files.
+- Never use ports 5173, 8787, 8790, 8791 (the owner's always-on app). Do NOT run `npm run e2e:live`; the lead runs the full set after your PR. Use only the ports given in your card.
+- Do not start a real (paid) claude run; use the mock claude in tools/e2e/live/mock.
+- `npm run gate` must exit 0. If `src/fonts.test.ts` fails only because of a git-ignored `docs/design/spekin-canvas/project/Index.dc.html`, that file is a local leftover: say so, it is not your failure.
+- Status words only: done, done, part open, done, part blocked, open, blocked. Always list "Not checked".
+- Commit messages end with the line `Worker: grok-4.7 fast (cursor-agent)`. The PR body says the card was started by a Claude Opus 5.5 worker and finished by Grok 4.7 Fast (cursor-agent).
+- After `gh pr create`, run `gh pr checks <n> --watch` and read every job. Green means GitHub CI green. If a job fails: `gh run view <id> --log-failed`, fix, push, watch again.
+- Final report (printed last): PR URL, each check with its measured result (exit codes, counts), what is open, what you did not check.
