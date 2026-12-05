@@ -89,6 +89,10 @@ pub(crate) struct Ask {
     pub system_prompt: Option<String>,
     /// OD-B19: the project's metadata on the OD Next path (a Spekin project's), stated in the bundle.
     pub project_metadata: Option<Js>,
+    /// OD-B21 (lead review of OD-B20): what the dry run at the check read (memory, MCP servers,
+    /// craft, the conversation's signals). The create composes from the same values, so a memory
+    /// or MCP file changed between the check and the create cannot make a taken start fail.
+    pub od_extras: Option<OdNextExtras>,
 }
 
 /// OD-B15: the earlier task an OD Next follow-up continues.
@@ -223,6 +227,7 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
             .and_then(Js::as_str)
             .map(str::to_owned),
         project_metadata: None,
+        od_extras: None,
     })
 }
 
@@ -607,6 +612,7 @@ fn surrogate_escape() -> &'static regex::Regex {
 /// personal memory body (`composeMemoryBody`) and the connected external MCP servers
 /// (`renderConnectedExternalMcpDirective`). A memory or MCP configuration this server does not read
 /// as the daemon does, or a deck turn without the craft folder, is the daemon's.
+#[derive(Debug, Clone)]
 pub(crate) struct OdNextExtras {
     pub fresh: prompt::intent::Signals,
     pub craft: Option<prompt::craft::Craft>,
@@ -865,7 +871,7 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
     // says it takes never fails at its create (a guarded instruction with post-Build semantics, a
     // character XML forbids, a locale not ported: the daemon's).
     if ask.od_next {
-        od_next_dry_run(state, projects, &ask).map_err(refuse)?;
+        ask.od_extras = Some(od_next_dry_run(state, projects, &ask).map_err(refuse)?);
     }
     let bin = state
         .agent_bin
@@ -876,8 +882,13 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
 }
 
 /// OD-B20: the bundle an OD Next create would compose for this turn, with stand-in ids, or why the
-/// daemon's create would refuse it (or compose what this server does not).
-fn od_next_dry_run(state: &AppState, projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
+/// daemon's create would refuse it (or compose what this server does not). Answers what it read, which
+/// the create then composes from (OD-B21).
+fn od_next_dry_run(
+    state: &AppState,
+    projects: &EngineProjects,
+    ask: &Ask,
+) -> Result<OdNextExtras, String> {
     let root = state
         .od_root
         .as_deref()
@@ -911,7 +922,7 @@ fn od_next_dry_run(state: &AppState, projects: &EngineProjects, ask: &Ask) -> Re
         },
         ask.system_prompt.as_deref(),
     )
-    .map(|_| ())
+    .map(|_| extras)
 }
 
 /// `POST /od/api/spekin/served-run-start`: whether `POST /od/api/runs` with this body is this
@@ -1155,9 +1166,14 @@ fn od_next_turn(
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_default();
-    let extras = {
-        let db = projects.chat()?;
-        od_next_extras(&db, &data, state.od_root.as_deref(), ask).map_err(refuse)?
+    // OD-B21: the values the check's dry run composed from (a start taken there never fails here
+    // because a memory or MCP file changed in between); read again only when none were kept.
+    let extras = match ask.od_extras.clone() {
+        Some(extras) => extras,
+        None => {
+            let db = projects.chat()?;
+            od_next_extras(&db, &data, state.od_root.as_deref(), ask).map_err(refuse)?
+        }
     };
     let mut minted = od_next_create::Minted::fresh();
     minted.run_id = run.to_owned();
