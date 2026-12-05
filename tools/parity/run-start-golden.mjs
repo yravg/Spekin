@@ -63,6 +63,9 @@ const SCENARIOS = [
   { name: 'od-next', message: 'Show the notes of the gate log [mock:md]', rollout: 'active' },
   // OD-B14: an OD Next first turn that writes a file.
   { name: 'od-next write', message: 'Make a gate log page', rollout: 'active' },
+  // OD-B14: a follow-up turn on an OD Next conversation Rust started stays the daemon's (run card 3f);
+  // what the daemon writes for it must not depend on who ran the first turn.
+  { name: 'od-next then daemon', rollout: 'active', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:v2]', by: 'daemon' }] },
   {
     name: 'od-next settings',
     message: 'Show the gate log ]]> for Tuesday [mock:md]',
@@ -264,7 +267,8 @@ function readCreate(data, id, answer, runId) {
 
 /** OD-B14: the OD Next tables after the run, bundle texts with their done key as <key>. */
 function strategyRows(db) {
-  const keyed = (s) => typeof s === 'string' ? s.replace(/<od-production-ready key="[0-9a-f]{16}" \/>/g, '<od-production-ready key="<key>" />') : s;
+  // The marker is also kept inside JSON text (resume_final_text_json), its quotes escaped.
+  const keyed = (s) => typeof s === 'string' ? s.replace(/<od-production-ready key=(\\?")[0-9a-f]{16}\1 \/>/g, '<od-production-ready key=$1<key>$1 />') : s;
   const out = {};
   for (const t of [...CREATE_TABLES, 'strategy_task_run_write_evidence', 'strategy_task_intent_resolution']) {
     out[t] = db.prepare('SELECT * FROM "' + t + '"').all().map((r) => Object.fromEntries(Object.entries({ ...r }).map(([k, v]) => [k, keyed(v)])));
@@ -453,10 +457,31 @@ async function turnsScenario({ engine, sc, data, id, call, OD, API }) {
     // (the pages, their inferred sidecars, the AI versions under .file-versions).
     artifacts: Object.fromEntries(['message_artifacts', 'workspace_artifacts', 'chat_artifact_snapshots', 'chat_artifact_blobs'].map((t) => [t, rows('SELECT * FROM ' + t + ' ORDER BY rowid')])),
     projectFiles: Object.entries(projectTree(project)),
+    // OD-B14: the OD Next tasks of the conversation, at the end.
+    strategyRows: sc.rollout ? strategyRows(db) : undefined,
     data,
   });
   db.close();
   return out;
+}
+
+/**
+ * OD-B14: an OD Next turn of a several-turn scenario: the text the agent received, with each run's
+ * done key as <key> (the first turn's bundle is checked against the Rust composer in the single-turn
+ * OD Next scenarios); its promptTelemetry and promptCache fingerprint texts that carry the key, so
+ * they are compared through the prompt and the cache's miss reason.
+ */
+function odNextTurnRecords(t) {
+  if (t.prompts.length !== 1) throw new Error(t.engine + ': the mock received ' + t.prompts.length + ' prompts in one OD Next turn');
+  const sent = t.prompts[0].replace(/^user\nuser\ntext\n/, '');
+  let swapped = sent;
+  for (const key of new Set([...sent.matchAll(/key="([0-9a-f]{16})"/g)].map((m) => m[1]))) swapped = swapped.split(key).join('<key>');
+  const records = { prompt: swapped.split(t.data).join('<data>'), promptBytes: Buffer.byteLength(sent), promptCache: { missReason: t.state.promptCache?.missReason ?? null } };
+  t.state.promptTelemetry = '<promptTelemetry>';
+  t.state.promptCache = '<promptCache>';
+  if (t.status.promptCache) t.status.promptCache = '<promptCache>';
+  delete t.prompts;
+  return records;
 }
 
 function mockPrompts(dir) {
@@ -622,7 +647,7 @@ function compareTurns(sc, daemon, rust) {
   const prepared = [daemon, rust].map((side) => {
     for (const t of side.turns) {
       Object.assign(t, { engine: side.engine, data: side.data });
-      t.promptRecords = promptRecords(t);
+      t.promptRecords = sc.rollout ? odNextTurnRecords(t) : promptRecords(t);
       delete t.engine;
       delete t.data;
       const w = { sse: t.sse, journal: t.journal, state: t.state, status: t.status, messages: [], tables: {} };

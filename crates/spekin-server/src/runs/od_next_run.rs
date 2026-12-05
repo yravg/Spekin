@@ -563,15 +563,6 @@ fn may_continue(task: &Running, reply: &Reply) -> bool {
         && !super::question_form::emitted_renderable_question_form(&reply.visible_text)
 }
 
-/// Whether the turn's reply would start the production run (`markerMayContinue` on success).
-pub(crate) fn continues(db: &Connection, run: &str, reply: &Reply, physical: &str) -> bool {
-    physical == "succeeded"
-        && running(db, run)
-            .ok()
-            .flatten()
-            .is_some_and(|task| may_continue(&task, reply))
-}
-
 /// `settleMarkerTurn` for a turn whose reply does not continue: the verdict, the facts and the
 /// task's next state, in one `IMMEDIATE` transaction.
 ///
@@ -710,7 +701,6 @@ pub(crate) fn cancel(db: &mut Connection, run: &str, at: f64) -> rusqlite::Resul
 pub(crate) enum Source {
     Filesystem = 1,
     ToolStream = 2,
-    Unknown = 4,
 }
 
 /// `recordStrategyRunWriteEvidence`: positive and unknown evidence is sticky.
@@ -788,8 +778,7 @@ fn file_name(value: Option<&Js>) -> Option<String> {
     Some(
         normalized
             .split('/')
-            .filter(|s| !s.is_empty())
-            .next_back()
+            .rfind(|s| !s.is_empty())
             .unwrap_or(trimmed)
             .to_owned(),
     )
@@ -852,6 +841,98 @@ pub(crate) fn child_coverage(termination: &str) -> Js {
         .with("explicitZero", complete)
         .with("limitations", Js::Arr(limitations))
         .with("diagnosticCounts", Js::Arr(counts))
+}
+
+/// The key order of `projectStrategyTask` and its parts (the read side builds them unordered).
+const TASK_KEYS: [&str; 16] = [
+    "taskExecutionId",
+    "display",
+    "strategy",
+    "inputStage",
+    "settlementReason",
+    "settlementFacts",
+    "deliverableValid",
+    "outcome",
+    "route",
+    "executionMode",
+    "executionIntent",
+    "activeRunId",
+    "runMappings",
+    "nextRunId",
+    "terminal",
+    "blockedContext",
+];
+const DISPLAY_KEYS: [&str; 8] = [
+    "id",
+    "currentRunId",
+    "runIds",
+    "revision",
+    "state",
+    "elapsedMs",
+    "observedAt",
+    "ticking",
+];
+const STRATEGY_KEYS: [&str; 4] = ["id", "version", "packageHash", "snapshotId"];
+/// `StrategySettlementFactsV2Schema`'s order.
+const FACT_KEYS: [&str; 12] = [
+    "physicalStatus",
+    "deliverableValid",
+    "truncated",
+    "todoUnfinished",
+    "askedUserQuestion",
+    "productionReady",
+    "emptyReply",
+    "executionIntent",
+    "outputGoal",
+    "deliveryState",
+    "productionSignal",
+    "hostDeliveryFailure",
+];
+const MAPPING_KEYS: [&str; 2] = ["runId", "taskRunIndex"];
+
+fn ordered(
+    value: &serde_json::Value,
+    keys: &[&str],
+    inner: &dyn Fn(&str, &serde_json::Value) -> Js,
+) -> Js {
+    let Some(map) = value.as_object() else {
+        return Js::parse(&value.to_string()).unwrap_or(Js::Null);
+    };
+    let mut out = Js::obj();
+    for key in keys {
+        if let Some(v) = map.get(*key) {
+            out.set(key, inner(key, v));
+        }
+    }
+    for (key, v) in map {
+        if !keys.contains(&key.as_str()) {
+            out.set(key, inner(key, v));
+        }
+    }
+    out
+}
+
+fn plain(value: &serde_json::Value) -> Js {
+    Js::parse(&value.to_string()).unwrap_or(Js::Null)
+}
+
+/// A task projection as JSON in the daemon's key order (SSE frames and `state.json` keep it).
+pub(crate) fn task_in_order(task: &serde_json::Value) -> Js {
+    ordered(task, &TASK_KEYS, &|key, v| match key {
+        "display" => ordered(v, &DISPLAY_KEYS, &|_, v| plain(v)),
+        "strategy" => ordered(v, &STRATEGY_KEYS, &|_, v| plain(v)),
+        "settlementFacts" => ordered(v, &FACT_KEYS, &|_, v| plain(v)),
+        "runMappings" => Js::Arr(
+            v.as_array()
+                .map(|list| {
+                    list.iter()
+                        .map(|m| ordered(m, &MAPPING_KEYS, &|_, v| plain(v)))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        ),
+        _ => plain(v),
+    })
 }
 
 #[cfg(test)]
@@ -941,97 +1022,145 @@ mod tests {
             vec!["index.html".to_owned()]
         );
     }
-}
 
-/// The key order of `projectStrategyTask` and its parts (the read side builds them unordered).
-const TASK_KEYS: [&str; 17] = [
-    "taskExecutionId",
-    "display",
-    "strategy",
-    "inputStage",
-    "settlementReason",
-    "settlementFacts",
-    "deliverableValid",
-    "outcome",
-    "route",
-    "executionMode",
-    "executionIntent",
-    "activeRunId",
-    "runMappings",
-    "nextRunId",
-    "terminal",
-    "blockedContext",
-    "reasonCodes",
-];
-const DISPLAY_KEYS: [&str; 8] = [
-    "id",
-    "currentRunId",
-    "runIds",
-    "revision",
-    "state",
-    "elapsedMs",
-    "observedAt",
-    "ticking",
-];
-const STRATEGY_KEYS: [&str; 4] = ["id", "version", "packageHash", "snapshotId"];
-/// `StrategySettlementFactsV2Schema`'s order.
-const FACT_KEYS: [&str; 12] = [
-    "physicalStatus",
-    "deliverableValid",
-    "truncated",
-    "todoUnfinished",
-    "askedUserQuestion",
-    "productionReady",
-    "emptyReply",
-    "executionIntent",
-    "outputGoal",
-    "deliveryState",
-    "productionSignal",
-    "hostDeliveryFailure",
-];
-const MAPPING_KEYS: [&str; 2] = ["runId", "taskRunIndex"];
+    /// The rows a succeeded OD Next first turn leaves, as the daemon wrote them for the
+    /// `od-next write` run-start scenario (times made up).
+    #[test]
+    fn a_turn_settles_as_the_daemon_settles_it() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE strategy_task_executions (task_execution_id TEXT PRIMARY KEY, revision INTEGER,
+               route TEXT, input_stage TEXT, outcome TEXT, execution_mode TEXT, execution_intent TEXT,
+               deliverable_valid INTEGER, blocked_reason_codes_json TEXT, blocked_visible_text TEXT,
+               latest_run_id TEXT, updated_at INTEGER);
+             CREATE TABLE strategy_task_runs (task_execution_id TEXT, run_id TEXT PRIMARY KEY,
+               input_stage TEXT, display_timing_json TEXT, settlement_reason TEXT, settlement_facts_json TEXT);
+             CREATE TABLE strategy_task_run_write_evidence (task_execution_id TEXT NOT NULL, run_id TEXT NOT NULL,
+               files_written INTEGER NOT NULL, unknown INTEGER NOT NULL, source_mask INTEGER NOT NULL,
+               PRIMARY KEY(task_execution_id, run_id));
+             INSERT INTO strategy_task_executions VALUES ('t', 0, NULL, 'request', 'running', NULL, 'produce',
+               NULL, NULL, NULL, 'r', 1000);
+             INSERT INTO strategy_task_runs VALUES ('t', 'r', 'request', NULL, NULL, NULL);",
+        )
+        .unwrap();
+        lifecycle(&db, "r", Phase::Start, 2000.0, "running", None).unwrap();
+        write_evidence(&db, "r", 1, false, Source::ToolStream).unwrap();
+        write_evidence(&db, "r", 1, false, Source::Filesystem).unwrap();
+        let mut protocol = Protocol::new("abc");
+        protocol.push("Drew the page.");
+        let reply = protocol.finish();
+        let evidence = Evidence {
+            physical: "succeeded",
+            deliverable_valid: true,
+            truncated: false,
+            todo_unfinished: false,
+        };
+        assert_eq!(
+            settle(&mut db, "r", &reply, &evidence, 3000.0, false).unwrap(),
+            Settled::Ended
+        );
+        lifecycle(&db, "r", Phase::End, 3001.0, "succeeded", None).unwrap();
+        let task: (i64, String, String, String, i64, i64) = db
+            .query_row(
+                "SELECT revision, route, outcome, execution_intent, deliverable_valid, updated_at FROM strategy_task_executions",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            task,
+            (
+                3,
+                "full_plan".into(),
+                "completed".into(),
+                "produce".into(),
+                1,
+                3000
+            )
+        );
+        let run: (String, String, String) = db
+            .query_row(
+                "SELECT display_timing_json, settlement_reason, settlement_facts_json FROM strategy_task_runs",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            run.0,
+            r#"{"spans":[{"start":2000,"attempt":0,"end":3001}],"status":"succeeded","done":false,"settledAt":3001}"#
+        );
+        assert_eq!(run.1, "ended");
+        assert_eq!(
+            run.2,
+            r#"{"physicalStatus":"succeeded","deliverableValid":true,"truncated":false,"todoUnfinished":false,"askedUserQuestion":false,"productionReady":false,"emptyReply":false,"executionIntent":"produce"}"#
+        );
+        let evidence: (i64, i64, i64) = db
+            .query_row(
+                "SELECT files_written, unknown, source_mask FROM strategy_task_run_write_evidence",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(evidence, (1, 0, 3));
+        // A settled task is not settled again, and a later failure does not reopen it.
+        assert_eq!(
+            settle(&mut db, "r", &reply, &evidence_failed(), 4000.0, false).unwrap(),
+            Settled::Nothing
+        );
+        assert!(!reconcile_terminal(&mut db, "r", "failed", 4000.0).unwrap());
+    }
 
-fn ordered(
-    value: &serde_json::Value,
-    keys: &[&str],
-    inner: &dyn Fn(&str, &serde_json::Value) -> Js,
-) -> Js {
-    let Some(map) = value.as_object() else {
-        return Js::parse(&value.to_string()).unwrap_or(Js::Null);
-    };
-    let mut out = Js::obj();
-    for key in keys {
-        if let Some(v) = map.get(*key) {
-            out.set(key, inner(key, v));
+    fn evidence_failed() -> Evidence<'static> {
+        Evidence {
+            physical: "failed",
+            deliverable_valid: false,
+            truncated: false,
+            todo_unfinished: false,
         }
     }
-    for (key, v) in map {
-        if !keys.contains(&key.as_str()) {
-            out.set(key, inner(key, v));
-        }
+
+    #[test]
+    fn a_failed_or_stopped_run_ends_its_task() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE strategy_task_executions (task_execution_id TEXT PRIMARY KEY, revision INTEGER,
+               route TEXT, input_stage TEXT, outcome TEXT, execution_mode TEXT, execution_intent TEXT,
+               deliverable_valid INTEGER, blocked_reason_codes_json TEXT, blocked_visible_text TEXT,
+               latest_run_id TEXT, updated_at INTEGER);
+             CREATE TABLE strategy_task_runs (task_execution_id TEXT, run_id TEXT PRIMARY KEY,
+               input_stage TEXT, display_timing_json TEXT, settlement_reason TEXT, settlement_facts_json TEXT);
+             INSERT INTO strategy_task_executions VALUES ('t', 1, NULL, 'request', 'running', NULL, 'produce',
+               NULL, NULL, NULL, 'r', 1000);
+             INSERT INTO strategy_task_runs VALUES ('t', 'r', 'request', NULL, NULL, NULL);
+             INSERT INTO strategy_task_executions VALUES ('u', 1, NULL, 'request', 'running', NULL, 'produce',
+               NULL, NULL, NULL, 's', 1000);
+             INSERT INTO strategy_task_runs VALUES ('u', 's', 'request', NULL, NULL, NULL);",
+        )
+        .unwrap();
+        assert!(reconcile_terminal(&mut db, "r", "failed", 2000.0).unwrap());
+        assert!(cancel(&mut db, "s", 2000.0).unwrap());
+        let rows: Vec<(String, i64, Option<String>, Option<String>)> = db
+            .prepare(
+                "SELECT e.outcome, e.revision, r.settlement_reason, r.settlement_facts_json
+                   FROM strategy_task_executions e JOIN strategy_task_runs r ON r.task_execution_id = e.task_execution_id
+                  ORDER BY e.task_execution_id",
+            )
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                (
+                    "completed".into(),
+                    2,
+                    Some("ended".into()),
+                    Some(r#"{"physicalStatus":"failed"}"#.into())
+                ),
+                ("canceled".into(), 2, Some("canceled".into()), None),
+            ]
+        );
     }
-    out
-}
-
-fn plain(value: &serde_json::Value) -> Js {
-    Js::parse(&value.to_string()).unwrap_or(Js::Null)
-}
-
-/// A task projection as JSON in the daemon's key order (SSE frames and `state.json` keep it).
-pub(crate) fn task_in_order(task: &serde_json::Value) -> Js {
-    ordered(task, &TASK_KEYS, &|key, v| match key {
-        "display" => ordered(v, &DISPLAY_KEYS, &|_, v| plain(v)),
-        "strategy" => ordered(v, &STRATEGY_KEYS, &|_, v| plain(v)),
-        "settlementFacts" => ordered(v, &FACT_KEYS, &|_, v| plain(v)),
-        "runMappings" => Js::Arr(
-            v.as_array()
-                .map(|list| {
-                    list.iter()
-                        .map(|m| ordered(m, &MAPPING_KEYS, &|_, v| plain(v)))
-                        .collect()
-                })
-                .unwrap_or_default(),
-        ),
-        _ => plain(v),
-    })
 }
