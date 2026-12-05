@@ -29,6 +29,7 @@ mod persist;
 mod produced;
 pub(crate) mod prompt;
 mod question_form;
+pub(crate) mod references;
 pub(crate) mod restart;
 mod session;
 mod start;
@@ -37,6 +38,7 @@ mod store;
 mod strategy;
 mod stream;
 mod syntax;
+pub(crate) mod task_inputs;
 mod timing;
 mod usage;
 
