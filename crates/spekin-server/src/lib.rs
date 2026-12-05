@@ -590,6 +590,11 @@ pub fn od_next_prompt_json(input: &str) -> Result<String, String> {
     runs::prompt::od_next::compose_json(input)
 }
 
+/// OD-B12, for the parity tools only: the OD Next create of one first turn (runs/od_next_create.rs).
+pub fn od_next_create_json(input: &str) -> Result<String, String> {
+    runs::od_next_create::create_json(input)
+}
+
 pub fn router(state: AppState) -> Router {
     let hardening = state.config.clone();
     let app = Router::new()

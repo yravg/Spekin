@@ -173,6 +173,12 @@ fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
     let db = projects
         .chat()
         .map_err(|_| "no engine database".to_owned())?;
+    plain_in(&db, ask)
+}
+
+/// The engine's records of a plain first turn: a plain project and conversation, no message,
+/// submission or agent session yet (OD-B12 reads it for the OD Next create too).
+pub(crate) fn plain_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String> {
     let fail = |e: rusqlite::Error| format!("the engine database: {e}");
     let project: Option<(i64, i64)> = db
         .query_row(
@@ -244,7 +250,7 @@ fn surrogate_escape() -> &'static regex::Regex {
 /// The engine's own settings a plain prompt reads, from its data folder (the parent of `runs`):
 /// the user-level custom instructions (`app-config.json`), or why the start is the daemon's:
 /// personal memory to inject or extract (`memory/`), or external MCP servers (`mcp-config.json`).
-fn engine_settings(runs: &Path) -> Result<String, String> {
+pub(crate) fn engine_settings(runs: &Path) -> Result<String, String> {
     let data = runs.parent().unwrap_or(runs);
     let read = |path: PathBuf| -> Option<Value> {
         serde_json::from_slice(&std::fs::read(path).ok()?).ok()
@@ -322,7 +328,7 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<(Ask, Pat
     }
     if !state.od_next_rollout_off {
         return Err(refuse(
-            "an engine whose OD Next rollout is not off (OD Next runs are not ported: the bundle is, runs/prompt/od_next.rs, the run around it is not)".into(),
+            "an engine whose OD Next rollout is not off (OD Next runs are not ported: the bundle and the create are, runs/prompt/od_next.rs and runs/od_next_create.rs, the agent start, settlement and follow-up turns are not)".into(),
         ));
     }
     let mut ask = ask;

@@ -385,7 +385,7 @@ fn stable_context(locale: Option<&str>, user_instructions: &str) -> Result<Strin
 /// `normalizeLocale` (`new Intl.Locale(tag.replaceAll('_', '-')).toString()`, else `und`) for the
 /// tags this port is sure of: none, a two-letter language, or one with a two-letter region.
 /// Anything else (scripts, numeric regions, invalid tags) is refused rather than guessed.
-fn task_locale(locale: Option<&str>) -> Result<String, String> {
+pub(crate) fn task_locale(locale: Option<&str>) -> Result<String, String> {
     let a = assets();
     let Some(tag) = locale.map(js_trim).filter(|t| !t.is_empty()) else {
         return Ok("und".into());
@@ -428,7 +428,7 @@ fn task_locale(locale: Option<&str>) -> Result<String, String> {
 
 /// `safeOptionalConfig` of the model selection: what the task configuration names, or a refusal
 /// when the daemon would throw (a secret-shaped value).
-fn task_model(model: Option<&str>) -> Result<Option<String>, String> {
+pub(crate) fn task_model(model: Option<&str>) -> Result<Option<String>, String> {
     let Some(model) = model.map(js_trim).filter(|m| !m.is_empty()) else {
         return Ok(None);
     };

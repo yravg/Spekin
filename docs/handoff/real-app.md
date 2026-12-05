@@ -1921,7 +1921,7 @@ Recorded from a plain first turn with the rollout on (mock claude), against the 
 
 #### Left, as cards
 
-1. **Run card 3d:** the OD Next create path in Rust: the rollout decision (`evaluateOdNextRollout`, agent version detection), the `od-next-strategy` plugin snapshot, the task input snapshot, the frozen skill package, the strategy task rows with the bundle from `od_next.rs` and the intake, the message's `applied_plugin_snapshot_json`, `state.json` `strategyTask`/`odNextTaskInputSnapshot`, the pipeline-stage frames and `run_devloop_iterations`, `.od-frames` staging. Golden: the two run-start OD Next scenarios with Rust taking the start.
+1. **Run card 3d:** done, shipped dark (tested, not routed), in [OD-B12](#od-b12-the-od-next-create-path-in-rust-5-dec-2026); routing it waits for run cards 4, 3e and 3f. The OD Next create path in Rust: the rollout decision (`evaluateOdNextRollout`, agent version detection), the `od-next-strategy` plugin snapshot, the task input snapshot, the frozen skill package, the strategy task rows with the bundle from `od_next.rs` and the intake, the message's `applied_plugin_snapshot_json`, `state.json` `strategyTask`/`odNextTaskInputSnapshot`, the pipeline-stage frames and `run_devloop_iterations`, `.od-frames` staging. Golden: the two run-start OD Next scenarios with Rust taking the start.
 2. **Run card 3e:** the end of an OD Next run: settlement facts, outcome and revision, write evidence, `strategyTask` and `taskTelemetry` in the status answer (needs run card 4's deliverable check).
 3. **Run card 3f:** OD Next follow-up turns: the production-ready marker, the cold production bundle and the resumed delta (needs run card 4's `agent_sessions` and resume). After 3d to 3f, `npm run app` need not turn the rollout off for `rust`.
 
@@ -1933,6 +1933,92 @@ Recorded from a plain first turn with the rollout on (mock claude), against the 
 - `observe` mode and the other `OD_NEXT_STRATEGY_*` settings (task types, percent, agents, content and behaviour flags): any rollout not off keeps every start with the daemon.
 - The JavaScript-to-Rust regex equivalence beyond the recorded texts (no fuzzing); locales beyond two-letter language and region.
 - A Rust start sending the bundle (no such start exists yet).
+
+### OD-B12: the OD Next create path in Rust (5 Dec 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b12-od-next-create. Read AGENTS.md, then docs/handoff/real-app.md
+sections OD-B11 and OD-B12. The OD Next create (rollout decision, strategy snapshot, task inputs, frozen
+skills, strategy task rows, the 202 answer's and state.json's OD Next fields, pipeline frames, devloop
+rows, .od-frames) is ported to Rust and equal with the daemon (crates/spekin-server/src/runs/od_next_create.rs).
+It ships dark: tested, not routed; Rust still leaves every OD Next start to the daemon. Next: run card 4
+(end-of-run files, agent_sessions and resume, tool token, dedupe), then 3e and 3f, then route the create.
+Checks that must pass: npm run gate, npm run gate:od:fixture, cargo test -p spekin-server --release,
+cargo clippy --release --all-targets -- -D warnings, node tools/parity/od-next-create-golden.mjs,
+node tools/parity/prompt-golden.mjs, node tools/parity/run-start-golden.mjs, and
+SPEKIN_ENGINE_RUNS=rust|daemon node tools/e2e/live/od-b12.mjs (ports 5441/9441/9442).
+```
+
+Run card 3d: everything the daemon writes for a first OD Next turn before the agent starts, in Rust, compared with the daemon byte for byte. The create ships **dark**.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| The rollout decision: the policy from `OD_NEXT_STRATEGY_*` and `NODE_ENV` (JavaScript `Number()` for the percent), the sha256 assignment bucket, the decision object in the daemon's key order | `crates/spekin-server/src/runs/od_next_create.rs` (`Policy`, `evaluate`, `js_number`) |
+| The `od-next-strategy` plugin: manifest, `SKILL.md` adapter, the declared asset roster and its digests, the package hash, the binding per task type, the applied snapshot (`manifestSourceDigest`, refs, pipeline, stage contract); links and drifted assets are refused | same file (`strategy_plugin`, `strategy_binding`, `apply`, `snapshot_json`) |
+| The task input snapshot (`od-next-task-inputs/<task>` and `attachments` 0700, `manifest.json` 0400 and its sha256) and the frozen skill package for an empty selection | same file (`task_configuration`, `task_input_manifest`, `empty_skill_package`) |
+| The plan and the write: `applied_plugin_snapshots`, `strategy_task_executions` (revision 0, running), `strategy_task_runs` (bundle from `od_next.rs`), `strategy_task_frozen_skill_packages`; the message's `applied_plugin_snapshot_json`; `state.json` `strategyTask`/`odNextTaskInputSnapshot`; the 202 answer's `strategyTask`. Files first, then one `IMMEDIATE` transaction; files are removed if it fails | same file (`plan`, `write`, `to_json`) |
+| Before the spawn: the pipeline-stage frames (`pipeline_stage_started`/`completed`), `run_devloop_iterations`, `.od-frames` staging with the daemon's ownership manifest (a shell the user changed, or a control file that is not ours, is left alone) | same file (`pipeline`, `stage_shells`); shells and the deck framework recorded in `runs/od_next_create.json` |
+| A parity binary (never run by the server): one first turn as JSON on stdin, the create as JSON out, `"write": true` writes it into a data folder | `crates/spekin-server/src/bin/spekin-od-next-create.rs`, `spekin_server::od_next_create_json` |
+| The golden recorder: the compiled daemon's rollout, registry, strategy package, apply, task input snapshot and device frame modules run over 43 environments x 6 turns, 6 task types on a made-up plugin and 35 manifests | `tools/parity/od-next-create-golden.mjs` writes `runs/golden/od_next_create.json` and `runs/od_next_create.json` (`--write`; without it, exit 1 if stale) |
+| Rust tests (7) | `crates/spekin-server/src/runs/od_next_create_tests.rs` |
+| The two OD Next run-start scenarios: the daemon's create read at the 202 answer, replayed by Rust byte for byte, and a Rust-written create on its own data folder compared with the daemon's | `tools/parity/run-start-golden.mjs` (`readCreate`, `replayCreate`, `rustWrittenCreate`) |
+| The live proof | `tools/e2e/live/od-b12.mjs`; the mock claude can hold a run open (`SPEKIN_MOCK_HOLD_MS`, `tools/e2e/live/mock/claude.mjs`) so the create is read before the run ends |
+
+Small changes: `agents::agent_ids()` (the agent list for the policy), `od_next::task_locale`/`task_model` and `start::engine_settings` made `pub(crate)`, `start::plain_in` split out of `plain_records`, and the refusal text for an OD Next start now names what is ported.
+
+#### Decision: the create ships dark
+
+Rust can write the create equal with the daemon, but it cannot finish an OD Next run honestly. The end of the run (settlement, outcome and revision, write evidence, the status answer's `strategyTask`: run card 3e) needs run card 4's deliverable check, and follow-up turns (3f) need run card 4's `agent_sessions` and resume. "Rust takes only the create" would mean Rust writes the strategy task at revision 0 and the daemon settles it, so two writers on one run, which the card forbids. So Rust still refuses every start the rollout takes (`start.rs`, reason: the agent start, settlement and follow-up turns are not ported). The default stays `daemon`, and `npm run app` still turns the rollout off for `rust`.
+
+#### Compared, and how
+
+- Unit level (golden from the compiled daemon): policy and decision JSON for 43 environments x 6 turns (258 decisions); `Number()` reading; binding and applied snapshot for 6 task types; drift and links refused; 35 task input manifests (the locales OD-B11 does not canonicalise are skipped, at least 30 compared); the empty skill package identity.
+- Run-start golden, both OD Next scenarios (default, and with settings): (1) the daemon's create is read at the 202 answer (the mock holds the run 3 s) and Rust replays it from the same minted ids and times: every row, the answer, `state.json` fields, the message copy and the files must be equal byte for byte; (2) Rust writes its own create into a fresh data folder (the daemon makes the project and is stopped), and it is compared with the daemon's after the normalisations below.
+- **New normalisation**, in `NORMALISED`: on a create Rust wrote itself, the run done key inside the bundle (`<od-production-ready key="...">`) becomes `<key>` like the done key already does (it is random per run); and the strategy task rows' `revision` and `display_timing_json`, which the agent start sets and a create does not, are left out there and compared in the replay only.
+- Live: `od-b12.mjs` reads the daemon's create mid-run, replays it in Rust, checks the folder and file modes (700, 700, 400) and the agent-start fields, then writes a normalised create per mode to `tools/e2e/out/od-b12-create-<mode>.json` and compares the two modes.
+
+#### Known differences and limits
+
+- Not routed: no request reaches this code; the server refuses OD Next starts as before.
+- Agent version detection is not ported: the create is for the claude agent only and does not read its version, so the daemon's fallback to the legacy composer (`automaticOdNextFallbackDecision`) has no Rust equal yet. Harmless while the create is not routed; needed before it is.
+- Only what Rust's start already takes: no skills or @-mentions, attachments, comments, design systems, project metadata (`baseDir`), MCP, memory or form answers; `observe` mode is evaluated but nothing observes.
+- The pipeline frames are produced as output; Rust writes them into no run journal yet.
+- The message row and run folder around the create are the daemon's in every proof (the Rust-written create covers the five tables, the task inputs and `.od-frames`).
+
+#### Status
+
+`done, part open` (5 Dec 2026, branch `od-b12-od-next-create`). The create is done and equal with the daemon, shipped dark. Open: routing it, which waits for run cards 4, 3e and 3f.
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `cargo test -p spekin-server --release`: 265 passed, 0 failed (7 new). `cargo clippy --release --all-targets -- -D warnings`: exit 0.
+- `node tools/parity/od-next-create-golden.mjs`: 43 environments x 6 turns, 6 task types, 35 task input manifests; 2/2 files current.
+- `node tools/parity/run-start-golden.mjs`: 8/8 equal; the six earlier scenarios unchanged; OD Next 77,887 bytes and OD Next with settings 78,095 bytes; SSE 29/29; replay byte-equal (134 values per side); Rust-written create equal (7 rows, 10 files and modes, 6 frames).
+- `node tools/parity/prompt-golden.mjs`: 32 cases, 4/4 files current. usage 503, timing 430, status 135, question-form 1021, claude-stream 534: all pass.
+- `npm run gate`: exit 0 (rules ok 1,638 files; licences 198 npm, 268 crates, 0 Python; 45 boards, 246 states; Vitest 71 files, 771 tests; Rust tests pass).
+- `npm run gate:od:fixture`: exit 0; agents, conversations, files, health, previews, projects, agents-live, agents-failing, agents-hanging, agents-missing and runs all ported 100% (11 groups).
+- `node tools/e2e/live/od-b12.mjs` (5441/9441/9442, rollout on, mock claude holding the run 3 s): daemon exit 0, 18 PASS; rust exit 0, 18 PASS. In both modes the served start was refused for OD Next, the daemon started the turn (rust 0, daemon 1 starts), the create read mid-run was replayed by Rust equal in 134 values, folders and manifest 700 700 400, the two modes' normalised creates were equal, 0 page errors, no sideways scroll (1440 <= 1440), 0 requests to another computer, Ctrl+C left no process.
+- Earlier proofs, both ways: `od-b9.mjs` daemon exit 0, 23 PASS; rust exit 0, 23 PASS (rust 2, daemon 1 starts). `od-b10.mjs` daemon exit 0, 16 PASS; rust exit 0, 18 PASS. `od-b11.mjs` daemon exit 0, 18 PASS; rust exit 0, 20 PASS (prompts equal in 1,103 lines).
+
+#### Left, as cards
+
+1. **Route the create** (after 4, 3e, 3f): Rust takes a first OD Next turn end to end with `od_next_create.rs`, sets the agent-start fields (revision +1, `display_timing_json`), writes the frames into the run journal and the message and run folder itself, then `npm run app` need not turn the rollout off for `rust`.
+2. **Agent version detection fallback** (`automaticOdNextFallbackDecision`) in Rust, with the failure path compared.
+3. **OD Next inputs**: skills (non-empty frozen package), attachments, comments, design systems, project metadata and imported projects, in the task input snapshot.
+
+#### Not checked
+
+- A real claude CLI: only the mock claude.
+- Windows and Linux.
+- Task types other than discovery end to end (the unit golden covers all six bindings and snapshots).
+- `observe` mode end to end; the agent version detection failure path.
+- Imported projects (`metadata.baseDir`); a `.od-frames` folder already in a live project.
+- Frames written into a run journal by Rust (output only), and the message and run folder written by Rust.
+- GitHub CI on other platforms than the workflow's runner.
 
 ## Not checked yet
 

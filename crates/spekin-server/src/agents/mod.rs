@@ -54,6 +54,11 @@ pub(crate) fn engine_version() -> &'static str {
     &defs::table().engine_version
 }
 
+/// The engine's agent ids in its order (`AGENT_DEFS.map((agent) => agent.id)`).
+pub(crate) fn agent_ids() -> Vec<String> {
+    defs::table().agents.iter().map(|a| a.id.clone()).collect()
+}
+
 #[derive(Deserialize)]
 struct ListQuery {
     stream: Option<String>,
