@@ -144,6 +144,15 @@ pub(crate) struct Input<'a> {
     pub tool_token: bool,
     /// OD-B19: the project's metadata (a Spekin project's), stated as the `project-metadata` fact.
     pub metadata: Option<&'a Js>,
+    /// OD-B20 (card 3i): the personal memory body (`composeMemoryBody`), the `personal-memory`
+    /// instruction; empty when there is none.
+    pub memory_body: &'a str,
+    /// OD-B20 (card 3h): the craft references a deck turn of a project with no kind gets
+    /// (`resolveCraftRequirements`, `loadCraftSections`), the `active-craft-*` instructions.
+    pub craft: Option<&'a super::craft::Craft>,
+    /// OD-B20 (card 3i): `renderConnectedExternalMcpDirective` of the enabled external MCP servers
+    /// holding a live token, the `connected_external_mcp` slot; empty when none.
+    pub connected_mcp: &'a str,
 }
 
 /// The bundle and the records a start that sends it keeps.
@@ -411,14 +420,34 @@ fn runtime_selection(locale: Option<&str>) -> String {
     format!("{{\n{}\n}}", lines.join(",\n"))
 }
 
-/// `composeOdNextStrategyStableRequestContextV2` for claude, design mode, no project context: the
-/// runtime selection, the plan-tool and comment-identity instructions, and the user-level custom
-/// instructions when there are any.
-fn stable_context(
-    locale: Option<&str>,
-    user_instructions: &str,
-    metadata: Option<&Js>,
-) -> Result<String, String> {
+/// `instructionText(name, value)` in `composeOdNextStrategyStableRequestContextV2`: the trimmed text as
+/// an instruction block, refused (`assertOdNextPlanningBuildOnlyV2` throws, and the daemon's create
+/// fails) when it carries post-Build semantics.
+fn instruction(out: &mut String, name: &str, value: &str) -> Result<(), String> {
+    let body = js_trim(value);
+    if body.is_empty() {
+        return Ok(());
+    }
+    if forbidden().iter().any(|p| p.is_match(body)) {
+        return Err(format!(
+            "the OD Next stable context {name} with post-Build semantics (the daemon refuses the bundle)"
+        ));
+    }
+    out.push_str("\n\n<od-next-context kind=\"instruction\" name=\"");
+    out.push_str(name);
+    out.push_str("\">\n");
+    out.push_str(&escape_context(body));
+    out.push_str("\n</od-next-context>");
+    Ok(())
+}
+
+/// `composeOdNextStrategyStableRequestContextV2` for claude, design mode, a discovery task (never the
+/// deck framework, a device frame or layout primitives): the runtime selection, the plan-tool and
+/// comment-identity instructions, the project metadata, the personal memory, the user-level custom
+/// instructions and the craft references, each when there is one.
+fn stable_context(input: &Input<'_>) -> Result<String, String> {
+    let (locale, user_instructions, metadata) =
+        (input.locale, input.user_instructions, input.metadata);
     let a = assets();
     let locale = locale.map(js_trim).filter(|l| !l.is_empty());
     let mut out = a.stable_preamble.clone();
@@ -437,6 +466,8 @@ fn stable_context(
         out.push_str(&escape_context(&stable_json(&Js::Obj(kept), 0)));
         out.push_str("\n</od-next-context>");
     }
+    // OD-B20 (card 3i): `instructionText('personal-memory', memoryBody)`.
+    instruction(&mut out, "personal-memory", input.memory_body)?;
     let user = js_trim(user_instructions);
     if !user.is_empty() {
         if forbidden().iter().any(|p| p.is_match(user)) {
@@ -447,7 +478,35 @@ fn stable_context(
             &[("BODY", &escape_context(user))],
         ));
     }
+    // OD-B20 (card 3h): `instructionStructured('active-craft-sections', craftSections)` and
+    // `instructionText('active-craft-guidance', craftBody)`.
+    if let Some(craft) = input.craft {
+        let sections = Js::Arr(craft.sections.iter().map(|s| Js::Str(s.clone())).collect());
+        let json = stable_json(&sections, 0);
+        if forbidden().iter().any(|p| p.is_match(&json)) {
+            return Err("the OD Next craft sections with post-Build semantics".into());
+        }
+        out.push_str("\n\n<od-next-context kind=\"instruction\" name=\"active-craft-sections\">\n");
+        out.push_str(&escape_context(&json));
+        out.push_str("\n</od-next-context>");
+        instruction(&mut out, "active-craft-guidance", &craft.body)?;
+    }
     Ok(out)
+}
+
+/// OD-B20 (card 3h): the OD Next `formOverride` (initial-prompt-bundle-service.ts) for a current prompt
+/// that submits a form's answers: its id lowercased, the discovery and task-type forms applied to the
+/// plan, any other treated as the user turn.
+pub(crate) fn form_override(current_prompt: &str) -> String {
+    match super::form_id(current_prompt).map(|id| id.to_lowercase()) {
+        Some(id) if id == "discovery" || id == "task-type" => format!(
+            "The <user_first_prompt> contains submitted answers for the {id} form. Apply them to the active OD Next plan. Do not re-emit that answered form or repeat fields it already answered."
+        ),
+        Some(id) => format!(
+            "The <user_first_prompt> contains submitted answers for the {id} form. Treat them as the active user turn and do not replay the answered form."
+        ),
+        None => String::new(),
+    }
 }
 
 /// `normalizeLocale` (`new Intl.Locale(tag.replaceAll('_', '-')).toString()`, else `und`) for the
@@ -593,10 +652,9 @@ fn tree(input: &Input<'_>, system_prompt: Option<&str>) -> Result<Node, String> 
         "runtime_tool_environment",
         &runtime_tool_prompt(input.daemon_url, true),
     ));
-    context.extend(optional(
-        "stable_request_context",
-        &stable_context(input.locale, input.user_instructions, input.metadata)?,
-    ));
+    context.extend(optional("stable_request_context", &stable_context(input)?));
+    // OD-B20 (card 3i): the connected external MCP servers.
+    context.extend(optional("connected_external_mcp", input.connected_mcp));
     // OD-B19 (A3): the body's `systemPrompt` (a project's design-system instructions) after the
     // production-ready gate (`[host, systemPrompt].filter(Boolean).join(SEP)`).
     let mut client = fill(&a.production_ready, &[("KEY", input.done_key)]);
@@ -607,6 +665,11 @@ fn tree(input: &Input<'_>, system_prompt: Option<&str>) -> Result<Node, String> 
         client.push_str(sp);
     }
     context.extend(optional("client_system_prompt", &client));
+    // OD-B20 (card 3h): a form's answers.
+    context.extend(optional(
+        "form_override",
+        &form_override(input.current_prompt),
+    ));
     context.extend(optional("prior_transcript", input.prior_transcript));
     let element = |tag: &'static str, children: Vec<Node>| Node::Element {
         tag,
@@ -783,6 +846,18 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
     let metadata = (!v["metadata"].is_null())
         .then(|| Js::parse(&v["metadata"].to_string()))
         .flatten();
+    // OD-B20: the derived craft (`craftBody`, `craftSections`), when the turn has one.
+    let craft = s("craftBody").map(|body| super::craft::Craft {
+        body: body.to_owned(),
+        sections: v["craftSections"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    });
     let composed = compose_with_system_prompt(
         &Input {
             od_root: s("odRoot").ok_or("no odRoot")?,
@@ -796,6 +871,9 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
             prior_transcript: s("priorTranscript").unwrap_or_default(),
             tool_token: v["toolToken"].as_bool().unwrap_or(false),
             metadata: metadata.as_ref(),
+            memory_body: s("memoryBody").unwrap_or_default(),
+            craft: craft.as_ref(),
+            connected_mcp: s("connectedMcp").unwrap_or_default(),
         },
         s("systemPrompt"),
     );

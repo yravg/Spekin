@@ -1025,6 +1025,11 @@ pub(crate) struct CreateTurn<'a> {
     pub metadata: Option<&'a Js>,
     /// OD-B19 (A3): the body's `systemPrompt`, in the bundle's client instructions.
     pub system_prompt: Option<&'a str>,
+    /// OD-B20 (cards 3h, 3i): the personal memory body, a deck turn's craft references and the
+    /// connected external MCP servers' directive the bundle states.
+    pub memory_body: &'a str,
+    pub craft: Option<&'a crate::runs::prompt::craft::Craft>,
+    pub connected_mcp: &'a str,
 }
 
 /// Everything a create writes and answers.
@@ -1049,6 +1054,11 @@ pub(crate) struct Created {
     pub stages: Vec<String>,
     /// The selected task profile's resources (path, text) the start stages.
     pub resources: Vec<(String, String)>,
+    /// OD-B20: the memory, craft and connected MCP servers the bundle states, for the start's
+    /// recomposition of its records.
+    pub memory_body: String,
+    pub craft: Option<crate::runs::prompt::craft::Craft>,
+    pub connected_mcp: String,
 }
 
 /// `projectStrategyTask` right after the create: one run, nothing timed yet.
@@ -1171,6 +1181,9 @@ pub(crate) fn plan(
             prior_transcript: turn.prior_transcript,
             tool_token: true,
             metadata: turn.metadata,
+            memory_body: turn.memory_body,
+            craft: turn.craft,
+            connected_mcp: turn.connected_mcp,
         },
         turn.system_prompt,
     )?;
@@ -1346,6 +1359,9 @@ pub(crate) fn plan(
         policy: policy.to_js(),
         stages,
         resources,
+        memory_body: turn.memory_body.to_owned(),
+        craft: turn.craft.cloned(),
+        connected_mcp: turn.connected_mcp.to_owned(),
     })
 }
 
@@ -1538,9 +1554,6 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
     };
     // The OD Next create (a Spekin project's metadata is stated in its bundle).
     ask.od_next = true;
-    if let Err(reason) = super::start::od_next_signals(&ask) {
-        return refused(reason);
-    }
     let mut db = Connection::open(od_data.join("app.sqlite"))
         .map_err(|e| format!("the engine database: {e}"))?;
     let metadata = super::start::project_metadata_of(&db, &ask.project);
@@ -1551,8 +1564,14 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
     if !replay && let Err(reason) = super::start::plain_in(&db, &ask) {
         return refused(reason);
     }
-    let instructions = match super::start::engine_settings(&od_data.join("runs")) {
+    let instructions = match super::start::legacy_settings(&od_data.join("runs")) {
         Ok(text) => text,
+        Err(reason) => return refused(reason),
+    };
+    // OD-B20 (cards 3h, 3i): the latched signals' craft, the memory and the connected MCP servers.
+    ask.project_metadata = metadata.clone();
+    let extras = match super::start::od_next_extras(&db, &od_data, Some(Path::new(od_root)), &ask) {
+        Ok(extras) => extras,
         Err(reason) => return refused(reason),
     };
     let minted = match v.get("minted").filter(|m| m.is_object()) {
@@ -1593,6 +1612,9 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
         continued_from: v.get("continuedFrom").and_then(serde_json::Value::as_str),
         metadata: metadata.as_ref(),
         system_prompt: ask.system_prompt.as_deref(),
+        memory_body: &extras.memory,
+        craft: extras.craft.as_ref(),
+        connected_mcp: &extras.mcp,
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,

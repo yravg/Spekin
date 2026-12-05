@@ -30,6 +30,9 @@ fn input(i: &Value) -> Input<'_> {
         prior_transcript: s("priorTranscript").unwrap_or_default(),
         tool_token: i["toolToken"].as_bool().unwrap_or_default(),
         metadata: None,
+        memory_body: "",
+        craft: None,
+        connected_mcp: "",
     }
 }
 

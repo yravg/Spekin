@@ -119,11 +119,11 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
 const CONVERSATION: &str = "meranti-chat";
 
 /// What the Rust derivations give for a recorded turn.
-struct Derived {
-    signals: intent::Signals,
-    memory: memory::Memory,
-    mcp: mcp::Servers,
-    craft: Option<craft::Craft>,
+pub(super) struct Derived {
+    pub signals: intent::Signals,
+    pub memory: memory::Memory,
+    pub mcp: mcp::Servers,
+    pub craft: Option<craft::Craft>,
 }
 
 /// OD's craft files the golden carries (`odCraft`).
@@ -197,7 +197,9 @@ fn latch(signals: &Value, fresh: intent::Signals) -> (intent::Signals, Option<St
     (latched, after)
 }
 
-fn derive(name: &str, i: &Value, record: &Value) -> Derived {
+/// The turn's derivations, each checked against what the daemon derived (`record`). OD-B20: a project
+/// with metadata (an OD Next case) asks for the craft its kind asks for.
+pub(super) fn derive(name: &str, i: &Value, record: &Value) -> Derived {
     let s = |key: &str| i[key].as_str().unwrap_or_default();
     let texts = [
         intent::user_authored(s("message")),
@@ -236,7 +238,11 @@ fn derive(name: &str, i: &Value, record: &Value) -> Derived {
             od_craft()
         },
     );
-    let requested = craft::plain_requirements(signals.deck);
+    let requested = craft::requirements(&craft::Requirements {
+        metadata_kind: i["metadata"]["kind"].as_str(),
+        freeform_deck_signal: signals.deck,
+        ..craft::Requirements::default()
+    });
     assert_eq!(
         serde_json::json!(requested),
         record["craft"]["requested"],
@@ -528,26 +534,6 @@ fn redaction_is_the_daemons_on_every_recorded_text() {
 }
 
 #[test]
-fn a_text_the_daemon_reads_a_signal_in_is_always_one_left_to_it() {
-    let golden = golden();
-    let signals = golden["signals"].as_array().expect("signals");
-    let mut daemon = 0;
-    for s in signals {
-        let text = s["text"].as_str().unwrap_or_default();
-        let any = ["deck", "media", "platform"]
-            .iter()
-            .any(|k| s[*k].as_bool() == Some(true))
-            || !s["devicePlatform"].is_null();
-        if any {
-            daemon += 1;
-            assert!(may_signal(text), "the daemon reads a signal in {text:?}");
-        }
-    }
-    assert!(daemon >= 20, "{daemon} texts with a signal");
-    assert!(!may_signal("Make a gate log page"));
-}
-
-#[test]
 fn the_tool_token_changes_one_line_only() {
     let with = runtime_tool_prompt("http://127.0.0.1:9422", true);
     let without = runtime_tool_prompt("http://127.0.0.1:9422", false);
@@ -561,8 +547,14 @@ fn the_tool_token_changes_one_line_only() {
 }
 
 #[test]
-fn form_answers_are_recognised_as_the_daemon_writes_them() {
-    assert!(may_be_form_answers("[form answers — discovery]\n- a: b"));
-    assert!(may_be_form_answers("  [Form Answers]"));
-    assert!(!may_be_form_answers("Make a gate log page"));
+fn od_next_form_overrides_are_the_daemons() {
+    // OD-B20: the golden's OD Next form cases compare the whole bundle; this pins the id rules.
+    use super::od_next::form_override;
+    assert!(
+        form_override("[form answers — Discovery]\n- a: b")
+            .contains("the discovery form. Apply them")
+    );
+    assert!(form_override("[form answers: crew]").contains("the crew form. Treat them"));
+    assert!(form_override("  [Form Answers]").contains("the form form."));
+    assert!(form_override("Make a gate log page").is_empty());
 }
