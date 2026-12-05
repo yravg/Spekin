@@ -208,8 +208,11 @@ try {
   const first = await ask(turn('b11-plain', 'Make a gate log page'));
   // OD-B15 (card 3g): with rust the OD Next first turn is now Rust's (it was left to the daemon until OD-B14).
   check(rustRuns ? first.served === true : first.served === false, rustRuns ? 'an OD Next first turn is taken by Rust (' + (first.reason ?? 'served') + ')' : 'a plain first turn is left to the daemon (' + (first.reason ?? '') + ')');
+  // OD-B20 (run card 3h): a turn that names a deck is Rust's with rust now; a turn with an attachment (card A4) is not.
   const deck = await ask(turn('b11-plain', 'Make a pitch deck for the gate crew'));
-  check(deck.served === false, 'a turn that names a deck is left to the daemon (' + (deck.reason ?? '') + ')');
+  check(deck.served === rustRuns, 'a turn that names a deck is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon') + ' (' + (deck.reason ?? 'served') + ')');
+  const attached = await ask({ ...turn('b11-plain', 'Use this photo of the gate'), attachments: ['references/gate.png'] });
+  check(attached.served === false, 'a turn with an attachment is left to the daemon (' + (attached.reason ?? '') + ')');
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

@@ -266,6 +266,16 @@ pub(crate) fn read(db: &Connection, conversation: &str) -> rusqlite::Result<Sign
     Ok(parse(stored.flatten().as_deref()))
 }
 
+/// The stored signals OR this turn's: booleans latch on, the first device platform stays.
+pub(crate) fn merge(stored: Signals, fresh: Signals) -> Signals {
+    Signals {
+        deck: stored.deck || fresh.deck,
+        media: stored.media || fresh.media,
+        platform: stored.platform || fresh.platform,
+        device_platform: stored.device_platform.or(fresh.device_platform),
+    }
+}
+
 /// `latchConversationIntentSignals`: the stored signals OR this turn's (monotonic), written back
 /// when they change, in one `BEGIN IMMEDIATE` transaction. A conversation with no row gets the fresh
 /// signals and nothing is written.
@@ -277,12 +287,7 @@ pub(crate) fn latch(
     db.execute_batch("BEGIN IMMEDIATE")?;
     let result = (|| {
         let stored = read(db, conversation)?;
-        let effective = Signals {
-            deck: stored.deck || fresh.deck,
-            media: stored.media || fresh.media,
-            platform: stored.platform || fresh.platform,
-            device_platform: stored.device_platform.or(fresh.device_platform),
-        };
+        let effective = merge(stored, fresh);
         if effective != stored {
             db.execute(
                 "UPDATE conversations SET intent_signals_json = ?1 WHERE id = ?2",

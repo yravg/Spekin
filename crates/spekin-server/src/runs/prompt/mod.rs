@@ -385,7 +385,7 @@ fn form_answers_header() -> &'static Regex {
 
 /// The id of the form whose answers this prompt submits (`(match[1] || 'form').trim()`, then only
 /// `[\w.-]`), when it is one.
-fn form_id(prompt: &str) -> Option<String> {
+pub(super) fn form_id(prompt: &str) -> Option<String> {
     let captures = form_answers_header().captures(prompt)?;
     let raw = captures.get(1).map_or("form", |m| m.as_str());
     let raw = Some(js_trim(raw))
@@ -742,44 +742,6 @@ pub(crate) fn compose_turn(input: &Input<'_>, extra: &Extra<'_>, turn: &Turn<'_>
         cache,
         stable_hash,
     }
-}
-
-/// The daemon's intent-signal vocabularies (prompts/system.ts `DECK_INTENT_SIGNAL`,
-/// `MEDIA_INTENT_SIGNAL`, `PLATFORM_INTENT_SIGNAL`; contracts od-next-device-frame.ts `IOS_SIGNAL`,
-/// `ANDROID_SIGNAL`, `MOBILE_APP_SIGNAL`), matched more widely than the daemon does: on the whole
-/// text (the daemon reads only the user's own words of a packed transcript), with Unicode case
-/// folding and without the non-phone veto. A turn the daemon would give a deck, media or platform
-/// block, or latch a device platform for, is therefore always one this server leaves to it.
-fn signal_patterns() -> &'static [Regex; 6] {
-    static PATTERNS: OnceLock<[Regex; 6]> = OnceLock::new();
-    PATTERNS.get_or_init(|| {
-        let js = |p: &str| {
-            let p = p.replace(r"\b", r"(?-u:\b)").replace(r"\s", &format!("[{JS_SPACE}]"));
-            Regex::new(&format!("(?i){p}")).expect("a signal pattern")
-        };
-        [
-            js(r"\b(slides?|deck|keynote|presentation|power\s?point|pitch\s?deck|(?:seed|pre[-\s]?seed|investor|fundraising|startup)\s+pitch|ppt(x)?|slideshow|carousel)\b|幻灯|简报|讲稿|演示|路演|汇报|宣讲|课件|讲解|演讲|提案"),
-            js(r"\b(image|images|photo|picture|video|audio|music|voice(over)?|sound|illustration|logo|banner|poster|icon set|wallpaper|avatar|imagen|midjourney|flux|veo|sora|suno)\b|图片|图像|生成图|配图|插画|海报|壁纸|头像|视频|短片|音频|音乐|配音|音效|表情包"),
-            js(r"\b(ios|iphone|ipad|android|tablet|responsive|mobile app|native app|desktop app|cross[- ]platform|multi[- ]platform)\b|移动端|手机端|安卓|苹果|平板|响应式|跨端|多端|双端"),
-            js(r"\b(?:ios|swiftui|uikit|app store)\b|iphone|苹果\s*(?:手机|app|应用)"),
-            js(r"\b(?:android|jetpack compose|apk|harmonyos|harmony os|material (?:design|you|3)|google pixel|pixel\s?\d+|samsung galaxy|galaxy s\d+)\b|安卓|鸿蒙"),
-            js(r"\b(?:mobile|phone|smartphone|handheld)[- ]?(?:app|application)s?\b|\bmobile[- ]first app\b|\bnative app\b|手机\s*(?:app|应用|端|软件)|移动(?:端|应用|\s*app)"),
-        ]
-    })
-}
-
-/// Whether the daemon might read an intent signal (deck, media, platform, device platform) in
-/// this text; see [`signal_patterns`].
-pub(crate) fn may_signal(text: &str) -> bool {
-    signal_patterns().iter().any(|p| p.is_match(text))
-}
-
-/// Whether the text is a submitted form's answers (server.ts `FORM_ANSWERS_HEADER_RE`, read
-/// widely): those turns get the daemon's form override and transition block.
-pub(crate) fn may_be_form_answers(text: &str) -> bool {
-    text.trim_start_matches(is_js_space)
-        .to_lowercase()
-        .starts_with("[form answers")
 }
 
 #[cfg(test)]

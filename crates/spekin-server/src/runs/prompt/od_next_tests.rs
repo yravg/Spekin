@@ -19,7 +19,30 @@ const LEFT_TO_THE_DAEMON: [&str; 4] = [
     "locale \"loc\\\"ale</od-next-context>\"",
 ];
 
-fn input(i: &Value) -> Input<'_> {
+/// OD-B20: what a case derives (its metadata, and when it has signals or data, the latched signals,
+/// memory, craft and connected MCP servers, checked against the daemon's derivations).
+struct Extra {
+    metadata: Option<Js>,
+    derived: Option<super::tests::Derived>,
+    mcp: String,
+}
+
+fn extra(name: &str, i: &Value, record: &Value) -> Extra {
+    let derived = (record.is_object()).then(|| super::tests::derive(name, i, record));
+    let mcp = derived
+        .as_ref()
+        .map(|d| super::mcp::directive(&d.mcp.connected))
+        .unwrap_or_default();
+    Extra {
+        metadata: (!i["metadata"].is_null())
+            .then(|| Js::parse(&i["metadata"].to_string()))
+            .flatten(),
+        derived,
+        mcp,
+    }
+}
+
+fn input<'a>(i: &'a Value, x: &'a Extra) -> Input<'a> {
     let s = |key: &str| i[key].as_str();
     Input {
         od_root: s("odRoot").unwrap_or_default(),
@@ -32,7 +55,10 @@ fn input(i: &Value) -> Input<'_> {
         current_prompt: s("currentPrompt").unwrap_or_default(),
         prior_transcript: s("priorTranscript").unwrap_or_default(),
         tool_token: i["toolToken"].as_bool().unwrap_or_default(),
-        metadata: None,
+        metadata: x.metadata.as_ref(),
+        memory_body: x.derived.as_ref().map_or("", |d| d.memory.body.as_str()),
+        craft: x.derived.as_ref().and_then(|d| d.craft.as_ref()),
+        connected_mcp: &x.mcp,
     }
 }
 
@@ -88,8 +114,9 @@ fn every_od_next_case_is_the_daemons_bundle_telemetry_and_cache_or_left_to_it() 
     let (mut equal, mut refused_by_both, mut left) = (0, 0, 0);
     for case in cases {
         let name = case["name"].as_str().unwrap_or_default();
+        let x = extra(name, &case["input"], &case["derived"]);
         let composed = compose_with_system_prompt(
-            &input(&case["input"]),
+            &input(&case["input"], &x),
             case["input"]["systemPrompt"].as_str(),
         );
         if case["refused"].is_string() {
@@ -157,8 +184,9 @@ fn real_daemon_turns_are_composed_byte_for_byte() {
     assert!(turns.len() >= 4);
     for turn in turns {
         let name = turn["name"].as_str().unwrap_or_default();
+        let x = extra(name, &turn["input"], &turn["derived"]);
         let composed =
-            compose(&input(&turn["input"])).unwrap_or_else(|why| panic!("{name}: {why}"));
+            compose(&input(&turn["input"], &x)).unwrap_or_else(|why| panic!("{name}: {why}"));
         assert_eq!(
             composed.prompt,
             turn["bundle"].as_str().unwrap_or_default(),
@@ -186,6 +214,9 @@ fn xml_text_is_split_around_cdata_ends_and_refused_with_forbidden_characters() {
         prior_transcript: "",
         tool_token: true,
         metadata: None,
+        memory_body: "",
+        craft: None,
+        connected_mcp: "",
     };
     let split = compose(&base("a ]]> b\r\nc")).expect("composed").prompt;
     assert!(split.contains("<![CDATA[a ]]]]><![CDATA[> b\nc]]>"));

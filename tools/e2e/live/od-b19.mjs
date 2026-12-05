@@ -4,12 +4,12 @@
 // a normal user has it (on). From Spekin's own screens:
 //   1. An idea on Home: the project is made with metadata and its first turn runs on the OD Next path.
 //   2. A chat follow-up in that project.
-//   3. A deck turn in it: the OD Next deck framework is not ported, so the daemon starts it in both modes.
+//   3. A deck turn in it: Rust's with rust since OD-B20 (run card 3h; a Spekin project's kind asks for no craft).
 //   4. A New project (the dialog from Home), then its first turn in Spekin's chat.
-//   5. A media turn on a plain project: with the rollout on it is on the OD Next path too (the daemon's).
+//   5. A media turn on a plain project: with the rollout on it is on the OD Next path too (Rust's since OD-B20).
 //   6. The app started again with the OD Next rollout off: a media turn, then a deck turn (the craft
 //      references) on that plain project, through the legacy composer of card 3c.
-//   7. Counts which server started each run (rust 5 + daemon 1 with rust; daemon 6 with daemon), writes
+//   7. Counts which server started each run (rust 6 with rust since OD-B20; daemon 6 with daemon), writes
 //      what each project's turns left (replies, run records, journals, files, the project's binding) to
 //      tools/e2e/out/od-b19-<mode>.json and compares it with the other mode's when that file is there.
 //   8. 0 page errors, no sideways scroll, and Ctrl+C leaves no process.
@@ -185,7 +185,9 @@ async function until(what, test, ms = 60_000) {
 const plain = (id) => ok(daemon('/api/projects', { method: 'POST', body: { id, conversationId: id + '-chat', name: id } }), 'make ' + id);
 const turn = (id, text) => {
   const message = randomUUID();
-  return { agentId: 'claude', projectId: id, conversationId: id + '-chat', message: '## user\n' + text, currentPrompt: text, userMessageId: randomUUID(), assistantMessageId: message, clientRequestId: message, sessionMode: 'design' };
+  // The project's conversation as the engine holds it (a Spekin project's is not `<id>-chat`).
+  const conversationId = conversationOf(id);
+  return { agentId: 'claude', projectId: id, conversationId, message: '## user\n' + text, currentPrompt: text, userMessageId: randomUUID(), assistantMessageId: message, clientRequestId: message, sessionMode: 'design' };
 };
 const runStatus = async (runId) => (await ok(app('/od/api/runs/' + runId), 'read the run')).json.status;
 let failure = null;
@@ -200,6 +202,13 @@ function rows(sql, ...args) {
     return db.prepare(sql).all(...args).map((r) => ({ ...r }));
   } finally {
     db.close();
+  }
+}
+function conversationOf(id) {
+  try {
+    return rows('SELECT id FROM conversations WHERE project_id = ? ORDER BY created_at LIMIT 1', id)[0]?.id ?? id + '-chat';
+  } catch {
+    return id + '-chat';
   }
 }
 const who = rustRuns ? 'rust' : 'daemon';
@@ -291,12 +300,13 @@ try {
   await ended('home follow-up', 2);
   await startedBy('home follow-up', who);
 
-  // 3. A turn with a deck signal in the same project: on the OD Next path the deck framework is not
-  //    ported, so the daemon starts it in both modes.
-  check((await ask(turn(home, 'Make a three-slide deck of the gate log'))).served === false, 'an OD Next deck turn is left to the daemon');
+  // 3. A turn with a deck signal in the same project: OD-B20 (run card 3h) composes the OD Next
+  //    signals, so Rust starts it with rust.
+  const deckAnswer = await ask(turn(home, 'Make a three-slide deck of the gate log'));
+  check(deckAnswer.served === rustRuns, 'an OD Next deck turn is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon') + (deckAnswer.served === rustRuns ? '' : ': ' + deckAnswer.reason));
   await send('Make a three-slide deck of the gate log [mock:md]');
   await ended('deck turn', 3);
-  await startedBy('deck turn', 'daemon');
+  await startedBy('deck turn', who);
   records.home = await projectRecord(home);
 
   // 4. A New project (the dialog from Home), then its first turn in Spekin's chat.
@@ -317,8 +327,9 @@ try {
   await page.screenshot({ path: join(OUT, 'od-b19-new-project-' + runsMode + '.png') });
 
   // 5. With the OD Next rollout on (a normal user's default), a media turn is on the OD Next path
-  //    too, whose media block is not ported: the daemon's in both modes.
-  check((await ask(turn('b19-media', 'Make a poster for the Meranti yard gate [mock:md]'))).served === false, 'an OD Next media turn is left to the daemon');
+  //    too: Rust's with rust since OD-B20.
+  const odMedia = await ask(turn('b19-media', 'Make a poster for the Meranti yard gate [mock:md]'));
+  check(odMedia.served === rustRuns, 'an OD Next media turn is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon') + (odMedia.served === rustRuns ? '' : ': ' + odMedia.reason));
 
   // 6. The legacy composer (card 3c): the app started again with the OD Next rollout off
   //    (OD_NEXT_STRATEGY_ROLLOUT=off, as Settings → Labs → Design Harness can set it), then a media
@@ -339,7 +350,7 @@ try {
   await page.screenshot({ path: join(OUT, 'od-b19-legacy-' + runsMode + '.png') });
 
   note('run starts: rust ' + starts.rust + ', daemon ' + starts.daemon);
-  check(starts.rust === (rustRuns ? 5 : 0) && starts.daemon === (rustRuns ? 1 : 6), 'Rust started ' + starts.rust + ' and the daemon ' + starts.daemon + ' of the 6 runs, as SPEKIN_ENGINE_RUNS=' + runsMode + ' says');
+  check(starts.rust === (rustRuns ? 6 : 0) && starts.daemon === (rustRuns ? 0 : 6), 'Rust started ' + starts.rust + ' and the daemon ' + starts.daemon + ' of the 6 runs, as SPEKIN_ENGINE_RUNS=' + runsMode + ' says');
   check(failed.length === 0, 'no run call failed in the browser' + (failed.length ? ': ' + failed.join(' ; ') : ''));
   check(pageErrors.length === 0, 'Spekin\'s screens: 0 page errors' + (pageErrors.length ? ': ' + pageErrors.join(' | ') : ''));
   const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);

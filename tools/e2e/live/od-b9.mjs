@@ -3,7 +3,8 @@
 // SPEKIN_ENGINE_RUNS names (daemon by default; rust needs SPEKIN_ENGINE_ROUTES=rust, the default).
 //   1. The Rust server says whether it takes a start: with rust, a plain project's first turn and
 //      (OD-B19) a Spekin project's (made with metadata, on the OD Next path), never a turn it does not
-//      compose at 100% (an OD Next deck turn), and nothing at all with daemon.
+//      compose at 100% (a turn with an attachment, card A4; an OD Next deck turn until OD-B20), and
+//      nothing at all with daemon.
 //   2. Spekin's chat on a plain project: the reply streams in, the run ends succeeded, and the daemon
 //      reads the turn back from the shared database and the run folder (one writer, both readers).
 //   3. Spekin's Home idea (a project with metadata): OD-B19 moved it to Rust with rust; the daemon's
@@ -203,9 +204,10 @@ try {
   const spekinAnswer = await ask(turn('b9-spekin', 'Make a gate log page'));
   // OD-B19: a Spekin project's turn is Rust's with rust (it was the daemon's until OD-B18).
   check(spekinAnswer.served === rustRuns, 'a Spekin project (with metadata) is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon: ' + spekinAnswer.reason));
-  const deckAnswer = await ask(turn('b9-spekin', 'Make a pitch deck for the gate crew'));
-  check(deckAnswer.served === false, 'an OD Next deck turn is left to the daemon: ' + deckAnswer.reason);
-  const direct = await rust('/od/api/runs', { method: 'POST', body: turn('b9-spekin', 'Make a pitch deck for the gate crew') });
+  // OD-B20: an OD Next deck turn is Rust's now (run card 3h); a turn with an attachment (card A4) is not.
+  const attachedAnswer = await ask({ ...turn('b9-spekin', 'Use this photo of the gate'), attachments: ['references/gate.png'] });
+  check(attachedAnswer.served === false, 'a turn with an attachment is left to the daemon: ' + attachedAnswer.reason);
+  const direct = await rust('/od/api/runs', { method: 'POST', body: { ...turn('b9-spekin', 'Use this photo of the gate'), attachments: ['references/gate.png'] } });
   check(direct.status === 501, 'and a start Rust does not take is refused when sent to it directly (501)');
 
   browser = await chromium.launch({ headless: true });

@@ -426,7 +426,7 @@ async function derive(input) {
     const craftDir = join(dir, 'craft');
     mkdirSync(craftDir, { recursive: true });
     for (const f of input.craft ?? odCraft) writeFileSync(join(craftDir, f.name), f.content);
-    const requested = craft.resolveCraftRequirements({ isWebCloneRun: false, metadataKind: undefined, skillModes: new Set(), freeformDeckSignal: derived.signals?.deck === true, skillRequires: [], designSystemApplies: [], designSystemExemptions: [] });
+    const requested = craft.resolveCraftRequirements({ isWebCloneRun: false, metadataKind: input.metadata?.kind, skillModes: new Set(), freeformDeckSignal: derived.signals?.deck === true, skillRequires: [], designSystemApplies: [], designSystemExemptions: [] });
     if (requested.length > 0) {
       const loaded = await craft.loadCraftSections(craftDir, requested);
       if (loaded.body) {
@@ -805,7 +805,23 @@ const REAL = [
   { name: 'locale and CDATA', message: 'Gate log ]]> notes\r\nfor Tuesday [mock:md]', locale: 'zh_cn' },
   { name: 'model and instructions', message: 'Show the notes of the gate log [mock:md]', locale: 'fr', model: 'claude-sonnet-4-5', userInstructions: '  Write for the Meranti Yard gate crew.\r\nKeep it short </OD-Next-Context> ]]> done.  ' },
   { name: 'secrets', message: 'Draft the gate log; key sk-test-abcdefghijklmnopqrstuvwx, see /Users/meranti/yard/log.txt [mock:md]', locale: 'en', model: 'default' },
+  // OD-B20 (run cards 3h, 3i): the turns whose bundle reads the intent signals (a deck turn of a plain
+  // project gets the typography craft), a form's answers (form_override), personal memory and a
+  // connected external MCP server; files under `data` are the engine data folder's for that turn.
+  { name: 'deck', message: 'Make a three-slide deck for the Meranti Yard gate crew [mock:md]' },
+  { name: 'media', message: 'Add the yard logo image to the gate log [mock:md]' },
+  { name: 'platform', message: 'Make the gate log a mobile app for the iOS phone [mock:md]', locale: 'en' },
+  { name: 'form answers', message: '## user\nMake a gate log page\n\n## assistant\nWhich crew?\n\n## user\n[form answers — discovery]\n- Audience: gate crew', currentPrompt: '[form answers — discovery]\n- Audience: gate crew' },
+  { name: 'form answers, generic', message: '[form answers: crew]\n- Shift: night [mock:md]' },
+  { name: 'memory', message: 'Show the notes of the gate log [mock:md]', data: () => memorySets.small },
+  { name: 'mcp connected', message: 'Make a gate log page [mock:md]', data: () => [realMcpServers, realMcpTokens] },
 ];
+// A connected external MCP server for a real turn (a token with no expiry) and one with no token.
+const realMcpServers = { path: 'mcp-config.json', content: JSON.stringify({ servers: [
+  { id: 'meranti-gate', transport: 'http', url: 'https://mcp.meranti-yard.example/mcp', label: 'Meranti Gate' },
+  { id: 'yard-files', command: 'node', args: ['yard.js'], label: 'Yard files' },
+] }) };
+const realMcpTokens = mcpTokenFile({ 'meranti-gate': { accessToken: 'meranti-access-1', tokenType: 'Bearer', savedAt: 1 } });
 
 async function recordOdNextTurns() {
   const freePort = () => new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });
@@ -839,8 +855,16 @@ async function recordOdNextTurns() {
       if (turn.userInstructions) config.customInstructions = turn.userInstructions; else delete config.customInstructions;
       writeFileSync(configFile, JSON.stringify(config));
       const id = 'meranti-odnext-' + i;
+      const files = turn.data ? turn.data() : [];
+      for (const f of files) {
+        const path = join(data, 'od', f.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, f.content);
+        if (f.mtimeMs) utimesSync(path, f.mtimeMs / 1000, f.mtimeMs / 1000);
+      }
       await post('/api/projects', { id, conversationId: id + '-chat', name: 'Meranti gate log ' + i });
-      const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message: turn.message, currentPrompt: turn.message, userMessageId: id + '-ask', assistantMessageId: id + '-reply', clientRequestId: id, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: turn.model ?? null, ...(turn.locale !== undefined ? { locale: turn.locale } : {}) };
+      const currentPrompt = turn.currentPrompt ?? turn.message;
+      const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message: turn.message, currentPrompt, userMessageId: id + '-ask', assistantMessageId: id + '-reply', clientRequestId: id, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: turn.model ?? null, ...(turn.locale !== undefined ? { locale: turn.locale } : {}) };
       const { runId } = await post('/api/runs', body);
       await (await fetch(OD + '/api/runs/' + runId + '/events')).text();
       const db = new DatabaseSync(join(data, 'od', 'app.sqlite'), { readOnly: true });
@@ -849,11 +873,12 @@ async function recordOdNextTurns() {
       db.close();
       must(row && frozen, 'the daemon took ' + turn.name + ' on the OD Next path');
       const state = JSON.parse(readFileSync(join(data, 'od', 'runs', runId, 'state.json'), 'utf8'));
+      for (const f of files) rmSync(join(data, 'od', f.path.split('/')[0]), { recursive: true, force: true });
       const doneKey = /<od-production-ready key="([0-9a-f]{16})" \/>/.exec(row.prompt_bundle_text)?.[1];
       must(doneKey, 'the done key of ' + turn.name);
       turns.push({
         name: turn.name,
-        input: { odRoot: OD_ROOT, locale: turn.locale ?? null, model: turn.model ?? null, userInstructions: turn.userInstructions ?? '', daemonUrl: OD, snapshotId: row.snapshot_id, doneKey, message: turn.message, currentPrompt: turn.message, toolToken: true },
+        input: { odRoot: OD_ROOT, locale: turn.locale ?? null, model: turn.model ?? null, userInstructions: turn.userInstructions ?? '', daemonUrl: OD, snapshotId: row.snapshot_id, doneKey, message: turn.message, currentPrompt, toolToken: true, data: files, nowMs: NOW, signals: { stored: null } },
         bundle: row.prompt_bundle_text,
         promptTelemetry: state.promptTelemetry,
         promptCache: state.promptCache,
@@ -883,10 +908,26 @@ must(JSON.stringify(odNextHead).includes(OD_ROOT) && !JSON.stringify(odNextHead)
 const recipeIdentity = { ...parsedReal[0].context.recipeIdentity };
 delete recipeIdentity.appliedSnapshot;
 const planToolNote = sys.planToolNoteForRuntime('claude', 'claude-stream-json');
-const stableContext = (locale, userInstructions) => contracts.composeOdNextStrategyStableRequestContextV2({
+// OD-B20 (cards 3h, 3i): a discovery task never gets the deck framework (`deckIntent` is off for it and
+// `resolveOdNextDeckFrameworkMode` answers none), but a deck turn of a project with no kind gets the
+// typography craft, and personal memory is an instruction block.
+const stableContext = (locale, userInstructions, extra = {}) => contracts.composeOdNextStrategyStableRequestContextV2({
   agentId: 'claude', streamFormat: 'claude-stream-json', planToolNote, executionProfile: 'filesystem', deckIntent: false, deckFrameworkMode: undefined,
-  metadata: undefined, template: undefined, exampleReference: undefined, memoryBody: '', locale, sessionMode: 'design', userInstructions, projectInstructions: undefined,
+  metadata: extra.metadata, template: undefined, exampleReference: undefined, memoryBody: extra.memoryBody ?? '', locale, sessionMode: 'design', userInstructions, projectInstructions: undefined,
+  craftBody: extra.craftBody, craftSections: extra.craftSections,
 }, 'filesystem');
+// initial-prompt-bundle-service.ts: the OD Next form override (not exported).
+function odNextFormOverride(currentPrompt) {
+  const formAnswerMatch = FORM_ANSWERS_HEADER_RE.exec(typeof currentPrompt === 'string' ? currentPrompt : '');
+  const formId = formAnswerMatch
+    ? ((formAnswerMatch[1] || 'form').trim().replace(/[^\w.-]/g, '') || 'form').toLowerCase()
+    : null;
+  return formId
+    ? formId === 'discovery' || formId === 'task-type'
+      ? `The <user_first_prompt> contains submitted answers for the ${formId} form. Apply them to the active OD Next plan. Do not re-emit that answered form or repeat fields it already answered.`
+      : `The <user_first_prompt> contains submitted answers for the ${formId} form. Treat them as the active user turn and do not replay the answered form.`
+    : '';
+}
 const mediaExecution = mediaPolicy.parseMediaExecutionPolicyInput(undefined).policy;
 const taskConfigText = (locale, model) => contracts.serializeOdNextTaskConfigurationV1(tis.buildOdNextTaskConfigurationV1({
   taskType: parsedReal[0].taskMetadata.taskType, locale: locale ?? undefined, selectedAgentId: 'claude', sessionMode: 'design', model: model ?? undefined,
@@ -897,7 +938,7 @@ const emptyPackage = realTurns[0].frozenSkillPackage;
 must(emptyPackage.selections.length === 0 && realTurns.every((t) => JSON.stringify(t.frozenSkillPackage) === JSON.stringify(emptyPackage)), 'the empty frozen skill package');
 
 /** initial-prompt-bundle-service.ts for a plain first turn, then the start's promptTelemetry and promptCache. */
-function composeOdNext(input) {
+function composeOdNext(input, derived = {}) {
   const head = input.odRoot === OD_ROOT ? odNextHead : swapRoot(odNextHead, input.odRoot);
   const locale = typeof input.locale === 'string' ? input.locale : undefined;
   const userPrompt = pi.resolveOdNextRequestUserPrompt({ message: input.message, currentPrompt: input.currentPrompt, hasCurrentPrompt: true });
@@ -905,8 +946,8 @@ function composeOdNext(input) {
   // OD-B19 (A3): the body's systemPrompt (initial-prompt-bundle-service.ts).
   const clientSystemPrompt = [contracts.renderChatTurnHostProtocolInstructions(input.doneKey, 'od_next_request', locale).text, typeof input.systemPrompt === 'string' ? input.systemPrompt : ''].filter(Boolean).join(SEP);
   const { composedPrompt } = pi.composeChatAgentTextPayload({
-    formOverride: '', daemonSystemPrompt: '', runtimeToolPrompt, researchCommandContract: '', runContextPrompt: '',
-    connectedExternalMcpReference: sys.renderConnectedExternalMcpDirective([]), browserUnavailableGuard: browser.renderBrowserUseUnavailablePrompt(null),
+    formOverride: odNextFormOverride(input.currentPrompt), daemonSystemPrompt: '', runtimeToolPrompt, researchCommandContract: '', runContextPrompt: '',
+    connectedExternalMcpReference: sys.renderConnectedExternalMcpDirective(derived.connectedMcp ?? []), browserUnavailableGuard: browser.renderBrowserUseUnavailablePrompt(null),
     titleGenerationDirective: '', clientSystemPrompt, cwdReference: '', linkedDirectoryReferences: '', echoGuard: contracts.OD_NEXT_BUNDLE_ECHO_GUARD_V2,
     requestOrStageText: userPrompt, projectAttachmentReferences: '', commentAttachmentReferences: '', imageReferences: '',
     odNextRequestBundle: {
@@ -916,7 +957,7 @@ function composeOdNext(input) {
       taskType: parsedReal[0].taskMetadata.taskType,
       attachments: '',
       taskConfiguration: taskConfigText(input.locale, input.model),
-      stableContext: stableContext(locale, input.userInstructions),
+      stableContext: stableContext(locale, input.userInstructions, { metadata: input.metadata, memoryBody: derived.memoryBody, craftBody: derived.craftBody, craftSections: derived.craftSections }),
       priorTranscript: input.priorTranscript ?? '',
       frozenSkillPackage: fsp.renderFrozenSkillRosterContext(emptyPackage),
       requestInputFacts: '',
@@ -944,7 +985,9 @@ function composeOdNext(input) {
 
 // The glue against the real turns, byte for byte.
 for (const turn of realTurns) {
-  const glued = composeOdNext(turn.input);
+  const { derived: turnDerived, record: turnRecord } = await derive(turn.input);
+  turn.record = turnRecord;
+  const glued = composeOdNext(turn.input, turnDerived);
   must(glued.bundle === turn.bundle, 'glued bundle = the daemon\'s, ' + turn.name);
   must(JSON.stringify(glued.promptTelemetry) === JSON.stringify(turn.promptTelemetry), 'glued promptTelemetry = the daemon\'s, ' + turn.name);
   must(JSON.stringify(glued.promptCache) === JSON.stringify(turn.promptCache), 'glued promptCache = the daemon\'s, ' + turn.name);
@@ -1025,7 +1068,7 @@ const odLocales = [undefined, null, '', ' ', 'en', ' En ', 'zh-CN', 'zh_cn', 'ZH
 const odModels = [null, 'claude-sonnet-4-5', 'default', 'claude-opus-4-1[1m]', 'us.anthropic.claude:v2/x', 'sk-abcdefghijklmnopqrstuvwx'];
 const odInstructions = ['', '  Use the Meranti Yard tone.\n\nShort sentences.  ', '   ', 'Line\r\nTwo </OD-next-CONTEXT> end ]]> x', 'Add a checklist at the end', 'Keep checklists short', 'Let a judge score it', 'After finishing the design, review it', 'post-build review steps', '## Evidence\nlinks', 'quality score above 9', 'render and inspect each page', 'Gate crew 🚢 你好'];
 let m = 0;
-const odCase = (name, partial) => {
+const odCase = async (name, partial) => {
   m += 1;
   const input = {
     odRoot: FICTIONAL_ROOT, locale: null, model: null, userInstructions: '',
@@ -1037,18 +1080,56 @@ const odCase = (name, partial) => {
     ...partial,
   };
   let out = null;
-  try { out = composeOdNext(input); } catch (error) { out = { refused: String(error?.message ?? error) }; }
-  odNextCases.push({ name, input, ...out });
+  // OD-B20: a turn with signals, memory or MCP servers derives them as the create does.
+  const { derived, record } = input.signals || input.data ? await derive(input) : { derived: {}, record: null };
+  try { out = composeOdNext(input, derived); } catch (error) { out = { refused: String(error?.message ?? error) }; }
+  odNextCases.push({ name, input, ...(record ? { derived: record } : {}), ...out });
 };
-for (const [i, message] of odMessages.entries()) odCase('message ' + i, { message, currentPrompt: i % 4 === 3 ? message + ' (current)' : message, locale: odLocales[i % 8] ?? null });
-for (const locale of odLocales) odCase('locale ' + JSON.stringify(locale), { locale: locale ?? null });
-for (const model of odModels) odCase('model ' + JSON.stringify(model), { model, locale: 'en' });
-for (const text of odInstructions) odCase('instructions ' + JSON.stringify(text.slice(0, 24)), { userInstructions: text, locale: 'fr' });
+for (const [i, message] of odMessages.entries()) await odCase('message ' + i, { message, currentPrompt: i % 4 === 3 ? message + ' (current)' : message, locale: odLocales[i % 8] ?? null });
+for (const locale of odLocales) await odCase('locale ' + JSON.stringify(locale), { locale: locale ?? null });
+for (const model of odModels) await odCase('model ' + JSON.stringify(model), { model, locale: 'en' });
+for (const text of odInstructions) await odCase('instructions ' + JSON.stringify(text.slice(0, 24)), { userInstructions: text, locale: 'fr' });
 // OD-B19 (A3): a project with a design system sends its accepted instructions as the body's systemPrompt.
 for (const [i, systemPrompt] of [designSystemInstructions, '  ' + designSystemInstructions + '\n\n', '', '   ', 'One ]]> line \u2028 sep', 'nul \u0000 char'].entries()) {
-  odCase('systemPrompt ' + i, { systemPrompt, locale: ['zh-CN', null, 'fr'][i % 3] });
+  await odCase('systemPrompt ' + i, { systemPrompt, locale: ['zh-CN', null, 'fr'][i % 3] });
 }
-for (const turn of realTurns) odCase('real ' + turn.name + ' (inputs)', { ...turn.input, odRoot: FICTIONAL_ROOT, daemonUrl: 'http://127.0.0.1:9432', snapshotId: '06984999-a1ea-40b1-b7fb-c4173a01fd59', doneKey: 'b4970ee4017d45aa' });
+// OD-B20 (cards 3h, 3i): turns whose bundle reads the latched intent signals, a form's answers,
+// personal memory and the connected external MCP servers, derived as the create derives them.
+const sig = (over) => ({ signals: { stored: null }, data: [], nowMs: NOW, ...over });
+const spekinMetadata = { kind: 'prototype', skipDiscoveryBrief: true, scenarioBinding: { pluginId: 'example-web-prototype' } };
+for (const [name, message] of [['deck', 'Make a three-slide deck for the Meranti Yard gate crew'], ['pitch deck', 'A pitch deck with slides for the yard'], ['media', 'Add the yard logo image to the gate log'], ['platform', 'Make the gate log a mobile app for the iOS phone'], ['android', 'An Android app for the gate crew'], ['all signals', 'A pitch deck with a logo image for the iOS app'], ['no signal', 'Show the notes of the gate log'], ['chinese deck', '给码头做一个演示']]) {
+  await odCase('signals ' + name, sig({ message, currentPrompt: message }));
+}
+await odCase('signals latched deck', sig({ signals: { stored: '{"deck":true,"media":false,"platform":false}' } }));
+await odCase('signals latched all', sig({ signals: { stored: allSignals } }));
+await odCase('signals deck in a transcript only', sig({ message: '## user\nA pitch deck\n\n## assistant\nDone.\n\n## user\nShow the notes', currentPrompt: 'Show the notes' }));
+await odCase('signals deck, spekin project', sig({ message: 'Make a three-slide deck for the gate crew', currentPrompt: 'Make a three-slide deck for the gate crew', metadata: spekinMetadata }));
+await odCase('signals deck, kind other', sig({ message: 'Make a three-slide deck for the gate crew', currentPrompt: 'Make a three-slide deck for the gate crew', metadata: { kind: 'other' } }));
+await odCase('signals deck, own craft', sig({ message: 'A deck for the gate crew', currentPrompt: 'A deck for the gate crew', craft: [{ name: 'typography.md', content: '# Type\n\nUse two sizes </od-next-context> ]]> only.\n' }] }));
+await odCase('signals deck, craft with a checklist', sig({ message: 'A deck for the gate crew', currentPrompt: 'A deck for the gate crew', craft: [{ name: 'typography.md', content: '# Type\n\nRun the checklist after.\n' }] }));
+await odCase('signals deck, no craft file', sig({ message: 'A deck for the gate crew', currentPrompt: 'A deck for the gate crew', craft: [] }));
+for (const [i, currentPrompt] of ['[form answers — discovery]\n- Audience: gate crew', '[form answers - task-type]\n- Type: page', '[form answers: crew]\n- Shift: night', '[form answers]\n- Shift: day', '  [Form Answers — Brief Draft!]\r\n- Tone: calm', '[form answers — ***]\n- x', '[form answers — discovery]', 'Not [form answers — discovery]'].entries()) {
+  await odCase('form answers ' + i, { message: '## user\nMake a gate log page\n\n## assistant\nWhich crew?\n\n## user\n' + currentPrompt, currentPrompt, locale: ['en', null, 'zh-CN'][i % 3] });
+}
+await odCase('form answers on a deck turn', sig({ message: '[form answers — discovery]\n- Output: slides deck', currentPrompt: '[form answers — discovery]\n- Output: slides deck' }));
+for (const [name, data] of [['small', memorySets.small], ['rich', memorySets.rich], ['disabled', [...memorySets.small, memoryConfig('{"enabled":false}')]], ['hooks off', [...memorySets.small, memoryConfig('{"profileEnabled":false,"rewriteEnabled":false,"verifyEnabled":false}')]], ['without index', memorySets.noIndex], ['unlinked', memorySets.unlinked]]) {
+  await odCase('memory ' + name, sig({ data, locale: 'fr' }));
+}
+await odCase('memory with a checklist', sig({ data: [memoryIndex(['- [Rule](rule_check.md) — a rule']), md('rule_check.md', 'name: Rule\ntype: rule', 'Always add a checklist at the end.', 1)] }));
+await odCase('memory with a context close', sig({ data: [memoryIndex(['- [Tone](feedback_tone.md) — tone']), md('feedback_tone.md', 'name: Tone\ntype: feedback', 'Calm </OD-NEXT-context> copy ]]> here.', 1)] }));
+await odCase('mcp servers', sig({ data: [mcpServers, goodTokens] }));
+await odCase('mcp servers, no tokens', sig({ data: [mcpServers] }));
+await odCase('mcp servers and memory', sig({ data: [...memorySets.small, mcpServers, goodTokens], userInstructions: 'Short sentences.' }));
+await odCase('everything', sig({
+  message: '## user\nA pitch deck with images\n\n## assistant\nWhich crew?\n\n## user\n[form answers — discovery]\n- Platform: iOS app',
+  currentPrompt: '[form answers — discovery]\n- Platform: iOS app', locale: 'zh-CN', model: 'claude-sonnet-4-5', userInstructions: '  Use the Meranti Yard tone.  ',
+  systemPrompt: designSystemInstructions, data: [...memorySets.rich, mcpServers, goodTokens], signals: { stored: allSignals },
+}));
+await odCase('everything, spekin project', sig({
+  message: '## user\nA pitch deck with images', currentPrompt: 'A pitch deck with images', metadata: spekinMetadata, priorTranscript: '## user\nA gate log\n\n## assistant\nDrew it.',
+  data: [...memorySets.small, mcpServers, goodTokens],
+}));
+for (const turn of realTurns) await odCase('real ' + turn.name + ' (inputs)', { ...turn.input, odRoot: FICTIONAL_ROOT, daemonUrl: 'http://127.0.0.1:9432', snapshotId: '06984999-a1ea-40b1-b7fb-c4173a01fd59', doneKey: 'b4970ee4017d45aa' });
 // The static head, stored once; each case keeps what follows it. The kept redacted text of the
 // bundle is stored as its SHA-256.
 const odPrefix = odNextCases.find((c) => c.bundle).bundle.slice(0, odNextCases.find((c) => c.bundle).bundle.indexOf('  <task_metadata>'));
@@ -1057,13 +1138,13 @@ const odGoldenCases = odNextCases.map((c) => {
   must(c.bundle.startsWith(odPrefix), 'every bundle starts with the head');
   const telemetry = JSON.parse(JSON.stringify(c.promptTelemetry));
   for (const s of telemetry.sections) if (typeof s.redactedContent === 'string') { s.redactedContentSha256 = createHash('sha256').update(s.redactedContent).digest('hex'); delete s.redactedContent; }
-  return { name: c.name, input: c.input, bundleTail: c.bundle.slice(odPrefix.length), promptTelemetry: JSON.stringify(telemetry), promptCache: JSON.stringify(c.promptCache), stableHash: c.stableHash, stableSections: c.stableSections };
+  return { name: c.name, input: c.input, ...(c.derived ? { derived: c.derived } : {}), bundleTail: c.bundle.slice(odPrefix.length), promptTelemetry: JSON.stringify(telemetry), promptCache: JSON.stringify(c.promptCache), stableHash: c.stableHash, stableSections: c.stableSections };
 });
 const odNextAssetsText = JSON.stringify(odNextAssets, null, 1) + '\n';
 const odNextGoldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B11): OD Next request bundles glued from the daemon\'s functions, the glue checked against real daemon turns.', prefix: odPrefix, cases: odGoldenCases }) + '\n';
 // The real turns, kept with the checkout's root written as the made-up one (the bundle is then the
 // daemon's for that install; promptTelemetry, which fingerprints the paths, is left out).
-const odNextTurnText = JSON.stringify({ about: 'Real first turns of the compiled daemon with the OD Next rollout on (mock claude), recorded by tools/parity/prompt-golden.mjs --write (OD-B11), the OpenDesign checkout written as ' + FICTIONAL_ROOT + '.', turns: realTurns.map((t) => ({ name: t.name, input: { ...t.input, odRoot: FICTIONAL_ROOT }, bundle: t.bundle.split(OD_ROOT).join(FICTIONAL_ROOT), promptCache: t.promptCache })) }, null, 1) + '\n';
+const odNextTurnText = JSON.stringify({ about: 'Real first turns of the compiled daemon with the OD Next rollout on (mock claude), recorded by tools/parity/prompt-golden.mjs --write (OD-B11), the OpenDesign checkout written as ' + FICTIONAL_ROOT + '.', turns: realTurns.map((t) => ({ name: t.name, input: { ...t.input, odRoot: FICTIONAL_ROOT }, derived: t.record, bundle: t.bundle.split(OD_ROOT).join(FICTIONAL_ROOT), promptCache: t.promptCache })) }, null, 1) + '\n';
 must(!odNextTurnText.includes(root) && !odNextGoldenText.includes(root) && !odNextAssetsText.includes(root), 'no local path in the OD Next files');
 
 

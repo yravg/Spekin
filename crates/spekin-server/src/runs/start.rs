@@ -393,23 +393,10 @@ fn follow_fingerprint(body: &[u8], transcript: &str) -> Option<String> {
 }
 
 /// OD-B15: `latchConversationIntentSignals` for a production run: stored OR fresh, written when it
-/// changes. A conversation this server takes holds no signals or exactly these.
+/// changes. OD-B20: the conversation may hold any signals its earlier turns latched.
 fn latch_production_signals(db: &rusqlite::Connection, conversation: &str) -> rusqlite::Result<()> {
-    db.execute(
-        "UPDATE conversations SET intent_signals_json = ?1 WHERE id = ?2 AND intent_signals_json IS NULL",
-        rusqlite::params![prompt::od_next_follow::production_signals(), conversation],
-    )
-    .map(|_| ())
-}
-
-/// The conversation's intent signals a turn may find: none, or on the OD Next path the ones a
-/// production run latched.
-fn signals_ok(ask: &Ask) -> &'static str {
-    if ask.od_next {
-        prompt::od_next_follow::production_signals()
-    } else {
-        ""
-    }
+    let fresh = prompt::intent::parse(Some(prompt::od_next_follow::production_signals()));
+    prompt::intent::latch(db, conversation, fresh).map(|_| ())
 }
 
 /// OD-B19: the project and conversation a turn here may have: a plain project (made through the engine
@@ -450,18 +437,12 @@ fn project_and_conversation(db: &rusqlite::Connection, ask: &Ask) -> Result<(), 
     }
     let conversation: Option<i64> = db
         .query_row(
-            "SELECT ((applied_plugin_snapshot_id IS NULL OR applied_plugin_snapshot_id IS ?4) \
-               AND COALESCE(session_mode, 'design') = 'design' \
-               AND (?5 = 0 OR intent_signals_json IS NULL OR intent_signals_json = ?3)) \
+            "SELECT ((applied_plugin_snapshot_id IS NULL OR applied_plugin_snapshot_id IS ?3) \
+               AND COALESCE(session_mode, 'design') = 'design') \
                FROM conversations WHERE id = ?1 AND project_id = ?2",
-            // OD-B19 (card 3c): a legacy turn composes the signals a conversation latched.
-            rusqlite::params![
-                ask.conversation,
-                ask.project,
-                signals_ok(ask),
-                snapshot,
-                ask.od_next
-            ],
+            // OD-B19 (card 3c), OD-B20 (card 3h): a turn composes the signals a conversation latched,
+            // on either path.
+            rusqlite::params![ask.conversation, ask.project, snapshot],
             |r| r.get(0),
         )
         .optional()
@@ -619,65 +600,76 @@ fn surrogate_escape() -> &'static regex::Regex {
     PATTERN.get_or_init(|| regex::Regex::new(r"\\[uU][dD][89a-fA-F]").expect("pattern"))
 }
 
-/// The engine's own settings a plain prompt reads, from its data folder (the parent of `runs`):
-/// the user-level custom instructions (`app-config.json`), or why the start is the daemon's:
-/// personal memory to inject or extract (`memory/`), or external MCP servers (`mcp-config.json`).
-pub(crate) fn engine_settings(runs: &Path) -> Result<String, String> {
-    let data = runs.parent().unwrap_or(runs);
-    let read = |path: PathBuf| -> Option<Value> {
-        serde_json::from_slice(&std::fs::read(path).ok()?).ok()
-    };
-    let memory = data.join("memory");
-    let config = read(memory.join(".config.json")).unwrap_or(Value::Null);
-    if config.get("chatExtractionEnabled") == Some(&Value::Bool(true)) {
-        return Err("a computer that extracts personal memory from chat".into());
-    }
-    let has_entries = std::fs::read_dir(&memory).is_ok_and(|dir| {
-        dir.flatten().any(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            name.ends_with(".md") && name != "MEMORY.md"
-        })
-    });
-    if has_entries && config.get("enabled") != Some(&Value::Bool(false)) {
-        return Err("a computer with personal memory".into());
-    }
-    let mcp = read(data.join("mcp-config.json"));
-    if mcp
-        .as_ref()
-        .and_then(|m| m.get("servers"))
-        .and_then(Value::as_array)
-        .is_some_and(|s| !s.is_empty())
-    {
-        return Err("a computer with external MCP servers".into());
-    }
-    let instructions = read(data.join("app-config.json"))
-        .and_then(|c| {
-            c.get("customInstructions")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        })
-        .unwrap_or_default();
-    if instructions.encode_utf16().count() > 5000 {
-        return Err("custom instructions over 5,000 characters".into());
-    }
-    Ok(instructions)
+/// OD-B20 (cards 3h, 3i): what an OD Next create reads besides the request
+/// (initial-prompt-bundle-service.ts): the conversation's intent signals with this turn's
+/// (`latchConversationIntentSignals`, written after the create), the craft a deck turn of a project with
+/// no kind gets (`resolveCraftRequirements`, `loadCraftSections` from the daemon's craft folder), the
+/// personal memory body (`composeMemoryBody`) and the connected external MCP servers
+/// (`renderConnectedExternalMcpDirective`). A memory or MCP configuration this server does not read
+/// as the daemon does, or a deck turn without the craft folder, is the daemon's.
+pub(crate) struct OdNextExtras {
+    pub fresh: prompt::intent::Signals,
+    pub craft: Option<prompt::craft::Craft>,
+    pub memory: String,
+    pub mcp: String,
 }
 
-/// OD-B10, OD-B19: the signals the OD Next composer here does not compose (its deck framework, media
-/// and platform blocks, the form-override wording): such a turn on the OD Next path is the daemon's.
-pub(crate) fn od_next_signals(ask: &Ask) -> Result<(), String> {
-    if prompt::may_signal(&ask.message) || prompt::may_signal(&ask.prompt) {
-        return Err(
-            "an OD Next turn that names a deck, media or a platform (the OD Next deck, media and platform blocks are not ported)"
-                .into(),
-        );
-    }
-    if prompt::may_be_form_answers(&ask.prompt) {
-        return Err(
-            "an OD Next turn of form answers (its form-override wording is not ported)".into(),
-        );
-    }
-    Ok(())
+pub(crate) fn od_next_extras(
+    db: &rusqlite::Connection,
+    data: &Path,
+    od_root: Option<&Path>,
+    ask: &Ask,
+) -> Result<OdNextExtras, String> {
+    od_next_extras_for(
+        db,
+        data,
+        od_root,
+        (&ask.message, &ask.prompt),
+        &ask.conversation,
+        ask.project_metadata.as_ref(),
+    )
+}
+
+/// [`od_next_extras`] for a turn's message and current prompt, conversation and project metadata.
+pub(crate) fn od_next_extras_for(
+    db: &rusqlite::Connection,
+    data: &Path,
+    od_root: Option<&Path>,
+    (message, current_prompt): (&str, &str),
+    conversation: &str,
+    metadata: Option<&Js>,
+) -> Result<OdNextExtras, String> {
+    let fresh = prompt::intent::fresh(message, current_prompt);
+    let stored =
+        prompt::intent::read(db, conversation).map_err(|e| format!("the engine database: {e}"))?;
+    let signals = prompt::intent::merge(stored, fresh);
+    let kind = metadata.and_then(|m| m.get("kind")).and_then(Js::as_str);
+    let requested = prompt::craft::requirements(&prompt::craft::Requirements {
+        metadata_kind: kind,
+        freeform_deck_signal: signals.deck,
+        ..prompt::craft::Requirements::default()
+    });
+    let craft = if requested.is_empty() {
+        None
+    } else {
+        let dir = craft_dir(od_root)
+            .ok_or("an OD Next deck turn (the daemon's craft references are not ported)")?;
+        prompt::craft::load(&dir, &requested)
+    };
+    let memory = prompt::memory::read(data)
+        .map_err(|why| {
+            format!("personal memory this server does not read as the engine does ({why})")
+        })?
+        .body;
+    let mcp = prompt::mcp::servers(data, now(), false).map_err(|why| {
+        format!("an MCP configuration this server does not read as the engine does ({why})")
+    })?;
+    Ok(OdNextExtras {
+        fresh,
+        craft,
+        memory,
+        mcp: prompt::mcp::directive(&mcp.connected),
+    })
 }
 
 /// OD-B19: the daemon's `CRAFT_DIR` when this server knows it: `<OpenDesign checkout>/craft`.
@@ -857,7 +849,6 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
             ));
         }
         ask.od_next = true;
-        od_next_signals(&ask).map_err(refuse)?;
         // OD-B19: a Spekin project's metadata, as the create reads it (server.ts 10556).
         ask.project_metadata = projects
             .chat()
@@ -868,19 +859,59 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
     if !ask.od_next {
         legacy_deck(projects, &ask, state.od_root.as_deref()).map_err(refuse)?;
     }
-    // OD-B19 (card 3c): a legacy turn reads the memory and MCP servers its prompt names.
-    ask.user_instructions = if ask.od_next {
-        engine_settings(&projects.runs())
-    } else {
-        legacy_settings(&projects.runs())
+    // OD-B19 (card 3c), OD-B20 (card 3i): a turn reads the memory and MCP servers its prompt names.
+    ask.user_instructions = legacy_settings(&projects.runs()).map_err(refuse)?;
+    // OD-B20 (cards 3h, 3i): an OD Next turn's bundle is composed once here, so a start this server
+    // says it takes never fails at its create (a guarded instruction with post-Build semantics, a
+    // character XML forbids, a locale not ported: the daemon's).
+    if ask.od_next {
+        od_next_dry_run(state, projects, &ask).map_err(refuse)?;
     }
-    .map_err(refuse)?;
     let bin = state
         .agent_bin
         .clone()
         .or_else(agent_binary)
         .ok_or_else(|| refuse("a computer without the claude CLI".into()))?;
     Ok(Taken::Start(Box::new(ask), bin))
+}
+
+/// OD-B20: the bundle an OD Next create would compose for this turn, with stand-in ids, or why the
+/// daemon's create would refuse it (or compose what this server does not).
+fn od_next_dry_run(state: &AppState, projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
+    let root = state
+        .od_root
+        .as_deref()
+        .ok_or("a server not told the OpenDesign checkout")?;
+    let data = projects
+        .runs()
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default();
+    let db = projects
+        .chat()
+        .map_err(|_| "a server without the engine's database".to_owned())?;
+    let extras = od_next_extras(&db, &data, Some(root), ask)?;
+    let root = root.to_string_lossy();
+    prompt::od_next::compose_with_system_prompt(
+        &prompt::od_next::Input {
+            od_root: &root,
+            locale: ask.locale.as_deref(),
+            model: ask.model.as_deref(),
+            user_instructions: &ask.user_instructions,
+            daemon_url: state.engine_url.as_deref().unwrap_or_default(),
+            snapshot_id: "00000000-0000-4000-8000-000000000000",
+            done_key: "0000000000000000",
+            current_prompt: &ask.prompt,
+            prior_transcript: ask.od_follow.as_ref().map_or("", |f| f.transcript.as_str()),
+            tool_token: true,
+            metadata: ask.project_metadata.as_ref(),
+            memory_body: &extras.memory,
+            craft: extras.craft.as_ref(),
+            connected_mcp: &extras.mcp,
+        },
+        ask.system_prompt.as_deref(),
+    )
+    .map(|_| ())
 }
 
 /// `POST /od/api/spekin/served-run-start`: whether `POST /od/api/runs` with this body is this
@@ -1124,6 +1155,10 @@ fn od_next_turn(
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_default();
+    let extras = {
+        let db = projects.chat()?;
+        od_next_extras(&db, &data, state.od_root.as_deref(), ask).map_err(refuse)?
+    };
     let mut minted = od_next_create::Minted::fresh();
     minted.run_id = run.to_owned();
     let turn = od_next_create::CreateTurn {
@@ -1140,11 +1175,18 @@ fn od_next_turn(
         continued_from: ask.od_follow.as_ref().map(|f| f.task.as_str()),
         metadata: ask.project_metadata.as_ref(),
         system_prompt: ask.system_prompt.as_deref(),
+        memory_body: &extras.memory,
+        craft: extras.craft.as_ref(),
+        connected_mcp: &extras.mcp,
     };
     let created = od_next_create::plan(&od_next_create::Policy::from_process(), &turn, minted)
         .map_err(refuse)?;
     let mut db = projects.chat()?;
     od_next_create::write(&mut db, &created).map_err(refuse)?;
+    // OD-B20 (card 3h): the bundle service latches this turn's intent signals onto the conversation.
+    if let Err(e) = prompt::intent::latch(&db, &ask.conversation, extras.fresh) {
+        eprintln!("[intent-signals] latch failed: {e}");
+    }
     Ok(created)
 }
 
@@ -4747,6 +4789,9 @@ impl Job {
                 .map_or("", |f| f.transcript.as_str()),
             tool_token,
             metadata: self.ask.project_metadata.as_ref(),
+            memory_body: &created.memory_body,
+            craft: created.craft.as_ref(),
+            connected_mcp: &created.connected_mcp,
         };
         let system_prompt = self.ask.system_prompt.as_deref();
         prompt::od_next::compose_with_system_prompt(&input(self.claims_tool_token), system_prompt)

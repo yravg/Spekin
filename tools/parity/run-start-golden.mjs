@@ -8,7 +8,7 @@
 //   node tools/parity/run-start-golden.mjs            compare, exit 0 when equal
 //   node tools/parity/run-start-golden.mjs --dump DIR also write both sides to DIR
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -136,6 +136,22 @@ const SCENARIOS = [
     appConfig: { customInstructions: '  Write for the Meranti Yard gate crew.\nKeep it short.  ' },
     rollout: 'active',
   },
+  // OD-B20 (run cards 3h, 3i): OD Next turns that name a deck (a project with no kind gets the
+  // typography craft), media or a platform, a form's answers, personal memory and a connected external
+  // MCP server; a deck turn that reaches production (the production run latches its own signals on
+  // top), a follow-up that keeps the latched deck, and a Spekin project's deck turn (no craft for its
+  // kind). A memory entry the daemon's guard refuses sends the turn to its legacy composer (its OD Next
+  // preparation fails); Rust's dry compose refuses it, so it stays the daemon's (prompt-golden case
+  // "memory with a checklist", refused by both).
+  { name: 'od-next deck turn', message: 'Make a three-slide deck for the Meranti Yard gate crew [mock:md]', rollout: 'active' },
+  { name: 'od-next media turn', message: 'Add the yard logo image to the gate log [mock:md]', rollout: 'active' },
+  { name: 'od-next platform turn', message: 'Make the gate log a mobile app for the iOS phone [mock:md]', rollout: 'active' },
+  { name: 'od-next form answers', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:md]' }, { message: '[form answers — discovery]\n- Audience: gate crew\n- Tone: calm', body: { message: '## user\nMake a gate log page [mock:md]\n\n## assistant\nWhich crew?\n\n## user\n[form answers — discovery]\n- Audience: gate crew\n- Tone: calm', currentPrompt: '[form answers — discovery]\n- Audience: gate crew\n- Tone: calm' } }] },
+  { name: 'od-next deck marker', rollout: 'active', turns: [{ message: 'Make a pitch deck for the gate log [mock:ready]' }] },
+  { name: 'od-next deck follow-up', rollout: 'active', turns: [{ message: 'Make a pitch deck for the gate log [mock:ready]' }, { message: 'Change it [mock:v2]' }] },
+  { name: 'od-next memory', message: 'Show the notes of the gate log [mock:md]', rollout: 'active', dataFiles: { 'memory/MEMORY.md': '# Memory\n\nThe yard facts.\n\n- [Work profile](user_profile.md) — who I am\n- [Gate tone](feedback_gate_tone.md) — calm copy\n', 'memory/user_profile.md': '---\nname: Work profile\ndescription: who I am\ntype: profile\nsource: manual\n---\n\n- Role: Gate supervisor at Meranti Yard\n', 'memory/feedback_gate_tone.md': '---\nname: Gate tone\ndescription: calm copy\ntype: feedback\nsource: chat\n---\n\nKeep copy calm.\n' } },
+  { name: 'od-next mcp servers', tree: true, message: 'Make a gate log page [mock:md]', rollout: 'active', dataFiles: { 'mcp-config.json': JSON.stringify({ servers: [{ id: 'meranti-gate', transport: 'http', url: 'https://mcp.meranti-yard.example/mcp', label: 'Meranti Gate', headers: { 'X-Yard': 'gate' } }, { id: 'yard-files', command: 'node', args: ['yard.js'], env: { YARD: 'meranti' }, label: 'Yard files' }, { id: 'yard-off', transport: 'http', url: 'https://off.meranti-yard.example/', enabled: false }] }), 'mcp-tokens.json': JSON.stringify({ servers: { 'meranti-gate': { accessToken: 'meranti-access-1', tokenType: 'Bearer', savedAt: 1 } } }) } },
+  { name: 'spekin deck', spekin: 'A pitch deck for the Meranti Yard crew', message: 'A pitch deck for the Meranti Yard crew [mock:md]', body: { message: '## user\nA pitch deck for the Meranti Yard crew [mock:md]' }, rollout: 'active' },
 ];
 
 /** What each side is allowed to differ in, and why. Ids and times only. */
@@ -329,6 +345,9 @@ async function scenario(engine, sc, server, ports) {
       // OD-B18: after a hard stop, the events the stream had kept in batches (joined in order,
       // adjacent text folded), whatever the flushes' grouping was.
       batchEvents: sc.restartAfter ? foldText(rows('SELECT message_id, events_json FROM message_event_batches ORDER BY id').flatMap((b) => JSON.parse(b.events_json).map((e) => ({ message: b.message_id, ...e })))) : undefined,
+      // OD-B20: the engine data folder the Rust composer derives the turn's memory, craft and MCP
+      // servers from (the database and settings, without projects and runs), kept past this folder.
+      odDataCopy: sc.rollout ? copyEngineData(join(data, 'od')) : null,
     };
     db.close();
     return out;
@@ -428,7 +447,7 @@ function replayCreate(side, server, ports) {
   const rust = rustCreateBin(server, { odRoot: odDir, odData: join(side.data, 'od'), daemonUrl: 'http://127.0.0.1:' + ports.odPort, body: c.body, minted }, c.env);
   const diffs = [];
   let compared = 0;
-  const same = (path, a, b) => { compared++; if (JSON.stringify(a) !== JSON.stringify(b)) diffs.push(path + ': daemon ' + JSON.stringify(a)?.slice(0, 200) + ' | rust ' + JSON.stringify(b)?.slice(0, 200)); };
+  const same = (path, a, b) => { compared++; if (JSON.stringify(a) !== JSON.stringify(b)) { const x = JSON.stringify(a) ?? '', y = JSON.stringify(b) ?? ''; let i = 0; while (x[i] === y[i]) i++; diffs.push(path + ' @' + i + ': daemon ' + x.slice(Math.max(0, i - 150), i + 150) + ' | rust ' + y.slice(Math.max(0, i - 150), i + 150)); } };
   for (const t of CREATE_TABLES) {
     same(t + ' rows', c.rows[t].length, rust.rows[t].length);
     c.rows[t].forEach((row, i) => {
@@ -664,6 +683,12 @@ function mockPrompts(dir) {
  * the key and the snapshot id (fingerprints, redacted sizes, the exact-send SHA-256) are marked and
  * the rest is compared between the sides as usual.
  */
+function copyEngineData(from) {
+  const to = mkdtempSync(join(tmpdir(), 'spk-odb20-data-'));
+  cpSync(from, to, { recursive: true, filter: (src) => !/[\\/](projects|runs|od-next-task-inputs)$/.test(src) });
+  return to;
+}
+
 function odNextRecords(side, sc, ports, server) {
   const t = side.state.promptTelemetry;
   if (!t?.odNextExactSend || !side.state.promptCache) throw new Error(side.engine + ': no OD Next promptTelemetry or promptCache');
@@ -676,8 +701,13 @@ function odNextRecords(side, sc, ports, server) {
   if (!key || !snapshotId) throw new Error(side.engine + ': no done key or applied snapshot in the OD Next turn');
   // OD-B19: a Spekin project's metadata is stated in the bundle.
   const metadata = side.projectMetadata ? JSON.parse(side.projectMetadata) : null;
-  const input = { odRoot: odDir, locale: sc.body?.locale ?? null, model: sc.body?.model ?? null, userInstructions: sc.appConfig?.customInstructions ?? '', daemonUrl: 'http://127.0.0.1:' + ports.odPort, snapshotId, doneKey: key, currentPrompt: sc.body?.currentPrompt ?? sc.message, toolToken: true, metadata };
+  const input = { odRoot: odDir, locale: sc.body?.locale ?? null, model: sc.body?.model ?? null, userInstructions: sc.appConfig?.customInstructions ?? '', daemonUrl: 'http://127.0.0.1:' + ports.odPort, snapshotId, doneKey: key, currentPrompt: sc.body?.currentPrompt ?? sc.message, toolToken: true, metadata,
+    // OD-B20: the turn's memory, craft and connected MCP servers, derived by the Rust side from this
+    // side's engine data folder and conversation.
+    odData: side.odDataCopy, message: sc.body?.message ?? sc.message, conversationId: 'meranti-gate-chat' };
   const ran = spawnSync(join(dirname(server), 'spekin-od-next-prompt'), [], { input: JSON.stringify(input), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  rmSync(side.odDataCopy, { recursive: true, force: true });
+  delete side.odDataCopy;
   if (ran.status !== 0) throw new Error('spekin-od-next-prompt: ' + ran.stderr);
   const rust = JSON.parse(ran.stdout);
   if (rust.refused) throw new Error(side.engine + ': the Rust composer refused the turn: ' + rust.refused);
