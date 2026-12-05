@@ -2553,8 +2553,8 @@ Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with t
 
 #### Known differences and limits
 
-- **OD Next turns that name a deck, media or a platform, or carry form answers**, are the daemon's (`od_next_signals`): the OD Next deck framework, media and platform contract blocks and form-override wording are not ported. With the rollout on (the default), every Spekin turn takes the OD Next path, so a request with "logo", "image", "slides", "iOS" or "responsive" goes to the daemon. Card 3h.
-- **Memory and MCP on OD Next:** a computer with personal memory entries or any external MCP server configured sends OD Next turns to the daemon (`engine_settings`). Card 3i.
+- **OD Next turns that name a deck, media or a platform, or carry form answers**, are the daemon's (`od_next_signals`): the OD Next deck framework, media and platform contract blocks and form-override wording are not ported. With the rollout on (the default), every Spekin turn takes the OD Next path, so a request with "logo", "image", "slides", "iOS" or "responsive" goes to the daemon. Card 3h. **OD-B20: done**, Rust's with `rust`.
+- **Memory and MCP on OD Next:** a computer with personal memory entries or any external MCP server configured sends OD Next turns to the daemon (`engine_settings`). Card 3i. **OD-B20: done**, Rust's with `rust`.
 - **Attachments and comment attachments** (Spekin's references and comments): the daemon's, both paths. Card A4.
 - **Spekin projects on the legacy path** (rollout off): the plugin, skill, stage and metadata blocks are not ported; the daemon's. Cards B1-B4.
 - **Chat memory extraction** (`chatExtractionEnabled`): the daemon's (it writes memory before the prompt and after the run).
@@ -2566,7 +2566,7 @@ Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with t
 
 #### What still blocks `rust` as the default
 
-Card 2b and run card 3c (legacy) are done and Spekin projects no longer block. **Is a normal Spekin user's run now Rust's with `rust`?** Mostly, not all. An idea on Home, a New project's first turn and chat follow-ups in those projects (with or without an accepted design system) are Rust's, when the turn names no deck, media or platform, is not a form's answers, carries no attachment or comment, and the computer has no personal memory entries, external MCP servers or chat memory extraction. Those others go to the daemon and work. Still to come: **card 3h** (OD Next signal blocks and form answers), **card 3i** (memory and MCP on OD Next), **card A4** (attachments), cards B1-B4 (Spekin projects with the rollout off), card 4b (tool token), run card 5 (other agents), run card 6 (telemetry).
+Card 2b and run card 3c (legacy) are done and Spekin projects no longer block. **Is a normal Spekin user's run now Rust's with `rust`?** Mostly, not all. An idea on Home, a New project's first turn and chat follow-ups in those projects (with or without an accepted design system) are Rust's, when the turn names no deck, media or platform, is not a form's answers, carries no attachment or comment, and the computer has no personal memory entries, external MCP servers or chat memory extraction. Those others go to the daemon and work. Still to come: **card 3h** (OD Next signal blocks and form answers), **card 3i** (memory and MCP on OD Next), **card A4** (attachments), cards B1-B4 (Spekin projects with the rollout off), card 4b (tool token), run card 5 (other agents), run card 6 (telemetry). (OD-B20: cards 3h and 3i are done; what still blocks is in OD-B20.)
 
 #### Status
 
@@ -2594,8 +2594,8 @@ Overall: done, part open (the OD Next signal blocks, memory and MCP on OD Next, 
 
 #### Left, as cards
 
-1. **Run card 3h, OD Next signals:** the deck framework (`packages/contracts/src/prompts/deck-framework.ts` as OD Next carries it), the media and platform contract blocks and the form-override wording in `runs/prompt/od_next.rs`, with prompt-golden cases and run-start scenarios (OD Next deck, media, platform and form-answer turns). The largest share of a normal user's turns still left to the daemon.
-2. **Card 3i, memory and MCP on OD Next:** the OD Next memory and MCP context, then drop the two refusals in `engine_settings`.
+1. **Run card 3h, OD Next signals** (done in OD-B20)**:** the deck framework (`packages/contracts/src/prompts/deck-framework.ts` as OD Next carries it), the media and platform contract blocks and the form-override wording in `runs/prompt/od_next.rs`, with prompt-golden cases and run-start scenarios (OD Next deck, media, platform and form-answer turns). The largest share of a normal user's turns still left to the daemon.
+2. **Card 3i, memory and MCP on OD Next** (done in OD-B20)**:** the OD Next memory and MCP context, then drop the two refusals in `engine_settings`.
 3. **Card A4, attachments and comment attachments** (both paths; Spekin's references and comments).
 4. **Cards B1-B4, Spekin projects on the legacy path:** the plugin, skill, stage and metadata blocks of the legacy composer (only with the rollout off).
 5. Then 4b, 5, 6 as before.
@@ -2607,6 +2607,83 @@ Overall: done, part open (the OD Next signal blocks, memory and MCP on OD Next, 
 - A Rust turn after a daemon turn that latched signals on the OD Next path (the proof's home project ends with the daemon's deck turn).
 - A real external MCP server started by claude from the `.mcp.json` (only the file is compared), and OAuth token refresh.
 - `OD_RESOURCE_ROOT` set (packaged OpenDesign); the craft refusal only.
+- OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
+- `npm run e2e:live` as a whole (the lead runs it).
+
+### OD-B20: run cards 3h and 3i, the OD Next signals, form answers, memory and MCP in Rust (5 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-b20-od-next-signals` (or `main` once its pull request is merged). Read AGENTS.md, then this section with its "What still blocks `rust` as the default" and "Left, as cards". Next step: **card A4, attachments and comment attachments (Spekin's references and comments), both paths** (then chat memory extraction, B1-B4, 4b, 5, 6; one card per pull request). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test --release`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/run-start-golden.mjs` (67/67), `node tools/parity/prompt-golden.mjs` and the other goldens in `tools/parity/`, and the live proofs od-b9 to od-b20 in both modes (`SPEKIN_ENGINE_RUNS=daemon|rust node tools/e2e/live/od-b20.mjs`, ports 5521/9521/9522).
+
+Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with the daemon after the run-start golden's normalisations.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| 1. Run card 3h, the OD Next signals. What the daemon's bundle service (initial-prompt-bundle-service.ts) reads besides the request: the turn's intent signals latched onto the conversation (`latchConversationIntentSignals`, written after the create); a deck turn of a project with no kind (or `other`) gets the typography craft (`resolveCraftRequirements`, `loadCraftSections`: the `active-craft-sections` and `active-craft-guidance` instructions); the form override (`form_override` slot, its id lowercased, discovery and task-type applied to the plan, any other form treated as the user turn). Recorded finding: the first OD Next turn is a `discovery` task, for which the daemon never injects the deck framework (`resolveOdNextDeckFrameworkMode` answers none, `deckIntent` is off for discovery), a device frame or layout primitives (prototype tasks only), and media changes nothing in the bundle; so the deck-framework, media and platform "blocks" of the card are, on this path, the craft, the latch and nothing. A production run latches stored OR its own signals (was: only onto none) | `runs/prompt/od_next.rs` (`instruction`, `stable_context`, `form_override`, the `form_override` slot), `runs/prompt/intent.rs` (`merge`), `runs/start.rs` (`od_next_extras`, `od_next_turn`, `latch_production_signals`, `project_and_conversation`), `runs/od_next_create.rs` (`CreateTurn`, `Created`) |
+| 2. Card 3i, memory and MCP on OD Next: the personal memory body (`composeMemoryBody`) as the `personal-memory` instruction, the connected external MCP servers (`renderConnectedExternalMcpDirective`, the `connected_external_mcp` slot); the project `.mcp.json` at spawn as before. The two refusals in `engine_settings` are gone (the function is gone: OD Next reads the settings as the legacy path does, `legacy_settings`) | `runs/prompt/od_next.rs`, `runs/start.rs` |
+| 3. A guarded instruction (`assertOdNextPlanningBuildOnlyV2`) with post-Build semantics in memory or craft makes the daemon's OD Next preparation fail and the daemon run the turn on its legacy composer ("automatic preparation failed before Run claim; using ordinary default"). `check` now composes the bundle once with stand-in ids (`od_next_dry_run`), so a start Rust says it takes never fails at its create, and such a turn stays the daemon's | `runs/start.rs` |
+| 4. Refusals removed: OD Next turns that name a deck, media or a platform (`od_next_signals`, `may_signal`), OD Next form answers (`may_be_form_answers`), personal memory on OD Next, external MCP servers on OD Next, an OD Next conversation holding latched signals other than a production run's. Kept: see "Known differences" | `runs/start.rs`, `runs/prompt/mod.rs` |
+| 5. Goldens: prompt-golden records 7 more real OD Next turns from the compiled daemon (deck, media, platform, two form overrides, memory, a connected MCP server; 11 in all) and checks the glue against them byte for byte (bundle, promptTelemetry, promptCache); 38 new OD Next cases (116 in all, 16 refused by the daemon, among them a memory entry and a craft file with a checklist). The Rust tests derive each case's signals, memory, craft and MCP servers and check them against the daemon's derivation. run-start-golden: 9 new scenarios; the Rust composer tool (`spekin-od-next-prompt`) derives memory, craft and MCP from a copy of each side's engine data folder | `tools/parity/prompt-golden.mjs`, `runs/golden/od_next.json`, `tests/fixtures/od-b11-daemon-bundle.json`, `runs/prompt/od_next_tests.rs`, `runs/prompt/tests.rs`, `tools/parity/run-start-golden.mjs` |
+| 6. Live proof from Spekin's own screens | `tools/e2e/live/od-b20.mjs` (new); `od-b19.mjs` updated (below) |
+
+#### Compared, and how
+
+- `node tools/parity/run-start-golden.mjs`: 67/67 scenarios equal (the 58 earlier ones unchanged). New: `od-next deck turn` (prompt 82,899 bytes with the typography craft), `od-next media turn` (77,896), `od-next platform turn` (77,905), `od-next form answers` (a follow-up whose resumed delta carries the form override, 2,849 bytes), `od-next deck marker` (the production run latches media on top of the deck), `od-next deck follow-up` (the follow-up keeps the latched deck, 82,882 + 2,618 bytes), `od-next memory` (78,081), `od-next mcp servers` (78,920; the project files, `.mcp.json` among them, compared), `spekin deck` (a Spekin project's kind asks for no craft, 78,276). Each single turn's bundle, promptTelemetry and promptCache are also equal to the Rust composer's on both sides.
+- `tools/e2e/live/od-b20.mjs`: from Spekin's own screens, both modes, a personal memory entry on disk, the OD Next rollout on: a New project's first turn, a deck turn, a media turn, a form's answers (typed as OpenDesign sends them: Spekin draws no form, it shows the questions as lines), a comment (Edit element on the preview, commentAttachments) and a reference (one image on References, then Learn style, attachments). Counts which server started each run and compares the project's turns, files, binding and stored intent signals with the other mode's record.
+
+#### Known differences and limits
+
+- **Attachments and comment attachments** (Spekin's references and comments): the daemon's, both paths (`plain_value` refuses a non-empty `attachments` or `commentAttachments`). On OD Next the daemon freezes each attachment into the task-input snapshot (copies, SHA-256, image type by the bytes, `attachments/attachment-NNN.ext`, the manifest's `requestInputFacts`, a projection folder, attachments a follow-up inherits) and states them in the bundle's `attachments` slot; on the legacy path the project, comment and image references. Card A4.
+- **Chat memory extraction** (`chatExtractionEnabled`): still the daemon's on both paths. It writes memory before the prompt and after the run through an LLM call (memory-llm.ts); not ported.
+- **A memory entry or craft file with post-Build semantics** on OD Next: the daemon runs the turn on its legacy composer; Rust leaves it to the daemon (dry compose). Proven at the composer (prompt-golden cases refused by both), not by a run-start scenario (the harness compares OD Next records).
+- **The OD Next deck framework, device frame and layout primitives** are not composed: they never appear on a discovery task, which every first turn and follow-up create here is (`od_next_create::plan` binds `discovery`). A task of another type is not created by this server.
+- **`OD_INTENT_SIGNAL_MODE=legacy`**: the OD Next create latches as the daemon's bundle service does (it does not read that switch).
+- **Craft under `OD_RESOURCE_ROOT`**, or a Rust server not told `SPEKIN_OD_ROOT`: an OD Next deck turn of a project with no kind is the daemon's, as a legacy one was.
+- **Changed earlier proof:** `od-b19` counted the OD Next deck turn as the daemon's and asked served-run-start with `<project>-chat` as the conversation; with `rust` the deck and media turns are Rust's now (rust 6, daemon 0) and it asks with the project's real conversation id.
+
+#### What still blocks `rust` as the default
+
+Run cards 3h and 3i are done. **Is a normal Spekin user's run now all Rust's with `rust`?** Not all. An idea on Home, a New project's first turn and chat follow-ups, with deck, media or platform words, a form's answers, personal memory on and external MCP servers configured, are Rust's now. Still the daemon's: **a turn that carries a reference or a comment** (attachments, commentAttachments: Learn style, Use references, Edit element), **chat memory extraction switched on** (then every turn), a memory entry or craft file the daemon's guard refuses, and Spekin projects with the OD Next rollout off. Still to come: **card A4** (attachments), chat memory extraction, cards B1-B4 (Spekin projects with the rollout off), card 4b (tool token), run card 5 (other agents), run card 6 (telemetry).
+
+#### Status
+
+| Item | Status | Commit |
+|---|---|---|
+| 1 run card 3h: OD Next signals (latch, deck craft), form override, production latch | done | 0aa7268, 09c1ae7 |
+| 2 card 3i: memory and MCP on OD Next, the `engine_settings` refusals dropped | done | 0aa7268, 09c1ae7 |
+| 2 chat memory extraction | open | (card below) |
+| 3 card A4: attachments and comment attachments | open | (card below) |
+| prompt-golden (11 real turns, 116 cases), run-start scenarios (67/67), live proof od-b20, od-b19 updated | done | 0aa7268, 09c1ae7, 6fb6347, fb3dcda, 490f819 |
+| `rust` as the default | open | (cards above) |
+
+Overall: done, part open (cards 3h and 3i done; A4 and chat memory extraction open; the default stays `daemon`).
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `cargo test --release` (workspace): 740 passed, 0 failed (741 before: the two tests of the wide signal matchers went with them, one form-override test came). `cargo clippy --release --all-targets -- -D warnings`: clean. `cargo fmt --check`: clean.
+- `node tools/parity/run-start-golden.mjs`: exit 0, **67/67 scenarios equal** (20 kinds normalised, 9 fields excluded until their card), on an idle machine. Seen twice before that, not reproduced in 49 runs of those and nearby scenarios since, nor in the full run after: the replayed OD Next create's pipeline frames differed from the daemon's (`od-next memory` once in a full run, `spekin deck` once alone); the harness now prints where a replayed value differs. Listed under Not checked.
+- `node tools/parity/prompt-golden.mjs`: exit 0, 101 cases, 54 signal texts, 62 redactions; OD Next 11 real turns equal to the glue, 116 cases (16 refused by the daemon). The other goldens current, all exit 0: od-next-create 43 environments x 6 turns (2/2 files), syntax, child-evidence 42 (128 facts), failure 405, artifact-fs 61 tree and 13 path cases, produced 38, html-versions 48, deliverable 140, usage 503, timing 430, status 135, question-form 1,021, claude-stream 534, preview; `git status` clean after them.
+- `npm run gate`: exit 0 (vitest 71 files, 772 tests; cargo 740). `npm run gate:od:fixture`: exit 0 (runs ported 100%).
+- `tools/e2e/live/od-b20.mjs` (5521/9521/9522, mock claude): daemon exit 0, 36 PASS, 0 FAIL (daemon 6 starts); rust exit 0, 36 PASS, 0 FAIL (rust 4: the New project's first turn with a memory entry, the deck turn, the media turn, the form's answers; daemon 2: the comment and the reference, card A4); equal to the other mode in 9/9 records both ways (the project's 6 turns, files, binding, the stored intent signals). 0 page errors and no sideways scroll (1440 <= 1440).
+- Earlier proofs, both modes, all exit 0, 0 FAIL (daemon / rust PASS): `od-b9` 24 / 24 (rust 3; updated: a turn with an attachment is the refusal it checks); `od-b10` 17 / 19 (464 lines, 1 differs, the tool-token line, as before); `od-b11` 19 / 21 (updated: a deck turn is Rust's with rust, an attachment is refused; 1,103 lines, 0 differ); `od-b12` 17 / 18; `od-b13` 33 / 34 (9/9 records); `od-b14` 23 / 24 (9/9); `od-b15` 28 / 29 (10/10); `od-b16` 24 / 25 (18/18); `od-b17` 35 / 36 (14/14); `od-b18` 52 / 55 (20/20); `od-b19` 30 / 31 (rust 6, daemon 0; updated; 12/12).
+- Secret scan: the fixtures hold no key shapes (gate rule R7 passed); memory entries and MCP servers in fixtures are fictional (Meranti Yard).
+
+#### Left, as cards
+
+1. **Card A4, attachments and comment attachments** (both paths; Spekin's references and comments). OD Next: the task-input snapshot's attachment freeze (`task-input-snapshot.ts`: path checks, regular non-symlink files, per-file and per-task byte and count caps, image type by the bytes, `attachments/attachment-NNN.ext` read-only copies with their SHA-256, `requestInputFacts` with `attachmentTransport` in the manifest, the projection folder the run reads, inherited attachments on a follow-up), the bundle's `attachments` slot (`serializeOdNextAttachmentFactsV1`), the resumed delta's "Attachment references" line; the legacy composer's project, comment and image references. Prompt-golden real turns with an image reference and a comment, run-start scenarios, then drop the `attachments`/`commentAttachments` refusal in `plain_value`.
+2. **Chat memory extraction** (`chatExtractionEnabled`): the memory written before the prompt and after the run (memory-llm.ts); needs a mock for its LLM call.
+3. **Cards B1-B4, Spekin projects on the legacy path** (only with the rollout off), then 4b, 5, 6 as before.
+
+#### Not checked
+
+- A real claude CLI: only the mock claude.
+- Windows and Linux on this machine (GitHub CI runs Linux).
+- An OD Next task of a type other than discovery created by Rust (none is: the deck framework, device frame and layout primitives are not composed).
+- A real external MCP server started by claude from the `.mcp.json`, and OAuth token refresh (a token that would be refreshed stays the daemon's).
+- A memory entry with post-Build semantics end to end (the composer refuses it, and the daemon's legacy fallback was seen once in a run-start attempt; not kept as a scenario).
+- Why the replayed OD Next create's pipeline frames differed twice from the daemon's (see Evidence); it did not come back in 49 runs.
+- `OD_RESOURCE_ROOT` set (packaged OpenDesign).
 - OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
 - `npm run e2e:live` as a whole (the lead runs it).
 
