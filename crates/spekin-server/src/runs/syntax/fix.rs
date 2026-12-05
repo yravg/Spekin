@@ -181,7 +181,11 @@ fn insert_at(source: &[u16], offset: usize, value: &str) -> Vec<u16> {
 }
 
 /// `delimiterAtError(source, offset)`: the open delimiter acorn's tokens leave at its failure.
-fn delimiter_at_error(oracle: &mut dyn Oracle, source: &[u16], offset: usize) -> Result<Option<u16>, String> {
+fn delimiter_at_error(
+    oracle: &mut dyn Oracle,
+    source: &[u16],
+    offset: usize,
+) -> Result<Option<u16>, String> {
     let parsed = oracle.acorn(&string(source))?;
     match parsed.error_pos {
         None => return Ok(None),
@@ -238,7 +242,8 @@ fn propose_patch(
     let text = &source[segment.0..segment.1];
     let quote_offset = offset_at(source, diagnostic.line, diagnostic.column);
     if let Some(offset) = quote_offset.filter(|o| *o >= segment.0 && *o <= segment.1)
-        && let Some(quoted) = local_string_quote_patch(oracle, text, offset - segment.0, &diagnostic.code)?
+        && let Some(quoted) =
+            local_string_quote_patch(oracle, text, offset - segment.0, &diagnostic.code)?
     {
         let mut content = source[..segment.0].to_vec();
         content.extend(quoted.content);
@@ -282,13 +287,29 @@ fn propose_patch(
                 return Ok(None);
             }
             let after = &text[opened + 1..];
-            if after
-                .iter()
-                .any(|c| [SQ, DQ, BT, BS, u('+'), u(';'), u('('), u(')'), u('{'), u('}'), u('=')].contains(c))
-            {
+            if after.iter().any(|c| {
+                [
+                    SQ,
+                    DQ,
+                    BT,
+                    BS,
+                    u('+'),
+                    u(';'),
+                    u('('),
+                    u(')'),
+                    u('{'),
+                    u('}'),
+                    u('='),
+                ]
+                .contains(c)
+            }) {
                 return Ok(None);
             }
-            let quote = if found.state == State::Single { "'" } else { "\"" };
+            let quote = if found.state == State::Single {
+                "'"
+            } else {
+                "\""
+            };
             return Ok(Some(tail(quote, "close_unterminated_string")));
         }
         "JS_UNEXPECTED_TOKEN" => {}
@@ -341,7 +362,12 @@ pub(crate) fn propose(
         let target_real = std::fs::canonicalize(&target).ok()?;
         let bytes = std::fs::read(&target).ok()?;
         let meta = std::fs::metadata(&target).ok()?;
-        Some((root_real, target_real, String::from_utf8_lossy(&bytes).into_owned(), mode_of(&meta)))
+        Some((
+            root_real,
+            target_real,
+            String::from_utf8_lossy(&bytes).into_owned(),
+            mode_of(&meta),
+        ))
     })();
     let Some((root_real, target_real, disk, mode)) = read else {
         return Ok(Proposal::None("file_unreadable"));
@@ -411,7 +437,11 @@ pub(crate) fn commit(patch: &Patch) -> Result<(), &'static str> {
     if current != patch.expected_disk {
         return Err("concurrent_modification");
     }
-    let directory = patch.target.parent().map(Path::to_path_buf).unwrap_or_default();
+    let directory = patch
+        .target
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default();
     let base = patch
         .target
         .file_name()
@@ -496,7 +526,12 @@ fn static_html_fragment(text: &[u16]) -> bool {
     let bad_value = re(r"[<>`\\'\x22+{}]");
     let js_re = re(r"(?i)javascript:");
     let mut cursor = 0;
-    let spaces = |cursor: usize| text[cursor..].iter().take_while(|c| **c == u(' ') || **c == u('\t')).count();
+    let spaces = |cursor: usize| {
+        text[cursor..]
+            .iter()
+            .take_while(|c| **c == u(' ') || **c == u('\t'))
+            .count()
+    };
     while cursor < text.len() {
         if text[cursor] != u('<') {
             if [SQ, DQ, u('+'), u('{'), u('}'), u('('), u(')'), u(';')].contains(&text[cursor]) {
@@ -522,7 +557,10 @@ fn static_html_fragment(text: &[u16]) -> bool {
                 cursor += 1;
                 break;
             }
-            if !closing_tag && text.get(cursor) == Some(&u('/')) && text.get(cursor + 1) == Some(&u('>')) {
+            if !closing_tag
+                && text.get(cursor) == Some(&u('/'))
+                && text.get(cursor + 1) == Some(&u('>'))
+            {
                 cursor += 2;
                 break;
             }
@@ -592,7 +630,13 @@ fn local_string_quote_patch(
     offset: usize,
     code: &str,
 ) -> Result<Option<QuotePatch>, String> {
-    if !["JS_UNTERMINATED_STRING", "JS_MISSING_SEMICOLON", "JS_UNEXPECTED_TOKEN"].contains(&code) {
+    if ![
+        "JS_UNTERMINATED_STRING",
+        "JS_MISSING_SEMICOLON",
+        "JS_UNEXPECTED_TOKEN",
+    ]
+    .contains(&code)
+    {
         return Ok(None);
     }
     let original = parsed_prefix(oracle, source)?;
@@ -603,7 +647,8 @@ fn local_string_quote_patch(
     let start = if code == "JS_UNTERMINATED_STRING" {
         Some(offset)
     } else {
-        last.filter(|t| t.label == "string" && t.end == offset).map(|t| t.start)
+        last.filter(|t| t.label == "string" && t.end == offset)
+            .map(|t| t.start)
     };
     let Some(start) = start else {
         return Ok(None);
@@ -644,7 +689,10 @@ fn local_string_quote_patch(
             return Ok(None);
         }
         let payload = &source[start + 1..end];
-        if payload.iter().any(|c| [BS, BT, CR, NL, 0x2028, 0x2029].contains(c)) {
+        if payload
+            .iter()
+            .any(|c| [BS, BT, CR, NL, 0x2028, 0x2029].contains(c))
+        {
             end += 1;
             continue;
         }
@@ -659,7 +707,10 @@ fn local_string_quote_patch(
                 r.extend_from_slice(payload);
                 r.push(opening);
                 (r, "normalize_mismatched_string_quote", 1, supported)
-            } else if closing_quote == opening && payload.contains(&opening) && static_html_fragment(payload) {
+            } else if closing_quote == opening
+                && payload.contains(&opening)
+                && static_html_fragment(payload)
+            {
                 let edits = payload.iter().filter(|c| **c == opening).count();
                 if edits > MAX_LITERAL_EDITS {
                     end += 1;

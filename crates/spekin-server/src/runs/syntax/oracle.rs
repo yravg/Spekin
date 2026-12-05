@@ -87,7 +87,11 @@ pub(crate) trait Oracle {
         let errors = list(&answer, "errors")?
             .iter()
             .map(|e| HtmlError {
-                code: e.get("code").and_then(Value::as_str).unwrap_or_default().to_owned(),
+                code: e
+                    .get("code")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
                 line: e.get("startLine").and_then(Value::as_f64),
                 col: e.get("startCol").and_then(Value::as_f64),
             })
@@ -121,7 +125,10 @@ pub(crate) trait Oracle {
         let Some(error) = answer.get("error") else {
             return Ok(Babel::Other);
         };
-        let finite = error.get("finite").and_then(Value::as_bool).unwrap_or(false);
+        let finite = error
+            .get("finite")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let loc = match (
             error.get("line").and_then(Value::as_f64),
             error.get("column").and_then(Value::as_f64),
@@ -131,8 +138,15 @@ pub(crate) trait Oracle {
         };
         Ok(Babel::Error {
             loc,
-            reason_code: error.get("reasonCode").and_then(Value::as_str).map(str::to_owned),
-            message: error.get("message").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            reason_code: error
+                .get("reasonCode")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            message: error
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
         })
     }
 
@@ -143,7 +157,11 @@ pub(crate) trait Oracle {
             .map(|t| Token {
                 start: offset(t.get("start")),
                 end: offset(t.get("end")),
-                label: t.get("label").and_then(Value::as_str).unwrap_or_default().to_owned(),
+                label: t
+                    .get("label")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
                 value: t.get("value").and_then(Value::as_array).map(|units| {
                     units
                         .iter()
@@ -211,7 +229,9 @@ impl NodeOracle {
             let stdout = BufReader::new(child.stdout.take().ok_or("node has no stdout")?);
             self.child = Some((child, stdin, stdout));
         }
-        self.child.as_mut().ok_or_else(|| "node did not start".to_owned())
+        self.child
+            .as_mut()
+            .ok_or_else(|| "node did not start".to_owned())
     }
 }
 

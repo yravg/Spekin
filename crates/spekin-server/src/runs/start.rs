@@ -1236,7 +1236,9 @@ fn end_of_run(input: &EndInput) -> EndWork {
     // OD-B16 (card 4c): the host syntax check of the delivered page, and its safe repair
     // (`finalizeSuccessfulRunDeliverable`), before the artifacts and versions read the files.
     let enabled = syntax::finalizer_enabled(
-        std::env::var("OD_DELIVERABLE_SYNTAX_FINALIZER").ok().as_deref(),
+        std::env::var("OD_DELIVERABLE_SYNTAX_FINALIZER")
+            .ok()
+            .as_deref(),
     );
     if found.valid() && enabled {
         let node = on_path("node").unwrap_or_else(|| PathBuf::from("node"));
@@ -1376,7 +1378,11 @@ fn empty_answer_text(names: &[String]) -> String {
         [.., last] if names.len() <= 3 => {
             format!("Wrote {} and {last}.", names[..names.len() - 1].join(", "))
         }
-        _ => format!("Wrote {}, and {} files total.", names[..3].join(", "), names.len()),
+        _ => format!(
+            "Wrote {}, and {} files total.",
+            names[..3].join(", "),
+            names.len()
+        ),
     }
 }
 

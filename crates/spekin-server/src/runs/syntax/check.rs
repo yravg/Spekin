@@ -86,7 +86,12 @@ impl CheckResult {
         );
         into.set(
             "checkedFiles",
-            Js::Arr(self.checked_files.iter().map(|f| Js::from(f.as_str())).collect()),
+            Js::Arr(
+                self.checked_files
+                    .iter()
+                    .map(|f| Js::from(f.as_str()))
+                    .collect(),
+            ),
         );
         into.set(
             "diagnostics",
@@ -213,7 +218,12 @@ pub(crate) fn stable_code(prefix: &str, value: Option<&str>) -> String {
 }
 
 fn plugins(jsx: bool, typescript: bool) -> Value {
-    let mut list = vec!["dynamicImport", "importAttributes", "importMeta", "topLevelAwait"];
+    let mut list = vec![
+        "dynamicImport",
+        "importAttributes",
+        "importMeta",
+        "topLevelAwait",
+    ];
     if jsx {
         list.push("jsx");
     }
@@ -365,7 +375,8 @@ fn inspect_html(
         let (Some(start), Some(end)) = (script.start_tag, script.end_tag) else {
             continue;
         };
-        let Some(mut options) = script_options(script.kind.as_deref().unwrap_or_default(), Some(start))
+        let Some(mut options) =
+            script_options(script.kind.as_deref().unwrap_or_default(), Some(start))
         else {
             continue;
         };
@@ -407,7 +418,10 @@ pub(crate) struct CheckInput<'a> {
 }
 
 /// `checkDeliverableSyntax(input)`.
-pub(crate) fn check(oracle: &mut dyn Oracle, input: &CheckInput<'_>) -> Result<CheckResult, String> {
+pub(crate) fn check(
+    oracle: &mut dyn Oracle,
+    input: &CheckInput<'_>,
+) -> Result<CheckResult, String> {
     let entry = js_trim(input.entry_file.unwrap_or_default());
     let web = |ext: &str| HTML.contains(&ext) || CODE.contains(&ext);
     if entry.is_empty() || !web(extension_of(&entry).as_str()) {
@@ -568,7 +582,13 @@ pub(crate) fn check(oracle: &mut dyn Oracle, input: &CheckInput<'_>) -> Result<C
             syntax.extend(found);
             incomplete.extend(failed.into_iter().map(|d| ("checker_error", d)));
         } else {
-            match parse_javascript(oracle, &text, &c.display, "file", &file_options(&c.display, &c.extension))? {
+            match parse_javascript(
+                oracle,
+                &text,
+                &c.display,
+                "file",
+                &file_options(&c.display, &c.extension),
+            )? {
                 Parsed::Ok => {}
                 Parsed::Syntax(d) => syntax.push(d),
                 Parsed::Incomplete(d) => incomplete.push(("checker_error", d)),

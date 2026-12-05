@@ -69,7 +69,11 @@ fn the_syntax_check_answers_as_the_daemon() {
     let mut live = NodeOracle::new(PathBuf::from("node"), &od_root);
     let mut oracle = TapeOracle {
         tape: if record { BTreeMap::new() } else { tape },
-        live: if record { Some(&mut live as &mut dyn Oracle) } else { None },
+        live: if record {
+            Some(&mut live as &mut dyn Oracle)
+        } else {
+            None
+        },
         misses: 0,
     };
     let mut failures = Vec::new();
@@ -83,7 +87,11 @@ fn the_syntax_check_answers_as_the_daemon() {
         }
         let related: Vec<String> = case["related"]
             .as_array()
-            .map(|r| r.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+            .map(|r| {
+                r.iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect()
+            })
             .unwrap_or_default();
         let mut clock = Counters {
             wall: 1_700_000_000_000.0,
@@ -124,16 +132,23 @@ fn the_syntax_check_answers_as_the_daemon() {
                 && o.reason == expect["reason"].as_str()
                 && o.refusal == expect["refusal"].as_str();
             if !same {
-                failures.push(format!("{name}: warning {:?} {:?} {:?}", o.location, o.reason, o.refusal));
+                failures.push(format!(
+                    "{name}: warning {:?} {:?} {:?}",
+                    o.location, o.reason, o.refusal
+                ));
             }
         }
         if let Some(files) = case["files"].as_object() {
             for (path, before) in files {
-                let Some(before) = before.as_str() else { continue };
+                let Some(before) = before.as_str() else {
+                    continue;
+                };
                 let now = std::fs::read_to_string(project.join(path)).unwrap_or_default();
                 let want = expect["changed"][path].as_str().unwrap_or(before);
                 if now != want {
-                    failures.push(format!("{name}: {path} after\n  rust   {now:?}\n  daemon {want:?}"));
+                    failures.push(format!(
+                        "{name}: {path} after\n  rust   {now:?}\n  daemon {want:?}"
+                    ));
                 }
             }
         }
@@ -142,20 +157,31 @@ fn the_syntax_check_answers_as_the_daemon() {
         let text = serde_json::to_string_pretty(&oracle.tape).unwrap_or_default();
         std::fs::write(&tape_path, text + "\n").unwrap_or_default();
     }
-    assert!(failures.is_empty(), "{} of {} cases differ:\n{}", failures.len(), golden.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {} cases differ:\n{}",
+        failures.len(),
+        golden.len(),
+        failures.join("\n")
+    );
 }
 
 #[test]
 fn the_delivery_window_is_frozen_at_the_terminal_time() {
     use crate::runs::js::Js;
-    let metrics = Js::obj().with("checkCount", 2.0).with("firstRepairableAtMs", 100.0);
+    let metrics = Js::obj()
+        .with("checkCount", 2.0)
+        .with("firstRepairableAtMs", 100.0);
     let out = super::record_delivery(&metrics, 160.0);
     assert_eq!(
         out.stringify(),
         r#"{"checkCount":2,"firstRepairableAtMs":100,"repairToDeliveryDurationMs":60,"repairToTerminalDurationMs":60}"#
     );
     let none = Js::obj().with("checkCount", 1.0);
-    assert_eq!(super::record_delivery(&none, 5.0).stringify(), r#"{"checkCount":1}"#);
+    assert_eq!(
+        super::record_delivery(&none, 5.0).stringify(),
+        r#"{"checkCount":1}"#
+    );
     assert!(super::finalizer_enabled(None));
     assert!(super::finalizer_enabled(Some("yes")));
     assert!(!super::finalizer_enabled(Some(" Off ")));

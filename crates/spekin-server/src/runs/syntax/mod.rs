@@ -8,9 +8,9 @@
 pub(crate) mod check;
 pub(crate) mod fix;
 pub(crate) mod oracle;
-pub(crate) mod text;
 #[cfg(test)]
 mod tests;
+pub(crate) mod text;
 
 use std::path::Path;
 
@@ -119,17 +119,26 @@ fn record_check(previous: Option<&Js>, result: &CheckResult, duration: f64, chec
     let count = result.diagnostics.len() as f64;
     let repairable = result.status == "repairable";
     let get = |k: &str| previous.and_then(|p| p.get(k));
-    let at = if checked_at.is_finite() && checked_at >= 0.0 { checked_at } else { 0.0 };
+    let at = if checked_at.is_finite() && checked_at >= 0.0 {
+        checked_at
+    } else {
+        0.0
+    };
     let first = num(get("firstRepairableAtMs")).or(repairable.then_some(at));
-    let passed = num(get("repairPassedAtMs"))
-        .or((result.status == "pass" && first.is_some()).then_some(at));
+    let passed =
+        num(get("repairPassedAtMs")).or((result.status == "pass" && first.is_some()).then_some(at));
     let previous_repairable = num(get("repairableCheckCount")).unwrap_or(0.0);
     let mut out = Js::obj()
         .with("schema", METRICS_SCHEMA)
         .with("checkCount", num(get("checkCount")).unwrap_or(0.0) + 1.0)
         .with(
             "checkerDurationMs",
-            non_negative(get("checkerDurationMs")) + if duration.is_finite() && duration >= 0.0 { duration } else { 0.0 },
+            non_negative(get("checkerDurationMs"))
+                + if duration.is_finite() && duration >= 0.0 {
+                    duration
+                } else {
+                    0.0
+                },
         )
         .with(
             "repairableCheckCount",
@@ -178,7 +187,11 @@ fn record_check(previous: Option<&Js>, result: &CheckResult, duration: f64, chec
 fn record_safe_fix(previous: &Js, duration: f64, rule: &'static str) -> Js {
     let mut out = previous.clone();
     out.set("repairExecutor", Js::from("host_safe_fixer"));
-    let d = if duration.is_finite() && duration >= 0.0 { duration } else { 0.0 };
+    let d = if duration.is_finite() && duration >= 0.0 {
+        duration
+    } else {
+        0.0
+    };
     out.set(
         "repairDurationMs",
         Js::Num(non_negative(previous.get("repairDurationMs")) + d),
@@ -200,7 +213,11 @@ pub(crate) fn record_delivery(metrics: &Js, terminal_at: f64) -> Js {
     let Some(first) = metrics.get("firstRepairableAtMs").and_then(Js::as_f64) else {
         return metrics.clone();
     };
-    let at = if terminal_at.is_finite() && terminal_at >= 0.0 { terminal_at } else { 0.0 };
+    let at = if terminal_at.is_finite() && terminal_at >= 0.0 {
+        terminal_at
+    } else {
+        0.0
+    };
     let window = (at - first).max(0.0);
     let mut out = metrics.clone();
     out.set("repairToDeliveryDurationMs", Js::Num(window));
@@ -225,7 +242,10 @@ fn decide(result: &CheckResult, previous: Option<&Js>) -> Result<Js, &'static st
         .with("attempt", done + 1.0)
         .with("maxAttempts", MAX_PATCHES)
         .with("checker", check::CHECKER)
-        .with("candidateHash", result.candidate_hash.clone().map_or(Js::Null, Js::Str)))
+        .with(
+            "candidateHash",
+            result.candidate_hash.clone().map_or(Js::Null, Js::Str),
+        ))
 }
 
 enum Step {
@@ -257,7 +277,10 @@ fn candidate(
     summary: &mut Summary,
     progress: &mut Option<Js>,
 ) -> Result<Step, String> {
-    let (Some("html"), Some(entry)) = (input.artifact_kind, input.entry_file.filter(|e| !e.is_empty())) else {
+    let (Some("html"), Some(entry)) = (
+        input.artifact_kind,
+        input.entry_file.filter(|e| !e.is_empty()),
+    ) else {
         return Ok(Step::Skip);
     };
     let checked_at = clock.wall();
@@ -282,7 +305,11 @@ fn candidate(
     let mut budget_started: Option<f64> = None;
     let mut edited = 0usize;
     loop {
-        let current_checked_at = if check_index == 0 { checked_at } else { clock.wall() };
+        let current_checked_at = if check_index == 0 {
+            checked_at
+        } else {
+            clock.wall()
+        };
         check_index += 1;
         let started = clock.monotonic();
         let syntax = check::check(
@@ -298,7 +325,12 @@ fn candidate(
         if check_index == 1 {
             summary.initial_status = syntax.status;
         }
-        let m = record_check(metrics.as_ref(), &syntax, (finished - started).max(0.0), current_checked_at);
+        let m = record_check(
+            metrics.as_ref(),
+            &syntax,
+            (finished - started).max(0.0),
+            current_checked_at,
+        );
         let mut validation = Js::obj().with("schema", TOOL_SCHEMA);
         syntax.spread(&mut validation);
         validation.set("source", Js::from("run_finalizer"));
@@ -339,7 +371,11 @@ fn candidate(
                 Err(reason) => warn(
                     &validation,
                     &patch.file,
-                    if reason == "concurrent_modification" { "commit_conflict" } else { "commit_failed" },
+                    if reason == "concurrent_modification" {
+                        "commit_conflict"
+                    } else {
+                        "commit_failed"
+                    },
                 ),
             });
         }
@@ -476,8 +512,10 @@ pub(crate) fn finalize(
             }
             Some(Outcome {
                 action: "warn",
-                validation: validation
-                    .with("finalization", summary.js("warn", Some("internal_error"), None)),
+                validation: validation.with(
+                    "finalization",
+                    summary.js("warn", Some("internal_error"), None),
+                ),
                 location: Some(input.entry_file.unwrap_or_default().to_owned()),
                 reason: Some("internal_error"),
                 refusal: None,
@@ -509,8 +547,14 @@ pub(crate) fn diagnostic_event(validation: &Js) -> Js {
     let mut event = Js::obj()
         .with("type", "deliverable_syntax_validation")
         .with("source", "run_finalizer")
-        .with("status", validation.get("status").cloned().unwrap_or(Js::Null))
-        .with("checker", validation.get("checker").cloned().unwrap_or(Js::Null))
+        .with(
+            "status",
+            validation.get("status").cloned().unwrap_or(Js::Null),
+        )
+        .with(
+            "checker",
+            validation.get("checker").cloned().unwrap_or(Js::Null),
+        )
         .with(
             "candidateHash",
             validation.get("candidateHash").cloned().unwrap_or(Js::Null),
@@ -527,5 +571,8 @@ pub(crate) fn diagnostic_event(validation: &Js) -> Js {
     }
     event
         .with("safeFixProposalCount", metric("safeFixProposalCount"))
-        .with("safeFixProposalDurationMs", metric("safeFixProposalDurationMs"))
+        .with(
+            "safeFixProposalDurationMs",
+            metric("safeFixProposalDurationMs"),
+        )
 }
