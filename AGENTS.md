@@ -57,6 +57,7 @@ npm run sync:design && npm run sync:fixtures   # lead only: copy the canvas CSS,
 9. **The repo is the memory.** Before you stop, update your lane file (status, evidence, next step, not checked) and push your branch.
 10. **Owner's Mac only:** a hook may summarise long reads. Never write back text you read through it. Edit with exact-match patches or node scripts.
 11. **End every session with a link** the owner can open: the pull request, the artifact or a Tailscale URL.
+12. **Worker models (owner rule, 5 Dec 2026):** workers run on Cursor Grok 4.7 Fast (`cursor-agent --prompt-file <brief> -m 'grok-4.7[fast=true]' --effort high --always-approve --permission-mode bypassPermissions --sandbox disabled --no-subagents`) or Antigravity Neon 4 at medium effort (`agy -p "<brief>" --model gemini-4-neon-medium --effort medium --dangerously-skip-permissions`); only if neither works, `claude -p ... --model claude-sonnet-5-5`. No Opus workers and no Opus sub-agents. The lead still reviews, runs the checks and merges, and tells the owner which worker model was used.
 
 ### Mistakes we already made (24 Nov 2026). Do not repeat them
 
