@@ -236,7 +236,8 @@ function compose(input, derived = {}) {
   const formOverride = formOverrideFor(input.currentPrompt);
   const mcpDirective = sys.renderConnectedExternalMcpDirective(derived.connectedMcp ?? []);
   const runtimeToolPrompt = srv.createAgentRuntimeToolPrompt(input.daemonUrl, input.toolToken ? { token: 'granted' } : null);
-  const systemPrompt = undefined;
+  // OD-B19 (A3): the body's systemPrompt (a project's design-system instructions), when sent.
+  const systemPrompt = input.systemPrompt;
   const resuming = input.resume !== null;
   const stable = [daemonSystemPrompt, runtimeToolPrompt, systemPrompt].map((p) => (typeof p === 'string' ? p.trim() : '')).join(SEP);
   const currentStableHash = asr.hashStableInstructions(stable);
@@ -378,6 +379,8 @@ for (const [i, taskList] of taskLists.entries()) {
 // turn's data directory holds (paths under it, whole-second mtimes); `signals` is the stored
 // `conversations.intent_signals_json` (`noRow`: the conversation has no row).
 const CONVERSATION = 'meranti-chat';
+// OD-B19 (A3): a project's accepted design-system instructions, the body's systemPrompt.
+const designSystemInstructions = '## Design system — Meranti Yard\n\nUse the yard palette: steel #3a4a5c, signal orange #f26b1d.\nKeep labels under 20 characters.';
 // OD's own craft files a plain turn can ask for (the golden carries them; vendor is a submodule).
 const odCraft = ['typography.md'].map((name) => ({ name, content: readFileSync(resolve(root, 'vendor/open-design/craft', name), 'utf8') }));
 function latchDb(signals) {
@@ -593,6 +596,13 @@ const derivedTurns = [
   ['MCP config corrupt', said('Make a gate log page', { data: [{ path: 'mcp-config.json', content: '{"servers": [' }, goodTokens] })],
   ['MCP tokens corrupt', said('Make a gate log page', { data: [mcpServers, { path: 'mcp-tokens.json', content: 'nope' }] })],
   ['MCP, resumed same', said('Carry on with the gate log', { data: [mcpServers, goodTokens], resume: { stored: 'same' } })],
+  ['design-system instructions', said('Make a gate log page', { systemPrompt: designSystemInstructions })],
+  ['design-system instructions, padded', said('Make a gate log page', { systemPrompt: '  ' + designSystemInstructions + '\n\n', locale: 'zh-CN' })],
+  ['design-system instructions, blank', said('Make a gate log page', { systemPrompt: '  ' })],
+  ['design-system instructions, empty', said('Make a gate log page', { systemPrompt: '' })],
+  ['design-system instructions, resumed same', said('Carry on with the gate log', { systemPrompt: designSystemInstructions, resume: { stored: 'same' } })],
+  ['design-system instructions, resumed missing', said('Carry on with the gate log', { systemPrompt: designSystemInstructions, resume: { stored: 'missing' } })],
+  ['design-system instructions on a deck turn', said('Make a pitch deck for the gate crew', { systemPrompt: designSystemInstructions, data: [mcpServers, goodTokens] })],
   ['continuation', said('Continue', { continuation: 'Make the Meranti Yard gate log page' })],
   ['continuation, resumed', turn({ message: 'the whole transcript', currentPrompt: 'continue', continuation: '  Make the gate log page\r\nwith a crane filter  ', resume: { stored: 'missing' } })],
   ['continuation, resumed same', turn({ message: 'the whole transcript', currentPrompt: 'continue', continuation: 'Make the gate log page', resume: { stored: 'same' } })],
@@ -892,7 +902,8 @@ function composeOdNext(input) {
   const locale = typeof input.locale === 'string' ? input.locale : undefined;
   const userPrompt = pi.resolveOdNextRequestUserPrompt({ message: input.message, currentPrompt: input.currentPrompt, hasCurrentPrompt: true });
   const runtimeToolPrompt = srv.createAgentRuntimeToolPrompt(input.daemonUrl, { token: 'available' });
-  const clientSystemPrompt = [contracts.renderChatTurnHostProtocolInstructions(input.doneKey, 'od_next_request', locale).text, ''].filter(Boolean).join(SEP);
+  // OD-B19 (A3): the body's systemPrompt (initial-prompt-bundle-service.ts).
+  const clientSystemPrompt = [contracts.renderChatTurnHostProtocolInstructions(input.doneKey, 'od_next_request', locale).text, typeof input.systemPrompt === 'string' ? input.systemPrompt : ''].filter(Boolean).join(SEP);
   const { composedPrompt } = pi.composeChatAgentTextPayload({
     formOverride: '', daemonSystemPrompt: '', runtimeToolPrompt, researchCommandContract: '', runContextPrompt: '',
     connectedExternalMcpReference: sys.renderConnectedExternalMcpDirective([]), browserUnavailableGuard: browser.renderBrowserUseUnavailablePrompt(null),
@@ -917,8 +928,8 @@ function composeOdNext(input) {
   // composed system prompt (none is composed for a task run), the run's own tool prompt and no body
   // systemPrompt.
   const startToolPrompt = srv.createAgentRuntimeToolPrompt(input.daemonUrl, input.toolToken ? { token: 'granted' } : null);
-  const currentStableHash = asr.hashStableInstructions(['', '', startToolPrompt, ''].map((p) => p.trim()).join(SEP));
-  const sections = stableSections.computeStableSectionHashes({ runtimeToolPrompt: startToolPrompt, clientSystemPrompt: undefined });
+  const currentStableHash = asr.hashStableInstructions(['', '', startToolPrompt, input.systemPrompt].map((p) => (typeof p === 'string' ? p.trim() : '')).join(SEP));
+  const sections = stableSections.computeStableSectionHashes({ runtimeToolPrompt: startToolPrompt, clientSystemPrompt: input.systemPrompt });
   const utf8Bytes = Buffer.byteLength(composedPrompt);
   const sha256 = createHash('sha256').update(composedPrompt, 'utf8').digest('hex');
   const promptTelemetry = pt.bindOdNextExactSendPromptEvidence({
@@ -1033,6 +1044,10 @@ for (const [i, message] of odMessages.entries()) odCase('message ' + i, { messag
 for (const locale of odLocales) odCase('locale ' + JSON.stringify(locale), { locale: locale ?? null });
 for (const model of odModels) odCase('model ' + JSON.stringify(model), { model, locale: 'en' });
 for (const text of odInstructions) odCase('instructions ' + JSON.stringify(text.slice(0, 24)), { userInstructions: text, locale: 'fr' });
+// OD-B19 (A3): a project with a design system sends its accepted instructions as the body's systemPrompt.
+for (const [i, systemPrompt] of [designSystemInstructions, '  ' + designSystemInstructions + '\n\n', '', '   ', 'One ]]> line \u2028 sep', 'nul \u0000 char'].entries()) {
+  odCase('systemPrompt ' + i, { systemPrompt, locale: ['zh-CN', null, 'fr'][i % 3] });
+}
 for (const turn of realTurns) odCase('real ' + turn.name + ' (inputs)', { ...turn.input, odRoot: FICTIONAL_ROOT, daemonUrl: 'http://127.0.0.1:9432', snapshotId: '06984999-a1ea-40b1-b7fb-c4173a01fd59', doneKey: 'b4970ee4017d45aa' });
 // The static head, stored once; each case keeps what follows it. The kept redacted text of the
 // bundle is stored as its SHA-256.

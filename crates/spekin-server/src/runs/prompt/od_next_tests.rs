@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::od_next::{Input, compose};
+use super::od_next::{Input, compose, compose_with_system_prompt};
 use crate::runs::js::Js;
 
 const GOLDEN: &str = include_str!("../golden/od_next.json");
@@ -88,7 +88,10 @@ fn every_od_next_case_is_the_daemons_bundle_telemetry_and_cache_or_left_to_it() 
     let (mut equal, mut refused_by_both, mut left) = (0, 0, 0);
     for case in cases {
         let name = case["name"].as_str().unwrap_or_default();
-        let composed = compose(&input(&case["input"]));
+        let composed = compose_with_system_prompt(
+            &input(&case["input"]),
+            case["input"]["systemPrompt"].as_str(),
+        );
         if case["refused"].is_string() {
             assert!(
                 composed.is_err(),

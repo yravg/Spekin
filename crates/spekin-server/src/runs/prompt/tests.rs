@@ -40,12 +40,15 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
             mcp_connected: &d.mcp.connected,
             resume_continuation_original_request: i["continuation"].as_str(),
         });
-        let craft = derived.as_ref().and_then(|d| d.craft.as_ref());
+        let turn = Turn {
+            craft: derived.as_ref().and_then(|d| d.craft.as_ref()),
+            system_prompt: i["systemPrompt"].as_str(),
+        };
         let resume = match i["resume"]["stored"].as_str() {
             None => None,
             Some(stored) => {
                 resumed += 1;
-                let current = compose_with_craft(
+                let current = compose_turn(
                     &Input {
                         locale: i["locale"].as_str(),
                         user_instructions: s("userInstructions"),
@@ -61,7 +64,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
                         task_list: &task_list,
                     },
                     &extra,
-                    craft,
+                    &turn,
                 )
                 .stable_hash;
                 Some(Resume {
@@ -69,7 +72,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
                 })
             }
         };
-        let composed = compose_with_craft(
+        let composed = compose_turn(
             &Input {
                 locale: i["locale"].as_str(),
                 user_instructions: s("userInstructions"),
@@ -85,7 +88,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
                 task_list: &task_list,
             },
             &extra,
-            craft,
+            &turn,
         );
         assert_eq!(
             composed.prompt,

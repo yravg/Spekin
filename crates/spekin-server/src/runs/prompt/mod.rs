@@ -577,6 +577,30 @@ pub(crate) fn compose_with_craft(
     extra: &Extra<'_>,
     craft: Option<&craft::Craft>,
 ) -> Composed {
+    compose_turn(
+        input,
+        extra,
+        &Turn {
+            craft,
+            system_prompt: None,
+        },
+    )
+}
+
+/// OD-B19: what a turn adds beyond [`Extra`] (kept apart so start.rs's `Extra` literal builds).
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Turn<'a> {
+    /// The craft references ([`craft::load`] of [`craft::plain_requirements`]).
+    pub craft: Option<&'a craft::Craft>,
+    /// A3: the body's `systemPrompt` (a project's design-system instructions), `None` when the body has
+    /// none: the third stable part, and the last client instruction while the stable part is sent.
+    pub system_prompt: Option<&'a str>,
+}
+
+/// The daemon's legacy prompt for a turn with everything startChatRun derived for it.
+pub(crate) fn compose_turn(input: &Input<'_>, extra: &Extra<'_>, turn: &Turn<'_>) -> Composed {
+    let craft = turn.craft;
+    let body_system = turn.system_prompt.unwrap_or_default();
     let t = text();
     let daemon_system = system_prompt(
         input.locale,
@@ -586,8 +610,7 @@ pub(crate) fn compose_with_craft(
         craft,
     );
     let runtime_tool = runtime_tool_prompt(input.daemon_url, input.tool_token);
-    // The body's `systemPrompt` is never sent on a turn taken here: the third stable part is empty.
-    let stable = [daemon_system.as_str(), runtime_tool.as_str(), ""]
+    let stable = [daemon_system.as_str(), runtime_tool.as_str(), body_system]
         .map(js_trim)
         .join(SEP);
     let stable_hash = format!("{:x}", Sha256::digest(stable.as_bytes()));
@@ -598,7 +621,12 @@ pub(crate) fn compose_with_craft(
         .is_none_or(|r| r.stored_hash.as_deref() != Some(stable_hash.as_str()));
     let cache = prompt_cache(input.resume.as_ref(), &stable_hash);
     let [done, next, focus] = host_protocol(input.done_key, input.locale);
-    let client_system = trimmed_join([done.as_str(), next.as_str(), focus.as_str()]);
+    let client_system = trimmed_join([
+        done.as_str(),
+        next.as_str(),
+        focus.as_str(),
+        if include_stable { body_system } else { "" },
+    ]);
     let mcp_directive = mcp::directive(extra.mcp_connected);
     let client_instruction = trimmed_join([mcp_directive.as_str(), client_system.as_str()]);
     let cwd_hint = workspace_hint(input.cwd, input.files, input.folders);

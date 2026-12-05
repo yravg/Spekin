@@ -557,7 +557,7 @@ fn stages(od_root: &str) -> Vec<Node> {
 }
 
 /// `buildTree` (od-next-prompt-bundle-v2.ts) for a first turn of a plain project.
-fn tree(input: &Input<'_>) -> Result<Node, String> {
+fn tree(input: &Input<'_>, system_prompt: Option<&str>) -> Result<Node, String> {
     let a = assets();
     let core = &a.head.core_system_prompt;
     let skills = &a.head.session_skills;
@@ -597,10 +597,16 @@ fn tree(input: &Input<'_>) -> Result<Node, String> {
         "stable_request_context",
         &stable_context(input.locale, input.user_instructions, input.metadata)?,
     ));
-    context.extend(optional(
-        "client_system_prompt",
-        &fill(&a.production_ready, &[("KEY", input.done_key)]),
-    ));
+    // OD-B19 (A3): the body's `systemPrompt` (a project's design-system instructions) after the
+    // production-ready gate (`[host, systemPrompt].filter(Boolean).join(SEP)`).
+    let mut client = fill(&a.production_ready, &[("KEY", input.done_key)]);
+    if let Some(sp) = system_prompt.filter(|s| !s.is_empty()) {
+        if !client.is_empty() {
+            client.push_str(SEP);
+        }
+        client.push_str(sp);
+    }
+    context.extend(optional("client_system_prompt", &client));
     context.extend(optional("prior_transcript", input.prior_transcript));
     let element = |tag: &'static str, children: Vec<Node>| Node::Element {
         tag,
@@ -658,14 +664,24 @@ fn tree(input: &Input<'_>) -> Result<Node, String> {
 /// The request-stage bundle of a first turn, with the start's `promptTelemetry` and `promptCache`;
 /// `Err` names why the turn is not composed here (the daemon's, then).
 pub(crate) fn compose(input: &Input<'_>) -> Result<Composed, String> {
+    compose_with_system_prompt(input, None)
+}
+
+/// [`compose`] for a turn whose body carries `systemPrompt` (OD-B19 A3: a project with a design
+/// system sends its accepted instructions on every turn); `None` when the body has none.
+pub(crate) fn compose_with_system_prompt(
+    input: &Input<'_>,
+    system_prompt: Option<&str>,
+) -> Result<Composed, String> {
     let mut prompt = String::new();
-    render(&tree(input)?, 0, &mut prompt)?;
+    render(&tree(input, system_prompt)?, 0, &mut prompt)?;
     // promptTelemetry: `buildPromptStackTelemetry` with the exact final text, then
     // `bindOdNextExactSendPromptEvidence`.
     let telemetry = exact_send(&prompt, "bundle", &assets().bundle_schema, "request");
     // promptCache: a task run's stable instructions at the start are no composed system prompt, no
     // stable context, the run's own tool prompt and no body `systemPrompt`.
-    let (stable_hash, stable_sections) = stable(input.daemon_url, input.tool_token);
+    let (stable_hash, stable_sections) =
+        stable_with(input.daemon_url, input.tool_token, system_prompt);
     let cache = Js::obj()
         .with("stablePromptHash", stable_hash.as_str())
         .with("hit", false)
@@ -710,19 +726,41 @@ pub(crate) fn exact_send(prompt: &str, kind: &str, schema: &str, stage: &str) ->
 /// A task run's stable instructions at the start (no composed system prompt, no stable context, the
 /// run's own tool prompt, no body `systemPrompt`): their hash and `agent_sessions.stable_prompt_sections`.
 pub(crate) fn stable(daemon_url: &str, tool_token: bool) -> (String, String) {
+    stable_with(daemon_url, tool_token, None)
+}
+
+/// [`stable`] with the body's `systemPrompt` (OD-B19 A3): the fourth stable part, and the
+/// `client-system` section (`[["clientSystemPrompt", systemPrompt]]`) when the body has one.
+pub(crate) fn stable_with(
+    daemon_url: &str,
+    tool_token: bool,
+    system_prompt: Option<&str>,
+) -> (String, String) {
     let start_tool = runtime_tool_prompt(daemon_url, tool_token);
-    let stable_hash = sha256_hex(&["", "", js_trim(&start_tool), ""].join(SEP));
-    let digest = sha256_hex(
-        &Js::Arr(vec![Js::Arr(vec![
-            Js::Str("runtimeToolPrompt".into()),
-            Js::Str(start_tool),
-        ])])
-        .stringify(),
+    let stable_hash = sha256_hex(
+        &[
+            "",
+            "",
+            js_trim(&start_tool),
+            js_trim(system_prompt.unwrap_or_default()),
+        ]
+        .join(SEP),
     );
-    (
-        stable_hash,
-        format!("{{\"runtime\":\"{}\"}}", &digest[..16]),
-    )
+    let digest = |key: &str, value: &str| {
+        sha256_hex(
+            &Js::Arr(vec![Js::Arr(vec![
+                Js::Str(key.into()),
+                Js::Str(value.into()),
+            ])])
+            .stringify(),
+        )[..16]
+            .to_owned()
+    };
+    let mut sections = Js::obj().with("runtime", digest("runtimeToolPrompt", &start_tool).as_str());
+    if let Some(sp) = system_prompt {
+        sections.set("client-system", Js::Str(digest("clientSystemPrompt", sp)));
+    }
+    (stable_hash, sections.stringify())
 }
 
 /// `renderOdNextProductionReadyInstructions(key)`: the request turn's production-ready gate.
@@ -739,7 +777,8 @@ pub(crate) fn bundle_schema() -> &'static str {
 }
 
 /// For the parity tools (`spekin-od-next-prompt`): one turn given as JSON (`odRoot`, `locale`, `model`,
-/// `userInstructions`, `daemonUrl`, `snapshotId`, `doneKey`, `currentPrompt`, `toolToken`), composed,
+/// `userInstructions`, `daemonUrl`, `snapshotId`, `doneKey`, `currentPrompt`, `toolToken`, OD-B19
+/// `systemPrompt`), composed,
 /// as JSON: `prompt`, `promptTelemetry`, `promptCache`, `stableHash`, `stableSections`, or `refused`
 /// with the reason.
 pub(crate) fn compose_json(input: &str) -> Result<String, String> {
@@ -748,19 +787,22 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
     let metadata = (!v["metadata"].is_null())
         .then(|| Js::parse(&v["metadata"].to_string()))
         .flatten();
-    let composed = compose(&Input {
-        od_root: s("odRoot").ok_or("no odRoot")?,
-        locale: s("locale"),
-        model: s("model"),
-        user_instructions: s("userInstructions").unwrap_or_default(),
-        daemon_url: s("daemonUrl").ok_or("no daemonUrl")?,
-        snapshot_id: s("snapshotId").ok_or("no snapshotId")?,
-        done_key: s("doneKey").ok_or("no doneKey")?,
-        current_prompt: s("currentPrompt").ok_or("no currentPrompt")?,
-        prior_transcript: s("priorTranscript").unwrap_or_default(),
-        tool_token: v["toolToken"].as_bool().unwrap_or(false),
-        metadata: metadata.as_ref(),
-    });
+    let composed = compose_with_system_prompt(
+        &Input {
+            od_root: s("odRoot").ok_or("no odRoot")?,
+            locale: s("locale"),
+            model: s("model"),
+            user_instructions: s("userInstructions").unwrap_or_default(),
+            daemon_url: s("daemonUrl").ok_or("no daemonUrl")?,
+            snapshot_id: s("snapshotId").ok_or("no snapshotId")?,
+            done_key: s("doneKey").ok_or("no doneKey")?,
+            current_prompt: s("currentPrompt").ok_or("no currentPrompt")?,
+            prior_transcript: s("priorTranscript").unwrap_or_default(),
+            tool_token: v["toolToken"].as_bool().unwrap_or(false),
+            metadata: metadata.as_ref(),
+        },
+        s("systemPrompt"),
+    );
     Ok(match composed {
         Ok(c) => format!(
             "{{\"prompt\":{},\"promptTelemetry\":{},\"promptCache\":{},\"stableHash\":{},\"stableSections\":{}}}",
