@@ -1164,6 +1164,9 @@ for (const sc of RUN) {
     for (const side of [d, r]) {
       side.sse.frames = side.sse.frames.filter((e) => !talk(e));
       side.journal = side.journal.filter((e) => !talk(e));
+      // The dropped chunk still held an id, so the close frames are numbered again.
+      side.sse.frames.forEach((e, i) => { e.id = i + 1; });
+      side.journal.forEach((e, i) => { e.id = i + 1; });
       for (const m of side.messages ?? []) {
         if (m.role !== 'assistant') continue;
         m.content = '<talk>';
