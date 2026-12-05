@@ -22,6 +22,7 @@ pub(crate) mod live;
 pub(crate) mod od_next_create;
 #[cfg(test)]
 mod od_next_create_tests;
+mod od_next_run;
 mod persist;
 mod produced;
 pub(crate) mod prompt;
@@ -224,6 +225,31 @@ impl Reading<'_> {
     }
 }
 
+/// OD-B14: what the status of an OD Next run this server holds adds from the engine's database:
+/// the plugin, the task as this run sees it (`projectStrategyTask`) and its telemetry.
+fn live_task(state: &AppState, run: &live::LiveRun, body: &mut Value) -> Result<(), Refusal> {
+    let projects = crate::projects::engine_projects(state)?;
+    let db = projects.chat()?;
+    let (id, record) = {
+        let inner = run.lock();
+        (inner.record.id.clone(), inner.record.state().to_value())
+    };
+    let now = crate::projects::now();
+    let (Some(map), Some(out)) = (record.as_object(), body.as_object_mut()) else {
+        return Ok(());
+    };
+    out.insert("pluginId".into(), Value::from(od_next_create::PLUGIN_ID));
+    if let Some(task) = strategy::projection(&db, &id, map, now)? {
+        out.insert("strategyTask".into(), Value::Object(task));
+    }
+    let runs = projects.runs();
+    let od = runs.parent().unwrap_or(&runs);
+    if let Some(telemetry) = telemetry_of(&db, od, &id, now)? {
+        out.insert("taskTelemetry".into(), telemetry);
+    }
+    Ok(())
+}
+
 fn telemetry_of(
     db: &rusqlite::Connection,
     od: &std::path::Path,
@@ -301,7 +327,11 @@ async fn read_status(
     ours(&headers)?;
     if let Some(run) = state.live_runs.get(&id) {
         start::settle_deliverable(&state, &run);
-        return Ok(Json(start::status_of(&run)));
+        let mut body = start::status_of(&run);
+        if run.lock().record.od_next.is_some() {
+            live_task(&state, &run, &mut body)?;
+        }
+        return Ok(Json(body));
     }
     let reading = reading(&state)?;
     let run = reading.settled(&id)?.ok_or_else(not_found)?;

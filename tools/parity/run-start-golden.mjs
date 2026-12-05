@@ -88,6 +88,7 @@ const NORMALISED = [
   'OD-B12, the OD Next create Rust writes on its own data folder: the run done key inside the bundle text (<od-production-ready key="...">): <key>; the strategy task rows\' revision and display timing, which the agent start sets and a create does not, are compared in the replay and left out here',
   'the status answer is compared as JSON values, its key order not (as the OD-B8 parity gate reads answers); the run folder, events and rows keep the order compared',
   'OD-B13, the end of a run: file times in milliseconds inside JSON text (mtime, and createdAt in a pretty-printed version manifest): <time>; the project\'s files are listed as [path, text] pairs so the version ids in their names are numbered as ids',
+  'OD-B14, the end of an OD Next run: the span times inside a task run\'s display timing JSON ("start", "end"): <time>',
 ];
 
 /** What Rust does not write at parity yet, with the card that brings it (docs/handoff/real-app.md, OD-B9). */
@@ -601,6 +602,8 @@ function normalise(side) {
       s = s.replace(/\bodnext_[0-9a-f]{32}\b/g, '<odnext>').replace(/("[A-Za-z]+At":)\d{12,}/g, '$1"<time>"');
       // OD-B13: file times in JSON text (produced_files_json mtime, a version manifest's createdAt).
       s = s.replace(/("(?:mtime|[A-Za-z]+At)":\s*)\d{12,}(\.\d+)?/g, '$1"<time>"');
+      // OD-B14: the span times of a task's display timing (display_timing_json).
+      s = s.replace(/("(?:start|end)":)\d{12,}/g, '$1"<time>"');
       s = s.replace(/\bmsg_[0-9a-f]{24}\b/g, '<msg>').replace(/\b[0-9a-f]{64}\b/g, '<sha256>').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>');
       if (/^[0-9a-f]{16}$/.test(s)) s = '<key>';
       return s;
@@ -678,6 +681,10 @@ for (const sc of RUN) {
   // Both sides on the same ports: the engine's address is in the prompt.
   const ports = { odPort: await freePort(), apiPort: await freePort(), webPort: await freePort() };
   const daemon = await scenario('daemon', sc, server, ports);
+  if (dump && daemon.strategyRows) {
+    mkdirSync(dump, { recursive: true });
+    writeFileSync(join(dump, name + '.daemon.rows.json'), JSON.stringify(daemon.strategyRows, null, 1));
+  }
   const rust = await scenario('rust', sc, server, ports);
   if (sc.turns) {
     if (!compareTurns(sc, daemon, rust)) failed++;

@@ -223,11 +223,8 @@ fn stale_totals(events: &[Record]) -> HashSet<usize> {
     stale
 }
 
-/// What the engine's `scanRunEventsForUsageAnalytics(events, requestedModel, 0)` returns, by its own
-/// key names. A key the engine leaves `undefined` is absent. The requested model changes none of
-/// these keys: in the engine it only decides how far back the model's name is looked for.
-pub(crate) fn scan(events: &[Record], _requested_model: Option<&str>) -> Map<String, Value> {
-    // The last figures: newest frame first, older ones filling the gaps.
+/// The last figures: newest frame first, older ones filling the gaps.
+fn last_usage(events: &[Record]) -> Usage {
     let stale = stale_totals(events);
     let mut last = Usage::default();
     for (at, record) in events.iter().enumerate().rev() {
@@ -241,6 +238,23 @@ pub(crate) fn scan(events: &[Record], _requested_model: Option<&str>) -> Map<Str
             }
         }
     }
+    last
+}
+
+/// OD-B14: the scan's `total_tokens` for a claude run, whose usage frames carry no provider total:
+/// the effective input plus the output (`scanRunEventsForUsageAnalytics`, the devloop rows'
+/// `tokens_used`).
+pub(crate) fn total_tokens(events: &[Record]) -> Option<f64> {
+    let last = last_usage(events);
+    let (effective, _) = last.effective_and_uncached();
+    Some(effective? + last.output?)
+}
+
+/// What the engine's `scanRunEventsForUsageAnalytics(events, requestedModel, 0)` returns, by its own
+/// key names. A key the engine leaves `undefined` is absent. The requested model changes none of
+/// these keys: in the engine it only decides how far back the model's name is looked for.
+pub(crate) fn scan(events: &[Record], _requested_model: Option<&str>) -> Map<String, Value> {
+    let last = last_usage(events);
     // The opening model call: the first usage frame alone, stale or not.
     let first = events.iter().find_map(usage_frame).unwrap_or_default();
 
