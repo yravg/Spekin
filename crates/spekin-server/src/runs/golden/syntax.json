@@ -1,0 +1,830 @@
+[
+ {
+  "name": "valid page",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst berths = 12;\nconsole.log(berths);\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:37b67751e614a80a56d5c99970db0d7029f68a11fa2a3043b9e44ccfac5576d9\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":0},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"pass\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"allow\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "valid page, no scripts",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><p>Quay 3</p></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:6c05c74e36e8120d01f6449c35917b07bab1908a01509012431c0262cc031193\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":0},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"pass\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"allow\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "external script is not read",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script src=\"app.js\"></script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:4418bbd82f6e49ecc59ee314600f9ccdeee94fbf35ce510e50edeb7c23a0638e\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":0},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"pass\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"allow\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "json script is not parsed",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script type=\"application/json\">\n{ not js\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:f18183e45c6c0fa061dbc3c769f077a4e8ceaf00b44844655db233598aa18256\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":0},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"pass\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"allow\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html eof in tag",
+  "files": {
+   "index.html": "<!doctype html><html><body><div class=\"yard"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:44",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:59a0f4a036681aaf78f14dfba9eb43ab5d25829444e503681a1bb9698181727f\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_IN_TAG\",\"file\":\"index.html\",\"line\":1,\"column\":44,\"message\":\"HTML parser reported eof-in-tag.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html eof in comment",
+  "files": {
+   "index.html": "<!doctype html><html><body><!-- crane schedule"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:47",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:7984db36cf271ff1ab264c5912a7c73ccd457de343169460770184e12c759cfb\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_IN_COMMENT\",\"file\":\"index.html\",\"line\":1,\"column\":47,\"message\":\"HTML parser reported eof-in-comment.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html eof in doctype",
+  "files": {
+   "index.html": "<!DOCTYPE html"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:15",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:045fa2d4075806d518cc72b5569939c0f6fc49e58d569e5af616c7aee51f11bb\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_IN_DOCTYPE\",\"file\":\"index.html\",\"line\":1,\"column\":15,\"message\":\"HTML parser reported eof-in-doctype.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html eof before tag name",
+  "files": {
+   "index.html": "<!doctype html><html><body>berth <"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:35",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:9462cae0c5a17f8e0a4dd636a694179a8caed68b37aae9311e1e2da32ab47cc2\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_BEFORE_TAG_NAME\",\"file\":\"index.html\",\"line\":1,\"column\":35,\"message\":\"HTML parser reported eof-before-tag-name.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html eof in cdata",
+  "files": {
+   "index.html": "<!doctype html><html><body><svg><![CDATA[ yard"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:47",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:8dbdf94380eefe93c4b0a72b38b5d0f01515b92653828303614909b1a6a62a97\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_IN_CDATA\",\"file\":\"index.html\",\"line\":1,\"column\":47,\"message\":\"HTML parser reported eof-in-cdata.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html eof in script",
+  "files": {
+   "index.html": "<!doctype html><html><body><script>const a = 1;"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:48",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:4a38c3040aefc327aa38740fd69b6f51cb866d08616836d5f00e691e79e1c0c4\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_IN_ELEMENT_THAT_CAN_CONTAIN_ONLY_TEXT\",\"file\":\"index.html\",\"line\":1,\"column\":48,\"message\":\"HTML parser reported eof-in-element-that-can-contain-only-text.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html eof in style",
+  "files": {
+   "index.html": "<!doctype html><html><head><style>body { color: red; }"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:55",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:d0c8fb8b96ac1159b41a7224a22f0b3a4974ad490191da360c9d51c4f63520f0\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_IN_ELEMENT_THAT_CAN_CONTAIN_ONLY_TEXT\",\"file\":\"index.html\",\"line\":1,\"column\":55,\"message\":\"HTML parser reported eof-in-element-that-can-contain-only-text.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html eof in script comment-like text",
+  "files": {
+   "index.html": "<!doctype html><html><body><script><!-- <script>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:49",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:1d88f4d8840fc32e55b03275bb6188d751aac9d8ab1c5858ebcce3f7b504f382\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_IN_SCRIPT_HTML_COMMENT_LIKE_TEXT\",\"file\":\"index.html\",\"line\":1,\"column\":49,\"message\":\"HTML parser reported eof-in-script-html-comment-like-text.\",\"source\":\"html\"},{\"code\":\"HTML_EOF_IN_ELEMENT_THAT_CAN_CONTAIN_ONLY_TEXT\",\"file\":\"index.html\",\"line\":1,\"column\":49,\"message\":\"HTML parser reported eof-in-element-that-can-contain-only-text.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":2,\"latestDiagnosticCount\":2,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html non-fatal error is not reported",
+  "files": {
+   "index.html": "<html><body><p>no doctype</p></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:da68333083e5cfe51ae085e0613cc2b69cc91bd6bb65a35261dd52fc3c3338a7\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":0},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"pass\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"allow\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "missing paren repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconsole.log(\"Quay 3\";\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:e14e440dd03b9a6ae3cd41c5f5e5929e1ec46e35974dc87a77b5f96e124a7d25\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:363827b31e38ec5182b241214edb84cd5110e10302a00f40e0ac9b0cde4ad283\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconsole.log(\"Quay 3\");\n</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "missing brace repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nfunction berth() {\n  return 3;\n\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:d78c2693b944e0e1728c20f5ee7eab7de1280efc31035f97fdb7aacfac5c662c\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:7b799a215843d2da3f40f64354395932c8be491140c8832caf192f24f99c418f\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nfunction berth() {\n  return 3;\n\n}</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "missing bracket repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst cranes = [1, 2;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:47e88e40f081379fbcdd4645a93d37b3eb9eb3d6ed5ae07ec9c2df3589b93ffb\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:07d29979dedecaad9c8abc59d763ecf4635b0a7538e99f1176fdce57859c1b44\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst cranes = [1, 2];\n</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "unterminated comment repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\n/* crane schedule\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:d23023b2d873a4c69531a3461d5259a11c108ad9623218529143c9971a9e2e9f\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:d462365eb8e6fa38daae1e6ed0da5d95a8b9a519ee0b787fbe632a0a9a86370f\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"close_unterminated_block_comment\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"close_unterminated_block_comment\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\n/* crane schedule\n*/</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "unterminated template repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst t = `Quay 3\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:a73f3fa3b0046b798148c1d43d9ebb2c2e97415c7a1a3820a0e0173ecf37626a\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:0329412141fb419434ab06fc73f8f58352dea0ee230f18955419ec4a6a4759e4\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"close_unterminated_template\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"close_unterminated_template\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst t = `Quay 3\n`</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "unterminated string at the end repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>const yard = \"Meranti</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:6a184a0dcfd7cb8880ccf16cb99002e4907f98b6a9f5fd7aa769979f47cd0408\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:e1c2181b1388727a4c947d6740c9779d2a8f2c235bfcc31e8fa749f20e2f2a1e\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"close_unterminated_string\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"close_unterminated_string\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>const yard = \"Meranti\"</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "mismatched quote repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst label = 'Quay 3\";\nconsole.log(label);\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:e97e98562064adb496dcc4420566f41df22a6a7aa4eb81aae6aba02eb152ab4b\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:dae01a77ae6805f4f8d8aa0a96d3717c2e329661c60eafab988194ae47075f19\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"normalize_mismatched_string_quote\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"normalize_mismatched_string_quote\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst label = 'Quay 3';\nconsole.log(label);\n</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "html attribute quotes repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst cell = \"<span class=\"berth\">3</span>\";\nconsole.log(cell);\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:7b045811ab1ec4d6a273c98997c89783e1f93695fc9edb44f4b3b08e9c938a5f\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:399467d770295f3df958e26930df17198907463440a710d79335ba5540725172\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"normalize_html_attribute_quotes\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"normalize_html_attribute_quotes\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst cell = \"<span class=\\\"berth\\\">3</span>\";\nconsole.log(cell);\n</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "two missing parens, two patches",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconsole.log(1;\nconsole.log(2;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:f57747dae31cd705a4b9b0c8959c54fa0a1b276048ed44478b8bec925996aabe\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000002,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":2,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:96a1bbf41d4ac6352822bc2587d0405b8ef025398879ac57bafb68b5ae0786b8\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":3,\"checkerDurationMs\":3,\"repairableCheckCount\":2,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000002,\"repairWindowDurationMs\":2,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":3,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":2,\"safeFixProposalDurationMs\":2},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":2,\"committedPatchCount\":2,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconsole.log(1);\nconsole.log(2);\n</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "module script repaired",
+  "files": {
+   "index.html": "<script type=\"module\">import yard from \"./yard.js\"\nyard(</script>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:9fac06be15166a1d0fdff4dea597b7869c24ab72cec85180eda4b5fab4051532\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:e18727a8f113224bf314c572998d618c1f6a735afcf242a4f19fef28f99598d7\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<script type=\"module\">import yard from \"./yard.js\"\nyard()</script>"
+   }
+  }
+ },
+ {
+  "name": "error in a related file repaired",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script src=\"app.js\"></script></body></html>",
+   "app.js": "console.log(\"crane\";\n"
+  },
+  "entry": "index.html",
+  "related": [
+   "app.js"
+  ],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:27b2273d016ade894dfbb0c0119e68222cf8e03a2010993fc70aeb6a97918178\",\"checkedFiles\":[\"app.js\",\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:a666accb676dfb6b2a791abd9df8ab05bbb9338b86709b14e091e6e35a14ac2c\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "app.js": "console.log(\"crane\");\n"
+   }
+  }
+ },
+ {
+  "name": "unterminated string over lines refused",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst a = \"Meranti;\nconsole.log(a);\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:2:11",
+   "reason": "no_safe_fix",
+   "refusal": "unsupported_syntax_error",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:aa2314442c081a3616dce94955dba4c81324633c4cbe3f2346df0acf40afe0a9\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"JS_UNTERMINATED_STRING\",\"file\":\"index.html\",\"line\":2,\"column\":11,\"message\":\"Unterminated string constant. (2:10)\",\"source\":\"inline_script\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"unsupported_syntax_error\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "extra brace refused",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nfunction f() {}\n}\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:3:1",
+   "reason": "no_safe_fix",
+   "refusal": "unsupported_syntax_error",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:16501d5bc4a8f79f3ac20f40652de8e25c63bb2d54275853f6d12a0819feaed3\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"JS_UNEXPECTED_TOKEN\",\"file\":\"index.html\",\"line\":3,\"column\":1,\"message\":\"Unexpected token (3:0)\",\"source\":\"inline_script\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"unsupported_syntax_error\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "missing semicolon refused",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst a = 1 const b = 2;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:2:12",
+   "reason": "no_safe_fix",
+   "refusal": "unsupported_syntax_error",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:e97f1dd3bebc50af754ce18065836f754d501fdd9b4b67e797063962554ceef4\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"JS_MISSING_SEMICOLON\",\"file\":\"index.html\",\"line\":2,\"column\":12,\"message\":\"Missing semicolon. (2:11)\",\"source\":\"inline_script\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"unsupported_syntax_error\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "apostrophe in a string refused",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst a = 'Meranti's yard';\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:2:20",
+   "reason": "no_safe_fix",
+   "refusal": "unsupported_syntax_error",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:fee2e73dcd6c278d6d4d1c95ab4c102d635857b575e0712bfe666046f317d287\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"JS_MISSING_SEMICOLON\",\"file\":\"index.html\",\"line\":2,\"column\":20,\"message\":\"Missing semicolon. (2:19)\",\"source\":\"inline_script\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"unsupported_syntax_error\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "jsx closing tag refused",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script type=\"text/babel\">\nconst A = () => <div>yard</span>;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:2:26",
+   "reason": "no_safe_fix",
+   "refusal": "unsupported_syntax_error",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:a4255d4898873e75cec1f049f5ff595f44f8c31fc53ed9d3866965fe7ddb09c6\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"JS_MISSING_CLOSING_TAG_ELEMENT\",\"file\":\"index.html\",\"line\":2,\"column\":26,\"message\":\"Expected corresponding JSX closing tag for <div>. (2:25)\",\"source\":\"inline_script\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"unsupported_syntax_error\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "typescript error refused",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script type=\"text/typescript\">\nconst a: number = ;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:2:19",
+   "reason": "no_safe_fix",
+   "refusal": "unsupported_syntax_error",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:53b446e317452f43e23bc31f64c19a6816443296758717873d3b5bcec4068521\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"JS_UNEXPECTED_TOKEN\",\"file\":\"index.html\",\"line\":2,\"column\":19,\"message\":\"Unexpected token (2:18)\",\"source\":\"inline_script\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"unsupported_syntax_error\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "two script errors are ambiguous",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconsole.log(1;\n</script><script>\nconst = 2;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:2:14",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:45cf9ee003ac1b5305c3155d44c307cfedccead6eb39404f762d9edbdaabcc6c\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"JS_UNEXPECTED_TOKEN\",\"file\":\"index.html\",\"line\":2,\"column\":14,\"message\":\"Unexpected token, expected \\\",\\\" (2:13)\",\"source\":\"inline_script\"},{\"code\":\"JS_UNEXPECTED_TOKEN\",\"file\":\"index.html\",\"line\":4,\"column\":7,\"message\":\"Unexpected token (4:6)\",\"source\":\"inline_script\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":2,\"latestDiagnosticCount\":2,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "html error is ambiguous",
+  "files": {
+   "index.html": "<!doctype html><html><body><div class=\"yard"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html:1:44",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:59a0f4a036681aaf78f14dfba9eb43ab5d25829444e503681a1bb9698181727f\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"HTML_EOF_IN_TAG\",\"file\":\"index.html\",\"line\":1,\"column\":44,\"message\":\"HTML parser reported eof-in-tag.\",\"source\":\"html\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "errors in two files refused",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconsole.log(1;\n</script></body></html>",
+   "app.js": "console.log(2;"
+  },
+  "entry": "index.html",
+  "related": [
+   "app.js"
+  ],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "app.js:1:14",
+   "reason": "no_safe_fix",
+   "refusal": "ambiguous_diagnostic",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:1d77b1c2899c75041b04ddfba5c89e108406770815d7de5b13788f8a44661dc8\",\"checkedFiles\":[\"app.js\",\"index.html\"],\"diagnostics\":[{\"code\":\"JS_UNEXPECTED_TOKEN\",\"file\":\"app.js\",\"line\":1,\"column\":14,\"message\":\"Unexpected token, expected \\\",\\\" (1:13)\",\"source\":\"file\"},{\"code\":\"JS_UNEXPECTED_TOKEN\",\"file\":\"index.html\",\"line\":2,\"column\":14,\"message\":\"Unexpected token, expected \\\",\\\" (2:13)\",\"source\":\"inline_script\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":2,\"latestDiagnosticCount\":2,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"ambiguous_diagnostic\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "related file missing",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst a = 1;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [
+   "missing.js"
+  ],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html",
+   "reason": "check_incomplete",
+   "refusal": null,
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"incomplete\",\"reason\":\"file_unreadable\",\"candidateHash\":\"sha256:f9e6009260bd1c20960d6a54b2c10581b04833e530f12f359812daa09825317c\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"FILE_UNREADABLE\",\"file\":\"missing.js\",\"line\":null,\"column\":null,\"message\":\"Source file could not be read.\",\"source\":\"file\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"incomplete\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"check_incomplete\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "related path outside the project",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst a = 1;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [
+   "../elsewhere.js"
+  ],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html",
+   "reason": "check_incomplete",
+   "refusal": null,
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"incomplete\",\"reason\":\"path_outside_project\",\"candidateHash\":\"sha256:ea2b350b34d3f06d77cd5c5ac61465961cef6bc1dadb12f3ef5483eadca1ab7b\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"PATH_OUTSIDE_PROJECT\",\"file\":\"<outside-project>/elsewhere.js\",\"line\":null,\"column\":null,\"message\":\"Source path is outside the project root.\",\"source\":\"file\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"incomplete\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"check_incomplete\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "related non-code file is ignored",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1></body></html>",
+   "notes.md": "# yard"
+  },
+  "entry": "index.html",
+  "related": [
+   "notes.md"
+  ],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:34513526878c273379db338bfbc5a2b5b7402d44f2ffe85b4e7340476012bd8d\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":0},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"pass\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"allow\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "related mjs and cjs files",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1></body></html>",
+   "a.mjs": "export const a = 1;",
+   "b.cjs": "module.exports = 1;"
+  },
+  "entry": "index.html",
+  "related": [
+   "b.cjs",
+   "a.mjs"
+  ],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:14d0724f6765f194c0109651c0655593f747571cb7dc4dd374f2cff9aa786639\",\"checkedFiles\":[\"a.mjs\",\"b.cjs\",\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":0},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"pass\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"allow\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "related tsx file with an error",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1></body></html>",
+   "app.tsx": "const A = (): JSX.Element => <div>;"
+  },
+  "entry": "index.html",
+  "related": [
+   "app.tsx"
+  ],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "app.tsx:1:35",
+   "reason": "no_safe_fix",
+   "refusal": "unsupported_syntax_error",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"repairable\",\"candidateHash\":\"sha256:7d9d5ecb5a45e45eee9fc2c54794939814882c78ecd789f6866d51153c6232e8\",\"checkedFiles\":[\"app.tsx\",\"index.html\"],\"diagnostics\":[{\"code\":\"JS_UNTERMINATED_JSX_CONTENT\",\"file\":\"app.tsx\",\"line\":1,\"column\":35,\"message\":\"Unterminated JSX contents. (1:34)\",\"source\":\"file\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":1,\"firstRepairableAtMs\":1700000000000,\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"no_safe_fix\",\"refusal\":\"unsupported_syntax_error\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "symlink outside the project",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1></body></html>",
+   "link.js": {
+    "link": "/etc/hosts"
+   }
+  },
+  "entry": "index.html",
+  "related": [
+   "link.js"
+  ],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html",
+   "reason": "check_incomplete",
+   "refusal": null,
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"incomplete\",\"reason\":\"path_outside_project\",\"candidateHash\":\"sha256:8080cc10624823f4bfdec036a9916ea5a9b08a6d20e9f84bb57a20d903be7b56\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[{\"code\":\"PATH_OUTSIDE_PROJECT\",\"file\":\"link.js\",\"line\":null,\"column\":null,\"message\":\"Source path resolves outside the project root.\",\"source\":\"file\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"incomplete\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"check_incomplete\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "entry is a script file",
+  "files": {
+   "main.js": "console.log(1;"
+  },
+  "entry": "main.js",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:28c16f6eb9f5358eccdcbf7c69bc4ba473e1b9f2053a989ecb2f16c5bff57451\",\"checkedFiles\":[\"main.js\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:5e1237c11dfe842ae5a56d80bde8a3910f9a97700ccf9cb254e10e72c9cd85b7\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "main.js": "console.log(1);"
+   }
+  }
+ },
+ {
+  "name": "entry is not a web file",
+  "files": {
+   "notes.md": "# yard"
+  },
+  "entry": "notes.md",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"skipped\",\"reason\":\"non_web_deliverable\",\"candidateHash\":null,\"checkedFiles\":[],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":0},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"skipped\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"allow\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "entry missing",
+  "files": {},
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html",
+   "reason": "check_incomplete",
+   "refusal": null,
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"incomplete\",\"reason\":\"file_unreadable\",\"candidateHash\":\"sha256:dcbc668d29981594696576a9b32b0d88dedb036cda57d536d1a06d6b819bf3e6\",\"checkedFiles\":[],\"diagnostics\":[{\"code\":\"FILE_UNREADABLE\",\"file\":\"index.html\",\"line\":null,\"column\":null,\"message\":\"Source file could not be read.\",\"source\":\"file\"}],\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":1,\"checkerDurationMs\":1,\"repairableCheckCount\":0,\"initialDiagnosticCount\":0,\"latestDiagnosticCount\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"incomplete\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"check_incomplete\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "not html kind is skipped",
+  "files": {
+   "deck.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1></body></html>"
+  },
+  "entry": "deck.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "deck",
+  "expect": {
+   "action": "skip",
+   "validation": null,
+   "changed": {}
+  }
+ },
+ {
+  "name": "process tree not quiescent",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": false,
+  "kind": "html",
+  "expect": {
+   "action": "warn",
+   "location": "index.html",
+   "reason": "check_incomplete",
+   "refusal": null,
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"status\":\"incomplete\",\"reason\":\"process_tree_not_quiescent\",\"source\":\"run_finalizer\",\"checkedAt\":1700000000000,\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"incomplete\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":0,\"committedPatchCount\":0,\"committedRepairRules\":[],\"action\":\"warn\",\"reason\":\"check_incomplete\"}}",
+   "changed": {}
+  }
+ },
+ {
+  "name": "emoji before the error",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst crane = \"🏗️\";\nconsole.log(crane;\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:129f27f8cf9e505daf4dc5d302803ab3ce522554870bac805bfa37d1fd870f2f\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:c33936638cfc51e4343d212ff61208c567f339916f75fecb09fb44d9eeab6319\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst crane = \"🏗️\";\nconsole.log(crane);\n</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "crlf line ends",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst a = 1;\r\nconsole.log(a;\r\n\n</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:ab4b02a9f45114d5543bd6b7df4a9c1fdd1c060d12ff624f09b4000e6450fc80\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:2c00254f086d2466e21542e854c1d02150bed698d5de82e45067d69e0b2ba819\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\nconst a = 1;\r\nconsole.log(a);\r\n\n</script></body></html>"
+   }
+  }
+ },
+ {
+  "name": "error on the script tag line",
+  "files": {
+   "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>console.log(1;</script></body></html>"
+  },
+  "entry": "index.html",
+  "related": [],
+  "quiescent": true,
+  "kind": "html",
+  "expect": {
+   "action": "allow",
+   "validation": "{\"schema\":\"open-design.deliverable-syntax-tool/v1\",\"checker\":\"web-syntax@1\",\"status\":\"pass\",\"candidateHash\":\"sha256:98a644ff1ec63b65d080c236f299fca0263bed33261b67ec65ac8dc7c8306e21\",\"checkedFiles\":[\"index.html\"],\"diagnostics\":[],\"source\":\"run_finalizer\",\"checkedAt\":1700000000001,\"repairState\":{\"schema\":\"open-design.deliverable-syntax-repair/v1\",\"attempt\":1,\"maxAttempts\":8,\"checker\":\"web-syntax@1\",\"candidateHash\":\"sha256:765cb3f6b22f55949e623b8890d47303cab0512730a72d6cc2e49aaa6af2b020\",\"mode\":\"host_safe_fixer\"},\"metrics\":{\"schema\":\"open-design.deliverable-syntax-metrics/v1\",\"checkCount\":2,\"checkerDurationMs\":2,\"repairableCheckCount\":1,\"initialDiagnosticCount\":1,\"latestDiagnosticCount\":0,\"firstRepairableAtMs\":1700000000000,\"repairPassedAtMs\":1700000000001,\"repairWindowDurationMs\":1,\"repairExecutor\":\"host_safe_fixer\",\"repairDurationMs\":2,\"appliedRepairRules\":[\"insert_missing_closing_delimiter\"],\"safeFixProposalCount\":1,\"safeFixProposalDurationMs\":1},\"finalization\":{\"summaryVersion\":1,\"initialStatus\":\"repairable\",\"repairEngine\":\"host-safe-fixer@2\",\"stagedPatchCount\":1,\"committedPatchCount\":1,\"committedRepairRules\":[\"insert_missing_closing_delimiter\"],\"action\":\"allow\"}}",
+   "changed": {
+    "index.html": "<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>console.log(1);</script></body></html>"
+   }
+  }
+ }
+]

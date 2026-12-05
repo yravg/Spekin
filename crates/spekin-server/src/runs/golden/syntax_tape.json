@@ -1,0 +1,1937 @@
+{
+  "{\"op\":\"acorn\",\"text\":\"\\nconsole.log(1);\\nconsole.log(2;\\n\"}": {
+    "errorPos": 30,
+    "tokens": [
+      {
+        "end": 8,
+        "label": "name",
+        "start": 1
+      },
+      {
+        "end": 9,
+        "label": ".",
+        "start": 8
+      },
+      {
+        "end": 12,
+        "label": "name",
+        "start": 9
+      },
+      {
+        "end": 13,
+        "label": "(",
+        "start": 12
+      },
+      {
+        "end": 14,
+        "label": "num",
+        "start": 13
+      },
+      {
+        "end": 15,
+        "label": ")",
+        "start": 14
+      },
+      {
+        "end": 16,
+        "label": ";",
+        "start": 15
+      },
+      {
+        "end": 24,
+        "label": "name",
+        "start": 17
+      },
+      {
+        "end": 25,
+        "label": ".",
+        "start": 24
+      },
+      {
+        "end": 28,
+        "label": "name",
+        "start": 25
+      },
+      {
+        "end": 29,
+        "label": "(",
+        "start": 28
+      },
+      {
+        "end": 30,
+        "label": "num",
+        "start": 29
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconsole.log(1;\\nconsole.log(2;\\n\"}": {
+    "errorPos": 14,
+    "tokens": [
+      {
+        "end": 8,
+        "label": "name",
+        "start": 1
+      },
+      {
+        "end": 9,
+        "label": ".",
+        "start": 8
+      },
+      {
+        "end": 12,
+        "label": "name",
+        "start": 9
+      },
+      {
+        "end": 13,
+        "label": "(",
+        "start": 12
+      },
+      {
+        "end": 14,
+        "label": "num",
+        "start": 13
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconsole.log(\\\"Quay 3\\\";\\n\"}": {
+    "errorPos": 21,
+    "tokens": [
+      {
+        "end": 8,
+        "label": "name",
+        "start": 1
+      },
+      {
+        "end": 9,
+        "label": ".",
+        "start": 8
+      },
+      {
+        "end": 12,
+        "label": "name",
+        "start": 9
+      },
+      {
+        "end": 13,
+        "label": "(",
+        "start": 12
+      },
+      {
+        "end": 21,
+        "label": "string",
+        "start": 13,
+        "value": [
+          81,
+          117,
+          97,
+          121,
+          32,
+          51
+        ]
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst a = 'Meranti's yard';\\n\"}": {
+    "errorPos": 20,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 8,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 10,
+        "label": "=",
+        "start": 9
+      },
+      {
+        "end": 20,
+        "label": "string",
+        "start": 11,
+        "value": [
+          77,
+          101,
+          114,
+          97,
+          110,
+          116,
+          105
+        ]
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst a = 1 const b = 2;\\n\"}": {
+    "errorPos": 13,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 8,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 10,
+        "label": "=",
+        "start": 9
+      },
+      {
+        "end": 12,
+        "label": "num",
+        "start": 11
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst a = 1;\\r\\nconsole.log(a;\\r\\n\\n\"}": {
+    "errorPos": 28,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 8,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 10,
+        "label": "=",
+        "start": 9
+      },
+      {
+        "end": 12,
+        "label": "num",
+        "start": 11
+      },
+      {
+        "end": 13,
+        "label": ";",
+        "start": 12
+      },
+      {
+        "end": 22,
+        "label": "name",
+        "start": 15
+      },
+      {
+        "end": 23,
+        "label": ".",
+        "start": 22
+      },
+      {
+        "end": 26,
+        "label": "name",
+        "start": 23
+      },
+      {
+        "end": 27,
+        "label": "(",
+        "start": 26
+      },
+      {
+        "end": 28,
+        "label": "name",
+        "start": 27
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst a = \\\"Meranti;\\nconsole.log(a);\\n\"}": {
+    "errorPos": 11,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 8,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 10,
+        "label": "=",
+        "start": 9
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst a: number = ;\\n\"}": {
+    "errorPos": 8,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 8,
+        "label": "name",
+        "start": 7
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst cell = \\\"<span class=\\\"berth\\\">3</span>\\\";\\nconsole.log(cell);\\n\"}": {
+    "errorPos": 28,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 11,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 13,
+        "label": "=",
+        "start": 12
+      },
+      {
+        "end": 28,
+        "label": "string",
+        "start": 14,
+        "value": [
+          60,
+          115,
+          112,
+          97,
+          110,
+          32,
+          99,
+          108,
+          97,
+          115,
+          115,
+          61
+        ]
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst cell = \\\"<span class=\\\\\\\"berth\\\\\\\">3</span>\\\";\\nconsole.log(cell);\\n\"}": {
+    "errorPos": null,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 11,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 13,
+        "label": "=",
+        "start": 12
+      },
+      {
+        "end": 46,
+        "label": "string",
+        "start": 14,
+        "value": [
+          60,
+          115,
+          112,
+          97,
+          110,
+          32,
+          99,
+          108,
+          97,
+          115,
+          115,
+          61,
+          34,
+          98,
+          101,
+          114,
+          116,
+          104,
+          34,
+          62,
+          51,
+          60,
+          47,
+          115,
+          112,
+          97,
+          110,
+          62
+        ]
+      },
+      {
+        "end": 47,
+        "label": ";",
+        "start": 46
+      },
+      {
+        "end": 55,
+        "label": "name",
+        "start": 48
+      },
+      {
+        "end": 56,
+        "label": ".",
+        "start": 55
+      },
+      {
+        "end": 59,
+        "label": "name",
+        "start": 56
+      },
+      {
+        "end": 60,
+        "label": "(",
+        "start": 59
+      },
+      {
+        "end": 64,
+        "label": "name",
+        "start": 60
+      },
+      {
+        "end": 65,
+        "label": ")",
+        "start": 64
+      },
+      {
+        "end": 66,
+        "label": ";",
+        "start": 65
+      },
+      {
+        "end": 67,
+        "label": "eof",
+        "start": 67
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst crane = \\\"🏗️\\\";\\nconsole.log(crane;\\n\"}": {
+    "errorPos": 39,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 12,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 14,
+        "label": "=",
+        "start": 13
+      },
+      {
+        "end": 20,
+        "label": "string",
+        "start": 15,
+        "value": [
+          55356,
+          57303,
+          65039
+        ]
+      },
+      {
+        "end": 21,
+        "label": ";",
+        "start": 20
+      },
+      {
+        "end": 29,
+        "label": "name",
+        "start": 22
+      },
+      {
+        "end": 30,
+        "label": ".",
+        "start": 29
+      },
+      {
+        "end": 33,
+        "label": "name",
+        "start": 30
+      },
+      {
+        "end": 34,
+        "label": "(",
+        "start": 33
+      },
+      {
+        "end": 39,
+        "label": "name",
+        "start": 34
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst cranes = [1, 2;\\n\"}": {
+    "errorPos": 21,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 13,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 15,
+        "label": "=",
+        "start": 14
+      },
+      {
+        "end": 17,
+        "label": "[",
+        "start": 16
+      },
+      {
+        "end": 18,
+        "label": "num",
+        "start": 17
+      },
+      {
+        "end": 19,
+        "label": ",",
+        "start": 18
+      },
+      {
+        "end": 21,
+        "label": "num",
+        "start": 20
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst label = 'Quay 3';\\nconsole.log(label);\\n\"}": {
+    "errorPos": null,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 12,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 14,
+        "label": "=",
+        "start": 13
+      },
+      {
+        "end": 23,
+        "label": "string",
+        "start": 15,
+        "value": [
+          81,
+          117,
+          97,
+          121,
+          32,
+          51
+        ]
+      },
+      {
+        "end": 24,
+        "label": ";",
+        "start": 23
+      },
+      {
+        "end": 32,
+        "label": "name",
+        "start": 25
+      },
+      {
+        "end": 33,
+        "label": ".",
+        "start": 32
+      },
+      {
+        "end": 36,
+        "label": "name",
+        "start": 33
+      },
+      {
+        "end": 37,
+        "label": "(",
+        "start": 36
+      },
+      {
+        "end": 42,
+        "label": "name",
+        "start": 37
+      },
+      {
+        "end": 43,
+        "label": ")",
+        "start": 42
+      },
+      {
+        "end": 44,
+        "label": ";",
+        "start": 43
+      },
+      {
+        "end": 45,
+        "label": "eof",
+        "start": 45
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nconst label = 'Quay 3\\\";\\nconsole.log(label);\\n\"}": {
+    "errorPos": 15,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "const",
+        "start": 1
+      },
+      {
+        "end": 12,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 14,
+        "label": "=",
+        "start": 13
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nfunction berth() {\\n  return 3;\\n\\n\"}": {
+    "errorPos": 33,
+    "tokens": [
+      {
+        "end": 9,
+        "label": "function",
+        "start": 1
+      },
+      {
+        "end": 15,
+        "label": "name",
+        "start": 10
+      },
+      {
+        "end": 16,
+        "label": "(",
+        "start": 15
+      },
+      {
+        "end": 17,
+        "label": ")",
+        "start": 16
+      },
+      {
+        "end": 19,
+        "label": "{",
+        "start": 18
+      },
+      {
+        "end": 28,
+        "label": "return",
+        "start": 22
+      },
+      {
+        "end": 30,
+        "label": "num",
+        "start": 29
+      },
+      {
+        "end": 31,
+        "label": ";",
+        "start": 30
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"\\nfunction f() {}\\n}\\n\"}": {
+    "errorPos": 17,
+    "tokens": [
+      {
+        "end": 9,
+        "label": "function",
+        "start": 1
+      },
+      {
+        "end": 11,
+        "label": "name",
+        "start": 10
+      },
+      {
+        "end": 12,
+        "label": "(",
+        "start": 11
+      },
+      {
+        "end": 13,
+        "label": ")",
+        "start": 12
+      },
+      {
+        "end": 15,
+        "label": "{",
+        "start": 14
+      },
+      {
+        "end": 16,
+        "label": "}",
+        "start": 15
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"console.log(1;\"}": {
+    "errorPos": 13,
+    "tokens": [
+      {
+        "end": 7,
+        "label": "name",
+        "start": 0
+      },
+      {
+        "end": 8,
+        "label": ".",
+        "start": 7
+      },
+      {
+        "end": 11,
+        "label": "name",
+        "start": 8
+      },
+      {
+        "end": 12,
+        "label": "(",
+        "start": 11
+      },
+      {
+        "end": 13,
+        "label": "num",
+        "start": 12
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"console.log(\\\"crane\\\";\\n\"}": {
+    "errorPos": 19,
+    "tokens": [
+      {
+        "end": 7,
+        "label": "name",
+        "start": 0
+      },
+      {
+        "end": 8,
+        "label": ".",
+        "start": 7
+      },
+      {
+        "end": 11,
+        "label": "name",
+        "start": 8
+      },
+      {
+        "end": 12,
+        "label": "(",
+        "start": 11
+      },
+      {
+        "end": 19,
+        "label": "string",
+        "start": 12,
+        "value": [
+          99,
+          114,
+          97,
+          110,
+          101
+        ]
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"const yard = \\\"Meranti\"}": {
+    "errorPos": 13,
+    "tokens": [
+      {
+        "end": 5,
+        "label": "const",
+        "start": 0
+      },
+      {
+        "end": 10,
+        "label": "name",
+        "start": 6
+      },
+      {
+        "end": 12,
+        "label": "=",
+        "start": 11
+      }
+    ]
+  },
+  "{\"op\":\"acorn\",\"text\":\"import yard from \\\"./yard.js\\\"\\nyard(\"}": {
+    "errorPos": 34,
+    "tokens": [
+      {
+        "end": 6,
+        "label": "import",
+        "start": 0
+      },
+      {
+        "end": 11,
+        "label": "name",
+        "start": 7
+      },
+      {
+        "end": 16,
+        "label": "name",
+        "start": 12
+      },
+      {
+        "end": 28,
+        "label": "string",
+        "start": 17,
+        "value": [
+          46,
+          47,
+          121,
+          97,
+          114,
+          100,
+          46,
+          106,
+          115
+        ]
+      },
+      {
+        "end": 33,
+        "label": "name",
+        "start": 29
+      },
+      {
+        "end": 34,
+        "label": "(",
+        "start": 33
+      }
+    ]
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\",\"jsx\",\"typescript\"],\"sourceFilename\":\"app.tsx\",\"sourceType\":\"unambiguous\"},\"text\":\"const A = (): JSX.Element => <div>;\"}": {
+    "error": {
+      "column": 34,
+      "finite": true,
+      "line": 1,
+      "message": "Unterminated JSX contents. (1:34)",
+      "reasonCode": "UnterminatedJsxContent"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\",\"jsx\",\"typescript\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"unambiguous\",\"startColumn\":114.0,\"startIndex\":114,\"startLine\":1.0},\"text\":\"\\nconst A = () => <div>yard</span>;\\n\"}": {
+    "error": {
+      "column": 25,
+      "finite": true,
+      "line": 2,
+      "message": "Expected corresponding JSX closing tag for <div>. (2:25)",
+      "reasonCode": "MissingClosingTagElement"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\",\"typescript\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"unambiguous\",\"startColumn\":119.0,\"startIndex\":119,\"startLine\":1.0},\"text\":\"\\nconst a: number = ;\\n\"}": {
+    "error": {
+      "column": 18,
+      "finite": true,
+      "line": 2,
+      "message": "Unexpected token (2:18)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"a.mjs\",\"sourceType\":\"module\"},\"text\":\"export const a = 1;\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"app.js\",\"sourceType\":\"unambiguous\"},\"text\":\"console.log(2;\"}": {
+    "error": {
+      "column": 13,
+      "finite": true,
+      "line": 1,
+      "message": "Unexpected token, expected \",\" (1:13)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"app.js\",\"sourceType\":\"unambiguous\"},\"text\":\"console.log(\\\"crane\\\");\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"app.js\",\"sourceType\":\"unambiguous\"},\"text\":\"console.log(\\\"crane\\\";\\n\"}": {
+    "error": {
+      "column": 19,
+      "finite": true,
+      "line": 1,
+      "message": "Unexpected token, expected \",\" (1:19)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"b.cjs\",\"sourceType\":\"commonjs\"},\"text\":\"module.exports = 1;\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"module\",\"startColumn\":22.0,\"startIndex\":22,\"startLine\":1.0},\"text\":\"import yard from \\\"./yard.js\\\"\\nyard(\"}": {
+    "error": {
+      "column": 5,
+      "finite": true,
+      "line": 2,
+      "message": "Unexpected token (2:5)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"module\",\"startColumn\":22.0,\"startIndex\":22,\"startLine\":1.0},\"text\":\"import yard from \\\"./yard.js\\\"\\nyard()\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":17.0,\"startIndex\":129,\"startLine\":3.0},\"text\":\"\\nconst = 2;\\n\"}": {
+    "error": {
+      "column": 6,
+      "finite": true,
+      "line": 4,
+      "message": "Unexpected token (4:6)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\n/* crane schedule\\n\"}": {
+    "error": {
+      "column": 0,
+      "finite": true,
+      "line": 2,
+      "message": "Unterminated comment. (2:0)",
+      "reasonCode": "UnterminatedComment"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\n/* crane schedule\\n*/\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconsole.log(1);\\nconsole.log(2);\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconsole.log(1);\\nconsole.log(2;\\n\"}": {
+    "error": {
+      "column": 13,
+      "finite": true,
+      "line": 3,
+      "message": "Unexpected token, expected \",\" (3:13)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconsole.log(1;\\n\"}": {
+    "error": {
+      "column": 13,
+      "finite": true,
+      "line": 2,
+      "message": "Unexpected token, expected \",\" (2:13)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconsole.log(1;\\nconsole.log(2;\\n\"}": {
+    "error": {
+      "column": 13,
+      "finite": true,
+      "line": 2,
+      "message": "Unexpected token, expected \",\" (2:13)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconsole.log(\\\"Quay 3\\\");\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconsole.log(\\\"Quay 3\\\";\\n\"}": {
+    "error": {
+      "column": 20,
+      "finite": true,
+      "line": 2,
+      "message": "Unexpected token, expected \",\" (2:20)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst a = 'Meranti's yard';\\n\"}": {
+    "error": {
+      "column": 19,
+      "finite": true,
+      "line": 2,
+      "message": "Missing semicolon. (2:19)",
+      "reasonCode": "MissingSemicolon"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst a = 1 const b = 2;\\n\"}": {
+    "error": {
+      "column": 11,
+      "finite": true,
+      "line": 2,
+      "message": "Missing semicolon. (2:11)",
+      "reasonCode": "MissingSemicolon"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst a = 1;\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst a = 1;\\r\\nconsole.log(a);\\r\\n\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst a = 1;\\r\\nconsole.log(a;\\r\\n\\n\"}": {
+    "error": {
+      "column": 13,
+      "finite": true,
+      "line": 3,
+      "message": "Unexpected token, expected \",\" (3:13)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst a = \\\"Meranti;\\nconsole.log(a);\\n\"}": {
+    "error": {
+      "column": 10,
+      "finite": true,
+      "line": 2,
+      "message": "Unterminated string constant. (2:10)",
+      "reasonCode": "UnterminatedString"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst berths = 12;\\nconsole.log(berths);\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst cell = \\\"<span class=\\\"berth\\\">3</span>\\\";\\nconsole.log(cell);\\n\"}": {
+    "error": {
+      "column": 27,
+      "finite": true,
+      "line": 2,
+      "message": "Missing semicolon. (2:27)",
+      "reasonCode": "MissingSemicolon"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst cell = \\\"<span class=\\\\\\\"berth\\\\\\\">3</span>\\\";\\nconsole.log(cell);\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst crane = \\\"🏗️\\\";\\nconsole.log(crane);\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst crane = \\\"🏗️\\\";\\nconsole.log(crane;\\n\"}": {
+    "error": {
+      "column": 17,
+      "finite": true,
+      "line": 3,
+      "message": "Unexpected token, expected \",\" (3:17)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst cranes = [1, 2;\\n\"}": {
+    "error": {
+      "column": 20,
+      "finite": true,
+      "line": 2,
+      "message": "Unexpected token, expected \",\" (2:20)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst cranes = [1, 2];\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst label = 'Quay 3';\\nconsole.log(label);\\n\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst label = 'Quay 3\\\";\\nconsole.log(label);\\n\"}": {
+    "error": {
+      "column": 14,
+      "finite": true,
+      "line": 2,
+      "message": "Unterminated string constant. (2:14)",
+      "reasonCode": "UnterminatedString"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst t = `Quay 3\\n\"}": {
+    "error": {
+      "column": 11,
+      "finite": true,
+      "line": 2,
+      "message": "Unterminated template. (2:11)",
+      "reasonCode": "UnterminatedTemplate"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nconst t = `Quay 3\\n`\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nfunction berth() {\\n  return 3;\\n\\n\"}": {
+    "error": {
+      "column": 0,
+      "finite": true,
+      "line": 5,
+      "message": "Unexpected token (5:0)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nfunction berth() {\\n  return 3;\\n\\n}\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"\\nfunction f() {}\\n}\\n\"}": {
+    "error": {
+      "column": 0,
+      "finite": true,
+      "line": 3,
+      "message": "Unexpected token (3:0)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"console.log(1);\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"console.log(1;\"}": {
+    "error": {
+      "column": 109,
+      "finite": true,
+      "line": 1,
+      "message": "Unexpected token, expected \",\" (1:109)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"const yard = \\\"Meranti\"}": {
+    "error": {
+      "column": 109,
+      "finite": true,
+      "line": 1,
+      "message": "Unterminated string constant. (1:109)",
+      "reasonCode": "UnterminatedString"
+    }
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"index.html\",\"sourceType\":\"script\",\"startColumn\":96.0,\"startIndex\":96,\"startLine\":1.0},\"text\":\"const yard = \\\"Meranti\\\"\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"main.js\",\"sourceType\":\"unambiguous\"},\"text\":\"console.log(1);\"}": {
+    "ok": true
+  },
+  "{\"op\":\"babel\",\"options\":{\"attachComment\":false,\"plugins\":[\"dynamicImport\",\"importAttributes\",\"importMeta\",\"topLevelAwait\"],\"sourceFilename\":\"main.js\",\"sourceType\":\"unambiguous\"},\"text\":\"console.log(1;\"}": {
+    "error": {
+      "column": 13,
+      "finite": true,
+      "line": 1,
+      "message": "Unexpected token, expected \",\" (1:13)",
+      "reasonCode": "UnexpectedToken"
+    }
+  },
+  "{\"op\":\"html\",\"text\":\"<!DOCTYPE html\"}": {
+    "errors": [
+      {
+        "code": "eof-in-doctype",
+        "startCol": 15,
+        "startLine": 1
+      }
+    ],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><body><!-- crane schedule\"}": {
+    "errors": [
+      {
+        "code": "eof-in-comment",
+        "startCol": 47,
+        "startLine": 1
+      }
+    ],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><body><div class=\\\"yard\"}": {
+    "errors": [
+      {
+        "code": "eof-in-tag",
+        "startCol": 44,
+        "startLine": 1
+      }
+    ],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><body><script><!-- <script>\"}": {
+    "errors": [
+      {
+        "code": "eof-in-script-html-comment-like-text",
+        "startCol": 49,
+        "startLine": 1
+      },
+      {
+        "code": "eof-in-element-that-can-contain-only-text",
+        "startCol": 49,
+        "startLine": 1
+      }
+    ],
+    "scripts": [
+      {
+        "endTag": null,
+        "src": false,
+        "startTag": {
+          "endCol": 36,
+          "endLine": 1,
+          "endOffset": 35
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><body><script>const a = 1;\"}": {
+    "errors": [
+      {
+        "code": "eof-in-element-that-can-contain-only-text",
+        "startCol": 48,
+        "startLine": 1
+      }
+    ],
+    "scripts": [
+      {
+        "endTag": null,
+        "src": false,
+        "startTag": {
+          "endCol": 36,
+          "endLine": 1,
+          "endOffset": 35
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><body><svg><![CDATA[ yard\"}": {
+    "errors": [
+      {
+        "code": "eof-in-cdata",
+        "startCol": 47,
+        "startLine": 1
+      }
+    ],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><body>berth <\"}": {
+    "errors": [
+      {
+        "code": "eof-before-tag-name",
+        "startCol": 35,
+        "startLine": 1
+      }
+    ],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><style>body { color: red; }\"}": {
+    "errors": [
+      {
+        "code": "eof-in-element-that-can-contain-only-text",
+        "startCol": 55,
+        "startLine": 1
+      }
+    ],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1></body></html>\"}": {
+    "errors": [],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><p>Quay 3</p></body></html>\"}": {
+    "errors": [],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script src=\\\"app.js\\\"></script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 109
+        },
+        "src": true,
+        "startTag": {
+          "endCol": 110,
+          "endLine": 1,
+          "endOffset": 109
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script type=\\\"application/json\\\">\\n{ not js\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 130
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 121,
+          "endLine": 1,
+          "endOffset": 120
+        },
+        "type": "application/json"
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script type=\\\"text/babel\\\">\\nconst A = () => <div>yard</span>;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 149
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 115,
+          "endLine": 1,
+          "endOffset": 114
+        },
+        "type": "text/babel"
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script type=\\\"text/typescript\\\">\\nconst a: number = ;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 140
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 120,
+          "endLine": 1,
+          "endOffset": 119
+        },
+        "type": "text/typescript"
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\n/* crane schedule\\n*/</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 117
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\n/* crane schedule\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 115
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconsole.log(1);\\nconsole.log(2);\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 129
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconsole.log(1);\\nconsole.log(2;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 128
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconsole.log(1;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 112
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconsole.log(1;\\n</script><script>\\nconst = 2;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 112
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      },
+      {
+        "endTag": {
+          "startOffset": 141
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 18,
+          "endLine": 3,
+          "endOffset": 129
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconsole.log(1;\\nconsole.log(2;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 127
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconsole.log(\\\"Quay 3\\\");\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 120
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconsole.log(\\\"Quay 3\\\";\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 119
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst a = 'Meranti's yard';\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 125
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst a = 1 const b = 2;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 122
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst a = 1;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 110
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst a = 1;\\r\\nconsole.log(a);\\r\\n\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 129
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst a = 1;\\r\\nconsole.log(a;\\r\\n\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 128
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst a = \\\"Meranti;\\nconsole.log(a);\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 133
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst berths = 12;\\nconsole.log(berths);\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 137
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst cell = \\\"<span class=\\\"berth\\\">3</span>\\\";\\nconsole.log(cell);\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 161
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst cell = \\\"<span class=\\\\\\\"berth\\\\\\\">3</span>\\\";\\nconsole.log(cell);\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 163
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst crane = \\\"🏗️\\\";\\nconsole.log(crane);\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 138
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst crane = \\\"🏗️\\\";\\nconsole.log(crane;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 137
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst cranes = [1, 2;\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 119
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst cranes = [1, 2];\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 120
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst label = 'Quay 3';\\nconsole.log(label);\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 141
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst label = 'Quay 3\\\";\\nconsole.log(label);\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 141
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst t = `Quay 3\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 115
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nconst t = `Quay 3\\n`</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 116
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nfunction berth() {\\n  return 3;\\n\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 129
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nfunction berth() {\\n  return 3;\\n\\n}</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 130
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>\\nfunction f() {}\\n}\\n</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 115
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>console.log(1);</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 111
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>console.log(1;</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 110
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>const yard = \\\"Meranti</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 117
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<!doctype html><html><head><title>Meranti Yard</title></head><body><h1>Meranti Yard</h1><script>const yard = \\\"Meranti\\\"</script></body></html>\"}": {
+    "errors": [],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 118
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 97,
+          "endLine": 1,
+          "endOffset": 96
+        },
+        "type": null
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<html><body><p>no doctype</p></body></html>\"}": {
+    "errors": [
+      {
+        "code": "missing-doctype",
+        "startCol": 1,
+        "startLine": 1
+      }
+    ],
+    "scripts": []
+  },
+  "{\"op\":\"html\",\"text\":\"<script type=\\\"module\\\">import yard from \\\"./yard.js\\\"\\nyard()</script>\"}": {
+    "errors": [
+      {
+        "code": "missing-doctype",
+        "startCol": 1,
+        "startLine": 1
+      }
+    ],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 57
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 23,
+          "endLine": 1,
+          "endOffset": 22
+        },
+        "type": "module"
+      }
+    ]
+  },
+  "{\"op\":\"html\",\"text\":\"<script type=\\\"module\\\">import yard from \\\"./yard.js\\\"\\nyard(</script>\"}": {
+    "errors": [
+      {
+        "code": "missing-doctype",
+        "startCol": 1,
+        "startLine": 1
+      }
+    ],
+    "scripts": [
+      {
+        "endTag": {
+          "startOffset": 56
+        },
+        "src": false,
+        "startTag": {
+          "endCol": 23,
+          "endLine": 1,
+          "endOffset": 22
+        },
+        "type": "module"
+      }
+    ]
+  }
+}

@@ -49,7 +49,7 @@ use crate::projects::{self, EngineProjects, Refusal};
 
 /// Milliseconds since 1970 as JavaScript's `Date.now()`.
 #[allow(clippy::cast_precision_loss)] // Milliseconds since 1970 fit a float exactly.
-fn now() -> f64 {
+pub(crate) fn now() -> f64 {
     projects::now() as f64
 }
 
