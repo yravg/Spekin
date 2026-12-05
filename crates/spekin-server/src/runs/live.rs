@@ -237,6 +237,21 @@ pub(crate) struct Attempts {
     pub origin_error_code: Option<String>,
     /// `resumeAutoReseeded`.
     pub reseeded: bool,
+    /// OD-B19 (card 2b): `nativeSessionContinueAttemptCount`, and the session the next attempt
+    /// continues (`nativeSessionContinuePending`).
+    pub native_continues: f64,
+    pub continue_pending: Option<ContinuePending>,
+}
+
+/// OD-B19 (card 2b): a post-tool native-session continue the next attempt makes (server.ts
+/// `run.nativeSessionContinuePending`): the session, its stable prompt hash and sections, and the
+/// input tokens it last saw.
+#[derive(Debug, Clone)]
+pub(crate) struct ContinuePending {
+    pub session: String,
+    pub stable_hash: String,
+    pub sections: String,
+    pub input_tokens: Option<f64>,
 }
 
 impl Inner {

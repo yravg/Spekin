@@ -104,6 +104,11 @@ const SCENARIOS = [
   // A hard stop of the server running the turn, and its next start (restart reconcile).
   { name: 'restart', message: 'Make a gate log page [mock:slow]', restartAfter: 2500 },
   { name: 'refused resume', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:noresume]' }] },
+  // OD-B19 (card 2b): a run that fails after a tool call is continued in its native session with the
+  // daemon's continuation prompt, on a first turn and on a resumed one, legacy and OD Next.
+  { name: 'post-tool continue', tree: true, message: 'Make a gate log page [mock:posttool]', env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '1500', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 9000 },
+  { name: 'post-tool continue resumed', tree: true, turns: [{ message: 'Make a gate log page [mock:md]' }, { message: 'Change it [mock:posttool]' }], env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '1500', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 9000 },
+  { name: 'od-next post-tool continue', tree: true, message: 'Make a gate log page [mock:posttool]', rollout: 'active', env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '4000', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 15000 },
   {
     name: 'od-next settings',
     message: 'Show the gate log ]]> for Tuesday [mock:md]',
@@ -622,7 +627,10 @@ function odNextRecords(side, sc, ports, server) {
   if (rust.refused) throw new Error(side.engine + ': the Rust composer refused the turn: ' + rust.refused);
   if (rust.prompt !== sent) throw new Error(side.engine + ': the Rust OD Next bundle is not the one the agent received (' + Buffer.byteLength(rust.prompt) + ' vs ' + Buffer.byteLength(sent) + ' bytes)');
   if (JSON.stringify(rust.promptTelemetry) !== JSON.stringify(t)) throw new Error(side.engine + ': the Rust promptTelemetry is not the run\'s');
-  if (JSON.stringify(rust.promptCache) !== JSON.stringify(side.state.promptCache)) throw new Error(side.engine + ': the Rust promptCache is not the run\'s');
+  // OD-B19 (card 2b): a run continued in its native session resumed it on its last attempt, so its
+  // promptCache is a resumed one, not a first turn's; it is still compared between the sides below.
+  const continued = (side.sse?.frames ?? []).some((f) => f.event === 'run_retry_attempted' && f.data?.retry_strategy === 'native_session_continue');
+  if (!continued && JSON.stringify(rust.promptCache) !== JSON.stringify(side.state.promptCache)) throw new Error(side.engine + ': the Rust promptCache is not the run\'s');
   const checked = '<checked: equal to the Rust composer>';
   for (const field of ['promptFingerprint', 'stackFingerprint', 'redactedBytes']) t[field] = checked;
   for (const s of t.sections) { s.fingerprint = checked; s.redactedBytes = checked; }

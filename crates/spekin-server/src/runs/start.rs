@@ -1457,6 +1457,9 @@ struct Seen {
     stdout_seen: bool,
     /// OD-B18: the session this attempt asked claude to resume.
     resume_session: Option<String>,
+    /// OD-B19: the input tokens a continued session last saw (`createPhysicalAgentSessionUsageTracker`
+    /// seeded with `nativeSessionContinuePending.lastInputTokens`).
+    seed_input_tokens: Option<f64>,
     phase: String,
     tool_result_chars: usize,
     /// OD-B13: this attempt's `usage` events (`createPhysicalAgentSessionUsageTracker`).
@@ -1579,7 +1582,16 @@ impl Job {
 
     /// OD-B10: the daemon's legacy prompt for this turn (`prompt::compose`), with the run's done
     /// key, the project's files and folders as the files API lists them, and the engine's address.
-    fn compose(&self, cwd: &Path, key: &str, resume: Option<prompt::Resume>) -> prompt::Composed {
+    ///
+    /// OD-B19 (card 2b): a post-tool continue sends `POST_TOOL_RESUME_CONTINUATION_PROMPT` as both
+    /// the message and the current prompt (server.ts 13951-13956).
+    fn compose(
+        &self,
+        cwd: &Path,
+        key: &str,
+        resume: Option<prompt::Resume>,
+        continuing: bool,
+    ) -> prompt::Composed {
         let entries = |list: Result<Vec<Value>, _>| -> Vec<prompt::Entry> {
             list.map(|v| v.iter().map(prompt::Entry::from_value).collect())
                 .unwrap_or_default()
@@ -1612,8 +1624,16 @@ impl Job {
             cwd: Some(&cwd),
             files: &files,
             folders: &folders,
-            message: &self.ask.message,
-            current_prompt: &self.ask.prompt,
+            message: if continuing {
+                failure::POST_TOOL_RESUME_CONTINUATION_PROMPT
+            } else {
+                &self.ask.message
+            },
+            current_prompt: if continuing {
+                failure::POST_TOOL_RESUME_CONTINUATION_PROMPT
+            } else {
+                &self.ask.prompt
+            },
             resume,
             task_list: &task_list,
         })
@@ -1687,6 +1707,21 @@ impl Job {
                 stored_sections: None,
                 invalidation: None,
             });
+        // OD-B19 (card 2b): a post-tool continue resumes the exact session the interrupted attempt
+        // drove, with its stable prompt hash (`forceInternalResume`, server.ts 12812-12834).
+        let continuing = self.run.lock().attempts.continue_pending.take();
+        let ctx = match &continuing {
+            Some(p) => session::Context {
+                stored_session_id: Some(p.session.clone()),
+                resume_session_id: Some(p.session.clone()),
+                is_resuming: true,
+                stored_stable_hash: Some(p.stable_hash.clone()),
+                stored_sections: session::parse_sections(Some(&p.sections)),
+                invalidation: None,
+                ..ctx
+            },
+            None => ctx,
+        };
         let session = if ctx.is_resuming {
             ctx.resume_session_id.clone().unwrap_or_default()
         } else {
@@ -1757,7 +1792,7 @@ impl Job {
         let resume = ctx.is_resuming.then(|| prompt::Resume {
             stored_hash: ctx.stored_stable_hash.clone(),
         });
-        let mut composed = self.compose(&cwd, &key, resume);
+        let mut composed = self.compose(&cwd, &key, resume, continuing.is_some());
         // OD-B14/OD-B15: an OD Next run sends its exact final text (the bundle, a resumed delta, the
         // production turn or the cold production bundle) and keeps its records.
         let od_sections = self.od_final_text(&key, &ctx).map(|od| {
@@ -1849,6 +1884,7 @@ impl Job {
         let mut seen = Seen {
             protocol: self.on_od_next().then(|| od_next_run::Protocol::new(&key)),
             resume_session: turn.resumed.then(|| turn.session.clone()),
+            seed_input_tokens: continuing.as_ref().and_then(|p| p.input_tokens),
             phase: "spawn pending".to_owned(),
             ..Seen::default()
         };
@@ -2008,6 +2044,17 @@ impl Job {
                     drop(self.run.stdin.lock().await.take());
                     let group = self.run.lock().child_group;
                     let grace = kill_grace_ms();
+                    // OD-B19: an OD Next run's sub-agent evidence closes when the stopped agent's
+                    // stream ends, after the run has ended: the daemon keeps the facts and the
+                    // coverage on the message only, and drops them for an attempt it retries
+                    // (`publishRuntimeChildEvidenceCoverage`, `tearDownAttemptForRetry`).
+                    let late = self.late_child_evidence(&mut parser);
+                    let attempt = self.run.lock().attempts.started;
+                    let (run, projects, message) = (
+                        self.run.clone(),
+                        self.projects.clone(),
+                        self.ask.assistant_message.clone(),
+                    );
                     tokio::spawn(async move {
                         if let Some(group) = group {
                             signal_group(group, "TERM");
@@ -2021,6 +2068,7 @@ impl Job {
                             signal_group(group, "KILL");
                         }
                         let _ = child.wait().await;
+                        keep_late_events(&run, &projects, &message, attempt, &late).await;
                     });
                     return Outcome {
                         code: Some(1.0),
@@ -2081,6 +2129,26 @@ impl Job {
             watchdog: false,
             spawn_failed: false,
         }
+    }
+
+    /// OD-B19: what an OD Next run's stream would still say about its sub-agents when a watchdog
+    /// stop ends it (`finishOpenChildEvidence` with `timeout`), as the message keeps it.
+    fn late_child_evidence(&self, parser: &mut ClaudeStream) -> Vec<Js> {
+        if !self.on_od_next() {
+            return Vec::new();
+        }
+        let (facts, coverage) = parser.finish_children(Termination::Timeout, now());
+        let coverage = coverage.map(|c| {
+            Js::obj()
+                .with("type", "diagnostic")
+                .with("name", "child_evidence_coverage_v1")
+                .with("coverage", c)
+        });
+        facts
+            .iter()
+            .chain(coverage.iter())
+            .filter_map(|ev| persist::persisted("agent", ev))
+            .collect()
     }
 
     /// The claude callback of `startChatRun` and `emitAgentEvent` for each parsed event.
@@ -2346,12 +2414,18 @@ impl Job {
     }
 
     /// OD-B13: the conversation's agent session row after a delivered (or resumable) turn.
-    fn save_session(&self, seen: &Seen, turn: &Turn) {
+    /// The input tokens this attempt's session saw (`observedInputTokensForSession`).
+    fn session_tokens(seen: &Seen) -> Option<f64> {
         let tokens = super::usage::scan(&seen.usage, None);
-        let tokens = tokens
+        tokens
             .get("input_tokens_effective")
             .and_then(Value::as_f64)
-            .or_else(|| tokens.get("input_tokens").and_then(Value::as_f64));
+            .or_else(|| tokens.get("input_tokens").and_then(Value::as_f64))
+            .or(seen.seed_input_tokens)
+    }
+
+    fn save_session(&self, seen: &Seen, turn: &Turn) {
+        let tokens = Self::session_tokens(seen);
         if let Ok(db) = self.projects.chat() {
             let known: bool = db
                 .query_row(
@@ -2888,7 +2962,9 @@ impl Job {
         }
         let (failure, error_code, decision) =
             self.classify(close.status, code, signal.as_deref(), Some(&runtime_close));
-        let retry = decision.get("shouldRetry").is_some_and(Js::truthy);
+        // OD-B19 (card 2b): `decidePostToolResumeRecovery` before the same-run retry.
+        let post_tool = self.post_tool_decision(close.status, failure.as_ref(), canceled, turn);
+        let retry = post_tool.is_some() || decision.get("shouldRetry").is_some_and(Js::truthy);
         // A transient empty reply that is not retried ends normally (P0-24 Q6).
         let mut status = close.status;
         if close.empty_reply.is_some() && !retry {
@@ -2902,6 +2978,9 @@ impl Job {
             }
         }
         self.run.emit("diagnostic", &runtime_close, now(), true);
+        if let Some(post) = &post_tool {
+            return self.continue_session(pending, seen, turn, &close, post, failure, error_code);
+        }
         if retry {
             let index = decision
                 .get("retryAttemptIndex")
@@ -3050,6 +3129,103 @@ impl Job {
         self.conclude(pending, seen, status, code, signal, work)
             .await;
         Step::Done(next.map(Box::new))
+    }
+
+    /// OD-B19 (card 2b): `decidePostToolResumeRecovery` for this attempt (server.ts 13893-13902): claude
+    /// resumes a session by id, and every attempt here drives one. `None` unless it continues.
+    fn post_tool_decision(
+        &self,
+        status: &str,
+        failure: Option<&Js>,
+        canceled: bool,
+        turn: &Turn,
+    ) -> Option<Js> {
+        let (continues, total, effects) = {
+            let inner = self.run.lock();
+            (
+                inner.attempts.native_continues,
+                inner.attempts.count,
+                inner.ledger.side_effects(),
+            )
+        };
+        let mut side = effects.to_js();
+        side.set("cancelRequested", Js::Bool(canceled));
+        failure::decide_post_tool_resume(
+            &Js::obj()
+                .with("result", failure::run_result_from_status(status))
+                .with("failure", failure.cloned().unwrap_or(Js::Null))
+                .with("continuationAttemptCount", continues)
+                .with("totalRetryAttemptCount", total)
+                .with("sideEffects", side)
+                .with("supportsNativeSessionContinue", true)
+                .with("hasVerifiedAmrContinuation", false)
+                .with("hasNativeSession", !turn.session.is_empty()),
+            random_unit(),
+        )
+        .filter(|d| d.get("shouldRetry").is_some_and(Js::truthy))
+    }
+
+    /// OD-B19 (card 2b): the post-tool native-session continue (server.ts 13903-13958): the retry
+    /// state, the session row the next attempt resumes, its recovery record, the retry frame, then the
+    /// same run again with the continuation prompt and no backoff.
+    #[allow(clippy::too_many_arguments)] // The decision's inputs, as `decide` holds them.
+    fn continue_session(
+        &self,
+        pending: &mut Pending,
+        seen: &Seen,
+        turn: &Turn,
+        close: &Close,
+        post: &Js,
+        failure: Option<Js>,
+        error_code: Option<String>,
+    ) -> Step {
+        let index = post
+            .get("retryAttemptIndex")
+            .and_then(Js::as_f64)
+            .unwrap_or(1.0);
+        {
+            let mut inner = self.run.lock();
+            inner.attempts.origin_failure.clone_from(&failure);
+            inner.attempts.origin_error_code.clone_from(&error_code);
+            inner.attempts.count = index;
+            inner.attempts.native_continues += 1.0;
+            inner.attempts.max_attempts = post.get("retryMaxAttempts").cloned();
+            inner.attempts.strategy = post.get("retryStrategy").cloned();
+            inner.record.retry_attempt_count = Some(index);
+        }
+        self.save_session(seen, turn);
+        self.send(
+            pending,
+            "diagnostic",
+            &session::diagnostic(session::captured_recovery(
+                &turn.session,
+                turn.resumed,
+                now(),
+            )),
+        );
+        if let Some(empty) = &close.empty_reply {
+            self.send(pending, "error", empty);
+        }
+        self.flush(pending);
+        let data = self
+            .analytics_base(post, failure.as_ref(), error_code.as_deref())
+            .with(
+                "retry_reason",
+                post.get("retryReason").cloned().unwrap_or(Js::Null),
+            )
+            .with(
+                "retry_delay_ms",
+                post.get("retryDelayMs").cloned().unwrap_or(Js::Null),
+            );
+        self.run.emit("run_retry_attempted", &data, now(), true);
+        self.run.lock().attempts.continue_pending = Some(super::live::ContinuePending {
+            session: turn.session.clone(),
+            stable_hash: turn.stable_hash.clone(),
+            sections: turn.sections.clone(),
+            input_tokens: Self::session_tokens(seen),
+        });
+        self.tear_down();
+        Step::Again(0)
     }
 
     /// `classifyRunFailure` and `decideSafeRunRetry` over the run's events (with the close
@@ -3465,6 +3641,40 @@ impl Close {
 /// OD-B18: `resolveChatRunInactivityTimeoutMs` for claude (no def default):
 /// `OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS` read as JavaScript's `Number()` reads it (empty is 0, which
 /// turns the watchdog off), floored and capped at 24 h; else 600000.
+/// OD-B19: the late events of a stopped attempt, on its message once the run has ended with it; an
+/// attempt the run retried drops them.
+async fn keep_late_events(
+    run: &Arc<LiveRun>,
+    projects: &EngineProjects,
+    message: &str,
+    attempt: u32,
+    late: &[Js],
+) {
+    if late.is_empty() {
+        return;
+    }
+    let until = tokio::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        {
+            let inner = run.lock();
+            if inner.attempts.started != attempt {
+                return;
+            }
+            if inner.ended() {
+                break;
+            }
+        }
+        if tokio::time::Instant::now() >= until {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    if let Ok(mut db) = projects.chat() {
+        let _ = persist::append_batch(&db, message, late, now());
+        let _ = persist::finalize(&mut db, message);
+    }
+}
+
 fn inactivity_timeout_ms() -> u64 {
     match env_number("OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS") {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Clamped first.
