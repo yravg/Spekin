@@ -274,10 +274,10 @@ try {
   // Status answers are compared as JSON values, key order aside (as the run-start golden reads them).
   const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
   const shown = (task) => task && sorted({ ...task, display: { ...task.display, elapsedMs: '<ms>', observedAt: '<time>' } });
-  // Known, not compared: the daemon's deliverable syntax check (card 4c) adds a diagnostic Rust does
-  // not send; Rust grants no tool token (card 4b), so the stable prompt hash the session keeps differs
-  // and the daemon's next turn reports its cache as changed (the prompt it sends is the same).
-  const known = (list) => list.filter((e) => e !== 'diagnostic:deliverable_syntax_validation');
+  // Known, not compared: Rust grants no tool token (card 4b), so the stable prompt hash the session
+  // keeps differs and the daemon's next turn reports its cache as changed (the prompt it sends is the
+  // same). OD-B16: Rust sends the deliverable_syntax_validation diagnostic (card 4c), so it is compared.
+  const known = (list) => list;
   const cache = assistants.map((m) => JSON.parse(readFileSync(join(data, 'od', 'runs', m.run_id, 'state.json'), 'utf8')).promptCache?.missReason ?? null);
   note('promptCache miss reasons (not compared, card 4b): ' + cache.join(', '));
   const status2 = (await ok(app('/od/api/runs/' + assistants[1].run_id), 'read turn 2')).json;

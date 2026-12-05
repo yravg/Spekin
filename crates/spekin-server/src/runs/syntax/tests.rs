@@ -186,3 +186,42 @@ fn the_delivery_window_is_frozen_at_the_terminal_time() {
     assert!(super::finalizer_enabled(Some("yes")));
     assert!(!super::finalizer_enabled(Some(" Off ")));
 }
+
+#[test]
+fn without_the_parsers_the_check_is_an_internal_error_not_a_failed_run() {
+    let temp = tempfile::tempdir().unwrap_or_else(|_| unreachable!());
+    std::fs::write(
+        temp.path().join("index.html"),
+        "<!doctype html><p>Meranti Yard</p>",
+    )
+    .unwrap_or_default();
+    let mut oracle = NodeOracle::new(PathBuf::from("/nonexistent/node"), temp.path());
+    let mut clock = Counters {
+        wall: 1_700_000_000_000.0,
+        mono: 0.0,
+    };
+    let outcome = finalize(
+        &FinalizeInput {
+            artifact_kind: Some("html"),
+            project_root: temp.path(),
+            entry_file: Some("index.html"),
+            related_paths: &[],
+            process_tree_quiescent: true,
+            previous_metrics: None,
+        },
+        &mut oracle,
+        &mut clock,
+    )
+    .unwrap_or_else(|| unreachable!());
+    assert_eq!(outcome.action, "warn");
+    assert_eq!(outcome.reason, Some("internal_error"));
+    let event = super::diagnostic_event(&outcome.validation);
+    assert_eq!(
+        outcome.validation.stringify(),
+        r#"{"schema":"open-design.deliverable-syntax-tool/v1","source":"run_finalizer","status":"incomplete","reason":"internal_error","checkedAt":1700000000001,"finalization":{"summaryVersion":1,"initialStatus":"incomplete","repairEngine":"host-safe-fixer@2","stagedPatchCount":0,"committedPatchCount":0,"committedRepairRules":[],"action":"warn","reason":"internal_error"}}"#
+    );
+    assert_eq!(
+        event.stringify(),
+        r#"{"type":"deliverable_syntax_validation","source":"run_finalizer","status":"incomplete","checker":null,"candidateHash":null,"checkedFileCount":0,"checkCount":null,"checkerDurationMs":null,"repairableCheckCount":null,"repairExecutor":null,"repairDurationMs":null,"appliedRepairRules":[],"finalization":{"summaryVersion":1,"initialStatus":"incomplete","repairEngine":"host-safe-fixer@2","stagedPatchCount":0,"committedPatchCount":0,"committedRepairRules":[],"action":"warn","reason":"internal_error"},"safeFixProposalCount":null,"safeFixProposalDurationMs":null}"#
+    );
+}
