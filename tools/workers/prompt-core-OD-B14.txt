@@ -1,0 +1,43 @@
+You are build worker B14 on Spekin (github.com/yravg/Spekin). Lane: core. Card: OD-B14, "OD Next runs in Rust: run cards 3e and 3f, then route the create (3d)" (left by OD-B11, OD-B12 and OD-B13). One card, one pull request.
+
+Worktree: the current folder (../Spekin-odb14), branch `od-b14-od-next-runs`, cut from main 351de39. Run `npm ci` first (and `git submodule update --init` if vendor/open-design is empty).
+
+Read first: AGENTS.md; docs/handoff/real-app.md sections "OD-B11", "OD-B12" and "OD-B13" (each one's decisions, "Left, as cards", "What still blocks rust as the default" and Not checked) and, under OD-B8, "How a run works": tables and files written, the success/failure decision, part 9 (the OD Next bundle). The owner's Mac summarises long reads: read those sections in ranges under 100 lines (sed -n a,bp) so you see the exact text. Then crates/spekin-server/src/runs/ (start.rs, live.rs, session.rs, deliverable.rs, produced.rs, the OD Next create from OD-B12 and the bundle in prompt/ from OD-B11), tools/parity/run-start-golden.mjs, tools/parity/od-next-create-golden.mjs, tools/e2e/live/od-b11.mjs to od-b13.mjs, and the daemon sources they cite in vendor/open-design/apps/daemon/src.
+
+## Your job (card text from the handoff)
+
+OD-B11, "Left, as cards":
+- "Run card 3e: the end of an OD Next run: settlement facts, outcome and revision, write evidence, `strategyTask` and `taskTelemetry` in the status answer (needs run card 4's deliverable check; done in OD-B13 for legacy runs, the syntax check is card 4c)."
+- "Run card 3f: OD Next follow-up turns: the production-ready marker, the cold production bundle and the resumed delta (needs run card 4's `agent_sessions` and resume; done in OD-B13 for legacy runs). After 3d to 3f, `npm run app` need not turn the rollout off for `rust`."
+OD-B12 shipped the OD Next create path dark (tested, not routed): routing it waits for 3e and 3f, so a run never has two writers.
+
+Build, behind `SPEKIN_ENGINE_RUNS=rust` (default stays `daemon`):
+1. Run card 3e: the end of an OD Next run Rust started, byte-equal with the daemon after the listed normalisations: settlement facts, outcome and revision, write evidence, the strategy task rows, `strategyTask` and `taskTelemetry` in the status answer, plus everything OD-B13 already does at the end of a legacy run.
+2. Run card 3f: OD Next follow-up turns (the production-ready marker, the cold production bundle, the resumed delta) on a conversation Rust or the daemon started.
+3. Route the create: once 1 and 2 are at 100%, Rust takes the OD Next starts OD-B12 built (start.rs stops refusing the starts the rollout takes), and `npm run app` stops turning `OD_NEXT_STRATEGY_ROLLOUT` off for `rust`. If 1 or 2 is not at 100%, do NOT route: keep OD Next starts with the daemon (never two writers for one run) and say so.
+4. Parity: run-start-golden scenarios with the rollout on: an OD Next first turn that writes a file, a follow-up turn (Rust after Rust, Rust after the daemon), on SSE events, status answers, database rows and written files. All earlier scenarios stay equal.
+5. Do NOT flip the default. Update in the handoff what still blocks `rust` as a default after your card.
+6. A live proof tools/e2e/live/od-b14.mjs on ports 5461/9461/9462 (env OD_B14_WEB_PORT/OD_B14_API_PORT/OD_B14_OD_PORT), rollout on, two turns from Spekin's chat on an OD Next conversation plus a file written, both modes, mock claude, comparing the records across the modes, 0 page errors, no sideways scroll.
+7. If the card does not fit honestly, ship in this order at 100%: 1, 2, 3 (3 only when 1 and 2 are done), and write exactly what is left as cards.
+
+Write an "OD-B14" section in docs/handoff/real-app.md after OD-B13 (status, evidence with measured numbers, known limits, Not checked, next card). Edit only that section and the earlier "Left, as cards" and "What still blocks" lists it changes.
+
+## Checks that must pass
+- `npm run gate` exit 0; `npm run gate:od:fixture` exit 0 (all groups still 100%).
+- `cargo test -p spekin-server --release`, `cargo clippy --release --all-targets -- -D warnings` clean, `cargo fmt --check` clean.
+- `node tools/parity/prompt-golden.mjs`, `node tools/parity/run-start-golden.mjs`, `node tools/parity/od-next-create-golden.mjs` and the artifact-fs, produced, html-versions and deliverable goldens all equal or current, plus `node tools/parity/{usage,timing,status,question-form,claude-stream}-golden.mjs` pass.
+- `node tools/e2e/live/od-b9.mjs` (5411/9411/9412), `od-b10.mjs` (5421/9421/9422), `od-b11.mjs` (5431/9431/9432), `od-b12.mjs` (5441/9441/9442) and `od-b13.mjs` (5451/9451/9452) still pass both ways, and your od-b14 proof passes both ways. If routing changes what an earlier proof expects (for example od-b11 or od-b12 saying Rust leaves OD Next to the daemon), update that proof to the new truth and say so in the handoff.
+- GitHub CI runs on Linux: file names that differ only by case, and directory sizes, differ from macOS (OD-B13 hit both).
+
+## Rules (all workers)
+
+- Work ONLY inside your worktree folder. Never touch other folders, never push to main, never merge any pull request, never force-push, never delete branches or worktrees, never `git reset --hard`, never `rm -rf` outside your own temp folders.
+- Rust core, TS UI, no Python. Business rules in crates/. No secrets, no real client data (fixtures: fictional Meranti Yard only). Everything is public (Apache-2.0). Do not commit OpenDesign prompt text you did not need; fixtures recorded from the daemon are fine (Apache-2.0, NOTICE already lists OpenDesign).
+- Don't edit boards or anything under docs/design/, AGENTS.md, docs/handoff/implementation.md, CI files.
+- Never use ports 5173, 8787, 8790, 8791 (the owner's always-on app). Do NOT run `npm run e2e:live`; the lead runs the full set after your PR. Use only the ports given in your card.
+- Do not start a real (paid) claude run; use the mock claude in tools/e2e/live/mock.
+- `npm run gate` must exit 0. If `src/fonts.test.ts` fails only because of a git-ignored `docs/design/spekin-canvas/project/Index.dc.html`, that file is a local leftover: say so, it is not your failure.
+- Status words only: done, done, part open, done, part blocked, open, blocked. Always list "Not checked".
+- Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. PR bodies end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- After `gh pr create`, run `gh pr checks <n> --watch` and read every job. Green means GitHub CI green. If a job fails: `gh run view <id> --log-failed`, fix, push, watch again.
+- Final report (printed last): PR URL, each check with its measured result (exit codes, counts), what is open, what you did not check.
