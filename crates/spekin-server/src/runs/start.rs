@@ -1888,6 +1888,10 @@ impl Job {
             for dir in ["skills", "design-systems"] {
                 args.push(root.join(dir).to_string_lossy().into_owned());
             }
+            // OD-B21 (card A4): the task's projection folder the agent may read.
+            if let Some(projection) = self.projection() {
+                args.push(projection.access_root.to_string_lossy().into_owned());
+            }
         }
         // OD-B13: a resumed session continues by id, a new one is named by the daemon's fresh id.
         match &ctx.resume_session_id {
@@ -2132,6 +2136,21 @@ impl Job {
         let cwd = self.projects.folder(&self.ask.project);
         let _ = std::fs::create_dir_all(&cwd);
         let cwd_text = cwd.to_string_lossy().into_owned();
+        // OD-B21 (card A4): an OD Next run reads its task's frozen inputs from a read-only copy
+        // (`createOdNextRunInputProjection`), removed when the run finishes.
+        if let Some(projection) = self.projection() {
+            if let Some(created) = &self.od_next {
+                if let Err(e) = super::task_inputs::Projection::create(
+                    &self.engine_data(),
+                    &created.minted.task_execution_id,
+                    &created.manifest_sha256,
+                    &self.run_id(),
+                ) {
+                    eprintln!("[od-next] run input projection failed: {e}");
+                    projection.remove();
+                }
+            }
+        }
         // OD-B13: `resolveAgentResumeContext`: continue the conversation's claude session when
         // the model, the folder and the latest finished turn still match it.
         let ctx = self
@@ -2376,6 +2395,29 @@ impl Job {
     }
 
     /// The agent's environment additions (`createAgentRuntimeEnv`, `spawnEnvForAgent`).
+    /// OD-B21: the engine's data folder.
+    fn engine_data(&self) -> PathBuf {
+        self.projects
+            .runs()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default()
+    }
+
+    /// OD-B21 (card A4): an OD Next run's projection of its task inputs
+    /// (`<data>/od-next-run-inputs/<task>/<run>`).
+    fn projection(&self) -> Option<super::task_inputs::Projection> {
+        let created = self.od_next.as_ref()?;
+        let access_root = self
+            .engine_data()
+            .join("od-next-run-inputs")
+            .join(&created.minted.task_execution_id);
+        Some(super::task_inputs::Projection {
+            dir: access_root.join(self.run_id()),
+            access_root,
+        })
+    }
+
     fn env(&self, cwd: &Path) -> Vec<(String, String)> {
         let data = self
             .projects
@@ -2408,6 +2450,13 @@ impl Job {
         }
         if std::env::var_os("CLAUDE_CODE_ENABLE_TODO_TOOLS").is_none() {
             env.push(("CLAUDE_CODE_ENABLE_TODO_TOOLS".into(), "1".into()));
+        }
+        // OD-B21 (card A4): where the run's task-input references resolve.
+        if let Some(projection) = self.projection() {
+            env.push((
+                "OD_TASK_INPUT_DIR".into(),
+                projection.dir.to_string_lossy().into_owned(),
+            ));
         }
         env
     }
@@ -2747,6 +2796,10 @@ impl Job {
         outcome: Outcome,
         turn: &Turn,
     ) -> Step {
+        // OD-B21 (card A4): `cleanupOdNextRunInputProjection` as the run finishes.
+        if let Some(projection) = self.projection() {
+            projection.remove();
+        }
         let Outcome {
             code,
             signal,
