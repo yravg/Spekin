@@ -80,6 +80,10 @@ pub(crate) struct Record {
     /// OD-B13: `deliverableValid`, `deliverableValidation`, `deliverableEntryFile`,
     /// `deliverableArtifactKind`, in that order, once a status read has computed them.
     pub deliverable: Vec<(String, Js)>,
+    /// OD-B16 (card 4c): the syntax check of a succeeded run's Web deliverable
+    /// (`deliverableSyntaxRepair`, `deliverableSyntaxValidation`), once it ran.
+    pub deliverable_syntax_repair: Option<Js>,
+    pub deliverable_syntax_validation: Option<Js>,
     /// OD-B13: the diff's touched paths, absolute (`artifactOutcome.diff.touchedPaths`), kept in
     /// memory for the status read's deliverable check; not written to state.json.
     pub touched_paths: Option<Vec<String>>,
@@ -170,6 +174,12 @@ impl Record {
             .with("rechargeWaitDurationMs", 0.0);
         for (key, value) in &self.deliverable {
             state.set(key, value.clone());
+        }
+        if let Some(repair) = &self.deliverable_syntax_repair {
+            state.set("deliverableSyntaxRepair", repair.clone());
+        }
+        if let Some(validation) = &self.deliverable_syntax_validation {
+            state.set("deliverableSyntaxValidation", validation.clone());
         }
         if let Some(od) = &self.od_next {
             state.set("strategyTask", od.strategy_task.clone());

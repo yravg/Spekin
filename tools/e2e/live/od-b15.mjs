@@ -284,9 +284,9 @@ try {
   const normal = (v) => JSON.parse(times(JSON.stringify(v)).split(data).join('<data>').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>').replace(/odnext_(assistant_|run_)?[0-9a-f]{32,40}/g, '<odnext>').replace(/\b[0-9a-f]{16}\b/g, '<key>').replace(/\b[0-9a-f]{64}\b/g, '<sha256>').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>').replace(/(\\":)\d{13}/g, '$1<time>').replace(/(?<!\\)(":)\d{13}(\.\d+)?/g, '$1"<time>"').replace(/msg_[0-9a-f]{24}/g, '<msg>'));
   const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
   const shown = (task) => task && sorted({ ...task, display: { ...task.display, elapsedMs: '<ms>', observedAt: '<time>' } });
-  // Known, not compared (as in OD-B14): the daemon's deliverable syntax check (card 4c) adds a
-  // diagnostic Rust does not send; promptCache miss reasons (card 4b) are noted only.
-  const known = (list) => list.filter((e) => e !== 'diagnostic:deliverable_syntax_validation');
+  // Known, not compared (as in OD-B14): promptCache miss reasons (card 4b) are noted only. OD-B16:
+  // Rust sends the deliverable_syntax_validation diagnostic (card 4c), so it is compared.
+  const known = (list) => list;
   const cache = assistants.map((m) => JSON.parse(readFileSync(join(data, 'od', 'runs', m.run_id, 'state.json'), 'utf8')).promptCache?.missReason ?? null);
   note('promptCache miss reasons (not compared, card 4b): ' + cache.join(', '));
   const statuses = [];

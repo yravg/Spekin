@@ -33,6 +33,7 @@ mod status;
 mod store;
 mod strategy;
 mod stream;
+mod syntax;
 mod timing;
 mod usage;
 
