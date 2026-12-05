@@ -7,7 +7,8 @@
 //   preview renewal go to Rust. Every change stays with the daemon: one writer for the records and
 //   the files. Runs are started, streamed while they work, stopped and steered by the daemon alone,
 //   except with OD-B9's SPEKIN_ENGINE_RUNS=rust (od-app/run-starts.ts): then Rust starts the runs it
-//   writes at parity, and a stop (POST .../cancel) is offered to Rust first, which takes only its own.
+//   writes at parity, and a stop (POST .../cancel) or, since OD-B13, a steer (POST .../steer) is
+//   offered to Rust first, which takes only its own.
 // - OD-B8: a run is Rust's only once it has been over long enough that the daemon too reads it back
 //   from its folder (Rust says so); until then the daemon's memory knows more than the disk.
 // - Conversations moved in OD-B7. A run's turns are written by the daemon into the same database, so
@@ -31,7 +32,7 @@ export function engineRoutes(value: string | undefined): EngineRoutes {
 
 export type RouteRequest = { method: string; url: string; headers: Record<string, unknown> };
 /** A call Rust may answer: the URL to send it, and what to ask Rust first. */
-export type Candidate = { url: string; project?: string; scope?: string; conversation?: string; run?: { id: string; view: 'status' | 'events' | 'cancel' }; runs?: string };
+export type Candidate = { url: string; project?: string; scope?: string; conversation?: string; run?: { id: string; view: 'status' | 'events' | 'cancel' | 'steer' }; runs?: string };
 
 const header = (r: RouteRequest, name: string) => {
   const value = r.headers[name];
@@ -82,7 +83,7 @@ export function rustCandidate(r: RouteRequest, o: { runs?: 'daemon' | 'rust' } =
   if (origin && origin !== 'http://' + header(r, 'host') && !(origin === 'null' && preview && read)) return null;
 
   const url = bare ? '/od' + r.url : r.url;
-  if (group === 'runs') return method === 'GET' ? runRead(url, parts, query) : o.runs === 'rust' ? runCancel(url, parts) : null;
+  if (group === 'runs') return method === 'GET' ? runRead(url, parts, query) : o.runs === 'rust' ? runControl(url, parts) : null;
   if (parts.length === 1) return method === 'GET' && (group === 'health' || group === 'agents') ? { url } : null;
   if (group !== 'projects' || id === undefined) return null;
   const project = decoded(id) as string;
@@ -131,12 +132,12 @@ function runRead(url: string, parts: string[], query: URLSearchParams): Candidat
   return kind === 'events' ? { url, run: { id: run, view: 'events' } } : null;
 }
 
-/** OD-B9: POST /od/api/runs/<id>/cancel, for a run Rust started (Rust says which). */
-function runCancel(url: string, parts: string[]): Candidate | null {
+/** OD-B9: POST /od/api/runs/<id>/cancel, and (OD-B13) .../steer, for a run Rust started (Rust says which). */
+function runControl(url: string, parts: string[]): Candidate | null {
   const [, id, kind, ...rest] = parts;
-  if (id === undefined || kind !== 'cancel' || rest.length > 0) return null;
+  if (id === undefined || (kind !== 'cancel' && kind !== 'steer') || rest.length > 0) return null;
   const run = decoded(id) as string;
-  return /[/\\]/.test(run) ? null : { url, run: { id: run, view: 'cancel' } };
+  return /[/\\]/.test(run) ? null : { url, run: { id: run, view: kind } };
 }
 
 export type RouteDeps = { api: string; fetch: (url: string) => Promise<{ ok: boolean; json: () => Promise<unknown> }> };

@@ -1737,7 +1737,7 @@ Excluded until their card (37 fields, events or tables, each named in the script
 
 1. **Run card 2:** failure classification, retries, inactivity watchdog, cancel timings and `terminalTrigger`, restart reconcile of a run Rust started, for claude.
 2. **Run card 3:** the legacy composer with golden tests (`promptTelemetry`, `promptCache`, the mock's prompt file equal), then the OD Next bundle; only then can `SPEKIN_ENGINE_RUNS=rust` be a default. The legacy composer is done ([OD-B10](#od-b10-the-run-prompt-in-rust-5-dec-2026)); the OD Next bundle is left as run card 3b, and the deck, media and platform blocks, form answers, memory and MCP as run card 3c (OD-B10, "Left, as cards").
-3. **Run card 4:** end-of-run files and artifacts (deliverable check, `.file-versions`, artifact rows, `produced_files_json`), `agent_sessions` and resume (second turns), request dedupe and `requestFingerprint`, the tool token, steering.
+3. **Run card 4:** end-of-run files and artifacts (deliverable check, `.file-versions`, artifact rows, `produced_files_json`), `agent_sessions` and resume (second turns), request dedupe and `requestFingerprint`, the tool token, steering. Done but the tool token (blocked, card 4b) and the deliverable syntax check (card 4c) in [OD-B13](#od-b13-the-end-of-a-run-sessions-and-resume-dedupe-steering-in-rust-5-dec-2026).
 4. **Run card 5:** further agents, one stream format at a time.
 5. **Run card 6:** telemetry (`analyticsTelemetry`, `terminalLifecycle`, status timing diagnostics).
 6. **Spekin projects:** Spekin makes projects with metadata, so they reach Rust only after card 3 brings the plugin path (`example-web-prototype`).
@@ -1834,7 +1834,7 @@ The daemon's quirk that legacy inputs leave out project-level instructions is ke
 
 1. **Run card 3b:** the OD Next bundle (part 9): frozen skill package, `doneKey` and bundle built at create time, the XML slots, the stable context blocks, the follow-up delta; golden-tested the same way (`prompt-golden.mjs` plus a run-start scenario with the rollout on). Then `npm run app` need not turn the rollout off for `rust`. The bundle is done ([OD-B11](#od-b11-the-od-next-bundle-in-rust-5-dec-2026)); the run around it is left as run cards 3d to 3f there, and `npm run app` still turns the rollout off for `rust`.
 2. **Run card 3c (smaller):** the deck, media and platform blocks, form answers, memory and MCP in the legacy composer, so those turns stay in Rust.
-3. Run card 4 now also carries: grant the tool token (then the prompt line and the parity switch go), write `agent_sessions.stable_prompt_hash` from `Composed::stable_hash`, and the changed sections of `stable-prompt-changed`.
+3. Run card 4 now also carries: grant the tool token (then the prompt line and the parity switch go), write `agent_sessions.stable_prompt_hash` from `Composed::stable_hash`, and the changed sections of `stable-prompt-changed`. The hash and the changed sections are done in [OD-B13](#od-b13-the-end-of-a-run-sessions-and-resume-dedupe-steering-in-rust-5-dec-2026); the tool token is blocked there (card 4b).
 
 #### Not checked
 
@@ -1922,8 +1922,8 @@ Recorded from a plain first turn with the rollout on (mock claude), against the 
 #### Left, as cards
 
 1. **Run card 3d:** done, shipped dark (tested, not routed), in [OD-B12](#od-b12-the-od-next-create-path-in-rust-5-dec-2026); routing it waits for run cards 4, 3e and 3f. The OD Next create path in Rust: the rollout decision (`evaluateOdNextRollout`, agent version detection), the `od-next-strategy` plugin snapshot, the task input snapshot, the frozen skill package, the strategy task rows with the bundle from `od_next.rs` and the intake, the message's `applied_plugin_snapshot_json`, `state.json` `strategyTask`/`odNextTaskInputSnapshot`, the pipeline-stage frames and `run_devloop_iterations`, `.od-frames` staging. Golden: the two run-start OD Next scenarios with Rust taking the start.
-2. **Run card 3e:** the end of an OD Next run: settlement facts, outcome and revision, write evidence, `strategyTask` and `taskTelemetry` in the status answer (needs run card 4's deliverable check).
-3. **Run card 3f:** OD Next follow-up turns: the production-ready marker, the cold production bundle and the resumed delta (needs run card 4's `agent_sessions` and resume). After 3d to 3f, `npm run app` need not turn the rollout off for `rust`.
+2. **Run card 3e:** the end of an OD Next run: settlement facts, outcome and revision, write evidence, `strategyTask` and `taskTelemetry` in the status answer (needs run card 4's deliverable check; done in OD-B13 for legacy runs, the syntax check is card 4c).
+3. **Run card 3f:** OD Next follow-up turns: the production-ready marker, the cold production bundle and the resumed delta (needs run card 4's `agent_sessions` and resume; done in OD-B13 for legacy runs). After 3d to 3f, `npm run app` need not turn the rollout off for `rust`.
 
 #### Not checked
 
@@ -2006,7 +2006,7 @@ Rust can write the create equal with the daemon, but it cannot finish an OD Next
 
 #### Left, as cards
 
-1. **Route the create** (after 4, 3e, 3f): Rust takes a first OD Next turn end to end with `od_next_create.rs`, sets the agent-start fields (revision +1, `display_timing_json`), writes the frames into the run journal and the message and run folder itself, then `npm run app` need not turn the rollout off for `rust`.
+1. **Route the create** (after 4, 3e, 3f; run card 4 is done for legacy runs in OD-B13): Rust takes a first OD Next turn end to end with `od_next_create.rs`, sets the agent-start fields (revision +1, `display_timing_json`), writes the frames into the run journal and the message and run folder itself, then `npm run app` need not turn the rollout off for `rust`.
 2. **Agent version detection fallback** (`automaticOdNextFallbackDecision`) in Rust, with the failure path compared.
 3. **OD Next inputs**: skills (non-empty frozen package), attachments, comments, design systems, project metadata and imported projects, in the task input snapshot.
 
@@ -2018,6 +2018,95 @@ Rust can write the create equal with the daemon, but it cannot finish an OD Next
 - `observe` mode end to end; the agent version detection failure path.
 - Imported projects (`metadata.baseDir`); a `.od-frames` folder already in a live project.
 - Frames written into a run journal by Rust (output only), and the message and run folder written by Rust.
+- GitHub CI on other platforms than the workflow's runner.
+
+### OD-B13: the end of a run, sessions and resume, dedupe, steering in Rust (5 Dec 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b13-run-card-4. Read AGENTS.md, then docs/handoff/real-app.md
+sections OD-B9, OD-B10 and OD-B13. For the plain legacy runs Rust takes (SPEKIN_ENGINE_RUNS=rust), the end
+of a run (artifact diff, inferred sidecars, produced_files_json, chat artifact rows, .file-versions,
+deliverable fields), agent_sessions and resume (second turns), request dedupe and requestFingerprint,
+and steering are ported and equal with the daemon. Blocked: the tool token (the daemon's tool endpoints
+only accept tokens the daemon minted). Not ported: the deliverable syntax check (web-syntax@1).
+The default stays daemon. Next: run card 2, then 3c, 3e/3f, 4b to 4d, 5, 6 (see "What still blocks rust
+as the default" below). Checks that must pass: npm run gate, npm run gate:od:fixture,
+cargo test -p spekin-server --release, cargo clippy --release --all-targets -- -D warnings,
+node tools/parity/{prompt,run-start,od-next-create,artifact-fs,produced,html-versions,deliverable}-golden.mjs,
+SPEKIN_ENGINE_RUNS=rust|daemon node tools/e2e/live/od-b13.mjs (ports 5451/9451/9452) and od-b9 to od-b12.
+```
+
+Run card 4, for the legacy claude runs Rust already takes. One writer per run: a run Rust starts is ended by Rust; anything Rust refuses goes to the daemon whole.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| 1. The end of a run, in the daemon's order: the project's artifact files snapshotted before the agent starts (`runArtifactBaselines`, contention between runs in one folder), at the close the inferred `.artifact.json` sidecars of pages written in this run, the artifact diff (`artifactCount`, `artifactPaths` in `state.json`, the status answer and `end`); on success the verified prototype entry kept, `produced_files_json`, the chat artifact rows (`workspace_artifacts`, `message_artifacts`, snapshots, blobs, covers), the AI versions of the run's pages in `.file-versions` with the prompt that made them and their lineage on the message's artifact rows (or the `html_version_snapshot_failed` diagnostic); the status read's deliverable verdict (`deliverableValid`, `deliverableValidation`, `deliverableEntryFile`, `deliverableArtifactKind`), kept on the run and in `state.json` | `crates/spekin-server/src/runs/start.rs` (`end_of_run`, `settle_deliverable`, `baselines`); ported modules `artifact_fs.rs` (run-artifact-fs.ts), `produced.rs` (produced files, chat-artifacts capture and covers), `html_versions.rs` (run-html-version-snapshots.ts, inferred manifests), `deliverable.rs` (run-deliverable-validation.ts, chat-run-records.ts) |
+| 2. `agent_sessions` and resume: a follow-up turn in a conversation (started by Rust or by the daemon) is taken by Rust; `resolveAgentResumeContext` and its guards (model changed, folder changed, missing cursor, conversation advanced), `--resume` or `--session-id`, the resumed prompt OD-B10 built, the `native_session_recovery` diagnostics, the row written after a delivered turn with `stable_prompt_hash`, the stable sections and `last_input_tokens`; on `stable-prompt-changed` the `changedSections` of `promptCache` | `runs/session.rs`; `start.rs` (`turn_in`, `argv`, `drive`, `finish`) |
+| 3. Request dedupe and `requestFingerprint` (`runRequestFingerprint`): the same body again is the same run (202 `reused: true`), another body with the same `clientRequestId` a 409 `IDEMPOTENCY_CONFLICT`; a `clientRequestId` the daemon took is left to it | `start.rs` (`request_fingerprint`, `canonical`, `reuse`, `engine_took`); `live.rs` (`for_request`) |
+| 5. Steering: `POST /od/api/runs/<id>/steer` for a run Rust started (`classifyRunSteering`, the stream-json user frame on the open stdin, `steering_message`, the user message and submission, the 400 and 409 `RUN_STEERING_CLOSED` answers); the proxy sends a steer to Rust only for a run Rust holds | `start.rs` (`steer`), `persist.rs` (`steer_message`), `runs/mod.rs` (route), `apps/web/od-app/engine-routes.ts` (`runControl`) |
+| Goldens from the compiled daemon (no flag checks, `--write` rewrites) | `tools/parity/artifact-fs-golden.mjs` (61 tree, 13 path cases), `produced-golden.mjs` (38), `html-versions-golden.mjs` (48), `deliverable-golden.mjs` (140); `runs/golden/*.json` |
+| Run-start scenarios: two turns, a chat follow-up as Spekin sends it (`priorTranscript`, the transcript as `message`), daemon then Rust, dedupe, steer, model changed, instructions changed; the run's artifact rows and the project's files (pages, sidecars, `.file-versions`) now compared | `tools/parity/run-start-golden.mjs` (`turnsScenario`, `projectTree`) |
+| The live proof; the mock claude's `[mock:steer]` mode | `tools/e2e/live/od-b13.mjs`; `tools/e2e/live/mock/claude.mjs` |
+
+Small changes: a follow-up turn may carry `priorTranscript` (a legacy turn only puts it in the request fingerprint; OD Next reads it, and those stay with the daemon). The OD-B9 cargo test now expects a second turn to be Rust's.
+
+#### Decision: the tool token stays blocked (item 4)
+
+The daemon checks a tool token only against its own in-memory registry (`/api/tools/*`, project export and the other tool endpoints). A token Rust mints would be refused there (`TOOL_TOKEN_INVALID`), and the tool endpoints are not in Rust yet. Granting a token the agent cannot use would be worse than saying it has none, so Rust's prompt keeps the "not available" line, and `SPEKIN_RUNS_PROMPT_TOOL_TOKEN=claim` stays for the parity scenarios only (never set it in the app). That one line (46 bytes) is still the only prompt difference between the modes. Card 4b.
+
+#### Compared, and how
+
+- `run-start-golden.mjs`: 15 of 15 scenarios equal. Now compared, no longer excluded: `requestFingerprint`, `artifactCount`, `artifactPaths`, `deliverableValid`, `deliverableValidation`, `deliverableEntryFile`, `deliverableArtifactKind` (`state.json`, the status answer, `end`), `produced_files_json`, `agent_sessions`, and the rows of `message_artifacts`, `workspace_artifacts`, `chat_artifact_snapshots`, `chat_artifact_blobs`, plus every file the run left in the project (`index.html`, `index.html.artifact.json`, `.file-versions/<page>/manifest.json` and each version). Still excluded (11): `deliverableSyntaxValidation` and the `deliverable_syntax_validation` diagnostic (card 4c), `toolTokenExpiresAt` (card 4b), `producedFiles`, `analyticsTelemetry`, `terminalLifecycle` and the status timing (run card 6).
+- New normalisation: file times in milliseconds inside JSON text (`mtime` in `produced_files_json`, `createdAt` in a pretty-printed version manifest) become `<time>`; the project's files are listed as `[path, text]` pairs so the version ids in their names are numbered like other ids.
+- Second turns: the resumed prompt (5,618 bytes) equal, `missReason` null on both sides, `stable-prompt-changed` with `changedSections` `["instructions"]` when the instructions change, a new session (`guardReason` `model_changed`) when the model changes.
+
+#### Known differences and limits
+
+- **Syntax check not ported (card 4c):** the daemon runs `web-syntax@1` (Babel parser, cheerio) on a succeeded run's deliverable and may rewrite it (`host-safe-fixer@2`); Rust neither checks nor repairs, and sends no `deliverable_syntax_validation` diagnostic or `end.deliverableSyntaxValidation`.
+- **Resume failure:** when claude cannot resume a session the daemon reseeds the turn once with the full prompt; Rust does not (run card 2).
+- **Task lists:** a follow-up in a conversation whose earlier turn declared a task list (`TodoWrite`) is left to the daemon, which recalls the list (card 4d).
+- **Contention:** Rust's baselines see only Rust's runs, so a daemon run in the same folder at the same time does not mark the Rust run contended; a contended run reports `artifactCount` 0 where the daemon counts the tool stream.
+- **In memory, as the daemon:** the request map and the diff's absolute paths live in the server; after a Rust server restart a repeat of an earlier request is not recognised, and a run read back from disk gets no deliverable verdict from the status read.
+- **Inferred sidecars** are written before the success steps; the daemon starts them without waiting. No compared output differs.
+- **Not ported in the end of a run:** motion and desktop-renderer covers, the `chat-artifact-refs-changed` nudge, telemetry, plugin artifact origins; the per-file lock between `.file-versions` writers (`files/versions.rs` writes the same store with other JSON spacing and no lock).
+- **Assumed constants** in the stable sections: memory hooks from `memory/.config.json`, no audio voice options, `promptCoreVariant` `slim`.
+
+#### What still blocks `rust` as the default
+
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), run cards 3e and 3f and routing the OD Next create (until then `npm run app` turns the rollout off for `rust`), card 4b (tool token), card 4c (deliverable syntax check), card 4d (task-list recall on follow-ups), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata (the plugin path of run card 3).
+
+#### Status
+
+`done, part blocked` (5 Dec 2026, branch `od-b13-run-card-4`). Items 1 (end of a run, but the syntax check), 2 (sessions and resume), 3 (dedupe), 5 (steering) and 6 (parity) are done; item 4 (tool token) is blocked as above. The default stays `daemon`.
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `cargo test -p spekin-server --release`: 280 passed, 0 failed. `cargo clippy --release --all-targets -- -D warnings`: exit 0. `cargo fmt --check`: clean.
+- `node tools/parity/run-start-golden.mjs`: 15/15 equal (the 8 earlier scenarios unchanged; two turns, chat follow-up, daemon then Rust, dedupe, steer, model changed, instructions changed).
+- Goldens current: artifact-fs 61 tree and 13 path cases, produced 38, html-versions 48, deliverable 140, prompt 32 cases (4/4 files), od-next-create 2/2 files; usage 503, timing 430, status 135, question-form 1021, claude-stream 534 pass.
+- `npm run gate`: exit 0 (rules ok 1,652 files; Vitest 71 files, 772 tests).
+- `npm run gate:od:fixture`: exit 0; agents, agents-failing, agents-hanging, agents-live, agents-missing, conversations, files, health, previews, projects and runs all ported 100% (11 groups).
+- `node tools/e2e/live/od-b13.mjs` (5451/9451/9452, mock claude): daemon exit 0, 33 PASS (rust 0, daemon 2 chat starts); rust exit 0, 34 PASS (rust 2, daemon 0), equal to the daemon mode in 9/9 records (prompts but the tool-token line, `promptCache`, sessions, produced files, versions, sidecar, artifact rows, artifact paths, steered words). Two turns from Spekin's chat (the second resumed, `promptCache` hit, `native_session_recovery` resume_attempted then resumed, two AI versions of `index.html`), dedupe through the proxy (reused, then 409), steering through the proxy (delivered, the agent answered with the words, kept as a user message, a late steer 409 `RUN_STEERING_CLOSED`); 0 page errors, no sideways scroll (1440 <= 1440), Ctrl+C left no process.
+- Earlier proofs, both ways: `od-b9.mjs` daemon 23 PASS, rust 23 PASS; `od-b10.mjs` daemon 16, rust 18; `od-b11.mjs` daemon 18, rust 20; `od-b12.mjs` daemon 17 (the cross-mode compare is a note when that mode runs first), rust 18. All exit 0, 0 FAIL.
+
+#### Left, as cards
+
+1. **Card 4b, the tool token:** the tool endpoints (`/api/tools/*`, project export) in Rust, or a token hand-off the daemon accepts; then Rust grants the token, and the prompt line and `SPEKIN_RUNS_PROMPT_TOOL_TOKEN` go.
+2. **Card 4c, the deliverable syntax check:** `web-syntax@1` and `host-safe-fixer@2` (`finalizeSuccessfulRunDeliverable`), the diagnostic and `end.deliverableSyntaxValidation`.
+3. **Card 4d, task lists on follow-ups:** the daemon's recall of an earlier turn's `TodoWrite` list, so those follow-ups stay in Rust.
+4. Into **run card 2**: the resume reseed after a failed `--resume`.
+
+#### Not checked
+
+- A real claude CLI: only the mock claude (live proof, parity scenarios) and a shell stand-in (cargo test).
+- Windows and Linux.
+- Video covers (ffmpeg) and image snapshots at their quota limits end to end (the produced golden covers them; the live runs write one HTML page).
+- A Rust server restart between two turns; a steer racing the end of a turn; two runs in one folder at once.
+- OpenDesign's own screens starting or steering a run with `SPEKIN_ENGINE_RUNS=rust`.
 - GitHub CI on other platforms than the workflow's runner.
 
 ## Not checked yet

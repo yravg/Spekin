@@ -284,7 +284,7 @@ async fn a_plain_first_turn_is_run_and_written_as_the_engine_writes_it() {
     let list = get(&app, "/od/api/runs?projectId=meranti-b9").await;
     assert_eq!(list.status, StatusCode::OK);
 
-    // A second turn in the same conversation is the daemon's (resume is not ported).
+    // OD-B13: a second turn in the same conversation is this server's too (it resumes the session).
     let again = turn("meranti-b9", "And the gate log.");
     let answer = served(
         &app,
@@ -294,7 +294,7 @@ async fn a_plain_first_turn_is_run_and_written_as_the_engine_writes_it() {
         ),
     )
     .await;
-    assert_eq!(answer["served"], json!(false));
+    assert_eq!(answer["served"], json!(true));
 }
 
 /// The body with these fields changed or added.

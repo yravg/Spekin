@@ -50,6 +50,16 @@ const SCENARIOS = [
   },
   // OD-B11: the engine's OD Next rollout on (its default). Rust must leave the start to the daemon (the
   // run itself is not ported) in both modes, and the bundle the agent gets must be the Rust composer's.
+  // OD-B13 (run card 4): turns in one conversation (agent_sessions and resume), a conversation the
+  // daemon started that Rust continues, request dedupe, steering, and the resume guards.
+  { name: 'two turns', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:v2]' }] },
+  // The chat's own follow-up: the message is the transcript, the prompt the new words (as Spekin sends it).
+  { name: 'chat follow-up', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:v2]', body: { message: '## user\nMake a gate log page\n\n## assistant\nDrew it.\n\n## user\nChange it [mock:v2]', priorTranscript: '## user\nMake a gate log page\n\n## assistant\nDrew it.' } }] },
+  { name: 'daemon then rust', turns: [{ message: 'Make a gate log page', by: 'daemon' }, { message: 'Change it [mock:v2]' }] },
+  { name: 'dedupe', turns: [{ message: 'Show the notes of the gate log [mock:md]', repeat: true }] },
+  { name: 'steer', turns: [{ message: 'Wait for the steer [mock:steer]', steer: 'Also add a footer with the yard name' }] },
+  { name: 'model changed', turns: [{ message: 'Show the notes of the gate log [mock:md]' }, { message: 'Show them again [mock:md]', body: { model: 'claude-sonnet-4-5' } }] },
+  { name: 'instructions changed', turns: [{ message: 'Show the notes of the gate log [mock:md]' }, { message: 'Show them again [mock:md]', appConfig: { customInstructions: 'Keep the Meranti Yard colours.' } }] },
   { name: 'od-next', message: 'Show the notes of the gate log [mock:md]', rollout: 'active' },
   {
     name: 'od-next settings',
@@ -75,37 +85,28 @@ const NORMALISED = [
   'times in milliseconds inside JSON text, under a key ending in At (the applied snapshot a message keeps): <time>',
   'OD-B12, the OD Next create Rust writes on its own data folder: the run done key inside the bundle text (<od-production-ready key="...">): <key>; the strategy task rows\' revision and display timing, which the agent start sets and a create does not, are compared in the replay and left out here',
   'the status answer is compared as JSON values, its key order not (as the OD-B8 parity gate reads answers); the run folder, events and rows keep the order compared',
+  'OD-B13, the end of a run: file times in milliseconds inside JSON text (mtime, and createdAt in a pretty-printed version manifest): <time>; the project\'s files are listed as [path, text] pairs so the version ids in their names are numbered as ids',
 ];
 
 /** What Rust does not write at parity yet, with the card that brings it (docs/handoff/real-app.md, OD-B9). */
 const EXCLUDED = {
   state: {
-    requestFingerprint: 'run card 4 (request dedupe: the fingerprint of the body)',
     analyticsTelemetry: 'run card 6 (telemetry)',
     terminalLifecycle: 'run card 6 (telemetry)',
-    deliverableValid: 'run card 4 (end-of-run files and artifacts)',
-    deliverableValidation: 'run card 4',
-    deliverableSyntaxValidation: 'run card 4',
-    artifactCount: 'run card 4',
-    artifactPaths: 'run card 4',
-    producedFiles: 'run card 4',
-    deliverableEntryFile: 'run card 4',
-    deliverableArtifactKind: 'run card 4',
+    deliverableSyntaxValidation: 'the deliverable syntax check (web-syntax@1, Babel; the card after OD-B13)',
+    producedFiles: 'run card 6 (the tool stream\'s file list, telemetry)',
   },
-  start: { toolTokenExpiresAt: 'run card 4 (the tool token Rust does not grant)' },
-  end: {
-    artifactCount: 'run card 4', artifactPaths: 'run card 4', deliverableSyntaxValidation: 'run card 4',
-  },
-  diagnostics: { deliverable_syntax_validation: 'run card 4' },
+  start: { toolTokenExpiresAt: 'the tool token (the card after OD-B13: the tool endpoints in Rust)' },
+  end: { deliverableSyntaxValidation: 'the deliverable syntax check (web-syntax@1, Babel; the card after OD-B13)' },
+  diagnostics: { deliverable_syntax_validation: 'the deliverable syntax check (web-syntax@1, Babel; the card after OD-B13)' },
   status: {
-    artifactCount: 'run card 4', artifactPaths: 'run card 4', deliverableValid: 'run card 4', deliverableValidation: 'run card 4',
-    deliverableSyntaxValidation: 'run card 4', deliverableEntryFile: 'run card 4', deliverableArtifactKind: 'run card 4',
-    requestFingerprint: 'run card 4', terminalLifecycle: 'run card 6', analyticsTelemetry: 'run card 6',
+    deliverableSyntaxValidation: 'the deliverable syntax check (web-syntax@1, Babel; the card after OD-B13)',
+    terminalLifecycle: 'run card 6', analyticsTelemetry: 'run card 6',
   },
   // Measured from analyticsTelemetry, which comes with its card.
   statusDiagnostics: { timing: 'run card 6 (telemetry)' },
-  messages: { produced_files_json: 'run card 4' },
-  tables: { agent_sessions: 'run card 4 (session resume)', message_artifacts: 'run card 4', workspace_artifacts: 'run card 4', chat_artifact_snapshots: 'run card 4' },
+  messages: {},
+  tables: {},
 };
 
 async function waitFor(url, child, ms) {
@@ -163,6 +164,7 @@ async function scenario(engine, sc, server, ports) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, text);
     }
+    if (sc.turns) return await turnsScenario({ engine, sc, data, id, call, OD, API });
     const key = id + '-turn-1';
     const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
     // OD-B11: with the rollout on Rust leaves the start to the daemon, and the web proxy then sends it there.
@@ -351,6 +353,98 @@ async function rustWrittenCreate(sc, server, ports) {
 }
 
 /** The prompt files the mock claude wrote in the project folder, oldest first. */
+/** OD-B13: the files the mock claude keeps in .mock/ (prompts and steers), by name. */
+/** OD-B13: every file under a project folder but the mock's own (.mock), with its text. */
+function projectTree(dir, rel = '') {
+  let names = [];
+  try { names = readdirSync(join(dir, rel), { withFileTypes: true }); } catch { return {}; }
+  const out = {};
+  for (const e of names.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (r === '.mock') continue;
+    if (e.isDirectory()) Object.assign(out, projectTree(dir, r));
+    else out[r] = readFileSync(join(dir, r), 'utf8');
+  }
+  return out;
+}
+
+function mockFiles(dir) {
+  try { return readdirSync(join(dir, '.mock')).sort(); } catch { return []; }
+}
+
+/**
+ * OD-B13: several turns in one conversation, each started by the daemon or (engine 'rust', unless the
+ * turn says by: 'daemon') by Rust; a turn may be steered while it works, or sent again with the same
+ * clientRequestId (the same body, then a different one). Everything each turn leaves is kept, then
+ * the conversation's rows, its agent session and the project's files.
+ */
+async function turnsScenario({ engine, sc, data, id, call, OD, API }) {
+  const project = join(data, 'od', 'projects', id);
+  const out = { engine, startedBy: 'rust', turns: [] };
+  const answer = (r) => ({ status: r.status, engine: r.engine ?? 'daemon', body: JSON.parse(r.text) });
+  for (const [i, t] of sc.turns.entries()) {
+    if (t.appConfig) writeFileSync(join(data, 'od', 'app-config.json'), JSON.stringify(t.appConfig));
+    const key = id + '-turn-' + (i + 1);
+    const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message: t.message, currentPrompt: t.message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...t.body };
+    const rustTakes = engine === 'rust' && t.by !== 'daemon';
+    const at = rustTakes ? API + '/od/api' : OD + '/api';
+    if (rustTakes) {
+      const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
+      if (served.served !== true) throw new Error('Rust did not take turn ' + (i + 1) + ': ' + served.reason);
+    }
+    const before = new Set(mockFiles(project));
+    const started = await call(at + '/runs', body);
+    const runId = JSON.parse(started.text).runId;
+    if (!runId) throw new Error(engine + ' start ' + (i + 1) + ': ' + started.status + ' ' + started.text);
+    const turn = { started: { status: started.status, type: started.type, body: JSON.parse(started.text) } };
+    const by = [started.engine ?? 'daemon'];
+    if (t.steer !== undefined) {
+      await sleep(2000);
+      turn.steerEmpty = answer(await call(at + '/runs/' + runId + '/steer', { text: '   ' }));
+      turn.steer = answer(await call(at + '/runs/' + runId + '/steer', { text: t.steer }));
+    }
+    const sse = await call(at + '/runs/' + runId + '/events');
+    await sleep(1500);
+    if (t.steer !== undefined) turn.steerLate = answer(await call(at + '/runs/' + runId + '/steer', { text: 'too late' }));
+    if (t.repeat) {
+      turn.repeat = answer(await call(at + '/runs', body));
+      turn.conflict = answer(await call(at + '/runs', { ...body, message: body.message + ' again', currentPrompt: body.currentPrompt + ' again' }));
+    }
+    for (const k of ['steer', 'steerEmpty', 'steerLate', 'repeat', 'conflict']) if (turn[k]) { by.push(turn[k].engine); delete turn[k].engine; }
+    if (by.some((e) => e !== (rustTakes ? 'rust' : 'daemon'))) out.startedBy = 'mixed: turn ' + (i + 1) + ' ' + by.join(',');
+    const status = await call(at + '/runs/' + runId);
+    const fresh = mockFiles(project).filter((n) => !before.has(n));
+    Object.assign(turn, {
+      sse: { type: sse.type, frames: frames(sse.text) },
+      status: JSON.parse(status.text),
+      journal: readFileSync(join(data, 'od', 'runs', runId, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)),
+      state: JSON.parse(readFileSync(join(data, 'od', 'runs', runId, 'state.json'), 'utf8')),
+      runFiles: readdirSync(join(data, 'od', 'runs', runId)).sort(),
+      prompts: fresh.filter((n) => n.startsWith('prompt-')).map((n) => readFileSync(join(project, '.mock', n), 'utf8')),
+      steered: fresh.filter((n) => n.startsWith('steer-')).map((n) => readFileSync(join(project, '.mock', n), 'utf8')),
+    });
+    out.turns.push(turn);
+  }
+  const db = new DatabaseSync(join(data, 'od', 'app.sqlite'));
+  const rows = (sql) => db.prepare(sql).all().map((r) => ({ ...r }));
+  Object.assign(out, {
+    messages: rows('SELECT * FROM messages ORDER BY position').map((m) => ({ ...m, events_json: JSON.parse(m.events_json ?? 'null') })),
+    submissions: rows('SELECT * FROM project_user_submissions ORDER BY accepted_at, id'),
+    sessions: rows('SELECT * FROM agent_sessions'),
+    batches: rows('SELECT COUNT(*) AS n FROM message_event_batches')[0].n,
+    conversation: rows("SELECT * FROM conversations WHERE id = 'meranti-gate-chat'"),
+    project: rows("SELECT id, last_user_query_at, updated_at FROM projects WHERE id = 'meranti-gate'"),
+    tables: Object.fromEntries(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((t) => [t.name, rows('SELECT COUNT(*) AS n FROM "' + t.name + '"')[0].n])),
+    // OD-B13: the end of a run: its chat artifact rows and what it left in the project folder
+    // (the pages, their inferred sidecars, the AI versions under .file-versions).
+    artifacts: Object.fromEntries(['message_artifacts', 'workspace_artifacts', 'chat_artifact_snapshots', 'chat_artifact_blobs'].map((t) => [t, rows('SELECT * FROM ' + t + ' ORDER BY rowid')])),
+    projectFiles: Object.entries(projectTree(project)),
+    data,
+  });
+  db.close();
+  return out;
+}
+
 function mockPrompts(dir) {
   let names = [];
   try { names = readdirSync(join(dir, '.mock')).filter((n) => n.startsWith('prompt-')).sort(); } catch {}
@@ -492,6 +586,8 @@ function normalise(side) {
       let s = v.split(data).join('<data>');
       s = s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (u) => { if (!ids.has(u)) ids.set(u, '<id' + (ids.size + 1) + '>'); return ids.get(u); });
       s = s.replace(/\bodnext_[0-9a-f]{32}\b/g, '<odnext>').replace(/("[A-Za-z]+At":)\d{12,}/g, '$1"<time>"');
+      // OD-B13: file times in JSON text (produced_files_json mtime, a version manifest's createdAt).
+      s = s.replace(/("(?:mtime|[A-Za-z]+At)":\s*)\d{12,}(\.\d+)?/g, '$1"<time>"');
       s = s.replace(/\bmsg_[0-9a-f]{24}\b/g, '<msg>').replace(/\b[0-9a-f]{64}\b/g, '<sha256>').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>');
       if (/^[0-9a-f]{16}$/.test(s)) s = '<key>';
       return s;
@@ -501,6 +597,49 @@ function normalise(side) {
     return v;
   };
   return walk(side);
+}
+
+/** OD-B13: a scenario of several turns, compared turn by turn and then as a conversation. */
+function compareTurns(sc, daemon, rust) {
+  if (rust.startedBy !== 'rust') throw new Error(sc.name + ': not every Rust turn came from Rust (' + rust.startedBy + ')');
+  const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
+  const prepared = [daemon, rust].map((side) => {
+    for (const t of side.turns) {
+      Object.assign(t, { engine: side.engine, data: side.data });
+      t.promptRecords = promptRecords(t);
+      delete t.engine;
+      delete t.data;
+      const w = { sse: t.sse, journal: t.journal, state: t.state, status: t.status, messages: [], tables: {} };
+      exclude(w);
+      t.journal = w.journal;
+    }
+    const w = { sse: { frames: [] }, journal: [], state: {}, status: { executionDiagnostics: {} }, messages: side.messages, tables: side.tables };
+    exclude(w);
+    side.tables = w.tables;
+    delete side.engine;
+    delete side.startedBy;
+    const n = normalise(side);
+    for (const t of n.turns) {
+      t.status = sorted(t.status);
+      for (const k of ['steer', 'steerLate', 'steerEmpty']) if (t[k]?.body?.run) t[k].body.run = sorted(t[k].body.run);
+    }
+    return n;
+  });
+  const [d, r] = prepared;
+  if (dump) {
+    mkdirSync(dump, { recursive: true });
+    writeFileSync(join(dump, sc.name + '.daemon.json'), JSON.stringify(d, null, 1));
+    writeFileSync(join(dump, sc.name + '.rust.json'), JSON.stringify(r, null, 1));
+  }
+  const diff = differences(d, r);
+  const counts = d.turns.map((t, i) => 'turn ' + (i + 1) + ': SSE ' + t.sse.frames.length + '/' + r.turns[i]?.sse.frames.length + ', prompt ' + t.promptRecords.promptBytes + '/' + r.turns[i]?.promptRecords.promptBytes + ' bytes, ' + t.promptRecords.promptCache.missReason + '/' + r.turns[i]?.promptRecords.promptCache.missReason).join('; ') + '; ' + d.messages.length + '/' + r.messages.length + ' messages, ' + d.sessions.length + '/' + r.sessions.length + ' sessions';
+  if (diff.length) {
+    console.log('FAIL ' + sc.name + ' (' + counts + '): ' + diff.length + ' difference(s)');
+    for (const line of diff.slice(0, 40)) console.log('  ' + line);
+    return false;
+  }
+  console.log('ok   ' + sc.name + ' (' + counts + ', daemon = rust)');
+  return true;
 }
 
 function differences(a, b, path = '') {
@@ -517,13 +656,20 @@ function differences(a, b, path = '') {
 
 const server = serverBin();
 let failed = 0;
+// --only a,b: just these scenarios (by name).
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
+const RUN = only ? SCENARIOS.filter((s) => only.includes(s.name)) : SCENARIOS;
 console.log('Normalised: ' + NORMALISED.length + ' kinds (ids and times only). Excluded until their card: ' + Object.values(EXCLUDED).reduce((n, o) => n + Object.keys(o).length, 0) + ' fields, events or tables.');
-for (const sc of SCENARIOS) {
+for (const sc of RUN) {
   const { name } = sc;
   // Both sides on the same ports: the engine's address is in the prompt.
   const ports = { odPort: await freePort(), apiPort: await freePort(), webPort: await freePort() };
   const daemon = await scenario('daemon', sc, server, ports);
   const rust = await scenario('rust', sc, server, ports);
+  if (sc.turns) {
+    if (!compareTurns(sc, daemon, rust)) failed++;
+    continue;
+  }
   if (rust.startedBy !== (sc.rollout ? 'daemon' : 'rust')) throw new Error(sc.rollout ? 'Rust started a turn the OD Next rollout takes' : 'the Rust start did not come from Rust');
   delete daemon.startedBy;
   delete rust.startedBy;
@@ -587,5 +733,5 @@ for (const sc of SCENARIOS) {
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
   } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', the daemon started it in both modes; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + ')' : ', daemon = rust)'));
 }
-console.log(failed ? failed + ' of ' + SCENARIOS.length + ' scenario(s) differ' : 'run-start parity: ' + SCENARIOS.length + '/' + SCENARIOS.length + ' scenarios equal');
+console.log(failed ? failed + ' of ' + RUN.length + ' scenario(s) differ' : 'run-start parity: ' + RUN.length + '/' + RUN.length + ' scenarios equal');
 process.exit(failed ? 1 : 0);

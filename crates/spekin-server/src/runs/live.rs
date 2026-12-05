@@ -73,6 +73,16 @@ pub(crate) struct Record {
     /// OD-B10: the composed prompt's telemetry and stable-prompt cache record.
     pub prompt_telemetry: Option<Js>,
     pub prompt_cache: Option<Js>,
+    /// OD-B13: the project files the run touched (`artifactCount`, `artifactPaths`); the paths are
+    /// set once the end of the run has diffed the project.
+    pub artifact_count: f64,
+    pub artifact_paths: Option<Vec<String>>,
+    /// OD-B13: `deliverableValid`, `deliverableValidation`, `deliverableEntryFile`,
+    /// `deliverableArtifactKind`, in that order, once a status read has computed them.
+    pub deliverable: Vec<(String, Js)>,
+    /// OD-B13: the diff's touched paths, absolute (`artifactOutcome.diff.touchedPaths`), kept in
+    /// memory for the status read's deliverable check; not written to state.json.
+    pub touched_paths: Option<Vec<String>>,
 }
 
 impl Record {
@@ -111,7 +121,14 @@ impl Record {
             .with("cancelOrigin", opt(&self.cancel_origin))
             .with("terminalTrigger", Js::Null)
             .with("resumable", false)
-            .with("artifactCount", 0.0)
+            .with("artifactCount", self.artifact_count);
+        if let Some(paths) = &self.artifact_paths {
+            state.set(
+                "artifactPaths",
+                Js::Arr(paths.iter().map(|p| Js::from(p.as_str())).collect()),
+            );
+        }
+        let mut state = state
             .with("endedWithUnfinishedWork", self.ended_with_unfinished_work)
             .with("userPrompt", self.user_prompt.as_str());
         if let Some(model) = &self.model {
@@ -129,10 +146,14 @@ impl Record {
                 state.set(key, value.clone());
             }
         }
-        state
+        let mut state = state
             .with("cumulativeRetryAttemptCount", 0.0)
             .with("manualResumeAttemptCount", 0.0)
-            .with("rechargeWaitDurationMs", 0.0)
+            .with("rechargeWaitDurationMs", 0.0);
+        for (key, value) in &self.deliverable {
+            state.set(key, value.clone());
+        }
+        state
     }
 }
 
@@ -162,6 +183,9 @@ pub(crate) struct LiveRun {
     pub folder: PathBuf,
     inner: Mutex<Inner>,
     tx: broadcast::Sender<Frame>,
+    /// OD-B13: the agent's stream-json stdin while it is open (`run.stdinOpen`), shared by the
+    /// run (opening prompt, clean turn end) and steering (`POST /od/api/runs/{id}/steer`).
+    pub stdin: tokio::sync::Mutex<Option<tokio::process::ChildStdin>>,
 }
 
 impl LiveRun {
@@ -179,6 +203,7 @@ impl LiveRun {
                 cancel_requested: false,
             }),
             tx,
+            stdin: tokio::sync::Mutex::new(None),
         })
     }
 
@@ -299,6 +324,9 @@ pub(crate) fn save_state(folder: &Path, record: &Record) {
 #[derive(Default)]
 pub(crate) struct LiveRuns {
     runs: Mutex<HashMap<String, Arc<LiveRun>>>,
+    /// OD-B13: `clientRequestId` to run id for every run this server started (`runIdsByClientRequestId`);
+    /// kept after a run is forgotten, as the daemon keeps it while it runs.
+    requests: Mutex<HashMap<String, String>>,
 }
 
 impl LiveRuns {
@@ -311,8 +339,29 @@ impl LiveRuns {
     }
 
     pub fn insert(&self, run: Arc<LiveRun>) {
-        let id = run.lock().record.id.clone();
+        let (id, request) = {
+            let inner = run.lock();
+            (
+                inner.record.id.clone(),
+                inner.record.client_request_id.as_str().map(str::to_owned),
+            )
+        };
+        if let Some(request) = request.filter(|r| !r.is_empty()) {
+            self.requests
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(request, id.clone());
+        }
         self.map().insert(id, run);
+    }
+
+    /// The run this server started for a `clientRequestId`, if any.
+    pub fn for_request(&self, request: &str) -> Option<String> {
+        self.requests
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(request)
+            .cloned()
     }
 
     /// Whether a run in this conversation is still working.
