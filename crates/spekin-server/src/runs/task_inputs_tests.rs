@@ -43,13 +43,19 @@ fn sha(bytes: &[u8]) -> String {
 #[cfg(unix)]
 fn mode(path: &Path) -> String {
     use std::os::unix::fs::PermissionsExt;
-    format!("{:o}", std::fs::metadata(path).expect("mode").permissions().mode() & 0o777)
+    format!(
+        "{:o}",
+        std::fs::metadata(path).expect("mode").permissions().mode() & 0o777
+    )
 }
 
 #[cfg(unix)]
 fn mkdir_700(path: &Path) {
     use std::os::unix::fs::DirBuilderExt;
-    std::fs::DirBuilder::new().mode(0o700).create(path).expect("mkdir");
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(path)
+        .expect("mkdir");
 }
 
 #[cfg(unix)]
@@ -101,12 +107,18 @@ fn every_freeze_is_the_daemons() {
             let inputs = match frozen {
                 Err(why) => {
                     assert!(last, "{name}: a prior step failed: {why}");
-                    assert!(!expect["error"].is_null(), "{name}: refused ({why}), the daemon froze it");
+                    assert!(
+                        !expect["error"].is_null(),
+                        "{name}: refused ({why}), the daemon froze it"
+                    );
                     refused += 1;
                     break;
                 }
                 Ok(inputs) => {
-                    assert!(expect["error"].is_null() || !last, "{name}: frozen, the daemon refused it");
+                    assert!(
+                        expect["error"].is_null() || !last,
+                        "{name}: frozen, the daemon refused it"
+                    );
                     inputs
                 }
             };
@@ -117,8 +129,8 @@ fn every_freeze_is_the_daemons() {
             inputs.write_files(&dir).expect("write");
             let manifest = inputs.manifest(&task, &configuration);
             {
-                use std::os::unix::fs::OpenOptionsExt;
                 use std::io::Write as _;
+                use std::os::unix::fs::OpenOptionsExt;
                 let mut f = std::fs::OpenOptions::new()
                     .write(true)
                     .create_new(true)
@@ -129,11 +141,27 @@ fn every_freeze_is_the_daemons() {
             }
             if last {
                 taken += 1;
-                assert_eq!(manifest, expect["manifest"].as_str().expect("manifest"), "{name}: manifest");
-                assert_eq!(inputs.attachment_facts(), expect["attachmentFacts"].as_str().unwrap_or_default(), "{name}: attachment facts");
-                assert_eq!(inputs.workspace_facts(), expect["workspaceFacts"].as_str().unwrap_or_default(), "{name}: workspace facts");
+                assert_eq!(
+                    manifest,
+                    expect["manifest"].as_str().expect("manifest"),
+                    "{name}: manifest"
+                );
+                assert_eq!(
+                    inputs.attachment_facts(),
+                    expect["attachmentFacts"].as_str().unwrap_or_default(),
+                    "{name}: attachment facts"
+                );
+                assert_eq!(
+                    inputs.workspace_facts(),
+                    expect["workspaceFacts"].as_str().unwrap_or_default(),
+                    "{name}: workspace facts"
+                );
                 let refs: Vec<Value> = inputs.references().into_iter().map(Value::String).collect();
-                assert_eq!(Value::Array(refs), expect["references"], "{name}: references");
+                assert_eq!(
+                    Value::Array(refs),
+                    expect["references"],
+                    "{name}: references"
+                );
                 let mut names: Vec<String> = std::fs::read_dir(dir.join("attachments"))
                     .expect("ls")
                     .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
@@ -147,9 +175,21 @@ fn every_freeze_is_the_daemons() {
                     })
                     .collect();
                 assert_eq!(Value::Array(files), expect["files"], "{name}: frozen files");
-                assert_eq!(mode(&dir), expect["modes"]["snapshot"].as_str().expect("m"), "{name}");
-                assert_eq!(mode(&dir.join("attachments")), expect["modes"]["attachments"].as_str().expect("m"), "{name}");
-                assert_eq!(mode(&dir.join("manifest.json")), expect["modes"]["manifest"].as_str().expect("m"), "{name}");
+                assert_eq!(
+                    mode(&dir),
+                    expect["modes"]["snapshot"].as_str().expect("m"),
+                    "{name}"
+                );
+                assert_eq!(
+                    mode(&dir.join("attachments")),
+                    expect["modes"]["attachments"].as_str().expect("m"),
+                    "{name}"
+                );
+                assert_eq!(
+                    mode(&dir.join("manifest.json")),
+                    expect["modes"]["manifest"].as_str().expect("m"),
+                    "{name}"
+                );
             } else {
                 inherited = TaskInputs::load(&snapshots, &task, &sha(manifest.as_bytes()))
                     .expect("load")
@@ -159,9 +199,15 @@ fn every_freeze_is_the_daemons() {
             }
         }
         // Owner-writable again, so the temporary folder can go.
-        let _ = std::process::Command::new("chmod").args(["-R", "u+w"]).arg(base.path()).status();
+        let _ = std::process::Command::new("chmod")
+            .args(["-R", "u+w"])
+            .arg(base.path())
+            .status();
     }
-    assert!(taken >= 10 && refused >= 8, "taken {taken}, refused {refused}");
+    assert!(
+        taken >= 10 && refused >= 8,
+        "taken {taken}, refused {refused}"
+    );
 }
 
 #[test]
@@ -172,11 +218,27 @@ fn every_comment_normalises_and_states_as_the_daemons() {
         let raw = Js::parse(&case["comments"].to_string()).expect("comments");
         match super::references::normalize_comments(&raw) {
             Ok(normalized) => {
-                assert_eq!(case["ported"], Value::Bool(true), "{name}: taken, not ported");
-                assert_eq!(Js::Arr(normalized.clone()).stringify(), case["normalized"].as_str().expect("n"), "{name}");
-                assert_eq!(super::references::comment_hint(&normalized), case["hint"].as_str().expect("h"), "{name}: hint");
+                assert_eq!(
+                    case["ported"],
+                    Value::Bool(true),
+                    "{name}: taken, not ported"
+                );
+                assert_eq!(
+                    Js::Arr(normalized.clone()).stringify(),
+                    case["normalized"].as_str().expect("n"),
+                    "{name}"
+                );
+                assert_eq!(
+                    super::references::comment_hint(&normalized),
+                    case["hint"].as_str().expect("h"),
+                    "{name}: hint"
+                );
             }
-            Err(why) => assert_eq!(case["ported"], Value::Bool(false), "{name}: refused ({why})"),
+            Err(why) => assert_eq!(
+                case["ported"],
+                Value::Bool(false),
+                "{name}: refused ({why})"
+            ),
         }
     }
 }
@@ -201,8 +263,17 @@ fn every_reference_list_is_the_daemons() {
             .into_iter()
             .map(|a| a.replace(&root, "@ROOT@"))
             .collect();
-        let expected: Vec<String> = case["safe"].as_array().expect("s").iter().map(|v| v.as_str().expect("s").to_owned()).collect();
+        let expected: Vec<String> = case["safe"]
+            .as_array()
+            .expect("s")
+            .iter()
+            .map(|v| v.as_str().expect("s").to_owned())
+            .collect();
         assert_eq!(safe, expected, "{name}");
-        assert_eq!(super::references::project_attachment_hint(&safe), case["hint"].as_str().expect("h"), "{name}: hint");
+        assert_eq!(
+            super::references::project_attachment_hint(&safe),
+            case["hint"].as_str().expect("h"),
+            "{name}: hint"
+        );
     }
 }

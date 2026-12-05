@@ -37,7 +37,11 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
         // OD-B21 (card A4): the references kept and the comments as sent, normalised here.
         let attachments: Vec<String> = i["attachments"]
             .as_array()
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect()
+            })
             .unwrap_or_default();
         let comments = crate::runs::references::normalize_comments(
             &Js::parse(&i["comments"].to_string()).unwrap_or(Js::Null),

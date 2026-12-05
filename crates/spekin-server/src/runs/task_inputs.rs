@@ -330,7 +330,11 @@ impl TaskInputs {
     }
 
     fn relative_path(&self, index: usize) -> String {
-        format!("attachments/{}{}", Self::id(index), self.files[index].extension)
+        format!(
+            "attachments/{}{}",
+            Self::id(index),
+            self.files[index].extension
+        )
     }
 
     /// The run's `attachmentReferences`: `task-input:attachments/attachment-NNN.ext`.
@@ -739,7 +743,10 @@ mod tests {
     fn types_by_the_bytes() {
         let png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0];
         assert_eq!(media_type(&png), ("image/png", ".png"));
-        assert_eq!(media_type(&[0xff, 0xd8, 0xff, 0xe0]), ("image/jpeg", ".jpg"));
+        assert_eq!(
+            media_type(&[0xff, 0xd8, 0xff, 0xe0]),
+            ("image/jpeg", ".jpg")
+        );
         assert_eq!(media_type(b"GIF89a.."), ("image/gif", ".gif"));
         assert_eq!(media_type(b"RIFF\0\0\0\0WEBPVP8 "), ("image/webp", ".webp"));
         assert_eq!(media_type(b"%PDF-1.7"), ("application/pdf", ".pdf"));
@@ -748,7 +755,10 @@ mod tests {
         assert_eq!(media_type(b"<!DOCTYPE html>"), ("text/html", ".html"));
         assert_eq!(media_type(b" {\"a\":1}"), ("application/json", ".json"));
         assert_eq!(media_type(b"{nope"), ("text/plain", ".txt"));
-        assert_eq!(media_type(&[0xc3, 0x28]), ("application/octet-stream", ".bin"));
+        assert_eq!(
+            media_type(&[0xc3, 0x28]),
+            ("application/octet-stream", ".bin")
+        );
         assert_eq!(media_type(b""), ("text/plain", ".txt"));
     }
 }

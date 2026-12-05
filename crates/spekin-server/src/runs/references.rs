@@ -160,11 +160,7 @@ pub(crate) fn normalize_comments(input: &Js) -> Result<Vec<Js>, String> {
             String::new()
         } else {
             let c = clean(get("comment"));
-            if c.is_empty() {
-                intent
-            } else {
-                c
-            }
+            if c.is_empty() { intent } else { c }
         };
         if file_path.is_empty() || element_id.is_empty() || selector.is_empty() {
             continue;
@@ -221,7 +217,10 @@ pub(crate) fn seeded_comments(normalized: &[Js], raw: &Js) -> Vec<Js> {
         .map(|(index, item)| {
             let id = item.get("id").and_then(Js::as_str);
             let by_id = list.iter().find(|e| {
-                matches!(e, Js::Obj(_)) && e.get("id").and_then(Js::as_str).is_some_and(|i| Some(i) == id)
+                matches!(e, Js::Obj(_))
+                    && e.get("id")
+                        .and_then(Js::as_str)
+                        .is_some_and(|i| Some(i) == id)
             });
             let source = by_id.or_else(|| list.get(index));
             let slide = source
@@ -246,7 +245,12 @@ pub(crate) fn comment_hint(comments: &[Js]) -> String {
     if comments.is_empty() {
         return String::new();
     }
-    let s = |item: &Js, k: &str| item.get(k).and_then(Js::as_str).unwrap_or_default().to_owned();
+    let s = |item: &Js, k: &str| {
+        item.get(k)
+            .and_then(Js::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
     let or = |v: String, d: &str| if v.is_empty() { d.to_owned() } else { v };
     let mut lines: Vec<String> = vec![
         String::new(),
@@ -256,7 +260,13 @@ pub(crate) fn comment_hint(comments: &[Js]) -> String {
     ];
     for item in comments {
         let pos = item.get("pagePosition");
-        let p = |k: &str| number(pos.and_then(|p| p.get(k)).and_then(Js::as_f64).unwrap_or(0.0));
+        let p = |k: &str| {
+            number(
+                pos.and_then(|p| p.get(k))
+                    .and_then(Js::as_f64)
+                    .unwrap_or(0.0),
+            )
+        };
         let style = item
             .get("style")
             .map(|st| {
@@ -288,7 +298,10 @@ pub(crate) fn comment_hint(comments: &[Js]) -> String {
             p("width"),
             p("height")
         ));
-        lines.push(format!("currentText: {}", or(s(item, "currentText"), "(empty)")));
+        lines.push(format!(
+            "currentText: {}",
+            or(s(item, "currentText"), "(empty)")
+        ));
         lines.push(format!("htmlHint: {}", or(s(item, "htmlHint"), "(none)")));
         lines.push(format!("computedStyle: {}", or(style, "(none)")));
         let comment = s(item, "comment");
@@ -357,9 +370,17 @@ pub(crate) fn seeded_attachments(project_root: &Path, attachments: &[String]) ->
         .map(|(index, path)| {
             let trimmed = path.trim_end_matches('/');
             let base = trimmed.rsplit('/').next().unwrap_or_default();
-            let name = if base.is_empty() { path.clone() } else { base.to_owned() };
+            let name = if base.is_empty() {
+                path.clone()
+            } else {
+                base.to_owned()
+            };
             let ext = extname(&name).to_lowercase();
-            let kind = if IMAGE_EXTS.contains(&ext.as_str()) { "image" } else { "file" };
+            let kind = if IMAGE_EXTS.contains(&ext.as_str()) {
+                "image"
+            } else {
+                "file"
+            };
             let abs = resolve(&root, path);
             let rel = relative(&root, &abs);
             let size = (!rel.starts_with("..") && !rel.starts_with('/'))

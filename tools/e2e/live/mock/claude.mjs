@@ -496,4 +496,7 @@ else {
     content: version === 1 ? 'Drew the budget tracker as index.html. It is a draft for you to review.' : 'Changed the budget tracker: new background and the new spent figure.',
   });
 }
-await reply(events, slow ? '600' : '20', mode === 'task' ? subAgent : undefined);
+// 0, not 20: a 20 ms gap between 12-character deltas runs past the 250 ms message
+// flush, and a batch that ends on a blank line drops that line from one side's
+// stored body. The whole reply lands in one flush. Slow modes keep their gap.
+await reply(events, slow ? '600' : '0', mode === 'task' ? subAgent : undefined);

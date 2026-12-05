@@ -1525,7 +1525,10 @@ pub(crate) fn to_json(
     // OD-B21 (card A4): the frozen copies, by their SHA-256.
     for (rel, sha) in created.inputs.listed() {
         files.set(
-            &format!("od-next-task-inputs/{}/{rel}", created.minted.task_execution_id),
+            &format!(
+                "od-next-task-inputs/{}/{rel}",
+                created.minted.task_execution_id
+            ),
             Js::Str(sha),
         );
     }
@@ -1677,11 +1680,15 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
             .iter()
             .map(|t| {
                 let n = |key: &str| t[key].as_f64().ok_or(format!("no stage {key}"));
+                let started_at = n("startedAt")?;
+                let completed_at = n("completedAt")?;
                 Ok(StageTimes {
                     row_id: t["rowId"].as_str().ok_or("no stage rowId")?.to_owned(),
-                    started_at: n("startedAt")?,
+                    started_at,
                     ended_at: n("endedAt")?,
-                    completed_at: n("completedAt")?,
+                    completed_at,
+                    started_stamp: t["startedStamp"].as_f64().unwrap_or(started_at),
+                    completed_stamp: t["completedStamp"].as_f64().unwrap_or(completed_at),
                 })
             })
             .collect::<Result<_, String>>()?,
@@ -1695,6 +1702,8 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
                     started_at: now,
                     ended_at: now,
                     completed_at: now,
+                    started_stamp: now,
+                    completed_stamp: now,
                 }
             })
             .collect(),
@@ -1993,13 +2002,17 @@ fn pretty(value: &Js, depth: usize) -> String {
     }
 }
 
-/// One stage's instants: when it started, its devloop row ended and it completed, and the row's id.
+/// One stage's instants: when it started, its devloop row ended and it completed, the row's id,
+/// and the journal stamps of the two frames. The daemon takes those stamps a moment after the
+/// instants inside the frame, so a replay is given the stamps it observed.
 #[derive(Debug, Clone)]
 pub(crate) struct StageTimes {
     pub row_id: String,
     pub started_at: f64,
     pub ended_at: f64,
     pub completed_at: f64,
+    pub started_stamp: f64,
+    pub completed_stamp: f64,
 }
 
 /// `runPipeline` for the strategy's pipeline: every stage runs once (no `repeat`), its atoms are
@@ -2031,7 +2044,7 @@ pub(crate) fn pipeline(
                         .with("iteration", 0.0)
                         .with("startedAt", t.started_at),
                 )
-                .with("timestamp", t.started_at),
+                .with("timestamp", t.started_stamp),
         );
         rows.push(Row {
             table: "run_devloop_iterations",
@@ -2060,7 +2073,7 @@ pub(crate) fn pipeline(
                         .with("completedAt", t.completed_at)
                         .with("converged", true),
                 )
-                .with("timestamp", t.completed_at),
+                .with("timestamp", t.completed_stamp),
         );
     }
     Ok((frames, rows))

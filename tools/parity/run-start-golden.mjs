@@ -110,7 +110,9 @@ const SCENARIOS = [
   // A stop while the agent talks (stdin closed, SIGTERM), and one the agent ignores (SIGKILL after
   // the cancel grace, OD_CHAT_RUN_CANCEL_GRACE_MS).
   { name: 'stop', tree: true, message: 'Make a gate log page [mock:stopwrite]', stopAfter: 2500 },
-  { name: 'stop ignored', message: 'Make a gate log page [mock:stubborn]', stopAfter: 2500, env: { OD_CHAT_RUN_CANCEL_GRACE_MS: '700' } },
+  // The talk is one line every 600 ms and the kill falls wherever that clock is, so one side can
+  // still be writing a chunk the other has already closed. The close (SIGKILL) is the check.
+  { name: 'stop ignored', message: 'Make a gate log page [mock:stubborn]', stopAfter: 2500, env: { OD_CHAT_RUN_CANCEL_GRACE_MS: '700' }, dropTalk: true },
   // The same on the OD Next path: a failure that is retried, and a stop.
   { name: 'od-next fail', message: 'Make a gate log page [mock:fail]', rollout: 'active' },
   { name: 'od-next stop', message: 'Make a gate log page [mock:silent]', rollout: 'active', stopAfter: 4500 },
@@ -319,7 +321,9 @@ async function scenario(engine, sc, server, ports) {
     const runId = JSON.parse(started.text).runId;
     if (!runId) throw new Error(engine + ' start: ' + started.status + ' ' + started.text);
     let create = null;
-    if (odNextOf(sc)) {
+    // A turn Rust refuses is the daemon's on both sides. Replaying its create would ask Rust to
+    // compose a turn it leaves to the daemon (a visual comment).
+    if (odNextOf(sc) && !sc.refuses) {
       await sleep(1500);
       create = readCreate(data, id, JSON.parse(started.text), runId);
       create.body = body;
@@ -382,7 +386,7 @@ async function scenario(engine, sc, server, ports) {
       batchEvents: sc.restartAfter ? foldText(rows('SELECT message_id, events_json FROM message_event_batches ORDER BY id').flatMap((b) => JSON.parse(b.events_json).map((e) => ({ message: b.message_id, ...e })))) : undefined,
       // OD-B20: the engine data folder the Rust composer derives the turn's memory, craft and MCP
       // servers from (the database and settings, without projects and runs), kept past this folder.
-      odDataCopy: odNextOf(sc) ? copyEngineData(join(data, 'od')) : null,
+      odDataCopy: odNextOf(sc) && !sc.refuses ? copyEngineData(join(data, 'od')) : null,
       // OD-B21 (card A4): the bundle's two fact slots, from this side's frozen manifest.
       taskFacts: odNextOf(sc) ? taskFacts(join(data, 'od'), rows('SELECT task_execution_id FROM strategy_task_executions')) : null,
     };
@@ -485,7 +489,7 @@ function replayCreate(side, server, ports) {
   const minted = {
     runId: side.runId, snapshotId: c.answer.appliedPluginSnapshotId, taskExecutionId: c.answer.taskExecutionId, doneKey,
     appliedAt: c.rows.applied_plugin_snapshots[0].applied_at, createdAt: task.created_at, observedAt: c.answer.strategyTask.display.observedAt,
-    stages: c.rows.run_devloop_iterations.map((r) => ({ rowId: r.id, startedAt: stage(r, 'pipeline_stage_started').startedAt, endedAt: r.ended_at, completedAt: stage(r, 'pipeline_stage_completed').completedAt })),
+    stages: c.rows.run_devloop_iterations.map((r) => ({ rowId: r.id, startedAt: stage(r, 'pipeline_stage_started').startedAt, endedAt: r.ended_at, completedAt: stage(r, 'pipeline_stage_completed').completedAt, startedStamp: c.frames.find((f) => f.event === 'pipeline_stage_started' && f.data.stageId === r.stage_id)?.timestamp, completedStamp: c.frames.find((f) => f.event === 'pipeline_stage_completed' && f.data.stageId === r.stage_id)?.timestamp })),
   };
   const rust = rustCreateBin(server, { odRoot: odDir, odData: join(side.data, 'od'), daemonUrl: 'http://127.0.0.1:' + ports.odPort, body: c.body, minted }, c.env);
   const diffs = [];
@@ -735,6 +739,35 @@ function copyEngineData(from) {
 
 /** OD-B21: a turn on the OD Next path; with `fallsBack` the daemon's OD Next preparation fails and it runs the turn on its legacy composer. */
 const odNextOf = (sc) => Boolean(sc.rollout) && !sc.fallsBack;
+
+/**
+ * OD-B21: an OD Next turn Rust refuses (a visual comment). Both sides are the daemon's run, so the
+ * prompt is compared with the done key marked and without asking the Rust composer to build it.
+ */
+function refusedOdNextRecords(side) {
+  const t = side.state.promptTelemetry;
+  if (!t?.odNextExactSend || !side.state.promptCache) throw new Error(side.engine + ': no OD Next promptTelemetry or promptCache');
+  if (side.prompts.length < 1) throw new Error(side.engine + ': the mock received no prompt');
+  const sent = side.prompts.at(-1).replace(/^user\nuser\ntext\n/, '');
+  const key = /<od-production-ready key="([0-9a-f]{16})" \/>/.exec(sent)?.[1];
+  const snapshotId = side.odNext?.[0]?.snapshot_id;
+  if (!key || !snapshotId) throw new Error(side.engine + ': no done key or applied snapshot in the OD Next turn Rust left to the daemon');
+  const swap = (s) => s.split(key).join('<key>').split(snapshotId).join('<snapshot>').split(side.data).join('<data>');
+  const checked = '<checked: the daemon ran this turn>';
+  for (const field of ['promptFingerprint', 'stackFingerprint', 'redactedBytes']) t[field] = checked;
+  for (const s of t.sections ?? []) {
+    s.fingerprint = checked;
+    s.redactedBytes = checked;
+    if (typeof s.redactedContent === 'string') s.redactedContent = swap(s.redactedContent);
+  }
+  t.odNextExactSend.sha256 = checked;
+  const records = { prompt: swap(sent), promptBytes: Buffer.byteLength(sent), rustComposer: 'left to the daemon', promptTelemetry: t, promptCache: JSON.parse(swap(JSON.stringify(side.state.promptCache))), statusPromptCache: sortedKeys(JSON.parse(swap(JSON.stringify(side.status.promptCache ?? {})))) };
+  side.state.promptTelemetry = '<promptTelemetry>';
+  side.state.promptCache = '<promptCache>';
+  side.status.promptCache = '<promptCache>';
+  delete side.prompts;
+  return records;
+}
 
 /** A scenario's files in the project folder. OD-B21: a reference as bytes ({ b64 }), a symlink ({ link }) or a run of one byte ({ fill }). */
 function writeProjectFiles(dir, files) {
@@ -1049,10 +1082,11 @@ for (const sc of RUN) {
     mkdirSync(dump, { recursive: true });
     for (const side of [daemon, rust]) writeFileSync(join(dump, name + '.' + side.engine + '.raw.json'), JSON.stringify({ prompts: side.prompts, promptTelemetry: side.state.promptTelemetry, promptCache: side.state.promptCache, statusCache: side.status.executionDiagnostics?.cache, statusPromptCache: side.status.promptCache }, null, 1));
   }
-  const [dp, rp] = odNextOf(sc) ? [odNextRecords(daemon, sc, ports, server), odNextRecords(rust, sc, ports, server)] : [promptRecords(daemon), promptRecords(rust)];
+  const composerChecked = odNextOf(sc) && !sc.refuses;
+  const [dp, rp] = composerChecked ? [odNextRecords(daemon, sc, ports, server), odNextRecords(rust, sc, ports, server)] : odNextOf(sc) ? [refusedOdNextRecords(daemon), refusedOdNextRecords(rust)] : [promptRecords(daemon), promptRecords(rust)];
   // OD-B12: the OD Next create, replayed by Rust on both sides (in scenario) and written by Rust on its own.
   let createNote = '';
-  if (odNextOf(sc)) {
+  if (composerChecked) {
     const written = await rustWrittenCreate(sc, server, ports);
     const onlyCreate = (side, create) => {
       const c = structuredClone(create);
@@ -1123,13 +1157,27 @@ for (const sc of RUN) {
   r.status = sorted(r.status);
   if (d.stop) d.stop = sorted(d.stop);
   if (r.stop) r.stop = sorted(r.stop);
+  // A stop the agent ignores. The SIGKILL close is compared; the in-flight talk is not, because
+  // the 600 ms mock gap and the 700 ms cancel grace do not land on the same chunk.
+  if (sc.dropTalk) {
+    const talk = (e) => (e.event === 'agent' && e.data?.type === 'text_delta') || e.kind === 'text';
+    for (const side of [d, r]) {
+      side.sse.frames = side.sse.frames.filter((e) => !talk(e));
+      side.journal = side.journal.filter((e) => !talk(e));
+      for (const m of side.messages ?? []) {
+        if (m.role !== 'assistant') continue;
+        m.content = '<talk>';
+        if (Array.isArray(m.events_json)) m.events_json = m.events_json.filter((e) => e.kind !== 'text');
+      }
+    }
+  }
   const diff = differences(d, r);
   const counts = 'SSE ' + d.sse.frames.length + '/' + r.sse.frames.length + ' frames, journal ' + d.journal.length + '/' + r.journal.length + ' lines, ' + d.messages.length + '/' + r.messages.length + ' messages, prompt ' + dp.promptBytes + '/' + rp.promptBytes + ' bytes';
   if (diff.length) {
     failed++;
     console.log('FAIL ' + name + ' (' + counts + '): ' + diff.length + ' difference(s)');
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
-  } else console.log('ok   ' + name + ' (' + counts + (odNextOf(sc) ? ', daemon = rust; Rust started it; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + syntaxNote + ')' : ', daemon = rust' + syntaxNote + ')'));
+  } else console.log('ok   ' + name + ' (' + counts + (composerChecked ? ', daemon = rust; Rust started it; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + syntaxNote + ')' : odNextOf(sc) ? ', daemon = rust; Rust left it to the daemon' + syntaxNote + ')' : ', daemon = rust' + syntaxNote + ')'));
 }
 console.log(failed ? failed + ' of ' + RUN.length + ' scenario(s) differ' : 'run-start parity: ' + RUN.length + '/' + RUN.length + ' scenarios equal');
 process.exit(failed ? 1 : 0);

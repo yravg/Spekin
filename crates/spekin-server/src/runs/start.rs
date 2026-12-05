@@ -4845,6 +4845,8 @@ impl Job {
                     started_at: t,
                     ended_at: t,
                     completed_at: t,
+                    started_stamp: t,
+                    completed_stamp: t,
                 }
             })
             .collect();
