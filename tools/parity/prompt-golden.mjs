@@ -24,7 +24,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -44,6 +44,12 @@ const asr = await load('agent-session-resume.js');
 const runContext = await load('runtimes/chat-run-context.js');
 const browser = await load('browser/browser-use-diagnostics.js');
 const contracts = await import(pathToFileURL(resolve(root, 'vendor/open-design/packages/contracts/dist/index.mjs')).href);
+// OD-B19 (card 3c): the inputs a turn's prompt is derived from (memory, MCP servers, latched intent signals).
+const memory = await load('memory.js');
+const mcpConfig = await load('mcp-config.js');
+const mcpTokens = await load('mcp-tokens.js');
+const toolBundle = await load('run-tool-bundle.js');
+const daemonDb = await load('db.js');
 
 const SEP = '\n\n---\n\n';
 // server.ts startChatRun, the legacy echo guard (not exported).
@@ -53,17 +59,18 @@ const goldenPath = resolve(root, 'crates/spekin-server/src/runs/golden/prompt.js
 const must = (ok, what) => { if (!ok) throw new Error('prompt-golden: ' + what); };
 
 /** composeDaemonSystemPrompt's inputs for a plain project, claude, design mode, no skill or design system. */
-const system = (locale, userInstructions) => sys.composeSystemPrompt({
+/** OD-B19: `extra` carries the conversation's latched intent signals and the personal memory. */
+const system = (locale, userInstructions, extra = {}) => sys.composeSystemPrompt({
   agentId: 'claude',
-  memoryBody: '',
-  memoryHooks: { profile: true, rewrite: true, verify: true },
+  memoryBody: extra.memoryBody ?? '',
+  memoryHooks: extra.memoryHooks ?? { profile: true, rewrite: true, verify: true },
   locale: typeof locale === 'string' ? locale : undefined,
   sessionMode: 'design',
   streamFormat: 'claude-stream-json',
   userInstructions,
-  freeformDeckSignal: false,
-  mediaHintSignal: false,
-  platformHintSignal: false,
+  freeformDeckSignal: extra.deck === true,
+  mediaHintSignal: extra.media === true,
+  platformHintSignal: extra.platform === true,
   promptCoreVariant: 'slim',
 });
 
@@ -103,13 +110,83 @@ const ruleZh = hostZh.nextSteps.slice(ruleBefore.length, hostZh.nextSteps.length
 const hint = pi.formatDesignFilesWorkspaceHint('{{CWD}}', [], []);
 const snapshotAt = hint.indexOf('\n\nCurrent Design Files snapshot:');
 const emptyLine = hint.split('\n').at(-1);
+
+// OD-B19 (card 3c): the blocks a turn's derived inputs add, cut out the same way.
+// The turn-variable blocks (signal-only platform contracts, the maybe-deck framework, the media
+// dispatch hint) all land at one place near the end, in that order.
+const lcs = (a, b) => { let i = 0; while (i < a.length && i < b.length && a[a.length - 1 - i] === b[b.length - 1 - i]) i += 1; return i; };
+const deckOnly = system(undefined, '', { deck: true });
+// The insertion is ambiguous over the characters the block and what follows it share; it is the
+// place where the block starts its own section.
+let turnAt = base.length - lcs(base, deckOnly);
+while (turnAt < base.length && !(deckOnly.startsWith(SEP + '## ', turnAt) && base.startsWith(SEP + '## ', turnAt))) turnAt += 1;
+const insertion = (text, at, what) => {
+  const len = text.length - base.length;
+  must(len > 0 && text.slice(0, at) === base.slice(0, at) && text.slice(at + len) === base.slice(at), what + ' is not one insertion');
+  return text.slice(at, at + len);
+};
+const platformBlock = insertion(system(undefined, '', { platform: true }), turnAt, 'platform block');
+const deckBlock = insertion(system(undefined, '', { deck: true }), turnAt, 'deck block');
+const mediaBlock = insertion(system(undefined, '', { media: true }), turnAt, 'media block');
+for (const b of [platformBlock, deckBlock, mediaBlock]) must(b.startsWith(SEP + '## '), 'a turn-variable block starts a section');
+must(turnAt > userAt, 'turn-variable blocks after the custom instructions');
+must(system(undefined, '', { deck: true, media: true, platform: true }) === base.slice(0, turnAt) + platformBlock + deckBlock + mediaBlock + base.slice(turnAt), 'turn-variable block order');
+// Personal memory: between the direction index and the custom instructions; its two hooks.
+const MEMORY_SENTINEL = 'SENTINEL-MEMORY-BODY';
+const memoryText = (rewrite, verify) => insertion(system(undefined, '', { memoryBody: ' \n' + MEMORY_SENTINEL + '\t', memoryHooks: { profile: true, rewrite, verify } }), userAt, 'memory block');
+const memoryBare = memoryText(false, false);
+const memoryHead = memoryBare.slice(0, memoryBare.indexOf(MEMORY_SENTINEL));
+const memoryEnd = memoryBare.slice(memoryHead.length + MEMORY_SENTINEL.length);
+const memoryHook = (text) => { must(text.startsWith(memoryHead + MEMORY_SENTINEL) && text.endsWith(memoryEnd), 'memory hook position'); return text.slice(memoryHead.length + MEMORY_SENTINEL.length, text.length - memoryEnd.length); };
+const memoryRewrite = memoryHook(memoryText(true, false));
+const memoryVerify = memoryHook(memoryText(false, true));
+must(memoryText(true, true) === memoryHead + MEMORY_SENTINEL + memoryRewrite + memoryVerify + memoryEnd, 'memory hooks order');
+// Submitted form answers: the transition block of the user request (server.ts formAnswerTransitionForCurrentPrompt).
+const formTurn = (id) => srv.composeChatUserRequestForAgent('SENTINEL-MESSAGE', '[form answers — ' + id + ']\nSENTINEL-ANSWERS', {});
+const [formHead, , , , formAnsweredLine, formDiscovery] = formTurn('discovery').split('\n');
+const formGeneric = formTurn('SENTINELFORMID').split('\n')[5];
+const formAnswered = formAnsweredLine.split('discovery').join('{{FORM_ID}}');
+const formTranscript = '## Full conversation transcript';
+for (const [id, last] of [['discovery', formDiscovery], ['SENTINELFORMID', formGeneric]]) {
+  must(formTurn(id) === [formHead, '[form answers — ' + id + ']', 'SENTINEL-ANSWERS', '', formAnswered.split('{{FORM_ID}}').join(id), last].join('\n') + '\n\n' + formTranscript + '\n\nSENTINEL-MESSAGE', 'form transition pieces');
+}
+// OD-B18 (card 2b): the request a refused session was working on (renderResumeContinuationContext).
+const continuationOne = srv.renderResumeContinuationContext('  SENTINEL-REQUEST\n ');
+const continuationHead = continuationOne.slice(0, continuationOne.indexOf('SENTINEL-REQUEST'));
+const continuationTail = continuationOne.slice(continuationHead.length + 'SENTINEL-REQUEST'.length);
+must(srv.renderResumeContinuationContext(' \n\t') === null && srv.renderResumeContinuationContext(null) === null, 'continuation of nothing');
+// The connected external MCP servers directive (per turn, in the client instructions).
+const mcpOne = sys.renderConnectedExternalMcpDirective([{ id: 'SENTINEL-MCP', label: 'SENTINEL-MCP' }]);
+const mcpLine = '- `SENTINEL-MCP`';
+const mcpHead = mcpOne.slice(0, mcpOne.indexOf(mcpLine));
+const mcpTail = mcpOne.slice(mcpHead.length + mcpLine.length);
+must(sys.renderConnectedExternalMcpDirective([{ id: 'a', label: ' b ' }, { id: 'c' }]) === mcpHead + '- `a` (b)\n- `c`' + mcpTail, 'MCP directive pieces');
 const assets = {
   about: 'OpenDesign daemon prompt text (Apache-2.0, see NOTICE), written by tools/parity/prompt-golden.mjs from the compiled daemon. Do not edit by hand.',
   systemHead: base.slice(0, localeAt),
   localeBlock: template(localeBlock, 'zh-CN', 'Simplified Chinese'),
   systemMiddle: base.slice(localeAt, userAt),
   userInstructionsHead: withUser.slice(userAt, withUser.indexOf('SENTINEL-USER-TEXT')),
-  systemTail: base.slice(userAt),
+  systemTail: base.slice(userAt, turnAt),
+  systemEnd: base.slice(turnAt),
+  platformBlock,
+  deckBlock,
+  mediaBlock,
+  memoryHead,
+  memoryRewrite,
+  memoryVerify,
+  memoryEnd,
+  formSystemOverride: srv.FORM_ANSWERED_SYSTEM_OVERRIDE,
+  formGenericOverride: srv.FORM_ANSWERED_GENERIC_OVERRIDE,
+  formHead,
+  formAnswered,
+  formDiscovery,
+  formGeneric,
+  formTranscript,
+  mcpHead,
+  mcpTail,
+  continuationHead,
+  continuationTail,
   runtimeTool: toolYes.map((line, i) => (i === tokenAt ? '{{TOKEN_LINE}}' : line)).join('\n'),
   tokenYes: toolYes[tokenAt],
   tokenNo: toolNo[tokenAt],
@@ -122,11 +199,28 @@ const assets = {
   workspaceEmpty: emptyLine,
   echoGuard: ECHO_GUARD,
 };
-must(base === assets.systemHead + assets.systemMiddle + assets.systemTail, 'system prompt pieces');
+must(base === assets.systemHead + assets.systemMiddle + assets.systemTail + assets.systemEnd, 'system prompt pieces');
 
 // ---- cases: the daemon's functions, glued as startChatRun glues them for a plain run ----
-function compose(input) {
-  const daemonSystemPrompt = system(input.locale, input.userInstructions);
+// server.ts FORM_ANSWERS_HEADER_RE and the legacy formOverride choice (startChatRun), not exported.
+const FORM_ANSWERS_HEADER_RE = /^\s*\[form answers(?:\s*[\u2014\-:]\s*([^\]\r\n]+))?\]\s*(?:\r?\n|$)/i;
+function formOverrideFor(currentPrompt) {
+  const formAnswerMatch = FORM_ANSWERS_HEADER_RE.exec(typeof currentPrompt === 'string' ? currentPrompt : '');
+  const formIdForOverride = formAnswerMatch
+    ? ((formAnswerMatch[1] || 'form').trim().replace(/[^\w.-]/g, '') || 'form').toLowerCase()
+    : null;
+  return formIdForOverride === 'discovery' || formIdForOverride === 'task-type'
+    ? srv.FORM_ANSWERED_SYSTEM_OVERRIDE
+    : formIdForOverride !== null
+      ? srv.FORM_ANSWERED_GENERIC_OVERRIDE
+      : '';
+}
+
+/** OD-B19: `derived` is what startChatRun reads for the turn (see derive below); none for a plain turn. */
+function compose(input, derived = {}) {
+  const daemonSystemPrompt = system(input.locale, input.userInstructions, { ...(derived.signals ?? {}), memoryBody: derived.memoryBody, memoryHooks: derived.memoryHooks });
+  const formOverride = formOverrideFor(input.currentPrompt);
+  const mcpDirective = sys.renderConnectedExternalMcpDirective(derived.connectedMcp ?? []);
   const runtimeToolPrompt = srv.createAgentRuntimeToolPrompt(input.daemonUrl, input.toolToken ? { token: 'granted' } : null);
   const systemPrompt = undefined;
   const resuming = input.resume !== null;
@@ -138,14 +232,14 @@ function compose(input) {
   const hostProtocol = contracts.renderChatTurnHostProtocolInstructions(input.doneKey, 'ordinary', typeof input.locale === 'string' ? input.locale : undefined);
   const cwdHint = pi.formatDesignFilesWorkspaceHint(input.cwd, input.files, input.folders);
   // OD-B17 (card 4d): a later turn carries the task list an earlier turn last declared.
-  const userRequestPrompt = srv.composeChatUserRequestForAgent(input.message, input.currentPrompt, { skipTranscript: resuming, ...(input.taskList ? { previousTurnTaskList: input.taskList } : {}) });
+  const userRequestPrompt = srv.composeChatUserRequestForAgent(input.message, input.currentPrompt, { skipTranscript: resuming, ...(input.taskList ? { previousTurnTaskList: input.taskList } : {}), ...(input.continuation !== undefined ? { resumeContinuationOriginalRequest: input.continuation } : {}) });
   const { composedPrompt, clientInstructionPrompt } = pi.composeChatAgentTextPayload({
-    formOverride: '',
+    formOverride,
     daemonSystemPrompt: includeStable ? daemonSystemPrompt : '',
     runtimeToolPrompt: includeStable ? runtimeToolPrompt : '',
     researchCommandContract: '',
     runContextPrompt: '',
-    connectedExternalMcpReference: '',
+    connectedExternalMcpReference: mcpDirective,
     browserUnavailableGuard: '',
     titleGenerationDirective: '',
     clientSystemPrompt: [hostProtocol.doneMarker, hostProtocol.nextSteps, hostProtocol.artifactFocus, includeStable ? systemPrompt : '']
@@ -162,7 +256,7 @@ function compose(input) {
   const promptTelemetry = pt.buildPromptStackTelemetry({
     composedPrompt,
     sections: [
-      { kind: 'formOverride', content: '' },
+      { kind: 'formOverride', content: formOverride },
       { kind: 'daemonSystemPrompt', content: daemonSystemPrompt },
       { kind: 'runtimeToolPrompt', content: runtimeToolPrompt },
       { kind: 'researchCommandContract', content: '' },
@@ -259,6 +353,243 @@ for (const [i, taskList] of taskLists.entries()) {
     cases.push({ name: 'task list ' + i + (resume ? ' resumed' : ''), input, ...compose(input) });
   }
 }
+
+// ---- OD-B19 (card 3c): turns whose prompt reads what startChatRun derives for them ----
+// The derivation is the daemon's own functions, as startChatRun calls them: the conversation's latched
+// intent signals (server.ts: extractUserAuthoredSignalText, the detectors, db.ts
+// latchConversationIntentSignals), the personal memory (composeDaemonSystemPrompt: composeMemoryBody,
+// readMemoryConfig) and the connected external MCP servers (readMcpConfig,
+// resolveExternalMcpServersForRun, readAllTokens, isTokenExpired; an expired token with a refresh token
+// would be refreshed over the network, so that turn is recorded as refused). `data` is what the
+// turn's data directory holds (paths under it, whole-second mtimes); `signals` is the stored
+// `conversations.intent_signals_json` (`noRow`: the conversation has no row).
+const CONVERSATION = 'meranti-chat';
+function latchDb(signals) {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE conversations (id TEXT PRIMARY KEY, intent_signals_json)');
+  if (!signals.noRow) db.prepare('INSERT INTO conversations (id, intent_signals_json) VALUES (?, ?)').run(CONVERSATION, signals.stored);
+  // better-sqlite3's transaction(fn).immediate(), which db.ts uses.
+  db.transaction = (fn) => ({ immediate: () => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } } });
+  return db;
+}
+async function derive(input) {
+  const derived = {};
+  const record = {};
+  if (input.signals) {
+    const texts = [sys.extractUserAuthoredSignalText(input.message), sys.extractUserAuthoredSignalText(input.currentPrompt)];
+    const fresh = {
+      deck: sys.detectDeckIntentSignal(...texts),
+      media: sys.detectMediaIntentSignal(...texts),
+      platform: sys.detectPlatformIntentSignal(...texts),
+      devicePlatform: contracts.detectOdNextDevicePlatformFromText(...texts),
+    };
+    const db = latchDb(input.signals);
+    const latched = daemonDb.latchConversationIntentSignals(db, CONVERSATION, fresh);
+    const row = db.prepare('SELECT intent_signals_json AS j FROM conversations WHERE id = ?').get(CONVERSATION);
+    db.close();
+    derived.signals = latched;
+    Object.assign(record, { userTexts: texts, fresh, signals: latched, storedAfter: row ? row.j : null });
+  }
+  if (!input.data) return { derived, record };
+  const dir = mkdtempSync(join(tmpdir(), 'spk-odb19-golden-'));
+  try {
+    for (const f of input.data) {
+      const path = join(dir, f.path);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, f.content);
+      if (f.mtimeMs) utimesSync(path, f.mtimeMs / 1000, f.mtimeMs / 1000);
+    }
+    let memoryBody = '';
+    try { memoryBody = await memory.composeMemoryBody(dir); } catch {}
+    const cfg = await memory.readMemoryConfig(dir);
+    derived.memoryBody = memoryBody;
+    derived.memoryHooks = { profile: cfg.profileEnabled, rewrite: cfg.rewriteEnabled, verify: cfg.verifyEnabled };
+    Object.assign(record, { memoryBody, memoryConfig: { enabled: cfg.enabled, chatExtractionEnabled: cfg.chatExtractionEnabled, ...derived.memoryHooks } });
+    let config = { servers: [] };
+    try { config = await mcpConfig.readMcpConfig(dir); } catch {}
+    const { enabledServers, persistedTokenServerIds } = toolBundle.resolveExternalMcpServersForRun({ persistedServers: config.servers, runScopedServers: [], sandboxMode: false });
+    const tokens = {};
+    let refresh = false;
+    if (persistedTokenServerIds.size > 0) {
+      try {
+        for (const [id, tok] of Object.entries(await mcpTokens.readAllTokens(dir))) {
+          if (!persistedTokenServerIds.has(id)) continue;
+          const expired = mcpTokens.isTokenExpired(tok, input.nowMs);
+          if (expired && tok.refreshToken) refresh = true;
+          if (!expired) tokens[id] = tok.accessToken;
+        }
+      } catch {}
+    }
+    const server = (s) => ({ id: s.id, label: s.label ?? null });
+    record.mcp = refresh
+      ? { refused: true }
+      : { enabled: enabledServers.map(server), connected: enabledServers.filter((s) => typeof tokens[s.id] === 'string').map(server) };
+    if (!refresh) derived.connectedMcp = record.mcp.connected.map((s) => (s.label === null ? { id: s.id } : s));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return { derived, record };
+}
+
+const NOW = 1_800_000_000_000;
+const T0 = 1_790_000_000_000;
+const md = (name, front, body, k) => ({ path: 'memory/' + name, content: (front === null ? '' : '---\n' + front + '\n---\n\n') + body, mtimeMs: T0 + k * 1000 });
+const memoryIndex = (lines) => ({ path: 'memory/MEMORY.md', content: '# Memory\n\nThe yard facts.\n\n' + lines.join('\n') + '\n', mtimeMs: T0 });
+const memorySets = {
+  rich: [
+    memoryIndex([
+      '- [Work profile](user_profile.md) — who I am',
+      '- [Gate tone](feedback_gate_tone.md) — calm copy',
+      '- [Crane names](project_crane_names.md)',
+      '- [Yard map](reference_yard_map.md) — the map',
+      '- [Short labels](rule_short_labels.md) — labels under 20 chars',
+      '- [Odd type](user_odd_type.md)',
+      '- [Empty](user_empty.md)',
+      '- [Plain](user_plain.md)',
+      '- [Newer](user_newer.md)',
+      '- [Nested](notes/x.md)',
+      '- [Upper](User_Bad.md)',
+      '* [Star](user_star.md)',
+      '- [Not md](user_not.txt)',
+      '  - [Indented](feedback_indented.md) — indented bullet',
+      '- [Trailing](feedback_trailing.md)   ',
+      '- [Index](MEMORY.md)',
+    ]),
+    md('user_profile.md', 'name: Work profile\ndescription: who I am\ntype: profile\nsource: manual', '- Role: Gate supervisor at Meranti Yard   \n\n  - Shift: nights\n', 1),
+    md('feedback_gate_tone.md', '# tone notes\nname: Gate: tone\ndescription: "calm copy"\ntype: feedback\nsource: chat\nnot a key line', 'Keep copy calm.\r\nNo exclamation marks.\r\n', 2),
+    md('feedback_indented.md', "name: 'Indented'\ndescription: true\ntype: feedback", '\n\n   Short sentences only.', 9),
+    md('feedback_trailing.md', 'name: Trailing\ntype: feedback', 'Not linked.', 3),
+    md('project_crane_names.md', 'name: "Crane names"\ntype: project', 'Cranes are C1 to C4.', 4),
+    { ...md('reference_yard_map.md', 'name: Yard map\ndescription: the map\ntype: reference', 'Bays A to F, gate on the east side.', 5), content: '\ufeff---\r\nname: Yard map\r\ndescription: the map\r\ntype: reference\r\n---\r\nBays A to F, gate on the east side.' },
+    md('rule_short_labels.md', 'name: Short labels\ndescription: labels under 20 chars\ntype: rule', 'Assertion: labels stay short\nCheck: count the characters of every label', 6),
+    md('user_odd_type.md', 'name: Odd type\ntype: banana\ndescription: 42', 'An odd fact.', 7),
+    md('user_empty.md', 'name: Empty\ntype: user', '   \n', 8),
+    md('user_plain.md', null, 'Just a plain fact about the yard.', 7),
+    md('user_newer.md', 'name: Newer\ndescription: written last\ntype: user\nsource: manual', 'The newest fact.', 12),
+    md('user_star.md', 'name: Star\ntype: user', 'Not linked.', 10),
+    md('user_unlinked.md', 'name: Unlinked\ntype: user', 'Not linked.', 11),
+    md('User_Bad.md', 'name: Upper\ntype: user', 'Not an id.', 11),
+    { path: 'memory/notes.txt', content: 'not a memory', mtimeMs: T0 },
+  ],
+  small: [
+    memoryIndex(['- [Work profile](user_profile.md)', '- [Gate tone](feedback_gate_tone.md) — calm copy']),
+    md('user_profile.md', 'name: Work profile\ntype: profile', '- Role: Gate supervisor', 1),
+    md('feedback_gate_tone.md', 'name: Gate tone\ndescription: calm copy\ntype: feedback', 'Keep copy calm.', 2),
+  ],
+  unlinked: [memoryIndex(['Nothing linked yet.']), md('user_fact.md', 'name: Fact\ntype: user', 'A fact.', 1)],
+  noIndex: [md('user_fact.md', 'name: Fact\ntype: user', 'A fact.', 1)],
+};
+const memoryConfig = (json) => ({ path: 'memory/.config.json', content: json, mtimeMs: T0 });
+const mcpServers = { path: 'mcp-config.json', content: JSON.stringify({ servers: [
+  { id: 'meranti-gate', transport: 'http', url: 'https://mcp.meranti-yard.example/mcp', label: '  Meranti Gate  ' },
+  { id: 'yard-local', transport: 'sse', url: 'http://127.0.0.1:7011/sse' },
+  { id: 'yard-files', command: 'node', args: ['yard.js'], label: 'Yard files' },
+  { id: 'yard-off', transport: 'http', url: 'https://off.meranti-yard.example/', enabled: false },
+  { id: 'meranti-gate', transport: 'http', url: 'https://dupe.meranti-yard.example/' },
+  { id: '-bad', transport: 'http', url: 'https://bad.meranti-yard.example/' },
+  { id: 'yard-ftp', transport: 'http', url: 'ftp://files.meranti-yard.example/' },
+  { id: 'yard-nourl', transport: 'http', url: 'not a url' },
+  { id: 'yard-same', transport: 'http', url: 'https://same.meranti-yard.example/', label: 'yard-same' },
+  { id: 'yard-soon', transport: 'http', url: 'https://soon.meranti-yard.example/' },
+  { id: 'yard-edge', transport: 'http', url: 'https://edge.meranti-yard.example/' },
+  { id: 'yard-expired', transport: 'http', url: 'https://exp.meranti-yard.example/' },
+  { id: ' Yard-Caps ', transport: 'http', url: 'HTTPS://caps.meranti-yard.example:8443/a?b=c', label: '   ' },
+  { id: 'yard-blank', transport: 'stdio', command: '  ' },
+  'not a server',
+] }) };
+const mcpTokenFile = (servers) => ({ path: 'mcp-tokens.json', content: JSON.stringify({ servers }) });
+const goodTokens = mcpTokenFile({
+  'meranti-gate': { accessToken: 'meranti-access-1', tokenType: 'Bearer', savedAt: 1 },
+  'yard-files': { accessToken: ' meranti-access-2 ' },
+  'yard-off': { accessToken: 'meranti-access-3' },
+  'yard-same': { accessToken: 'meranti-access-4', expiresAt: NOW + 3_600_000 },
+  'yard-soon': { accessToken: 'meranti-access-5', expiresAt: NOW + 20_000 },
+  'yard-edge': { accessToken: 'meranti-access-6', expiresAt: NOW + 30_000 },
+  'yard-expired': { accessToken: 'meranti-access-7', expiresAt: NOW - 1000 },
+  'Yard-Caps': { accessToken: 'meranti-access-8' },
+  'yard-local': { accessToken: '   ' },
+  unknown: { accessToken: 'meranti-access-9' },
+});
+const allSignals = '{"deck":true,"media":true,"platform":true,"devicePlatform":"ios"}';
+const turn = (over) => ({ locale: null, userInstructions: '', daemonUrl: 'http://127.0.0.1:61535', toolToken: true, doneKey: 'bcae58e337436a2d', cwd: cwds[0], files: [], folders: [], message: 'Make a gate log page', currentPrompt: 'Make a gate log page', resume: null, nowMs: NOW, signals: { stored: null }, data: [], ...over });
+const said = (message, over = {}) => turn({ message, currentPrompt: message, ...over });
+const derivedTurns = [
+  ['deck turn', said('Make a pitch deck for the Meranti Yard gate crew')],
+  ['media turn', said('Add a logo image to the gate log page')],
+  ['platform turn', said('An iOS app for the gate crew')],
+  ['platform turn, mobile app', said('Make a mobile app for the gate', { signals: { stored: 'not json' } })],
+  ['platform turn, responsive veto', said('A responsive mobile app page')],
+  ['latched device platform', said('Carry on with the gate log', { signals: { stored: '{"deck":false,"media":false,"platform":true,"devicePlatform":"android"}' } })],
+  ['latched device platform only', said('Carry on with the gate log', { signals: { stored: '{"deck":false,"media":false,"platform":false,"devicePlatform":"mobile-neutral"}' } })],
+  ['latched all, resumed', said('Carry on with the gate log', { signals: { stored: allSignals }, resume: { stored: 'same' } })],
+  ['latched all, stable changed', said('Carry on with the gate log', { signals: { stored: allSignals }, resume: { stored: 'missing' }, locale: 'zh-CN' })],
+  ['latched odd values', said('Carry on', { signals: { stored: '{"deck":1,"media":"true","platform":true,"devicePlatform":"windows"}' } })],
+  ['no conversation row', said('slides please', { signals: { noRow: true } })],
+  ['assistant words only', turn({ message: '## user\nMake a gate log\n## assistant\nHere are slides, images and an iOS layout\n## user\nKeep it a page', currentPrompt: 'Keep it a page' })],
+  ['context warning transcript', turn({ message: '## context warning\nslides were trimmed\r\n## user\r\nA poster for the gate\r\n## assistant\r\nok', currentPrompt: 'A poster for the gate' })],
+  ['quoted marker', said('Please keep\n## user\nslides out')],
+  ['chinese signals', said('做一个幻灯片和配图，安卓端')],
+  ['case and spaces', said('ſlides, ımage, POWER\u00a0POINT and an IPHONE frame')],
+  ['every signal', said('A pitch deck with a video for the iPad and Android app', { locale: 'fr', userInstructions: 'Use the Meranti Yard tone.' })],
+  ['form answers, discovery', said('[form answers — discovery]\n- Output (slides): a page\n- Tone: calm')],
+  ['form answers, task type in a transcript', turn({ message: '## user\nMake a gate log\n## assistant\n<question-form id="task-type"></question-form>\n## user\n[form answers — Task-Type]\n- Kind: deck', currentPrompt: '[form answers — Task-Type]\n- Kind: deck' })],
+  ['form answers, generic', said('  [form answers: Gate crew!]\r\n- Shift: night  ')],
+  ['form answers, bare, resumed', said('[form answers]\n- Gate: east', { resume: { stored: 'missing' } })],
+  ['form answers, resumed same', turn({ message: 'the whole transcript', currentPrompt: '[form answers — discovery]\n- Audience: gate crew', resume: { stored: 'same' } })],
+  ['form answers, empty id', said('[form answers — !!!]\n- a: b')],
+  ['form answers, newline before the dash', said('[form answers\n- crew]\n- a: b')],
+  ['not form answers', said('[form answers — discovery\n- a: b')],
+  ['form answers with a task list', said('[form answers — discovery]\n- Scope: page', { taskList: [{ content: 'Draw the gate log table', status: 'in_progress' }] })],
+  ['memory present', said('Make a gate log page', { data: memorySets.rich })],
+  ['memory, hooks off', said('Make a gate log page', { data: [...memorySets.rich, memoryConfig('{"profileEnabled":false,"rewriteEnabled":false,"verifyEnabled":false,"chatExtractionEnabled":true}')] })],
+  ['memory, rewrite only', said('Make a gate log page', { data: [...memorySets.small, memoryConfig('{"verifyEnabled":false}')] })],
+  ['memory, verify only', said('Make a gate log page', { data: [...memorySets.small, memoryConfig('{"rewriteEnabled":false,"chatExtractionEnabled":"yes"}')] })],
+  ['memory disabled', said('Make a gate log page', { data: [...memorySets.small, memoryConfig('{"enabled":false}')] })],
+  ['memory config corrupt', said('Make a gate log page', { data: [...memorySets.small, memoryConfig('{')] })],
+  ['memory config null', said('Make a gate log page', { data: [...memorySets.small, memoryConfig('null')] })],
+  ['memory unlinked', said('Make a gate log page', { data: memorySets.unlinked })],
+  ['memory without index', said('Make a gate log page', { data: memorySets.noIndex })],
+  ['memory, resumed same', said('Carry on with the gate log', { data: memorySets.small, resume: { stored: 'same' } })],
+  ['MCP servers present', said('Make a gate log page', { data: [mcpServers, goodTokens] })],
+  ['MCP servers, no tokens', said('Make a gate log page', { data: [mcpServers] })],
+  ['MCP config corrupt', said('Make a gate log page', { data: [{ path: 'mcp-config.json', content: '{"servers": [' }, goodTokens] })],
+  ['MCP tokens corrupt', said('Make a gate log page', { data: [mcpServers, { path: 'mcp-tokens.json', content: 'nope' }] })],
+  ['MCP, resumed same', said('Carry on with the gate log', { data: [mcpServers, goodTokens], resume: { stored: 'same' } })],
+  ['continuation', said('Continue', { continuation: 'Make the Meranti Yard gate log page' })],
+  ['continuation, resumed', turn({ message: 'the whole transcript', currentPrompt: 'continue', continuation: '  Make the gate log page\r\nwith a crane filter  ', resume: { stored: 'missing' } })],
+  ['continuation, resumed same', turn({ message: 'the whole transcript', currentPrompt: 'continue', continuation: 'Make the gate log page', resume: { stored: 'same' } })],
+  ['continuation with a task list', said('Continue', { continuation: 'Make the gate log page', taskList: [{ content: 'Draw the gate log table', status: 'completed' }, { content: 'Add the crane filter', status: 'pending' }] })],
+  ['continuation with a task list, resumed', said('Continue', { continuation: 'Make the gate log page', resume: { stored: 'missing' }, taskList: [{ content: 'Add the crane filter', status: 'in_progress' }] })],
+  ['continuation of form answers', said('[form answers — discovery]\n- Scope: page', { continuation: '[form answers — discovery]\n- Scope: page' })],
+  ['continuation, blank', said('Continue', { continuation: ' \n ' })],
+  ['continuation, null', said('Continue', { continuation: null })],
+  ['everything', turn({
+    locale: 'fr', userInstructions: '  Use the Meranti Yard tone.  ', toolToken: false,
+    message: '## user\nA pitch deck with images\n## assistant\n<question-form id="discovery"></question-form>\n## user\n[form answers — discovery]\n- Platform: iOS app',
+    currentPrompt: '[form answers — discovery]\n- Platform: iOS app',
+    data: [...memorySets.rich, mcpServers, goodTokens], taskList: [{ content: 'Draw the deck', status: 'pending' }],
+    ...fileSets.some,
+  })],
+  ['everything, resumed', turn({
+    locale: 'zh-CN', userInstructions: 'Short sentences.', resume: { stored: 'same' },
+    message: 'Carry on', currentPrompt: '[form answers: crew]\n- Shift: night',
+    signals: { stored: allSignals }, data: [...memorySets.small, mcpServers, goodTokens],
+    continuation: 'Make the gate log page', taskList: [{ content: 'Draw the deck', status: 'pending' }],
+  })],
+];
+const derivations = [];
+for (const [name, input] of derivedTurns) {
+  const { derived, record } = await derive(input);
+  if (record.mcp?.refused) throw new Error('prompt-golden: ' + name + ' needs a token refresh');
+  cases.push({ name, input, derived: record, ...compose(input, derived) });
+}
+// A turn the daemon would refresh an expired MCP token for (over the network): derivation only.
+for (const [name, input] of [
+  ['MCP token to refresh', said('Make a gate log page', { data: [mcpServers, mcpTokenFile({ 'meranti-gate': { accessToken: 'meranti-access-1', refreshToken: 'meranti-refresh-1', expiresAt: NOW - 1 } })] })],
+  ['MCP token to refresh, server disabled', said('Make a gate log page', { data: [mcpServers, mcpTokenFile({ 'yard-off': { accessToken: 'meranti-access-1', refreshToken: 'meranti-refresh-1', expiresAt: NOW - 1 } })] })],
+]) {
+  derivations.push({ name, input, derived: (await derive(input)).record });
+}
 // The recall pieces alone: the latest TodoWrite input of a message's persisted events, the plan it
 // recalls and the block it renders (contracts/prompts/todo-recall.ts).
 const todoEvents = [
@@ -289,6 +620,9 @@ const signalTexts = [
   'iPhone mockup', 'pixel 8 layout', '苹果 手机 应用', '手机端', 'desktop app', 'phone app that is responsive', 'superslides', 'decking', 'images_dir', 'émage', 'xios',
   '## user\nMake a deck\n## assistant\nHere are slides', '## assistant\nslides?\n## user\nno, a page', '[form answers — discovery]\n- Output (slides): a page',
   'Logo', 'résumé page', 'ſlides', 'ios', 'the deck_chair', 'Deck.', 'my-deck', 'pptx', 'mobile-first app',
+  // OD-B19: the exact detectors (JavaScript \s, ASCII-only case folding, form-answer narrowing).
+  'POWER\u00a0POINT', 'ımage and ſlides', '[form answers — discovery]\n- Output (slides): a page\r\n- Tone: slides\r', '## context warning\nslides\n## user\nkeep a page',
+  'pixel\u00a08 phone', '苹果\u3000手机', 'a responsive mobile app', 'desktop phone app', 'HARMONY OS', 'galaxy s24 ultra', 'App Store page', '\r\n## assistant\r\nslides\r\n## user\r\nlogo', '[Form Answers]\n  - Kind :  deck  ', '[form answers — x]\n- noanswer\n-  : video',
 ];
 const signals = signalTexts.map((text) => {
   const t = sys.extractUserAuthoredSignalText(text);
@@ -740,7 +1074,7 @@ const followGoldenText = JSON.stringify({ about: 'Written by tools/parity/prompt
 must(!followAssetsText.includes(root) && !followGoldenText.includes(root), 'no local path in the OD-B15 files');
 
 const assetsText = JSON.stringify(assets, null, 1) + '\n';
-const goldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B10).', cases, signals, redactions, todoRecalls }) + '\n';
+const goldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B10).', cases, derivations, signals, redactions, todoRecalls }) + '\n';
 if (process.argv.includes('--write')) {
   writeFileSync(assetsPath, assetsText);
   writeFileSync(goldenPath, goldenText);

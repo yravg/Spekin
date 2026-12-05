@@ -15,6 +15,13 @@
 //!
 //! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
 
+// OD-B19 (card 3c): the derivations a Rust start passes to [`compose_with`]; start.rs wires them.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod intent;
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod mcp;
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod memory;
 pub(crate) mod od_next;
 pub(crate) mod od_next_follow;
 mod redact;
@@ -45,6 +52,25 @@ struct Text {
     system_middle: String,
     user_instructions_head: String,
     system_tail: String,
+    system_end: String,
+    platform_block: String,
+    deck_block: String,
+    media_block: String,
+    memory_head: String,
+    memory_rewrite: String,
+    memory_verify: String,
+    memory_end: String,
+    form_system_override: String,
+    form_generic_override: String,
+    form_head: String,
+    form_answered: String,
+    form_discovery: String,
+    form_generic: String,
+    form_transcript: String,
+    mcp_head: String,
+    mcp_tail: String,
+    continuation_head: String,
+    continuation_tail: String,
     runtime_tool: String,
     token_yes: String,
     token_no: String,
@@ -109,10 +135,16 @@ fn language_name(tag: &str) -> &str {
 }
 
 /// `composeSystemPrompt` for a plain run: slim core, claude, design mode, no skill, design
-/// system, metadata, memory, critique or intent signal; the locale and the user-level custom
-/// instructions are what change it. Project-level instructions are not an input: the daemon's
-/// legacy inputs leave them out (and a project with them is not taken here).
-pub(crate) fn system_prompt(locale: Option<&str>, user_instructions: &str) -> String {
+/// system, metadata or critique; the locale, the user-level custom instructions, the personal memory
+/// (OD-B19) and the conversation's latched deck, media and platform signals (OD-B19) are what change
+/// it. Project-level instructions are not an input: the daemon's legacy inputs leave them out (and a
+/// project with them is not taken here).
+pub(crate) fn system_prompt(
+    locale: Option<&str>,
+    user_instructions: &str,
+    signals: &intent::Signals,
+    memory: &memory::Memory,
+) -> String {
     let t = text();
     let mut out = t.system_head.clone();
     if let Some(tag) = prompt_locale(locale) {
@@ -123,12 +155,35 @@ pub(crate) fn system_prompt(locale: Option<&str>, user_instructions: &str) -> St
         out.push_str(SEP);
     }
     out.push_str(&t.system_middle);
+    let body = js_trim(&memory.body);
+    if !body.is_empty() {
+        out.push_str(&t.memory_head);
+        out.push_str(body);
+        if memory.rewrite {
+            out.push_str(&t.memory_rewrite);
+        }
+        if memory.verify {
+            out.push_str(&t.memory_verify);
+        }
+        out.push_str(&t.memory_end);
+    }
     let user = js_trim(user_instructions);
     if !user.is_empty() {
         out.push_str(&t.user_instructions_head);
         out.push_str(user);
     }
     out.push_str(&t.system_tail);
+    // The turn-variable blocks, in the daemon's order (`slimTurnVariableParts`).
+    for (on, block) in [
+        (signals.platform, &t.platform_block),
+        (signals.deck, &t.deck_block),
+        (signals.media, &t.media_block),
+    ] {
+        if on {
+            out.push_str(block);
+        }
+    }
+    out.push_str(&t.system_end);
     out
 }
 
@@ -299,14 +354,95 @@ pub(crate) fn workspace_hint(cwd: Option<&str>, files: &[Entry], folders: &[Entr
     lines.join("\n")
 }
 
-/// `composeChatUserRequestForAgent(message, currentPrompt, { skipTranscript, previousTurnTaskList })`
-/// for a turn with no form answers and no lost session to continue; OD-B17 (card 4d): the task list an
-/// earlier turn declared goes first when any of it is still open.
+/// server.ts `FORM_ANSWERS_HEADER_RE`, as JavaScript reads it.
+fn form_answers_header() -> &'static Regex {
+    static HEADER: OnceLock<Regex> = OnceLock::new();
+    HEADER.get_or_init(|| {
+        intent::js_regex(
+            r"^\s*\[form answers(?:\s*[\x{2014}\-:]\s*([^\]\r\n]+))?\]\s*(?:\r?\n|$)",
+            true,
+        )
+    })
+}
+
+/// The id of the form whose answers this prompt submits (`(match[1] || 'form').trim()`, then only
+/// `[\w.-]`), when it is one.
+fn form_id(prompt: &str) -> Option<String> {
+    let captures = form_answers_header().captures(prompt)?;
+    let raw = captures.get(1).map_or("form", |m| m.as_str());
+    let raw = Some(js_trim(raw))
+        .filter(|r| !r.is_empty())
+        .unwrap_or("form");
+    let id: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+        .collect();
+    Some(if id.is_empty() { "form".to_owned() } else { id })
+}
+
+/// The legacy `formOverride` (server.ts startChatRun) for a turn whose current prompt submits a
+/// form's answers: the strong override for the discovery and task-type forms, the generic one else.
+pub(crate) fn form_override(current_prompt: &str) -> &'static str {
+    let t = text();
+    match form_id(current_prompt)
+        .map(|id| id.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("discovery" | "task-type") => &t.form_system_override,
+        Some(_) => &t.form_generic_override,
+        None => "",
+    }
+}
+
+/// `formAnswerTransitionForCurrentPrompt`.
+fn form_transition(current_prompt: &str) -> Option<String> {
+    let t = text();
+    let trimmed = js_trim(current_prompt);
+    if trimmed.is_empty() {
+        return None;
+    }
+    let id = form_id(trimmed)?;
+    let lower = id.to_ascii_lowercase();
+    let last = if lower == "discovery" || lower == "task-type" {
+        &t.form_discovery
+    } else {
+        &t.form_generic
+    };
+    Some(
+        [
+            t.form_head.as_str(),
+            trimmed,
+            "",
+            &fill(&t.form_answered, &[("FORM_ID", &id)]),
+            last,
+        ]
+        .join("\n"),
+    )
+}
+
+/// `renderResumeContinuationContext(originalRequest)`.
+fn continuation_context(original: Option<&str>) -> Option<String> {
+    let request = js_trim(original?);
+    if request.is_empty() {
+        return None;
+    }
+    let t = text();
+    Some(format!(
+        "{}{request}{}",
+        t.continuation_head, t.continuation_tail
+    ))
+}
+
+/// `composeChatUserRequestForAgent(message, currentPrompt, { skipTranscript, previousTurnTaskList,
+/// resumeContinuationOriginalRequest })`: OD-B17 (card 4d): the task list an earlier turn declared goes
+/// first when any of it is still open; OD-B19: a turn of submitted form answers gets the transition
+/// block, and OD-B18 (card 2b) a continuation the daemon could not resume names the request first.
 pub(crate) fn user_request(
     message: &str,
     current_prompt: &str,
     resuming: bool,
     task_list: &[todo_recall::RecalledTodo],
+    continuation: Option<&str>,
 ) -> String {
     let source = if resuming { current_prompt } else { message };
     let body = if js_trim(source).is_empty() {
@@ -314,10 +450,19 @@ pub(crate) fn user_request(
     } else {
         source.to_owned()
     };
-    match todo_recall::render(task_list) {
-        Some(recall) => format!("{recall}\n\n{body}"),
-        None => body,
+    let mut parts: Vec<String> = Vec::new();
+    parts.extend(continuation_context(continuation));
+    parts.extend(todo_recall::render(task_list));
+    match form_transition(current_prompt) {
+        None => parts.push(body),
+        Some(transition) if resuming => parts.push(transition),
+        Some(transition) => {
+            parts.push(transition);
+            parts.push(text().form_transcript.clone());
+            parts.push(body);
+        }
     }
+    parts.join("\n\n")
 }
 
 /// A resumed turn: the stable prompt hash the session was last sent (`agent_sessions`), if any.
@@ -344,6 +489,21 @@ pub(crate) struct Input<'a> {
     pub resume: Option<Resume>,
     /// OD-B17: the task list an earlier turn of the conversation last declared, whole.
     pub task_list: &'a [todo_recall::RecalledTodo],
+}
+
+/// OD-B19 (card 3c): what startChatRun derives for a turn beyond [`Input`]; the default is a plain
+/// turn's (no signal, no memory, no connected MCP server, no continuation).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Extra<'a> {
+    /// The conversation's latched intent signals ([`intent::latch`] of [`intent::fresh`]).
+    pub signals: intent::Signals,
+    /// The personal memory ([`memory::read`]).
+    pub memory: memory::Memory,
+    /// The enabled external MCP servers holding a live token ([`mcp::servers`] `.connected`).
+    pub mcp_connected: &'a [mcp::Server],
+    /// OD-B18 (card 2b): the request a refused session was working on, when this turn continues it
+    /// (`resumeContinuationOriginalRequest`).
+    pub resume_continuation_original_request: Option<&'a str>,
 }
 
 /// The composed prompt and what the run records of it.
@@ -389,8 +549,18 @@ pub(crate) fn prompt_cache(resume: Option<&Resume>, hash: &str) -> Js {
 
 /// The daemon's legacy prompt for a plain turn, with its telemetry and cache record.
 pub(crate) fn compose(input: &Input<'_>) -> Composed {
+    compose_with(input, &Extra::default())
+}
+
+/// The daemon's legacy prompt for a turn with what startChatRun derived for it.
+pub(crate) fn compose_with(input: &Input<'_>, extra: &Extra<'_>) -> Composed {
     let t = text();
-    let daemon_system = system_prompt(input.locale, input.user_instructions);
+    let daemon_system = system_prompt(
+        input.locale,
+        input.user_instructions,
+        &extra.signals,
+        &extra.memory,
+    );
     let runtime_tool = runtime_tool_prompt(input.daemon_url, input.tool_token);
     // The body's `systemPrompt` is never sent on a turn taken here: the third stable part is empty.
     let stable = [daemon_system.as_str(), runtime_tool.as_str(), ""]
@@ -405,13 +575,16 @@ pub(crate) fn compose(input: &Input<'_>) -> Composed {
     let cache = prompt_cache(input.resume.as_ref(), &stable_hash);
     let [done, next, focus] = host_protocol(input.done_key, input.locale);
     let client_system = trimmed_join([done.as_str(), next.as_str(), focus.as_str()]);
-    let client_instruction = trimmed_join([client_system.as_str()]);
+    let mcp_directive = mcp::directive(extra.mcp_connected);
+    let client_instruction = trimmed_join([mcp_directive.as_str(), client_system.as_str()]);
     let cwd_hint = workspace_hint(input.cwd, input.files, input.folders);
+    let form_override = form_override(input.current_prompt);
     let request = user_request(
         input.message,
         input.current_prompt,
         resuming,
         input.task_list,
+        extra.resume_continuation_original_request,
     );
     let instruction = trimmed_join([
         if include_stable {
@@ -429,12 +602,14 @@ pub(crate) fn compose(input: &Input<'_>) -> Composed {
     let mut prompt = String::new();
     if !instruction.is_empty() {
         prompt.push_str("# Instructions (read first)\n\n");
+        prompt.push_str(form_override);
         prompt.push_str(&instruction);
         prompt.push_str(&cwd_hint);
         prompt.push_str(&t.echo_guard);
         prompt.push_str("\n\n---\n");
-    } else if !cwd_hint.is_empty() {
+    } else if !cwd_hint.is_empty() || !form_override.is_empty() {
         prompt.push_str("# Instructions\n\n");
+        prompt.push_str(form_override);
         prompt.push_str(&cwd_hint);
         prompt.push_str(&t.echo_guard);
         prompt.push_str("\n\n---\n");
@@ -446,7 +621,7 @@ pub(crate) fn compose(input: &Input<'_>) -> Composed {
     let sections = [
         Section {
             kind: "formOverride",
-            content: "",
+            content: form_override,
             metadata: None,
         },
         Section {

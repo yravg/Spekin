@@ -32,44 +32,58 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
         let s = |key: &str| i[key].as_str().unwrap_or_default();
         let (files, folders) = (entries(&i["files"]), entries(&i["folders"]));
         let task_list = task_list(&i["taskList"]);
+        // OD-B19: a turn with derived inputs is derived here too, and checked against the daemon's.
+        let derived = (!case["derived"].is_null()).then(|| derive(name, i, &case["derived"]));
+        let extra = derived.as_ref().map_or_else(Extra::default, |d| Extra {
+            signals: d.signals,
+            memory: d.memory.clone(),
+            mcp_connected: &d.mcp.connected,
+            resume_continuation_original_request: i["continuation"].as_str(),
+        });
         let resume = match i["resume"]["stored"].as_str() {
             None => None,
             Some(stored) => {
                 resumed += 1;
-                let current = compose(&Input {
-                    locale: i["locale"].as_str(),
-                    user_instructions: s("userInstructions"),
-                    daemon_url: s("daemonUrl"),
-                    tool_token: i["toolToken"].as_bool().unwrap_or_default(),
-                    done_key: s("doneKey"),
-                    cwd: i["cwd"].as_str(),
-                    files: &files,
-                    folders: &folders,
-                    message: s("message"),
-                    current_prompt: s("currentPrompt"),
-                    resume: None,
-                    task_list: &task_list,
-                })
+                let current = compose_with(
+                    &Input {
+                        locale: i["locale"].as_str(),
+                        user_instructions: s("userInstructions"),
+                        daemon_url: s("daemonUrl"),
+                        tool_token: i["toolToken"].as_bool().unwrap_or_default(),
+                        done_key: s("doneKey"),
+                        cwd: i["cwd"].as_str(),
+                        files: &files,
+                        folders: &folders,
+                        message: s("message"),
+                        current_prompt: s("currentPrompt"),
+                        resume: None,
+                        task_list: &task_list,
+                    },
+                    &extra,
+                )
                 .stable_hash;
                 Some(Resume {
                     stored_hash: (stored == "same").then_some(current),
                 })
             }
         };
-        let composed = compose(&Input {
-            locale: i["locale"].as_str(),
-            user_instructions: s("userInstructions"),
-            daemon_url: s("daemonUrl"),
-            tool_token: i["toolToken"].as_bool().unwrap_or_default(),
-            done_key: s("doneKey"),
-            cwd: i["cwd"].as_str(),
-            files: &files,
-            folders: &folders,
-            message: s("message"),
-            current_prompt: s("currentPrompt"),
-            resume,
-            task_list: &task_list,
-        });
+        let composed = compose_with(
+            &Input {
+                locale: i["locale"].as_str(),
+                user_instructions: s("userInstructions"),
+                daemon_url: s("daemonUrl"),
+                tool_token: i["toolToken"].as_bool().unwrap_or_default(),
+                done_key: s("doneKey"),
+                cwd: i["cwd"].as_str(),
+                files: &files,
+                folders: &folders,
+                message: s("message"),
+                current_prompt: s("currentPrompt"),
+                resume,
+                task_list: &task_list,
+            },
+            &extra,
+        );
         assert_eq!(
             composed.prompt,
             case["composedPrompt"].as_str().unwrap_or_default(),
@@ -92,6 +106,200 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
         );
     }
     assert!(resumed >= 3, "{resumed} resumed turns");
+    let derived = cases.iter().filter(|c| !c["derived"].is_null()).count();
+    assert!(derived >= 40, "{derived} turns with derived inputs");
+}
+
+const CONVERSATION: &str = "meranti-chat";
+
+/// What the Rust derivations give for a recorded turn.
+struct Derived {
+    signals: intent::Signals,
+    memory: memory::Memory,
+    mcp: mcp::Servers,
+}
+
+fn signals_value(s: &intent::Signals) -> Value {
+    serde_json::from_str(&s.json()).expect("signals JSON")
+}
+
+fn servers_value(list: &[mcp::Server]) -> Value {
+    Value::Array(
+        list.iter()
+            .map(|s| serde_json::json!({ "id": s.id, "label": s.label }))
+            .collect(),
+    )
+}
+
+/// The turn's data directory as the golden wrote it (whole-second mtimes).
+fn data_dir(files: &Value) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("a data directory");
+    for f in files.as_array().into_iter().flatten() {
+        let path = dir.path().join(f["path"].as_str().expect("path"));
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, f["content"].as_str().expect("content")).expect("write");
+        if let Some(ms) = f["mtimeMs"].as_u64() {
+            std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .and_then(|file| {
+                    file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms))
+                })
+                .expect("mtime");
+        }
+    }
+    dir
+}
+
+/// The latch on a conversations table holding the stored record (or no row).
+fn latch(signals: &Value, fresh: intent::Signals) -> (intent::Signals, Option<String>) {
+    let db = rusqlite::Connection::open_in_memory().expect("db");
+    db.execute_batch("CREATE TABLE conversations (id TEXT PRIMARY KEY, intent_signals_json)")
+        .expect("table");
+    if signals["noRow"].as_bool() != Some(true) {
+        db.execute(
+            "INSERT INTO conversations (id, intent_signals_json) VALUES (?1, ?2)",
+            rusqlite::params![CONVERSATION, signals["stored"].as_str()],
+        )
+        .expect("row");
+    }
+    let latched = intent::latch(&db, CONVERSATION, fresh).expect("latch");
+    let after = db
+        .query_row(
+            "SELECT intent_signals_json FROM conversations WHERE id = ?1",
+            [CONVERSATION],
+            |r| r.get::<_, Option<String>>(0),
+        )
+        .ok()
+        .flatten();
+    (latched, after)
+}
+
+fn derive(name: &str, i: &Value, record: &Value) -> Derived {
+    let s = |key: &str| i[key].as_str().unwrap_or_default();
+    let texts = [
+        intent::user_authored(s("message")),
+        intent::user_authored(s("currentPrompt")),
+    ];
+    assert_eq!(
+        serde_json::json!(texts),
+        record["userTexts"],
+        "{name}: user texts"
+    );
+    let fresh = intent::fresh(s("message"), s("currentPrompt"));
+    assert_eq!(
+        signals_value(&fresh),
+        record["fresh"],
+        "{name}: fresh signals"
+    );
+    let (signals, after) = latch(&i["signals"], fresh);
+    assert_eq!(
+        signals_value(&signals),
+        record["signals"],
+        "{name}: latched signals"
+    );
+    assert_eq!(
+        after.as_deref(),
+        record["storedAfter"].as_str(),
+        "{name}: stored signals"
+    );
+    let dir = data_dir(&i["data"]);
+    let cfg = memory::config(dir.path());
+    assert_eq!(
+        serde_json::json!({
+            "enabled": cfg.enabled,
+            "chatExtractionEnabled": cfg.chat_extraction,
+            "profile": cfg.profile,
+            "rewrite": cfg.rewrite,
+            "verify": cfg.verify,
+        }),
+        record["memoryConfig"],
+        "{name}: memory config"
+    );
+    let memory = memory::read(dir.path()).expect("memory");
+    assert_eq!(
+        memory.body,
+        record["memoryBody"].as_str().unwrap_or_default(),
+        "{name}: memory"
+    );
+    let now = i["nowMs"].as_f64().expect("nowMs");
+    let mcp = mcp::servers(dir.path(), now, false).expect("MCP servers");
+    assert_eq!(
+        servers_value(&mcp.enabled),
+        record["mcp"]["enabled"],
+        "{name}: enabled MCP"
+    );
+    assert_eq!(
+        servers_value(&mcp.connected),
+        record["mcp"]["connected"],
+        "{name}: connected MCP"
+    );
+    Derived {
+        signals,
+        memory,
+        mcp,
+    }
+}
+
+/// OD-B19: a turn the daemon would refresh an MCP token for is refused; the others derive as recorded.
+#[test]
+fn derivations_alone_are_the_daemons() {
+    let golden = golden();
+    let list = golden["derivations"].as_array().expect("derivations");
+    assert!(list.len() >= 2);
+    let mut refused = 0;
+    for d in list {
+        let (name, i, record) = (
+            d["name"].as_str().unwrap_or_default(),
+            &d["input"],
+            &d["derived"],
+        );
+        let dir = data_dir(&i["data"]);
+        let got = mcp::servers(dir.path(), i["nowMs"].as_f64().expect("nowMs"), false);
+        if record["mcp"]["refused"].as_bool() == Some(true) {
+            refused += 1;
+            assert!(got.is_err(), "{name}: refused");
+        } else {
+            let got = got.expect("MCP servers");
+            assert_eq!(
+                servers_value(&got.connected),
+                record["mcp"]["connected"],
+                "{name}"
+            );
+        }
+    }
+    assert!(refused >= 1);
+}
+
+/// OD-B19: the exact detectors agree with the daemon on every recorded text.
+#[test]
+fn the_intent_detectors_are_the_daemons() {
+    let golden = golden();
+    for s in golden["signals"].as_array().expect("signals") {
+        let text = s["text"].as_str().unwrap_or_default();
+        let user = intent::user_authored(text);
+        let got = intent::detect(&[&user, &user]);
+        let want = serde_json::json!({
+            "deck": s["deck"], "media": s["media"], "platform": s["platform"], "devicePlatform": s["devicePlatform"],
+        });
+        assert_eq!(signals_value(&got), want, "signals of {text:?}");
+    }
+}
+
+/// OD-B19: what this port does not read the way the daemon would is refused, never guessed.
+#[test]
+fn unsure_inputs_are_refused() {
+    let dir = data_dir(&serde_json::json!([
+        { "path": "memory/MEMORY.md", "content": "- [A](user_a.md)\n" },
+        { "path": "memory/user_a.md", "content": "---\nname: A\ntags:\n  - x\n---\nbody" },
+        { "path": "mcp-config.json", "content": "{\"servers\":[{\"id\":\"a\",\"transport\":\"http\",\"url\":\"https://user@host.example/\"}]}" },
+    ]));
+    assert!(memory::read(dir.path()).is_err());
+    assert!(mcp::servers(dir.path(), 0.0, false).is_err());
+    assert_eq!(
+        mcp::servers(dir.path(), 0.0, true),
+        Ok(mcp::Servers::default())
+    );
 }
 
 /// A golden case's `taskList` (the whole snapshot an earlier turn declared), if any.
