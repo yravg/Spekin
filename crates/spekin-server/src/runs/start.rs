@@ -679,8 +679,8 @@ fn legacy_deck(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
 /// OD-B19 (card 3c): the engine's settings a legacy prompt reads: the user-level custom instructions,
 /// or why the start is the daemon's: chat memory extraction (it writes memory before the prompt and
 /// after the run), a memory entry this port does not read as the daemon does, an MCP configuration it
-/// may read differently or whose token the daemon would refresh over the network, an enabled external
-/// MCP server (claude's `.mcp.json` write is not ported yet), instructions over 5,000 UTF-16 units.
+/// may read differently or whose token the daemon would refresh over the network, instructions over
+/// 5,000 UTF-16 units. Enabled external MCP servers go to the project `.mcp.json` at spawn.
 pub(crate) fn legacy_settings(runs: &Path) -> Result<String, String> {
     let data = runs.parent().unwrap_or(runs);
     if prompt::memory::config(data).chat_extraction {
@@ -689,15 +689,9 @@ pub(crate) fn legacy_settings(runs: &Path) -> Result<String, String> {
     prompt::memory::read(data).map_err(|why| {
         format!("personal memory this server does not read as the engine does ({why})")
     })?;
-    let servers = prompt::mcp::servers(data, now(), false).map_err(|why| {
+    prompt::mcp::servers(data, now(), false).map_err(|why| {
         format!("an MCP configuration this server does not read as the engine does ({why})")
     })?;
-    if !servers.enabled.is_empty() {
-        return Err(
-            "a computer with enabled external MCP servers (claude's .mcp.json write is not ported)"
-                .into(),
-        );
-    }
     let instructions = std::fs::read(data.join("app-config.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
@@ -836,7 +830,7 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
     }
     // OD-B19 (card 3c): a legacy deck turn gets the daemon's craft references (craft.ts), not ported.
     if !ask.od_next {
-        legacy_deck(&projects, &ask).map_err(refuse)?;
+        legacy_deck(projects, &ask).map_err(refuse)?;
     }
     // OD-B19 (card 3c): a legacy turn reads the memory and MCP servers its prompt names.
     ask.user_instructions = if ask.od_next {
@@ -1794,6 +1788,45 @@ impl Job {
     /// servers holding a live token, and for a `resumeContinuation` whose session cannot be resumed the
     /// request the stored session was working on (`resolveResumeContinuationSeed`,
     /// `userRequestBeforeAssistantMessage`).
+    /// OD-B19: the project `.mcp.json` claude loads, as the daemon writes it before each spawn
+    /// (server.ts 14146-14185): the enabled external MCP servers into a managed project's cwd, or a
+    /// stale file unlinked when none is enabled. A failed write or unlink is only logged.
+    fn project_mcp_json(&self, cwd: &Path) {
+        let data = self
+            .projects
+            .runs()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let projects_dir = data.join("projects");
+        if !prompt::mcp::managed_project_cwd(
+            &cwd.to_string_lossy(),
+            &projects_dir.to_string_lossy(),
+        ) {
+            return;
+        }
+        let Ok(servers) = prompt::mcp::servers(&data, now(), false) else {
+            return;
+        };
+        let target = cwd.join(".mcp.json");
+        match prompt::mcp::claude_mcp_json(&servers) {
+            Some(text) => {
+                let written =
+                    std::fs::create_dir_all(cwd).and_then(|()| std::fs::write(&target, text));
+                if let Err(e) = written {
+                    eprintln!("[mcp-config] failed to write project .mcp.json: {e}");
+                }
+            }
+            None => {
+                if let Err(e) = std::fs::remove_file(&target)
+                    && e.kind() != std::io::ErrorKind::NotFound
+                {
+                    eprintln!("[mcp-config] failed to remove stale .mcp.json: {e}");
+                }
+            }
+        }
+    }
+
     fn legacy_inputs(&self, ctx: &session::Context, continuing: bool) -> Legacy {
         if self.on_od_next() {
             return Legacy::default();
@@ -2087,6 +2120,7 @@ impl Job {
             run_start_ms,
             baseline_entry,
         };
+        self.project_mcp_json(&cwd);
         let mut command = tokio::process::Command::new(&self.bin);
         command
             .args(&argv)
