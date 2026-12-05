@@ -2174,7 +2174,7 @@ The card routes the create only if 3e and 3f are both at 100%. 3e is, for first 
 
 #### What still blocks `rust` as the default
 
-Run card 3f (3f-1 to 3f-3) and routing the create (3g); until then `npm run app` turns the rollout off for `rust`. As before: run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata.
+Run card 3f (3f-1 to 3f-3) and routing the create (3g): done in OD-B15. Still: run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata.
 
 #### Status
 
@@ -2192,10 +2192,10 @@ Run card 3f (3f-1 to 3f-3) and routing the create (3g); until then `npm run app`
 
 #### Left, as cards
 
-1. **Run card 3f-1, the production continuation:** `prepareMarkerContinuation`, `composeOdNextMarkerProductionTurn`, `composeColdProductionBundle`, and the continuation run with its lineage, started by Rust after its own marker turn; then call `settle` with `may_continue_here` true. Golden: a mock reply with the marker.
-2. **Run card 3f-2, the follow-up create:** the follow-up task with `continued_from_task_execution_id` and the prior transcript in its bundle (the OD-B11 composer refuses it today).
-3. **Run card 3f-3, the resumed delta** for OD Next follow-ups (`composeResumedRequest` with `agent_sessions`). Golden: Rust after Rust.
-4. **Card 3g, route the create:** drop the opt-in, stop turning the rollout off for `rust` in `tools/app/lib.mjs`, and update the od-b11 and od-b12 proofs, which expect the refusal.
+1. **Run card 3f-1, the production continuation:** `prepareMarkerContinuation`, `composeOdNextMarkerProductionTurn`, `composeColdProductionBundle`, and the continuation run with its lineage, started by Rust after its own marker turn; then call `settle` with `may_continue_here` true. Golden: a mock reply with the marker. Done in OD-B15.
+2. **Run card 3f-2, the follow-up create:** the follow-up task with `continued_from_task_execution_id` and the prior transcript in its bundle (the OD-B11 composer refuses it today). Done in OD-B15.
+3. **Run card 3f-3, the resumed delta** for OD Next follow-ups (`composeResumedRequest` with `agent_sessions`). Golden: Rust after Rust. Done in OD-B15.
+4. **Card 3g, route the create:** drop the opt-in, stop turning the rollout off for `rust` in `tools/app/lib.mjs`, and update the od-b11 and od-b12 proofs, which expect the refusal. Done in OD-B15.
 5. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`.
 
 #### Not checked
@@ -2207,6 +2207,80 @@ Run card 3f (3f-1 to 3f-3) and routing the create (3g); until then `npm run app`
 - Task types other than discovery end to end; `observe` mode.
 - A Rust server restart during an OD Next run.
 - OpenDesign's own screens starting an OD Next run with `SPEKIN_ENGINE_RUNS=rust`.
+
+### OD-B15: OD Next follow-up turns in Rust, the create routed (5 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-b15-od-next-follow-ups` (or `main` once its pull request is merged). Read AGENTS.md, then this section with its "What still blocks `rust` as the default" and "Left, as cards". Next step: **card 4c, the deliverable syntax check in Rust** (then 4d, 2, 3c, 4b, 5, 6, one card per pull request). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test -p spekin-server --release`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/prompt-golden.mjs`, `node tools/parity/run-start-golden.mjs` (20/20), the other goldens in `tools/parity/`, and the live proofs od-b9 to od-b15 in both modes (`SPEKIN_ENGINE_RUNS=daemon|rust node tools/e2e/live/od-b15.mjs`, ports 5471/9471/9472).
+
+Run cards 3f-1 to 3f-3 and card 3g, behind `SPEKIN_ENGINE_RUNS=rust`. The default stays `daemon`. With `rust`, the Rust server now takes every start the engine's OD Next rollout takes: the first turn, the production run after a production-ready marker, and follow-up turns, on a conversation Rust started or one the daemon started. `SPEKIN_RUNS_OD_NEXT=daemon` leaves them to the daemon (the old opt-in `take` is gone).
+
+#### What was built
+
+- `runs/prompt/od_next_follow.rs` (new): the production turn (`composeOdNextMarkerProductionTurn`, XML `open_design_request_turn`, stage production), the cold production bundle (`composeColdProductionBundle`), the resumed delta (`composeResumedRequest`, null when the stable instructions changed), the hand-off transcript (`strategyHandoffTranscript`), the final-text identity JSON. 7 tests replay `runs/golden/od_next_follow.json`.
+- `runs/od_next_run.rs`: `task_of_run`, `continue_production` (one IMMEDIATE transaction: the plan run settles plan_ready with reason "continued", the task moves to production/running, the production run row is written with its lineage and cold text), `keep_resume_text`. Unit test `a_marker_reply_hands_the_task_to_its_production_run`.
+- `runs/start.rs`: after a marker reply the server starts the production run itself (ids `odnext_assistant_`/`odnext_run_` from the task, its fingerprint, the transport diagnostic, resume or cold start), latches the production intent signals on the conversation, and sends `OD_NEXT_CONTINUATION_FAILED` and fails the task if the hand-off cannot be written (never a marker reply settled with no production run). A later turn resolves the task of the latest reply (`od_next_follow_of`) and creates the follow-up task with `continued_from_task_execution_id` and the transcript in its bundle (`od_next_create.rs`). `persist.rs`: `claim_assistant` for the production reply. `live.rs`: an empty `clientType` is not written.
+- Card 3g: `main.rs` takes OD Next starts unless `SPEKIN_RUNS_OD_NEXT=daemon`; `tools/app/lib.mjs` no longer turns the rollout off for `rust` (`rolloutFor` removed; both servers read the shell's setting, the engine's default `active` when unset).
+- Mock claude: `[mock:ready]` replies a plan with the marker; a production turn writes index.html.
+
+#### Decision: the create is routed (card 3g)
+
+3f-1 to 3f-3 are equal with the daemon in every scenario and proof (below), so the opt-in is dropped. One writer per run holds: Rust refuses (the daemon takes the start) when its create cannot be prepared, when the claude CLI is missing, when the earlier task is still running or plan_ready, when its bundle is another version, when the latest reply has no OD Next task, and when the transcript holds an artifact or question form. The daemon's `automaticOdNextFallbackDecision` (runtime detection throwing, prestart preparation failing) is therefore reached the daemon's own way: Rust leaves such a start to it.
+
+#### Compared, and how
+
+- `tools/parity/run-start-golden.mjs`: 3 new scenarios with the rollout on: `od-next marker` (turn 1 SSE 19/19, prompt 77,880 bytes; production run SSE 19/19, prompt 7,236 bytes; 3/3 messages), `od-next follow-up` (Rust after Rust: turn 2 SSE 24/24, resumed delta 2,618 bytes; 5/5 messages, 1/1 sessions), `od-next after daemon` (Rust after the daemon, same numbers). Records compared: prompts, SSE, status, journal, state.json, task executions and runs with lineage, messages, agent_sessions, files. Legacy scenarios now set `OD_NEXT_STRATEGY_ROLLOUT=off` themselves (they relied on the app's default). 20/20 equal.
+- `tools/parity/prompt-golden.mjs`: 8 production turns, 4 cold production bundles, 4 follow-up bundles, 8 resumed deltas (3 full bundles, where the stable instructions changed), 5 hand-off transcripts, from the daemon's own code; 6/6 files current.
+- `tools/e2e/live/od-b15.mjs`: what each mode leaves (prompts, tasks, runs with lineage, replies, write evidence, devloop rows, journals, status `strategyTask` and `taskTelemetry`, state.json) normalised and compared: 10/10 equal.
+
+#### Known differences and limits
+
+- Rust grants no tool token (card 4b): the stable prompt hash in promptCache differs from the daemon's; the prompt bytes are equal. od-b11 now notes this instead of comparing it in the rust mode.
+- The cold production transport (no session to resume) is covered by prompt-golden only; every live run and scenario resumed.
+- The deliverable syntax diagnostic (card 4c) is not sent by Rust, as in OD-B14.
+- Only effective mode `active` is taken; `observe` stays the daemon's.
+
+#### What still blocks `rust` as the default
+
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs, sub-agent coverage), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata. OD Next follow-ups and the routing (3f, 3g) no longer block.
+
+#### Status
+
+| Item | Status | Commit |
+|---|---|---|
+| 3f-1 production continuation | done | 8ff29f1, a17c182 |
+| 3f-2 follow-up create | done | a17c182 |
+| 3f-3 resumed delta | done | a17c182 |
+| 3g route the create | done | 72bad76, 4e9924c |
+| live proof od-b15 | done | 172f3a8 |
+| `rust` as the default | open | (cards above) |
+
+Overall: done, part open (the default stays `daemon`).
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `npm run gate` exit 0; `npm run gate:od:fixture` exit 0 (runs ported 100%).
+- `cargo test -p spekin-server --release`: 296 passed, 0 failed; `cargo clippy --release --all-targets -- -D warnings` clean; `cargo fmt --check` clean.
+- run-start-golden 20/20; prompt-golden 32 cases, OD Next 65 cases, OD-B15 cases as above, 6/6 files current; od-next-create-golden 43 environments x 6 turns, 2/2 current; artifact-fs 61 tree + 13 path cases; produced 38; html-versions 48; deliverable 140; usage 503; timing 430; status 135; question-form 1,021; claude-stream 534 stream cases; preview golden current.
+- od-b15 both modes passed: prompts 77,879/7,236/2,618 bytes, both chat turns by Rust in the rust mode (rust 2, daemon 0) and by the daemon in the daemon mode, records equal 10/10, 0 page errors, no sideways scroll (1440 <= 1440), Ctrl+C left no process.
+- Earlier proofs, both modes, all passed: od-b9 (rust: rust 2, daemon 1), od-b10, od-b11 (updated: rust mode now taken by Rust, prompt 1,103/1,103 lines equal), od-b12 (updated: create compared in 134 values, equal across modes), od-b13 (9/9), od-b14 (updated: the follow-up is Rust's in the rust mode, 9/9).
+
+#### Left, as cards
+
+1. **Card 4c:** the deliverable syntax check in Rust (`diagnostic:deliverable_syntax_validation`).
+2. **Card 4b:** the tool token, so the stable prompt hash matches.
+3. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`.
+4. Then 4d, 2, 3c, 5, 6 as listed in "What still blocks".
+
+#### Not checked
+
+- A real claude CLI: only the mock claude.
+- Windows and Linux on this machine (GitHub CI runs Linux).
+- The cold production transport end to end (prompt-golden only).
+- `OD_NEXT_CONTINUATION_FAILED` end to end (a hand-off that cannot be written); unit paths only.
+- A Rust server restart between a marker reply and its production run.
+- `observe` mode and task types other than discovery end to end.
+- OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
+- `npm run e2e:live` as a whole (the lead runs it).
 
 ## Not checked yet
 
