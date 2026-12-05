@@ -98,9 +98,10 @@ add('DESIGN.md created', { files: base }, { files: { ...base, 'DESIGN.md': f('# 
 add('design.md in a subfolder edited', { files: { 'systems/yard/design.md': f('# v1\n') } }, { files: { 'systems/yard/design.md': f('# v2\n', T1) } });
 add('DESIGN.md touched only', { files: { 'DESIGN.md': f('# d\n') } }, { files: { 'DESIGN.md': f('# d\n', T1) } });
 add('design-ish names that are not DESIGN.md', { files: {} }, { files: { 'my-design.md': f('x', T1), 'DESIGN.MD': f('upper', T1), 'docs/Design.Md': f('mixed', T1), 'design.md.bak': f('bak', T1) } });
+// No two names in one tree may differ only by case: macOS disks fold case, Linux (CI) does not.
 add('preview modules', { files: { 'preview/index.html': f(page('shell')) } }, { files: {
   'preview/index.html': f(page('shell 2'), T1), 'preview/colors.html': f(page('colors'), T1), 'preview/type.htm': f(page('type'), T1),
-  'ds/preview/buttons.html': f(page('buttons'), T1), 'preview/sub/deep.html': f(page('deep'), T1), 'Preview/Upper.HTML': f(page('upper'), T1),
+  'ds/preview/buttons.html': f(page('buttons'), T1), 'preview/sub/deep.html': f(page('deep'), T1), 'kit/PREVIEW/Upper.HTML': f(page('upper'), T1),
   'previews/x.html': f(page('x'), T1),
 } });
 add('valid manifest sidecar makes a markdown export an artifact', { files: base }, { files: { ...base,
@@ -198,7 +199,7 @@ add('dot entries', { files: { '.git/HEAD': f('ref') } }, { files: {
 add('ignored directories', { files: {} }, { files: {
   'node_modules/pkg/index.html': f(page('nm'), T1), 'a/node_modules/x.js': f('x', T1), 'dist/index.html': f(page('dist'), T1),
   'build/b.css': f('b', T1), '.next/n.html': f('n', T1), '.cache/c.png': f('c', T1), '.turbo/t.js': f('t', T1), '.tmp/t.html': f('t', T1),
-  'Dist/kept.html': f(page('kept'), T1), 'BUILD/kept.css': f('kept', T1), 'deep/er/dist/no.html': f('no', T1),
+  'sub/Dist/kept.html': f(page('kept'), T1), 'sub/BUILD/kept.css': f('kept', T1), 'deep/er/dist/no.html': f('no', T1),
   'dist.html': f(page('file named dist'), T1), 'node_modules.md': f('file', T1),
 } });
 add('deep nesting', { files: { 'a/b/c/d/e/f/g.html': f(page('g')) } }, { files: {
@@ -222,7 +223,7 @@ add('unreadable other file', { files: { 'secret.txt': f('a', T0, 0o000) } }, { f
 add('unreadable directory', { files: { 'locked/a.html': f(page('a')) }, dirs: { locked: 0o000 } }, { files: { 'locked/a.html': f(page('a')), 'open.html': f(page('o'), T1) }, dirs: { locked: 0o000 } });
 add('symlinks are skipped', { files: { 'real/a.html': f(page('a')) } }, { files: { 'real/a.html': f(page('a')) }, links: { 'link.html': 'real/a.html', 'linkdir': 'real', 'dangling.png': 'nope.png' } });
 add('sort order of names', { files: {} }, { files: {
-  'b.html': f('b', T1), 'B.html': f('B', T1), 'a.html': f('a', T1), '_x.html': f('_', T1), '10.html': f('10', T1), '9.html': f('9', T1),
+  'c.html': f('c', T1), 'B.html': f('B', T1), 'a.html': f('a', T1), '_x.html': f('_', T1), '10.html': f('10', T1), '9.html': f('9', T1),
   '\u00e9t\u00e9.html': f('e', T1), 'Z/z.html': f('z', T1), 'a-b.html': f('ab', T1), 'a.b.html': f('a.b', T1), '~t.html': f('~', T1),
 } });
 add('backslashes in names', { files: {} }, { files: { 'preview\\x.html': f('px', T1), 'sub\\DESIGN.md': f('d', T1), 'a\\b.css': f('c', T1), 'one\\root.html': f('r', T1) } });

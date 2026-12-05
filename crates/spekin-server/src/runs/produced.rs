@@ -2287,7 +2287,14 @@ mod tests {
         check("counts", counts.stringify(), &want_counts);
         let tables = expected.get("tables").expect("tables");
         for t in DUMPED {
-            check(t, table(&db, t).stringify(), tables.get(t).expect("table"));
+            let mut found = table(&db, t);
+            let mut want = tables.get(t).expect("table").clone();
+            if t == "workspace_artifacts" {
+                for rows in [&mut found, &mut want] {
+                    without_dir_sizes(rows, Path::new(&project));
+                }
+            }
+            check(t, found.stringify(), &want);
         }
         check(
             "blob files",
@@ -2295,6 +2302,24 @@ mod tests {
             expected.get("blobFiles").expect("blob files"),
         );
         failures
+    }
+
+    /// A directory's stat size depends on the file system (96 on APFS, 4096 on ext4), so a
+    /// `workspace_artifacts` row for a directory is compared without its `current_size`.
+    fn without_dir_sizes(rows: &mut Js, project: &Path) {
+        let Js::Arr(rows) = rows else { return };
+        for row in rows {
+            let Js::Arr(cols) = row else { continue };
+            let is_dir = cols
+                .get(2)
+                .and_then(Js::as_array)
+                .and_then(|pair| pair.get(1))
+                .and_then(Js::as_str)
+                .is_some_and(|path| project.join(path).is_dir());
+            if is_dir && cols.len() > 6 {
+                cols[6] = Js::Str("<directory size>".to_owned());
+            }
+        }
     }
 
     #[test]
