@@ -64,6 +64,7 @@ pub(crate) struct FinalizeInput<'a> {
 /// `DeliverableSyntaxFinalizationOutcome`: `None` for `skip`; else the validation (with its
 /// `finalization`), the action, and for a warning its location, reason and refusal.
 #[derive(Debug, Clone)]
+#[cfg_attr(not(test), allow(dead_code))] // The run keeps the validation; the golden test reads all.
 pub(crate) struct Outcome {
     pub action: &'static str,
     pub validation: Js,

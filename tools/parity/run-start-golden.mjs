@@ -69,6 +69,12 @@ const SCENARIOS = [
   // OD-B15 (run cards 3f-1 to 3f-3): a plan reply with the production-ready marker and the production
   // run that follows it; a follow-up on it with the resumed delta (Rust after Rust); the same
   // follow-up after the daemon's marker turn and production run (Rust after the daemon).
+  // OD-B16 (cards 4c, 4e): the deliverable syntax check ('write' above is the valid page), a page the
+  // safe fixer repairs, one it refuses, a legacy run that writes files and shows no text.
+  { name: 'syntax repaired', tree: true, message: 'Make a gate log page [mock:syntaxfix]' },
+  { name: 'syntax refused', tree: true, message: 'Make a gate log page [mock:syntaxbad]' },
+  { name: 'empty answer', tree: true, message: 'Make a gate log page [mock:quiet]' },
+  { name: 'od-next syntax repaired', tree: true, message: 'Make a gate log page [mock:syntaxfix]', rollout: 'active' },
   { name: 'od-next marker', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]' }] },
   { name: 'od-next follow-up', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]' }, { message: 'Change it [mock:v2]' }] },
   { name: 'od-next after daemon', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]', by: 'daemon' }, { message: 'Change it [mock:v2]' }] },
@@ -97,6 +103,7 @@ const NORMALISED = [
   'OD-B12, the OD Next create Rust writes on its own data folder: the run done key inside the bundle text (<od-production-ready key="...">): <key>; the strategy task rows\' revision and display timing, which the agent start sets and a create does not, are compared in the replay and left out here',
   'the status answer is compared as JSON values, its key order not (as the OD-B8 parity gate reads answers); the run folder, events and rows keep the order compared',
   'OD-B13, the end of a run: file times in milliseconds inside JSON text (mtime, and createdAt in a pretty-printed version manifest): <time>; the project\'s files are listed as [path, text] pairs so the version ids in their names are numbered as ids',
+  'OD-B16, the deliverable syntax check: its durations measured on the clock (keys ending in DurationMs: checkerDurationMs, repairDurationMs, safeFixProposalDurationMs, repairWindowDurationMs, repairToDeliveryDurationMs, repairToTerminalDurationMs): <ms>',
   'OD-B14, the end of an OD Next run: the span times inside a task run\'s display timing JSON ("start", "end"): <time>',
   'OD-B15, follow-up turns: run done keys inside text (key="...", "key is ..."): <key>; the production run\'s assistant message and client request ids (odnext_assistant_ + 32 hex, odnext_run_ + 40 hex, hashes of the task id): <odnext_assistant>, <odnext_run>',
 ];
@@ -106,14 +113,12 @@ const EXCLUDED = {
   state: {
     analyticsTelemetry: 'run card 6 (telemetry)',
     terminalLifecycle: 'run card 6 (telemetry)',
-    deliverableSyntaxValidation: 'the deliverable syntax check (web-syntax@1, Babel; the card after OD-B13)',
     producedFiles: 'run card 6 (the tool stream\'s file list, telemetry)',
   },
   start: { toolTokenExpiresAt: 'the tool token (the card after OD-B13: the tool endpoints in Rust)' },
-  end: { deliverableSyntaxValidation: 'the deliverable syntax check (web-syntax@1, Babel; the card after OD-B13)' },
-  diagnostics: { deliverable_syntax_validation: 'the deliverable syntax check (web-syntax@1, Babel; the card after OD-B13)' },
+  end: {},
+  diagnostics: {},
   status: {
-    deliverableSyntaxValidation: 'the deliverable syntax check (web-syntax@1, Babel; the card after OD-B13)',
     terminalLifecycle: 'run card 6', analyticsTelemetry: 'run card 6',
   },
   // Measured from analyticsTelemetry, which comes with its card.
@@ -225,6 +230,8 @@ async function scenario(engine, sc, server, ports) {
       odNext: sc.rollout ? rows('SELECT snapshot_id FROM strategy_task_executions') : null,
       // OD-B14 (run card 3e): the strategy rows at the end of the run: settlement, revision, timing, write evidence.
       strategyRows: sc.rollout ? strategyRows(db) : undefined,
+      // OD-B16: the project's files after the run (the safe fixer's repair), for the syntax scenarios.
+      projectFiles: sc.tree ? Object.entries(projectTree(join(data, 'od', 'projects', id))) : undefined,
       create,
     };
     db.close();
@@ -645,6 +652,8 @@ function normalise(side) {
   const walk = (v, key, parent) => {
     if (typeof v === 'number') {
       if (/^(durationMs|elapsedMs|firstTokenMs|duration_ms)$/.test(key ?? '')) return '<ms>';
+      // OD-B16: the syntax check's measured durations (checkerDurationMs, repairDurationMs, ...).
+      if (/.DurationMs$/.test(key ?? '')) return '<ms>';
       // A measured duration in the status diagnostics: { durationMs: { value, ... } }.
       if (key === 'value' && /DurationMs$|^durationMs$/.test(parent ?? '')) return '<ms>';
       if (/^(childPid|processGroupId)$/.test(key ?? '')) return '<pid>';
@@ -750,6 +759,7 @@ for (const sc of RUN) {
   // Both sides on the same ports: the engine's address is in the prompt.
   const ports = { odPort: await freePort(), apiPort: await freePort(), webPort: await freePort() };
   const daemon = await scenario('daemon', sc, server, ports);
+  if (process.env.SPEKIN_PARITY_TRACE) console.error('daemon side done: ' + name);
   if (dump && daemon.strategyRows) {
     mkdirSync(dump, { recursive: true });
     writeFileSync(join(dump, name + '.daemon.rows.json'), JSON.stringify(daemon.strategyRows, null, 1));
@@ -800,6 +810,18 @@ for (const sc of RUN) {
     delete daemon.create;
     delete rust.create;
   }
+  // OD-B16: what the compared records say of the syntax check and the empty answer.
+  const syntaxNote = (() => {
+    const all = daemon.sse.frames;
+    const end = all.find((f) => f.event === 'end')?.data;
+    const v = end?.deliverableSyntaxValidation;
+    const parts = [];
+    if (v) parts.push('syntax ' + v.finalization?.initialStatus + ' -> ' + v.status + ', ' + v.finalization?.action + (v.finalization?.reason ? ' ' + v.finalization.reason : '') + (v.finalization?.committedRepairRules?.length ? ' (' + v.finalization.committedRepairRules.join(', ') + ')' : ''));
+    if (all.some((f) => f.event === 'diagnostic' && f.data?.type === 'deliverable_syntax_validation')) parts.push('diagnostic sent');
+    if (all.some((f) => f.data?.name === 'filesystem_empty_answer_autofilled')) parts.push('empty answer autofilled');
+    if (daemon.projectFiles) parts.push(daemon.projectFiles.length + ' project files compared');
+    return parts.length ? '; ' + parts.join(', ') : '';
+  })();
   const [d, r] = [normalise(exclude(daemon)), normalise(exclude(rust))];
   d.promptRecords = dp;
   r.promptRecords = rp;
@@ -820,7 +842,7 @@ for (const sc of RUN) {
     failed++;
     console.log('FAIL ' + name + ' (' + counts + '): ' + diff.length + ' difference(s)');
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
-  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', daemon = rust; Rust started it; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + ')' : ', daemon = rust)'));
+  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', daemon = rust; Rust started it; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + syntaxNote + ')' : ', daemon = rust' + syntaxNote + ')'));
 }
 console.log(failed ? failed + ' of ' + RUN.length + ' scenario(s) differ' : 'run-start parity: ' + RUN.length + '/' + RUN.length + ' scenarios equal');
 process.exit(failed ? 1 : 0);

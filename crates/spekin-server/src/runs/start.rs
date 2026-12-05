@@ -43,7 +43,9 @@ use super::live::{Frame, LiveRun, Record};
 use super::persist::{self, Pending, Turns};
 use super::prompt;
 use super::session;
-use super::{artifact_fs, deliverable, html_versions, od_next_create, od_next_run, produced};
+use super::{
+    artifact_fs, deliverable, html_versions, od_next_create, od_next_run, produced, syntax,
+};
 use crate::AppState;
 use crate::projects::{self, EngineProjects, Refusal};
 
@@ -848,6 +850,8 @@ pub(crate) async fn start(
         artifact_count: 0.0,
         artifact_paths: None,
         deliverable: Vec::new(),
+        deliverable_syntax_repair: None,
+        deliverable_syntax_validation: None,
         touched_paths: None,
         od_next: od_next.as_ref().map(|c| super::live::OdNextFields {
             snapshot_id: c.minted.snapshot_id.clone(),
@@ -1141,6 +1145,11 @@ struct EndInput {
     run_start_ms: f64,
     baseline_entry: Option<String>,
     succeeded: bool,
+    /// OD-B16: OpenDesign's checkout, whose daemon's parsers the syntax check asks.
+    od_root: Option<PathBuf>,
+    /// OD-B16: for an OD Next run, whether its task is a discovery task (the deliverable check's
+    /// `allowIndependentOutput` and `allowMultipleOutputCandidates`).
+    od_next_discovery: Option<bool>,
 }
 
 /// What the end of a run found.
@@ -1156,6 +1165,8 @@ struct EndWork {
     /// OD-B14: a succeeded run's deliverable verdict (`finalizeSuccessfulRunDeliverable`), and the
     /// record's fields it sets (`setDeliverableValidation`).
     deliverable: Option<(bool, Vec<(String, Js)>)>,
+    /// OD-B16: the syntax check's validation (`deliverableSyntaxValidation`), when it ran.
+    syntax: Option<Js>,
 }
 
 fn project_metadata(db: &rusqlite::Connection, project: &str) -> Option<Js> {
@@ -1218,10 +1229,35 @@ fn end_of_run(input: &EndInput) -> EndWork {
         artifact_count: touched,
         touched_paths: Some(&paths),
         baseline_entry_file: input.baseline_entry.as_deref(),
-        allow_independent_output: false,
-        allow_multiple_output_candidates: false,
+        allow_independent_output: input.od_next_discovery.is_some(),
+        allow_multiple_output_candidates: input.od_next_discovery == Some(true),
     });
     work.deliverable = Some((found.valid(), deliverable_pairs(&found)));
+    // OD-B16 (card 4c): the host syntax check of the delivered page, and its safe repair
+    // (`finalizeSuccessfulRunDeliverable`), before the artifacts and versions read the files.
+    let enabled = syntax::finalizer_enabled(
+        std::env::var("OD_DELIVERABLE_SYNTAX_FINALIZER").ok().as_deref(),
+    );
+    if found.valid() && enabled {
+        let node = on_path("node").unwrap_or_else(|| PathBuf::from("node"));
+        let od_root = input.od_root.clone().unwrap_or_default();
+        let mut oracle = syntax::oracle::NodeOracle::new(node, &od_root);
+        let mut clock = syntax::SystemClock(std::time::Instant::now());
+        let entry = found.linked_page().or(found.entry_file());
+        let outcome = syntax::finalize(
+            &syntax::FinalizeInput {
+                artifact_kind: found.artifact_kind(),
+                project_root: &folder,
+                entry_file: entry,
+                related_paths: &diff.render_dependency_touched_paths,
+                process_tree_quiescent: true,
+                previous_metrics: None,
+            },
+            &mut oracle,
+            &mut clock,
+        );
+        work.syntax = outcome.map(|o| o.validation);
+    }
     if found.valid()
         && found.linked_page().is_some()
         && found.entry_file() == input.baseline_entry.as_deref()
@@ -1330,6 +1366,18 @@ fn end_of_run(input: &EndInput) -> EndWork {
         }
     }
     work
+}
+
+/// OD-B16: `filesystemEmptyAnswerFallbackText(fileNames)`.
+fn empty_answer_text(names: &[String]) -> String {
+    match names {
+        [] => "Wrote project files.".to_owned(),
+        [one] => format!("Wrote {one}."),
+        [.., last] if names.len() <= 3 => {
+            format!("Wrote {} and {last}.", names[..names.len() - 1].join(", "))
+        }
+        _ => format!("Wrote {}, and {} files total.", names[..3].join(", "), names.len()),
+    }
 }
 
 /// OD-B13: the deliverable verdict a status read gives a run that has none yet
@@ -1906,6 +1954,9 @@ impl Job {
             }
             if self.on_od_next() {
                 self.observe_writes(&ev, &ty, seen);
+            } else if ty == "tool_use" || ty == "artifact" {
+                // OD-B16 (card 4e): the written file names of a legacy run's empty answer.
+                seen.tool_events.push(ev.clone());
             }
             stamp_tool_timing(&mut ev, now());
             if ty == "usage" {
@@ -1996,6 +2047,16 @@ impl Job {
         }
         // OD-B13: the end of the run on disk: sidecars, the artifact outcome, and on success the
         // produced files, chat artifact rows and AI versions (`end_of_run`).
+        // OD-B16: read before the literal below, whose `run_id` holds the run's lock to its end.
+        let od_next_discovery = self.on_od_next().then(|| {
+            let inner = self.run.lock();
+            inner
+                .record
+                .strategy_rollout_decision
+                .get("taskType")
+                .and_then(Js::as_str)
+                == Some("discovery")
+        });
         let end_input = EndInput {
             projects: self.projects.clone(),
             ask: self.ask.clone(),
@@ -2004,6 +2065,8 @@ impl Job {
             run_start_ms: turn.run_start_ms,
             baseline_entry: turn.baseline_entry.clone(),
             succeeded: status == "succeeded",
+            od_root: self.od_root.clone(),
+            od_next_discovery,
         };
         let work = tokio::task::spawn_blocking(move || end_of_run(&end_input))
             .await
@@ -2011,6 +2074,18 @@ impl Job {
         // OD-B14: the write evidence of an OD Next run, from the diff or else the tool stream.
         if self.on_od_next() {
             self.finish_evidence(&work, seen);
+        }
+        // OD-B16: the syntax check's verdict on the run, persisted, then its diagnostic.
+        if let Some(validation) = &work.syntax {
+            {
+                let mut inner = self.run.lock();
+                if let Some(repair) = validation.get("repairState") {
+                    inner.record.deliverable_syntax_repair = Some(repair.clone());
+                }
+                inner.record.deliverable_syntax_validation = Some(validation.clone());
+            }
+            self.run.save();
+            self.send(pending, "diagnostic", &syntax::diagnostic_event(validation));
         }
         if let Some((message, details)) = &work.html_failure {
             self.send(
@@ -2084,7 +2159,8 @@ impl Job {
             .with("status", status)
             .with("exit_code", code.map_or(Js::Null, Js::Num));
         self.send(pending, "diagnostic", &close);
-        if self.on_od_next() && status == "succeeded" {
+        // OD-B16 (card 4e): legacy runs too, as the daemon does for every filesystem run.
+        if status == "succeeded" {
             self.empty_answer(pending, seen);
         }
         self.flush(pending);
@@ -2102,6 +2178,12 @@ impl Job {
             inner.record.signal.clone_from(&signal);
             inner.record.updated_at = terminal;
             inner.record.terminal_at = Some(terminal);
+            // OD-B16: `beforeFinish` freezes the syntax repair window at the terminal time.
+            if let Some(validation) = inner.record.deliverable_syntax_validation.as_mut()
+                && let Some(metrics) = validation.get("metrics").cloned()
+            {
+                validation.set("metrics", syntax::record_delivery(&metrics, terminal));
+            }
             inner.record.ended_with_unfinished_work = unfinished;
             inner.record.artifact_count = work.artifact_count;
             inner.record.artifact_paths.clone_from(&work.artifact_paths);
@@ -2130,9 +2212,19 @@ impl Job {
             ),
             None => end,
         };
-        let end = end
+        let mut end = end
             .with("failureCategory", Js::Null)
-            .with("failureDetail", Js::Null)
+            .with("failureDetail", Js::Null);
+        {
+            let inner = self.run.lock();
+            if let Some(repair) = &inner.record.deliverable_syntax_repair {
+                end.set("deliverableSyntaxRepair", repair.clone());
+            }
+            if let Some(validation) = &inner.record.deliverable_syntax_validation {
+                end.set("deliverableSyntaxValidation", validation.clone());
+            }
+        }
+        let end = end
             .with("failureAction", Js::Null)
             .with("retryable", Js::Null);
         let end = self.with_task_end(end, terminal, status);
@@ -3005,7 +3097,8 @@ impl Job {
     }
 
     /// `filesystem_empty_answer_autofilled`: a succeeded run that showed no text but wrote files.
-    /// The fallback text itself goes through the finished reply filter, which holds it for good.
+    /// On an OD Next run the fallback text goes through the finished reply filter, which holds it for
+    /// good; a legacy run (OD-B16) shows it (`filesystemEmptyAnswerFallbackText`).
     fn empty_answer(&self, pending: &mut Pending, seen: &Seen) {
         if !od_next_run::js_trim(&seen.visible).is_empty() {
             return;
@@ -3026,9 +3119,18 @@ impl Job {
                 .with("fileCount", count)
                 .with(
                     "files",
-                    Js::Arr(names.into_iter().take(8).map(Js::Str).collect()),
+                    Js::Arr(names.iter().take(8).cloned().map(Js::Str).collect()),
                 ),
         );
+        if !self.on_od_next() {
+            self.send(
+                pending,
+                "agent",
+                &Js::obj()
+                    .with("type", "text_delta")
+                    .with("delta", empty_answer_text(&names)),
+            );
+        }
     }
 
     /// Once the run is over: the devloop rows' `tokens_used`.

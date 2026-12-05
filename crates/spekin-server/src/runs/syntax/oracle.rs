@@ -5,6 +5,7 @@
 //! daemon's `node_modules`) and keeps every rule around them in Rust. A test replays recorded answers
 //! (`TapeOracle`) so it needs neither node nor the daemon's build.
 
+#[cfg(test)]
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -243,6 +244,7 @@ impl Drop for NodeOracle {
     }
 }
 
+#[cfg(test)]
 /// Recorded answers, keyed by the request's JSON text; with `live`, a miss is asked and recorded.
 pub(crate) struct TapeOracle<'a> {
     pub tape: BTreeMap<String, Value>,
@@ -250,6 +252,7 @@ pub(crate) struct TapeOracle<'a> {
     pub misses: usize,
 }
 
+#[cfg(test)]
 impl Oracle for TapeOracle<'_> {
     fn ask(&mut self, request: &Value) -> Result<Value, String> {
         let key = request.to_string();
@@ -266,6 +269,7 @@ impl Oracle for TapeOracle<'_> {
     }
 }
 
+#[cfg(test)]
 fn preview(text: &str) -> String {
     text.chars().take(120).collect()
 }

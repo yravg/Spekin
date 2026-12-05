@@ -11,6 +11,10 @@
 //   [mock:failwrite]   rewrite index.html, version 4, then exit 1
 //   [mock:ready]       (OD-B15) an OD Next plan that ends with the run's production-ready marker
 //                      (the key the prompt names); the production turn after it writes index.html
+//   [mock:syntaxfix]   (OD-B16) write index.html with a script missing a closing paren (the
+//                      daemon's safe fixer repairs it)
+//   [mock:syntaxbad]   (OD-B16) write index.html with a stray closing brace (the fixer refuses)
+//   [mock:quiet]       (OD-B16) write index.html and answer with no text (the empty-answer fallback)
 //   [mock:steer]       (OD-B13) wait up to 20 s for one more stream-json user line (a steer), keep it
 //                      in .mock/steer-<time>.txt and answer with it, write nothing
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
@@ -299,7 +303,7 @@ if (newest(planningAt)) await planning(text.slice(planningAt));
 if (newest(editAt)) await editElement(text.slice(editAt));
 if (newest(takesAt)) await takes(text.slice(takesAt));
 
-const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready)\]/g)];
+const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet)\]/g)];
 // OD-B15: an OD Next production turn (resumed, or the cold bundle that quotes the plan) builds.
 const production = /<open_design_request_turn [^>]*stage="production"/.test(text) || text.includes('Resume the accepted plan');
 const mode = production ? 'v1' : marks.length ? marks[marks.length - 1][1] : 'v1';
@@ -314,10 +318,13 @@ if (mode === 'fail' || mode === 'failwrite') {
 const slow = mode === 'slow' || mode === 'stopwrite';
 
 const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
-const write = async (version) => {
-  await writeFile(file, page(version));
+// OD-B16: the page with a syntax error in its script, for the deliverable syntax check.
+const SCRIPT = "document.body.dataset.script = 'ran';";
+const broken = (kind) => page(1).replace(SCRIPT, SCRIPT + (kind === 'syntaxfix' ? "\nconsole.log('Meranti Yard gate log';" : '\n}'));
+const write = async (version, content = page(version)) => {
+  await writeFile(file, content);
   events.push(
-    { type: 'tool_call', obs_id: 'toolu_mock_write_' + version, name: 'Write', input: { file_path: file, content: page(version) } },
+    { type: 'tool_call', obs_id: 'toolu_mock_write_' + version, name: 'Write', input: { file_path: file, content } },
     { type: 'tool_result', obs_id: 'toolu_mock_write_' + version, output: 'File written', status: 'ok' },
   );
 };
@@ -385,6 +392,10 @@ else if (mode === 'stopwrite') {
   await write(3);
   talk();
 } else if (mode === 'md') events.push({ type: 'report', content: MARKDOWN });
+else if (mode === 'syntaxfix' || mode === 'syntaxbad') {
+  await write(1, broken(mode));
+  events.push({ type: 'report', content: 'Drew the gate log as index.html.' });
+} else if (mode === 'quiet') await write(1);
 else {
   const version = mode === 'v2' ? 2 : 1;
   await write(version);
