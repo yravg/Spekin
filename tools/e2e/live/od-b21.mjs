@@ -238,6 +238,14 @@ function screenshot(bar, back) {
   return PNG.sync.write(png);
 }
 
+/** Task folders still under the projections root. The daemon and Rust both remove each run's folder
+ * when the run finishes, then the task folder when it is empty, and both leave the empty root. */
+function runProjectionsLeft() {
+  const root = join(data, 'od', 'od-next-run-inputs');
+  if (!existsSync(root)) return [];
+  return readdirSync(root);
+}
+
 /** The frozen attachment copies and their manifest, and whether a run projection was left behind. */
 function frozenInputs() {
   const root = join(data, 'od', 'od-next-task-inputs');
@@ -247,7 +255,7 @@ function frozenInputs() {
   try {
     tasks = readdirSync(root);
   } catch {
-    return { tasks: out, runInputsLeft: existsSync(join(data, 'od', 'od-next-run-inputs')) };
+    return { tasks: out, runInputsLeft: runProjectionsLeft() };
   }
   const loaded = [];
   for (const task of tasks) {
@@ -266,7 +274,7 @@ function frozenInputs() {
   const body = (m) => m.replace(/odnext_[0-9a-f]{32}/g, '');
   loaded.sort((a, b) => body(a.manifest).localeCompare(body(b.manifest)) || Object.keys(a.files).length - Object.keys(b.files).length);
   loaded.forEach((item, i) => { out['task' + (i + 1)] = item; });
-  return { tasks: out, runInputsLeft: existsSync(join(data, 'od', 'od-next-run-inputs')) };
+  return { tasks: out, runInputsLeft: runProjectionsLeft() };
 }
 
 try {
@@ -390,7 +398,7 @@ try {
   const frozen = frozenInputs();
   records.inputs = frozen.tasks;
   records.projection = { left: frozen.runInputsLeft };
-  check(frozen.runInputsLeft === false, 'the run projection folder is gone after the turns');
+  check(frozen.runInputsLeft.length === 0, 'the run projection folder is gone after the turns' + (frozen.runInputsLeft.length ? ': ' + frozen.runInputsLeft.join(', ') : ''));
   check(Object.keys(frozen.tasks).length >= 2, 'frozen task inputs were kept (' + Object.keys(frozen.tasks).length + ' tasks)');
 
   note('run starts: rust ' + starts.rust + ', daemon ' + starts.daemon);
