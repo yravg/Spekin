@@ -15,6 +15,7 @@
 //!
 //! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
 
+pub(crate) mod od_next;
 mod redact;
 mod telemetry;
 
@@ -555,5 +556,7 @@ pub(crate) fn may_be_form_answers(text: &str) -> bool {
         .starts_with("[form answers")
 }
 
+#[cfg(test)]
+mod od_next_tests;
 #[cfg(test)]
 mod tests;

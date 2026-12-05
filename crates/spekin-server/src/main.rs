@@ -85,8 +85,13 @@ async fn main() {
             .filter(|v| !v.is_empty())
             .map(std::path::PathBuf::from);
         state = state.with_engine_runs(root);
-        // OD-B10: the legacy composer is ported, the OD Next bundle is not.
-        if std::env::var("OD_NEXT_STRATEGY_ROLLOUT").as_deref() == Ok("off") {
+        // OD-B10: starts here take the legacy composer, so only an engine whose OD Next rollout is off
+        // hands them over. OD-B11: read as the daemon reads it (rollout.ts `envMode`): unset or blank is
+        // its default (`active`), `observe` and `active` are those modes, any other value is `off`. A
+        // value with non-ASCII white space is never read as off (JavaScript trims more than ASCII).
+        let rollout = std::env::var("OD_NEXT_STRATEGY_ROLLOUT").unwrap_or_default();
+        let mode = rollout.trim_matches(|c: char| c.is_ascii_whitespace());
+        if !mode.is_empty() && mode.is_ascii() && mode != "observe" && mode != "active" {
             state = state.with_od_next_rollout_off();
         }
         if std::env::var("SPEKIN_RUNS_PROMPT_TOOL_TOKEN").as_deref() == Ok("claim") {

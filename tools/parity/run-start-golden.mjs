@@ -48,6 +48,16 @@ const SCENARIOS = [
     body: { locale: 'fr' },
     appConfig: { customInstructions: '  Write for the Meranti Yard gate crew.\nKeep it short.  ' },
   },
+  // OD-B11: the engine's OD Next rollout on (its default). Rust must leave the start to the daemon (the
+  // run itself is not ported) in both modes, and the bundle the agent gets must be the Rust composer's.
+  { name: 'od-next', message: 'Show the notes of the gate log [mock:md]', rollout: 'active' },
+  {
+    name: 'od-next settings',
+    message: 'Show the gate log ]]> for Tuesday [mock:md]',
+    body: { locale: 'zh-CN', model: 'claude-sonnet-4-5' },
+    appConfig: { customInstructions: '  Write for the Meranti Yard gate crew.\nKeep it short.  ' },
+    rollout: 'active',
+  },
 ];
 
 /** What each side is allowed to differ in, and why. Ids and times only. */
@@ -61,6 +71,8 @@ const NORMALISED = [
   'durations measured on the clock (durationMs, elapsedMs, firstTokenMs, and the value of a status diagnostic named ...DurationMs): <ms>',
   'the made-up data folder path: <data>',
   'the agent process id (childPid, processGroupId in the status answer): <pid>',
+  'OD Next task ids (odnext_ + 32 hex): <odnext>',
+  'times in milliseconds inside JSON text, under a key ending in At (the applied snapshot a message keeps): <time>',
   'the status answer is compared as JSON values, its key order not (as the OD-B8 parity gate reads answers); the run folder, events and rows keep the order compared',
 ];
 
@@ -120,7 +132,8 @@ async function scenario(engine, sc, server, ports) {
   linkNodeTools(root);
   const data = join(root, 'data');
   const base = fixtureEnv(root);
-  const env = { ...base, PATH: mock + delimiter + base.PATH };
+  // OD-B11: an explicit rollout reaches both servers (tools/app/lib.mjs), as in the app.
+  const env = { ...base, PATH: mock + delimiter + base.PATH, ...(sc.rollout ? { OD_NEXT_STRATEGY_ROLLOUT: sc.rollout } : {}) };
   const cfg = { root: repo, odDir, data, odDataDir: join(data, 'od'), cloudDataDir: join(data, 'cloud'), cloud: false, ...ports, engineRoutes: 'rust', engineRuns: 'rust' };
   // OD-B10: the app's settings the prompt reads (user-level custom instructions).
   if (sc.appConfig) {
@@ -150,10 +163,13 @@ async function scenario(engine, sc, server, ports) {
     }
     const key = id + '-turn-1';
     const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
-    const at = engine === 'rust' ? API + '/od/api' : OD + '/api';
+    // OD-B11: with the rollout on Rust leaves the start to the daemon, and the web proxy then sends it there.
+    const at = engine === 'rust' && !sc.rollout ? API + '/od/api' : OD + '/api';
     if (engine === 'rust') {
       const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
-      if (served.served !== true) throw new Error('Rust did not take the turn: ' + served.reason);
+      if (sc.rollout) {
+        if (served.served !== false || !/OD Next/.test(served.reason ?? '')) throw new Error('Rust took a turn the OD Next rollout takes: ' + JSON.stringify(served));
+      } else if (served.served !== true) throw new Error('Rust did not take the turn: ' + served.reason);
     }
     const started = await call(at + '/runs', body);
     const runId = JSON.parse(started.text).runId;
@@ -182,6 +198,7 @@ async function scenario(engine, sc, server, ports) {
       project: rows("SELECT id, last_user_query_at, updated_at FROM projects WHERE id = 'meranti-gate'"),
       tables,
       data,
+      odNext: sc.rollout ? rows('SELECT snapshot_id FROM strategy_task_executions') : null,
     };
     db.close();
     return out;
@@ -207,6 +224,45 @@ function mockPrompts(dir) {
  * compared as they are. The records are taken out of state.json and the status answer with a marker
  * in their place, so the key order is still compared.
  */
+
+/**
+ * OD-B11: a turn the OD Next rollout takes (both sides: Rust leaves it to the daemon). The bundle the
+ * agent received, the run's promptTelemetry and promptCache are each checked against the Rust OD Next
+ * composer (the spekin-od-next-prompt binary) given this side's turn: the same body, settings, engine
+ * address, applied snapshot and done key. They must be equal byte for byte; then the parts that cover
+ * the key and the snapshot id (fingerprints, redacted sizes, the exact-send SHA-256) are marked and
+ * the rest is compared between the sides as usual.
+ */
+function odNextRecords(side, sc, ports, server) {
+  const t = side.state.promptTelemetry;
+  if (!t?.odNextExactSend || !side.state.promptCache) throw new Error(side.engine + ': no OD Next promptTelemetry or promptCache');
+  if (side.prompts.length !== 1) throw new Error(side.engine + ': the mock received ' + side.prompts.length + ' prompts');
+  const sent = side.prompts[0].replace(/^user\nuser\ntext\n/, '');
+  const key = /<od-production-ready key="([0-9a-f]{16})" \/>/.exec(sent)?.[1];
+  const snapshotId = side.odNext?.[0]?.snapshot_id;
+  if (!key || !snapshotId) throw new Error(side.engine + ': no done key or applied snapshot in the OD Next turn');
+  const input = { odRoot: odDir, locale: sc.body?.locale ?? null, model: sc.body?.model ?? null, userInstructions: sc.appConfig?.customInstructions ?? '', daemonUrl: 'http://127.0.0.1:' + ports.odPort, snapshotId, doneKey: key, currentPrompt: sc.message, toolToken: true };
+  const ran = spawnSync(join(dirname(server), 'spekin-od-next-prompt'), [], { input: JSON.stringify(input), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  if (ran.status !== 0) throw new Error('spekin-od-next-prompt: ' + ran.stderr);
+  const rust = JSON.parse(ran.stdout);
+  if (rust.refused) throw new Error(side.engine + ': the Rust composer refused the turn: ' + rust.refused);
+  if (rust.prompt !== sent) throw new Error(side.engine + ': the Rust OD Next bundle is not the one the agent received (' + Buffer.byteLength(rust.prompt) + ' vs ' + Buffer.byteLength(sent) + ' bytes)');
+  if (JSON.stringify(rust.promptTelemetry) !== JSON.stringify(t)) throw new Error(side.engine + ': the Rust promptTelemetry is not the run\'s');
+  if (JSON.stringify(rust.promptCache) !== JSON.stringify(side.state.promptCache)) throw new Error(side.engine + ': the Rust promptCache is not the run\'s');
+  const checked = '<checked: equal to the Rust composer>';
+  for (const field of ['promptFingerprint', 'stackFingerprint', 'redactedBytes']) t[field] = checked;
+  for (const s of t.sections) { s.fingerprint = checked; s.redactedBytes = checked; }
+  t.odNextExactSend.sha256 = checked;
+  const swap = (s) => s.split(key).join('<key>').split(snapshotId).join('<snapshot>');
+  const records = { prompt: swap(sent).split(side.data).join('<data>'), promptBytes: Buffer.byteLength(sent), rustComposer: 'equal', promptTelemetry: t, promptCache: side.state.promptCache, statusPromptCache: sortedKeys(side.status.promptCache) };
+  side.state.promptTelemetry = '<promptTelemetry>';
+  side.state.promptCache = '<promptCache>';
+  side.status.promptCache = '<promptCache>';
+  delete side.prompts;
+  delete side.odNext;
+  return records;
+}
+
 /** The status answer is compared without key order (NORMALISED). */
 const sortedKeys = (v) => Object.fromEntries(Object.keys(v ?? {}).sort().map((k) => [k, v[k]]));
 
@@ -294,6 +350,7 @@ function normalise(side) {
     if (typeof v === 'string') {
       let s = v.split(data).join('<data>');
       s = s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, (u) => { if (!ids.has(u)) ids.set(u, '<id' + (ids.size + 1) + '>'); return ids.get(u); });
+      s = s.replace(/\bodnext_[0-9a-f]{32}\b/g, '<odnext>').replace(/("[A-Za-z]+At":)\d{12,}/g, '$1"<time>"');
       s = s.replace(/\bmsg_[0-9a-f]{24}\b/g, '<msg>').replace(/\b[0-9a-f]{64}\b/g, '<sha256>').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>');
       if (/^[0-9a-f]{16}$/.test(s)) s = '<key>';
       return s;
@@ -326,14 +383,14 @@ for (const sc of SCENARIOS) {
   const ports = { odPort: await freePort(), apiPort: await freePort(), webPort: await freePort() };
   const daemon = await scenario('daemon', sc, server, ports);
   const rust = await scenario('rust', sc, server, ports);
-  if (rust.startedBy !== 'rust') throw new Error('the Rust start did not come from Rust');
+  if (rust.startedBy !== (sc.rollout ? 'daemon' : 'rust')) throw new Error(sc.rollout ? 'Rust started a turn the OD Next rollout takes' : 'the Rust start did not come from Rust');
   delete daemon.startedBy;
   delete rust.startedBy;
   if (dump) {
     mkdirSync(dump, { recursive: true });
     for (const side of [daemon, rust]) writeFileSync(join(dump, name + '.' + side.engine + '.raw.json'), JSON.stringify({ prompts: side.prompts, promptTelemetry: side.state.promptTelemetry, promptCache: side.state.promptCache, statusCache: side.status.executionDiagnostics?.cache, statusPromptCache: side.status.promptCache }, null, 1));
   }
-  const [dp, rp] = [promptRecords(daemon), promptRecords(rust)];
+  const [dp, rp] = sc.rollout ? [odNextRecords(daemon, sc, ports, server), odNextRecords(rust, sc, ports, server)] : [promptRecords(daemon), promptRecords(rust)];
   const [d, r] = [normalise(exclude(daemon)), normalise(exclude(rust))];
   d.promptRecords = dp;
   r.promptRecords = rp;
@@ -354,7 +411,7 @@ for (const sc of SCENARIOS) {
     failed++;
     console.log('FAIL ' + name + ' (' + counts + '): ' + diff.length + ' difference(s)');
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
-  } else console.log('ok   ' + name + ' (' + counts + ', daemon = rust)');
+  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', the daemon started it in both modes; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides)' : ', daemon = rust)'));
 }
 console.log(failed ? failed + ' of ' + SCENARIOS.length + ' scenario(s) differ' : 'run-start parity: ' + SCENARIOS.length + '/' + SCENARIOS.length + ' scenarios equal');
 process.exit(failed ? 1 : 0);

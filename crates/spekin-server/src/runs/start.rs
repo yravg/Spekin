@@ -322,7 +322,7 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<(Ask, Pat
     }
     if !state.od_next_rollout_off {
         return Err(refuse(
-            "an engine whose OD Next rollout is not off (the OD Next bundle is not ported)".into(),
+            "an engine whose OD Next rollout is not off (OD Next runs are not ported: the bundle is, runs/prompt/od_next.rs, the run around it is not)".into(),
         ));
     }
     let mut ask = ask;

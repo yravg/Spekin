@@ -4,6 +4,8 @@ description = "Spekin HTTP API (Axum). Loads data, calls spekin-core, never hold
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+# OD-B11: `cargo run -p spekin-server` runs the server; src/bin/spekin-od-next-prompt.rs is a parity tool.
+default-run = "spekin-server"
 
 [dependencies]
 spekin-core = { path = "../spekin-core" }
