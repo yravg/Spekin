@@ -31,6 +31,8 @@ pub(crate) struct Context {
     pub stored_stable_hash: Option<String>,
     pub stored_sections: Option<Vec<(String, String)>>,
     pub invalidation: Option<&'static str>,
+    /// OD-B19: the stored row's cursor (`storedLastMessageId`), present even when the guard refused it.
+    pub stored_last_message: Option<String>,
 }
 
 /// `getAgentSessionRecord(db, conversation, 'claude')`.
@@ -138,6 +140,7 @@ pub(crate) fn resolve(
             None
         },
         invalidation: reason,
+        stored_last_message: record.as_ref().and_then(|r| r.last_message_id.clone()),
     })
 }
 

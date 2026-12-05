@@ -1021,6 +1021,8 @@ pub(crate) struct CreateTurn<'a> {
     pub prior_transcript: &'a str,
     /// OD-B15: the task a follow-up continues (`continued_from_task_execution_id`).
     pub continued_from: Option<&'a str>,
+    /// OD-B19: the project's metadata (a Spekin project's), stated in the bundle.
+    pub metadata: Option<&'a Js>,
 }
 
 /// Everything a create writes and answers.
@@ -1165,6 +1167,7 @@ pub(crate) fn plan(
         current_prompt: turn.current_prompt,
         prior_transcript: turn.prior_transcript,
         tool_token: true,
+        metadata: turn.metadata,
     })?;
     let bundle = composed.prompt;
     let bundle = bundle.as_str();
@@ -1524,12 +1527,15 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
     }
     let daemon_url = v["daemonUrl"].as_str().ok_or("no daemonUrl")?;
     let body = serde_json::to_vec(&v["body"]).map_err(|e| format!("body: {e}"))?;
-    let ask = match super::start::eligible(&body, &axum::http::HeaderMap::new()) {
+    let mut ask = match super::start::eligible(&body, &axum::http::HeaderMap::new()) {
         Ok(ask) => ask,
         Err(reason) => return refused(reason),
     };
+    // The OD Next create (a Spekin project's metadata is stated in its bundle).
+    ask.od_next = true;
     let mut db = Connection::open(od_data.join("app.sqlite"))
         .map_err(|e| format!("the engine database: {e}"))?;
+    let metadata = super::start::project_metadata_of(&db, &ask.project);
     // A replay (given ids, nothing written) reads a create the daemon already made, so the turn's
     // records are no longer those of a first turn.
     let replay = v.get("minted").is_some_and(serde_json::Value::is_object)
@@ -1577,6 +1583,7 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default(),
         continued_from: v.get("continuedFrom").and_then(serde_json::Value::as_str),
+        metadata: metadata.as_ref(),
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,

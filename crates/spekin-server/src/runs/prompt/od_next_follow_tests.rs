@@ -29,6 +29,7 @@ fn input(i: &Value) -> Input<'_> {
         current_prompt: s("currentPrompt").unwrap_or_default(),
         prior_transcript: s("priorTranscript").unwrap_or_default(),
         tool_token: i["toolToken"].as_bool().unwrap_or_default(),
+        metadata: None,
     }
 }
 

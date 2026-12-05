@@ -83,6 +83,10 @@ pub(crate) struct Ask {
     /// OD-B15 (run card 3f-2): an OD Next follow-up: the task it continues and its hand-off
     /// transcript (`resolveStrategyHandoff`, `strategyHandoffTranscript`).
     pub od_follow: Option<OdFollow>,
+    /// OD-B19 (card 2b): the body says its message is a continuation directive (`resumeContinuation`).
+    pub resume_continuation: bool,
+    /// OD-B19: the project's metadata on the OD Next path (a Spekin project's), stated in the bundle.
+    pub project_metadata: Option<Js>,
 }
 
 /// OD-B15: the earlier task an OD Next follow-up continues.
@@ -109,6 +113,8 @@ fn plain_value(key: &str, value: &Js) -> bool {
         // OD-B13: the chat sends the conversation so far on a follow-up turn; a legacy turn only
         // carries it into the request fingerprint (OD Next reads it, and the daemon keeps those).
         "priorTranscript" => matches!(value, Js::Null | Js::Str(_)),
+        // OD-B19 (card 2b): a continuation directive (`od run continue`, the chat's Continue).
+        "resumeContinuation" => matches!(value, Js::Null | Js::Bool(_)),
         "sessionMode" => value.as_str() == Some("design"),
         "submission" | "skillId" | "designSystemId" | "reasoning" | "serviceTier" => {
             matches!(value, Js::Null)
@@ -201,6 +207,8 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         fingerprint,
         od_next: false,
         od_follow: None,
+        resume_continuation: body.get("resumeContinuation") == Some(&Js::Bool(true)),
+        project_metadata: None,
     })
 }
 
@@ -390,6 +398,103 @@ fn signals_ok(ask: &Ask) -> &'static str {
     }
 }
 
+/// OD-B19: the project and conversation a turn here may have: a plain project (made through the engine
+/// API without metadata), or, on the OD Next path, a project Spekin's Home and New project make
+/// (`spekin_project`); a plain design conversation of it.
+fn project_and_conversation(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String> {
+    let fail = |e: rusqlite::Error| format!("the engine database: {e}");
+    type Row = (i64, Option<String>, Option<String>);
+    let project: Option<Row> = db
+        .query_row(
+            "SELECT (skill_id IS NULL AND design_system_id IS NULL AND custom_instructions IS NULL), \
+                    metadata_json, applied_plugin_snapshot_id FROM projects WHERE id = ?1",
+            [&ask.project],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(fail)?;
+    let Some((bare, metadata, snapshot)) = project else {
+        return Err("a project the engine does not have".into());
+    };
+    let plain = bare == 1 && metadata.is_none() && snapshot.is_none();
+    let pending: Option<i64> = db
+        .query_row(
+            "SELECT pending_prompt IS NULL FROM projects WHERE id = ?1",
+            [&ask.project],
+            |r| r.get(0),
+        )
+        .map_err(fail)?;
+    let spekin =
+        bare == 1 && ask.od_next && spekin_project(metadata.as_deref(), snapshot.as_deref());
+    if !(plain && pending == Some(1)) && !spekin {
+        return Err(if ask.od_next {
+            "a project with a skill, design system, plugin or metadata other than Spekin's own"
+                .into()
+        } else {
+            "a project with a skill, design system, plugin or metadata (on the legacy composer, which does not compose the plugin, skill, stage and metadata blocks yet)".into()
+        });
+    }
+    let conversation: Option<i64> = db
+        .query_row(
+            "SELECT ((applied_plugin_snapshot_id IS NULL OR applied_plugin_snapshot_id IS ?4) \
+               AND COALESCE(session_mode, 'design') = 'design' \
+               AND (intent_signals_json IS NULL OR intent_signals_json = ?3)) \
+               FROM conversations WHERE id = ?1 AND project_id = ?2",
+            rusqlite::params![ask.conversation, ask.project, signals_ok(ask), snapshot],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(fail)?;
+    if conversation != Some(1) {
+        return Err("a conversation that is not a plain one of this project".into());
+    }
+    Ok(())
+}
+
+/// OD-B19: the project Spekin's Home and New project make (`POST /api/projects` with
+/// `metadata.kind = prototype`, `skipDiscoveryBrief` and a pending prompt): the engine binds it to its
+/// automatic default scenario, `example-web-prototype`, and pins that plugin's snapshot. On the OD
+/// Next path the rollout ignores the pin and the bundle only gains the metadata as a fact
+/// (`project-metadata`); the pending prompt is never read at a run start.
+fn spekin_project(metadata: Option<&str>, snapshot: Option<&str>) -> bool {
+    let Some(Js::Obj(entries)) = metadata.and_then(Js::parse) else {
+        return false;
+    };
+    let ok = entries.iter().all(|(key, value)| match key.as_str() {
+        "kind" => value.as_str() == Some("prototype"),
+        "skipDiscoveryBrief" => matches!(value, Js::Bool(_)),
+        "scenarioBinding" => {
+            let Js::Obj(binding) = value else {
+                return false;
+            };
+            binding.iter().all(|(k, v)| match k.as_str() {
+                "schemaVersion" | "boundAt" => matches!(v, Js::Num(_)),
+                "provenance" => v.as_str() == Some("automatic_default"),
+                "pluginId" => v.as_str() == Some("example-web-prototype"),
+                "taskProfile" => v.as_str() == Some("prototype"),
+                "snapshotId" => v.as_str().is_some() && v.as_str() == snapshot,
+                _ => false,
+            }) && value.get("snapshotId").is_some()
+        }
+        _ => false,
+    });
+    ok && entries.iter().any(|(k, _)| k == "kind")
+        && entries.iter().any(|(k, _)| k == "scenarioBinding")
+}
+
+/// OD-B19: a project's metadata as the OD Next bundle states it (`server.ts` 10556); `None` for a
+/// plain project.
+pub(crate) fn project_metadata_of(db: &rusqlite::Connection, project: &str) -> Option<Js> {
+    db.query_row(
+        "SELECT metadata_json FROM projects WHERE id = ?1",
+        [project],
+        |r| r.get::<_, Option<String>>(0),
+    )
+    .ok()
+    .flatten()
+    .and_then(|m| Js::parse(&m))
+}
+
 /// The records that must be plain for this server to take the turn.
 fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
     let db = projects
@@ -402,36 +507,7 @@ fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
 /// submission or agent session yet (OD-B12 reads it for the OD Next create too).
 pub(crate) fn plain_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String> {
     let fail = |e: rusqlite::Error| format!("the engine database: {e}");
-    let project: Option<(i64, i64)> = db
-        .query_row(
-            "SELECT (skill_id IS NULL AND design_system_id IS NULL AND pending_prompt IS NULL \
-               AND metadata_json IS NULL AND custom_instructions IS NULL \
-               AND applied_plugin_snapshot_id IS NULL), 1 FROM projects WHERE id = ?1",
-            [&ask.project],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()
-        .map_err(fail)?;
-    match project {
-        None => return Err("a project the engine does not have".into()),
-        Some((0, _)) => {
-            return Err("a project with a skill, design system, plugin or metadata".into());
-        }
-        Some(_) => {}
-    }
-    let conversation: Option<i64> = db
-        .query_row(
-            "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design' \
-               AND (intent_signals_json IS NULL OR intent_signals_json = ?3)) \
-               FROM conversations WHERE id = ?1 AND project_id = ?2",
-            rusqlite::params![ask.conversation, ask.project, signals_ok(ask)],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(fail)?;
-    if conversation != Some(1) {
-        return Err("a conversation that is not a plain one of this project".into());
-    }
+    project_and_conversation(db, ask)?;
     let count = |sql: &str, id: &str| -> Result<i64, String> {
         db.query_row(sql, [id], |r| r.get(0)).map_err(fail)
     };
@@ -480,34 +556,7 @@ pub(crate) fn turn_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String
         return plain_in(db, ask);
     }
     // The project, the message ids and the submission as for a first turn.
-    let project: Option<i64> = db
-        .query_row(
-            "SELECT (skill_id IS NULL AND design_system_id IS NULL AND pending_prompt IS NULL \
-               AND metadata_json IS NULL AND custom_instructions IS NULL \
-               AND applied_plugin_snapshot_id IS NULL) FROM projects WHERE id = ?1",
-            [&ask.project],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(fail)?;
-    match project {
-        None => return Err("a project the engine does not have".into()),
-        Some(0) => return Err("a project with a skill, design system, plugin or metadata".into()),
-        Some(_) => {}
-    }
-    let conversation: Option<i64> = db
-        .query_row(
-            "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design' \
-               AND (intent_signals_json IS NULL OR intent_signals_json = ?3)) \
-               FROM conversations WHERE id = ?1 AND project_id = ?2",
-            rusqlite::params![ask.conversation, ask.project, signals_ok(ask)],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(fail)?;
-    if conversation != Some(1) {
-        return Err("a conversation that is not a plain one of this project".into());
-    }
+    project_and_conversation(db, ask)?;
     let count = |sql: &str, id: &str| -> Result<i64, String> {
         db.query_row(sql, [id], |r| r.get(0)).map_err(fail)
     };
@@ -707,6 +756,11 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
             ));
         }
         ask.od_next = true;
+        // OD-B19: a Spekin project's metadata, as the create reads it (server.ts 10556).
+        ask.project_metadata = projects
+            .chat()
+            .ok()
+            .and_then(|db| project_metadata_of(&db, &ask.project));
     }
     ask.user_instructions = engine_settings(&projects.runs()).map_err(refuse)?;
     let bin = state
@@ -972,6 +1026,7 @@ fn od_next_turn(
         user_instructions: &ask.user_instructions,
         prior_transcript: ask.od_follow.as_ref().map_or("", |f| f.transcript.as_str()),
         continued_from: ask.od_follow.as_ref().map(|f| f.task.as_str()),
+        metadata: ask.project_metadata.as_ref(),
     };
     let created = od_next_create::plan(&od_next_create::Policy::from_process(), &turn, minted)
         .map_err(refuse)?;
@@ -1706,6 +1761,7 @@ impl Job {
                 stored_stable_hash: None,
                 stored_sections: None,
                 invalidation: None,
+                stored_last_message: None,
             });
         // OD-B19 (card 2b): a post-tool continue resumes the exact session the interrupted attempt
         // drove, with its stable prompt hash (`forceInternalResume`, server.ts 12812-12834).
@@ -4404,6 +4460,7 @@ impl Job {
                 .as_ref()
                 .map_or("", |f| f.transcript.as_str()),
             tool_token,
+            metadata: self.ask.project_metadata.as_ref(),
         };
         prompt::od_next::compose(&input(self.claims_tool_token))
             .or_else(|_| prompt::od_next::compose(&input(true)))

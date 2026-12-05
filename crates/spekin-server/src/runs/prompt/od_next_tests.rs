@@ -32,6 +32,7 @@ fn input(i: &Value) -> Input<'_> {
         current_prompt: s("currentPrompt").unwrap_or_default(),
         prior_transcript: s("priorTranscript").unwrap_or_default(),
         tool_token: i["toolToken"].as_bool().unwrap_or_default(),
+        metadata: None,
     }
 }
 
@@ -181,6 +182,7 @@ fn xml_text_is_split_around_cdata_ends_and_refused_with_forbidden_characters() {
         current_prompt: prompt,
         prior_transcript: "",
         tool_token: true,
+        metadata: None,
     };
     let split = compose(&base("a ]]> b\r\nc")).expect("composed").prompt;
     assert!(split.contains("<![CDATA[a ]]]]><![CDATA[> b\nc]]>"));

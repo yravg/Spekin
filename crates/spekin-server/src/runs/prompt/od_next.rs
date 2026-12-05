@@ -142,6 +142,8 @@ pub(crate) struct Input<'a> {
     /// Whether the run that sends the bundle holds a tool token (the stable hash covers its tool
     /// prompt); the bundle itself always says one is available.
     pub tool_token: bool,
+    /// OD-B19: the project's metadata (a Spekin project's), stated as the `project-metadata` fact.
+    pub metadata: Option<&'a Js>,
 }
 
 /// The bundle and the records a start that sends it keeps.
@@ -347,6 +349,54 @@ fn forbidden() -> &'static [Regex] {
     })
 }
 
+/// `OMITTED_PROJECT_METADATA_KEYS` (od-next-strategy.ts): machine fields the bundle leaves out.
+const OMITTED_PROJECT_METADATA_KEYS: [&str; 10] = [
+    "baseDir",
+    "userWorkingDir",
+    "linkedDirs",
+    "orchestratorWorkspace",
+    "localCatalogScopes",
+    "designSystemReview",
+    "sharedProjectPlaceholderAt",
+    "contextMcpServers",
+    "contextConnectors",
+    "exampleBinding",
+];
+
+/// `stableJson` (od-next-strategy.ts): `JSON.stringify` with every object's keys sorted by UTF-16
+/// code units and a two-space indent.
+fn stable_json(value: &Js, depth: usize) -> String {
+    let pad = |d: usize| "  ".repeat(d);
+    match value {
+        Js::Obj(entries) if entries.is_empty() => "{}".to_owned(),
+        Js::Obj(entries) => {
+            let mut sorted: Vec<&(String, Js)> = entries.iter().collect();
+            sorted.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+            let inner: Vec<String> = sorted
+                .iter()
+                .map(|(k, v)| {
+                    format!(
+                        "{}{}: {}",
+                        pad(depth + 1),
+                        Js::Str(k.clone()).stringify(),
+                        stable_json(v, depth + 1)
+                    )
+                })
+                .collect();
+            format!("{{\n{}\n{}}}", inner.join(",\n"), pad(depth))
+        }
+        Js::Arr(items) if items.is_empty() => "[]".to_owned(),
+        Js::Arr(items) => {
+            let inner: Vec<String> = items
+                .iter()
+                .map(|v| format!("{}{}", pad(depth + 1), stable_json(v, depth + 1)))
+                .collect();
+            format!("[\n{}\n{}]", inner.join(",\n"), pad(depth))
+        }
+        other => other.stringify(),
+    }
+}
+
 /// `stableJson` of the runtime selection: keys sorted, two-space indent.
 fn runtime_selection(locale: Option<&str>) -> String {
     let mut lines = Vec::new();
@@ -364,7 +414,11 @@ fn runtime_selection(locale: Option<&str>) -> String {
 /// `composeOdNextStrategyStableRequestContextV2` for claude, design mode, no project context: the
 /// runtime selection, the plan-tool and comment-identity instructions, and the user-level custom
 /// instructions when there are any.
-fn stable_context(locale: Option<&str>, user_instructions: &str) -> Result<String, String> {
+fn stable_context(
+    locale: Option<&str>,
+    user_instructions: &str,
+    metadata: Option<&Js>,
+) -> Result<String, String> {
     let a = assets();
     let locale = locale.map(js_trim).filter(|l| !l.is_empty());
     let mut out = a.stable_preamble.clone();
@@ -372,6 +426,17 @@ fn stable_context(locale: Option<&str>, user_instructions: &str) -> Result<Strin
     out.push_str(&escape_context(&runtime_selection(locale)));
     out.push_str(&a.stable_close);
     out.push_str(&a.stable_fixed_blocks);
+    // OD-B19: `factualStructured('project-metadata', planningMetadata(metadata))`.
+    if let Some(Js::Obj(entries)) = metadata {
+        let kept: Vec<(String, Js)> = entries
+            .iter()
+            .filter(|(k, _)| !OMITTED_PROJECT_METADATA_KEYS.contains(&k.as_str()))
+            .cloned()
+            .collect();
+        out.push_str("\n\n<od-next-context kind=\"fact\" name=\"project-metadata\">\n");
+        out.push_str(&escape_context(&stable_json(&Js::Obj(kept), 0)));
+        out.push_str("\n</od-next-context>");
+    }
     let user = js_trim(user_instructions);
     if !user.is_empty() {
         if forbidden().iter().any(|p| p.is_match(user)) {
@@ -530,7 +595,7 @@ fn tree(input: &Input<'_>) -> Result<Node, String> {
     ));
     context.extend(optional(
         "stable_request_context",
-        &stable_context(input.locale, input.user_instructions)?,
+        &stable_context(input.locale, input.user_instructions, input.metadata)?,
     ));
     context.extend(optional(
         "client_system_prompt",
@@ -680,6 +745,9 @@ pub(crate) fn bundle_schema() -> &'static str {
 pub(crate) fn compose_json(input: &str) -> Result<String, String> {
     let v: serde_json::Value = serde_json::from_str(input).map_err(|e| format!("input: {e}"))?;
     let s = |key: &str| v[key].as_str();
+    let metadata = (!v["metadata"].is_null())
+        .then(|| Js::parse(&v["metadata"].to_string()))
+        .flatten();
     let composed = compose(&Input {
         od_root: s("odRoot").ok_or("no odRoot")?,
         locale: s("locale"),
@@ -691,6 +759,7 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
         current_prompt: s("currentPrompt").ok_or("no currentPrompt")?,
         prior_transcript: s("priorTranscript").unwrap_or_default(),
         tool_token: v["toolToken"].as_bool().unwrap_or(false),
+        metadata: metadata.as_ref(),
     });
     Ok(match composed {
         Ok(c) => format!(
