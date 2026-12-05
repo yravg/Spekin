@@ -45,6 +45,11 @@ fn regex(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
 
 const LEGACY_TAGS: [&str; 2] = ["open-design-plan-contract", "open-design-runtime-state"];
 
+/// `new LegacyBlockFilter().push(text, true)`: a whole stored reply without its legacy blocks.
+pub(crate) fn legacy_visible(text: &str) -> String {
+    LegacyFilter::default().push(text, true)
+}
+
 /// `LegacyBlockFilter`: display-only removal of historical machine blocks.
 #[derive(Default)]
 struct LegacyFilter {

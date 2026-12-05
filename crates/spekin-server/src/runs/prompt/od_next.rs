@@ -136,6 +136,9 @@ pub(crate) struct Input<'a> {
     pub done_key: &'a str,
     /// The body's `currentPrompt`, which a turn here always has (`resolveOdNextRequestUserPrompt`).
     pub current_prompt: &'a str,
+    /// OD-B15 (run card 3f-2): a follow-up task's hand-off transcript (`strategyHandoffTranscript`),
+    /// empty for a first turn.
+    pub prior_transcript: &'a str,
     /// Whether the run that sends the bundle holds a tool token (the stable hash covers its tool
     /// prompt); the bundle itself always says one is available.
     pub tool_token: bool,
@@ -173,7 +176,7 @@ enum Node {
 }
 
 /// `assertCanonicalXmlText`: newlines normalised, every code point XML 1.0 forbids refused.
-fn canonical_text(value: &str) -> Result<String, String> {
+pub(super) fn canonical_text(value: &str) -> Result<String, String> {
     let normalized = value.replace("\r\n", "\n").replace('\r', "\n");
     let allowed = |c: char| {
         matches!(c, '\t' | '\n')
@@ -456,7 +459,7 @@ fn task_configuration(locale: Option<&str>, model: Option<&str>) -> Result<Strin
     })
 }
 
-fn sha256_hex(value: &str) -> String {
+pub(crate) fn sha256_hex(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
 
@@ -533,6 +536,7 @@ fn tree(input: &Input<'_>) -> Result<Node, String> {
         "client_system_prompt",
         &fill(&a.production_ready, &[("KEY", input.done_key)]),
     ));
+    context.extend(optional("prior_transcript", input.prior_transcript));
     let element = |tag: &'static str, children: Vec<Node>| Node::Element {
         tag,
         attrs: Vec::new(),
@@ -593,27 +597,7 @@ pub(crate) fn compose(input: &Input<'_>) -> Result<Composed, String> {
     render(&tree(input)?, 0, &mut prompt)?;
     // promptTelemetry: `buildPromptStackTelemetry` with the exact final text, then
     // `bindOdNextExactSendPromptEvidence`.
-    let mut telemetry = telemetry::build(
-        &prompt,
-        &[Section {
-            kind: "odNextExactFinalText",
-            content: &prompt,
-            metadata: None,
-        }],
-    );
-    #[allow(clippy::cast_precision_loss)] // A prompt's byte count fits a float exactly.
-    let bytes = prompt.len() as f64;
-    telemetry.set(
-        "odNextExactSend",
-        Js::obj()
-            .with("schema", "open-design.od-next-exact-send-prompt/v1")
-            .with("boundary", "hostComposed")
-            .with("kind", "bundle")
-            .with("promptSchema", assets().bundle_schema.as_str())
-            .with("stage", "request")
-            .with("sha256", sha256_hex(&prompt).as_str())
-            .with("utf8Bytes", bytes),
-    );
+    let telemetry = exact_send(&prompt, "bundle", &assets().bundle_schema, "request");
     // promptCache: a task run's stable instructions at the start are no composed system prompt, no
     // stable context, the run's own tool prompt and no body `systemPrompt`.
     let start_tool = runtime_tool_prompt(input.daemon_url, input.tool_token);
@@ -640,6 +624,46 @@ pub(crate) fn compose(input: &Input<'_>) -> Result<Composed, String> {
     })
 }
 
+/// `promptTelemetry` of a task run that sends one exact final text (`buildPromptStackTelemetry`, then
+/// `bindOdNextExactSendPromptEvidence`): the bundle, a production turn or a resumed delta.
+pub(crate) fn exact_send(prompt: &str, kind: &str, schema: &str, stage: &str) -> Js {
+    let mut telemetry = telemetry::build(
+        prompt,
+        &[Section {
+            kind: "odNextExactFinalText",
+            content: prompt,
+            metadata: None,
+        }],
+    );
+    #[allow(clippy::cast_precision_loss)] // A prompt's byte count fits a float exactly.
+    let bytes = prompt.len() as f64;
+    telemetry.set(
+        "odNextExactSend",
+        Js::obj()
+            .with("schema", "open-design.od-next-exact-send-prompt/v1")
+            .with("boundary", "hostComposed")
+            .with("kind", kind)
+            .with("promptSchema", schema)
+            .with("stage", stage)
+            .with("sha256", sha256_hex(prompt).as_str())
+            .with("utf8Bytes", bytes),
+    );
+    telemetry
+}
+
+/// `renderOdNextProductionReadyInstructions(key)`: the request turn's production-ready gate.
+pub(crate) fn production_ready(key: &str) -> String {
+    if key.is_empty() || !key.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+        return String::new();
+    }
+    fill(&assets().production_ready, &[("KEY", key)])
+}
+
+/// The bundle schema (`OD_NEXT_PROMPT_BUNDLE_SCHEMA_V2`).
+pub(crate) fn bundle_schema() -> &'static str {
+    &assets().bundle_schema
+}
+
 /// For the parity tools (`spekin-od-next-prompt`): one turn given as JSON (`odRoot`, `locale`, `model`,
 /// `userInstructions`, `daemonUrl`, `snapshotId`, `doneKey`, `currentPrompt`, `toolToken`), composed,
 /// as JSON: `prompt`, `promptTelemetry`, `promptCache`, `stableHash`, `stableSections`, or `refused`
@@ -656,6 +680,7 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
         snapshot_id: s("snapshotId").ok_or("no snapshotId")?,
         done_key: s("doneKey").ok_or("no doneKey")?,
         current_prompt: s("currentPrompt").ok_or("no currentPrompt")?,
+        prior_transcript: s("priorTranscript").unwrap_or_default(),
         tool_token: v["toolToken"].as_bool().unwrap_or(false),
     });
     Ok(match composed {

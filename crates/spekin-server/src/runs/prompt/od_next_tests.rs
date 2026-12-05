@@ -30,6 +30,7 @@ fn input(i: &Value) -> Input<'_> {
         snapshot_id: s("snapshotId").unwrap_or_default(),
         done_key: s("doneKey").unwrap_or_default(),
         current_prompt: s("currentPrompt").unwrap_or_default(),
+        prior_transcript: s("priorTranscript").unwrap_or_default(),
         tool_token: i["toolToken"].as_bool().unwrap_or_default(),
     }
 }
@@ -178,6 +179,7 @@ fn xml_text_is_split_around_cdata_ends_and_refused_with_forbidden_characters() {
         snapshot_id: "06984999-a1ea-40b1-b7fb-c4173a01fd59",
         done_key: "74078eab350aa69b",
         current_prompt: prompt,
+        prior_transcript: "",
         tool_token: true,
     };
     let split = compose(&base("a ]]> b\r\nc")).expect("composed").prompt;

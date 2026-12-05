@@ -9,6 +9,8 @@
 //   [mock:stopwrite]   rewrite index.html, version 3, then talk for a minute (for Stop)
 //   [mock:fail]        exit 1 with an error on stderr, write nothing
 //   [mock:failwrite]   rewrite index.html, version 4, then exit 1
+//   [mock:ready]       (OD-B15) an OD Next plan that ends with the run's production-ready marker
+//                      (the key the prompt names); the production turn after it writes index.html
 //   [mock:steer]       (OD-B13) wait up to 20 s for one more stream-json user line (a steer), keep it
 //                      in .mock/steer-<time>.txt and answer with it, write nothing
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
@@ -297,8 +299,10 @@ if (newest(planningAt)) await planning(text.slice(planningAt));
 if (newest(editAt)) await editElement(text.slice(editAt));
 if (newest(takesAt)) await takes(text.slice(takesAt));
 
-const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer)\]/g)];
-const mode = marks.length ? marks[marks.length - 1][1] : 'v1';
+const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready)\]/g)];
+// OD-B15: an OD Next production turn (resumed, or the cold bundle that quotes the plan) builds.
+const production = /<open_design_request_turn [^>]*stage="production"/.test(text) || text.includes('Resume the accepted plan');
+const mode = production ? 'v1' : marks.length ? marks[marks.length - 1][1] : 'v1';
 const file = join(process.cwd(), 'index.html');
 
 if (mode === 'fail' || mode === 'failwrite') {
@@ -372,6 +376,10 @@ if (mode === 'steer') {
   const steered = line ? steerText(line) : '(no steer)';
   await writeFile(join(process.cwd(), '.mock', 'steer-' + Date.now() + '-' + process.pid + '.txt'), steered);
   events.push({ type: 'report', content: 'Steered: ' + steered });
+} else if (mode === 'ready') {
+  const keys = [...text.matchAll(/<od-production-ready key="([a-f0-9]+)" \/>/g)];
+  const key = keys.length ? keys[keys.length - 1][1] : 'missing';
+  events.push({ type: 'report', content: 'Plan: one page for the Meranti Yard gate log, with the day\'s entries in a table.\n<od-production-ready key="' + key + '" />' });
 } else if (mode === 'slow') talk();
 else if (mode === 'stopwrite') {
   await write(3);

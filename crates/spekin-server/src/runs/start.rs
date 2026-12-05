@@ -74,6 +74,17 @@ pub(crate) struct Ask {
     /// OD-B14: a first turn the engine's OD Next rollout puts on the OD Next path, which this server
     /// takes (`SPEKIN_RUNS_OD_NEXT=take`).
     pub od_next: bool,
+    /// OD-B15 (run card 3f-2): an OD Next follow-up: the task it continues and its hand-off
+    /// transcript (`resolveStrategyHandoff`, `strategyHandoffTranscript`).
+    pub od_follow: Option<OdFollow>,
+}
+
+/// OD-B15: the earlier task an OD Next follow-up continues.
+#[derive(Debug, Clone)]
+pub(crate) struct OdFollow {
+    pub task: String,
+    pub latest_run: String,
+    pub transcript: String,
 }
 
 /// Body keys the web client sends for a plain turn, with the values that keep it plain.
@@ -182,6 +193,7 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         user_instructions: String::new(),
         fingerprint,
         od_next: false,
+        od_follow: None,
     })
 }
 
@@ -820,6 +832,8 @@ fn od_next_turn(
         model: ask.model.as_deref(),
         current_prompt: &ask.prompt,
         user_instructions: &ask.user_instructions,
+        prior_transcript: ask.od_follow.as_ref().map_or("", |f| f.transcript.as_str()),
+        continued_from: ask.od_follow.as_ref().map(|f| f.task.as_str()),
     };
     let created = od_next_create::plan(&od_next_create::Policy::from_process(), &turn, minted)
         .map_err(refuse)?;
@@ -2420,6 +2434,11 @@ impl Job {
             snapshot_id: &created.minted.snapshot_id,
             done_key: key,
             current_prompt: &self.ask.prompt,
+            prior_transcript: self
+                .ask
+                .od_follow
+                .as_ref()
+                .map_or("", |f| f.transcript.as_str()),
             tool_token,
         };
         prompt::od_next::compose(&input(self.claims_tool_token))

@@ -16,6 +16,7 @@
 //! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
 
 pub(crate) mod od_next;
+pub(crate) mod od_next_follow;
 mod redact;
 mod telemetry;
 
@@ -144,7 +145,7 @@ pub(crate) fn runtime_tool_prompt(daemon_url: &str, tool_token: bool) -> String 
 
 /// `renderChatTurnHostProtocolInstructions(key, 'ordinary', locale)`: done marker, next steps,
 /// artifact focus.
-fn host_protocol(key: &str, locale: Option<&str>) -> [String; 3] {
+pub(crate) fn host_protocol(key: &str, locale: Option<&str>) -> [String; 3] {
     let t = text();
     let rule = match prompt_locale(locale) {
         Some(tag) => fill(
