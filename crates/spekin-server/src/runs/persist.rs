@@ -757,6 +757,62 @@ pub(crate) fn steer_message(
 }
 
 /// `reconcileAssistantMessageOnRunEnd`: the turn takes the run's final status.
+/// OD-B18: `dropTrailingMessageAgentDeltas` (db.ts 3797-3841): the text and thinking an attempt
+/// left at the end of its message (stepping over its closing status rows, which stay) go, and the
+/// body loses that text when it ends with it. A retry writes the passage again.
+pub(crate) fn drop_trailing_deltas(db: &mut Connection, message: &str) -> rusqlite::Result<usize> {
+    finalize(db, message)?;
+    let row: Option<(Option<String>, Option<String>)> = db
+        .query_row(
+            "SELECT events_json, content FROM messages WHERE id = ?1",
+            [message],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((raw, content)) = row else {
+        return Ok(0);
+    };
+    let events = parse_list(raw);
+    let mut end = events.len();
+    while end > 0 && kind(&events[end - 1]) == "status" {
+        end -= 1;
+    }
+    let mut cut = end;
+    while cut > 0 {
+        let e = &events[cut - 1];
+        if matches!(kind(e), "text" | "thinking") && e.get("text").and_then(Js::as_str).is_some() {
+            cut -= 1;
+        } else {
+            break;
+        }
+    }
+    if cut == end {
+        return Ok(0);
+    }
+    let dropped_text: String = events[cut..end]
+        .iter()
+        .filter(|e| kind(e) == "text")
+        .filter_map(|e| e.get("text").and_then(Js::as_str))
+        .map(strip_markers)
+        .collect();
+    let kept: Vec<Js> = events[..cut]
+        .iter()
+        .chain(&events[end..])
+        .cloned()
+        .collect();
+    let content = content.unwrap_or_default();
+    let next = if !dropped_text.is_empty() && content.ends_with(&dropped_text) {
+        content[..content.len() - dropped_text.len()].to_owned()
+    } else {
+        content
+    };
+    db.execute(
+        "UPDATE messages SET content = ?1, events_json = ?2 WHERE id = ?3",
+        params![next, serialize_run_events_for_storage(&kept), message],
+    )?;
+    Ok(end - cut)
+}
+
 /// OD-B18: `appendMessageStatusEvent` (db.ts 3507-3532): a status row after the message's events
 /// (its batches folded first), unless the last row already says the same.
 pub(crate) fn append_status(
@@ -818,6 +874,45 @@ pub(crate) fn settle(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// OD-B18: what a retried attempt left at the end of its message goes; its status rows stay.
+    #[test]
+    fn a_retry_drops_the_trailing_passage_and_keeps_the_status_rows() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT, position INTEGER, \
+             content TEXT, events_json TEXT); \
+             CREATE TABLE message_event_batches (id INTEGER PRIMARY KEY, message_id TEXT NOT NULL, \
+             events_json TEXT NOT NULL, created_at INTEGER NOT NULL);",
+        )
+        .unwrap();
+        let events = r#"[{"kind":"status","label":"starting","detail":"claude"},{"kind":"text","text":"Drew the gate "},{"kind":"thinking","text":"check"},{"kind":"status","label":"error","detail":"overloaded"}]"#;
+        db.execute(
+            "INSERT INTO messages (id, conversation_id, position, content, events_json) VALUES ('m1', 'c1', 0, 'Intro. Drew the gate ', ?1)",
+            [events],
+        )
+        .unwrap();
+        assert_eq!(drop_trailing_deltas(&mut db, "m1").unwrap(), 2);
+        let (content, kept): (String, String) = db
+            .query_row(
+                "SELECT content, events_json FROM messages WHERE id = 'm1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(content, "Intro. ");
+        let kept = Js::parse(&kept).unwrap();
+        let kinds: Vec<String> = match &kept {
+            Js::Arr(list) => list.iter().map(|e| kind(e).to_owned()).collect(),
+            _ => Vec::new(),
+        };
+        assert_eq!(kinds, ["status", "status"]);
+        assert_eq!(
+            drop_trailing_deltas(&mut db, "m1").unwrap(),
+            0,
+            "nothing left to drop"
+        );
+    }
 
     #[test]
     fn deltas_fold_and_markers_leave_the_body() {

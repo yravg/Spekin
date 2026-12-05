@@ -124,9 +124,7 @@ impl<T> Ordered<T> {
 pub(crate) enum Termination {
     Complete,
     Canceled,
-    /// The daemon's watchdogs (`first_output_deadline`, `inactivity_watchdog`); Rust runs have
-    /// none yet (run card 2).
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// The daemon's watchdogs (`first_output_deadline`, `inactivity_watchdog`; OD-B18 for Rust).
     Timeout,
     StreamIncomplete,
 }

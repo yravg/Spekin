@@ -246,6 +246,12 @@ impl Inner {
             "succeeded" | "failed" | "canceled"
         )
     }
+
+    /// OD-B18: whether the `end` frame went out. The record turns terminal a little before it
+    /// (the message, the task's end), and a reader that stops at the status would miss it.
+    pub fn ended(&self) -> bool {
+        self.finished() && self.frames.last().is_some_and(|f| f.event == "end")
+    }
 }
 
 /// One run this server started.
@@ -295,7 +301,7 @@ impl LiveRun {
             .filter(|f| f.id as f64 > cursor)
             .cloned()
             .collect();
-        let rx = (!inner.finished()).then(|| self.tx.subscribe());
+        let rx = (!inner.ended()).then(|| self.tx.subscribe());
         (after, rx)
     }
 

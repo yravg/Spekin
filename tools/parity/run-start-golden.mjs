@@ -97,6 +97,9 @@ const SCENARIOS = [
   // the cancel grace, OD_CHAT_RUN_CANCEL_GRACE_MS).
   { name: 'stop', tree: true, message: 'Make a gate log page [mock:stopwrite]', stopAfter: 2500 },
   { name: 'stop ignored', message: 'Make a gate log page [mock:stubborn]', stopAfter: 2500, env: { OD_CHAT_RUN_CANCEL_GRACE_MS: '700' } },
+  // The same on the OD Next path: a failure that is retried, and a stop.
+  { name: 'od-next fail', message: 'Make a gate log page [mock:fail]', rollout: 'active' },
+  { name: 'od-next stop', message: 'Make a gate log page [mock:silent]', rollout: 'active', stopAfter: 4500 },
   // A hard stop of the server running the turn, and its next start (restart reconcile).
   { name: 'restart', message: 'Make a gate log page [mock:slow]', restartAfter: 2500 },
   { name: 'refused resume', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:noresume]' }] },
@@ -600,8 +603,10 @@ function mockPrompts(dir) {
 function odNextRecords(side, sc, ports, server) {
   const t = side.state.promptTelemetry;
   if (!t?.odNextExactSend || !side.state.promptCache) throw new Error(side.engine + ': no OD Next promptTelemetry or promptCache');
-  if (side.prompts.length !== 1) throw new Error(side.engine + ': the mock received ' + side.prompts.length + ' prompts');
-  const sent = side.prompts[0].replace(/^user\nuser\ntext\n/, '');
+  // OD-B18: a retried turn sends its prompt again; the last one is the run's, the earlier ones are
+  // compared as they are (their keys normalised).
+  if (side.prompts.length < 1) throw new Error(side.engine + ': the mock received no prompt');
+  const sent = side.prompts.at(-1).replace(/^user\nuser\ntext\n/, '');
   const key = /<od-production-ready key="([0-9a-f]{16})" \/>/.exec(sent)?.[1];
   const snapshotId = side.odNext?.[0]?.snapshot_id;
   if (!key || !snapshotId) throw new Error(side.engine + ': no done key or applied snapshot in the OD Next turn');
@@ -618,7 +623,7 @@ function odNextRecords(side, sc, ports, server) {
   for (const s of t.sections) { s.fingerprint = checked; s.redactedBytes = checked; }
   t.odNextExactSend.sha256 = checked;
   const swap = (s) => s.split(key).join('<key>').split(snapshotId).join('<snapshot>');
-  const records = { prompt: swap(sent).split(side.data).join('<data>'), promptBytes: Buffer.byteLength(sent), rustComposer: 'equal', promptTelemetry: t, promptCache: side.state.promptCache, statusPromptCache: sortedKeys(side.status.promptCache) };
+  const records = { ...(side.prompts.length > 1 ? { earlierPrompts: side.prompts.slice(0, -1).map((p) => swap(p).replace(/key="[0-9a-f]{16}"/g, 'key="<key>"').split(side.data).join('<data>')) } : {}), prompt: swap(sent).split(side.data).join('<data>'), promptBytes: Buffer.byteLength(sent), rustComposer: 'equal', promptTelemetry: t, promptCache: side.state.promptCache, statusPromptCache: sortedKeys(side.status.promptCache) };
   side.state.promptTelemetry = '<promptTelemetry>';
   side.state.promptCache = '<promptCache>';
   side.status.promptCache = '<promptCache>';

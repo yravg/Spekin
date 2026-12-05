@@ -1476,6 +1476,14 @@ struct Seen {
 impl Job {
     /// `send(event, data)`: fold the event into the assistant's turn, then emit it.
     fn send(&self, pending: &mut Pending, event: &str, data: &Js) -> bool {
+        // OD-B18: a second `start` on the message is a retry; the passage the torn-down attempt
+        // was writing goes before the new one writes it again (`retireSupersededAttemptProse`).
+        if event == "start" && self.run.lock().attempts.started > 1 {
+            self.flush(pending);
+            if let Ok(mut db) = self.projects.chat() {
+                let _ = persist::drop_trailing_deltas(&mut db, &self.ask.assistant_message);
+            }
+        }
         // OD-B18: an error card carries the attempt's stderr tail (`withFailureStderrTail`).
         let decorated;
         let data = if event == "error"
@@ -1686,7 +1694,11 @@ impl Job {
         };
         let mut pending = Pending::default();
         // OD-B14: an OD Next run's pipeline frames, devloop rows and staged device shells first.
-        if let Some(created) = &self.od_next {
+        // OD-B18: once per run; a retry's attempt does not plan again (the daemon makes them at
+        // the create, before the first attempt).
+        if let Some(created) = &self.od_next
+            && self.run.lock().attempts.started == 1
+        {
             self.before_od_next(created, &cwd);
         }
         // OD-B15: a production run latches the intent signals its own text names onto the
@@ -2037,8 +2049,15 @@ impl Job {
         let signal = None;
         // OD-B14, OD-B17 (card 4e-2): an OD Next claude run closes its sub-agents' evidence
         // (`finishOpenChildEvidence`: the facts of those still open) and reports the coverage.
+        let trigger = self.run.lock().record.terminal_trigger.clone();
         let termination = if self.run.lock().cancel_requested {
             Termination::Canceled
+        } else if matches!(
+            trigger.as_deref(),
+            Some("first_output_deadline" | "inactivity_watchdog")
+        ) {
+            // OD-B18: a watchdog stop closes the open sub-agents as timed out.
+            Termination::Timeout
         } else if code == Some(0.0) && signal.is_none() && seen.stream_error.is_none() {
             Termination::Complete
         } else {
@@ -3306,7 +3325,8 @@ impl Job {
             .with("failureAction", opt(&action))
             .with("retryable", retryable.map_or(Js::Null, Js::Bool));
         let end = self.with_task_end(end, terminal, status);
-        self.run.emit("end", &end, terminal, false);
+        // OD-B18: the end saves the record (runs.ts `emit`), so it keeps the ended task.
+        self.run.emit("end", &end, terminal, true);
         if self.on_od_next() {
             self.after_end(seen);
         }
@@ -3727,7 +3747,7 @@ pub(crate) async fn cancel(
         }
     }
     for _ in 0..200 {
-        if run.lock().finished() {
+        if run.lock().ended() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
@@ -3743,7 +3763,12 @@ pub(crate) async fn cancel(
             inner.child_exit_observed_at = Some(now());
         }
     }
-    let body = json!({"ok": true, "run": status_of(&run)});
+    // OD-B18: the run in the answer is the status a read gives (`statusWithStrategyTask`).
+    let mut status = status_of(&run);
+    if run.lock().record.od_next.is_some() {
+        super::live_task(&state, &run, &mut status)?;
+    }
+    let body = json!({"ok": true, "run": status});
     Ok((
         [(header::HeaderName::from_static("x-spekin-engine"), "rust")],
         Json(body),
@@ -4036,7 +4061,13 @@ impl Job {
             None,
         );
         match self.task(&db) {
-            Some(task) => data.with("strategyTask", task),
+            Some(task) => {
+                // OD-B18: the record keeps the ended task too, as `run.strategyTask` does.
+                if let Some(od) = self.run.lock().record.od_next.as_mut() {
+                    od.strategy_task = task.clone();
+                }
+                data.with("strategyTask", task)
+            }
             None => data,
         }
     }
@@ -4311,6 +4342,15 @@ impl Job {
                 }
             }
         } else {
+            // OD-B18: `beforeFinish` for a failed or stopped run records its write evidence as
+            // unknown (no measured outcome on the run) before the task ends.
+            let _ = od_next_run::write_evidence(
+                &db,
+                &run,
+                seen.written.len() as u64,
+                true,
+                od_next_run::Source::Unknown,
+            );
             let _ = od_next_run::reconcile_terminal(&mut db, &run, status, at);
         }
         if let Some(task) = self.task(&db)
