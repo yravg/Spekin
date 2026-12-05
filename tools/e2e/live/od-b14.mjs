@@ -1,12 +1,13 @@
 // OD-B14 "OD Next runs in Rust" (run card 3e): the live proof (docs/handoff/real-app.md, OD-B14).
 // Starts `npm run app` itself on free-standing ports with a temporary data folder and the mock
 // claude, in the mode SPEKIN_ENGINE_RUNS names, with the engine's OD Next rollout on in both modes
-// (OD_NEXT_STRATEGY_ROLLOUT=active) and, in the rust mode, SPEKIN_RUNS_OD_NEXT=take.
+// (OD_NEXT_STRATEGY_ROLLOUT=active); since OD-B15 (card 3g) Rust takes OD Next starts with no opt-in.
 //   1. An OD Next first turn from Spekin's chat on a plain project writes index.html. In the rust mode
 //      Rust starts and ends it: the create, the pipeline frames, the bundle, the reply filter, the
 //      settlement of the task, the write evidence, strategyTask and taskTelemetry in the status.
-//   2. A follow-up turn on that conversation is the daemon's in both modes (run card 3f is not
-//      ported): it continues the task chain and resumes the claude session turn 1 left.
+//   2. A follow-up turn on that conversation: the daemon's in the daemon mode, Rust's in the rust mode
+//      (OD-B15, run card 3f, routed by card 3g): it continues the task chain and resumes the claude
+//      session turn 1 left.
 //   3. What both modes leave is written to tools/e2e/out/od-b14-<mode>.json (ids, keys, times and
 //      the data folder normalised) and compared with the other mode's when that file is there.
 //   4. 0 page errors, no sideways scroll, and Ctrl+C leaves no process.
@@ -80,7 +81,7 @@ mkdirSync(OUT, { recursive: true });
 const data = mkdtempSync(join(tmpdir(), 'spekin-od-b14-'));
 const logFile = join(OUT, 'od-b14-app.log');
 const log = createWriteStream(logFile);
-const env = { ...process.env, PATH: MOCKS + delimiter + process.env.PATH, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od), SPEKIN_CLOUD: 'off', SPEKIN_ENGINE_ROUTES: engineMode, SPEKIN_ENGINE_RUNS: runsMode, OD_NEXT_STRATEGY_ROLLOUT: 'active', ...(rustRuns ? { SPEKIN_RUNS_OD_NEXT: 'take' } : {}) };
+const env = { ...process.env, PATH: MOCKS + delimiter + process.env.PATH, SPEKIN_DATA: data, SPK_WEB_PORT: String(PORTS.web), SPK_API_PORT: String(PORTS.api), SPEKIN_OD_PORT: String(PORTS.od), SPEKIN_CLOUD: 'off', SPEKIN_ENGINE_ROUTES: engineMode, SPEKIN_ENGINE_RUNS: runsMode, OD_NEXT_STRATEGY_ROLLOUT: 'active' };
 delete env.DATABASE_URL;
 delete env.CLAUDE_BIN;
 let output = '';
@@ -209,7 +210,7 @@ try {
   const folder = join(data, 'od', 'projects', 'b14-next');
   const conversation = 'b14-next-chat';
   const first = await ask(turn('b14-next', 'Make a gate log page'));
-  check(first.served === rustRuns, 'an OD Next first turn is ' + (rustRuns ? 'taken by Rust (SPEKIN_RUNS_OD_NEXT=take)' : 'left to the daemon (' + (first.reason ?? '') + ')'));
+  check(first.served === rustRuns, 'an OD Next first turn is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon (' + (first.reason ?? '') + ')'));
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   answers.watch(context);
@@ -242,14 +243,14 @@ try {
   check(evidence1.length === 1 && evidence1[0].files_written === 1 && evidence1[0].unknown === 0 && evidence1[0].source_mask === 3, 'write evidence: 1 file, known, from the tool stream and the filesystem');
   await sleep(1500);
 
-  // 2. A follow-up turn on the OD Next conversation: the daemon's in both modes (run card 3f).
+  // 2. A follow-up turn on the OD Next conversation: Rust's in the rust mode since OD-B15 (run card 3f).
   const second = await ask(turn('b14-next', 'Change it [mock:v2]'));
-  check(second.served === false && (!rustRuns || /3f/.test(second.reason ?? '')), 'the follow-up is left to the daemon' + (rustRuns ? ' (' + (second.reason ?? '') + ')' : ''));
+  check(second.served === rustRuns, 'the follow-up is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon (' + (second.reason ?? '') + ')'));
   await send('Change it [mock:v2]');
   await until('turn 2: the reply reached Spekin\'s chat', async () => (await replies.count()) >= 2 && (await replies.last().innerText()).includes('Changed the budget tracker'));
   await until('turn 2 ended succeeded', async () => (await replies.last().getAttribute('data-turn')) === 'succeeded');
   check(readFileSync(join(folder, 'index.html'), 'utf8').includes('Budget tracker v2'), 'turn 2 rewrote index.html (version 2)');
-  check(starts.rust === (rustRuns ? 1 : 0) && starts.daemon === (rustRuns ? 1 : 2), 'turn 1 by ' + (rustRuns ? 'Rust' : 'the daemon') + ', turn 2 by the daemon (rust ' + starts.rust + ', daemon ' + starts.daemon + ')');
+  check(starts.rust === (rustRuns ? 2 : 0) && starts.daemon === (rustRuns ? 0 : 2), 'both turns by ' + (rustRuns ? 'Rust' : 'the daemon') + ' (rust ' + starts.rust + ', daemon ' + starts.daemon + ')');
   await page.screenshot({ path: join(OUT, 'od-b14-two-turns-' + runsMode + '.png') });
 
   const prompts = readdirSync(join(folder, '.mock')).filter((n) => n.startsWith('prompt-')).sort().map((n) => readFileSync(join(folder, '.mock', n), 'utf8').replace(/^user\nuser\ntext\n/, ''));

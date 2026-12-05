@@ -149,7 +149,7 @@ async function scenario(engine, sc, server, ports) {
   const base = fixtureEnv(root);
   // OD-B11: an explicit rollout reaches both servers (tools/app/lib.mjs), as in the app.
   // OD-B12: an OD Next turn is held after the agent got its prompt, so the create can be read while the run works.
-  const env = { ...base, PATH: mock + delimiter + base.PATH, ...(sc.rollout ? { OD_NEXT_STRATEGY_ROLLOUT: sc.rollout, SPEKIN_MOCK_HOLD_MS: '3000' } : {}) };
+  const env = { ...base, PATH: mock + delimiter + base.PATH, ...(sc.rollout ? { OD_NEXT_STRATEGY_ROLLOUT: sc.rollout, SPEKIN_MOCK_HOLD_MS: '3000' } : { OD_NEXT_STRATEGY_ROLLOUT: 'off' }) };
   const cfg = { root: repo, odDir, data, odDataDir: join(data, 'od'), cloudDataDir: join(data, 'cloud'), cloud: false, ...ports, engineRoutes: 'rust', engineRuns: 'rust' };
   // OD-B10: the app's settings the prompt reads (user-level custom instructions).
   if (sc.appConfig) {
@@ -162,8 +162,8 @@ async function scenario(engine, sc, server, ports) {
   try {
     await waitFor(OD + '/api/health', children[0], 90_000);
     if (engine === 'rust') {
-      // OD-B14: Rust takes the starts the OD Next rollout takes (SPEKIN_RUNS_OD_NEXT=take).
-      children.push(spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim', SPEKIN_RUNS_OD_NEXT: 'take' }, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
+      // OD-B14/OD-B15 (card 3g): Rust takes the starts the OD Next rollout takes, by default.
+      children.push(spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim' }, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
       await waitFor(API + '/api/health', children[1], 30_000);
     }
     const call = async (url, body) => {

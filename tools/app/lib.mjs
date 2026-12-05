@@ -91,10 +91,8 @@ export function daemonEnv(base, cfg) {
     OD_WEB_PORT: String(cfg.webPort),
     OPEN_DESIGN_VELA_TELEMETRY: '0',
     OD_NEXT_TASK_OBSERVABILITY_MODE: 'off',
-    // OD-B9: Rust writes the legacy run, so with SPEKIN_ENGINE_RUNS=rust the daemon composes legacy runs too
-    // and both servers start a run the same way. OD-B11: a rollout set in the shell is kept (and reaches the
-    // server too, which then leaves every start the rollout takes to the daemon).
-    ...(cfg.engineRuns === 'rust' ? { OD_NEXT_STRATEGY_ROLLOUT: rolloutFor(base) } : {}),
+    // OD-B15 (card 3g): the engine's OD Next rollout stays as the shell sets it in both modes (on by default);
+    // with SPEKIN_ENGINE_RUNS=rust the Rust server reads the same setting and takes the OD Next starts too.
   };
 }
 
@@ -123,20 +121,11 @@ export function serverEnv(base, cfg, odStartedAt) {
 
 /**
  * OD-B9: the Rust server starts runs only when told to, and then needs the engine's install for its skills folders.
- * OD-B10: it is told the engine's OD Next rollout is off (daemonEnv sets it), so it composes the legacy prompt the engine would.
- * OD-B11: or the rollout the shell set, the same one the engine gets.
+ * OD-B10/OD-B11: it reads the engine's OD Next rollout from the same shell setting the engine gets.
+ * OD-B15 (card 3g): no longer turned off for rust; the server takes the OD Next starts too.
  */
 function runsEnv(cfg, shell = {}) {
-  return cfg.engineRuns === 'rust' ? { SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_OD_ROOT: cfg.odDir, OD_NEXT_STRATEGY_ROLLOUT: rolloutFor(shell) } : { SPEKIN_ENGINE_RUNS: 'daemon' };
-}
-
-/**
- * OD-B11: with SPEKIN_ENGINE_RUNS=rust the engine's OD Next rollout is turned off, because Rust starts only
- * legacy runs (the OD Next run is not ported; its bundle is, runs/prompt/od_next.rs). A rollout the shell
- * sets is kept: then Rust leaves every start the rollout takes to the daemon.
- */
-function rolloutFor(env) {
-  return env.OD_NEXT_STRATEGY_ROLLOUT || 'off';
+  return cfg.engineRuns === 'rust' ? { SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_OD_ROOT: cfg.odDir } : { SPEKIN_ENGINE_RUNS: 'daemon' };
 }
 
 export function webEnv(base, cfg) {

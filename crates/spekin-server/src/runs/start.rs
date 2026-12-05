@@ -12,10 +12,11 @@
 //! when asked directly. What is not at parity yet (the composed prompt, end-of-run files and
 //! artifacts, failure classification, cancel timings) is listed in docs/handoff/real-app.md, OD-B9.
 //!
-//! OD-B14: with `SPEKIN_RUNS_OD_NEXT=take` this server also takes a first turn the engine's OD Next
-//! rollout puts on the OD Next path, end to end: the create (`od_next_create.rs`), the bundle
-//! (`prompt/od_next.rs`), the reply filter, the task's timing, settlement and write evidence
-//! (`od_next_run.rs`). Follow-up turns of an OD Next conversation stay the daemon's (run card 3f).
+//! OD-B14: this server also takes a first turn the engine's OD Next rollout puts on the OD Next
+//! path, end to end: the create (`od_next_create.rs`), the bundle (`prompt/od_next.rs`), the reply
+//! filter, the task's timing, settlement and write evidence (`od_next_run.rs`). OD-B15: and the
+//! production run after a production-ready marker, follow-up turns and the resumed delta (run card
+//! 3f); routed by default (card 3g), `SPEKIN_RUNS_OD_NEXT=daemon` leaves them to the daemon.
 //!
 //! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
 
@@ -72,7 +73,7 @@ pub(crate) struct Ask {
     /// OD-B13: `runRequestFingerprint` of the body (`requestFingerprint`, request dedupe).
     pub fingerprint: String,
     /// OD-B14: a first turn the engine's OD Next rollout puts on the OD Next path, which this server
-    /// takes (`SPEKIN_RUNS_OD_NEXT=take`).
+    /// takes (unless `SPEKIN_RUNS_OD_NEXT=daemon`).
     pub od_next: bool,
     /// OD-B15 (run card 3f-2): an OD Next follow-up: the task it continues and its hand-off
     /// transcript (`resolveStrategyHandoff`, `strategyHandoffTranscript`).
@@ -687,11 +688,11 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
         ));
     }
     if !state.od_next_rollout_off {
-        // OD-B14: an OD Next run is this server's only when asked for (SPEKIN_RUNS_OD_NEXT=take),
-        // and only a first turn the rollout puts on the OD Next path (run cards 3d and 3e).
+        // OD-B14/OD-B15: an OD Next run is this server's unless SPEKIN_RUNS_OD_NEXT=daemon, and only a
+        // turn the rollout puts on the OD Next path (run cards 3d to 3g).
         if !state.od_next_takes_runs {
             return Err(refuse(
-                "an engine whose OD Next rollout is not off, while this server leaves OD Next runs to it (SPEKIN_RUNS_OD_NEXT is not take)".into(),
+                "an engine whose OD Next rollout is not off, while this server leaves OD Next runs to it (SPEKIN_RUNS_OD_NEXT=daemon)".into(),
             ));
         }
         // OD-B15 (run card 3f-2): a later turn continues the task of the conversation's latest

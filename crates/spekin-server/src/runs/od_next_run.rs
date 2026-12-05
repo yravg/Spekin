@@ -1277,6 +1277,117 @@ mod tests {
     }
 
     #[test]
+    fn a_marker_reply_hands_the_task_to_its_production_run() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE strategy_task_executions (task_execution_id TEXT PRIMARY KEY, revision INTEGER,
+               route TEXT, input_stage TEXT, outcome TEXT, execution_mode TEXT, execution_intent TEXT,
+               deliverable_valid INTEGER, blocked_reason_codes_json TEXT, blocked_visible_text TEXT,
+               latest_run_id TEXT, updated_at INTEGER, prompt_bundle_text TEXT);
+             CREATE TABLE strategy_task_runs (task_execution_id TEXT, run_id TEXT PRIMARY KEY,
+               input_stage TEXT, task_run_index INTEGER, source_run_id TEXT, final_text_kind TEXT,
+               final_text_schema TEXT, final_text TEXT, final_text_utf8_bytes INTEGER, final_text_sha256 TEXT,
+               created_at INTEGER, display_timing_json TEXT, settlement_reason TEXT, settlement_facts_json TEXT,
+               cold_start_final_text_json TEXT, resume_final_text_json TEXT);
+             INSERT INTO strategy_task_executions VALUES ('t', 1, NULL, 'request', 'running', NULL, 'produce',
+               NULL, NULL, NULL, 'r', 1000, 'the bundle');
+             INSERT INTO strategy_task_runs (task_execution_id, run_id, input_stage, task_run_index)
+               VALUES ('t', 'r', 'request', 0);",
+        )
+        .unwrap();
+        let mut protocol = Protocol::new("abc");
+        protocol.push("Plan: one page.\n<od-production-ready key=\"abc\" />\n");
+        let reply = protocol.finish();
+        assert!(reply.production_ready);
+        let evidence = Evidence {
+            physical: "succeeded",
+            deliverable_valid: false,
+            truncated: false,
+            todo_unfinished: false,
+        };
+        // The marker asks for a production run: settle leaves the task to the hand-off.
+        assert_eq!(
+            settle(&mut db, "r", &reply, &evidence, 2000.0, true).unwrap(),
+            Settled::ProductionReady
+        );
+        let found = task_of_run(&db, "r").unwrap().expect("the running task");
+        assert_eq!(
+            (found.task.as_str(), found.runs, found.bundle.as_str()),
+            ("t", 1, "the bundle")
+        );
+        let next = NextRun {
+            run_id: "r2",
+            final_text: "the production turn",
+            cold_json: "{\"kind\":\"bundle\"}",
+        };
+        assert!(continue_production(&mut db, "r", &reply, &evidence, &next, 2000.0).unwrap());
+        let task: (i64, String, String, String, String, i64) = db
+            .query_row(
+                "SELECT revision, input_stage, outcome, execution_mode, latest_run_id, deliverable_valid FROM strategy_task_executions",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            task,
+            (
+                3,
+                "production".into(),
+                "running".into(),
+                "simple".into(),
+                "r2".into(),
+                0
+            )
+        );
+        let (reason, facts): (String, String) = db
+            .query_row(
+                "SELECT settlement_reason, settlement_facts_json FROM strategy_task_runs WHERE run_id = 'r'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(reason, "continued");
+        assert!(facts.contains("\"productionReady\":true"));
+        let mapping: (i64, String, String, String, i64, String) = db
+            .query_row(
+                "SELECT task_run_index, source_run_id, final_text_kind, final_text, final_text_utf8_bytes, cold_start_final_text_json
+                   FROM strategy_task_runs WHERE run_id = 'r2'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            mapping,
+            (
+                1,
+                "r".into(),
+                "turn".into(),
+                "the production turn".into(),
+                19,
+                "{\"kind\":\"bundle\"}".into()
+            )
+        );
+        // The source is no longer the task's latest run: a second hand-off writes nothing.
+        assert!(!continue_production(&mut db, "r", &reply, &evidence, &next, 2000.0).unwrap());
+        // The production run itself never continues: it settles as ended.
+        let done = Protocol::new("def").finish();
+        assert_eq!(
+            settle(&mut db, "r2", &done, &evidence, 3000.0, true).unwrap(),
+            Settled::Ended
+        );
+        keep_resume_text(&db, "r", "{\"kind\":\"turn\"}").unwrap();
+        keep_resume_text(&db, "r", "{\"kind\":\"other\"}").unwrap();
+        let kept: String = db
+            .query_row(
+                "SELECT resume_final_text_json FROM strategy_task_runs WHERE run_id = 'r'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "{\"kind\":\"turn\"}");
+    }
+
+    #[test]
     fn a_failed_or_stopped_run_ends_its_task() {
         let mut db = Connection::open_in_memory().unwrap();
         db.execute_batch(

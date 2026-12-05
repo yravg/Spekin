@@ -2,9 +2,8 @@
 // `npm run app` itself on free-standing ports with a temporary data folder and the mock claude, in the
 // mode SPEKIN_ENGINE_RUNS names, with the engine's OD Next rollout ON in both modes (its default; the
 // shell's OD_NEXT_STRATEGY_ROLLOUT=active reaches both servers, tools/app/lib.mjs).
-//   1. The Rust server leaves a plain project's first turn to the daemon in both modes: with rust
-//      because the rollout takes it (the OD Next run is not ported, only its bundle), with daemon
-//      because Rust starts nothing.
+//   1. The Rust server leaves a plain project's first turn to the daemon in the daemon mode (Rust
+//      starts nothing); in the rust mode it takes it (OD-B15, card 3g: the OD Next run is ported).
 //   2. Spekin's chat on a plain project: the reply streams in, the run ends succeeded, started by the
 //      daemon, on the OD Next path (a strategy task in the engine's database).
 //   3. The prompt the mock claude received (its .mock/prompt-*.txt) is the OD Next request bundle,
@@ -207,7 +206,8 @@ try {
   writeFileSync(join(folder, 'notes', 'tuesday.md'), tuesday);
   const ask = async (body) => (await ok(rust('/od/api/spekin/served-run-start', { method: 'POST', body }), 'served-run-start')).json;
   const first = await ask(turn('b11-plain', 'Make a gate log page'));
-  check(first.served === false && (!rustRuns || /OD Next/.test(first.reason ?? '')), 'a plain first turn is left to the daemon' + (rustRuns ? ' because the OD Next rollout takes it (' + (first.reason ?? '') + ')' : ''));
+  // OD-B15 (card 3g): with rust the OD Next first turn is now Rust's (it was left to the daemon until OD-B14).
+  check(rustRuns ? first.served === true : first.served === false, rustRuns ? 'an OD Next first turn is taken by Rust (' + (first.reason ?? 'served') + ')' : 'a plain first turn is left to the daemon (' + (first.reason ?? '') + ')');
   const deck = await ask(turn('b11-plain', 'Make a pitch deck for the gate crew'));
   check(deck.served === false, 'a turn that names a deck is left to the daemon (' + (deck.reason ?? '') + ')');
 
@@ -235,7 +235,7 @@ try {
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await until('the reply streamed into Spekin\'s chat', async () => (await replies.last().innerText()).includes('Drew the budget tracker as index.html'));
   await until('the run ended succeeded', async () => (await replies.last().getAttribute('data-turn')) === 'succeeded');
-  check(starts.rust === 0 && starts.daemon === 1, 'the turn was started by the daemon (rust ' + starts.rust + ', daemon ' + starts.daemon + ')');
+  check(rustRuns ? starts.rust === 1 && starts.daemon === 0 : starts.rust === 0 && starts.daemon === 1, 'the turn was started by ' + (rustRuns ? 'Rust' : 'the daemon') + ' (rust ' + starts.rust + ', daemon ' + starts.daemon + ')');
   await page.screenshot({ path: join(OUT, 'od-b11-plain-' + runsMode + '.png') });
 
   // 3. The prompt the mock received: the OD Next bundle, and the Rust composer's for the same turn.

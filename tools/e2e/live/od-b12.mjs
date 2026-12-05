@@ -14,7 +14,8 @@
 //      agent start sets (the task's revision and display timing). With ids, times and the data folder
 //      normalised it is kept as tools/e2e/out/od-b12-create-<mode>.json and compared with the other
 //      mode's when that file is there.
-//   3. The reply streams in, the run ends succeeded, started by the daemon.
+//   3. The reply streams in, the run ends succeeded, started by the daemon (by Rust in the rust mode
+//      since OD-B15, card 3g).
 //   4. 0 page errors, no sideways scroll, and Ctrl+C leaves no process.
 // Fictional content only. Ports OD_B12_{WEB,API,OD}_PORT (5441, 9441, 9442).
 // Run: SPEKIN_ENGINE_RUNS=daemon node tools/e2e/live/od-b12.mjs, then SPEKIN_ENGINE_RUNS=rust (either order).
@@ -233,7 +234,9 @@ try {
   await plain('b12-plain');
   const ask = async (body) => (await ok(rust('/od/api/spekin/served-run-start', { method: 'POST', body }), 'served-run-start')).json;
   const first = await ask(turn('b12-plain', 'Make a gate log page'));
-  check(first.served === false && (!rustRuns || /OD Next/.test(first.reason ?? '')), 'a plain first turn is left to the daemon' + (rustRuns ? ' because the OD Next rollout takes it (' + (first.reason ?? '') + ')' : ''));
+  // OD-B15 (card 3g): with rust the OD Next first turn is now Rust's (it was left to the daemon until OD-B14);
+  // the create below is then Rust's own, still compared with the Rust create binary's for the same ids.
+  check(rustRuns ? first.served === true : first.served === false, rustRuns ? 'an OD Next first turn is taken by Rust (' + (first.reason ?? 'served') + ')' : 'a plain first turn is left to the daemon (' + (first.reason ?? '') + ')');
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -321,7 +324,7 @@ try {
   // 3. The run itself is the daemon's.
   await until('the reply streamed into Spekin\'s chat', async () => (await replies.last().innerText()).includes('Drew the budget tracker as index.html'));
   await until('the run ended succeeded', async () => (await replies.last().getAttribute('data-turn')) === 'succeeded');
-  check(starts.rust === 0 && starts.daemon === 1, 'the turn was started by the daemon (rust ' + starts.rust + ', daemon ' + starts.daemon + ')');
+  check(rustRuns ? starts.rust === 1 && starts.daemon === 0 : starts.rust === 0 && starts.daemon === 1, 'the turn was started by ' + (rustRuns ? 'Rust' : 'the daemon') + ' (rust ' + starts.rust + ', daemon ' + starts.daemon + ')');
   check(await runStatus(runId) === 'succeeded', 'the run\'s status answer: succeeded');
   await page.screenshot({ path: join(OUT, 'od-b12-plain-' + runsMode + '.png') });
 

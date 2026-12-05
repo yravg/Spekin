@@ -101,15 +101,17 @@ test('OD-B9: SPEKIN_ENGINE_RUNS picks who starts a run, daemon by default, and r
   assert.equal(webEnv({}, c).SPEKIN_ENGINE_RUNS, 'rust');
   assert.equal(serverEnv({}, c).SPEKIN_ENGINE_RUNS, 'rust');
   assert.equal(serverEnv({}, c).SPEKIN_OD_ROOT, c.odDir);
-  assert.equal(daemonEnv({}, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
-  // OD-B10: the server composes the legacy prompt only when told the engine's rollout is off.
-  assert.equal(serverEnv({}, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
+  // OD-B15 (card 3g): the rollout is no longer turned off for rust; both servers keep the engine's default.
+  assert.equal(daemonEnv({}, c).OD_NEXT_STRATEGY_ROLLOUT, undefined);
+  assert.equal(serverEnv({}, c).OD_NEXT_STRATEGY_ROLLOUT, undefined);
+  assert.equal(daemonEnv({ OD_NEXT_STRATEGY_ROLLOUT: 'off' }, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
+  assert.equal(serverEnv({ OD_NEXT_STRATEGY_ROLLOUT: 'off' }, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
   assert.equal(serverEnv({ OD_NEXT_STRATEGY_ROLLOUT: 'active' }, cfg()).OD_NEXT_STRATEGY_ROLLOUT, 'active');
-  // OD-B11: a rollout the shell sets is kept with rust and reaches both servers (Rust then leaves those starts to the daemon).
+  // OD-B11: a rollout the shell sets is kept with rust and reaches both servers (OD-B15: Rust then takes those starts).
   assert.equal(daemonEnv({ OD_NEXT_STRATEGY_ROLLOUT: 'active' }, c).OD_NEXT_STRATEGY_ROLLOUT, 'active');
   assert.equal(serverEnv({ OD_NEXT_STRATEGY_ROLLOUT: 'active' }, c).OD_NEXT_STRATEGY_ROLLOUT, 'active');
-  assert.equal(daemonEnv({ OD_NEXT_STRATEGY_ROLLOUT: '' }, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
-  assert.equal(serverEnv({ OD_NEXT_STRATEGY_ROLLOUT: '' }, c).OD_NEXT_STRATEGY_ROLLOUT, 'off');
+  assert.equal(daemonEnv({ OD_NEXT_STRATEGY_ROLLOUT: '' }, c).OD_NEXT_STRATEGY_ROLLOUT, '');
+  assert.equal(serverEnv({ OD_NEXT_STRATEGY_ROLLOUT: '' }, c).OD_NEXT_STRATEGY_ROLLOUT, '');
   assert.throws(() => appConfig({ SPEKIN_ENGINE_RUNS: 'both' }, '/h', '/r'), /SPEKIN_ENGINE_RUNS/);
   assert.throws(() => appConfig({ SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_ENGINE_ROUTES: 'daemon' }, '/h', '/r'), /SPEKIN_ENGINE_ROUTES=rust/);
 });

@@ -273,7 +273,8 @@ pub struct AppState {
     /// token is granted, as the daemon's does, though this server grants none.
     prompt_claims_tool_token: bool,
     /// OD-B14: this server takes the starts the engine's OD Next rollout takes (the create, the run,
-    /// its end and follow-up turns), as `SPEKIN_RUNS_OD_NEXT=take` asks.
+    /// its end and follow-up turns). OD-B15 (card 3g): on by default with `SPEKIN_ENGINE_RUNS=rust`;
+    /// `SPEKIN_RUNS_OD_NEXT=daemon` leaves them to the daemon.
     od_next_takes_runs: bool,
     /// OD-A5: one reference upload at a time.
     uploads: Arc<tokio::sync::Mutex<()>>,
