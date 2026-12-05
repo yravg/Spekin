@@ -582,6 +582,14 @@ fn map_store_error(err: StoreError) -> ServerError {
     }
 }
 
+/// OD-B11, for the parity tools only (the `spekin-od-next-prompt` binary, never the server): the
+/// OD Next request bundle the daemon would send for one first turn, given and returned as JSON
+/// (`runs::prompt::od_next::compose_json`).
+#[doc(hidden)]
+pub fn od_next_prompt_json(input: &str) -> Result<String, String> {
+    runs::prompt::od_next::compose_json(input)
+}
+
 pub fn router(state: AppState) -> Router {
     let hardening = state.config.clone();
     let app = Router::new()

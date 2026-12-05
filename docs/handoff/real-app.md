@@ -1832,7 +1832,7 @@ The daemon's quirk that legacy inputs leave out project-level instructions is ke
 
 #### Left, as cards
 
-1. **Run card 3b:** the OD Next bundle (part 9): frozen skill package, `doneKey` and bundle built at create time, the XML slots, the stable context blocks, the follow-up delta; golden-tested the same way (`prompt-golden.mjs` plus a run-start scenario with the rollout on). Then `npm run app` need not turn the rollout off for `rust`.
+1. **Run card 3b:** the OD Next bundle (part 9): frozen skill package, `doneKey` and bundle built at create time, the XML slots, the stable context blocks, the follow-up delta; golden-tested the same way (`prompt-golden.mjs` plus a run-start scenario with the rollout on). Then `npm run app` need not turn the rollout off for `rust`. The bundle is done ([OD-B11](#od-b11-the-od-next-bundle-in-rust-5-dec-2026)); the run around it is left as run cards 3d to 3f there, and `npm run app` still turns the rollout off for `rust`.
 2. **Run card 3c (smaller):** the deck, media and platform blocks, form answers, memory and MCP in the legacy composer, so those turns stay in Rust.
 3. Run card 4 now also carries: grant the tool token (then the prompt line and the parity switch go), write `agent_sessions.stable_prompt_hash` from `Composed::stable_hash`, and the changed sections of `stable-prompt-changed`.
 
@@ -1844,6 +1844,95 @@ The daemon's quirk that legacy inputs leave out project-level instructions is ke
 - A locale sent from Spekin's own chat (the live proof's turn has none; the locale is covered by the golden and the parity scenario).
 - The JavaScript-to-Rust regex equivalence beyond the recorded texts (no fuzzing).
 - `agent_sessions`, second turns and resume live.
+
+### OD-B11: the OD Next bundle in Rust (5 Dec 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b11-od-next. Read AGENTS.md, then docs/handoff/real-app.md
+sections OD-B10 and OD-B11. The OD Next request bundle (the daemon's default composer) is ported to
+Rust and byte-equal with the daemon (crates/spekin-server/src/runs/prompt/od_next.rs); the OD Next
+run around it is not, so a start the rollout takes stays the daemon's. Next: run card 3d (the OD Next
+create path in Rust), or run card 4. Checks that must pass: npm run gate, npm run gate:od:fixture,
+cargo test -p spekin-server --release, cargo clippy --release --all-targets -- -D warnings,
+node tools/parity/prompt-golden.mjs, node tools/parity/run-start-golden.mjs, SPEKIN_ENGINE_RUNS=daemon
+then =rust node tools/e2e/live/od-b11.mjs (ports 5431/9431/9432). Never use ports 5173, 8787, 8790, 8791.
+```
+
+Run card 3b of [Remaining run cards](#remaining-run-cards), first half: the **bundle** the daemon sends the agent when its OD Next rollout is on (part 9 of "Prompt assembly"), composed in Rust byte for byte, with the start's `promptTelemetry` and `promptCache`. The **run** around the bundle did not fit honestly in this card (it is much more than the prompt, see "What the daemon does that Rust does not"), so every start the rollout takes is still the daemon's, in both modes, and `npm run app` still turns the rollout off for `rust` by default.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| The OD Next request bundle for a first turn of a plain project (claude, design mode, task type `discovery`, no skill selected): the canonical XML tree (`open_design_prompt_bundle`, two-space indent, text in CDATA with `]]>` split, attributes escaped, CRLF normalised, every code point XML 1.0 forbids refused), the head (core system prompt, session skills, active stages), task metadata (task type, the task configuration as canonical JSON with `Intl.Locale`'s canonical locale and the model), context (recipe identity with the applied snapshot, runtime tool environment, stable request context with the runtime selection, plan-tool and comment-identity blocks and the user-level custom instructions, the production-ready gate keyed by the run's done key) and the user's first prompt | `crates/spekin-server/src/runs/prompt/od_next.rs` |
+| The daemon's text, read out of real daemon bundles and cut out of the compiled contracts with sentinels (no text typed by hand); the bundled plugin's files are named by absolute path in the head, so the OpenDesign checkout is written `{{OD_ROOT}}` and is an input | `runs/prompt/od_next.json` |
+| `promptTelemetry` (one `odNextExactFinalText` section, truncated at 64 KiB, plus the `odNextExactSend` evidence), `promptCache` (a task run's stable hash: no composed system prompt, the run's own tool prompt) and the `runtime` stable section | `od_next.rs` `compose` |
+| What the daemon refuses to put in a bundle (then it falls back to its legacy composer) is refused here too: a character XML forbids, an empty prompt, a secret-shaped model name, user instructions with post-Build semantics (`FORBIDDEN_POST_BUILD_SEMANTICS`, matched a little wider than the daemon). Locales this port does not canonicalise exactly (a script, a numeric region, a tag `Intl.Locale` rejects) are refused rather than guessed | `od_next.rs` |
+| The oracle: `prompt-golden.mjs` now starts the compiled daemon (rollout on, mock claude), records 4 real first turns, checks that its glue of the daemon's own functions (as `initial-prompt-bundle-service.ts` glues them) gives those turns' bundle, `promptTelemetry` and `promptCache` byte for byte, then records 65 cases (the head with a made-up checkout, `/opt/meranti/open-design`) and the `Intl.Locale` alias tables for every two-letter language, region and pair | `tools/parity/prompt-golden.mjs`, `runs/golden/od_next.json`, `tests/fixtures/od-b11-daemon-bundle.json` (the real turns' bundles and `promptCache`) |
+| Rust tests replaying them | `runs/prompt/od_next_tests.rs` (3) |
+| A parity tool, never run by the server: one turn as JSON in, the bundle and records out | `crates/spekin-server/src/bin/spekin-od-next-prompt.rs`, `lib.rs` `od_next_prompt_json`; `Cargo.toml` `default-run = "spekin-server"` so `cargo run -p spekin-server` still runs the server |
+| Two run-start scenarios with the rollout on: Rust must leave the start to the daemon in both modes, and on each side the agent's bundle, `promptTelemetry` and `promptCache` must equal the Rust composer's for that turn | `tools/parity/run-start-golden.mjs` (`od-next`, `od-next settings`); 2 new normalisations (`odnext_` task ids, times inside JSON text) |
+| The rollout read as the daemon reads it (`envMode`: unset or blank is `active`, `observe`/`active` are those, anything else is `off`) | `crates/spekin-server/src/main.rs` |
+| `npm run app` with `rust` still turns the rollout off, but a rollout the shell sets is kept and reaches both servers (Rust then leaves every start the rollout takes to the daemon) | `tools/app/lib.mjs` `rolloutFor`, `lib.test.mjs` |
+| Live proof, both modes, rollout on | `tools/e2e/live/od-b11.mjs` |
+
+#### What the daemon does that Rust does not (why the start stays the daemon's)
+
+Recorded from a plain first turn with the rollout on (mock claude), against the same turn with it off: the daemon resolves the rollout (task type `discovery`, agent version detection, assignment bucket), applies the `od-next-strategy` plugin (an `applied_plugin_snapshots` row with the strategy's package hash and asset digests, copied into the user message's `applied_plugin_snapshot_json`), writes a task input snapshot (`od-next-task-inputs/<task>/manifest.json`), the frozen skill package, `strategy_task_executions` and `strategy_task_runs` (the bundle is the run's persisted final text) and the strategy intake, stages device frames into the project (`.od-frames/`), sends three `pipeline_stage_started`/`completed` pairs before `start` and writes three `run_devloop_iterations` rows, keeps `strategyTask` and `odNextTaskInputSnapshot` in `state.json`, writes `agent_sessions` with stable sections, and at the end settles the task (`settlement_facts_json`, which needs the deliverable check of run card 4, write evidence, revision, `strategyTask` and `taskTelemetry` in the status answer). A follow-up turn reads all of it (production-ready marker, cold production bundle, resumed delta).
+
+#### Compared, and how
+
+- `prompt-golden.mjs`: 4 real daemon turns (plain; `zh_cn` with `]]>` and CRLF in the message; `fr`, a model and user instructions with CRLF, `</OD-Next-Context>` and `]]>`; secrets and a home path in the message, `en`, model `default`) equal to the glue: bundle, `promptTelemetry`, `promptCache`. Then 65 glued cases: 48 equal in Rust (bundle, `promptTelemetry` with the kept text as its SHA-256, `promptCache`, stable hash and sections), 13 the daemon refuses and Rust refuses too, 4 locales the daemon composes and Rust leaves to it (`sr-Latn`, `en-419`, `x`, a quote in the tag). Aliased locales are composed (`iw` → `he`, `in-ID` → `id-ID`, `en-UK` → `en-GB`, `zh_cn` → `zh-CN`); 695 two-letter pairs that do not follow the alias tables (mostly `SU`, `CS`, `YU`) are listed and refused.
+- `run-start-golden.mjs`: the two OD Next scenarios are started by the daemon in both modes; everything the run leaves is compared as in OD-B9 and on each side the Rust composer (given that side's body, settings, engine address, applied snapshot and done key) gives the agent's bundle and the run's records exactly.
+- Live: Spekin's chat sends a turn on a plain project; the bundle the mock received is equal between the modes and equal to the Rust composer's.
+
+#### Known differences and limits
+
+- **Only the bundle.** Rust takes no start with the rollout on; the composer is reached by the goldens, the live proof and the parity binary, not by a run.
+- Only the first turn of a plain project (claude, design, `discovery`, no skill, attachment, comment, MCP, memory, metadata, design system, research, title task, `systemPrompt` or prior transcript). Follow-up turns (cold production, resumed delta) are not ported.
+- The bundle names the OpenDesign checkout by absolute path; a Rust start would pass `SPEKIN_OD_ROOT` (`AppState::od_root`, OD-B9).
+- The post-Build check on user instructions is wider than the daemon's (Unicode case folding, counts in characters): a few texts the daemon composes may be refused; none of the recorded ones are.
+- The `Intl.Locale` tables come from the Node that runs `prompt-golden.mjs`; the daemon's Node could ship another ICU.
+- `prompt-golden.mjs` now starts the compiled daemon with the mock claude (about 10 s); like the other goldens it needs the built engine and is not in CI; the Rust tests that replay it are.
+- `od-b11-daemon-bundle.json` keeps the real turns with the checkout written as the made-up one, so it holds their bundles and `promptCache`, not `promptTelemetry` (which fingerprints the real paths); the goldens and the run-start scenarios compare `promptTelemetry`.
+
+#### Status
+
+`done, part open` (5 Dec 2026, branch `od-b11-od-next`). The OD Next bundle is done: byte-equal with the daemon for every recorded first turn, with `promptTelemetry` and `promptCache`. Open: the OD Next run around it (run cards 3d to 3f below). The default stays `daemon`, and `npm run app` still turns the rollout off for `rust` (the card's condition, the whole bundle path at 100%, is not met: Rust does not start an OD Next run).
+
+**What still blocks `rust` as a default after this card:** run cards 3d, 3e and 3f (the OD Next run), because making `rust` the default today would still switch every user's runs from OD Next to the legacy composer; and, as before, run cards 2 (failure, retries, watchdogs, restart), 4 (end-of-run files, `agent_sessions` and resume, tool token, dedupe), 5 (other agents) and 6 (telemetry). Card 3c only widens what Rust takes.
+
+**Decision for the lead (recommendation):** keep `npm run app` turning the rollout off for `rust` until 3d to 3f are done. The other choice, keeping the rollout on with `rust` now, gives users OD Next again but leaves Rust no start at all; set `OD_NEXT_STRATEGY_ROLLOUT=active` in the shell for that (it now reaches both servers).
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `node tools/parity/prompt-golden.mjs`: exit 0; legacy 32 cases, 40 signal texts, 62 redactions; OD Next 4 real turns equal to the glue, 65 cases (13 refused by the daemon); 4/4 files current.
+- `node tools/parity/run-start-golden.mjs`: exit 0, **8 of 8 scenarios equal**: the six OD-B10 ones unchanged (prompts 42,196 / 42,176 / 43,510 / 42,196 / 42,214 / 43,726 bytes) and `od-next` (SSE 29/29 frames, journal 29/29, 2/2 messages, bundle 77,887 bytes) and `od-next settings` (`zh-CN`, a model, user instructions, `]]>` in the message; 78,095 bytes), each started by the daemon in both modes with the bundle, `promptTelemetry` and `promptCache` equal to the Rust composer's on both sides; 12 kinds of normalisation, 32 exclusions.
+- `cargo test -p spekin-server --release`: exit 0, 258 passed, 0 failed (`od_next_tests` 3 of 3: 48 golden cases equal, 13 refused by both, 4 left to the daemon; 4 real turns byte for byte; CDATA split and forbidden characters).
+- `cargo clippy --release --all-targets -- -D warnings`: exit 0.
+- `npm run gate`: exit 0 (rules ok on 1,630 files; licences ok, 198 npm packages, 268 crates, 0 Python; 45 boards / 246 states; Vitest 71 files / 771 tests; build; Rust fmt, clippy, tests; contracts current). `node --test tools/app/lib.test.mjs` 16 of 16.
+- `npm run gate:od:fixture`: exit 0, all 11 required groups ported 100%.
+- Goldens against the compiled daemon, golden files unchanged: `usage` 503, `timing` 430, `status` 135, `question-form` 1021, `claude-stream` 534 stream cases, all exit 0.
+- `node tools/e2e/live/od-b9.mjs` (5411/9411/9412): daemon exit 0, 23 PASS, rust 0 / daemon 3 starts; rust exit 0, 23 PASS, rust 2 / daemon 1.
+- `node tools/e2e/live/od-b10.mjs` (5421/9421/9422): daemon exit 0, 16 PASS; rust exit 0, 18 PASS, prompt equal to the daemon mode's in 463 of 464 lines (the tool-token line).
+- `node tools/e2e/live/od-b11.mjs` (5431/9431/9432, rollout on): rust exit 0, 20 PASS; daemon exit 0, 20 PASS. In both modes Rust left the turn to the daemon (reason: the OD Next run is not ported), the daemon started it on the OD Next path (a strategy task with an applied snapshot), the bundle the mock received (77,866 bytes) was the Rust composer's byte for byte with the run's `promptTelemetry` (1 section, exact-send 77,866 bytes) and `promptCache`, the two modes' prompts were equal in all 1,103 lines, 0 page errors, no sideways scroll (1440 <= 1440), 0 requests to another computer, Ctrl+C left no process.
+
+#### Left, as cards
+
+1. **Run card 3d:** the OD Next create path in Rust: the rollout decision (`evaluateOdNextRollout`, agent version detection), the `od-next-strategy` plugin snapshot, the task input snapshot, the frozen skill package, the strategy task rows with the bundle from `od_next.rs` and the intake, the message's `applied_plugin_snapshot_json`, `state.json` `strategyTask`/`odNextTaskInputSnapshot`, the pipeline-stage frames and `run_devloop_iterations`, `.od-frames` staging. Golden: the two run-start OD Next scenarios with Rust taking the start.
+2. **Run card 3e:** the end of an OD Next run: settlement facts, outcome and revision, write evidence, `strategyTask` and `taskTelemetry` in the status answer (needs run card 4's deliverable check).
+3. **Run card 3f:** OD Next follow-up turns: the production-ready marker, the cold production bundle and the resumed delta (needs run card 4's `agent_sessions` and resume). After 3d to 3f, `npm run app` need not turn the rollout off for `rust`.
+
+#### Not checked
+
+- A real claude CLI: only the mock claude (live proof, run-start scenarios, real turns in `prompt-golden.mjs`).
+- Windows and Linux; a checkout path with characters that need escaping.
+- OD Next turns with a selected skill or @-mention, attachments, comments, a design system, project metadata, memory, MCP, a deck, media or platform signal (device frames), form answers, a title task, research or a body `systemPrompt` (Rust refuses them all before the composer).
+- `observe` mode and the other `OD_NEXT_STRATEGY_*` settings (task types, percent, agents, content and behaviour flags): any rollout not off keeps every start with the daemon.
+- The JavaScript-to-Rust regex equivalence beyond the recorded texts (no fuzzing); locales beyond two-letter language and region.
+- A Rust start sending the bundle (no such start exists yet).
 
 ## Not checked yet
 

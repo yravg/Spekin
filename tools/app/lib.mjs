@@ -92,8 +92,9 @@ export function daemonEnv(base, cfg) {
     OPEN_DESIGN_VELA_TELEMETRY: '0',
     OD_NEXT_TASK_OBSERVABILITY_MODE: 'off',
     // OD-B9: Rust writes the legacy run, so with SPEKIN_ENGINE_RUNS=rust the daemon composes legacy runs too
-    // and both servers start a run the same way.
-    ...(cfg.engineRuns === 'rust' ? { OD_NEXT_STRATEGY_ROLLOUT: 'off' } : {}),
+    // and both servers start a run the same way. OD-B11: a rollout set in the shell is kept (and reaches the
+    // server too, which then leaves every start the rollout takes to the daemon).
+    ...(cfg.engineRuns === 'rust' ? { OD_NEXT_STRATEGY_ROLLOUT: rolloutFor(base) } : {}),
   };
 }
 
@@ -117,15 +118,25 @@ export function serverEnv(base, cfg, odStartedAt) {
   const started = odStartedAt === undefined ? {} : { SPEKIN_OD_STARTED_AT: String(odStartedAt) };
   // SPEKIN_DATA is absolute here: the server keeps real projects in `projects/` beside the daemon's `od/`.
   // OD-B5: the server also lists agents, so it finds the cloud's as the daemon does.
-  return { ...withSpekinCloud(shell, cfg), ...started, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort, ...runsEnv(cfg) };
+  return { ...withSpekinCloud(shell, cfg), ...started, SPEKIN_BIND: LOOPBACK + ':' + cfg.apiPort, SPEKIN_WEB_ORIGIN: 'http://' + LOOPBACK + ':' + cfg.webPort, SPEKIN_DATA: cfg.data, SPEKIN_OD_URL: 'http://' + LOOPBACK + ':' + cfg.odPort, ...runsEnv(cfg, shell) };
 }
 
 /**
  * OD-B9: the Rust server starts runs only when told to, and then needs the engine's install for its skills folders.
  * OD-B10: it is told the engine's OD Next rollout is off (daemonEnv sets it), so it composes the legacy prompt the engine would.
+ * OD-B11: or the rollout the shell set, the same one the engine gets.
  */
-function runsEnv(cfg) {
-  return cfg.engineRuns === 'rust' ? { SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_OD_ROOT: cfg.odDir, OD_NEXT_STRATEGY_ROLLOUT: 'off' } : { SPEKIN_ENGINE_RUNS: 'daemon' };
+function runsEnv(cfg, shell = {}) {
+  return cfg.engineRuns === 'rust' ? { SPEKIN_ENGINE_RUNS: 'rust', SPEKIN_OD_ROOT: cfg.odDir, OD_NEXT_STRATEGY_ROLLOUT: rolloutFor(shell) } : { SPEKIN_ENGINE_RUNS: 'daemon' };
+}
+
+/**
+ * OD-B11: with SPEKIN_ENGINE_RUNS=rust the engine's OD Next rollout is turned off, because Rust starts only
+ * legacy runs (the OD Next run is not ported; its bundle is, runs/prompt/od_next.rs). A rollout the shell
+ * sets is kept: then Rust leaves every start the rollout takes to the daemon.
+ */
+function rolloutFor(env) {
+  return env.OD_NEXT_STRATEGY_ROLLOUT || 'off';
 }
 
 export function webEnv(base, cfg) {
