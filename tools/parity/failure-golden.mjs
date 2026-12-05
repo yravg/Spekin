@@ -467,7 +467,7 @@ D('empty exit 1 openclaude', { resolvedBin: 'openclaude' });
 D('empty exit 2', { exitCode: 2 });
 D('mentions base url', { env: base, stderrTail: 'ANTHROPIC_BASE_URL rejected the request body' });
 D('signal no text', { exitCode: null, signal: 'SIGTERM' });
-D('fake key redacted', { stderrTail: 'Invalid API key sk-ant-FAKE0000FAKE0000FAKE0000FAKE0000 for Meranti \n\n  spaced   out', env: { ANTHROPIC_BASE_URL: 'https://relay.meranti.example' } });
+D('fake key redacted', { stderrTail: 'Invalid API key sk-test-FAKE0000FAKE0000FAKE0000FAKE0000 for Meranti \n\n  spaced   out', env: { ANTHROPIC_BASE_URL: 'https://relay.meranti.example' } });
 D('long tail', { stderrTail: 'Not logged in. ' + 'Meranti Yard crane log line. '.repeat(20) });
 D('nothing matches', { stderrTail: 'The Meranti crane is fine' });
 
@@ -511,7 +511,7 @@ for (const [name, text] of [['refusal', refusal], ['id 1', 'json-rpc id 1: Metho
 const lines = (n) => Array.from({ length: n }, (_, i) => 'Meranti Yard log ' + (i + 1)).join('\n');
 for (const [name, text] of [['empty', ''], ['whitespace', '  \n \n'], ['one line', 'mock claude: the upstream request failed\n'], ['20 lines', lines(20)],
   ['25 lines', lines(25) + '\n'], ['crlf', 'first\r\nsecond\r\n\r\n'], ['long multibyte', '码头'.repeat(1500) + 'é'.repeat(10)],
-  ['long ascii 25 lines', (('x'.repeat(300) + '\n').repeat(25))], ['fake key', 'auth failed for key sk-ant-FAKE0000FAKE0000FAKE0000FAKE0000\nmeranti'],
+  ['long ascii 25 lines', (('x'.repeat(300) + '\n').repeat(25))], ['fake key', 'auth failed for key sk-test-FAKE0000FAKE0000FAKE0000FAKE0000\nmeranti'],
   ['bearer', 'Authorization: Bearer FAKEtokenFAKEtokenFAKEtoken1234']]) {
   add('stderr_tail', name, text);
 }

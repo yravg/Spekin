@@ -11245,7 +11245,7 @@
     "agentId": "claude",
     "exitCode": 1,
     "signal": null,
-    "stderrTail": "Invalid API key sk-ant-FAKE0000FAKE0000FAKE0000FAKE0000 for Meranti \n\n  spaced   out",
+    "stderrTail": "Invalid API key sk-test-FAKE0000FAKE0000FAKE0000FAKE0000 for Meranti \n\n  spaced   out",
     "stdoutTail": "",
     "env": {
      "ANTHROPIC_BASE_URL": "https://relay.meranti.example"
@@ -11770,7 +11770,7 @@
   {
    "fn": "stderr_tail",
    "name": "fake key",
-   "input": "auth failed for key sk-ant-FAKE0000FAKE0000FAKE0000FAKE0000\nmeranti",
+   "input": "auth failed for key sk-test-FAKE0000FAKE0000FAKE0000FAKE0000\nmeranti",
    "output": "\"auth failed for key [REDACTED:sk_key]\\nmeranti\""
   },
   {
