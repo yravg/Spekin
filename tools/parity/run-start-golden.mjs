@@ -100,6 +100,7 @@ const SCENARIOS = [
   // The same on the OD Next path: a failure that is retried, and a stop.
   { name: 'od-next fail', message: 'Make a gate log page [mock:fail]', rollout: 'active' },
   { name: 'od-next stop', message: 'Make a gate log page [mock:silent]', rollout: 'active', stopAfter: 4500 },
+  { name: 'od-next refused resume', rollout: 'active', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:noresume]' }] },
   // A hard stop of the server running the turn, and its next start (restart reconcile).
   { name: 'restart', message: 'Make a gate log page [mock:slow]', restartAfter: 2500 },
   { name: 'refused resume', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:noresume]' }] },
@@ -565,11 +566,15 @@ async function turnsScenario({ engine, sc, data, id, call, OD, API }) {
  * they are compared through the prompt and the cache's miss reason.
  */
 function odNextTurnRecords(t) {
-  if (t.prompts.length !== 1) throw new Error(t.engine + ': the mock received ' + t.prompts.length + ' prompts in one OD Next turn');
-  const sent = t.prompts[0].replace(/^user\nuser\ntext\n/, '');
-  let swapped = sent;
-  for (const key of new Set([...sent.matchAll(/key="([0-9a-f]{16})"/g)].map((m) => m[1]))) swapped = swapped.split(key).join('<key>');
-  const records = { prompt: swapped.split(t.data).join('<data>'), promptBytes: Buffer.byteLength(sent), promptCache: { missReason: t.state.promptCache?.missReason ?? null } };
+  // OD-B18: a turn run again on the same run (a retry, a reseeded resume) sent its prompt more than once.
+  if (t.prompts.length < 1) throw new Error(t.engine + ': the mock received no prompt in one OD Next turn');
+  const keyless = (text) => {
+    let out = text;
+    for (const key of new Set([...text.matchAll(/key="([0-9a-f]{16})"/g)].map((m) => m[1]))) out = out.split(key).join('<key>');
+    return out.split(t.data).join('<data>');
+  };
+  const sent = t.prompts.at(-1).replace(/^user\nuser\ntext\n/, '');
+  const records = { ...(t.prompts.length > 1 ? { earlierPrompts: t.prompts.slice(0, -1).map(keyless) } : {}), prompt: keyless(sent), promptBytes: Buffer.byteLength(sent), promptCache: { missReason: t.state.promptCache?.missReason ?? null } };
   t.state.promptTelemetry = '<promptTelemetry>';
   t.state.promptCache = '<promptCache>';
   if (t.status.promptCache) t.status.promptCache = '<promptCache>';

@@ -2415,7 +2415,11 @@ impl Job {
                 && !effects.artifact_write_seen
                 && !effects.live_artifact_seen
                 && !effects.user_visible_output_seen;
-            if self.production.is_none() || !quiet {
+            // `(!isOdNextInitialRun && !safeColdProduction) || side effects`: a task's first run
+            // (`self.od_next`) reseeds when quiet; a later run only as a quiet cold production.
+            let initial = self.od_next.is_some();
+            let safe_cold_production = self.production.is_some() && quiet;
+            if (!initial && !safe_cold_production) || !quiet {
                 self.send(
                     pending,
                     "error",
