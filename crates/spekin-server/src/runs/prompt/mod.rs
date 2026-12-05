@@ -547,11 +547,6 @@ pub(crate) fn prompt_cache(resume: Option<&Resume>, hash: &str) -> Js {
         .with("changedSections", Js::Null)
 }
 
-/// The daemon's legacy prompt for a plain turn, with its telemetry and cache record.
-pub(crate) fn compose(input: &Input<'_>) -> Composed {
-    compose_with(input, &Extra::default())
-}
-
 /// The daemon's legacy prompt for a turn with what startChatRun derived for it.
 pub(crate) fn compose_with(input: &Input<'_>, extra: &Extra<'_>) -> Composed {
     let t = text();

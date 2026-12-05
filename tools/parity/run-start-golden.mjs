@@ -108,6 +108,16 @@ const SCENARIOS = [
   // daemon's continuation prompt, on a first turn and on a resumed one, legacy and OD Next.
   { name: 'post-tool continue', tree: true, message: 'Make a gate log page [mock:posttool]', env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '1500', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 9000 },
   { name: 'post-tool continue resumed', tree: true, turns: [{ message: 'Make a gate log page [mock:md]' }, { message: 'Change it [mock:posttool]' }], env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '1500', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 9000 },
+  // OD-B19 (run card 3c): the legacy composer's deck, media and platform blocks (signals latched on the
+  // conversation), a follow-up that keeps the latched signals, form answers, personal memory, and (card
+  // 2b) a continuation directive whose session cannot be resumed (the model changed).
+  { name: 'deck turn refused', refuses: 'legacy deck turn', message: 'Make a three-slide deck for the Meranti Yard gate crew [mock:md]' },
+  { name: 'media turn', message: 'Add the yard logo image to the gate log [mock:md]' },
+  { name: 'platform turn', message: 'Make the gate log a mobile app for the iOS phone [mock:md]' },
+  { name: 'latched follow-up', turns: [{ message: 'Make a poster for the gate log [mock:md]' }, { message: 'Change it [mock:v2]' }] },
+  { name: 'form answers', turns: [{ message: 'Make a gate log page [mock:md]' }, { message: '[form answers — discovery]\n- Audience: gate crew\n- Tone: calm', body: { message: '## user\nMake a gate log page [mock:md]\n\n## assistant\nWhich crew?\n\n## user\n[form answers — discovery]\n- Audience: gate crew\n- Tone: calm', currentPrompt: '[form answers — discovery]\n- Audience: gate crew\n- Tone: calm' } }] },
+  { name: 'memory', message: 'Show the notes of the gate log [mock:md]', dataFiles: { 'memory/MEMORY.md': '# Memory\n\nThe yard facts.\n\n- [Work profile](user_profile.md) — who I am\n- [Gate tone](feedback_gate_tone.md) — calm copy\n', 'memory/user_profile.md': '---\nname: Work profile\ndescription: who I am\ntype: profile\nsource: manual\n---\n\n- Role: Gate supervisor at Meranti Yard\n', 'memory/feedback_gate_tone.md': '---\nname: Gate tone\ndescription: calm copy\ntype: feedback\nsource: chat\n---\n\nKeep copy calm.\n' } },
+  { name: 'continuation', turns: [{ message: 'Make a gate log page' }, { message: 'Continue the interrupted turn [mock:md]', body: { resumeContinuation: true, model: 'claude-sonnet-4-5' } }] },
   // OD-B19: Spekin's own projects (metadata kind prototype, skipDiscoveryBrief, a pending prompt, the
   // engine's automatic example-web-prototype binding) on the OD Next path: a Home idea, a New project
   // that writes the page, and a chat follow-up in it, with the bodies Spekin's chat sends.
@@ -204,6 +214,11 @@ async function scenario(engine, sc, server, ports) {
     mkdirSync(join(data, 'od'), { recursive: true });
     writeFileSync(join(data, 'od', 'app-config.json'), JSON.stringify(sc.appConfig));
   }
+  // OD-B19: files in the engine's data folder (personal memory, the MCP configuration).
+  for (const [path, text] of Object.entries(sc.dataFiles ?? {})) {
+    mkdirSync(dirname(join(data, 'od', path)), { recursive: true });
+    writeFileSync(join(data, 'od', path), text);
+  }
   const OD = 'http://127.0.0.1:' + cfg.odPort;
   const API = 'http://127.0.0.1:' + cfg.apiPort;
   const startDaemon = () => spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] });
@@ -233,9 +248,15 @@ async function scenario(engine, sc, server, ports) {
     if (sc.turns) return await turnsScenario({ engine, sc, data, id, call, OD, API });
     const key = id + '-turn-1';
     const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
-    // OD-B14: Rust takes OD Next first turns too (run cards 3d and 3e).
-    const at = engine === 'rust' ? API + '/od/api' : OD + '/api';
-    if (engine === 'rust') {
+    // OD-B14: Rust takes OD Next first turns too (run cards 3d and 3e). OD-B19: a scenario with
+    // `refuses` proves Rust hands the turn to the daemon, for the reason it names.
+    if (engine === 'rust' && sc.refuses) {
+      const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
+      if (served.served !== false || !String(served.reason).includes(sc.refuses)) throw new Error('Rust should refuse the turn (' + sc.refuses + '): ' + JSON.stringify(served));
+    }
+    const rustTakes = engine === 'rust' && !sc.refuses;
+    const at = rustTakes ? API + '/od/api' : OD + '/api';
+    if (rustTakes) {
       const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
       if (served.served !== true) throw new Error('Rust did not take the turn: ' + served.reason);
     }
@@ -437,6 +458,11 @@ async function rustWrittenCreate(sc, server, ports) {
   if (sc.appConfig) {
     mkdirSync(join(data, 'od'), { recursive: true });
     writeFileSync(join(data, 'od', 'app-config.json'), JSON.stringify(sc.appConfig));
+  }
+  // OD-B19: files in the engine's data folder (personal memory, the MCP configuration).
+  for (const [path, text] of Object.entries(sc.dataFiles ?? {})) {
+    mkdirSync(dirname(join(data, 'od', path)), { recursive: true });
+    writeFileSync(join(data, 'od', path), text);
   }
   const OD = 'http://127.0.0.1:' + cfg.odPort;
   const daemon = spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] });
@@ -908,7 +934,7 @@ for (const sc of RUN) {
     if (!compareTurns(sc, daemon, rust)) failed++;
     continue;
   }
-  if (rust.startedBy !== 'rust') throw new Error('the Rust start did not come from Rust');
+  if (rust.startedBy !== (sc.refuses ? 'daemon' : 'rust')) throw new Error('the Rust-mode start came from ' + rust.startedBy);
   delete daemon.startedBy;
   delete rust.startedBy;
   if (!sc.rollout) {

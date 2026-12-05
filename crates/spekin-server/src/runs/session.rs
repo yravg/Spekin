@@ -186,6 +186,9 @@ pub(crate) fn parse_sections(raw: Option<&str>) -> Option<Vec<(String, String)>>
 pub(crate) struct SectionInputs<'a> {
     /// `readMemoryConfig`: `profileEnabled`, `rewriteEnabled`, `verifyEnabled`.
     pub memory_hooks: [bool; 3],
+    /// OD-B19 (card 3c): the personal memory body and the latched deck, media and platform signals.
+    pub memory_body: &'a str,
+    pub signals: [bool; 3],
     pub user_instructions: &'a str,
     pub locale: Option<&'a str>,
     pub runtime_tool_prompt: &'a str,
@@ -229,7 +232,7 @@ pub(crate) fn sections(input: &SectionInputs<'_>) -> Vec<(String, String)> {
         (
             "memory",
             digest(&[
-                ("memoryBody", Js::from("")),
+                ("memoryBody", Js::from(input.memory_body)),
                 (
                     "memoryHooks",
                     Js::obj()
@@ -242,9 +245,9 @@ pub(crate) fn sections(input: &SectionInputs<'_>) -> Vec<(String, String)> {
         (
             "intent",
             digest(&[
-                ("freeformDeckSignal", Js::Bool(false)),
-                ("mediaHintSignal", Js::Bool(false)),
-                ("platformHintSignal", Js::Bool(false)),
+                ("freeformDeckSignal", Js::Bool(input.signals[0])),
+                ("mediaHintSignal", Js::Bool(input.signals[1])),
+                ("platformHintSignal", Js::Bool(input.signals[2])),
             ]),
         ),
         (
@@ -474,6 +477,8 @@ mod tests {
         let tool = super::super::prompt::runtime_tool_prompt("http://127.0.0.1:9452", true);
         let got = sections(&SectionInputs {
             memory_hooks: [true, true, true],
+            memory_body: "",
+            signals: [false; 3],
             user_instructions: "",
             locale: None,
             runtime_tool_prompt: &tool,

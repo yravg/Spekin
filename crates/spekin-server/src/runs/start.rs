@@ -182,16 +182,6 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
     };
     need("agentId")?;
     let (message, prompt) = (need("message")?, need("currentPrompt")?);
-    // OD-B10: what the ported composer does not compose stays the daemon's.
-    if prompt::may_signal(&message) || prompt::may_signal(&prompt) {
-        return Err(
-            "a turn that names a deck, media or a platform (the daemon adds its blocks for those)"
-                .into(),
-        );
-    }
-    if prompt::may_be_form_answers(&prompt) {
-        return Err("a turn of form answers".into());
-    }
     Ok(Ask {
         project: need("projectId")?,
         conversation: need("conversationId")?,
@@ -438,9 +428,16 @@ fn project_and_conversation(db: &rusqlite::Connection, ask: &Ask) -> Result<(), 
         .query_row(
             "SELECT ((applied_plugin_snapshot_id IS NULL OR applied_plugin_snapshot_id IS ?4) \
                AND COALESCE(session_mode, 'design') = 'design' \
-               AND (intent_signals_json IS NULL OR intent_signals_json = ?3)) \
+               AND (?5 = 0 OR intent_signals_json IS NULL OR intent_signals_json = ?3)) \
                FROM conversations WHERE id = ?1 AND project_id = ?2",
-            rusqlite::params![ask.conversation, ask.project, signals_ok(ask), snapshot],
+            // OD-B19 (card 3c): a legacy turn composes the signals a conversation latched.
+            rusqlite::params![
+                ask.conversation,
+                ask.project,
+                signals_ok(ask),
+                snapshot,
+                ask.od_next
+            ],
             |r| r.get(0),
         )
         .optional()
@@ -642,6 +639,80 @@ pub(crate) fn engine_settings(runs: &Path) -> Result<String, String> {
     Ok(instructions)
 }
 
+/// OD-B10, OD-B19: the signals the OD Next composer here does not compose (its deck framework, media
+/// and platform blocks, the form-override wording): such a turn on the OD Next path is the daemon's.
+pub(crate) fn od_next_signals(ask: &Ask) -> Result<(), String> {
+    if prompt::may_signal(&ask.message) || prompt::may_signal(&ask.prompt) {
+        return Err(
+            "an OD Next turn that names a deck, media or a platform (the OD Next deck, media and platform blocks are not ported)"
+                .into(),
+        );
+    }
+    if prompt::may_be_form_answers(&ask.prompt) {
+        return Err(
+            "an OD Next turn of form answers (its form-override wording is not ported)".into(),
+        );
+    }
+    Ok(())
+}
+
+/// OD-B19 (card 3c): a legacy turn whose effective signals (this turn's, or the conversation's
+/// latched ones) name a deck: the daemon adds its typography craft references (craft.ts
+/// `resolveCraftRequirements`, `loadCraftSections`), which are not ported, so the turn is the daemon's.
+fn legacy_deck(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
+    let fresh = if std::env::var("OD_INTENT_SIGNAL_MODE").as_deref() == Ok("legacy") {
+        prompt::intent::detect(&[&ask.message, &ask.prompt])
+    } else {
+        prompt::intent::fresh(&ask.message, &ask.prompt)
+    };
+    let stored = projects
+        .chat()
+        .ok()
+        .and_then(|db| prompt::intent::read(&db, &ask.conversation).ok())
+        .unwrap_or_default();
+    if fresh.deck || stored.deck {
+        return Err("a legacy deck turn (the daemon's craft references are not ported)".into());
+    }
+    Ok(())
+}
+
+/// OD-B19 (card 3c): the engine's settings a legacy prompt reads: the user-level custom instructions,
+/// or why the start is the daemon's: chat memory extraction (it writes memory before the prompt and
+/// after the run), a memory entry this port does not read as the daemon does, an MCP configuration it
+/// may read differently or whose token the daemon would refresh over the network, an enabled external
+/// MCP server (claude's `.mcp.json` write is not ported yet), instructions over 5,000 UTF-16 units.
+pub(crate) fn legacy_settings(runs: &Path) -> Result<String, String> {
+    let data = runs.parent().unwrap_or(runs);
+    if prompt::memory::config(data).chat_extraction {
+        return Err("a computer that extracts personal memory from chat".into());
+    }
+    prompt::memory::read(data).map_err(|why| {
+        format!("personal memory this server does not read as the engine does ({why})")
+    })?;
+    let servers = prompt::mcp::servers(data, now(), false).map_err(|why| {
+        format!("an MCP configuration this server does not read as the engine does ({why})")
+    })?;
+    if !servers.enabled.is_empty() {
+        return Err(
+            "a computer with enabled external MCP servers (claude's .mcp.json write is not ported)"
+                .into(),
+        );
+    }
+    let instructions = std::fs::read(data.join("app-config.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .and_then(|c| {
+            c.get("customInstructions")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_default();
+    if instructions.encode_utf16().count() > 5000 {
+        return Err("custom instructions over 5,000 characters".into());
+    }
+    Ok(instructions)
+}
+
 /// The agent binary as the daemon resolves it: `CLAUDE_BIN`, else `claude` then `openclaude` on PATH.
 fn agent_binary() -> Option<PathBuf> {
     if let Some(bin) = std::env::var_os("CLAUDE_BIN").filter(|v| !v.is_empty()) {
@@ -756,13 +827,24 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
             ));
         }
         ask.od_next = true;
+        od_next_signals(&ask).map_err(refuse)?;
         // OD-B19: a Spekin project's metadata, as the create reads it (server.ts 10556).
         ask.project_metadata = projects
             .chat()
             .ok()
             .and_then(|db| project_metadata_of(&db, &ask.project));
     }
-    ask.user_instructions = engine_settings(&projects.runs()).map_err(refuse)?;
+    // OD-B19 (card 3c): a legacy deck turn gets the daemon's craft references (craft.ts), not ported.
+    if !ask.od_next {
+        legacy_deck(&projects, &ask).map_err(refuse)?;
+    }
+    // OD-B19 (card 3c): a legacy turn reads the memory and MCP servers its prompt names.
+    ask.user_instructions = if ask.od_next {
+        engine_settings(&projects.runs())
+    } else {
+        legacy_settings(&projects.runs())
+    }
+    .map_err(refuse)?;
     let bin = state
         .agent_bin
         .clone()
@@ -1646,6 +1728,7 @@ impl Job {
         key: &str,
         resume: Option<prompt::Resume>,
         continuing: bool,
+        legacy: &Legacy,
     ) -> prompt::Composed {
         let entries = |list: Result<Vec<Value>, _>| -> Vec<prompt::Entry> {
             list.map(|v| v.iter().map(prompt::Entry::from_value).collect())
@@ -1670,7 +1753,7 @@ impl Job {
                 })
                 .unwrap_or_default()
         };
-        prompt::compose(&prompt::Input {
+        let input = prompt::Input {
             locale: self.ask.locale.as_deref(),
             user_instructions: &self.ask.user_instructions,
             daemon_url: self.engine_url.as_deref().unwrap_or_default(),
@@ -1691,7 +1774,84 @@ impl Job {
             },
             resume,
             task_list: &task_list,
-        })
+        };
+        // OD-B19 (card 3c): the latched intent signals, the personal memory, the connected MCP
+        // servers and (card 2b) the request a continuation directive continues.
+        prompt::compose_with(
+            &input,
+            &prompt::Extra {
+                signals: legacy.signals,
+                memory: legacy.memory.clone(),
+                mcp_connected: &legacy.mcp,
+                resume_continuation_original_request: legacy.original_request.as_deref(),
+            },
+        )
+    }
+
+    /// OD-B19 (card 3c, card 2b): what a legacy turn's prompt reads besides its request, in
+    /// `startChatRun`'s order: the intent signals latched on the conversation (`latchConversationIntentSignals`,
+    /// or detected only under `OD_INTENT_SIGNAL_MODE=legacy`), the personal memory, the external MCP
+    /// servers holding a live token, and for a `resumeContinuation` whose session cannot be resumed the
+    /// request the stored session was working on (`resolveResumeContinuationSeed`,
+    /// `userRequestBeforeAssistantMessage`).
+    fn legacy_inputs(&self, ctx: &session::Context, continuing: bool) -> Legacy {
+        if self.on_od_next() {
+            return Legacy::default();
+        }
+        let data = self
+            .projects
+            .runs()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let (message, current) = if continuing {
+            (
+                failure::POST_TOOL_RESUME_CONTINUATION_PROMPT,
+                failure::POST_TOOL_RESUME_CONTINUATION_PROMPT,
+            )
+        } else {
+            (self.ask.message.as_str(), self.ask.prompt.as_str())
+        };
+        let signals = if std::env::var("OD_INTENT_SIGNAL_MODE").as_deref() == Ok("legacy") {
+            prompt::intent::detect(&[message, current])
+        } else {
+            let fresh = prompt::intent::fresh(message, current);
+            self.projects
+                .chat()
+                .ok()
+                .and_then(|db| prompt::intent::latch(&db, &self.ask.conversation, fresh).ok())
+                .unwrap_or(fresh)
+        };
+        let memory = prompt::memory::read(&data).unwrap_or_default();
+        let mcp = prompt::mcp::servers(&data, now(), false)
+            .map(|s| s.connected)
+            .unwrap_or_default();
+        let can_resume = ctx.is_resuming
+            && ctx
+                .resume_session_id
+                .as_deref()
+                .is_some_and(|s| !s.is_empty())
+            && ctx.invalidation.is_none();
+        let anchor = ctx
+            .stored_last_message
+            .as_deref()
+            .filter(|_| self.ask.resume_continuation && !can_resume)
+            .filter(|_| {
+                ctx.stored_session_id
+                    .as_deref()
+                    .is_some_and(|s| !s.is_empty())
+            })
+            .filter(|m| !m.is_empty());
+        let original_request = anchor.and_then(|anchor| {
+            let db = self.projects.chat().ok()?;
+            user_request_before(&db, &self.ask.conversation, anchor)
+        });
+        Legacy {
+            signals,
+            memory,
+            mcp,
+            original_request,
+        }
     }
 
     async fn drive(self) -> Option<Job> {
@@ -1848,7 +2008,8 @@ impl Job {
         let resume = ctx.is_resuming.then(|| prompt::Resume {
             stored_hash: ctx.stored_stable_hash.clone(),
         });
-        let mut composed = self.compose(&cwd, &key, resume, continuing.is_some());
+        let legacy = self.legacy_inputs(&ctx, continuing.is_some());
+        let mut composed = self.compose(&cwd, &key, resume, continuing.is_some(), &legacy);
         // OD-B14/OD-B15: an OD Next run sends its exact final text (the bundle, a resumed delta, the
         // production turn or the cold production bundle) and keeps its records.
         let od_sections = self.od_final_text(&key, &ctx).map(|od| {
@@ -1877,6 +2038,12 @@ impl Job {
         );
         let sections = session::sections(&session::SectionInputs {
             memory_hooks: session::memory_hooks(&data),
+            memory_body: &legacy.memory.body,
+            signals: [
+                legacy.signals.deck,
+                legacy.signals.media,
+                legacy.signals.platform,
+            ],
             user_instructions: &self.ask.user_instructions,
             locale: self.ask.locale.as_deref(),
             runtime_tool_prompt: &tool,
@@ -3697,6 +3864,39 @@ impl Close {
 /// OD-B18: `resolveChatRunInactivityTimeoutMs` for claude (no def default):
 /// `OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS` read as JavaScript's `Number()` reads it (empty is 0, which
 /// turns the watchdog off), floored and capped at 24 h; else 600000.
+/// OD-B19 (card 3c, card 2b): what a legacy turn's prompt reads besides its request.
+#[derive(Default)]
+struct Legacy {
+    signals: prompt::intent::Signals,
+    memory: prompt::memory::Memory,
+    mcp: Vec<prompt::mcp::Server>,
+    original_request: Option<String>,
+}
+
+/// `userRequestBeforeAssistantMessage` (db.ts 2941-2957): the latest user turn before the stored
+/// session's last reply, trimmed; `None` when the anchor is gone or nothing precedes it.
+fn user_request_before(
+    db: &rusqlite::Connection,
+    conversation: &str,
+    assistant: &str,
+) -> Option<String> {
+    let content: Option<String> = db
+        .query_row(
+            "SELECT content FROM messages WHERE conversation_id = ?1 AND role = 'user' \
+               AND position < (SELECT position FROM messages WHERE id = ?2) \
+             ORDER BY position DESC LIMIT 1",
+            rusqlite::params![conversation, assistant],
+            |r| r.get(0),
+        )
+        .optional()
+        .ok()
+        .flatten()
+        .flatten();
+    content
+        .map(|c| prompt::js_trim(&c).to_owned())
+        .filter(|c| !c.is_empty())
+}
+
 /// OD-B19: the late events of a stopped attempt, on its message once the run has ended with it; an
 /// attempt the run retried drops them.
 async fn keep_late_events(

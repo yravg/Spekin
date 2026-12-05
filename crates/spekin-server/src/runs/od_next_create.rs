@@ -1533,6 +1533,9 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
     };
     // The OD Next create (a Spekin project's metadata is stated in its bundle).
     ask.od_next = true;
+    if let Err(reason) = super::start::od_next_signals(&ask) {
+        return refused(reason);
+    }
     let mut db = Connection::open(od_data.join("app.sqlite"))
         .map_err(|e| format!("the engine database: {e}"))?;
     let metadata = super::start::project_metadata_of(&db, &ask.project);
