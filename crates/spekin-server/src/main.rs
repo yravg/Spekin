@@ -94,6 +94,10 @@ async fn main() {
         if !mode.is_empty() && mode.is_ascii() && mode != "observe" && mode != "active" {
             state = state.with_od_next_rollout_off();
         }
+        // OD-B14: OD Next starts (the rollout's) are this server's only when asked for.
+        if std::env::var("SPEKIN_RUNS_OD_NEXT").as_deref() == Ok("take") {
+            state = state.with_od_next_runs();
+        }
         if std::env::var("SPEKIN_RUNS_PROMPT_TOOL_TOKEN").as_deref() == Ok("claim") {
             state = state.with_prompt_claiming_tool_token();
         }

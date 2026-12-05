@@ -272,6 +272,9 @@ pub struct AppState {
     /// OD-B10, parity scenarios only (`SPEKIN_RUNS_PROMPT_TOOL_TOKEN=claim`): the prompt says a tool
     /// token is granted, as the daemon's does, though this server grants none.
     prompt_claims_tool_token: bool,
+    /// OD-B14: this server takes the starts the engine's OD Next rollout takes (the create, the run,
+    /// its end and follow-up turns), as `SPEKIN_RUNS_OD_NEXT=take` asks.
+    od_next_takes_runs: bool,
     /// OD-A5: one reference upload at a time.
     uploads: Arc<tokio::sync::Mutex<()>>,
     /// OD-A10: one decision on a style draft at a time.
@@ -311,6 +314,7 @@ impl AppState {
             agent_bin: None,
             od_next_rollout_off: false,
             prompt_claims_tool_token: false,
+            od_next_takes_runs: false,
             uploads: Arc::default(),
             design: Arc::default(),
         }
@@ -334,6 +338,12 @@ impl AppState {
     /// OD-B10: the engine's OD Next rollout is off, so its starts use the legacy composer.
     pub fn with_od_next_rollout_off(mut self) -> Self {
         self.od_next_rollout_off = true;
+        self
+    }
+
+    /// OD-B14: take the starts the engine's OD Next rollout takes.
+    pub fn with_od_next_runs(mut self) -> Self {
+        self.od_next_takes_runs = true;
         self
     }
 

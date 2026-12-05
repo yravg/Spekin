@@ -61,6 +61,8 @@ const SCENARIOS = [
   { name: 'model changed', turns: [{ message: 'Show the notes of the gate log [mock:md]' }, { message: 'Show them again [mock:md]', body: { model: 'claude-sonnet-4-5' } }] },
   { name: 'instructions changed', turns: [{ message: 'Show the notes of the gate log [mock:md]' }, { message: 'Show them again [mock:md]', appConfig: { customInstructions: 'Keep the Meranti Yard colours.' } }] },
   { name: 'od-next', message: 'Show the notes of the gate log [mock:md]', rollout: 'active' },
+  // OD-B14: an OD Next first turn that writes a file.
+  { name: 'od-next write', message: 'Make a gate log page', rollout: 'active' },
   {
     name: 'od-next settings',
     message: 'Show the gate log ]]> for Tuesday [mock:md]',
@@ -149,7 +151,8 @@ async function scenario(engine, sc, server, ports) {
   try {
     await waitFor(OD + '/api/health', children[0], 90_000);
     if (engine === 'rust') {
-      children.push(spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim' }, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
+      // OD-B14: Rust takes the starts the OD Next rollout takes (SPEKIN_RUNS_OD_NEXT=take).
+      children.push(spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim', SPEKIN_RUNS_OD_NEXT: 'take' }, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
       await waitFor(API + '/api/health', children[1], 30_000);
     }
     const call = async (url, body) => {
@@ -167,13 +170,11 @@ async function scenario(engine, sc, server, ports) {
     if (sc.turns) return await turnsScenario({ engine, sc, data, id, call, OD, API });
     const key = id + '-turn-1';
     const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
-    // OD-B11: with the rollout on Rust leaves the start to the daemon, and the web proxy then sends it there.
-    const at = engine === 'rust' && !sc.rollout ? API + '/od/api' : OD + '/api';
+    // OD-B14: Rust takes OD Next first turns too (run cards 3d and 3e).
+    const at = engine === 'rust' ? API + '/od/api' : OD + '/api';
     if (engine === 'rust') {
       const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
-      if (sc.rollout) {
-        if (served.served !== false || !/OD Next/.test(served.reason ?? '')) throw new Error('Rust took a turn the OD Next rollout takes: ' + JSON.stringify(served));
-      } else if (served.served !== true) throw new Error('Rust did not take the turn: ' + served.reason);
+      if (served.served !== true) throw new Error('Rust did not take the turn: ' + served.reason);
     }
     const started = await call(at + '/runs', body);
     const runId = JSON.parse(started.text).runId;
@@ -211,6 +212,8 @@ async function scenario(engine, sc, server, ports) {
       tables,
       data,
       odNext: sc.rollout ? rows('SELECT snapshot_id FROM strategy_task_executions') : null,
+      // OD-B14 (run card 3e): the strategy rows at the end of the run: settlement, revision, timing, write evidence.
+      strategyRows: sc.rollout ? strategyRows(db) : undefined,
       create,
     };
     db.close();
@@ -256,6 +259,16 @@ function readCreate(data, id, answer, runId) {
   }
   const pick = (o) => o && { appliedPluginSnapshotId: o.appliedPluginSnapshotId, pluginId: o.pluginId, taskExecutionId: o.taskExecutionId, strategyTask: o.strategyTask };
   return { answer: pick(answer), state, message, rows, files, frames };
+}
+
+/** OD-B14: the OD Next tables after the run, bundle texts with their done key as <key>. */
+function strategyRows(db) {
+  const keyed = (s) => typeof s === 'string' ? s.replace(/<od-production-ready key="[0-9a-f]{16}" \/>/g, '<od-production-ready key="<key>" />') : s;
+  const out = {};
+  for (const t of [...CREATE_TABLES, 'strategy_task_run_write_evidence', 'strategy_task_intent_resolution']) {
+    out[t] = db.prepare('SELECT * FROM "' + t + '"').all().map((r) => Object.fromEntries(Object.entries({ ...r }).map(([k, v]) => [k, keyed(v)])));
+  }
+  return out;
 }
 
 const CREATE_TABLES = ['applied_plugin_snapshots', 'strategy_task_executions', 'strategy_task_runs', 'strategy_task_frozen_skill_packages', 'run_devloop_iterations'];
@@ -670,7 +683,7 @@ for (const sc of RUN) {
     if (!compareTurns(sc, daemon, rust)) failed++;
     continue;
   }
-  if (rust.startedBy !== (sc.rollout ? 'daemon' : 'rust')) throw new Error(sc.rollout ? 'Rust started a turn the OD Next rollout takes' : 'the Rust start did not come from Rust');
+  if (rust.startedBy !== 'rust') throw new Error('the Rust start did not come from Rust');
   delete daemon.startedBy;
   delete rust.startedBy;
   if (!sc.rollout) {
@@ -731,7 +744,7 @@ for (const sc of RUN) {
     failed++;
     console.log('FAIL ' + name + ' (' + counts + '): ' + diff.length + ' difference(s)');
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
-  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', the daemon started it in both modes; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + ')' : ', daemon = rust)'));
+  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', daemon = rust; Rust started it; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + ')' : ', daemon = rust)'));
 }
 console.log(failed ? failed + ' of ' + RUN.length + ' scenario(s) differ' : 'run-start parity: ' + RUN.length + '/' + RUN.length + ' scenarios equal');
 process.exit(failed ? 1 : 0);
