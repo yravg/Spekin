@@ -86,6 +86,14 @@ const SCENARIOS = [
   // legacy path its frames shown as the daemon shows them.
   { name: 'od-next task', tree: true, children: 1, message: 'Make a gate log page [mock:task]', rollout: 'active' },
   { name: 'task', message: 'Make a gate log page [mock:task]' },
+  // OD-B18 (run card 2): failures, the watchdog, retries, a refused resume.
+  { name: 'fail', message: 'Make a gate log page [mock:fail]' },
+  { name: 'fail after write', tree: true, message: 'Make a gate log page [mock:failwrite]' },
+  { name: 'crash', message: 'Make a gate log page [mock:crash]' },
+  { name: 'stream error', message: 'Make a gate log page [mock:streamerror]' },
+  { name: 'watchdog', message: 'Make a gate log page [mock:silent]', env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '1500', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 9000 },
+  { name: 'retry', tree: true, message: 'Make a gate log page [mock:flaky]', wait: 4000 },
+  { name: 'refused resume', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:noresume]' }] },
   {
     name: 'od-next settings',
     message: 'Show the gate log ]]> for Tuesday [mock:md]',
@@ -162,7 +170,7 @@ async function scenario(engine, sc, server, ports) {
   const base = fixtureEnv(root);
   // OD-B11: an explicit rollout reaches both servers (tools/app/lib.mjs), as in the app.
   // OD-B12: an OD Next turn is held after the agent got its prompt, so the create can be read while the run works.
-  const env = { ...base, PATH: mock + delimiter + base.PATH, ...(sc.rollout ? { OD_NEXT_STRATEGY_ROLLOUT: sc.rollout, SPEKIN_MOCK_HOLD_MS: '3000' } : { OD_NEXT_STRATEGY_ROLLOUT: 'off' }) };
+  const env = { ...base, PATH: mock + delimiter + base.PATH, ...(sc.rollout ? { OD_NEXT_STRATEGY_ROLLOUT: sc.rollout, SPEKIN_MOCK_HOLD_MS: '3000' } : { OD_NEXT_STRATEGY_ROLLOUT: 'off' }), ...sc.env };
   const cfg = { root: repo, odDir, data, odDataDir: join(data, 'od'), cloudDataDir: join(data, 'cloud'), cloud: false, ...ports, engineRoutes: 'rust', engineRuns: 'rust' };
   // OD-B10: the app's settings the prompt reads (user-level custom instructions).
   if (sc.appConfig) {
@@ -587,11 +595,13 @@ function odNextRecords(side, sc, ports, server) {
 const sortedKeys = (v) => Object.fromEntries(Object.keys(v ?? {}).sort().map((k) => [k, v[k]]));
 
 function promptRecords(side) {
-  const key = side.sse.frames.find((f) => f.event === 'agent' && f.data?.type === 'done_key')?.data?.key;
+  // OD-B18: a retried or reseeded run sends a prompt per attempt; the last one is checked, the earlier ones compared.
+  const keys = side.sse.frames.filter((f) => f.event === 'agent' && f.data?.type === 'done_key').map((f) => f.data.key);
+  const key = keys.at(-1);
   const t = side.state.promptTelemetry;
   if (!key || !t || !side.state.promptCache) throw new Error(side.engine + ': no done key, promptTelemetry or promptCache');
-  if (side.prompts.length !== 1) throw new Error(side.engine + ': the mock received ' + side.prompts.length + ' prompts');
-  const sent = side.prompts[0].replace(/^user\nuser\ntext\n/, '');
+  if (side.prompts.length < 1) throw new Error(side.engine + ': the mock received no prompt');
+  const sent = side.prompts.at(-1).replace(/^user\nuser\ntext\n/, '');
   const sha = (s) => 'sha256:' + createHash('sha256').update(s, 'utf8').digest('hex');
   const client = t.sections.find((s) => s.kind === 'clientSystemPrompt');
   if (t.promptFingerprint !== sha(redactPromptText(sent))) throw new Error(side.engine + ': promptFingerprint is not the redacted prompt the agent received');
@@ -612,7 +622,8 @@ function promptRecords(side) {
   client.redactedBytes = '<checked: its content>';
   client.redactedContent = '<checked: the redacted client instructions of the prompt>';
   const swap = (s) => s.split(key).join('<key>');
-  const records = { prompt: swap(sent).split(side.data).join('<data>'), promptBytes: Buffer.byteLength(sent), promptTelemetry: t, promptCache: side.state.promptCache, statusPromptCache: sortedKeys(side.status.promptCache) };
+  const swapAll = (s) => keys.reduce((acc, k) => acc.split(k).join('<key>'), s).split(side.data).join('<data>');
+  const records = { ...(side.prompts.length > 1 ? { earlierPrompts: side.prompts.slice(0, -1).map(swapAll) } : {}), prompt: swap(sent).split(side.data).join('<data>'), promptBytes: Buffer.byteLength(sent), promptTelemetry: t, promptCache: side.state.promptCache, statusPromptCache: sortedKeys(side.status.promptCache) };
   side.state.promptTelemetry = '<promptTelemetry>';
   side.state.promptCache = '<promptCache>';
   side.status.promptCache = '<promptCache>';

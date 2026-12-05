@@ -15,6 +15,7 @@ mod awaiting;
 pub(crate) mod claude_stream;
 mod deliverable;
 mod diagnostics;
+mod failure;
 mod html_versions;
 mod journal;
 pub(crate) mod js;
