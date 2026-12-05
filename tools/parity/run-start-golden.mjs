@@ -447,7 +447,7 @@ function replayCreate(side, server, ports) {
   const rust = rustCreateBin(server, { odRoot: odDir, odData: join(side.data, 'od'), daemonUrl: 'http://127.0.0.1:' + ports.odPort, body: c.body, minted }, c.env);
   const diffs = [];
   let compared = 0;
-  const same = (path, a, b) => { compared++; if (JSON.stringify(a) !== JSON.stringify(b)) diffs.push(path + ': daemon ' + JSON.stringify(a)?.slice(0, 200) + ' | rust ' + JSON.stringify(b)?.slice(0, 200)); };
+  const same = (path, a, b) => { compared++; if (JSON.stringify(a) !== JSON.stringify(b)) { const x = JSON.stringify(a) ?? '', y = JSON.stringify(b) ?? ''; let i = 0; while (x[i] === y[i]) i++; diffs.push(path + ' @' + i + ': daemon ' + x.slice(Math.max(0, i - 150), i + 150) + ' | rust ' + y.slice(Math.max(0, i - 150), i + 150)); } };
   for (const t of CREATE_TABLES) {
     same(t + ' rows', c.rows[t].length, rust.rows[t].length);
     c.rows[t].forEach((row, i) => {

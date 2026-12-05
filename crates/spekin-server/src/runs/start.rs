@@ -640,8 +640,8 @@ pub(crate) fn od_next_extras_for(
     metadata: Option<&Js>,
 ) -> Result<OdNextExtras, String> {
     let fresh = prompt::intent::fresh(message, current_prompt);
-    let stored = prompt::intent::read(db, conversation)
-        .map_err(|e| format!("the engine database: {e}"))?;
+    let stored =
+        prompt::intent::read(db, conversation).map_err(|e| format!("the engine database: {e}"))?;
     let signals = prompt::intent::merge(stored, fresh);
     let kind = metadata.and_then(|m| m.get("kind")).and_then(Js::as_str);
     let requested = prompt::craft::requirements(&prompt::craft::Requirements {
