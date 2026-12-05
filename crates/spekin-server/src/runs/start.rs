@@ -36,6 +36,8 @@ use super::js::Js;
 use super::live::{Frame, LiveRun, Record};
 use super::persist::{self, Pending, Turns};
 use super::prompt;
+use super::session;
+use super::{artifact_fs, deliverable, html_versions, produced};
 use crate::AppState;
 use crate::projects::{self, EngineProjects, Refusal};
 
@@ -62,6 +64,8 @@ pub(crate) struct Ask {
     pub model: Option<String>,
     /// The app's user-level custom instructions (`app-config.json`), read when the start is taken.
     pub user_instructions: String,
+    /// OD-B13: `runRequestFingerprint` of the body (`requestFingerprint`, request dedupe).
+    pub fingerprint: String,
 }
 
 /// Body keys the web client sends for a plain turn, with the values that keep it plain.
@@ -76,7 +80,9 @@ fn plain_value(key: &str, value: &Js) -> bool {
         "clientRequestId" => {
             matches!(value, Js::Null) || value.as_str().is_some_and(|s| !s.is_empty())
         }
-        "priorTranscript" => matches!(value, Js::Null) || value.as_str() == Some(""),
+        // OD-B13: the chat sends the conversation so far on a follow-up turn; a legacy turn only
+        // carries it into the request fingerprint (OD Next reads it, and the daemon keeps those).
+        "priorTranscript" => matches!(value, Js::Null | Js::Str(_)),
         "sessionMode" => value.as_str() == Some("design"),
         "submission" | "skillId" | "designSystemId" | "reasoning" | "serviceTier" => {
             matches!(value, Js::Null)
@@ -120,6 +126,7 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
             return Err(format!("the field {key} as sent"));
         }
     }
+    let fingerprint = request_fingerprint(entries);
     let text = |key: &str| body.get(key).and_then(Js::as_str).map(str::to_owned);
     let need = |key: &str| text(key).ok_or_else(|| format!("no {key}"));
     if body.get("sessionMode").is_none() {
@@ -165,7 +172,66 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         locale: text("locale"),
         model: text("model").filter(|m| m != "default"),
         user_instructions: String::new(),
+        fingerprint,
     })
+}
+
+/// `runRequestFingerprint(meta, null)` for a plain body (routes/runs.ts): the body without the
+/// ids the daemon leaves out, with what the route adds (`mediaExecution`, `toolBundle`,
+/// `agentId`, `workspaceScope`, `appliedPluginSnapshot`), keys in `localeCompare` order at every
+/// level, the SHA-256 of its JSON text.
+fn request_fingerprint(entries: &[(String, Js)]) -> String {
+    let mut meta: Vec<(String, Js)> = entries
+        .iter()
+        .filter(|(k, _)| {
+            !matches!(
+                k.as_str(),
+                "clientRequestId" | "userMessageId" | "assistantMessageId"
+            )
+        })
+        .cloned()
+        .collect();
+    let mut set = |key: &str, value: Js| {
+        if let Some(entry) = meta.iter_mut().find(|(k, _)| k == key) {
+            entry.1 = value;
+        } else {
+            meta.push((key.to_owned(), value));
+        }
+    };
+    set("mediaExecution", Js::obj().with("mode", "enabled"));
+    set(
+        "toolBundle",
+        Js::obj().with("mcpServers", Js::Arr(Vec::new())),
+    );
+    set("agentId", Js::from("claude"));
+    set("workspaceScope", Js::Null);
+    set("appliedPluginSnapshot", Js::Null);
+    format!(
+        "{:x}",
+        Sha256::digest(canonical(&Js::Obj(meta)).stringify().as_bytes())
+    )
+}
+
+/// `canonicalJsonValue`: object keys sorted with `localeCompare`. The keys reaching it are the
+/// plain body's and the route's own, all ASCII letters, where the root collation compares case
+/// insensitively first and puts lowercase before uppercase.
+fn canonical(value: &Js) -> Js {
+    match value {
+        Js::Obj(entries) => {
+            let mut entries: Vec<(String, Js)> = entries
+                .iter()
+                .map(|(k, v)| (k.clone(), canonical(v)))
+                .collect();
+            entries.sort_by(|(a, _), (b, _)| {
+                a.to_ascii_lowercase()
+                    .cmp(&b.to_ascii_lowercase())
+                    .then_with(|| b.cmp(a))
+            });
+            Js::Obj(entries)
+        }
+        Js::Arr(items) => Js::Arr(items.iter().map(canonical).collect()),
+        other => other.clone(),
+    }
 }
 
 /// The records that must be plain for this server to take the turn.
@@ -173,7 +239,7 @@ fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
     let db = projects
         .chat()
         .map_err(|_| "no engine database".to_owned())?;
-    plain_in(&db, ask)
+    turn_in(&db, ask)
 }
 
 /// The engine's records of a plain first turn: a plain project and conversation, no message,
@@ -238,6 +304,111 @@ pub(crate) fn plain_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), Strin
     )? > 0
     {
         return Err("a conversation with an agent session".into());
+    }
+    Ok(())
+}
+
+/// OD-B13: the engine's records of a plain turn, the first or a later one. A later turn is taken
+/// when every earlier turn has ended and was folded into its message, and none of them declared a
+/// task list (the daemon recalls an unfinished one into the next prompt, which is not ported).
+pub(crate) fn turn_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String> {
+    let fail = |e: rusqlite::Error| format!("the engine database: {e}");
+    let turns: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM messages WHERE conversation_id = ?1",
+            [&ask.conversation],
+            |r| r.get(0),
+        )
+        .map_err(fail)?;
+    if turns == 0 {
+        return plain_in(db, ask);
+    }
+    // The project, the message ids and the submission as for a first turn.
+    let project: Option<i64> = db
+        .query_row(
+            "SELECT (skill_id IS NULL AND design_system_id IS NULL AND pending_prompt IS NULL \
+               AND metadata_json IS NULL AND custom_instructions IS NULL \
+               AND applied_plugin_snapshot_id IS NULL) FROM projects WHERE id = ?1",
+            [&ask.project],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(fail)?;
+    match project {
+        None => return Err("a project the engine does not have".into()),
+        Some(0) => return Err("a project with a skill, design system, plugin or metadata".into()),
+        Some(_) => {}
+    }
+    let conversation: Option<i64> = db
+        .query_row(
+            "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design' \
+               AND intent_signals_json IS NULL) \
+               FROM conversations WHERE id = ?1 AND project_id = ?2",
+            [&ask.conversation, &ask.project],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(fail)?;
+    if conversation != Some(1) {
+        return Err("a conversation that is not a plain one of this project".into());
+    }
+    let count = |sql: &str, id: &str| -> Result<i64, String> {
+        db.query_row(sql, [id], |r| r.get(0)).map_err(fail)
+    };
+    for id in [&ask.user_message, &ask.assistant_message] {
+        if count("SELECT COUNT(*) FROM messages WHERE id = ?1", id)? > 0 {
+            return Err("a message id that is taken".into());
+        }
+    }
+    if count(
+        "SELECT COUNT(*) FROM project_user_submissions WHERE id = ?1",
+        &ask.user_message,
+    )? > 0
+    {
+        return Err("a submission that is taken".into());
+    }
+    if count(
+        "SELECT COUNT(*) FROM messages WHERE conversation_id = ?1 AND role = 'assistant' \
+           AND run_status IN ('queued', 'running')",
+        &ask.conversation,
+    )? > 0
+    {
+        return Err("a conversation with a turn still working".into());
+    }
+    if count(
+        "SELECT COUNT(*) FROM message_event_batches b JOIN messages m ON m.id = b.message_id \
+           WHERE m.conversation_id = ?1",
+        &ask.conversation,
+    )? > 0
+    {
+        return Err("a conversation with a turn whose events are not folded".into());
+    }
+    let mut events = db
+        .prepare(
+            "SELECT events_json FROM messages WHERE conversation_id = ?1 AND role = 'assistant'",
+        )
+        .map_err(fail)?;
+    let lists: Vec<Option<String>> = events
+        .query_map([&ask.conversation], |r| r.get(0))
+        .map_err(fail)?
+        .collect::<Result<_, _>>()
+        .map_err(fail)?;
+    for list in lists.into_iter().flatten() {
+        let declared = serde_json::from_str::<Value>(&list)
+            .ok()
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .any(|e| {
+                e.get("kind").and_then(Value::as_str) == Some("tool_use")
+                    && is_todo_write(e.get("name").and_then(Value::as_str))
+            });
+        if declared {
+            return Err(
+                "a conversation whose earlier turn declared a task list (the daemon recalls it)"
+                    .into(),
+            );
+        }
     }
     Ok(())
 }
@@ -307,7 +478,33 @@ fn on_path(name: &str) -> Option<PathBuf> {
 }
 
 /// Whether this server takes the request, and the refusal when it does not.
-fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<(Ask, PathBuf), Refusal> {
+/// What this server does with a start it takes.
+pub(crate) enum Taken {
+    /// A new run.
+    Start(Box<Ask>, PathBuf),
+    /// OD-B13: a request whose `clientRequestId` names a run this server started
+    /// (`createOrReuse`): `conflict` when the body's fingerprint differs from that run's.
+    Reuse { ask: Box<Ask>, run: String },
+}
+
+/// OD-B13: whether a run the engine wrote (`<data>/runs/*/state.json`) has this `clientRequestId`;
+/// such a request is the engine's to reuse. The id sits near the start of the file.
+fn engine_took(runs: &Path, request: &str) -> bool {
+    let needle = format!("\"clientRequestId\":{}", Js::from(request).stringify());
+    let Ok(dir) = std::fs::read_dir(runs) else {
+        return false;
+    };
+    dir.flatten().any(|entry| {
+        let Ok(mut file) = std::fs::File::open(entry.path().join("state.json")) else {
+            return false;
+        };
+        let mut head = vec![0_u8; 8192];
+        let n = std::io::Read::read(&mut file, &mut head).unwrap_or(0);
+        String::from_utf8_lossy(&head[..n]).contains(&needle)
+    })
+}
+
+fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Refusal> {
     let refuse = |why: String| Refusal::not_ported(&format!("a run start for {why}"));
     if !state.engine_runs_rust {
         return Err(refuse("this server without SPEKIN_ENGINE_RUNS=rust".into()));
@@ -317,6 +514,17 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<(Ask, Pat
         return Err(refuse("a server without the engine's records".into()));
     }
     let ask = eligible(body, headers).map_err(refuse)?;
+    if let Some(request) = ask.client_request.as_deref() {
+        if let Some(run) = state.live_runs.for_request(request) {
+            return Ok(Taken::Reuse {
+                ask: Box::new(ask),
+                run,
+            });
+        }
+        if engine_took(&projects.runs(), request) {
+            return Err(refuse("a clientRequestId the engine already took".into()));
+        }
+    }
     if state.live_runs.working_in(&ask.conversation) {
         return Err(refuse("a conversation with a working run".into()));
     }
@@ -338,7 +546,7 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<(Ask, Pat
         .clone()
         .or_else(agent_binary)
         .ok_or_else(|| refuse("a computer without the claude CLI".into()))?;
-    Ok((ask, bin))
+    Ok(Taken::Start(Box::new(ask), bin))
 }
 
 /// `POST /od/api/spekin/served-run-start`: whether `POST /od/api/runs` with this body is this
@@ -402,43 +610,16 @@ fn done_key() -> String {
     projects::new_id().replace('-', "")[..16].to_owned()
 }
 
-/// `nativeSessionRecovery` as the daemon records it for a daemon-chosen claude session.
-fn session_recovery(state: &str, session: Option<&str>, at: f64) -> Js {
-    let handle = match session {
-        Some(id) => Js::obj()
-            .with("present", true)
-            .with("kind", "opaque-id")
-            .with("display", Js::Null)
-            .with("sha256", format!("{:x}", Sha256::digest(id.as_bytes())))
-            .with("redacted", true),
-        None => Js::obj()
-            .with("present", false)
-            .with("kind", "opaque-id")
-            .with("display", Js::Null)
-            .with("sha256", Js::Null)
-            .with("redacted", false),
-    };
-    Js::obj().with("type", "native_session_recovery").with(
-        "nativeSessionRecovery",
-        Js::obj()
-            .with("agentId", "claude")
-            .with("state", state)
-            .with("acquisition", "daemon-specified")
-            .with("continuation", "native-resume-by-id")
-            .with("handle", handle)
-            .with("guardReason", Js::Null)
-            .with("fallbackReason", Js::Null)
-            .with("updatedAt", at),
-    )
-}
-
 /// `POST /od/api/runs` for a request this server takes.
 pub(crate) async fn start(
     State(state): State<AppState>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Refusal> {
-    let (ask, bin) = check(&state, &body, &headers)?;
+    let (ask, bin) = match check(&state, &body, &headers)? {
+        Taken::Start(ask, bin) => (*ask, bin),
+        Taken::Reuse { ask, run } => return reuse(&state, &ask, &run),
+    };
     let projects = projects::engine_projects(&state)?.clone();
     let id = projects::new_id();
     let created = now();
@@ -448,7 +629,7 @@ pub(crate) async fn start(
         conversation_id: ask.conversation.clone(),
         assistant_message_id: ask.assistant_message.clone(),
         client_request_id: ask.client_request.clone().into(),
-        request_fingerprint: format!("{:x}", Sha256::digest(&body)),
+        request_fingerprint: ask.fingerprint.clone(),
         strategy_rollout_decision: rollout_decision(&ask.project, &ask.conversation),
         app_version_info: app_version(),
         status: "queued".into(),
@@ -467,6 +648,10 @@ pub(crate) async fn start(
         model: ask.model.clone(),
         prompt_telemetry: None,
         prompt_cache: None,
+        artifact_count: 0.0,
+        artifact_paths: None,
+        deliverable: Vec::new(),
+        touched_paths: None,
     };
     let run = LiveRun::new(projects.runs().join(&id), record);
     run.save();
@@ -534,6 +719,98 @@ pub(crate) async fn start(
         .into_response())
 }
 
+/// An API error as the daemon sends it (`sendApiError`).
+fn api_error(status: StatusCode, code: &str, message: &str, details: Option<Js>) -> Response {
+    let mut error = Js::obj().with("code", code).with("message", message);
+    if let Some(details) = details {
+        error = error.with("retryable", false).with("details", details);
+    }
+    (
+        status,
+        [
+            (header::CONTENT_TYPE, "application/json; charset=utf-8"),
+            (header::HeaderName::from_static("x-spekin-engine"), "rust"),
+        ],
+        Js::obj().with("error", error).stringify(),
+    )
+        .into_response()
+}
+
+/// OD-B13: a start whose `clientRequestId` names a run this server started (`createOrReuse` and the
+/// route's `reused` answer): 409 when the body differs, else that run's 202 answer again.
+fn reuse(state: &AppState, ask: &Ask, run_id: &str) -> Result<Response, Refusal> {
+    let projects = projects::engine_projects(state)?;
+    let record: Option<Value> = state
+        .live_runs
+        .get(run_id)
+        .map(|run| run.lock().record.state().to_value())
+        .or_else(|| {
+            std::fs::read(projects.runs().join(run_id).join("state.json"))
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+        });
+    let Some(record) = record else {
+        return Err(Refusal::not_ported("a run start whose earlier run is gone"));
+    };
+    let text = |key: &str| record.get(key).and_then(Value::as_str).map(str::to_owned);
+    let db = projects.chat()?;
+    let previous: Option<(String, String, String, f64)> = db
+        .query_row(
+            "SELECT id, project_id, conversation_id, accepted_at FROM project_user_submissions WHERE id = ?1",
+            [&ask.user_message],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()
+        .map_err(crate::conversations::db::failed)?;
+    if previous
+        .as_ref()
+        .is_some_and(|(_, _, conversation, _)| *conversation != ask.conversation)
+    {
+        return Ok(api_error(
+            StatusCode::CONFLICT,
+            "IDEMPOTENCY_CONFLICT",
+            "submission belongs to another conversation",
+            None,
+        ));
+    }
+    if text("requestFingerprint").is_some_and(|f| !f.is_empty() && f != ask.fingerprint) {
+        return Ok(api_error(
+            StatusCode::CONFLICT,
+            "IDEMPOTENCY_CONFLICT",
+            "clientRequestId is already associated with a different logical run request",
+            None,
+        ));
+    }
+    let mut answer = Js::obj();
+    if let Some((id, project, conversation, accepted)) = previous {
+        answer.set(
+            "userSubmission",
+            Js::obj()
+                .with("id", id)
+                .with("projectId", project)
+                .with("conversationId", conversation)
+                .with("acceptedAt", accepted),
+        );
+    }
+    let or_null = |key: &str| text(key).map_or(Js::Null, Js::Str);
+    let answer = answer
+        .with("runId", run_id)
+        .with("conversationId", or_null("conversationId"))
+        .with("assistantMessageId", or_null("assistantMessageId"))
+        .with("clientRequestId", or_null("clientRequestId"))
+        .with("reused", true)
+        .with("resumed", false);
+    Ok((
+        StatusCode::ACCEPTED,
+        [
+            (header::CONTENT_TYPE, "application/json; charset=utf-8"),
+            (header::HeaderName::from_static("x-spekin-engine"), "rust"),
+        ],
+        answer.stringify(),
+    )
+        .into_response())
+}
+
 /// Everything a run needs once it is answered.
 struct Job {
     run: Arc<LiveRun>,
@@ -547,6 +824,275 @@ struct Job {
     claims_tool_token: bool,
 }
 
+/// OD-B13: the agent session of this turn and what its row records at the end.
+struct Turn {
+    session: String,
+    resumed: bool,
+    stable_hash: String,
+    sections: String,
+    cwd: String,
+    /// `runStartTimeMs`: the inferred sidecars are written only for pages changed after it.
+    run_start_ms: f64,
+    /// `inferBaselineHtmlEntry` of the project before the run.
+    baseline_entry: Option<String>,
+}
+
+/// OD-B13: the project snapshots taken before runs, by run id (`runArtifactBaselines`): one
+/// per server, so two runs in one folder mark each other contended as the daemon's do.
+fn baselines() -> &'static std::sync::Mutex<artifact_fs::RunArtifactBaselines> {
+    static BASELINES: std::sync::OnceLock<std::sync::Mutex<artifact_fs::RunArtifactBaselines>> =
+        std::sync::OnceLock::new();
+    BASELINES.get_or_init(Default::default)
+}
+
+/// What the end of a run reads (owned, for a blocking task).
+struct EndInput {
+    projects: EngineProjects,
+    ask: Ask,
+    run_id: String,
+    cwd: String,
+    run_start_ms: f64,
+    baseline_entry: Option<String>,
+    succeeded: bool,
+}
+
+/// What the end of a run found.
+#[derive(Default)]
+struct EndWork {
+    artifact_count: f64,
+    artifact_paths: Option<Vec<String>>,
+    touched_paths: Option<Vec<String>>,
+    /// The `html_version_snapshot_failed` diagnostic's message and details.
+    html_failure: Option<(String, Js)>,
+}
+
+fn project_metadata(db: &rusqlite::Connection, project: &str) -> Option<Js> {
+    let text: Option<String> = db
+        .query_row(
+            "SELECT metadata_json FROM projects WHERE id = ?1",
+            [project],
+            |r| r.get(0),
+        )
+        .ok()
+        .flatten();
+    text.and_then(|t| Js::parse(&t))
+        .filter(|m| matches!(m, Js::Obj(_)))
+}
+
+/// OD-B13: the end of a run on disk and in the database, in the daemon's order (server.ts):
+/// the inferred sidecars of the pages it wrote (17413-17443), its artifact outcome (12390-12440);
+/// then, when it succeeded, the verified prototype entry kept (17647-17668), the produced files
+/// and chat artifact rows (`captureChatArtifactsBeforeSuccess`, 12487-12555) and the AI versions
+/// of its pages with their lineage (`snapshotAiHtmlVersionsBeforeSuccess`, 12557-12620). Each step
+/// is best-effort, as there: none of them fails the run.
+fn end_of_run(input: &EndInput) -> EndWork {
+    let mut work = EndWork::default();
+    let ask = &input.ask;
+    let _ = html_versions::reconcile_run_html_manifests(Path::new(&input.cwd), input.run_start_ms);
+    let baseline = baselines()
+        .lock()
+        .ok()
+        .and_then(|mut all| all.take(&input.run_id));
+    // No baseline, or a contended one: the daemon falls back to the tool stream's count; a plain
+    // run here always has its baseline unless another run shared its folder (a known limit).
+    let Some(baseline) = baseline.filter(|b| !b.contended) else {
+        return work;
+    };
+    let after = artifact_fs::snapshot_project_artifacts(&baseline.cwd);
+    let diff = artifact_fs::diff_run_artifacts(&baseline.before, &after);
+    #[allow(clippy::cast_precision_loss)] // A count of files.
+    let touched = diff.touched as f64;
+    work.artifact_count = touched;
+    let paths = artifact_fs::run_artifact_paths(&baseline.cwd, &diff.touched_paths);
+    work.artifact_paths = Some(paths.clone());
+    work.touched_paths = Some(diff.touched_paths.clone());
+    if !input.succeeded {
+        return work;
+    }
+    let Ok(db) = input.projects.chat() else {
+        return work;
+    };
+    let root = PathBuf::from(&baseline.cwd);
+    let folder = input.projects.folder(&ask.project);
+    let projects_root = folder.parent().map(Path::to_path_buf).unwrap_or_default();
+    // Adding a second page must not erase an unambiguous pre-run entry (17647-17668).
+    let metadata = project_metadata(&db, &ask.project);
+    let found = deliverable::validate_run_deliverable(&deliverable::DeliverableInput {
+        projects_root: &projects_root,
+        project_id: Some(&ask.project),
+        project_metadata: metadata.as_ref(),
+        run_status: "succeeded",
+        artifact_count: touched,
+        touched_paths: Some(&paths),
+        baseline_entry_file: input.baseline_entry.as_deref(),
+        allow_independent_output: false,
+        allow_multiple_output_candidates: false,
+    });
+    if found.valid()
+        && found.linked_page().is_some()
+        && found.entry_file() == input.baseline_entry.as_deref()
+        && folder == root
+        && let Some(entry) = found.entry_file()
+        && let Some(mut current) = project_metadata(&db, &ask.project)
+        && current.get("kind").and_then(Js::as_str) == Some("prototype")
+        && !current.get("entryFile").is_some_and(Js::truthy)
+    {
+        current.set("entryFile", Js::from(entry));
+        if db
+            .execute(
+                "UPDATE projects SET metadata_json = ?1 WHERE id = ?2",
+                [current.stringify(), ask.project.clone()],
+            )
+            .is_err()
+        {
+            eprintln!("[deliverable] could not retain verified prototype entry");
+        }
+    }
+    let data = input
+        .projects
+        .runs()
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default();
+    let blob_root = produced::blob_root(&data);
+    let mut ids = projects::new_id;
+    let mut clock = projects::now;
+    let mut deps = produced::Deps {
+        db: &db,
+        blob_root: &blob_root,
+        quota: produced::Quota::from_env(|key| std::env::var(key).ok()),
+        ids: &mut ids,
+        now: &mut clock,
+    };
+    let capture = produced::CaptureInput {
+        project_id: &ask.project,
+        project_root: &root,
+        message_id: &ask.assistant_message,
+        run_id: Some(&input.run_id),
+        touched_paths: &diff.touched_paths,
+        html_version_ids: None,
+        max_refs: None,
+    };
+    let captured = match on_path("ffmpeg") {
+        Some(ffmpeg) => {
+            let mut extract = produced::ffmpeg_frame_extractor(ffmpeg);
+            produced::capture_chat_artifacts_before_success(&mut deps, &capture, &mut extract)
+        }
+        None => {
+            let mut extract = |_: &Path, _: &Path, _: u64| Err("ffmpeg is not on PATH".to_owned());
+            produced::capture_chat_artifacts_before_success(&mut deps, &capture, &mut extract)
+        }
+    };
+    if let Err(error) = captured {
+        eprintln!("[chat-artifacts] run terminal capture failed {error}");
+    }
+    let latest: Option<String> = db
+        .query_row(
+            html_versions::LATEST_USER_MESSAGE_SQL,
+            [&ask.conversation],
+            |r| r.get(0),
+        )
+        .ok()
+        .flatten();
+    let prompt =
+        html_versions::latest_run_prompt(latest.as_deref(), Some(&ask.prompt), Some(&ask.message));
+    let mut ids = projects::new_id;
+    let mut clock = html_versions::date_now;
+    match html_versions::snapshot_ai_html_versions_for_run(
+        &html_versions::SnapshotInput {
+            projects_root: &projects_root,
+            project_id: &ask.project,
+            project_root: &root,
+            touched_paths: &diff.touched_paths,
+            prompt: prompt.prompt.as_deref(),
+            prompt_source: prompt.prompt_source,
+        },
+        &mut ids,
+        &mut clock,
+    ) {
+        Ok(snapshots) => {
+            let lineage: Vec<(String, String)> = snapshots
+                .iter()
+                .filter_map(|s| {
+                    s.version
+                        .get("id")
+                        .and_then(Js::as_str)
+                        .map(|id| (s.file_name.clone(), id.to_owned()))
+                })
+                .collect();
+            if !lineage.is_empty()
+                && let Err(error) = produced::set_message_artifact_html_version_ids(
+                    &db,
+                    &ask.assistant_message,
+                    &lineage,
+                )
+            {
+                eprintln!("[chat-artifacts] html version lineage backfill failed {error}");
+            }
+        }
+        Err(error) => {
+            eprintln!("[html-version-snapshot] {}", error.message());
+            work.html_failure = Some((error.message(), error.details()));
+        }
+    }
+    work
+}
+
+/// OD-B13: the deliverable verdict a status read gives a run that has none yet
+/// (routes/runs.ts 3236-3268, `setDeliverableValidation`), kept on the run and in its state.json.
+pub(crate) fn settle_deliverable(state: &AppState, run: &LiveRun) {
+    let (project, status, count, touched) = {
+        let inner = run.lock();
+        if !inner.record.deliverable.is_empty() {
+            return;
+        }
+        let count = if inner.finished() {
+            inner.record.artifact_count
+        } else {
+            0.0
+        };
+        (
+            inner.record.project_id.clone(),
+            inner.record.status.clone(),
+            count,
+            inner.record.touched_paths.clone(),
+        )
+    };
+    let Ok(projects) = projects::engine_projects(state) else {
+        return;
+    };
+    let metadata = projects
+        .chat()
+        .ok()
+        .and_then(|db| project_metadata(&db, &project));
+    let folder = projects.folder(&project);
+    let projects_root = folder.parent().map(Path::to_path_buf).unwrap_or_default();
+    let found = deliverable::validate_chat_run_deliverable(&deliverable::ChatRunDeliverableInput {
+        projects_root: &projects_root,
+        project_id: Some(&project),
+        record_metadata: metadata.as_ref(),
+        run_project_metadata: None,
+        run_status: &status,
+        artifact_count: count,
+        touched_paths: touched.as_deref(),
+    });
+    let mut pairs = vec![
+        ("deliverableValid".to_owned(), Js::from(found.valid())),
+        (
+            "deliverableValidation".to_owned(),
+            Js::from(found.validation().as_str()),
+        ),
+    ];
+    if let Some(entry) = found.entry_file() {
+        pairs.push(("deliverableEntryFile".to_owned(), Js::from(entry)));
+    }
+    if let Some(kind) = found.artifact_kind() {
+        pairs.push(("deliverableArtifactKind".to_owned(), Js::from(kind)));
+    }
+    run.lock().record.deliverable = pairs;
+    run.save();
+}
+
 /// What the agent's output has told us so far.
 #[derive(Default)]
 struct Seen {
@@ -556,6 +1102,8 @@ struct Seen {
     stream_error: Option<String>,
     stdout_bytes: usize,
     stderr_tail: String,
+    /// OD-B13: this attempt's `usage` events (`createPhysicalAgentSessionUsageTracker`).
+    usage: Vec<super::journal::Record>,
 }
 
 impl Job {
@@ -580,7 +1128,7 @@ impl Job {
     }
 
     /// The claude CLI's argv (`runtimes/defs/claude.ts` `buildArgs`).
-    async fn argv(&self, session: &str) -> Vec<String> {
+    async fn argv(&self, ctx: &session::Context) -> Vec<String> {
         let help = tokio::time::timeout(
             Duration::from_secs(5),
             tokio::process::Command::new(&self.bin)
@@ -622,14 +1170,18 @@ impl Job {
                 args.push(root.join(dir).to_string_lossy().into_owned());
             }
         }
-        args.extend(["--session-id".into(), session.to_owned()]);
+        // OD-B13: a resumed session continues by id, a new one is named by the daemon's fresh id.
+        match &ctx.resume_session_id {
+            Some(id) if ctx.is_resuming => args.extend(["--resume".into(), id.clone()]),
+            _ => args.extend(["--session-id".into(), ctx.new_session_id.clone()]),
+        }
         args.extend(["--permission-mode".into(), "bypassPermissions".into()]);
         args
     }
 
     /// OD-B10: the daemon's legacy prompt for this turn (`prompt::compose`), with the run's done
     /// key, the project's files and folders as the files API lists them, and the engine's address.
-    fn compose(&self, cwd: &Path, key: &str) -> prompt::Composed {
+    fn compose(&self, cwd: &Path, key: &str, resume: Option<prompt::Resume>) -> prompt::Composed {
         let entries = |list: Result<Vec<Value>, _>| -> Vec<prompt::Entry> {
             list.map(|v| v.iter().map(prompt::Entry::from_value).collect())
                 .unwrap_or_default()
@@ -648,21 +1200,52 @@ impl Job {
             folders: &folders,
             message: &self.ask.message,
             current_prompt: &self.ask.prompt,
-            resume: None,
+            resume,
         })
     }
 
     async fn drive(self) {
         let cwd = self.projects.folder(&self.ask.project);
         let _ = std::fs::create_dir_all(&cwd);
-        let session = projects::new_id();
+        let cwd_text = cwd.to_string_lossy().into_owned();
+        // OD-B13: `resolveAgentResumeContext`: continue the conversation's claude session when
+        // the model, the folder and the latest finished turn still match it.
+        let ctx = self
+            .projects
+            .chat()
+            .ok()
+            .and_then(|db| {
+                session::resolve(
+                    &db,
+                    &self.ask.conversation,
+                    self.ask.model.as_deref(),
+                    &cwd_text,
+                    &self.ask.assistant_message,
+                    projects::new_id(),
+                )
+                .ok()
+            })
+            .unwrap_or_else(|| session::Context {
+                stored_session_id: None,
+                resume_session_id: None,
+                new_session_id: projects::new_id(),
+                is_resuming: false,
+                stored_stable_hash: None,
+                stored_sections: None,
+                invalidation: None,
+            });
+        let session = if ctx.is_resuming {
+            ctx.resume_session_id.clone().unwrap_or_default()
+        } else {
+            ctx.new_session_id.clone()
+        };
         let mut pending = Pending::default();
         self.send(
             &mut pending,
             "diagnostic",
-            &session_recovery("no_recoverable_session", None, now()),
+            &session::diagnostic(session::initial_recovery(&ctx, now())),
         );
-        let argv = self.argv(&session).await;
+        let argv = self.argv(&ctx).await;
         {
             let mut inner = self.run.lock();
             inner.record.status = "running".into();
@@ -686,12 +1269,63 @@ impl Job {
             "agent",
             &Js::obj().with("type", "done_key").with("key", key.as_str()),
         );
-        let composed = self.compose(&cwd, &key);
+        let resume = ctx.is_resuming.then(|| prompt::Resume {
+            stored_hash: ctx.stored_stable_hash.clone(),
+        });
+        let mut composed = self.compose(&cwd, &key, resume);
+        // OD-B13: the stable sections the session is seeded with, and the ones that moved.
+        let data = self
+            .projects
+            .runs()
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let tool = prompt::runtime_tool_prompt(
+            self.engine_url.as_deref().unwrap_or_default(),
+            self.claims_tool_token,
+        );
+        let sections = session::sections(&session::SectionInputs {
+            memory_hooks: session::memory_hooks(&data),
+            user_instructions: &self.ask.user_instructions,
+            locale: self.ask.locale.as_deref(),
+            runtime_tool_prompt: &tool,
+        });
+        if composed.cache.get("missReason").and_then(Js::as_str) == Some("stable-prompt-changed") {
+            composed.cache.set(
+                "changedSections",
+                session::changed_sections(ctx.stored_sections.as_deref(), &sections),
+            );
+        }
         {
             let mut inner = self.run.lock();
             inner.record.prompt_telemetry = Some(composed.telemetry.clone());
             inner.record.prompt_cache = Some(composed.cache.clone());
         }
+        // OD-B13: the project's artifact files before the agent runs (server.ts 12341-12357), so
+        // the end of the run can tell what it wrote.
+        let run_start_ms = now();
+        let run_id = self.run.lock().record.id.clone();
+        let root = cwd_text.clone();
+        let before =
+            tokio::task::spawn_blocking(move || artifact_fs::snapshot_project_artifacts(&root))
+                .await
+                .ok();
+        let baseline_entry = before.and_then(|before| {
+            let entry = artifact_fs::infer_baseline_html_entry(&cwd_text, before.keys());
+            if let Ok(mut all) = baselines().lock() {
+                all.remember(&run_id, &cwd_text, before);
+            }
+            entry
+        });
+        let turn = Turn {
+            session,
+            resumed: ctx.is_resuming,
+            stable_hash: composed.stable_hash.clone(),
+            sections: session::sections_json(&sections),
+            cwd: cwd_text,
+            run_start_ms,
+            baseline_entry,
+        };
         let mut command = tokio::process::Command::new(&self.bin);
         command
             .args(&argv)
@@ -712,7 +1346,7 @@ impl Job {
         let mut seen = Seen::default();
         let outcome = match command.spawn() {
             Ok(child) => {
-                self.pump(child, &session, &composed.prompt, &mut pending, &mut seen)
+                self.pump(child, &composed.prompt, &mut pending, &mut seen)
                     .await
             }
             Err(error) => {
@@ -725,7 +1359,7 @@ impl Job {
                 (Some(1.0), None)
             }
         };
-        self.finish(&mut pending, &seen, outcome, &session);
+        self.finish(&mut pending, &seen, outcome, &turn).await;
     }
 
     /// The agent's environment additions (`createAgentRuntimeEnv`, `spawnEnvForAgent`).
@@ -769,7 +1403,6 @@ impl Job {
     async fn pump(
         &self,
         mut child: tokio::process::Child,
-        _session: &str,
         prompt: &str,
         pending: &mut Pending,
         seen: &mut Seen,
@@ -784,12 +1417,16 @@ impl Job {
                 Js::Arr(vec![Js::obj().with("type", "text").with("text", prompt)]),
             ),
         );
-        let mut stdin = child.stdin.take();
-        if let Some(input) = stdin.as_mut() {
-            let line = frame.stringify() + "\n";
-            if input.write_all(line.as_bytes()).await.is_err() {
-                stdin = None;
+        // OD-B13: stdin stays open for steering until a clean turn end closes it.
+        {
+            let mut stdin = child.stdin.take();
+            if let Some(input) = stdin.as_mut() {
+                let line = frame.stringify() + "\n";
+                if input.write_all(line.as_bytes()).await.is_err() {
+                    stdin = None;
+                }
             }
+            *self.run.stdin.lock().await = stdin;
         }
         let mut stdout = child.stdout.take();
         let mut stderr = child.stderr.take();
@@ -810,7 +1447,7 @@ impl Job {
                         Ok(n) if n > 0 => {
                             seen.stdout_bytes += n;
                             let events = parser.feed(&out_buf[..n], now());
-                            self.handle(events, pending, seen, &mut stdin, &mut deadline).await;
+                            self.handle(events, pending, seen, &mut deadline).await;
                         }
                         _ => stdout = None,
                     }
@@ -834,9 +1471,8 @@ impl Job {
         }
         let status = child.wait().await.ok();
         let events = parser.flush(now());
-        self.handle(events, pending, seen, &mut stdin, &mut deadline)
-            .await;
-        drop(stdin);
+        self.handle(events, pending, seen, &mut deadline).await;
+        drop(self.run.stdin.lock().await.take());
         let code = status.and_then(|s| s.code()).map(f64::from);
         #[cfg(unix)]
         let signal = {
@@ -854,7 +1490,6 @@ impl Job {
         events: Vec<Js>,
         pending: &mut Pending,
         seen: &mut Seen,
-        stdin: &mut Option<tokio::process::ChildStdin>,
         deadline: &mut Option<tokio::time::Instant>,
     ) {
         for mut ev in events {
@@ -882,7 +1517,18 @@ impl Job {
                 continue;
             }
             stamp_tool_timing(&mut ev, now());
-            if ty == "tool_use" && is_todo_write(ev.get("name")) {
+            if ty == "usage" {
+                #[allow(clippy::cast_precision_loss)] // Counts stay far below 2^53.
+                let id = seen.usage.len() as f64 + 1.0;
+                seen.usage.push(super::journal::Record {
+                    id,
+                    event: "agent".into(),
+                    data: ev.to_value(),
+                    raw: None,
+                    timestamp: Some(now()),
+                });
+            }
+            if ty == "tool_use" && is_todo_write(ev.get("name").and_then(Js::as_str)) {
                 let input = ev.get("input");
                 let todos = input
                     .and_then(|i| i.get("todos").or_else(|| i.get("plan")))
@@ -911,7 +1557,8 @@ impl Job {
                 if !is_error {
                     seen.turn_completed_cleanly = true;
                 }
-                if let Some(mut input) = stdin.take() {
+                let open = self.run.stdin.lock().await.take();
+                if let Some(mut input) = open {
                     let _ = input.shutdown().await;
                 }
             }
@@ -919,12 +1566,12 @@ impl Job {
     }
 
     /// The child closed: the verdict, the closing diagnostics and `commitFinish`.
-    fn finish(
+    async fn finish(
         &self,
         pending: &mut Pending,
         seen: &Seen,
         (code, signal): (Option<f64>, Option<String>),
-        session: &str,
+        turn: &Turn,
     ) {
         let canceled = self.run.lock().cancel_requested;
         let status = if canceled {
@@ -950,11 +1597,71 @@ impl Job {
                 &error_payload("AGENT_EXECUTION_FAILED", &message),
             );
         }
+        // OD-B13: the end of the run on disk: sidecars, the artifact outcome, and on success the
+        // produced files, chat artifact rows and AI versions (`end_of_run`).
+        let end_input = EndInput {
+            projects: self.projects.clone(),
+            ask: self.ask.clone(),
+            run_id: self.run.lock().record.id.clone(),
+            cwd: turn.cwd.clone(),
+            run_start_ms: turn.run_start_ms,
+            baseline_entry: turn.baseline_entry.clone(),
+            succeeded: status == "succeeded",
+        };
+        let work = tokio::task::spawn_blocking(move || end_of_run(&end_input))
+            .await
+            .unwrap_or_default();
+        if let Some((message, details)) = &work.html_failure {
+            self.send(
+                pending,
+                "agent",
+                &Js::obj()
+                    .with("type", "diagnostic")
+                    .with("name", "html_version_snapshot_failed")
+                    .with("source", "daemon-run-finalize")
+                    .with("code", html_versions::HTML_VERSION_SNAPSHOT_FAILED)
+                    .with("message", message.as_str())
+                    .with("details", details.clone()),
+            );
+        }
         if status == "succeeded" {
+            // OD-B13: `persistDeliveredAgentSessionState`: the session the next turn resumes.
+            let tokens = super::usage::scan(&seen.usage, None);
+            let tokens = tokens
+                .get("input_tokens_effective")
+                .and_then(Value::as_f64)
+                .or_else(|| tokens.get("input_tokens").and_then(Value::as_f64));
+            if let Ok(db) = self.projects.chat() {
+                let known: bool = db
+                    .query_row(
+                        "SELECT COUNT(*) > 0 FROM conversations WHERE id = ?1",
+                        [&self.ask.conversation],
+                        |r| r.get(0),
+                    )
+                    .unwrap_or(false);
+                if known {
+                    let _ = session::upsert(
+                        &db,
+                        &self.ask.conversation,
+                        &turn.session,
+                        &turn.stable_hash,
+                        &turn.sections,
+                        self.ask.model.as_deref(),
+                        &turn.cwd,
+                        &self.ask.assistant_message,
+                        tokens,
+                        now(),
+                    );
+                }
+            }
             self.send(
                 pending,
                 "diagnostic",
-                &session_recovery("captured_not_resumed", Some(session), now()),
+                &session::diagnostic(session::captured_recovery(
+                    &turn.session,
+                    turn.resumed,
+                    now(),
+                )),
             );
         }
         let reason = match (code, &signal) {
@@ -984,6 +1691,9 @@ impl Job {
             inner.record.updated_at = terminal;
             inner.record.terminal_at = Some(terminal);
             inner.record.ended_with_unfinished_work = unfinished;
+            inner.record.artifact_count = work.artifact_count;
+            inner.record.artifact_paths.clone_from(&work.artifact_paths);
+            inner.record.touched_paths.clone_from(&work.touched_paths);
             if canceled {
                 inner.record.cancel_origin = Some("user_stop".into());
             }
@@ -1000,6 +1710,15 @@ impl Job {
             .with("terminalAt", terminal)
             .with("resumable", false)
             .with("endedWithUnfinishedWork", unfinished)
+            .with("artifactCount", work.artifact_count);
+        let end = match &work.artifact_paths {
+            Some(paths) => end.with(
+                "artifactPaths",
+                Js::Arr(paths.iter().map(|p| Js::from(p.as_str())).collect()),
+            ),
+            None => end,
+        };
+        let end = end
             .with("failureCategory", Js::Null)
             .with("failureDetail", Js::Null)
             .with("failureAction", Js::Null)
@@ -1017,8 +1736,8 @@ impl Job {
     }
 }
 
-fn is_todo_write(name: Option<&Js>) -> bool {
-    name.and_then(Js::as_str).is_some_and(|n| {
+fn is_todo_write(name: Option<&str>) -> bool {
+    name.is_some_and(|n| {
         let lower = n.to_ascii_lowercase();
         matches!(
             lower.as_str(),
@@ -1103,16 +1822,123 @@ pub(crate) async fn cancel(
         .into_response())
 }
 
+/// OD-B13: `POST /od/api/runs/{id}/steer` for a run this server started: one more stream-json
+/// `user` frame onto the agent's open stdin (`classifyRunSteering`, `writeSteeringUserMessage`),
+/// the `steering_message` event, then the words kept as a user message.
+pub(crate) async fn steer(
+    State(state): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+    body: Bytes,
+) -> Result<Response, Refusal> {
+    let run = state
+        .live_runs
+        .get(&id)
+        .ok_or_else(|| Refusal::not_ported("a run this server did not start"))?;
+    let text = std::str::from_utf8(&body)
+        .ok()
+        .and_then(Js::parse)
+        .and_then(|b| b.get("text").and_then(Js::as_str).map(str::to_owned))
+        .unwrap_or_default();
+    let text = prompt::js_trim(&text).to_owned();
+    if text.is_empty() {
+        return Ok(api_error(
+            StatusCode::BAD_REQUEST,
+            "BAD_REQUEST",
+            "text is required and must be a non-empty string",
+            None,
+        ));
+    }
+    let closed = |refusal: &str| {
+        let message = if refusal == "run_terminal" {
+            "run already finished; send the message as a new turn"
+        } else {
+            "the turn already ended and stopped reading input; send the message as a new turn"
+        };
+        api_error(
+            StatusCode::CONFLICT,
+            "RUN_STEERING_CLOSED",
+            message,
+            Some(Js::obj().with("refusal", refusal)),
+        )
+    };
+    if run.lock().finished() {
+        return Ok(closed("run_terminal"));
+    }
+    {
+        let mut stdin = run.stdin.lock().await;
+        let Some(input) = stdin.as_mut() else {
+            return Ok(closed("stdin_closed"));
+        };
+        let frame = Js::obj().with("type", "user").with(
+            "message",
+            Js::obj().with("role", "user").with(
+                "content",
+                Js::Arr(vec![
+                    Js::obj().with("type", "text").with("text", text.as_str()),
+                ]),
+            ),
+        );
+        let line = frame.stringify() + "\n";
+        if input.write_all(line.as_bytes()).await.is_err() {
+            *stdin = None;
+            return Ok(closed("stdin_closed"));
+        }
+    }
+    let at = now();
+    #[allow(clippy::cast_precision_loss)] // A message's UTF-16 length stays far below 2^53.
+    let length = text.encode_utf16().count() as f64;
+    run.lock().record.updated_at = at;
+    run.emit(
+        "steering_message",
+        &Js::obj()
+            .with("runId", id.as_str())
+            .with("length", length)
+            .with("at", at),
+        at,
+        false,
+    );
+    run.save();
+    let message = projects::new_id();
+    let (project, conversation) = {
+        let inner = run.lock();
+        (
+            inner.record.project_id.clone(),
+            inner.record.conversation_id.clone(),
+        )
+    };
+    if let Ok(projects) = projects::engine_projects(&state)
+        && let Ok(mut db) = projects.chat()
+    {
+        let _ = persist::steer_message(&mut db, &project, &conversation, &message, &text, now);
+    }
+    // The status is a serde map, as in OD-B8 (its key order is not the daemon's); the answer's own
+    // keys are in the daemon's order.
+    let status = Js::parse(&status_of(&run).to_string()).unwrap_or(Js::Null);
+    let body = Js::obj()
+        .with("ok", true)
+        .with("delivered", true)
+        .with("messageId", message.as_str())
+        .with("run", status);
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/json; charset=utf-8"),
+            (header::HeaderName::from_static("x-spekin-engine"), "rust"),
+        ],
+        body.stringify(),
+    )
+        .into_response())
+}
+
 /// A run this server holds, as OD-B8 builds a status from a run folder.
 /// The status of a run this server holds, as the daemon answers for a run in its memory: the body
 /// it would read back from disk, plus what only the live run knows (the child's process and
 /// process group, and the session recovery the latest diagnostic reported).
 pub(crate) fn status_of(run: &LiveRun) -> Value {
-    let (state, records, pid) = {
+    let (state, records, pid, finished) = {
         let inner = run.lock();
         let state = inner.record.state().to_value();
         let records: Vec<super::journal::Record> = inner.frames.iter().map(record_of).collect();
-        (state, records, inner.child_group)
+        (state, records, inner.child_group, inner.finished())
     };
     let mut map = state.as_object().cloned().unwrap_or_default();
     let recovery = records.iter().rev().find_map(|r| {
@@ -1126,6 +1952,12 @@ pub(crate) fn status_of(run: &LiveRun) -> Value {
     let mut body = super::status::body(&map, &records, &path.to_string_lossy());
     body.insert("childPid".into(), json!(pid));
     body.insert("processGroupId".into(), json!(pid));
+    // OD-B13: while the agent works, `statusBody` reads the live child, and the artifact count is
+    // only set once the end of the run has diffed the project.
+    if !finished {
+        body.insert("childExited".into(), json!(pid.is_none()));
+        body.remove("artifactCount");
+    }
     Value::Object(body)
 }
 

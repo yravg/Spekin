@@ -62,4 +62,11 @@ describe('OD-B9 run starts', () => {
     expect(rustCandidate(stop)).toBeNull();
     expect(rustCandidate({ ...stop, url: '/od/api/runs' }, { runs: 'rust' })).toBeNull();
   });
+
+  it('offers a steer to Rust only with SPEKIN_ENGINE_RUNS=rust (OD-B13)', () => {
+    const steer = { method: 'POST', url: '/od/api/runs/r1/steer', headers: { host: '127.0.0.1:5411' } };
+    expect(rustCandidate(steer, { runs: 'rust' })).toEqual({ url: '/od/api/runs/r1/steer', run: { id: 'r1', view: 'steer' } });
+    expect(rustCandidate(steer)).toBeNull();
+    expect(rustCandidate({ ...steer, url: '/od/api/runs/r1/steer/x' }, { runs: 'rust' })).toBeNull();
+  });
 });

@@ -607,6 +607,44 @@ pub(crate) fn seed(
     tx.commit()
 }
 
+/// OD-B13: the steer route's writes after a delivered steer (routes/runs.ts `/api/runs/:id/steer`):
+/// the user's words as a `user` message (`upsertMessage`), the project's `updated_at`
+/// (`updateProject(db, id, {})`) and the accepted submission `steer-<id>`.
+pub(crate) fn steer_message(
+    db: &mut Connection,
+    project: &str,
+    conversation: &str,
+    id: &str,
+    text: &str,
+    now: impl Fn() -> f64,
+) -> rusqlite::Result<()> {
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let at = now();
+    let position = next_position(&tx, conversation)?;
+    tx.execute(
+        "INSERT INTO messages (id, conversation_id, role, content, started_at, ended_at, position, created_at) \
+         VALUES (?1, ?2, 'user', ?3, ?4, ?4, ?5, ?4)",
+        params![id, conversation, text, at, position],
+    )?;
+    tx.execute(
+        "UPDATE conversations SET updated_at = ?1 WHERE id = ?2",
+        params![at, conversation],
+    )?;
+    tx.execute(
+        "UPDATE projects SET updated_at = ?1 WHERE id = ?2",
+        params![now(), project],
+    )?;
+    tx.execute(
+        "INSERT INTO project_user_submissions(id, project_id, conversation_id, accepted_at) VALUES (?1, ?2, ?3, ?4)",
+        params![format!("steer-{id}"), project, conversation, at],
+    )?;
+    tx.execute(
+        "UPDATE projects SET last_user_query_at = ?1 WHERE id = ?2 AND (last_user_query_at IS NULL OR last_user_query_at < ?1)",
+        params![at, project],
+    )?;
+    tx.commit()
+}
+
 /// `reconcileAssistantMessageOnRunEnd`: the turn takes the run's final status.
 pub(crate) fn settle(
     db: &Connection,

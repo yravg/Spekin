@@ -9,6 +9,8 @@
 //   [mock:stopwrite]   rewrite index.html, version 3, then talk for a minute (for Stop)
 //   [mock:fail]        exit 1 with an error on stderr, write nothing
 //   [mock:failwrite]   rewrite index.html, version 4, then exit 1
+//   [mock:steer]       (OD-B13) wait up to 20 s for one more stream-json user line (a steer), keep it
+//                      in .mock/steer-<time>.txt and answer with it, write nothing
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
 // writes the four planning files; changed interview answers are written into them.
 // A Spekin style prompt (card OD-A5, apps/web/src/style/style-prompts.ts) newer than any marker reads
@@ -295,7 +297,7 @@ if (newest(planningAt)) await planning(text.slice(planningAt));
 if (newest(editAt)) await editElement(text.slice(editAt));
 if (newest(takesAt)) await takes(text.slice(takesAt));
 
-const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite)\]/g)];
+const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer)\]/g)];
 const mode = marks.length ? marks[marks.length - 1][1] : 'v1';
 const file = join(process.cwd(), 'index.html');
 
@@ -336,7 +338,41 @@ const MARKDOWN = [
   '',
 ].join('\n');
 
-if (mode === 'slow') talk();
+/** OD-B13: the words of a stream-json user line (its text blocks), or the line as `said` reads it. */
+function steerText(line) {
+  try {
+    const content = JSON.parse(line).message?.content;
+    const texts = Array.isArray(content) ? content.filter((c) => c?.type === 'text').map((c) => c.text) : [];
+    return texts.length ? texts.join('\n') : said(line);
+  } catch {
+    return said(line);
+  }
+}
+
+/** OD-B13: the next stream-json line after the prompt (a steer), or '' after ms. */
+function nextLine(ms) {
+  return new Promise((resolve) => {
+    let more = '';
+    const done = (value) => {
+      clearTimeout(timer);
+      process.stdin.off('data', take);
+      resolve(value);
+    };
+    const take = (chunk) => {
+      more += chunk;
+      if (more.includes('\n')) done(more.split('\n')[0]);
+    };
+    const timer = setTimeout(() => done(''), ms);
+    process.stdin.on('data', take);
+  });
+}
+
+if (mode === 'steer') {
+  const line = await nextLine(20_000);
+  const steered = line ? steerText(line) : '(no steer)';
+  await writeFile(join(process.cwd(), '.mock', 'steer-' + Date.now() + '-' + process.pid + '.txt'), steered);
+  events.push({ type: 'report', content: 'Steered: ' + steered });
+} else if (mode === 'slow') talk();
 else if (mode === 'stopwrite') {
   await write(3);
   talk();

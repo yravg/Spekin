@@ -10,9 +10,12 @@
 //! The run list is in the order the engine happened to load the runs, which no file records, so a
 //! list is answered only when it holds at most one run (`/od/api/spekin/served-runs`).
 
+mod artifact_fs;
 mod awaiting;
 pub(crate) mod claude_stream;
+mod deliverable;
 mod diagnostics;
+mod html_versions;
 mod journal;
 pub(crate) mod js;
 pub(crate) mod live;
@@ -20,8 +23,10 @@ pub(crate) mod od_next_create;
 #[cfg(test)]
 mod od_next_create_tests;
 mod persist;
+mod produced;
 pub(crate) mod prompt;
 mod question_form;
+mod session;
 mod start;
 mod status;
 mod store;
@@ -295,6 +300,7 @@ async fn read_status(
 ) -> Result<Json<Value>, Refusal> {
     ours(&headers)?;
     if let Some(run) = state.live_runs.get(&id) {
+        start::settle_deliverable(&state, &run);
         return Ok(Json(start::status_of(&run)));
     }
     let reading = reading(&state)?;
@@ -368,7 +374,7 @@ async fn served_run(
     // OD-B9: a run this server started is its own, working or not.
     if state.live_runs.get(&id).is_some() {
         return Ok(Json(
-            json!({"served": matches!(view.as_str(), "status" | "events" | "cancel")}),
+            json!({"served": matches!(view.as_str(), "status" | "events" | "cancel" | "steer")}),
         ));
     }
     if !reading.projects.shares_the_engine() {
@@ -403,5 +409,6 @@ pub(crate) fn routes(state: &AppState) -> Router<AppState> {
         .route("/od/api/runs/{id}", get(read_status))
         .route("/od/api/runs/{id}/events", get(replay))
         .route("/od/api/runs/{id}/cancel", post(start::cancel))
+        .route("/od/api/runs/{id}/steer", post(start::steer))
         .route_layer(middleware::from_fn_with_state(state.clone(), local_only))
 }
