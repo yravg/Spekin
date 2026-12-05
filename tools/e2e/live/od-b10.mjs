@@ -4,7 +4,8 @@
 // the daemon's default composer, is not ported; with it off the daemon composes the legacy prompt
 // Rust ports, so the two modes are compared like for like).
 //   1. The Rust server says whether it takes a start: with rust, a plain project's first turn; never
-//      a turn that names a deck (the daemon adds blocks for it), and nothing at all with daemon.
+//      a turn with an attachment (not ported), and nothing at all with daemon. OD-B19: a turn that names
+//      a deck is Rust's with rust now (the craft references).
 //   2. Spekin's chat on a plain project that already holds files: the reply streams in, the run ends
 //      succeeded, started by the server the mode names.
 //   3. The prompt the mock claude received (its .mock/prompt-*.txt), with the run's done key and the
@@ -204,8 +205,11 @@ try {
   writeFileSync(join(folder, 'notes', 'tuesday.md'), tuesday);
   const ask = async (body) => (await ok(rust('/od/api/spekin/served-run-start', { method: 'POST', body }), 'served-run-start')).json;
   check((await ask(turn('b10-plain', 'Make a gate log page'))).served === rustRuns, 'a plain first turn is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon'));
+  // OD-B19: a deck turn gets the daemon's craft references in Rust; an attachment is still the daemon's.
   const deck = await ask(turn('b10-plain', 'Make a pitch deck for the gate crew'));
-  check(deck.served === false, 'a turn that names a deck is left to the daemon (' + (deck.reason ?? '') + ')');
+  check(deck.served === rustRuns, 'a turn that names a deck is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon') + ' (' + (deck.reason ?? '') + ')');
+  const attached = await ask({ ...turn('b10-plain', 'Use this photo of the gate'), attachments: ['references/gate.png'] });
+  check(attached.served === false, 'a turn with an attachment is left to the daemon (' + (attached.reason ?? '') + ')');
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
