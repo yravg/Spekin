@@ -16,6 +16,7 @@
 //! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
 
 pub(crate) mod od_next;
+pub(crate) mod od_next_follow;
 mod redact;
 mod telemetry;
 
@@ -144,7 +145,7 @@ pub(crate) fn runtime_tool_prompt(daemon_url: &str, tool_token: bool) -> String 
 
 /// `renderChatTurnHostProtocolInstructions(key, 'ordinary', locale)`: done marker, next steps,
 /// artifact focus.
-fn host_protocol(key: &str, locale: Option<&str>) -> [String; 3] {
+pub(crate) fn host_protocol(key: &str, locale: Option<&str>) -> [String; 3] {
     let t = text();
     let rule = match prompt_locale(locale) {
         Some(tag) => fill(
@@ -357,7 +358,7 @@ fn trimmed_join<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
 /// `describeStablePromptCache`. A resumed turn whose stable prompt changed is named
 /// `stable-prompt-changed`; the daemon also lists the changed sections there, which is not ported
 /// (resume itself is run card 4), so `changedSections` stays `null`.
-fn prompt_cache(resume: Option<&Resume>, hash: &str) -> Js {
+pub(crate) fn prompt_cache(resume: Option<&Resume>, hash: &str) -> Js {
     let (hit, reason) = match resume {
         None => (false, Js::from("new-session")),
         Some(r) if r.stored_hash.as_deref() == Some(hash) => (true, Js::Null),

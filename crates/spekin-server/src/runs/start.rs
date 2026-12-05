@@ -12,10 +12,11 @@
 //! when asked directly. What is not at parity yet (the composed prompt, end-of-run files and
 //! artifacts, failure classification, cancel timings) is listed in docs/handoff/real-app.md, OD-B9.
 //!
-//! OD-B14: with `SPEKIN_RUNS_OD_NEXT=take` this server also takes a first turn the engine's OD Next
-//! rollout puts on the OD Next path, end to end: the create (`od_next_create.rs`), the bundle
-//! (`prompt/od_next.rs`), the reply filter, the task's timing, settlement and write evidence
-//! (`od_next_run.rs`). Follow-up turns of an OD Next conversation stay the daemon's (run card 3f).
+//! OD-B14: this server also takes a first turn the engine's OD Next rollout puts on the OD Next
+//! path, end to end: the create (`od_next_create.rs`), the bundle (`prompt/od_next.rs`), the reply
+//! filter, the task's timing, settlement and write evidence (`od_next_run.rs`). OD-B15: and the
+//! production run after a production-ready marker, follow-up turns and the resumed delta (run card
+//! 3f); routed by default (card 3g), `SPEKIN_RUNS_OD_NEXT=daemon` leaves them to the daemon.
 //!
 //! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
 
@@ -72,8 +73,20 @@ pub(crate) struct Ask {
     /// OD-B13: `runRequestFingerprint` of the body (`requestFingerprint`, request dedupe).
     pub fingerprint: String,
     /// OD-B14: a first turn the engine's OD Next rollout puts on the OD Next path, which this server
-    /// takes (`SPEKIN_RUNS_OD_NEXT=take`).
+    /// takes (unless `SPEKIN_RUNS_OD_NEXT=daemon`).
     pub od_next: bool,
+    /// OD-B15 (run card 3f-2): an OD Next follow-up: the task it continues and its hand-off
+    /// transcript (`resolveStrategyHandoff`, `strategyHandoffTranscript`).
+    pub od_follow: Option<OdFollow>,
+}
+
+/// OD-B15: the earlier task an OD Next follow-up continues.
+#[derive(Debug, Clone)]
+pub(crate) struct OdFollow {
+    pub task: String,
+    /// The earlier task's frozen bundle (the resumed delta is composed against it).
+    pub bundle: String,
+    pub transcript: String,
 }
 
 /// Body keys the web client sends for a plain turn, with the values that keep it plain.
@@ -182,6 +195,7 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         user_instructions: String::new(),
         fingerprint,
         od_next: false,
+        od_follow: None,
     })
 }
 
@@ -243,6 +257,134 @@ fn canonical(value: &Js) -> Js {
     }
 }
 
+/// OD-B15 (run card 3f-2), `resolveStrategyHandoff` and `strategyHandoffTranscript` for a turn
+/// with no explicit task: the task of the conversation's latest reply, and the transcript up to its
+/// latest run. A latest reply with no OD Next task stays the daemon's (it starts a new task that
+/// keeps the client's own transcript, not ported).
+fn od_next_follow_of(db: &rusqlite::Connection, ask: &Ask) -> Result<OdFollow, String> {
+    let fail = |e: rusqlite::Error| format!("the engine database: {e}");
+    let latest: Option<Option<String>> = db
+        .query_row(
+            "SELECT run_id FROM messages WHERE conversation_id = ?1 AND role = 'assistant' \
+             ORDER BY position DESC, created_at DESC LIMIT 1",
+            [&ask.conversation],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(fail)?;
+    let run = latest
+        .flatten()
+        .ok_or("an OD Next follow-up whose latest reply has no run")?;
+    // The task, project, bundle, latest run, stage, outcome and bundle schema.
+    type FollowTask = (
+        String,
+        String,
+        String,
+        String,
+        String,
+        String,
+        Option<String>,
+    );
+    let task: Option<FollowTask> = db
+        .query_row(
+            "SELECT e.task_execution_id, e.project_id, e.prompt_bundle_text, e.latest_run_id, \
+                    e.input_stage, e.outcome, e.prompt_bundle_schema \
+               FROM strategy_task_runs m JOIN strategy_task_executions e \
+                 ON e.task_execution_id = m.task_execution_id WHERE m.run_id = ?1",
+            [&run],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
+        )
+        .optional()
+        .map_err(fail)?;
+    let Some((task, project, bundle, latest_run, stage, outcome, schema)) = task else {
+        return Err("an OD Next turn after a reply with no OD Next task (the daemon starts a new task with the client's transcript; not ported)".into());
+    };
+    if project != ask.project {
+        return Err("an OD Next task of another project".into());
+    }
+    if schema.as_deref() != Some(prompt::od_next::bundle_schema()) {
+        return Err("an earlier OD Next task with a bundle of another version".into());
+    }
+    if matches!(outcome.as_str(), "running" | "plan_ready") {
+        return Err("an earlier OD Next task that has not ended".into());
+    }
+    let first = prompt::od_next_follow::first_prompt(&bundle)?;
+    let mut rows = db
+        .prepare(
+            "SELECT role, content, run_id FROM messages WHERE conversation_id = ?1 \
+             ORDER BY position, created_at",
+        )
+        .map_err(fail)?;
+    let history: Vec<(String, String, Option<String>)> = rows
+        .query_map([&ask.conversation], |r| {
+            Ok((
+                r.get(0)?,
+                r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                r.get(2)?,
+            ))
+        })
+        .map_err(fail)?
+        .collect::<Result<_, _>>()
+        .map_err(fail)?;
+    let said: Vec<prompt::od_next_follow::Said<'_>> = history
+        .iter()
+        .map(|(role, content, run)| prompt::od_next_follow::Said {
+            role,
+            content,
+            run_id: run.as_deref(),
+        })
+        .collect();
+    let transcript =
+        prompt::od_next_follow::handoff_transcript(&first, &latest_run, &stage, &outcome, &said)?;
+    Ok(OdFollow {
+        task,
+        bundle,
+        transcript,
+    })
+}
+
+/// The request fingerprint of a follow-up: the daemon fingerprints the body with the hand-off
+/// transcript it set (`requestBody.priorTranscript`).
+fn follow_fingerprint(body: &[u8], transcript: &str) -> Option<String> {
+    let body = Js::parse(std::str::from_utf8(body).ok()?)?;
+    let Js::Obj(mut entries) = body else {
+        return None;
+    };
+    entries.retain(|(k, _)| k != "priorTranscript");
+    entries.push(("priorTranscript".to_owned(), Js::from(transcript)));
+    Some(request_fingerprint(&entries))
+}
+
+/// OD-B15: `latchConversationIntentSignals` for a production run: stored OR fresh, written when it
+/// changes. A conversation this server takes holds no signals or exactly these.
+fn latch_production_signals(db: &rusqlite::Connection, conversation: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE conversations SET intent_signals_json = ?1 WHERE id = ?2 AND intent_signals_json IS NULL",
+        rusqlite::params![prompt::od_next_follow::production_signals(), conversation],
+    )
+    .map(|_| ())
+}
+
+/// The conversation's intent signals a turn may find: none, or on the OD Next path the ones a
+/// production run latched.
+fn signals_ok(ask: &Ask) -> &'static str {
+    if ask.od_next {
+        prompt::od_next_follow::production_signals()
+    } else {
+        ""
+    }
+}
+
 /// The records that must be plain for this server to take the turn.
 fn plain_records(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
     let db = projects
@@ -275,9 +417,9 @@ pub(crate) fn plain_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), Strin
     let conversation: Option<i64> = db
         .query_row(
             "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design' \
-               AND intent_signals_json IS NULL) \
+               AND (intent_signals_json IS NULL OR intent_signals_json = ?3)) \
                FROM conversations WHERE id = ?1 AND project_id = ?2",
-            [&ask.conversation, &ask.project],
+            rusqlite::params![ask.conversation, ask.project, signals_ok(ask)],
             |r| r.get(0),
         )
         .optional()
@@ -351,9 +493,9 @@ pub(crate) fn turn_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String
     let conversation: Option<i64> = db
         .query_row(
             "SELECT (applied_plugin_snapshot_id IS NULL AND COALESCE(session_mode, 'design') = 'design' \
-               AND intent_signals_json IS NULL) \
+               AND (intent_signals_json IS NULL OR intent_signals_json = ?3)) \
                FROM conversations WHERE id = ?1 AND project_id = ?2",
-            [&ask.conversation, &ask.project],
+            rusqlite::params![ask.conversation, ask.project, signals_ok(ask)],
             |r| r.get(0),
         )
         .optional()
@@ -537,30 +679,36 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
     if state.live_runs.working_in(&ask.conversation) {
         return Err(refuse("a conversation with a working run".into()));
     }
+    let mut ask = ask;
+    // OD-B15: on the OD Next path a conversation may hold the intent signals a production run
+    // latched (`signals_ok`).
+    ask.od_next = !state.od_next_rollout_off && state.od_next_takes_runs;
     plain_records(projects, &ask).map_err(refuse)?;
     if state.engine_url.is_none() {
         return Err(refuse(
             "a server not told the engine's address (the prompt names it)".into(),
         ));
     }
-    let mut ask = ask;
     if !state.od_next_rollout_off {
-        // OD-B14: an OD Next run is this server's only when asked for (SPEKIN_RUNS_OD_NEXT=take),
-        // and only a first turn the rollout puts on the OD Next path (run cards 3d and 3e).
+        // OD-B14/OD-B15: an OD Next run is this server's unless SPEKIN_RUNS_OD_NEXT=daemon, and only a
+        // turn the rollout puts on the OD Next path (run cards 3d to 3g).
         if !state.od_next_takes_runs {
             return Err(refuse(
-                "an engine whose OD Next rollout is not off, while this server leaves OD Next runs to it (SPEKIN_RUNS_OD_NEXT is not take)".into(),
+                "an engine whose OD Next rollout is not off, while this server leaves OD Next runs to it (SPEKIN_RUNS_OD_NEXT=daemon)".into(),
             ));
         }
-        let first = projects
+        // OD-B15 (run card 3f-2): a later turn continues the task of the conversation's latest
+        // reply, with the hand-off transcript in its bundle.
+        let db = projects
             .chat()
-            .ok()
-            .is_some_and(|db| plain_in(&db, &ask).is_ok());
-        if !first {
-            return Err(refuse(
-                "an OD Next follow-up turn (run card 3f: the production continuation, the cold production bundle and the resumed delta are not ported)".into(),
-            ));
+            .map_err(|_| refuse("a server without the engine's database".into()))?;
+        if plain_in(&db, &ask).is_err() {
+            let follow = od_next_follow_of(&db, &ask).map_err(refuse)?;
+            ask.fingerprint = follow_fingerprint(body, &follow.transcript)
+                .ok_or_else(|| refuse("a body that is not JSON".into()))?;
+            ask.od_follow = Some(follow);
         }
+        drop(db);
         let Some(root) = state.od_root.as_deref() else {
             return Err(refuse(
                 "a server not told the OpenDesign checkout (SPEKIN_OD_ROOT; the OD Next bundle names it)".into(),
@@ -769,11 +917,20 @@ pub(crate) async fn start(
         od_root: state.od_root.clone(),
         claims_tool_token: state.prompt_claims_tool_token,
         od_next,
+        production: None,
+        live_runs: Arc::clone(&state.live_runs),
     };
     let live = Arc::clone(&state.live_runs);
     tokio::spawn(async move {
-        job.drive().await;
-        live.forget_later(id);
+        // OD-B15: a run that hands its task on to a production run drives that run next.
+        let mut next = Some((job, id));
+        while let Some((job, id)) = next.take() {
+            next = job.drive().await.map(|job| {
+                let id = job.run_id();
+                (job, id)
+            });
+            live.forget_later(id);
+        }
     });
     Ok((
         StatusCode::ACCEPTED,
@@ -820,6 +977,8 @@ fn od_next_turn(
         model: ask.model.as_deref(),
         current_prompt: &ask.prompt,
         user_instructions: &ask.user_instructions,
+        prior_transcript: ask.od_follow.as_ref().map_or("", |f| f.transcript.as_str()),
+        continued_from: ask.od_follow.as_ref().map(|f| f.task.as_str()),
     };
     let created = od_next_create::plan(&od_next_create::Policy::from_process(), &turn, minted)
         .map_err(refuse)?;
@@ -933,6 +1092,23 @@ struct Job {
     claims_tool_token: bool,
     /// OD-B14: the OD Next create of this turn, for a run on the OD Next path.
     od_next: Option<Box<od_next_create::Created>>,
+    /// OD-B15 (run card 3f-1): for the production run that follows a production-ready marker.
+    production: Option<Box<Production>>,
+    /// OD-B15: the live runs, where the production run this run starts is registered.
+    live_runs: Arc<super::live::LiveRuns>,
+}
+
+/// OD-B15 (run card 3f-1): the production run of a task, after its request turn's production-ready
+/// marker (`prepareMarkerContinuation`).
+struct Production {
+    source_run: String,
+    /// The task's frozen bundle.
+    frozen: String,
+    /// The production turn (the run's `finalText`): its prompt when it resumes the session.
+    turn: String,
+    /// The cold production bundle: its prompt when it cannot.
+    cold: String,
+    done_key: String,
 }
 
 /// OD-B13: the agent session of this turn and what its row records at the end.
@@ -1337,7 +1513,7 @@ impl Job {
         })
     }
 
-    async fn drive(self) {
+    async fn drive(self) -> Option<Job> {
         let cwd = self.projects.folder(&self.ask.project);
         let _ = std::fs::create_dir_all(&cwd);
         let cwd_text = cwd.to_string_lossy().into_owned();
@@ -1377,6 +1553,30 @@ impl Job {
         if let Some(created) = &self.od_next {
             self.before_od_next(created, &cwd);
         }
+        // OD-B15: a production run latches the intent signals its own text names onto the
+        // conversation (`latchConversationIntentSignals`), then says whether it resumes the session or
+        // starts it cold.
+        if self.production.is_some()
+            && let Ok(db) = self.projects.chat()
+        {
+            let _ = latch_production_signals(&db, &self.ask.conversation);
+        }
+        if let Some(p) = &self.production {
+            let (transport, text) = if ctx.is_resuming {
+                ("resume", &p.turn)
+            } else {
+                ("cold_start", &p.cold)
+            };
+            self.send(
+                &mut pending,
+                "diagnostic",
+                &Js::obj()
+                    .with("type", "strategy_production_transport")
+                    .with("transport", transport)
+                    .with("sourceRunId", p.source_run.as_str())
+                    .with("promptSha256", prompt::od_next::sha256_hex(text).as_str()),
+            );
+        }
         self.send(
             &mut pending,
             "diagnostic",
@@ -1401,31 +1601,30 @@ impl Job {
             .with("toolTokenExpiresAt", Js::Null);
         let start = self.with_task(start, Some(od_next_run::Phase::Start), "running");
         self.send(&mut pending, "start", &start);
-        let key = match &self.od_next {
-            Some(created) => {
-                self.discovery_policy(created);
-                created.minted.done_key.clone()
-            }
-            None => done_key(),
+        let key = match (&self.od_next, &self.production) {
+            (Some(created), _) => created.minted.done_key.clone(),
+            (None, Some(p)) => p.done_key.clone(),
+            (None, None) => done_key(),
         };
-        self.send(
-            &mut pending,
-            "agent",
-            &Js::obj().with("type", "done_key").with("key", key.as_str()),
-        );
         let resume = ctx.is_resuming.then(|| prompt::Resume {
             stored_hash: ctx.stored_stable_hash.clone(),
         });
         let mut composed = self.compose(&cwd, &key, resume);
-        // OD-B14: an OD Next run sends the bundle (runs/prompt/od_next.rs) and keeps its records.
-        let od_sections = self.od_next.as_ref().map(|created| {
-            let od = self.compose_od_next(created, &key);
+        // OD-B14/OD-B15: an OD Next run sends its exact final text (the bundle, a resumed delta, the
+        // production turn or the cold production bundle) and keeps its records.
+        let od_sections = self.od_final_text(&key, &ctx).map(|od| {
             composed.prompt = od.prompt;
             composed.telemetry = od.telemetry;
             composed.cache = od.cache;
             composed.stable_hash = od.stable_hash;
             od.stable_sections
         });
+        self.discovery_policy(&composed.prompt);
+        self.send(
+            &mut pending,
+            "agent",
+            &Js::obj().with("type", "done_key").with("key", key.as_str()),
+        );
         // OD-B13: the stable sections the session is seeded with, and the ones that moved.
         let data = self
             .projects
@@ -1497,10 +1696,7 @@ impl Job {
             command.env_remove(key);
         }
         let mut seen = Seen {
-            protocol: self
-                .od_next
-                .as_ref()
-                .map(|_| od_next_run::Protocol::new(&key)),
+            protocol: self.on_od_next().then(|| od_next_run::Protocol::new(&key)),
             ..Seen::default()
         };
         let outcome = match command.spawn() {
@@ -1518,7 +1714,7 @@ impl Job {
                 (Some(1.0), None)
             }
         };
-        self.finish(&mut pending, &mut seen, outcome, &turn).await;
+        self.finish(&mut pending, &mut seen, outcome, &turn).await
     }
 
     /// The agent's environment additions (`createAgentRuntimeEnv`, `spawnEnvForAgent`).
@@ -1641,7 +1837,7 @@ impl Job {
         #[cfg(not(unix))]
         let signal = None;
         // OD-B14: an OD Next claude run reports its sub-agent evidence when the child closes.
-        if self.od_next.is_some() {
+        if self.on_od_next() {
             let termination = if self.run.lock().cancel_requested {
                 "canceled"
             } else if code == Some(0.0) && signal.is_none() && seen.stream_error.is_none() {
@@ -1708,7 +1904,7 @@ impl Job {
                     seen.visible.push_str(delta);
                 }
             }
-            if self.od_next.is_some() {
+            if self.on_od_next() {
                 self.observe_writes(&ev, &ty, seen);
             }
             stamp_tool_timing(&mut ev, now());
@@ -1767,8 +1963,9 @@ impl Job {
         seen: &mut Seen,
         (code, signal): (Option<f64>, Option<String>),
         turn: &Turn,
-    ) {
+    ) -> Option<Job> {
         let canceled = self.run.lock().cancel_requested;
+        let mut next = None;
         let status = if canceled {
             "canceled"
         } else if seen.stream_error.is_none() && code == Some(0.0) {
@@ -1812,7 +2009,7 @@ impl Job {
             .await
             .unwrap_or_default();
         // OD-B14: the write evidence of an OD Next run, from the diff or else the tool stream.
-        if self.od_next.is_some() {
+        if self.on_od_next() {
             self.finish_evidence(&work, seen);
         }
         if let Some((message, details)) = &work.html_failure {
@@ -1870,8 +2067,8 @@ impl Job {
         }
         // OD-B14: the task's verdict: the settlement of the turn, or the terminal reconcile of a
         // failed or stopped run; then the reply a failed run's filter still held.
-        if self.od_next.is_some() {
-            self.settle_task(status, &work, seen, reply.as_ref());
+        if self.on_od_next() {
+            next = self.settle_task(status, &work, seen, reply.as_ref(), pending);
             if reply.is_none() {
                 self.release_reply(pending, seen);
             }
@@ -1887,7 +2084,7 @@ impl Job {
             .with("status", status)
             .with("exit_code", code.map_or(Js::Null, Js::Num));
         self.send(pending, "diagnostic", &close);
-        if self.od_next.is_some() && status == "succeeded" {
+        if self.on_od_next() && status == "succeeded" {
             self.empty_answer(pending, seen);
         }
         self.flush(pending);
@@ -1940,7 +2137,7 @@ impl Job {
             .with("retryable", Js::Null);
         let end = self.with_task_end(end, terminal, status);
         self.run.emit("end", &end, terminal, false);
-        if self.od_next.is_some() {
+        if self.on_od_next() {
             self.after_end(seen);
         }
         if let Ok(db) = self.projects.chat() {
@@ -1952,6 +2149,7 @@ impl Job {
                 );
             }
         }
+        next
     }
 }
 
@@ -2288,7 +2486,7 @@ impl Job {
     /// The `start` event's `strategyTask`, after the task's display timing records the start
     /// (`onEventEmitted`); the run keeps it (`run.strategyTask`).
     fn with_task(&self, data: Js, phase: Option<od_next_run::Phase>, status: &str) -> Js {
-        if self.od_next.is_none() {
+        if !self.on_od_next() {
             return data;
         }
         let Ok(db) = self.projects.chat() else {
@@ -2311,7 +2509,7 @@ impl Job {
     /// The `end` event's `strategyTask`, after the display timing records the end. The record
     /// keeps the task as it was settled (the daemon does not save the run again).
     fn with_task_end(&self, data: Js, at: f64, status: &str) -> Js {
-        if self.od_next.is_none() {
+        if !self.on_od_next() {
             return data;
         }
         let Ok(db) = self.projects.chat() else {
@@ -2378,8 +2576,16 @@ impl Job {
     }
 
     /// `recordDiscoveryPromptDelivered`, before the run's first agent event.
-    fn discovery_policy(&self, created: &od_next_create::Created) {
-        if !Self::bundle(created).contains("skill_name=\"discovery\"") {
+    /// OD-B15: `injected` says whether the text sent (`sent`) carries the discovery skill (a resumed
+    /// delta or a production turn does not); a production run's `source` is
+    /// `production_continuation`.
+    fn discovery_policy(&self, sent: &str) {
+        let frozen = match (&self.od_next, &self.production) {
+            (Some(created), _) => Self::bundle(created),
+            (None, Some(p)) => p.frozen.clone(),
+            (None, None) => return,
+        };
+        if !frozen.contains("skill_name=\"discovery\"") {
             return;
         }
         let root = self
@@ -2394,9 +2600,16 @@ impl Job {
         let data = Js::obj()
             .with("type", "skill_discovery_policy")
             .with("skillId", "deliverable-discovery")
-            .with("injected", true)
+            .with("injected", sent.contains("skill_name=\"discovery\""))
             .with("skillRoot", root)
-            .with("source", "request");
+            .with(
+                "source",
+                if self.production.is_some() {
+                    "production_continuation"
+                } else {
+                    "request"
+                },
+            );
         self.run.emit("diagnostic", &data, now(), true);
     }
 
@@ -2420,6 +2633,11 @@ impl Job {
             snapshot_id: &created.minted.snapshot_id,
             done_key: key,
             current_prompt: &self.ask.prompt,
+            prior_transcript: self
+                .ask
+                .od_follow
+                .as_ref()
+                .map_or("", |f| f.transcript.as_str()),
             tool_token,
         };
         prompt::od_next::compose(&input(self.claims_tool_token))
@@ -2528,10 +2746,12 @@ impl Job {
         work: &EndWork,
         seen: &Seen,
         reply: Option<&od_next_run::Reply>,
-    ) {
+        pending: &mut Pending,
+    ) -> Option<Job> {
         let Ok(mut db) = self.projects.chat() else {
-            return;
+            return None;
         };
+        let mut next = None;
         let run = self.run_id();
         let at = now();
         if status == "succeeded" {
@@ -2554,10 +2774,30 @@ impl Job {
                 truncated: seen.truncated,
                 todo_unfinished,
             };
-            // Run card 3f (the production continuation) is not ported: a reply with the
-            // production-ready marker is settled as one that does not continue.
-            let _ =
-                od_next_run::settle(&mut db, &run, reply.unwrap_or(&empty), &evidence, at, false);
+            let reply = reply.unwrap_or(&empty);
+            // OD-B15 (run card 3f-1): a request turn whose reply carries the production-ready
+            // marker hands its task on to a production run this server starts.
+            let ready =
+                od_next_run::settle(&mut db, &run, reply, &evidence, at, self.od_next.is_some());
+            if matches!(ready, Ok(od_next_run::Settled::ProductionReady)) {
+                match self.production_job(&mut db, reply, &evidence, at) {
+                    Ok(Some(job)) => next = Some(job),
+                    Ok(None) => {
+                        let _ = od_next_run::settle(&mut db, &run, reply, &evidence, at, false);
+                    }
+                    Err(message) => {
+                        // `OD_NEXT_CONTINUATION_FAILED`: the task ends; no marker reply is left
+                        // waiting for a production run nobody starts.
+                        self.send(
+                            pending,
+                            "error",
+                            &error_payload("OD_NEXT_CONTINUATION_FAILED", &message)
+                                .with("retryable", false),
+                        );
+                        let _ = od_next_run::reconcile_terminal(&mut db, &run, "failed", at);
+                    }
+                }
+            }
         } else {
             let _ = od_next_run::reconcile_terminal(&mut db, &run, status, at);
         }
@@ -2566,6 +2806,202 @@ impl Job {
         {
             od.strategy_task = task;
         }
+        next
+    }
+
+    /// OD-B15 (run card 3f-1), `prepareMarkerContinuation`: the production turn and the cold
+    /// production bundle, the source turn settled `plan_ready` and the task moved on to the next run
+    /// (one transaction), then that run's record and assistant message, registered as live. `None`
+    /// when the turn may not continue after all (nothing written).
+    fn production_job(
+        &self,
+        db: &mut rusqlite::Connection,
+        reply: &od_next_run::Reply,
+        evidence: &od_next_run::Evidence<'_>,
+        at: f64,
+    ) -> Result<Option<Job>, String> {
+        use prompt::od_next_follow as follow;
+        let source = self.run_id();
+        let Some(task) = od_next_run::task_of_run(db, &source).map_err(|e| e.to_string())? else {
+            return Ok(None);
+        };
+        let index = task.runs;
+        let key = done_key();
+        let turn = follow::production_turn(&task.task, index, &key, self.ask.locale.as_deref())?;
+        let cold = follow::cold_production(&task.bundle, &reply.visible_text, &turn)?;
+        let cold_json = follow::final_text_json("bundle", prompt::od_next::bundle_schema(), &cold);
+        let next_id = projects::new_id();
+        let created = now();
+        let identity = prompt::od_next::sha256_hex(&format!("{}:production:{index}", task.task));
+        let assistant = format!("odnext_assistant_{}", &identity[..32]);
+        let client = format!("odnext_run_{}", &identity[..40]);
+        let mut record = self.run.lock().record.clone();
+        let snapshot = record
+            .od_next
+            .as_ref()
+            .map(|od| od.snapshot_id.clone())
+            .unwrap_or_default();
+        #[allow(clippy::cast_precision_loss)] // A run index.
+        let fingerprint = prompt::od_next::sha256_hex(
+            &Js::obj()
+                .with("taskExecutionId", task.task.as_str())
+                .with("sourceRunId", source.as_str())
+                .with("stage", "production")
+                .with("taskRunIndex", index as f64)
+                .with("projectId", self.ask.project.as_str())
+                .with("conversationId", self.ask.conversation.as_str())
+                .with("agentId", "claude")
+                .with("snapshotId", snapshot.as_str())
+                .stringify(),
+        );
+        let moved = od_next_run::continue_production(
+            db,
+            &source,
+            reply,
+            evidence,
+            &od_next_run::NextRun {
+                run_id: &next_id,
+                final_text: &turn,
+                cold_json: &cold_json,
+            },
+            at,
+        )
+        .map_err(|e| e.to_string())?;
+        if !moved {
+            return Ok(None);
+        }
+        record.id.clone_from(&next_id);
+        record.assistant_message_id.clone_from(&assistant);
+        record.client_request_id = Some(client.clone()).into();
+        record.request_fingerprint.clone_from(&fingerprint);
+        record.status = "queued".into();
+        record.created_at = created;
+        record.updated_at = created;
+        record.started_at = None;
+        record.terminal_at = None;
+        record.exit_code = None;
+        record.signal = None;
+        record.error = None;
+        record.error_code = None;
+        record.cancel_origin = None;
+        record.ended_with_unfinished_work = false;
+        record.user_prompt.clone_from(&turn);
+        record.client_type = String::new();
+        record.prompt_telemetry = None;
+        record.prompt_cache = None;
+        record.artifact_count = 0.0;
+        record.artifact_paths = None;
+        record.deliverable = Vec::new();
+        record.touched_paths = None;
+        let run = LiveRun::new(self.projects.runs().join(&next_id), record);
+        run.save();
+        persist::claim_assistant(
+            db,
+            &self.ask.conversation,
+            &assistant,
+            &next_id,
+            "design",
+            created,
+            now(),
+        )
+        .map_err(|e| e.to_string())?;
+        self.live_runs.insert(Arc::clone(&run));
+        let mut ask = self.ask.clone();
+        ask.assistant_message = assistant;
+        ask.client_request = Some(client);
+        ask.fingerprint = fingerprint;
+        ask.message.clone_from(&turn);
+        ask.prompt.clone_from(&turn);
+        ask.od_follow = None;
+        Ok(Some(Job {
+            run,
+            projects: self.projects.clone(),
+            ask,
+            bin: self.bin.clone(),
+            engine_url: self.engine_url.clone(),
+            od_root: self.od_root.clone(),
+            claims_tool_token: self.claims_tool_token,
+            od_next: None,
+            production: Some(Box::new(Production {
+                source_run: source,
+                frozen: task.bundle,
+                turn,
+                cold,
+                done_key: key,
+            })),
+            live_runs: Arc::clone(&self.live_runs),
+        }))
+    }
+
+    /// Whether this run is on the OD Next path: a request turn or a production run.
+    fn on_od_next(&self) -> bool {
+        self.od_next.is_some() || self.production.is_some()
+    }
+
+    /// OD-B15: the exact final text of an OD Next run and its records. A request turn sends its
+    /// bundle, or on a resumed session the delta against the task it follows
+    /// (`composeResumedRequest`, kept as `resume_final_text_json`); a production run sends its
+    /// production turn on a resumed session, else the cold production bundle.
+    fn od_final_text(
+        &self,
+        key: &str,
+        ctx: &session::Context,
+    ) -> Option<prompt::od_next::Composed> {
+        use prompt::od_next_follow as follow;
+        let resume = prompt::Resume {
+            stored_hash: ctx.stored_stable_hash.clone(),
+        };
+        let cache = |hash: &str, base: Js| {
+            if ctx.is_resuming {
+                prompt::prompt_cache(Some(&resume), hash)
+            } else {
+                base
+            }
+        };
+        if let Some(created) = &self.od_next {
+            let mut od = self.compose_od_next(created, key);
+            od.cache = cache(&od.stable_hash, od.cache);
+            if ctx.is_resuming
+                && let Some(follow_up) = &self.ask.od_follow
+                && let Ok(Some(delta)) = follow::resumed_request(&od.prompt, &follow_up.bundle)
+            {
+                if let Ok(db) = self.projects.chat() {
+                    let identity =
+                        follow::final_text_json("turn", follow::resume_request_schema(), &delta);
+                    let _ = od_next_run::keep_resume_text(&db, &self.run_id(), &identity);
+                }
+                od.telemetry = prompt::od_next::exact_send(
+                    &delta,
+                    "turn",
+                    follow::resume_request_schema(),
+                    "request",
+                );
+                od.prompt = delta;
+            }
+            return Some(od);
+        }
+        let p = self.production.as_ref()?;
+        let (text, kind, schema) = if ctx.is_resuming {
+            (&p.turn, "turn", follow::request_turn_schema())
+        } else {
+            (&p.cold, "bundle", prompt::od_next::bundle_schema())
+        };
+        let (stable_hash, stable_sections) = prompt::od_next::stable(
+            self.engine_url.as_deref().unwrap_or_default(),
+            self.claims_tool_token,
+        );
+        let base = Js::obj()
+            .with("stablePromptHash", stable_hash.as_str())
+            .with("hit", false)
+            .with("missReason", "new-session")
+            .with("changedSections", Js::Null);
+        Some(prompt::od_next::Composed {
+            prompt: text.clone(),
+            telemetry: prompt::od_next::exact_send(text, kind, schema, "production"),
+            cache: cache(&stable_hash, base),
+            stable_hash,
+            stable_sections,
+        })
     }
 
     /// `filesystem_empty_answer_autofilled`: a succeeded run that showed no text but wrote files.

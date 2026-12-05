@@ -1017,6 +1017,10 @@ pub(crate) struct CreateTurn<'a> {
     pub model: Option<&'a str>,
     pub current_prompt: &'a str,
     pub user_instructions: &'a str,
+    /// OD-B15 (run card 3f-2): a follow-up's hand-off transcript, empty for a first turn.
+    pub prior_transcript: &'a str,
+    /// OD-B15: the task a follow-up continues (`continued_from_task_execution_id`).
+    pub continued_from: Option<&'a str>,
 }
 
 /// Everything a create writes and answers.
@@ -1159,6 +1163,7 @@ pub(crate) fn plan(
         snapshot_id: &minted.snapshot_id,
         done_key: &minted.done_key,
         current_prompt: turn.current_prompt,
+        prior_transcript: turn.prior_transcript,
         tool_token: true,
     })?;
     let bundle = composed.prompt;
@@ -1261,7 +1266,10 @@ pub(crate) fn plan(
             ("updated_at", Js::Num(minted.created_at)),
             ("intent_resolution_version", Js::Null),
             ("deliverable_valid", Js::Null),
-            ("continued_from_task_execution_id", Js::Null),
+            (
+                "continued_from_task_execution_id",
+                turn.continued_from.map_or(Js::Null, Js::from),
+            ),
         ],
     };
     let task_run = Row {
@@ -1564,6 +1572,11 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
         model: ask.model.as_deref(),
         current_prompt: &ask.prompt,
         user_instructions: &instructions,
+        prior_transcript: v
+            .get("priorTranscript")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default(),
+        continued_from: v.get("continuedFrom").and_then(serde_json::Value::as_str),
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,

@@ -615,6 +615,31 @@ pub(crate) fn seed(
     tx.commit()
 }
 
+/// OD-B15: the assistant's turn claimed for a production run the daemon starts itself
+/// (`pinAssistantMessageOnRunCreate`, status `queued`): no user turn, no submission.
+pub(crate) fn claim_assistant(
+    db: &Connection,
+    conversation: &str,
+    message: &str,
+    run: &str,
+    session_mode: &str,
+    created_at: f64,
+    at: f64,
+) -> rusqlite::Result<()> {
+    let tx = db.unchecked_transaction()?;
+    let position = next_position(&tx, conversation)?;
+    tx.execute(
+        "INSERT INTO messages (id, conversation_id, role, content, agent_id, run_id, run_status, events_json, session_mode, started_at, position, created_at) \
+         VALUES (?1, ?2, 'assistant', '', 'claude', ?3, 'queued', '[]', ?4, ?5, ?6, ?7)",
+        params![message, conversation, run, session_mode, created_at, position, at],
+    )?;
+    tx.execute(
+        "UPDATE conversations SET updated_at = ?1 WHERE id = ?2",
+        params![at, conversation],
+    )?;
+    tx.commit()
+}
+
 /// OD-B13: the steer route's writes after a delivered steer (routes/runs.ts `/api/runs/:id/steer`):
 /// the user's words as a `user` message (`upsertMessage`), the project's `updated_at`
 /// (`updateProject(db, id, {})`) and the accepted submission `steer-<id>`.

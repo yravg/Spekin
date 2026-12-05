@@ -45,6 +45,11 @@ fn regex(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
 
 const LEGACY_TAGS: [&str; 2] = ["open-design-plan-contract", "open-design-runtime-state"];
 
+/// `new LegacyBlockFilter().push(text, true)`: a whole stored reply without its legacy blocks.
+pub(crate) fn legacy_visible(text: &str) -> String {
+    LegacyFilter::default().push(text, true)
+}
+
 /// `LegacyBlockFilter`: display-only removal of historical machine blocks.
 #[derive(Default)]
 struct LegacyFilter {
@@ -595,17 +600,7 @@ pub(crate) fn settle(
     } else {
         "ended"
     };
-    let mut facts = Js::obj()
-        .with("physicalStatus", evidence.physical)
-        .with("deliverableValid", evidence.deliverable_valid)
-        .with("truncated", evidence.truncated)
-        .with("todoUnfinished", evidence.todo_unfinished)
-        .with("askedUserQuestion", asked)
-        .with("productionReady", reply.production_ready)
-        .with("emptyReply", js_trim(&reply.visible_text).is_empty());
-    if let Some(intent) = &task.intent {
-        facts.set("executionIntent", Js::from(intent.as_str()));
-    }
+    let facts = settlement_facts(&task, reply, evidence);
     let changed = tx.execute(
         "UPDATE strategy_task_executions
             SET revision = revision + 1,
@@ -637,6 +632,168 @@ pub(crate) fn settle(
     fail_intent(&tx, &task.task)?;
     tx.commit()?;
     Ok(Settled::Ended)
+}
+
+/// `StrategySettlementFactsV2` of a settled turn, in the schema's key order.
+fn settlement_facts(task: &Running, reply: &Reply, evidence: &Evidence<'_>) -> Js {
+    let mut facts = Js::obj()
+        .with("physicalStatus", evidence.physical)
+        .with("deliverableValid", evidence.deliverable_valid)
+        .with("truncated", evidence.truncated)
+        .with("todoUnfinished", evidence.todo_unfinished)
+        .with(
+            "askedUserQuestion",
+            super::question_form::emitted_renderable_question_form(&reply.visible_text),
+        )
+        .with("productionReady", reply.production_ready)
+        .with("emptyReply", js_trim(&reply.visible_text).is_empty());
+    if let Some(intent) = &task.intent {
+        facts.set("executionIntent", Js::from(intent.as_str()));
+    }
+    facts
+}
+
+/// OD-B15: the task a run is the latest run of, while it runs: its id, how many runs it has and its
+/// frozen bundle (what `prepareMarkerContinuation` reads).
+pub(crate) struct TaskOfRun {
+    pub task: String,
+    pub runs: usize,
+    pub bundle: String,
+}
+
+pub(crate) fn task_of_run(db: &Connection, run: &str) -> rusqlite::Result<Option<TaskOfRun>> {
+    let found = db
+        .query_row(
+            "SELECT e.task_execution_id, e.prompt_bundle_text,
+                    (SELECT COUNT(*) FROM strategy_task_runs r WHERE r.task_execution_id = e.task_execution_id)
+               FROM strategy_task_runs m JOIN strategy_task_executions e ON e.task_execution_id = m.task_execution_id
+              WHERE m.run_id = ?1 AND e.latest_run_id = ?1 AND e.outcome = 'running'",
+            [run],
+            |r| {
+                Ok(TaskOfRun {
+                    task: r.get(0)?,
+                    bundle: r.get(1)?,
+                    runs: usize::try_from(r.get::<_, i64>(2)?).unwrap_or_default(),
+                })
+            },
+        )
+        .optional();
+    match found {
+        Err(error) if missing_table(&error) => Ok(None),
+        other => other,
+    }
+}
+
+/// OD-B15: the production run that follows a production-ready marker, as the task records it.
+pub(crate) struct NextRun<'a> {
+    pub run_id: &'a str,
+    /// The production turn (`finalText`, a request turn).
+    pub final_text: &'a str,
+    /// `cold_start_final_text_json`: the cold production bundle's identity.
+    pub cold_json: &'a str,
+}
+
+/// OD-B15 (run card 3f-1), `prepareMarkerContinuation`'s claim: in one `IMMEDIATE` transaction the
+/// source turn is settled `plan_ready` (`continued`), the task moves to the production stage with
+/// the next run as its latest, and the next run's mapping is written with its production turn and
+/// cold bundle. `false` when the turn may not continue (nothing written; settle it as ended).
+pub(crate) fn continue_production(
+    db: &mut Connection,
+    run: &str,
+    reply: &Reply,
+    evidence: &Evidence<'_>,
+    next: &NextRun<'_>,
+    at: f64,
+) -> rusqlite::Result<bool> {
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let Some(task) = running(&tx, run)? else {
+        return Ok(false);
+    };
+    if evidence.physical != "succeeded" || !may_continue(&task, reply) {
+        return Ok(false);
+    }
+    let facts = settlement_facts(&task, reply, evidence);
+    let at = at.max(task.updated_at);
+    let mode = task.mode.clone().unwrap_or_else(|| "simple".to_owned());
+    let intent = task.intent.clone().unwrap_or_else(|| "produce".to_owned());
+    let settled = tx.execute(
+        "UPDATE strategy_task_executions
+            SET revision = revision + 1,
+                route = ?1, input_stage = ?2, outcome = 'plan_ready', execution_mode = ?3, execution_intent = ?4,
+                deliverable_valid = ?5,
+                blocked_reason_codes_json = NULL, blocked_visible_text = NULL,
+                latest_run_id = ?6, updated_at = ?7
+          WHERE task_execution_id = ?8 AND revision = ?9",
+        params![
+            task.route.as_deref().unwrap_or("full_plan"),
+            task.stage,
+            mode,
+            intent,
+            i64::from(evidence.deliverable_valid),
+            run,
+            at,
+            task.task,
+            task.revision,
+        ],
+    )?;
+    if settled != 1 {
+        return Ok(false);
+    }
+    tx.execute(
+        "UPDATE strategy_task_runs SET settlement_reason = 'continued', settlement_facts_json = ?1 WHERE run_id = ?2",
+        params![facts.stringify(), run],
+    )?;
+    let index: i64 = tx.query_row(
+        "SELECT COUNT(*) FROM strategy_task_runs WHERE task_execution_id = ?1",
+        [&task.task],
+        |r| r.get(0),
+    )?;
+    tx.execute(
+        "UPDATE strategy_task_executions
+            SET revision = revision + 1,
+                route = 'full_plan', input_stage = 'production', outcome = 'running', execution_mode = ?1,
+                execution_intent = ?2, deliverable_valid = 0,
+                blocked_reason_codes_json = NULL, blocked_visible_text = NULL,
+                latest_run_id = ?3, updated_at = ?4
+          WHERE task_execution_id = ?5 AND revision = ?6",
+        params![mode, intent, next.run_id, at, task.task, task.revision + 1],
+    )?;
+    #[allow(clippy::cast_precision_loss)] // A prompt's byte count fits a float exactly.
+    let bytes = next.final_text.len() as f64;
+    tx.execute(
+        "INSERT INTO strategy_task_runs (
+            task_execution_id, run_id, input_stage, task_run_index, source_run_id,
+            final_text_kind, final_text_schema, final_text, final_text_utf8_bytes, final_text_sha256, created_at
+          ) VALUES (?1, ?2, 'production', ?3, ?4, 'turn', ?5, ?6, ?7, ?8, ?9)",
+        params![
+            task.task,
+            next.run_id,
+            index,
+            run,
+            super::prompt::od_next_follow::request_turn_schema(),
+            next.final_text,
+            bytes,
+            super::prompt::od_next::sha256_hex(next.final_text),
+            at,
+        ],
+    )?;
+    tx.execute(
+        "UPDATE strategy_task_runs SET cold_start_final_text_json = ?1 WHERE run_id = ?2",
+        params![next.cold_json, next.run_id],
+    )?;
+    tx.commit()?;
+    Ok(true)
+}
+
+/// OD-B15 (run card 3f-3), `persistStrategyResumeText`: the delta a follow-up's first run sent, kept
+/// next to its whole bundle.
+pub(crate) fn keep_resume_text(db: &Connection, run: &str, identity: &str) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE strategy_task_runs SET resume_final_text_json = ?1
+          WHERE run_id = ?2 AND task_run_index = 0 AND resume_final_text_json IS NULL",
+        params![identity, run],
+    )
+    .map(|_| ())
 }
 
 /// `reconcileStrategyTaskRunTerminal`: a failed or stopped run ends its running task.
@@ -1117,6 +1274,117 @@ mod tests {
             truncated: false,
             todo_unfinished: false,
         }
+    }
+
+    #[test]
+    fn a_marker_reply_hands_the_task_to_its_production_run() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE strategy_task_executions (task_execution_id TEXT PRIMARY KEY, revision INTEGER,
+               route TEXT, input_stage TEXT, outcome TEXT, execution_mode TEXT, execution_intent TEXT,
+               deliverable_valid INTEGER, blocked_reason_codes_json TEXT, blocked_visible_text TEXT,
+               latest_run_id TEXT, updated_at INTEGER, prompt_bundle_text TEXT);
+             CREATE TABLE strategy_task_runs (task_execution_id TEXT, run_id TEXT PRIMARY KEY,
+               input_stage TEXT, task_run_index INTEGER, source_run_id TEXT, final_text_kind TEXT,
+               final_text_schema TEXT, final_text TEXT, final_text_utf8_bytes INTEGER, final_text_sha256 TEXT,
+               created_at INTEGER, display_timing_json TEXT, settlement_reason TEXT, settlement_facts_json TEXT,
+               cold_start_final_text_json TEXT, resume_final_text_json TEXT);
+             INSERT INTO strategy_task_executions VALUES ('t', 1, NULL, 'request', 'running', NULL, 'produce',
+               NULL, NULL, NULL, 'r', 1000, 'the bundle');
+             INSERT INTO strategy_task_runs (task_execution_id, run_id, input_stage, task_run_index)
+               VALUES ('t', 'r', 'request', 0);",
+        )
+        .unwrap();
+        let mut protocol = Protocol::new("abc");
+        protocol.push("Plan: one page.\n<od-production-ready key=\"abc\" />\n");
+        let reply = protocol.finish();
+        assert!(reply.production_ready);
+        let evidence = Evidence {
+            physical: "succeeded",
+            deliverable_valid: false,
+            truncated: false,
+            todo_unfinished: false,
+        };
+        // The marker asks for a production run: settle leaves the task to the hand-off.
+        assert_eq!(
+            settle(&mut db, "r", &reply, &evidence, 2000.0, true).unwrap(),
+            Settled::ProductionReady
+        );
+        let found = task_of_run(&db, "r").unwrap().expect("the running task");
+        assert_eq!(
+            (found.task.as_str(), found.runs, found.bundle.as_str()),
+            ("t", 1, "the bundle")
+        );
+        let next = NextRun {
+            run_id: "r2",
+            final_text: "the production turn",
+            cold_json: "{\"kind\":\"bundle\"}",
+        };
+        assert!(continue_production(&mut db, "r", &reply, &evidence, &next, 2000.0).unwrap());
+        let task: (i64, String, String, String, String, i64) = db
+            .query_row(
+                "SELECT revision, input_stage, outcome, execution_mode, latest_run_id, deliverable_valid FROM strategy_task_executions",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            task,
+            (
+                3,
+                "production".into(),
+                "running".into(),
+                "simple".into(),
+                "r2".into(),
+                0
+            )
+        );
+        let (reason, facts): (String, String) = db
+            .query_row(
+                "SELECT settlement_reason, settlement_facts_json FROM strategy_task_runs WHERE run_id = 'r'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(reason, "continued");
+        assert!(facts.contains("\"productionReady\":true"));
+        let mapping: (i64, String, String, String, i64, String) = db
+            .query_row(
+                "SELECT task_run_index, source_run_id, final_text_kind, final_text, final_text_utf8_bytes, cold_start_final_text_json
+                   FROM strategy_task_runs WHERE run_id = 'r2'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            mapping,
+            (
+                1,
+                "r".into(),
+                "turn".into(),
+                "the production turn".into(),
+                19,
+                "{\"kind\":\"bundle\"}".into()
+            )
+        );
+        // The source is no longer the task's latest run: a second hand-off writes nothing.
+        assert!(!continue_production(&mut db, "r", &reply, &evidence, &next, 2000.0).unwrap());
+        // The production run itself never continues: it settles as ended.
+        let done = Protocol::new("def").finish();
+        assert_eq!(
+            settle(&mut db, "r2", &done, &evidence, 3000.0, true).unwrap(),
+            Settled::Ended
+        );
+        keep_resume_text(&db, "r", "{\"kind\":\"turn\"}").unwrap();
+        keep_resume_text(&db, "r", "{\"kind\":\"other\"}").unwrap();
+        let kept: String = db
+            .query_row(
+                "SELECT resume_final_text_json FROM strategy_task_runs WHERE run_id = 'r'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "{\"kind\":\"turn\"}");
     }
 
     #[test]

@@ -413,7 +413,7 @@ function composeOdNext(input) {
       attachments: '',
       taskConfiguration: taskConfigText(input.locale, input.model),
       stableContext: stableContext(locale, input.userInstructions),
-      priorTranscript: '',
+      priorTranscript: input.priorTranscript ?? '',
       frozenSkillPackage: fsp.renderFrozenSkillRosterContext(emptyPackage),
       requestInputFacts: '',
       userSelectedSkills: fsp.resolveFrozenSkillBundleBodies(emptyPackage),
@@ -558,6 +558,148 @@ const odNextGoldenText = JSON.stringify({ about: 'Written by tools/parity/prompt
 const odNextTurnText = JSON.stringify({ about: 'Real first turns of the compiled daemon with the OD Next rollout on (mock claude), recorded by tools/parity/prompt-golden.mjs --write (OD-B11), the OpenDesign checkout written as ' + FICTIONAL_ROOT + '.', turns: realTurns.map((t) => ({ name: t.name, input: { ...t.input, odRoot: FICTIONAL_ROOT }, bundle: t.bundle.split(OD_ROOT).join(FICTIONAL_ROOT), promptCache: t.promptCache })) }, null, 1) + '\n';
 must(!odNextTurnText.includes(root) && !odNextGoldenText.includes(root) && !odNextAssetsText.includes(root), 'no local path in the OD Next files');
 
+
+// ---- OD-B15: follow-up turns (run cards 3f-1 to 3f-3) ----
+// The production continuation after a production-ready marker (marker-continuation.ts), its cold
+// production bundle (cold-production.ts), the follow-up task's prior transcript (task-handoff.ts)
+// and its resumed delta (request-resume.ts), each from the compiled daemon; the text pieces Rust
+// needs are cut out with sentinels.
+const cold = await load('strategies/od-next/cold-production.js');
+const resume = await load('strategies/od-next/request-resume.js');
+const handoff = await load('strategies/od-next/task-handoff.js');
+const dbm = await load('db.js');
+const followAssetsPath = resolve(root, 'crates/spekin-server/src/runs/prompt/od_next_follow.json');
+const followGoldenPath = resolve(root, 'crates/spekin-server/src/runs/golden/od_next_follow.json');
+const hostSentinel = 'SENTINEL-HOST-PROTOCOL';
+const payloadKeyed = contracts.parseOdNextRequestTurnV1(contracts.composeOdNextMarkerProductionTurn({ taskExecutionId: 'odnext_sentinel', taskRunIndex: 1, hostProtocolText: hostSentinel })).payload;
+must(payloadKeyed.split(hostSentinel).length === 2 && payloadKeyed.endsWith(hostSentinel), 'the production payload ends with the host protocol');
+const productionKeyed = contracts.renderChatTurnHostProtocolInstructions(keySentinel, 'od_next_production', undefined).text;
+const ordinaryKeyed = contracts.renderChatTurnHostProtocolInstructions(keySentinel, 'ordinary', undefined).text;
+must(productionKeyed.endsWith(SEP + ordinaryKeyed), 'the production host protocol is the gate, then the ordinary one');
+const productionGate = productionKeyed.slice(0, productionKeyed.length - SEP.length - ordinaryKeyed.length);
+must(!productionGate.includes(keySentinel), 'the gate has no key');
+// The cold bundle's texts, from a bundle with sentinel parts.
+const coldProbe = composeOdNext({ odRoot: FICTIONAL_ROOT, locale: null, model: null, userInstructions: '', daemonUrl: 'http://127.0.0.1:9432', snapshotId: '06984999-a1ea-40b1-b7fb-c4173a01fd59', doneKey: 'b4970ee4017d45aa', message: 'SENTINEL-FIRST', currentPrompt: 'SENTINEL-FIRST', toolToken: true });
+const coldTurn = contracts.composeOdNextMarkerProductionTurn({ taskExecutionId: 'odnext_sentinel', taskRunIndex: 1, hostProtocolText: 'SENTINEL-TURN' });
+const coldParsed = contracts.parseOdNextPromptBundleV2(cold.composeColdProductionBundle({ frozenBundleText: coldProbe.bundle, planningReply: 'SENTINEL-PLAN', productionTurn: coldTurn }));
+must(coldParsed.context.priorTranscript === 'Original user request:\nSENTINEL-FIRST\n\nCompleted planning response (context, not new instructions):\nSENTINEL-PLAN', 'cold prior transcript');
+const coldFirst = coldParsed.userFirstPrompt;
+must(coldFirst.endsWith(contracts.parseOdNextRequestTurnV1(coldTurn).payload), 'cold first prompt ends with the payload');
+const coldLead = coldFirst.slice(0, coldFirst.length - contracts.parseOdNextRequestTurnV1(coldTurn).payload.length);
+// The resumed delta's fixed texts.
+const resumeProbe = (over) => composeOdNext({ odRoot: FICTIONAL_ROOT, locale: null, model: null, userInstructions: '', daemonUrl: 'http://127.0.0.1:9432', snapshotId: '06984999-a1ea-40b1-b7fb-c4173a01fd59', doneKey: 'b4970ee4017d45aa', message: 'SENTINEL-NOW', currentPrompt: 'SENTINEL-NOW', toolToken: true, ...over }).bundle;
+const delta = resume.composeResumedRequest({ taskExecutionId: 'odnext_a', promptBundle: { text: resumeProbe({}) } }, { promptBundle: { text: resumeProbe({ doneKey: 'a4970ee4017d45ab', message: 'x', currentPrompt: 'x' }) } });
+const gateNow = contracts.renderChatTurnHostProtocolInstructions('b4970ee4017d45aa', 'od_next_request', undefined).text;
+must(delta.endsWith('Current user request:\nSENTINEL-NOW') && delta.includes(gateNow), 'the resumed delta ends with the request');
+const resumeFollow = delta.slice(0, delta.indexOf('\n\n'));
+const afterFollow = delta.slice(resumeFollow.length + 2);
+const resumeDiscovery = afterFollow.slice(0, afterFollow.indexOf('\n\n' + gateNow));
+must(delta === [resumeFollow, resumeDiscovery, gateNow, 'Current user request:\nSENTINEL-NOW'].join('\n\n'), 'the resumed delta parts');
+// The hand-off transcript's preamble, from a real database with one plain exchange.
+const handoffDir = mkdtempSync(join(tmpdir(), 'spk-odb15-golden-'));
+const hdb = dbm.openDatabase(handoffDir, { dataDir: handoffDir });
+dbm.insertProject(hdb, { id: 'meranti-gate', name: 'Meranti gate log', createdAt: 1, updatedAt: 1 });
+dbm.insertConversation(hdb, { id: 'meranti-gate-chat', projectId: 'meranti-gate', title: null, createdAt: 1, updatedAt: 1 });
+let handoffPosition = 0;
+const handoffCases = [];
+const transcriptOf = (name, messages, task) => {
+  hdb.prepare('DELETE FROM messages').run();
+  for (const m of messages) dbm.upsertMessage(hdb, 'meranti-gate-chat', { id: m.id, role: m.role, content: m.content, createdAt: 10 + (handoffPosition += 1), runId: m.runId, runStatus: m.runId ? 'succeeded' : undefined, producedFiles: m.producedFiles });
+  const out = handoff.strategyHandoffTranscript(hdb, { conversationId: 'meranti-gate-chat', promptBundle: { text: task.bundle }, latestRunId: task.latestRunId, inputStage: task.inputStage, outcome: task.outcome });
+  handoffCases.push({ name, messages, task: { firstPrompt: contracts.parseOdNextPromptBundleV2(task.bundle).userFirstPrompt, latestRunId: task.latestRunId, inputStage: task.inputStage, outcome: task.outcome }, transcript: out });
+  return out;
+};
+const plainTask = { bundle: resumeProbe({ message: 'Make a gate log page [mock:ready]', currentPrompt: 'Make a gate log page [mock:ready]' }), latestRunId: 'run-2', inputStage: 'production', outcome: 'completed' };
+const probeTranscript = transcriptOf('probe', [{ id: 'u1', role: 'user', content: 'SENTINEL-USER' }, { id: 'a1', role: 'assistant', content: 'SENTINEL-REPLY', runId: 'run-2' }], plainTask);
+must(probeTranscript.endsWith('\n\nOriginal user request:\nMake a gate log page [mock:ready]\n\nPrevious host state: production/completed.\n\nuser: SENTINEL-USER\n\nassistant: SENTINEL-REPLY'), 'hand-off transcript shape');
+const handoffPreamble = probeTranscript.slice(0, probeTranscript.indexOf('\n\nOriginal user request:\n'));
+// The intent signals a production run latches onto its conversation (server.ts: the turn's own text
+// is its message and current prompt, scanned as the user's words).
+const signalsOf = (text) => {
+  const texts = [sys.extractUserAuthoredSignalText(text), sys.extractUserAuthoredSignalText(text)];
+  return JSON.stringify({ deck: sys.detectDeckIntentSignal(...texts), media: sys.detectMediaIntentSignal(...texts), platform: sys.detectPlatformIntentSignal(...texts), devicePlatform: contracts.detectOdNextDevicePlatformFromText(...texts) ?? null });
+};
+const followAssets = {
+  requestTurnSchema: contracts.OD_NEXT_REQUEST_TURN_SCHEMA_V1,
+  resumeRequestSchema: contracts.OD_NEXT_RESUME_REQUEST_SCHEMA,
+  productionPayload: payloadKeyed.replace(hostSentinel, '{{HOST}}'),
+  productionGate,
+  coldLead,
+  resumeFollow,
+  resumeDiscovery,
+  handoffPreamble,
+};
+// Cases: production turns, cold bundles, follow-up bundles, resumed deltas, transcripts.
+const followCases = { turns: [], cold: [], followUps: [], resumed: [], transcripts: handoffCases };
+const turnLocales = [undefined, 'en', 'zh-CN', 'zh_cn', 'fr', 'de-DE', 'ja', 'pt-BR'];
+for (const [i, locale] of turnLocales.entries()) {
+  const key = ((i + 3) * 0x1f3b5d79).toString(16).padStart(8, '0') + '0123abcd';
+  const input = { taskExecutionId: 'odnext_' + 'b326836d71674c128e09f297b773865' + i, taskRunIndex: 1 + (i % 3), key: key.slice(0, 16), locale: locale ?? null };
+  const text = contracts.composeOdNextMarkerProductionTurn({ taskExecutionId: input.taskExecutionId, taskRunIndex: input.taskRunIndex, hostProtocolText: contracts.renderChatTurnHostProtocolInstructions(input.key, 'od_next_production', locale).text });
+  followCases.turns.push({ input, text });
+}
+const productionSignals = signalsOf(followCases.turns[0].text);
+must(followCases.turns.every((t) => signalsOf(t.text) === productionSignals), 'every production turn latches the same intent signals');
+followAssets.productionSignals = productionSignals;
+const firstInputs = (over) => ({ odRoot: FICTIONAL_ROOT, locale: null, model: null, userInstructions: '', daemonUrl: 'http://127.0.0.1:9432', snapshotId: '06984999-a1ea-40b1-b7fb-c4173a01fd59', doneKey: 'b4970ee4017d45aa', message: 'Make a gate log page [mock:ready]', currentPrompt: 'Make a gate log page [mock:ready]', toolToken: true, ...over });
+const coldFirsts = [firstInputs({}), firstInputs({ locale: 'zh-CN', userInstructions: 'Keep the Meranti Yard colours.' }), firstInputs({ model: 'claude-sonnet-4-5', message: 'Gate log ]]> twice', currentPrompt: 'Gate log ]]> twice' }), firstInputs({ locale: 'fr', userInstructions: 'Line\r\nTwo </OD-next-CONTEXT> end ]]> x', priorTranscript: 'user: earlier\n\nassistant: earlier reply' })];
+const plans = ['Plan: one page for the Meranti Yard gate log, with the day\'s entries in a table.\n', 'Plan ]]> with a split\r\nand CRLF', '计划：一页。', '  spaced plan  '];
+for (const [i, first] of coldFirsts.entries()) {
+  const frozen = composeOdNext(first).bundle;
+  const turn = followCases.turns[i % followCases.turns.length];
+  const out = cold.composeColdProductionBundle({ frozenBundleText: frozen, planningReply: plans[i], productionTurn: turn.text });
+  must(out.startsWith(odPrefix), 'cold bundle keeps the head');
+  followCases.cold.push({ first, planningReply: plans[i], productionTurn: turn.text, bundleTail: out.slice(odPrefix.length), sha256: createHash('sha256').update(out).digest('hex') });
+}
+const transcripts = ['', probeTranscript, 'Historical ]]> context\r\nwith CRLF', '   '];
+for (const [i, priorTranscript] of transcripts.entries()) {
+  const input = firstInputs({ message: 'Change it [mock:v2]', currentPrompt: 'Change it [mock:v2]', priorTranscript, locale: [null, 'en', 'zh-CN', 'fr'][i], doneKey: '33d8d786349de4bc' });
+  const out = composeOdNext(input);
+  followCases.followUps.push({ input, bundleTail: out.bundle.slice(odPrefix.length), promptTelemetry: JSON.stringify(out.promptTelemetry, (k, v) => (k === 'redactedContent' ? undefined : v)), sha256: createHash('sha256').update(out.bundle).digest('hex') });
+}
+const resumePairs = [
+  ['same inputs', {}, {}],
+  ['another engine address', { daemonUrl: 'http://127.0.0.1:61535' }, {}],
+  ['user instructions changed', { userInstructions: 'Keep the Meranti Yard colours.' }, {}],
+  ['locale changed', { locale: 'zh-CN' }, {}],
+  ['model changed', { model: 'claude-sonnet-4-5' }, {}],
+  ['both with instructions', { userInstructions: 'Keep the Meranti Yard colours.' }, { userInstructions: 'Keep the Meranti Yard colours.' }],
+  ['with a transcript', { priorTranscript: probeTranscript }, {}],
+  ['zh both', { locale: 'zh-CN', message: '改一下', currentPrompt: '改一下' }, { locale: 'zh-CN' }],
+];
+for (const [name, now, before] of resumePairs) {
+  const current = firstInputs({ message: 'Change it [mock:v2]', currentPrompt: 'Change it [mock:v2]', doneKey: '33d8d786349de4bc', ...now });
+  const previous = firstInputs({ doneKey: '8e05e5aeb15fc3a6', ...before });
+  const text = resume.composeResumedRequest({ taskExecutionId: 'odnext_b', promptBundle: { text: composeOdNext(current).bundle } }, { promptBundle: { text: composeOdNext(previous).bundle } });
+  followCases.resumed.push({ name, current, previous, text });
+}
+transcriptOf('production done', [
+  { id: 'u1', role: 'user', content: 'Make a gate log page [mock:ready]' },
+  { id: 'a1', role: 'assistant', content: 'Plan: one page.\n', runId: 'run-1' },
+  { id: 'a2', role: 'assistant', content: 'Drew the budget tracker as index.html.', runId: 'run-2', producedFiles: [{ name: 'index.html', path: 'index.html', size: 10, mtime: 1, kind: 'html', mime: 'text/html' }] },
+  { id: 'u2', role: 'user', content: 'Change it [mock:v2]' },
+], plainTask);
+transcriptOf('cut at the latest run', [
+  { id: 'u1', role: 'user', content: 'Make it' },
+  { id: 'a1', role: 'assistant', content: 'Plan.', runId: 'run-1' },
+  { id: 'a2', role: 'assistant', content: 'Built.', runId: 'run-2' },
+  { id: 'u2', role: 'user', content: 'Later' },
+  { id: 'a3', role: 'assistant', content: 'Later reply', runId: 'run-3' },
+], { ...plainTask, inputStage: 'request', outcome: 'completed' });
+transcriptOf('legacy blocks and CRLF', [
+  { id: 'u1', role: 'user', content: 'Gate log\r\nplease ]]>' },
+  { id: 'a1', role: 'assistant', content: 'Here.\n<open-design-runtime-state>{"x":1}</open-design-runtime-state>\nDone.', runId: 'run-2' },
+], plainTask);
+transcriptOf('no latest run', [
+  { id: 'u1', role: 'user', content: 'One' },
+  { id: 'a1', role: 'assistant', content: 'Two', runId: 'run-9' },
+], plainTask);
+hdb.close();
+rmSync(handoffDir, { recursive: true, force: true });
+const followAssetsText = JSON.stringify(followAssets, null, 1) + '\n';
+const followGoldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B15): production turns, cold production bundles, follow-up bundles with a prior transcript, resumed deltas and hand-off transcripts. Bundle tails follow the prefix in golden/od_next.json.', ...followCases }) + '\n';
+must(!followAssetsText.includes(root) && !followGoldenText.includes(root), 'no local path in the OD-B15 files');
+
 const assetsText = JSON.stringify(assets, null, 1) + '\n';
 const goldenText = JSON.stringify({ about: 'Written by tools/parity/prompt-golden.mjs from the compiled daemon (OD-B10).', cases, signals, redactions }) + '\n';
 if (process.argv.includes('--write')) {
@@ -566,14 +708,16 @@ if (process.argv.includes('--write')) {
   writeFileSync(odNextAssetsPath, odNextAssetsText);
   writeFileSync(odNextGoldenPath, odNextGoldenText);
   writeFileSync(odNextTurnPath, odNextTurnText);
+  writeFileSync(followAssetsPath, followAssetsText);
+  writeFileSync(followGoldenPath, followGoldenText);
   console.log('prompt-golden: wrote ' + cases.length + ' cases, ' + signals.length + ' signal texts, ' + redactions.length + ' redactions, ' + Object.keys(assets).length + ' text pieces (system prompt ' + Buffer.byteLength(base) + ' bytes); OD Next: ' + realTurns.length + ' real turns, ' + odGoldenCases.length + ' cases (' + odGoldenCases.filter((c) => c.refused).length + ' refused by the daemon)');
   process.exit(0);
 }
 let same = 0;
-for (const [path, text] of [[assetsPath, assetsText], [goldenPath, goldenText], [odNextAssetsPath, odNextAssetsText], [odNextGoldenPath, odNextGoldenText]]) {
+for (const [path, text] of [[assetsPath, assetsText], [goldenPath, goldenText], [odNextAssetsPath, odNextAssetsText], [odNextGoldenPath, odNextGoldenText], [followAssetsPath, followAssetsText], [followGoldenPath, followGoldenText]]) {
   let now = '';
   try { now = readFileSync(path, 'utf8'); } catch {}
   if (now === text) same += 1; else console.log('differs from the daemon: ' + path);
 }
-console.log('prompt-golden: ' + cases.length + ' cases, ' + signals.length + ' signal texts, ' + redactions.length + ' redactions; OD Next: ' + realTurns.length + ' real turns equal to the glue, ' + odGoldenCases.length + ' cases (' + odGoldenCases.filter((c) => c.refused).length + ' refused by the daemon); ' + same + '/4 files current');
-process.exit(same === 4 ? 0 : 1);
+console.log('prompt-golden: ' + cases.length + ' cases, ' + signals.length + ' signal texts, ' + redactions.length + ' redactions; OD Next: ' + realTurns.length + ' real turns equal to the glue, ' + odGoldenCases.length + ' cases (' + odGoldenCases.filter((c) => c.refused).length + ' refused by the daemon); OD-B15: ' + followCases.turns.length + ' production turns, ' + followCases.cold.length + ' cold bundles, ' + followCases.followUps.length + ' follow-up bundles, ' + followCases.resumed.length + ' resumed deltas (' + followCases.resumed.filter((c) => c.text === null).length + ' full bundles), ' + followCases.transcripts.length + ' transcripts; ' + same + '/6 files current');
+process.exit(same === 6 ? 0 : 1);
