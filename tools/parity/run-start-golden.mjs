@@ -8,7 +8,7 @@
 //   node tools/parity/run-start-golden.mjs            compare, exit 0 when equal
 //   node tools/parity/run-start-golden.mjs --dump DIR also write both sides to DIR
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -22,6 +22,7 @@ import { pathToFileURL } from 'node:url';
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const odDir = join(repo, 'vendor', 'open-design');
 const mock = join(repo, 'tools', 'e2e', 'live', 'mock');
+const contracts = await import(pathToFileURL(join(odDir, 'packages', 'contracts', 'dist', 'index.mjs')).href);
 const { redactPromptText } = await import(pathToFileURL(join(odDir, 'apps', 'daemon', 'dist', 'prompt-telemetry.js')).href);
 const dump = process.argv.includes('--dump') ? process.argv[process.argv.indexOf('--dump') + 1] : null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,6 +33,19 @@ const freePort = () => new Promise((res) => { const s = createServer(); s.listen
  * plain turn's prompt reads: the UI locale, a model, files already in the project, the user-level
  * custom instructions of the app's settings.
  */
+// OD-B21 (card A4): generated test content (a 4x3 PNG, a 2x2 PNG, a JPEG header named .png), a
+// project's references and a comment as Spekin's frame edit sends it (apps/web/src/data/frame-edit.ts).
+const GATE_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg==';
+const CRANE_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52]).toString('base64');
+const JPEG_B64 = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]).toString('base64');
+const REF_FILES = {
+  'references/gate-photo.png': { b64: GATE_PNG },
+  'references/crane.png': { b64: CRANE_PNG },
+  'notes/yard plan.txt': 'Meranti Yard, berth 4: two cranes on the night shift.\n',
+  'gate-log.html': '<!doctype html><main><table class="crane"><tr><td>Crane</td><td>Bay</td></tr></table></main>\n',
+};
+const MERANTI_COMMENT = { id: 'c-1', order: 1, filePath: 'gate-log.html', elementId: 'crane-table', selector: 'main > table.crane', label: 'Crane table', comment: 'Make the crane column wider', currentText: 'Crane Bay', pagePosition: { x: 12, y: 80, width: 640, height: 220 }, htmlHint: '<table class="crane">' };
+
 const SCENARIOS = [
   { name: 'answer', message: 'Show the notes of the gate log [mock:md]' },
   { name: 'write', message: 'Make a gate log page' },
@@ -152,6 +166,31 @@ const SCENARIOS = [
   { name: 'od-next memory', message: 'Show the notes of the gate log [mock:md]', rollout: 'active', dataFiles: { 'memory/MEMORY.md': '# Memory\n\nThe yard facts.\n\n- [Work profile](user_profile.md) — who I am\n- [Gate tone](feedback_gate_tone.md) — calm copy\n', 'memory/user_profile.md': '---\nname: Work profile\ndescription: who I am\ntype: profile\nsource: manual\n---\n\n- Role: Gate supervisor at Meranti Yard\n', 'memory/feedback_gate_tone.md': '---\nname: Gate tone\ndescription: calm copy\ntype: feedback\nsource: chat\n---\n\nKeep copy calm.\n' } },
   { name: 'od-next mcp servers', tree: true, message: 'Make a gate log page [mock:md]', rollout: 'active', dataFiles: { 'mcp-config.json': JSON.stringify({ servers: [{ id: 'meranti-gate', transport: 'http', url: 'https://mcp.meranti-yard.example/mcp', label: 'Meranti Gate', headers: { 'X-Yard': 'gate' } }, { id: 'yard-files', command: 'node', args: ['yard.js'], env: { YARD: 'meranti' }, label: 'Yard files' }, { id: 'yard-off', transport: 'http', url: 'https://off.meranti-yard.example/', enabled: false }] }), 'mcp-tokens.json': JSON.stringify({ servers: { 'meranti-gate': { accessToken: 'meranti-access-1', tokenType: 'Bearer', savedAt: 1 } } }) } },
   { name: 'spekin deck', spekin: 'A pitch deck for the Meranti Yard crew', message: 'A pitch deck for the Meranti Yard crew [mock:md]', body: { message: '## user\nA pitch deck for the Meranti Yard crew [mock:md]' }, rollout: 'active' },
+  // OD-B21 (card A4): Spekin's references (Learn style, Use references: `attachments`, project paths) and
+  // comments (Edit element: `commentAttachments`). On OD Next the references are frozen into the task's
+  // inputs (copies, SHA-256, the manifest; compared by digest and mode), stated in the bundle, and a
+  // follow-up inherits them; on the legacy path they are listed after the request with the comments
+  // block. A reference the daemon's freeze refuses (a symlink, a path outside the project, a file over
+  // the cap, too many files) sends the turn to its legacy composer, so Rust leaves it to the daemon.
+  { name: 'od-next image reference', rollout: 'active', files: REF_FILES, message: 'Use the gate photo as the style reference', body: { attachments: ['references/gate-photo.png'] } },
+  { name: 'od-next comment', rollout: 'active', files: REF_FILES, message: 'Change the crane table in gate-log.html: make it wider', body: { commentAttachments: [MERANTI_COMMENT] } },
+  { name: 'od-next a JPEG named .png', rollout: 'active', files: { 'references/lying.png': { b64: JPEG_B64 } }, message: 'Use this photo', body: { attachments: ['references/lying.png'] } },
+  { name: 'od-next references follow-up', rollout: 'active', files: REF_FILES, turns: [
+    { message: 'Match the gate photo and the yard plan', body: { attachments: ['references/gate-photo.png', 'notes/yard plan.txt'] } },
+    { message: 'Change it [mock:v2]' },
+    { message: 'Widen the crane table and use the crane photo [mock:v2]', body: { attachments: ['references/crane.png', 'references/gate-photo.png'], commentAttachments: [MERANTI_COMMENT] } },
+  ] },
+  { name: 'od-next symlink reference', rollout: 'active', files: { ...REF_FILES, 'link.png': { link: 'references/gate-photo.png' } }, message: 'Use this photo', body: { attachments: ['link.png'] }, refuses: 'freeze refuses', fallsBack: true },
+  { name: 'od-next reference outside the project', rollout: 'active', files: REF_FILES, message: 'Use this photo', body: { attachments: ['../meranti-other/notes.txt'] }, refuses: 'freeze refuses', fallsBack: true },
+  { name: 'od-next reference over the cap', rollout: 'active', files: { 'big.txt': { fill: 16 * 1024 * 1024 + 1 } }, message: 'Read the yard log', body: { attachments: ['big.txt'] }, refuses: 'freeze refuses', fallsBack: true },
+  { name: 'od-next too many references', rollout: 'active', files: Object.fromEntries(Array.from({ length: 33 }, (_, i) => ['bays/bay-' + i + '.txt', 'bay ' + i])), message: 'Read the bays', body: { attachments: Array.from({ length: 33 }, (_, i) => 'bays/bay-' + i + '.txt') }, refuses: 'freeze refuses', fallsBack: true },
+  { name: 'od-next visual comment', rollout: 'active', files: REF_FILES, message: 'Fix the marked area', body: { commentAttachments: [{ ...MERANTI_COMMENT, selectionKind: 'visual', screenshotPath: '/tmp/meranti-mark.png' }] }, refuses: 'visual' },
+  { name: 'image reference', files: { ...REF_FILES, 'link.png': { link: 'references/gate-photo.png' } }, message: 'Use the gate photo as the style reference', body: { attachments: ['references/gate-photo.png', 'references/missing.png', '../outside.txt', 'link.png'] } },
+  { name: 'comment', files: REF_FILES, message: 'Change the crane table in gate-log.html: make it wider', body: { commentAttachments: [MERANTI_COMMENT, { ...MERANTI_COMMENT, id: 'c-2', order: 0, elementId: 'bay-list', selector: 'ul.bays', comment: '', style: { color: '#1f4d3a' } }] } },
+  { name: 'references follow-up', files: REF_FILES, turns: [
+    { message: 'Match the gate photo', body: { attachments: ['references/gate-photo.png'] } },
+    { message: 'Widen the crane table [mock:v2]', body: { commentAttachments: [MERANTI_COMMENT] } },
+  ] },
 ];
 
 /** What each side is allowed to differ in, and why. Ids and times only. */
@@ -260,11 +299,7 @@ async function scenario(engine, sc, server, ports) {
     // OD-B19: `spekin` makes the project as Spekin's Home and New project do (apps/web/src/data/od.ts).
     const made = await call(OD + '/api/projects', { id, conversationId: id + '-chat', name: 'Meranti gate log', ...(sc.spekin ? { pendingPrompt: sc.spekin, metadata: { kind: 'prototype' }, skipDiscoveryBrief: true } : {}) });
     if (made.status >= 300) throw new Error('project: ' + made.status + ' ' + made.text);
-    for (const [path, text] of Object.entries(sc.files ?? {})) {
-      const file = join(data, 'od', 'projects', id, path);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, text);
-    }
+    writeProjectFiles(join(data, 'od', 'projects', id), sc.files);
     if (sc.turns) return await turnsScenario({ engine, sc, data, id, call, OD, API });
     const key = id + '-turn-1';
     const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
@@ -284,7 +319,7 @@ async function scenario(engine, sc, server, ports) {
     const runId = JSON.parse(started.text).runId;
     if (!runId) throw new Error(engine + ' start: ' + started.status + ' ' + started.text);
     let create = null;
-    if (sc.rollout) {
+    if (odNextOf(sc)) {
       await sleep(1500);
       create = readCreate(data, id, JSON.parse(started.text), runId);
       create.body = body;
@@ -335,9 +370,9 @@ async function scenario(engine, sc, server, ports) {
       projectMetadata: rows("SELECT metadata_json FROM projects WHERE id = 'meranti-gate'")[0]?.metadata_json ?? null,
       tables,
       data,
-      odNext: sc.rollout ? rows('SELECT snapshot_id FROM strategy_task_executions') : null,
+      odNext: odNextOf(sc) ? rows('SELECT snapshot_id FROM strategy_task_executions') : null,
       // OD-B14 (run card 3e): the strategy rows at the end of the run: settlement, revision, timing, write evidence.
-      strategyRows: sc.rollout ? strategyRows(db) : undefined,
+      strategyRows: odNextOf(sc) ? strategyRows(db) : undefined,
       // OD-B16: the project's files after the run (the safe fixer's repair), for the syntax scenarios.
       projectFiles: sc.tree ? Object.entries(projectTree(join(data, 'od', 'projects', id))) : undefined,
       create,
@@ -347,7 +382,9 @@ async function scenario(engine, sc, server, ports) {
       batchEvents: sc.restartAfter ? foldText(rows('SELECT message_id, events_json FROM message_event_batches ORDER BY id').flatMap((b) => JSON.parse(b.events_json).map((e) => ({ message: b.message_id, ...e })))) : undefined,
       // OD-B20: the engine data folder the Rust composer derives the turn's memory, craft and MCP
       // servers from (the database and settings, without projects and runs), kept past this folder.
-      odDataCopy: sc.rollout ? copyEngineData(join(data, 'od')) : null,
+      odDataCopy: odNextOf(sc) ? copyEngineData(join(data, 'od')) : null,
+      // OD-B21 (card A4): the bundle's two fact slots, from this side's frozen manifest.
+      taskFacts: odNextOf(sc) ? taskFacts(join(data, 'od'), rows('SELECT task_execution_id FROM strategy_task_executions')) : null,
     };
     db.close();
     return out;
@@ -390,6 +427,12 @@ function readCreate(data, id, answer, runId) {
   files['od-next-task-inputs/' + task.task_execution_id + '/attachments/'] = mode(join(inputs, 'attachments'));
   files['od-next-task-inputs/' + task.task_execution_id + '/manifest.json'] = readFileSync(join(inputs, 'manifest.json'), 'utf8');
   files['od-next-task-inputs/' + task.task_execution_id + '/manifest.json mode'] = mode(join(inputs, 'manifest.json'));
+  // OD-B21 (card A4): the frozen copies of the turn's references, by their SHA-256, and their modes.
+  for (const name of readdirSync(join(inputs, 'attachments')).sort()) {
+    const p = join(inputs, 'attachments', name);
+    files['od-next-task-inputs/' + task.task_execution_id + '/attachments/' + name] = createHash('sha256').update(readFileSync(p)).digest('hex');
+    files['od-next-task-inputs/' + task.task_execution_id + '/attachments/' + name + ' mode'] = mode(p);
+  }
   const shells = join(od, 'projects', id, '.od-frames');
   for (const name of readdirSync(shells).sort()) files['projects/' + id + '/.od-frames/' + name] = readFileSync(join(shells, name), 'utf8');
   let state = null;
@@ -494,6 +537,7 @@ async function rustWrittenCreate(sc, server, ports) {
     const id = 'meranti-gate';
     const made = await fetch(OD + '/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, conversationId: id + '-chat', name: 'Meranti gate log', ...(sc.spekin ? { pendingPrompt: sc.spekin, metadata: { kind: 'prototype' }, skipDiscoveryBrief: true } : {}) }) });
     if (made.status >= 300) throw new Error('project: ' + made.status);
+    writeProjectFiles(join(data, 'od', 'projects', id), sc.files);
   } finally {
     daemon.kill('SIGKILL');
     await sleep(300);
@@ -689,6 +733,29 @@ function copyEngineData(from) {
   return to;
 }
 
+/** OD-B21: a turn on the OD Next path; with `fallsBack` the daemon's OD Next preparation fails and it runs the turn on its legacy composer. */
+const odNextOf = (sc) => Boolean(sc.rollout) && !sc.fallsBack;
+
+/** A scenario's files in the project folder. OD-B21: a reference as bytes ({ b64 }), a symlink ({ link }) or a run of one byte ({ fill }). */
+function writeProjectFiles(dir, files) {
+  for (const [path, text] of Object.entries(files ?? {})) {
+    const file = join(dir, path);
+    mkdirSync(dirname(file), { recursive: true });
+    if (typeof text === 'string') writeFileSync(file, text);
+    else if (text.link) symlinkSync(text.link, file);
+    else if (text.fill !== undefined) writeFileSync(file, Buffer.alloc(text.fill, 0x6d));
+    else writeFileSync(file, Buffer.from(text.b64, 'base64'));
+  }
+}
+
+/** OD-B21: `serializeOdNextAttachmentFactsV1` / `serializeOdNextWorkspaceInputFactsV1` of a task's manifest. */
+function taskFacts(od, tasks) {
+  const task = tasks.at(-1)?.task_execution_id;
+  if (!task) return null;
+  const manifest = JSON.parse(readFileSync(join(od, 'od-next-task-inputs', task, 'manifest.json'), 'utf8'));
+  return { attachments: contracts.serializeOdNextAttachmentFactsV1(manifest.requestInputFacts), requestInputFacts: contracts.serializeOdNextWorkspaceInputFactsV1(manifest.requestInputFacts) };
+}
+
 function odNextRecords(side, sc, ports, server) {
   const t = side.state.promptTelemetry;
   if (!t?.odNextExactSend || !side.state.promptCache) throw new Error(side.engine + ': no OD Next promptTelemetry or promptCache');
@@ -704,7 +771,10 @@ function odNextRecords(side, sc, ports, server) {
   const input = { odRoot: odDir, locale: sc.body?.locale ?? null, model: sc.body?.model ?? null, userInstructions: sc.appConfig?.customInstructions ?? '', daemonUrl: 'http://127.0.0.1:' + ports.odPort, snapshotId, doneKey: key, currentPrompt: sc.body?.currentPrompt ?? sc.message, toolToken: true, metadata,
     // OD-B20: the turn's memory, craft and connected MCP servers, derived by the Rust side from this
     // side's engine data folder and conversation.
-    odData: side.odDataCopy, message: sc.body?.message ?? sc.message, conversationId: 'meranti-gate-chat' };
+    odData: side.odDataCopy, message: sc.body?.message ?? sc.message, conversationId: 'meranti-gate-chat',
+    // OD-B21 (card A4): the frozen references' and the comments' facts.
+    ...(side.taskFacts ?? {}) };
+  delete side.taskFacts;
   const ran = spawnSync(join(dirname(server), 'spekin-od-next-prompt'), [], { input: JSON.stringify(input), encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   rmSync(side.odDataCopy, { recursive: true, force: true });
   delete side.odDataCopy;
@@ -971,7 +1041,7 @@ for (const sc of RUN) {
   if (rust.startedBy !== (sc.refuses ? 'daemon' : 'rust')) throw new Error('the Rust-mode start came from ' + rust.startedBy);
   delete daemon.startedBy;
   delete rust.startedBy;
-  if (!sc.rollout) {
+  if (!odNextOf(sc)) {
     delete daemon.create;
     delete rust.create;
   }
@@ -979,10 +1049,10 @@ for (const sc of RUN) {
     mkdirSync(dump, { recursive: true });
     for (const side of [daemon, rust]) writeFileSync(join(dump, name + '.' + side.engine + '.raw.json'), JSON.stringify({ prompts: side.prompts, promptTelemetry: side.state.promptTelemetry, promptCache: side.state.promptCache, statusCache: side.status.executionDiagnostics?.cache, statusPromptCache: side.status.promptCache }, null, 1));
   }
-  const [dp, rp] = sc.rollout ? [odNextRecords(daemon, sc, ports, server), odNextRecords(rust, sc, ports, server)] : [promptRecords(daemon), promptRecords(rust)];
+  const [dp, rp] = odNextOf(sc) ? [odNextRecords(daemon, sc, ports, server), odNextRecords(rust, sc, ports, server)] : [promptRecords(daemon), promptRecords(rust)];
   // OD-B12: the OD Next create, replayed by Rust on both sides (in scenario) and written by Rust on its own.
   let createNote = '';
-  if (sc.rollout) {
+  if (odNextOf(sc)) {
     const written = await rustWrittenCreate(sc, server, ports);
     const onlyCreate = (side, create) => {
       const c = structuredClone(create);
@@ -1059,7 +1129,7 @@ for (const sc of RUN) {
     failed++;
     console.log('FAIL ' + name + ' (' + counts + '): ' + diff.length + ' difference(s)');
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
-  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', daemon = rust; Rust started it; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + syntaxNote + ')' : ', daemon = rust' + syntaxNote + ')'));
+  } else console.log('ok   ' + name + ' (' + counts + (odNextOf(sc) ? ', daemon = rust; Rust started it; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + syntaxNote + ')' : ', daemon = rust' + syntaxNote + ')'));
 }
 console.log(failed ? failed + ' of ' + RUN.length + ' scenario(s) differ' : 'run-start parity: ' + RUN.length + '/' + RUN.length + ' scenarios equal');
 process.exit(failed ? 1 : 0);

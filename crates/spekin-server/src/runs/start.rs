@@ -937,24 +937,12 @@ fn inherited_inputs(
     let db = projects
         .chat()
         .map_err(|_| "a server without the engine's database".to_owned())?;
-    let identity: String = db
-        .query_row(
-            "SELECT frozen_input_identity_json FROM strategy_task_executions WHERE task_execution_id = ?1",
-            [task],
-            |row| row.get(0),
-        )
-        .map_err(|e| format!("the continued task's identity: {e}"))?;
-    let sha = Js::parse(&identity)
-        .and_then(|j| j.get("taskInputManifestSha256").and_then(Js::as_str).map(str::to_owned))
-        .ok_or("a continued task without its input manifest digest")?;
     let data = projects
         .runs()
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_default();
-    super::task_inputs::TaskInputs::load(&data.join("od-next-task-inputs"), task, &sha)
-        .map(|files| files.into_iter().map(|(_, f)| f).collect())
-        .map_err(|why| format!("a continued task whose inputs do not load ({why})"))
+    super::task_inputs::inherited(&db, &data, task)
 }
 
 /// OD-B20: the bundle an OD Next create would compose for this turn, with stand-in ids, or why the

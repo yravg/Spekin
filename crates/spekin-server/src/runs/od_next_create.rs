@@ -899,7 +899,9 @@ pub(crate) fn task_configuration(
         .with("configuration", configuration))
 }
 
-/// `createOdNextTaskInputSnapshot`'s `manifest.json` for a turn with nothing attached.
+/// `createOdNextTaskInputSnapshot`'s `manifest.json` for a turn with nothing attached (the
+/// tests' reference; a create writes [`crate::runs::task_inputs::TaskInputs::manifest`]).
+#[cfg(test)]
 pub(crate) fn task_input_manifest(task_execution_id: &str, configuration: &Js) -> String {
     let facts = Js::obj()
         .with("schema", "open-design.od-next-request-input-facts/v1")
@@ -1520,6 +1522,13 @@ pub(crate) fn to_json(
     for (name, text) in &shells.files {
         files.set(&format!("projects/{project}/{name}"), Js::Str(text.clone()));
     }
+    // OD-B21 (card A4): the frozen copies, by their SHA-256.
+    for (rel, sha) in created.inputs.listed() {
+        files.set(
+            &format!("od-next-task-inputs/{}/{rel}", created.minted.task_execution_id),
+            Js::Str(sha),
+        );
+    }
     Js::obj()
         .with("policy", created.policy.clone())
         .with("decision", created.decision.clone())
@@ -1595,6 +1604,23 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
         Ok(extras) => extras,
         Err(reason) => return refused(reason),
     };
+    // OD-B21 (card A4): the turn's references frozen, with the continued task's files.
+    let inherited = match v.get("continuedFrom").and_then(serde_json::Value::as_str) {
+        Some(task) => match crate::runs::task_inputs::inherited(&db, &od_data, task) {
+            Ok(files) => files,
+            Err(reason) => return refused(reason),
+        },
+        None => Vec::new(),
+    };
+    let inputs = match crate::runs::task_inputs::TaskInputs::freeze(
+        &od_data.join("projects").join(&ask.project),
+        &ask.attachments,
+        &inherited,
+        ask.comments_raw.as_array().map_or(0, Vec::len),
+    ) {
+        Ok(inputs) => inputs,
+        Err(reason) => return refused(reason),
+    };
     let minted = match v.get("minted").filter(|m| m.is_object()) {
         Some(m) => {
             let s = |key: &str| {
@@ -1636,7 +1662,7 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
         memory_body: &extras.memory,
         craft: extras.craft.as_ref(),
         connected_mcp: &extras.mcp,
-        inputs: &crate::runs::task_inputs::TaskInputs::default(),
+        inputs: &inputs,
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,

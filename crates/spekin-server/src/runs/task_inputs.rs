@@ -334,6 +334,7 @@ impl TaskInputs {
     }
 
     /// The run's `attachmentReferences`: `task-input:attachments/attachment-NNN.ext`.
+    #[cfg(test)]
     pub(crate) fn references(&self) -> Vec<String> {
         (0..self.files.len())
             .map(|i| format!("task-input:{}", self.relative_path(i)))
@@ -582,6 +583,41 @@ impl TaskInputs {
             ));
         }
         Ok(out)
+    }
+}
+
+/// OD-B21: the frozen files of a task a follow-up continues, by the input manifest digest its
+/// frozen identity names (`strategy_task_executions.frozen_input_identity_json`).
+pub(crate) fn inherited(
+    db: &rusqlite::Connection,
+    data: &Path,
+    task: &str,
+) -> Result<Vec<Frozen>, String> {
+    let identity: String = db
+        .query_row(
+            "SELECT frozen_input_identity_json FROM strategy_task_executions WHERE task_execution_id = ?1",
+            [task],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("the continued task's identity: {e}"))?;
+    let sha = Js::parse(&identity)
+        .and_then(|j| {
+            j.get("taskInputManifestSha256")
+                .and_then(Js::as_str)
+                .map(str::to_owned)
+        })
+        .ok_or("a continued task without its input manifest digest")?;
+    TaskInputs::load(&data.join("od-next-task-inputs"), task, &sha)
+        .map(|files| files.into_iter().map(|(_, f)| f).collect())
+        .map_err(|why| format!("a continued task whose inputs do not load ({why})"))
+}
+
+impl TaskInputs {
+    /// The frozen copies as the parity tools list them: `attachments/<name>` with the SHA-256.
+    pub(crate) fn listed(&self) -> Vec<(String, String)> {
+        (0..self.files.len())
+            .map(|i| (self.relative_path(i), self.files[i].sha256.clone()))
+            .collect()
     }
 }
 
