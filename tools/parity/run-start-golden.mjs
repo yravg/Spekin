@@ -93,6 +93,12 @@ const SCENARIOS = [
   { name: 'stream error', message: 'Make a gate log page [mock:streamerror]' },
   { name: 'watchdog', message: 'Make a gate log page [mock:silent]', env: { OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: '1500', OD_CHAT_RUN_INACTIVITY_KILL_GRACE_MS: '300' }, wait: 9000 },
   { name: 'retry', tree: true, message: 'Make a gate log page [mock:flaky]', wait: 4000 },
+  // A stop while the agent talks (stdin closed, SIGTERM), and one the agent ignores (SIGKILL after
+  // the cancel grace, OD_CHAT_RUN_CANCEL_GRACE_MS).
+  { name: 'stop', tree: true, message: 'Make a gate log page [mock:stopwrite]', stopAfter: 2500 },
+  { name: 'stop ignored', message: 'Make a gate log page [mock:stubborn]', stopAfter: 2500, env: { OD_CHAT_RUN_CANCEL_GRACE_MS: '700' } },
+  // A hard stop of the server running the turn, and its next start (restart reconcile).
+  { name: 'restart', message: 'Make a gate log page [mock:slow]', restartAfter: 2500 },
   { name: 'refused resume', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:noresume]' }] },
   {
     name: 'od-next settings',
@@ -122,6 +128,7 @@ const NORMALISED = [
   'OD-B16, the deliverable syntax check: its durations measured on the clock (keys ending in DurationMs: checkerDurationMs, repairDurationMs, safeFixProposalDurationMs, repairWindowDurationMs, repairToDeliveryDurationMs, repairToTerminalDurationMs): <ms>',
   'OD-B14, the end of an OD Next run: the span times inside a task run\'s display timing JSON ("start", "end"): <time>',
   'OD-B18, failures and retries: the random back-off of a retry (retry_delay_ms in run_retry_attempted): <ms>',
+  'OD-B18, a restart cuts the run off: how many message event batches the stream had left unfolded at the kill (batches, tables.message_event_batches; 250 ms flushes, so the kill\'s timing): <batches>',
   'OD-B15, follow-up turns: run done keys inside text (key="...", "key is ..."): <key>; the production run\'s assistant message and client request ids (odnext_assistant_ + 32 hex, odnext_run_ + 40 hex, hashes of the task id): <odnext_assistant>, <odnext_run>',
 ];
 
@@ -131,6 +138,9 @@ const EXCLUDED = {
     analyticsTelemetry: 'run card 6 (telemetry)',
     terminalLifecycle: 'run card 6 (telemetry)',
     producedFiles: 'run card 6 (the tool stream\'s file list, telemetry)',
+    // OD-B18: written by the restart reconcile's local terminal finalizer (telemetry delivery).
+    langfuseCompletedAt: 'run card 6 (telemetry)',
+    telemetryDelivery: 'run card 6 (telemetry)',
   },
   start: { toolTokenExpiresAt: 'the tool token (the card after OD-B13: the tool endpoints in Rust)' },
   end: {},
@@ -180,12 +190,15 @@ async function scenario(engine, sc, server, ports) {
   }
   const OD = 'http://127.0.0.1:' + cfg.odPort;
   const API = 'http://127.0.0.1:' + cfg.apiPort;
-  const children = [spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] })];
+  const startDaemon = () => spawn(process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', '127.0.0.1'], { cwd: odDir, env: daemonEnv(env, cfg), stdio: ['ignore', 'ignore', 'inherit'] });
+  const odStartedAt = Date.now();
+  // OD-B14/OD-B15 (card 3g): Rust takes the starts the OD Next rollout takes, by default.
+  const startServer = () => spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim' }, cfg, odStartedAt), stdio: ['ignore', 'ignore', 'inherit'] });
+  const children = [startDaemon()];
   try {
     await waitFor(OD + '/api/health', children[0], 90_000);
     if (engine === 'rust') {
-      // OD-B14/OD-B15 (card 3g): Rust takes the starts the OD Next rollout takes, by default.
-      children.push(spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim' }, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
+      children.push(startServer());
       await waitFor(API + '/api/health', children[1], 30_000);
     }
     const call = async (url, body) => {
@@ -220,6 +233,24 @@ async function scenario(engine, sc, server, ports) {
       create.env = env;
       create.replayed = replayCreate({ engine, data, create, runId }, server, ports);
     }
+    // OD-B18: the server that runs the turn stops hard while the agent works (the daemon on its side,
+    // the Rust server on Rust's) and starts again; what the start settles is compared.
+    if (sc.restartAfter) {
+      await sleep(sc.restartAfter);
+      const i = engine === 'rust' ? 1 : 0;
+      const gone = new Promise((resolve) => children[i].once('exit', resolve));
+      children[i].kill('SIGKILL');
+      await gone;
+      children[i] = engine === 'rust' ? startServer() : startDaemon();
+      await waitFor((engine === 'rust' ? API : OD) + '/api/health', children[i], 90_000);
+    }
+    // OD-B18: a stop while the agent works; its answer is compared too.
+    let stop;
+    if (sc.stopAfter) {
+      await sleep(sc.stopAfter);
+      const r = await call(at + '/runs/' + runId + '/cancel', {});
+      stop = { status: r.status, body: JSON.parse(r.text) };
+    }
     const sse = await call(at + '/runs/' + runId + '/events');
     await sleep(1500);
     const status = await call(at + '/runs/' + runId);
@@ -250,6 +281,10 @@ async function scenario(engine, sc, server, ports) {
       // OD-B16: the project's files after the run (the safe fixer's repair), for the syntax scenarios.
       projectFiles: sc.tree ? Object.entries(projectTree(join(data, 'od', 'projects', id))) : undefined,
       create,
+      stop,
+      // OD-B18: after a hard stop, the events the stream had kept in batches (joined in order,
+      // adjacent text folded), whatever the flushes' grouping was.
+      batchEvents: sc.restartAfter ? foldText(rows('SELECT message_id, events_json FROM message_event_batches ORDER BY id').flatMap((b) => JSON.parse(b.events_json).map((e) => ({ message: b.message_id, ...e })))) : undefined,
     };
     db.close();
     return out;
@@ -600,7 +635,7 @@ function promptRecords(side) {
   const keys = side.sse.frames.filter((f) => f.event === 'agent' && f.data?.type === 'done_key').map((f) => f.data.key);
   const key = keys.at(-1);
   const t = side.state.promptTelemetry;
-  if (!key || !t || !side.state.promptCache) throw new Error(side.engine + ': no done key, promptTelemetry or promptCache');
+  if (!key || !t || !side.state.promptCache) throw new Error(side.engine + ': no done key, promptTelemetry or promptCache (frames: ' + side.sse.frames.map((f) => f.event).join(' ') + '; state: ' + Object.keys(side.state).join(' ') + ')');
   if (side.prompts.length < 1) throw new Error(side.engine + ': the mock received no prompt');
   const sent = side.prompts.at(-1).replace(/^user\nuser\ntext\n/, '');
   const sha = (s) => 'sha256:' + createHash('sha256').update(s, 'utf8').digest('hex');
@@ -632,9 +667,21 @@ function promptRecords(side) {
   return records;
 }
 
+/** OD-B18: adjacent text (or thinking) events of one message folded into one, as a read folds them. */
+function foldText(events) {
+  const out = [];
+  for (const e of events) {
+    const last = out.at(-1);
+    if (last && (e.kind === 'text' || e.kind === 'thinking') && last.kind === e.kind && last.message === e.message && typeof last.text === 'string' && typeof e.text === 'string' && Object.keys(e).length === Object.keys(last).length) last.text += e.text;
+    else out.push({ ...e });
+  }
+  return out;
+}
+
 function frames(text) {
   return text.split('\n\n').filter((f) => f.trim() && !f.startsWith(':')).map((f) => {
     const field = (name) => f.split('\n').filter((l) => l.startsWith(name + ': ')).map((l) => l.slice(name.length + 2)).join('\n');
+    if (!field('data')) throw new Error('not an event stream: ' + text.slice(0, 400));
     return { id: Number(field('id')), event: field('event'), data: JSON.parse(field('data')) };
   });
 }
@@ -648,11 +695,14 @@ function exclude(side) {
   side.sse.frames = events(side.sse.frames, (e) => e);
   side.journal = events(side.journal, (e) => e);
   drop(side.state, EXCLUDED.state);
-  drop(side.status, EXCLUDED.status);
-  for (const path of Object.keys(EXCLUDED.statusDiagnostics)) {
-    const keys = path.split('.');
-    const parent = keys.slice(0, -1).reduce((o, k) => o?.[k], side.status.executionDiagnostics);
-    if (parent) delete parent[keys.at(-1)];
+  // OD-B18: a stop's answer carries the run's status, read as the status answer is.
+  for (const status of [side.status, side.stop?.body?.run].filter(Boolean)) {
+    drop(status, EXCLUDED.status);
+    for (const path of Object.keys(EXCLUDED.statusDiagnostics)) {
+      const keys = path.split('.');
+      const parent = keys.slice(0, -1).reduce((o, k) => o?.[k], status.executionDiagnostics);
+      if (parent) delete parent[keys.at(-1)];
+    }
   }
   for (const m of side.messages) {
     drop(m, EXCLUDED.messages);
@@ -867,6 +917,13 @@ for (const sc of RUN) {
     return parts.length ? '; ' + parts.join(', ') : '';
   })();
   const [d, r] = [normalise(exclude(daemon)), normalise(exclude(rust))];
+  if (sc.restartAfter) {
+    console.log('     (restart: message event batches left ' + d.batches + ' daemon, ' + r.batches + ' rust)');
+    for (const side of [d, r]) {
+      side.batches = '<batches>';
+      if (side.tables.message_event_batches !== undefined) side.tables.message_event_batches = '<batches>';
+    }
+  }
   d.promptRecords = dp;
   r.promptRecords = rp;
   delete d.engine;
@@ -880,6 +937,8 @@ for (const sc of RUN) {
   const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
   d.status = sorted(d.status);
   r.status = sorted(r.status);
+  if (d.stop) d.stop = sorted(d.stop);
+  if (r.stop) r.stop = sorted(r.stop);
   const diff = differences(d, r);
   const counts = 'SSE ' + d.sse.frames.length + '/' + r.sse.frames.length + ' frames, journal ' + d.journal.length + '/' + r.journal.length + ' lines, ' + d.messages.length + '/' + r.messages.length + ' messages, prompt ' + dp.promptBytes + '/' + rp.promptBytes + ' bytes';
   if (diff.length) {

@@ -213,6 +213,8 @@ pub(crate) struct Inner {
     /// The agent's process group, for a stop.
     pub child_group: Option<i32>,
     pub cancel_requested: bool,
+    /// OD-B18: when a stop saw the agent gone (`recordChildExitObserved`), for the status answer.
+    pub child_exit_observed_at: Option<f64>,
     /// OD-B18: the run's committed side effects, over every attempt (`sideEffectLedger`).
     pub ledger: super::ledger::Ledger,
     /// OD-B18: the same-run retries and the resume reseed (`retryAttemptCount`, `retryOriginFailure`,
@@ -269,6 +271,7 @@ impl LiveRun {
                 journal_closed: false,
                 child_group: None,
                 cancel_requested: false,
+                child_exit_observed_at: None,
                 ledger: super::ledger::Ledger::default(),
                 attempts: Attempts::default(),
                 stderr_window: String::new(),
@@ -369,6 +372,11 @@ impl LiveRun {
 
 /// `atomicWriteJson`: `state.json` written whole beside it and renamed over it, mode 0600.
 pub(crate) fn save_state(folder: &Path, record: &Record) {
+    write_state(folder, &record.state());
+}
+
+/// OD-B18: a run's whole `state.json` (the restart reconcile rewrites one it read).
+pub(crate) fn write_state(folder: &Path, state: &Js) {
     let _ = std::fs::create_dir_all(folder);
     let path = folder.join("state.json");
     let temp = folder.join(format!(
@@ -376,7 +384,7 @@ pub(crate) fn save_state(folder: &Path, record: &Record) {
         std::process::id(),
         crate::projects::new_id()
     ));
-    let text = record.state().stringify() + "\n";
+    let text = state.stringify() + "\n";
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]

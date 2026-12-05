@@ -757,6 +757,50 @@ pub(crate) fn steer_message(
 }
 
 /// `reconcileAssistantMessageOnRunEnd`: the turn takes the run's final status.
+/// OD-B18: `appendMessageStatusEvent` (db.ts 3507-3532): a status row after the message's events
+/// (its batches folded first), unless the last row already says the same.
+pub(crate) fn append_status(
+    db: &mut Connection,
+    message: &str,
+    label: &str,
+    detail: &str,
+) -> rusqlite::Result<()> {
+    let label = crate::runs::prompt::js_trim(label);
+    let detail = crate::runs::prompt::js_trim(detail);
+    if label.is_empty() {
+        return Ok(());
+    }
+    finalize(db, message)?;
+    let row: Option<Option<String>> = db
+        .query_row(
+            "SELECT events_json FROM messages WHERE id = ?1",
+            [message],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(raw) = row else {
+        return Ok(());
+    };
+    let mut events = parse_list(raw);
+    if let Some(last) = events.last()
+        && kind(last) == "status"
+        && last.get("label").and_then(Js::as_str) == Some(label)
+        && last.get("detail").and_then(Js::as_str).unwrap_or_default() == detail
+    {
+        return Ok(());
+    }
+    let mut next = Js::obj().with("kind", "status").with("label", label);
+    if !detail.is_empty() {
+        next.set("detail", Js::from(detail));
+    }
+    events.push(next);
+    db.execute(
+        "UPDATE messages SET events_json = ?1 WHERE id = ?2",
+        params![serialize_run_events_for_storage(&events), message],
+    )?;
+    Ok(())
+}
+
 pub(crate) fn settle(
     db: &Connection,
     message: &str,

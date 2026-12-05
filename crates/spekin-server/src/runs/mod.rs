@@ -29,6 +29,7 @@ mod persist;
 mod produced;
 pub(crate) mod prompt;
 mod question_form;
+pub(crate) mod restart;
 mod session;
 mod start;
 mod status;
@@ -82,15 +83,21 @@ impl Reading<'_> {
     /// A run this server can answer: ended, read back from disk by the engine too, and of a
     /// project this server may show. `None` for no such run.
     fn settled(&self, id: &str) -> Result<Option<Stored>, Refusal> {
-        let Some(run) = store::read(&self.runs, id) else {
+        let Some(mut run) = store::read(&self.runs, id) else {
             return Ok(None);
         };
+        run.cut_by_restart = restart::cut_by_restart(self.projects, id);
         self.check(&run)?;
         Ok(Some(run))
     }
 
     fn check(&self, run: &Stored) -> Result<(), Refusal> {
-        if !run.settled(self.now, self.engine_started) {
+        // OD-B18: an ended run this server started was never the engine's to hold.
+        let ours = run.finished()
+            && run
+                .text("id")
+                .is_some_and(|id| restart::owned(self.projects, id));
+        if !ours && !run.settled(self.now, self.engine_started) {
             return Err(Refusal::not_ported(
                 "a run the engine may still hold in memory",
             ));
@@ -118,6 +125,24 @@ impl Reading<'_> {
 
     /// The status the engine answers for a settled run.
     fn status(&self, run: &Stored) -> Result<Value, Refusal> {
+        // OD-B18: a run of this server's a restart cut off is checked at its first read, as the
+        // engine checks one it read back.
+        let settled;
+        let run = match restart::settle_unchecked(
+            self.projects,
+            run.folder(),
+            run.text("id").unwrap_or_default(),
+        ) {
+            Some(_) => {
+                // Read back as written, so the answer and the record agree.
+                let mut again = store::read(&self.runs, run.text("id").unwrap_or_default())
+                    .ok_or_else(not_found)?;
+                again.cut_by_restart = run.cut_by_restart;
+                settled = again;
+                &settled
+            }
+            None => run,
+        };
         let kept = |key: &str| run.state.get(key);
         if !(kept("deliverableValid").is_some_and(Value::is_boolean)
             && kept("deliverableValidation").is_some_and(Value::is_string))

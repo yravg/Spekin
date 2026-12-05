@@ -37,10 +37,10 @@ pub(crate) fn derive_run_error_code(input: &Js) -> Option<String> {
     if let Some(signal) = input.get("signal").filter(|v| v.truthy()) {
         return Some(format!("AGENT_SIGNAL_{}", js_string(Some(signal))));
     }
-    if let Some(code) = input.get("exitCode").and_then(Js::as_f64) {
-        if code != 0.0 {
-            return Some(format!("AGENT_EXIT_{}", number(code)));
-        }
+    if let Some(code) = input.get("exitCode").and_then(Js::as_f64)
+        && code != 0.0
+    {
+        return Some(format!("AGENT_EXIT_{}", number(code)));
     }
     Some("AGENT_TERMINATED_UNKNOWN".to_owned())
 }
@@ -64,7 +64,7 @@ pub(crate) fn derive_rpc_close_reason(
         return "signal".to_owned();
     }
     match code {
-        Some(c) if c == 0.0 => "exit_0".to_owned(),
+        Some(0.0) => "exit_0".to_owned(),
         Some(_) => "exit_nonzero".to_owned(),
         None => "unknown".to_owned(),
     }

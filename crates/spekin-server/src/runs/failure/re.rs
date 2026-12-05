@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn javascript_classes_are_ascii_and_dot_stops_at_line_ends() {
         assert!(compile(r"\bab\b", false).is_match("x ab y"));
-        assert!(!compile(r"\bab\b", false).is_match("éabé") == false);
+        assert!(compile(r"\bab\b", false).is_match("éabé"));
         assert!(!compile(r"a.b", false).is_match("a\u{2028}b"));
         assert!(compile(r"a\sb", false).is_match("a\u{feff}b"));
         assert!(!compile(r"\w", false).is_match("é"));

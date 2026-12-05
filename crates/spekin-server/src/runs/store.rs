@@ -20,6 +20,9 @@ const RESTART_ERROR: &str = r#"{"error":{"code":"DAEMON_RESTARTED","message":"Ru
 pub(crate) struct Stored {
     pub state: Map<String, Value>,
     folder: PathBuf,
+    /// OD-B18: a run of this server's that its restart cut off, after its record lost the mark
+    /// (the engine keeps that fact in memory; this server keeps it in the run's mark).
+    pub cut_by_restart: bool,
 }
 
 /// `readDurableRunState`, and the check that the record names its own folder.
@@ -35,7 +38,11 @@ pub(crate) fn read(runs: &Path, id: &str) -> Option<Stored> {
     let version = state.get("schemaVersion").and_then(Value::as_f64);
     let named = state.get("id").and_then(Value::as_str);
     let status = state.get("status").is_some_and(Value::is_string);
-    (version == Some(1.0) && named == Some(id) && status).then_some(Stored { state, folder })
+    (version == Some(1.0) && named == Some(id) && status).then_some(Stored {
+        state,
+        folder,
+        cut_by_restart: false,
+    })
 }
 
 /// Every run folder with a record the engine can read.
@@ -85,6 +92,12 @@ impl Stored {
     pub fn cut_off_unmarked(&self) -> bool {
         self.text("errorCode") == Some("DAEMON_RESTARTED")
             && self.text("terminalRecoveryReason") != Some("daemon_restart")
+            && !self.cut_by_restart
+    }
+
+    /// The run's folder.
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// The journal's path, as the engine names it in a status.
@@ -96,7 +109,7 @@ impl Stored {
     pub fn events(&self) -> Vec<Record> {
         let bytes = std::fs::read(self.events_path()).unwrap_or_default();
         let mut events = journal::parse(&String::from_utf8_lossy(&bytes));
-        if self.text("terminalRecoveryReason") != Some("daemon_restart") {
+        if self.text("terminalRecoveryReason") != Some("daemon_restart") && !self.cut_by_restart {
             return events;
         }
         let at = self

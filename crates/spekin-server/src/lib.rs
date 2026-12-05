@@ -365,6 +365,18 @@ impl AppState {
         self
     }
 
+    /// OD-B18 (run card 2): settle the runs this server started that were in flight when it last
+    /// stopped, as the daemon settles its own at its start; says how many runs and messages.
+    pub fn reconcile_interrupted_runs(&self) -> (usize, usize) {
+        let Some(projects) = &self.engine_projects else {
+            return (0, 0);
+        };
+        #[allow(clippy::cast_precision_loss)] // Milliseconds since 1970 fit an f64 exactly.
+        let now = projects::now() as f64;
+        let done = runs::restart::reconcile(projects, now);
+        (done.interrupted, done.messages)
+    }
+
     /// Remove every real project's references older than thirty days (docs/DECISIONS.md), and say
     /// how many went. One the engine cannot delete stays recorded for the next start or list.
     pub async fn purge_expired_references(&self) -> usize {

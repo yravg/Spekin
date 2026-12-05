@@ -7,6 +7,7 @@
 //   [mock:md]          answer in Markdown with raw HTML in it, write nothing
 //   [mock:slow]        talk for a minute, write nothing (for Stop)
 //   [mock:stopwrite]   rewrite index.html, version 3, then talk for a minute (for Stop)
+//   [mock:stubborn]    (OD-B18) ignore SIGTERM and talk for a minute (for Stop's SIGKILL)
 //   [mock:fail]        exit 1 with an error on stderr, write nothing
 //   [mock:failwrite]   rewrite index.html, version 4, then exit 1
 //   [mock:ready]       (OD-B15) an OD Next plan that ends with the run's production-ready marker
@@ -329,7 +330,7 @@ if (newest(planningAt)) await planning(text.slice(planningAt));
 if (newest(editAt)) await editElement(text.slice(editAt));
 if (newest(takesAt)) await takes(text.slice(takesAt));
 
-const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet|todo|task|crash|streamerror|silent|flaky|noresume)\]/g)];
+const marks = [...prompt.matchAll(/\[mock:(v2|md|slow|stopwrite|fail|failwrite|steer|ready|syntaxfix|syntaxbad|quiet|todo|task|crash|streamerror|silent|flaky|noresume|stubborn)\]/g)];
 // OD-B15: an OD Next production turn (resumed, or the cold bundle that quotes the plan) builds.
 const production = /<open_design_request_turn [^>]*stage="production"/.test(text) || text.includes('Resume the accepted plan');
 const mode = production ? 'v1' : marks.length ? marks[marks.length - 1][1] : 'v1';
@@ -373,7 +374,8 @@ if (mode === 'noresume' && argv.includes('--resume')) {
   process.exit(1);
 }
 
-const slow = mode === 'slow' || mode === 'stopwrite';
+if (mode === 'stubborn') process.on('SIGTERM', () => {});
+const slow = mode === 'slow' || mode === 'stopwrite' || mode === 'stubborn';
 
 const events = [{ type: 'meta', model: 'mock-claude', total_tokens: 2400, duration_ms: 1000 }];
 // OD-B16: the page with a syntax error in its script, for the deliverable syntax check.
@@ -445,7 +447,7 @@ if (mode === 'steer') {
   const keys = [...text.matchAll(/<od-production-ready key="([a-f0-9]+)" \/>/g)];
   const key = keys.length ? keys[keys.length - 1][1] : 'missing';
   events.push({ type: 'report', content: 'Plan: one page for the Meranti Yard gate log, with the day\'s entries in a table.\n<od-production-ready key="' + key + '" />' });
-} else if (mode === 'slow') talk();
+} else if (mode === 'slow' || mode === 'stubborn') talk();
 else if (mode === 'stopwrite') {
   await write(3);
   talk();

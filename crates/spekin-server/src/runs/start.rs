@@ -875,6 +875,9 @@ pub(crate) async fn start(
         at.get()
     };
     state.live_runs.insert(Arc::clone(&run));
+    // OD-B18: marked as in flight until it ends, so a restart in between settles it.
+    super::restart::mark(&projects, &id);
+    let marks = projects.clone();
     let answer = Js::obj()
         .with(
             "userSubmission",
@@ -918,6 +921,7 @@ pub(crate) async fn start(
                 let id = job.run_id();
                 (job, id)
             });
+            super::restart::unmark(&marks, &id);
             live.forget_later(id);
         }
     });
@@ -1612,7 +1616,7 @@ impl Job {
         // same run (`scheduleRetryRestart`), after the policy's backoff.
         loop {
             match self.attempt().await {
-                Step::Done(next) => return next,
+                Step::Done(next) => return next.map(|job| *job),
                 Step::Again(delay) => {
                     if !self.backoff(delay).await {
                         return None;
@@ -1785,6 +1789,9 @@ impl Job {
             inner.record.prompt_telemetry = Some(composed.telemetry.clone());
             inner.record.prompt_cache = Some(composed.cache.clone());
         }
+        // OD-B18: kept on disk now, as the daemon's state is by the time the agent runs, so a
+        // restart that cuts the run off still finds the prompt's record.
+        self.run.save();
         // OD-B13: the project's artifact files before the agent runs (server.ts 12341-12357), so
         // the end of the run can tell what it wrote.
         let run_start_ms = now();
@@ -2601,7 +2608,7 @@ impl Job {
             } else {
                 detail
             };
-            failure::sse_error_payload(&service, detail, &Js::obj().with("retryable", true))
+            failure::sse_error_payload(service, detail, &Js::obj().with("retryable", true))
         } else {
             let rewritten = failure::rewrite_known_agent_stream_error(
                 "claude",
@@ -2687,9 +2694,9 @@ impl Job {
                 .and_then(|d| d.get("retryable"))
                 .filter(|r| !matches!(r, Js::Null))
                 .cloned()
-                .unwrap_or_else(|| {
+                .unwrap_or({
                     Js::Bool(matches!(
-                        service.as_deref(),
+                        service,
                         Some("AGENT_AUTH_REQUIRED" | "RATE_LIMITED")
                     ))
                 })
@@ -2815,7 +2822,7 @@ impl Job {
             };
             self.conclude(pending, seen, close.status, close.code, close.signal, work)
                 .await;
-            return Step::Done(next);
+            return Step::Done(next.map(Box::new));
         }
         if let Some(empty) = &close.empty_reply {
             let mut inner = self.run.lock();
@@ -2837,7 +2844,7 @@ impl Job {
                     "signal"
                 } else {
                     match code {
-                        Some(c) if c == 0.0 => "exit_0",
+                        Some(0.0) => "exit_0",
                         Some(_) => "exit_nonzero",
                         None => "unknown",
                     }
@@ -3019,7 +3026,7 @@ impl Job {
         self.finalize_retry_telemetry(status, &decision, failure.as_ref(), error_code.as_deref());
         self.conclude(pending, seen, status, code, signal, work)
             .await;
-        Step::Done(next)
+        Step::Done(next.map(Box::new))
     }
 
     /// `classifyRunFailure` and `decideSafeRunRetry` over the run's events (with the close
@@ -3377,7 +3384,7 @@ struct Outcome {
 /// OD-B18: after an attempt: run it again after a delay (ms), or the run ended.
 enum Step {
     Again(u64),
-    Done(Option<Job>),
+    Done(Option<Box<Job>>),
 }
 
 /// OD-B18: what the resume reseed decided.
@@ -3457,8 +3464,12 @@ fn grace_env(name: &str) -> Option<u64> {
 
 /// JavaScript's `Number(process.env[name])`: None when unset or not a number, 0 for an empty value.
 fn env_number(name: &str) -> Option<f64> {
-    let raw = std::env::var(name).ok()?;
-    let t = ledger::js_trim(&raw);
+    js_number(&std::env::var(name).ok()?)
+}
+
+/// JavaScript's `Number(text)` for a setting: None when not a number, 0 for an empty text.
+fn js_number(raw: &str) -> Option<f64> {
+    let t = ledger::js_trim(raw);
     if t.is_empty() {
         return Some(0.0);
     }
@@ -3610,6 +3621,49 @@ fn signal_name(n: i32) -> String {
     .to_owned()
 }
 
+/// OD-B18: whether a process group still has a member (`kill -0`; the daemon's `processGroupIsAlive`).
+fn group_alive(group: i32) -> bool {
+    std::process::Command::new("kill")
+        .args(["-0", "--", &format!("-{group}")])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+/// OD-B18: polls the group every 25 ms until it is gone or `ms` pass (`waitForProcessGroupExit`).
+async fn wait_group_exit(group: i32, ms: f64) -> bool {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs_f64(ms.max(0.0) / 1000.0);
+    while tokio::time::Instant::now() < deadline {
+        if !group_alive(group) {
+            return true;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    !group_alive(group)
+}
+
+/// OD-B18: `cancelGraceMs`: `OD_CHAT_RUN_CANCEL_GRACE_MS || OD_CHAT_RUN_SHUTDOWN_GRACE_MS` read as a
+/// JavaScript number, positive and finite, else 3 s.
+fn cancel_grace_ms() -> f64 {
+    let raw = std::env::var("OD_CHAT_RUN_CANCEL_GRACE_MS")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var("OD_CHAT_RUN_SHUTDOWN_GRACE_MS").ok());
+    positive_or(raw.as_deref().and_then(js_number), 3_000.0)
+}
+
+/// OD-B18: `forceWaitMs`: `OD_CHAT_RUN_CANCEL_FORCE_WAIT_MS`, positive and finite, else 500 ms.
+fn cancel_force_wait_ms() -> f64 {
+    positive_or(env_number("OD_CHAT_RUN_CANCEL_FORCE_WAIT_MS"), 500.0)
+}
+
+/// `Number.isFinite(raw) && raw > 0 ? raw : fallback`.
+fn positive_or(raw: Option<f64>, fallback: f64) -> f64 {
+    raw.filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(fallback)
+}
+
 /// Send a signal to a process group with the system's `kill` (this crate forbids unsafe code).
 fn signal_group(group: i32, signal: &str) {
     let _ = std::process::Command::new("kill")
@@ -3620,7 +3674,7 @@ fn signal_group(group: i32, signal: &str) {
 }
 
 /// `POST /od/api/runs/{id}/cancel` for a run this server started: stdin closed, SIGTERM to the
-/// group, SIGKILL after 3 s, then the run's status. Not compared with the daemon yet (OD-B9 limits).
+/// group, SIGKILL after the cancel grace, then the run's status (OD-B18: the daemon's timings).
 pub(crate) async fn cancel(
     State(state): State<AppState>,
     UrlPath(id): UrlPath<String>,
@@ -3646,16 +3700,30 @@ pub(crate) async fn cancel(
         let id = run.lock().record.id.clone();
         let _ = od_next_run::cancel(&mut db, &id, now());
     }
-    if let Some(group) = group {
+    // OD-B18: the daemon's stop (runs.ts `cancel`, `terminateProcessTree`): stdin closed, SIGTERM to
+    // the group, the group's exit awaited for the cancel grace, SIGKILL, the exit awaited for the
+    // force wait; a group still alive then is recorded as `termination_failed`.
+    *run.stdin.lock().await = None;
+    if let Some(group) = group
+        && group_alive(group)
+    {
         signal_group(group, "TERM");
-        for _ in 0..120 {
-            if run.lock().finished() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(25)).await;
-        }
-        if !run.lock().finished() {
+        if !wait_group_exit(group, cancel_grace_ms()).await {
             signal_group(group, "KILL");
+            if !wait_group_exit(group, cancel_force_wait_ms()).await {
+                // The agent leads its own group, so its pid is the group's id.
+                run.emit(
+                    "diagnostic",
+                    &Js::obj()
+                        .with("type", "termination_failed")
+                        .with("reason", "run_cancel")
+                        .with("child_pid", f64::from(group))
+                        .with("process_group_id", f64::from(group))
+                        .with("remaining_pids", Js::Arr(vec![Js::from(f64::from(group))])),
+                    now(),
+                    true,
+                );
+            }
         }
     }
     for _ in 0..200 {
@@ -3663,6 +3731,17 @@ pub(crate) async fn cancel(
             break;
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    // `finishCanceledFromChildState`: an agent seen gone is recorded as observed now.
+    {
+        let mut inner = run.lock();
+        if inner.cancel_requested
+            && group.is_some()
+            && inner.child_exit_observed_at.is_none()
+            && inner.finished()
+        {
+            inner.child_exit_observed_at = Some(now());
+        }
     }
     let body = json!({"ok": true, "run": status_of(&run)});
     Ok((
@@ -3784,11 +3863,18 @@ pub(crate) async fn steer(
 /// it would read back from disk, plus what only the live run knows (the child's process and
 /// process group, and the session recovery the latest diagnostic reported).
 pub(crate) fn status_of(run: &LiveRun) -> Value {
-    let (state, records, pid, finished) = {
+    let (state, records, pid, finished, canceled, observed) = {
         let inner = run.lock();
         let state = inner.record.state().to_value();
         let records: Vec<super::journal::Record> = inner.frames.iter().map(record_of).collect();
-        (state, records, inner.child_group, inner.finished())
+        (
+            state,
+            records,
+            inner.child_group,
+            inner.finished(),
+            inner.cancel_requested,
+            inner.child_exit_observed_at,
+        )
     };
     let mut map = state.as_object().cloned().unwrap_or_default();
     let recovery = records.iter().rev().find_map(|r| {
@@ -3802,6 +3888,9 @@ pub(crate) fn status_of(run: &LiveRun) -> Value {
     let mut body = super::status::body(&map, &records, &path.to_string_lossy());
     body.insert("childPid".into(), json!(pid));
     body.insert("processGroupId".into(), json!(pid));
+    // OD-B18: a run in memory says whether a stop was asked for and when it saw the agent gone.
+    body.insert("cancelRequested".into(), json!(canceled));
+    body.insert("childExitObservedAt".into(), json!(observed));
     // OD-B13: while the agent works, `statusBody` reads the live child, and the artifact count is
     // only set once the end of the run has diffed the project.
     if !finished {
@@ -4329,6 +4418,7 @@ impl Job {
         )
         .map_err(|e| e.to_string())?;
         self.live_runs.insert(Arc::clone(&run));
+        super::restart::mark(&self.projects, &next_id);
         let mut ask = self.ask.clone();
         ask.assistant_message = assistant;
         ask.client_request = Some(client);

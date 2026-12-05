@@ -914,12 +914,13 @@ fn classify_base(input: &Js, all_events: &[Js]) -> Option<Js> {
             none,
         ));
     }
-    if let Some(forced) = forced_signal_name(ec, get(input.get("status"), "signal")) {
-        if !is_timeout_text(t) && ec != "TIMEOUT" && !timeout_verdict {
-            if let Some(c) = signal_interrupt_classification(ec, t, hint, Some(&forced)) {
-                return Some(c);
-            }
-        }
+    if let Some(forced) = forced_signal_name(ec, get(input.get("status"), "signal"))
+        && !is_timeout_text(t)
+        && ec != "TIMEOUT"
+        && !timeout_verdict
+        && let Some(c) = signal_interrupt_classification(ec, t, hint, Some(&forced))
+    {
+        return Some(c);
     }
     let prompt_size = prompt_too_large_detail(t);
     if ec == "AGENT_PROMPT_TOO_LARGE" || prompt_size.is_some() {
@@ -1015,17 +1016,17 @@ fn classify_base(input: &Js, all_events: &[Js]) -> Option<Js> {
         ec,
         "RATE_LIMITED" | "UPSTREAM_UNAVAILABLE" | "AGENT_CONNECTION_DROPPED"
     );
-    if let Some(detail) = environment {
-        if !structured_service {
-            return Some(classification(
-                "process_exit",
-                detail,
-                "spawn",
-                false,
-                "none",
-                none,
-            ));
-        }
+    if let Some(detail) = environment
+        && !structured_service
+    {
+        return Some(classification(
+            "process_exit",
+            detail,
+            "spawn",
+            false,
+            "none",
+            none,
+        ));
     }
     if is_cli_not_installed_text(t) {
         return Some(classification(
@@ -1565,7 +1566,7 @@ fn verified_model_selection_mismatch(input: &Js, events: &[Js]) -> bool {
         return false;
     };
     let error_index = events.iter().rposition(|e| event_name(e) == Some("error"));
-    let upto = error_index.map_or(0, |i| i);
+    let upto = error_index.unwrap_or(0);
     for event in events[..upto].iter().rev() {
         let data = data_of(event).filter(|d| is_obj_like(d));
         if event_name(event) == Some("agent")
