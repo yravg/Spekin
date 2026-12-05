@@ -1902,7 +1902,7 @@ Recorded from a plain first turn with the rollout on (mock claude), against the 
 
 `done, part open` (5 Dec 2026, branch `od-b11-od-next`). The OD Next bundle is done: byte-equal with the daemon for every recorded first turn, with `promptTelemetry` and `promptCache`. Open: the OD Next run around it (run cards 3d to 3f below). The default stays `daemon`, and `npm run app` still turns the rollout off for `rust` (the card's condition, the whole bundle path at 100%, is not met: Rust does not start an OD Next run).
 
-**What still blocks `rust` as a default after this card:** run cards 3d, 3e and 3f (the OD Next run), because making `rust` the default today would still switch every user's runs from OD Next to the legacy composer; and, as before, run cards 2 (failure, retries, watchdogs, restart), 4 (end-of-run files, `agent_sessions` and resume, tool token, dedupe), 5 (other agents) and 6 (telemetry). Card 3c only widens what Rust takes.
+**What still blocks `rust` as a default after this card:** run cards 3d, 3e and 3f (the OD Next run; 3d and 3e done behind an opt-in in OD-B14, 3f open), because making `rust` the default today would still switch every user's runs from OD Next to the legacy composer; and, as before, run cards 2 (failure, retries, watchdogs, restart), 4 (end-of-run files, `agent_sessions` and resume, tool token, dedupe), 5 (other agents) and 6 (telemetry). Card 3c only widens what Rust takes.
 
 **Decision for the lead (recommendation):** keep `npm run app` turning the rollout off for `rust` until 3d to 3f are done. The other choice, keeping the rollout on with `rust` now, gives users OD Next again but leaves Rust no start at all; set `OD_NEXT_STRATEGY_ROLLOUT=active` in the shell for that (it now reaches both servers).
 
@@ -1921,9 +1921,9 @@ Recorded from a plain first turn with the rollout on (mock claude), against the 
 
 #### Left, as cards
 
-1. **Run card 3d:** done, shipped dark (tested, not routed), in [OD-B12](#od-b12-the-od-next-create-path-in-rust-5-dec-2026); routing it waits for run cards 4, 3e and 3f. The OD Next create path in Rust: the rollout decision (`evaluateOdNextRollout`, agent version detection), the `od-next-strategy` plugin snapshot, the task input snapshot, the frozen skill package, the strategy task rows with the bundle from `od_next.rs` and the intake, the message's `applied_plugin_snapshot_json`, `state.json` `strategyTask`/`odNextTaskInputSnapshot`, the pipeline-stage frames and `run_devloop_iterations`, `.od-frames` staging. Golden: the two run-start OD Next scenarios with Rust taking the start.
-2. **Run card 3e:** the end of an OD Next run: settlement facts, outcome and revision, write evidence, `strategyTask` and `taskTelemetry` in the status answer (needs run card 4's deliverable check; done in OD-B13 for legacy runs, the syntax check is card 4c).
-3. **Run card 3f:** OD Next follow-up turns: the production-ready marker, the cold production bundle and the resumed delta (needs run card 4's `agent_sessions` and resume; done in OD-B13 for legacy runs). After 3d to 3f, `npm run app` need not turn the rollout off for `rust`.
+1. **Run card 3d:** done, shipped dark (tested, not routed), in [OD-B12](#od-b12-the-od-next-create-path-in-rust-5-dec-2026); routing it waits for run cards 4, 3e and 3f. In [OD-B14](#od-b14-an-od-next-first-turn-in-rust-the-end-of-an-od-next-run-5-dec-2026) Rust runs it end to end behind the opt-in `SPEKIN_RUNS_OD_NEXT=take`; routing now waits for 3f (card 3g). The OD Next create path in Rust: the rollout decision (`evaluateOdNextRollout`, agent version detection), the `od-next-strategy` plugin snapshot, the task input snapshot, the frozen skill package, the strategy task rows with the bundle from `od_next.rs` and the intake, the message's `applied_plugin_snapshot_json`, `state.json` `strategyTask`/`odNextTaskInputSnapshot`, the pipeline-stage frames and `run_devloop_iterations`, `.od-frames` staging. Golden: the two run-start OD Next scenarios with Rust taking the start.
+2. **Run card 3e:** done for first turns in [OD-B14](#od-b14-an-od-next-first-turn-in-rust-the-end-of-an-od-next-run-5-dec-2026). The end of an OD Next run: settlement facts, outcome and revision, write evidence, `strategyTask` and `taskTelemetry` in the status answer (needs run card 4's deliverable check; done in OD-B13 for legacy runs, the syntax check is card 4c).
+3. **Run card 3f:** open after [OD-B14](#od-b14-an-od-next-first-turn-in-rust-the-end-of-an-od-next-run-5-dec-2026), split there into 3f-1 to 3f-3. OD Next follow-up turns: the production-ready marker, the cold production bundle and the resumed delta (needs run card 4's `agent_sessions` and resume; done in OD-B13 for legacy runs). After 3d to 3f, `npm run app` need not turn the rollout off for `rust`.
 
 #### Not checked
 
@@ -2006,7 +2006,7 @@ Rust can write the create equal with the daemon, but it cannot finish an OD Next
 
 #### Left, as cards
 
-1. **Route the create** (after 4, 3e, 3f; run card 4 is done for legacy runs in OD-B13): Rust takes a first OD Next turn end to end with `od_next_create.rs`, sets the agent-start fields (revision +1, `display_timing_json`), writes the frames into the run journal and the message and run folder itself, then `npm run app` need not turn the rollout off for `rust`.
+1. **Route the create** (after 4, 3e, 3f; run card 4 is done for legacy runs in OD-B13, 3e in [OD-B14](#od-b14-an-od-next-first-turn-in-rust-the-end-of-an-od-next-run-5-dec-2026) behind an opt-in; 3f open; now card 3g there): Rust takes a first OD Next turn end to end with `od_next_create.rs`, sets the agent-start fields (revision +1, `display_timing_json`), writes the frames into the run journal and the message and run folder itself, then `npm run app` need not turn the rollout off for `rust`.
 2. **Agent version detection fallback** (`automaticOdNextFallbackDecision`) in Rust, with the failure path compared.
 3. **OD Next inputs**: skills (non-empty frozen package), attachments, comments, design systems, project metadata and imported projects, in the task input snapshot.
 
@@ -2077,7 +2077,7 @@ The daemon checks a tool token only against its own in-memory registry (`/api/to
 
 #### What still blocks `rust` as the default
 
-Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), run cards 3e and 3f and routing the OD Next create (until then `npm run app` turns the rollout off for `rust`), card 4b (tool token), card 4c (deliverable syntax check), card 4d (task-list recall on follow-ups), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata (the plugin path of run card 3).
+Run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), run card 3f and routing the OD Next create (3e is done in OD-B14 behind an opt-in; until 3f and the routing card 3g, `npm run app` turns the rollout off for `rust`), card 4b (tool token), card 4c (deliverable syntax check), card 4d (task-list recall on follow-ups), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata (the plugin path of run card 3).
 
 #### Status
 
@@ -2109,6 +2109,104 @@ Run card 2 (failure classification, retries, watchdog, cancel timings, restart r
 - A Rust server restart between two turns; a steer racing the end of a turn; two runs in one folder at once.
 - OpenDesign's own screens starting or steering a run with `SPEKIN_ENGINE_RUNS=rust`.
 - GitHub CI on other platforms than the workflow's runner.
+
+### OD-B14: an OD Next first turn in Rust, the end of an OD Next run (5 Dec 2026)
+
+**Continue prompt:**
+
+```text
+Repo github.com/yravg/Spekin, branch od-b14-od-next-runs. Read AGENTS.md, then docs/handoff/real-app.md
+sections OD-B11, OD-B12, OD-B13 and OD-B14. Behind the opt-in SPEKIN_RUNS_OD_NEXT=take (parity scenarios
+and the live proof only), Rust takes a first OD Next turn end to end: the create (run card 3d), the run and
+its end (run card 3e: reply protocol, settlement, write evidence, task lifecycle, strategyTask in state.json,
+the end event and the status answer), equal with the daemon. Open: run card 3f (OD Next follow-ups: the
+production continuation run, the cold production bundle, the follow-up task with the prior transcript, the
+resumed delta), so the create is not routed: without the opt-in every OD Next start stays with the daemon,
+and npm run app still turns the rollout off for rust. Next: cards 3f-1, 3f-2, 3f-3, then 3g (route the
+create); see "Left, as cards" below. The default stays daemon. Checks that must pass: npm run gate,
+npm run gate:od:fixture, cargo test -p spekin-server --release, cargo clippy --release --all-targets --
+-D warnings, cargo fmt --check,
+node tools/parity/{prompt,run-start,od-next-create,artifact-fs,produced,html-versions,deliverable}-golden.mjs,
+SPEKIN_ENGINE_RUNS=rust|daemon node tools/e2e/live/od-b14.mjs (ports 5461/9461/9462) and od-b9 to od-b13.
+```
+
+Run cards 3e and 3f, then routing the create (3d). One writer per run: an OD Next run Rust starts is ended by Rust; an OD Next start Rust refuses (no opt-in, or a follow-up turn) goes to the daemon whole.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| 1. The opt-in `SPEKIN_RUNS_OD_NEXT=take`: off by default; with it, and only with it, Rust takes an OD Next start | `crates/spekin-server/src/lib.rs` (`od_next_takes_runs`, `with_od_next_runs`), `main.rs` |
+| 2. Which OD Next starts Rust takes: the rollout is not off, the opt-in is set, a first turn (a follow-up is refused with a reason naming run card 3f), `SPEKIN_OD_ROOT` set, and `od_next_create::decide` gives effective mode `active` with the plugin present; then the create's plan and write (OD-B12) with Rust's run id, and its answer fields on the 202 | `runs/start.rs` (`check`, `od_next_turn`) |
+| 3. The run, in the daemon's order: the pipeline-stage frames, `run_devloop_iterations` and stage shells; the task's agent start (`display_timing_json` span, revision +1) and `start.strategyTask`; the `skill_discovery_policy` diagnostic; the OD Next bundle from the OD-B11 composer (prompt, `promptTelemetry`, `promptCache`, stable hash); `applied_plugin_snapshot_json` on the user message; `state.json` `appliedPluginSnapshotId`, `strategyTask`, `odNextTaskInputSnapshot` | `start.rs` (`drive`, `before_od_next`, `compose_od_next`), `live.rs` (`OdNextFields`), `persist.rs` (`user_snapshot`) |
+| 4. The reply protocol (`createOdNextRunProtocol`): the legacy block filter and the production-ready marker stream; text held per line, the tail released at the finish; the marker read only with the run's key and outside code | `runs/od_next_run.rs` (`Protocol`) |
+| 5. The end of an OD Next run: write evidence (`strategy_task_run_write_evidence`, source mask filesystem 1 / tool stream 2), `child_evidence_coverage_v1`, `settleMarkerTurn` (verdict, settlement facts in schema order, revision +1, the intent resolution) on success, `reconcileStrategyTaskRunTerminal` on failure, `cancelStrategyTaskExecution` on a stop, `filesystem_empty_answer_autofilled`, the task's agent end before the `end` event (`end.strategyTask`), devloop `tokens_used` | `od_next_run.rs` (`settle`, `reconcile_terminal`, `cancel`, `write_evidence`, `child_coverage`, `lifecycle`, `devloop_tokens`), `start.rs` (`finish`, `cancel`, `empty_answer`), `usage.rs` (`total_tokens`) |
+| 6. The status answer of a live OD Next run: `pluginId`, `strategyTask` (projection in the daemon's key order), `taskTelemetry` | `runs/mod.rs` (`live_task`), `od_next_run.rs` (`task_in_order`) |
+| 7. Unit tests: five protocol cases checked against the daemon's compiled protocol on the same inputs, the fallback file names, a settled turn (timing JSON, facts, revision 3, evidence), a failed or stopped run | `od_next_run.rs` (8 tests) |
+| 8. Run-start scenarios `od-next write` and `od-next then daemon`; the strategy rows compared | `tools/parity/run-start-golden.mjs` (`strategyRows`, `odNextTurnRecords`) |
+| 9. The live proof: an OD Next first turn by Rust writes `index.html`, the follow-up by the daemon resumes | `tools/e2e/live/od-b14.mjs` |
+
+#### Decision: run card 3f is not done, so the create is not routed
+
+The card routes the create only if 3e and 3f are both at 100%. 3e is, for first turns. 3f is not: the production continuation run after a production-ready marker (`prepareMarkerContinuation`, `composeOdNextMarkerProductionTurn`, `composeColdProductionBundle`), the follow-up task with `continued_from_task_execution_id` and the prior transcript in its bundle (OD-B11's composer refuses it), and the resumed delta (`composeResumedRequest`) are not in Rust. So:
+
+- Without the opt-in, Rust refuses every OD Next start (the reason names `SPEKIN_RUNS_OD_NEXT`) and the daemon takes it, as before.
+- With the opt-in, Rust still refuses an OD Next follow-up (the reason names run card 3f), so a conversation's later turns are the daemon's.
+- `npm run app` still turns the rollout off for `rust` (`tools/app/lib.mjs`, `rolloutFor`).
+- Never set the opt-in in the app: a reply with the production-ready marker would be settled as ended, with no production run (`settle(..., may_continue_here = false)`).
+
+#### Compared, and how
+
+- `run-start-golden.mjs`: 17 of 17 scenarios equal. New: `od-next write` (a first turn that writes `index.html`; SSE 24/24 frames, prompt 77,867 bytes) and `od-next then daemon` (Rust's first turn, then the daemon's follow-up, equal to daemon after daemon; the resumed prompt 2,618 bytes). `od-next` (29/29 frames) and `od-next settings` (29/29, prompt 78,095 bytes) now have Rust start and end the run (`startedBy` rust); the create replay stays 134/134 values. Now compared: the rows of `strategy_task_executions` and `strategy_task_runs` after the run (outcome, revision, `display_timing_json`, settlement reason and facts), `strategy_task_run_write_evidence` and the intent resolution, with the create's tables. New normalisation: span start and end times inside JSON text.
+- Not a scenario: a Rust follow-up after a Rust turn, because Rust refuses it (run card 3f).
+- `od-b14.mjs` writes a record per mode and compares 9/9 keys: prompts, tasks, runs, evidence, devloop, frames, strategy tasks (key order aside, as the status answer is read), telemetry, `state.json`.
+
+#### Known differences and limits
+
+- **Production-ready marker (3f-1):** Rust settles such a reply as ended; the daemon starts the production continuation run.
+- **Sub-agent coverage:** Rust's `child_evidence_coverage_v1` reports no children; Task sub-agents in a claude run are not counted.
+- **Empty-answer autofill:** Rust sends `filesystem_empty_answer_autofilled` only for OD Next runs; the daemon sends it for any filesystem run that wrote files and showed no text, legacy runs too (card 4e).
+- **Lowercasing:** the legacy block filter lowercases ASCII only; JavaScript's `toLowerCase` is Unicode. Only a reply with letters whose lowercase changes length (such as `İ`) before a block could split differently. Not fuzzed.
+- **Tool token (card 4b):** Rust grants none, so the session's stable prompt hash differs from the daemon's. When the daemon resumes a Rust turn, its `promptCache` reports `stable-prompt-changed` where daemon after daemon reports none. The prompt it sends is the same (2,618 bytes); the proof prints this as a note.
+- **Syntax check (card 4c):** the `deliverable_syntax_validation` diagnostic is not sent; the proof leaves it out of the compared frames.
+- **Runs list:** `/od/api/runs?projectId=` lists a live Rust OD Next run without `strategyTask`.
+- **Rollout:** only effective mode `active` is taken; `observe` and any refusal from the create's decision stay with the daemon.
+
+#### What still blocks `rust` as the default
+
+Run card 3f (3f-1 to 3f-3) and routing the create (3g); until then `npm run app` turns the rollout off for `rust`. As before: run card 2 (failure classification, retries, watchdog, cancel timings, restart reconcile, resume reseed), run card 3c (deck, media and platform blocks, form answers, memory, MCP), cards 4b (tool token), 4c (syntax check), 4d (task-list recall), 4e (autofill for legacy runs), run card 5 (other agents), run card 6 (telemetry), and Spekin projects with metadata.
+
+#### Status
+
+`done, part open` (5 Dec 2026, branch `od-b14-od-next-runs`). Item 1 (3e, for first turns), item 4 (parity scenarios, except Rust after Rust, which needs 3f), item 5 (default unchanged) and item 6 (live proof) are done. Item 2 (3f) and item 3 (routing the create) are open. The default stays `daemon`.
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `cargo test -p spekin-server --release`: 288 passed, 0 failed (8 new in `od_next_run`). `cargo clippy --release --all-targets -- -D warnings`: exit 0. `cargo fmt --check`: clean.
+- `node tools/parity/run-start-golden.mjs`: exit 0, 17/17 scenarios equal.
+- Goldens current, all exit 0: prompt 32 cases (OD Next 4 real turns, 65 cases; 4/4 files), od-next-create 43 environments x 6 turns (2/2 files), artifact-fs 61 tree and 13 path cases, produced 38, html-versions 48, deliverable 140; usage 503, timing 430, status 135, question-form 1021, claude-stream 534 pass. `git status` clean after them.
+- `npm run gate`: exit 0 (rules ok 1,655 files; licences 198 npm, 268 crates, 0 Python; 45 boards, 246 states; Vitest 71 files, 772 tests).
+- `npm run gate:od:fixture`: exit 0, 11 groups ported 100%.
+- `node tools/e2e/live/od-b14.mjs` (5461/9461/9462, mock claude, `OD_NEXT_STRATEGY_ROLLOUT=active`): daemon exit 0, 24 PASS (daemon 2 starts); rust exit 0, 24 PASS (rust 1, daemon 1), equal to the daemon mode in 9/9 records. The first turn writes `index.html` (prompt 77,866 bytes); the status answer has `strategyTask`, `taskTelemetry` and `pluginId`; write evidence recorded; the follow-up resumes the session with the 2,618-byte delta and continues the task (two tasks). `promptCache` miss reasons: daemon mode `new-session` then none; rust mode `new-session` then `stable-prompt-changed` (card 4b). 0 page errors, no sideways scroll (1440 <= 1440), Ctrl+C left no process.
+- Earlier proofs, both ways, all exit 0, 0 FAIL: `od-b9.mjs` daemon 23 PASS, rust 23; `od-b10.mjs` daemon 16, rust 18; `od-b11.mjs` daemon 18, rust 20; `od-b12.mjs` daemon 17, rust 18; `od-b13.mjs` daemon 33, rust 34.
+
+#### Left, as cards
+
+1. **Run card 3f-1, the production continuation:** `prepareMarkerContinuation`, `composeOdNextMarkerProductionTurn`, `composeColdProductionBundle`, and the continuation run with its lineage, started by Rust after its own marker turn; then call `settle` with `may_continue_here` true. Golden: a mock reply with the marker.
+2. **Run card 3f-2, the follow-up create:** the follow-up task with `continued_from_task_execution_id` and the prior transcript in its bundle (the OD-B11 composer refuses it today).
+3. **Run card 3f-3, the resumed delta** for OD Next follow-ups (`composeResumedRequest` with `agent_sessions`). Golden: Rust after Rust.
+4. **Card 3g, route the create:** drop the opt-in, stop turning the rollout off for `rust` in `tools/app/lib.mjs`, and update the od-b11 and od-b12 proofs, which expect the refusal.
+5. **Card 4e:** `filesystem_empty_answer_autofilled` for legacy runs, and Task sub-agents counted in `child_evidence_coverage_v1`.
+
+#### Not checked
+
+- A real claude CLI: only the mock claude (live proof, parity scenarios).
+- Windows and Linux on this machine (GitHub CI runs Linux).
+- A reply with the production-ready marker end to end (unit tests only).
+- A failed or stopped OD Next run end to end (unit tests only).
+- Task types other than discovery end to end; `observe` mode.
+- A Rust server restart during an OD Next run.
+- OpenDesign's own screens starting an OD Next run with `SPEKIN_ENGINE_RUNS=rust`.
 
 ## Not checked yet
 

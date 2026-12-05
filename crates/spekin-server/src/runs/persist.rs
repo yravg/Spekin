@@ -549,6 +549,8 @@ pub(crate) struct Turns<'a> {
     pub run: &'a str,
     pub session_mode: &'a str,
     pub created_at: f64,
+    /// OD-B14: the applied OD Next snapshot the user's message keeps (`applied_plugin_snapshot_json`).
+    pub user_snapshot: Option<&'a str>,
 }
 
 /// The next position in a conversation.
@@ -585,6 +587,12 @@ pub(crate) fn seed(
          VALUES (?1, ?2, 'user', ?3, ?4, ?5, ?5, ?6, ?5)",
         params![t.user_message, t.conversation, t.user_text, t.session_mode, at, position],
     )?;
+    if let Some(snapshot) = t.user_snapshot {
+        tx.execute(
+            "UPDATE messages SET applied_plugin_snapshot_json = ?1 WHERE id = ?2",
+            params![snapshot, t.user_message],
+        )?;
+    }
     tx.execute(
         "UPDATE conversations SET updated_at = ?1 WHERE id = ?2",
         params![at, t.conversation],

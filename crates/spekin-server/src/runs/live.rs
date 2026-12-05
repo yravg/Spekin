@@ -83,6 +83,17 @@ pub(crate) struct Record {
     /// OD-B13: the diff's touched paths, absolute (`artifactOutcome.diff.touchedPaths`), kept in
     /// memory for the status read's deliverable check; not written to state.json.
     pub touched_paths: Option<Vec<String>>,
+    /// OD-B14: the OD Next fields of a run on the OD Next path.
+    pub od_next: Option<OdNextFields>,
+}
+
+/// OD-B14: what `state.json` keeps of an OD Next run: its applied strategy snapshot, the task as the
+/// run last saw it (`run.strategyTask`) and the frozen task inputs it owns.
+#[derive(Debug, Clone)]
+pub(crate) struct OdNextFields {
+    pub snapshot_id: String,
+    pub strategy_task: Js,
+    pub task_input_snapshot: Js,
 }
 
 impl Record {
@@ -97,7 +108,12 @@ impl Record {
             .with("assistantMessageId", self.assistant_message_id.as_str())
             .with("clientRequestId", self.client_request_id.clone())
             .with("requestFingerprint", self.request_fingerprint.as_str())
-            .with("appliedPluginSnapshotId", Js::Null)
+            .with(
+                "appliedPluginSnapshotId",
+                self.od_next
+                    .as_ref()
+                    .map_or(Js::Null, |od| Js::from(od.snapshot_id.as_str())),
+            )
             .with(
                 "strategyRolloutDecision",
                 self.strategy_rollout_decision.clone(),
@@ -152,6 +168,10 @@ impl Record {
             .with("rechargeWaitDurationMs", 0.0);
         for (key, value) in &self.deliverable {
             state.set(key, value.clone());
+        }
+        if let Some(od) = &self.od_next {
+            state.set("strategyTask", od.strategy_task.clone());
+            state.set("odNextTaskInputSnapshot", od.task_input_snapshot.clone());
         }
         state
     }

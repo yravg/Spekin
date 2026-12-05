@@ -61,6 +61,11 @@ const SCENARIOS = [
   { name: 'model changed', turns: [{ message: 'Show the notes of the gate log [mock:md]' }, { message: 'Show them again [mock:md]', body: { model: 'claude-sonnet-4-5' } }] },
   { name: 'instructions changed', turns: [{ message: 'Show the notes of the gate log [mock:md]' }, { message: 'Show them again [mock:md]', appConfig: { customInstructions: 'Keep the Meranti Yard colours.' } }] },
   { name: 'od-next', message: 'Show the notes of the gate log [mock:md]', rollout: 'active' },
+  // OD-B14: an OD Next first turn that writes a file.
+  { name: 'od-next write', message: 'Make a gate log page', rollout: 'active' },
+  // OD-B14: a follow-up turn on an OD Next conversation Rust started stays the daemon's (run card 3f);
+  // what the daemon writes for it must not depend on who ran the first turn.
+  { name: 'od-next then daemon', rollout: 'active', turns: [{ message: 'Make a gate log page' }, { message: 'Change it [mock:v2]', by: 'daemon' }] },
   {
     name: 'od-next settings',
     message: 'Show the gate log ]]> for Tuesday [mock:md]',
@@ -86,6 +91,7 @@ const NORMALISED = [
   'OD-B12, the OD Next create Rust writes on its own data folder: the run done key inside the bundle text (<od-production-ready key="...">): <key>; the strategy task rows\' revision and display timing, which the agent start sets and a create does not, are compared in the replay and left out here',
   'the status answer is compared as JSON values, its key order not (as the OD-B8 parity gate reads answers); the run folder, events and rows keep the order compared',
   'OD-B13, the end of a run: file times in milliseconds inside JSON text (mtime, and createdAt in a pretty-printed version manifest): <time>; the project\'s files are listed as [path, text] pairs so the version ids in their names are numbered as ids',
+  'OD-B14, the end of an OD Next run: the span times inside a task run\'s display timing JSON ("start", "end"): <time>',
 ];
 
 /** What Rust does not write at parity yet, with the card that brings it (docs/handoff/real-app.md, OD-B9). */
@@ -149,7 +155,8 @@ async function scenario(engine, sc, server, ports) {
   try {
     await waitFor(OD + '/api/health', children[0], 90_000);
     if (engine === 'rust') {
-      children.push(spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim' }, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
+      // OD-B14: Rust takes the starts the OD Next rollout takes (SPEKIN_RUNS_OD_NEXT=take).
+      children.push(spawn(server, [], { cwd: repo, env: serverEnv({ ...env, SPEKIN_RUNS_PROMPT_TOOL_TOKEN: 'claim', SPEKIN_RUNS_OD_NEXT: 'take' }, cfg, Date.now()), stdio: ['ignore', 'ignore', 'inherit'] }));
       await waitFor(API + '/api/health', children[1], 30_000);
     }
     const call = async (url, body) => {
@@ -167,13 +174,11 @@ async function scenario(engine, sc, server, ports) {
     if (sc.turns) return await turnsScenario({ engine, sc, data, id, call, OD, API });
     const key = id + '-turn-1';
     const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message, currentPrompt: message, userMessageId: key + '-ask', assistantMessageId: key + '-reply', clientRequestId: key, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: null, ...sc.body };
-    // OD-B11: with the rollout on Rust leaves the start to the daemon, and the web proxy then sends it there.
-    const at = engine === 'rust' && !sc.rollout ? API + '/od/api' : OD + '/api';
+    // OD-B14: Rust takes OD Next first turns too (run cards 3d and 3e).
+    const at = engine === 'rust' ? API + '/od/api' : OD + '/api';
     if (engine === 'rust') {
       const served = JSON.parse((await call(API + '/od/api/spekin/served-run-start', body)).text);
-      if (sc.rollout) {
-        if (served.served !== false || !/OD Next/.test(served.reason ?? '')) throw new Error('Rust took a turn the OD Next rollout takes: ' + JSON.stringify(served));
-      } else if (served.served !== true) throw new Error('Rust did not take the turn: ' + served.reason);
+      if (served.served !== true) throw new Error('Rust did not take the turn: ' + served.reason);
     }
     const started = await call(at + '/runs', body);
     const runId = JSON.parse(started.text).runId;
@@ -211,6 +216,8 @@ async function scenario(engine, sc, server, ports) {
       tables,
       data,
       odNext: sc.rollout ? rows('SELECT snapshot_id FROM strategy_task_executions') : null,
+      // OD-B14 (run card 3e): the strategy rows at the end of the run: settlement, revision, timing, write evidence.
+      strategyRows: sc.rollout ? strategyRows(db) : undefined,
       create,
     };
     db.close();
@@ -256,6 +263,17 @@ function readCreate(data, id, answer, runId) {
   }
   const pick = (o) => o && { appliedPluginSnapshotId: o.appliedPluginSnapshotId, pluginId: o.pluginId, taskExecutionId: o.taskExecutionId, strategyTask: o.strategyTask };
   return { answer: pick(answer), state, message, rows, files, frames };
+}
+
+/** OD-B14: the OD Next tables after the run, bundle texts with their done key as <key>. */
+function strategyRows(db) {
+  // The marker is also kept inside JSON text (resume_final_text_json), its quotes escaped.
+  const keyed = (s) => typeof s === 'string' ? s.replace(/<od-production-ready key=(\\?")[0-9a-f]{16}\1 \/>/g, '<od-production-ready key=$1<key>$1 />') : s;
+  const out = {};
+  for (const t of [...CREATE_TABLES, 'strategy_task_run_write_evidence', 'strategy_task_intent_resolution']) {
+    out[t] = db.prepare('SELECT * FROM "' + t + '"').all().map((r) => Object.fromEntries(Object.entries({ ...r }).map(([k, v]) => [k, keyed(v)])));
+  }
+  return out;
 }
 
 const CREATE_TABLES = ['applied_plugin_snapshots', 'strategy_task_executions', 'strategy_task_runs', 'strategy_task_frozen_skill_packages', 'run_devloop_iterations'];
@@ -439,10 +457,31 @@ async function turnsScenario({ engine, sc, data, id, call, OD, API }) {
     // (the pages, their inferred sidecars, the AI versions under .file-versions).
     artifacts: Object.fromEntries(['message_artifacts', 'workspace_artifacts', 'chat_artifact_snapshots', 'chat_artifact_blobs'].map((t) => [t, rows('SELECT * FROM ' + t + ' ORDER BY rowid')])),
     projectFiles: Object.entries(projectTree(project)),
+    // OD-B14: the OD Next tasks of the conversation, at the end.
+    strategyRows: sc.rollout ? strategyRows(db) : undefined,
     data,
   });
   db.close();
   return out;
+}
+
+/**
+ * OD-B14: an OD Next turn of a several-turn scenario: the text the agent received, with each run's
+ * done key as <key> (the first turn's bundle is checked against the Rust composer in the single-turn
+ * OD Next scenarios); its promptTelemetry and promptCache fingerprint texts that carry the key, so
+ * they are compared through the prompt and the cache's miss reason.
+ */
+function odNextTurnRecords(t) {
+  if (t.prompts.length !== 1) throw new Error(t.engine + ': the mock received ' + t.prompts.length + ' prompts in one OD Next turn');
+  const sent = t.prompts[0].replace(/^user\nuser\ntext\n/, '');
+  let swapped = sent;
+  for (const key of new Set([...sent.matchAll(/key="([0-9a-f]{16})"/g)].map((m) => m[1]))) swapped = swapped.split(key).join('<key>');
+  const records = { prompt: swapped.split(t.data).join('<data>'), promptBytes: Buffer.byteLength(sent), promptCache: { missReason: t.state.promptCache?.missReason ?? null } };
+  t.state.promptTelemetry = '<promptTelemetry>';
+  t.state.promptCache = '<promptCache>';
+  if (t.status.promptCache) t.status.promptCache = '<promptCache>';
+  delete t.prompts;
+  return records;
 }
 
 function mockPrompts(dir) {
@@ -588,6 +627,8 @@ function normalise(side) {
       s = s.replace(/\bodnext_[0-9a-f]{32}\b/g, '<odnext>').replace(/("[A-Za-z]+At":)\d{12,}/g, '$1"<time>"');
       // OD-B13: file times in JSON text (produced_files_json mtime, a version manifest's createdAt).
       s = s.replace(/("(?:mtime|[A-Za-z]+At)":\s*)\d{12,}(\.\d+)?/g, '$1"<time>"');
+      // OD-B14: the span times of a task's display timing (display_timing_json).
+      s = s.replace(/("(?:start|end)":)\d{12,}/g, '$1"<time>"');
       s = s.replace(/\bmsg_[0-9a-f]{24}\b/g, '<msg>').replace(/\b[0-9a-f]{64}\b/g, '<sha256>').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>');
       if (/^[0-9a-f]{16}$/.test(s)) s = '<key>';
       return s;
@@ -606,7 +647,7 @@ function compareTurns(sc, daemon, rust) {
   const prepared = [daemon, rust].map((side) => {
     for (const t of side.turns) {
       Object.assign(t, { engine: side.engine, data: side.data });
-      t.promptRecords = promptRecords(t);
+      t.promptRecords = sc.rollout ? odNextTurnRecords(t) : promptRecords(t);
       delete t.engine;
       delete t.data;
       const w = { sse: t.sse, journal: t.journal, state: t.state, status: t.status, messages: [], tables: {} };
@@ -665,12 +706,16 @@ for (const sc of RUN) {
   // Both sides on the same ports: the engine's address is in the prompt.
   const ports = { odPort: await freePort(), apiPort: await freePort(), webPort: await freePort() };
   const daemon = await scenario('daemon', sc, server, ports);
+  if (dump && daemon.strategyRows) {
+    mkdirSync(dump, { recursive: true });
+    writeFileSync(join(dump, name + '.daemon.rows.json'), JSON.stringify(daemon.strategyRows, null, 1));
+  }
   const rust = await scenario('rust', sc, server, ports);
   if (sc.turns) {
     if (!compareTurns(sc, daemon, rust)) failed++;
     continue;
   }
-  if (rust.startedBy !== (sc.rollout ? 'daemon' : 'rust')) throw new Error(sc.rollout ? 'Rust started a turn the OD Next rollout takes' : 'the Rust start did not come from Rust');
+  if (rust.startedBy !== 'rust') throw new Error('the Rust start did not come from Rust');
   delete daemon.startedBy;
   delete rust.startedBy;
   if (!sc.rollout) {
@@ -731,7 +776,7 @@ for (const sc of RUN) {
     failed++;
     console.log('FAIL ' + name + ' (' + counts + '): ' + diff.length + ' difference(s)');
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
-  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', the daemon started it in both modes; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + ')' : ', daemon = rust)'));
+  } else console.log('ok   ' + name + ' (' + counts + (sc.rollout ? ', daemon = rust; Rust started it; bundle, promptTelemetry and promptCache = the Rust composer\'s on both sides' + createNote + ')' : ', daemon = rust)'));
 }
 console.log(failed ? failed + ' of ' + RUN.length + ' scenario(s) differ' : 'run-start parity: ' + RUN.length + '/' + RUN.length + ' scenarios equal');
 process.exit(failed ? 1 : 0);
