@@ -15,7 +15,7 @@
 //!
 //! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
 
-// OD-B19 (card 3c): the derivations a Rust start passes to [`compose_with`]; start.rs wires them.
+// OD-B19 (card 3c): the derivations a Rust start passes to [`compose_turn`]; start.rs wires them.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod craft;
 #[cfg_attr(not(test), allow(dead_code))]
@@ -563,28 +563,6 @@ pub(crate) fn prompt_cache(resume: Option<&Resume>, hash: &str) -> Js {
         .with("hit", hit)
         .with("missReason", reason)
         .with("changedSections", Js::Null)
-}
-
-/// The daemon's legacy prompt for a turn with what startChatRun derived for it.
-pub(crate) fn compose_with(input: &Input<'_>, extra: &Extra<'_>) -> Composed {
-    compose_with_craft(input, extra, None)
-}
-
-/// [`compose_with`] with the turn's craft references ([`craft::load`] of
-/// [`craft::plain_requirements`]; a deck turn's typography section).
-pub(crate) fn compose_with_craft(
-    input: &Input<'_>,
-    extra: &Extra<'_>,
-    craft: Option<&craft::Craft>,
-) -> Composed {
-    compose_turn(
-        input,
-        extra,
-        &Turn {
-            craft,
-            system_prompt: None,
-        },
-    )
 }
 
 /// OD-B19: what a turn adds beyond [`Extra`] (kept apart so start.rs's `Extra` literal builds).

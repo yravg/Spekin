@@ -192,6 +192,9 @@ pub(crate) struct SectionInputs<'a> {
     pub user_instructions: &'a str,
     pub locale: Option<&'a str>,
     pub runtime_tool_prompt: &'a str,
+    /// OD-B19: the craft references a deck turn loads, and (A3) the body's `systemPrompt`.
+    pub craft: Option<&'a super::prompt::craft::Craft>,
+    pub client_system_prompt: Option<&'a str>,
 }
 
 /// `stableStringify` of `[[key, value], ...]` (object keys sorted by UTF-16 code unit).
@@ -258,11 +261,26 @@ pub(crate) fn sections(input: &SectionInputs<'_>) -> Vec<(String, String)> {
                 ("streamFormat", Js::from("claude-stream-json")),
             ]),
         ),
-        (
-            "instructions",
-            digest(&[("userInstructions", Js::from(input.user_instructions))]),
-        ),
     ];
+    // OD-B19: the craft references (`craftBody`, `craftSections`), only when craft loaded.
+    if let Some(craft) = input.craft {
+        let sections = craft
+            .sections
+            .iter()
+            .map(|s| Js::from(s.as_str()))
+            .collect();
+        out.push((
+            "craft",
+            digest(&[
+                ("craftBody", Js::from(craft.body.as_str())),
+                ("craftSections", Js::Arr(sections)),
+            ]),
+        ));
+    }
+    out.push((
+        "instructions",
+        digest(&[("userInstructions", Js::from(input.user_instructions))]),
+    ));
     if let Some(locale) = input.locale {
         out.push(("locale", digest(&[("locale", Js::from(locale))])));
     }
@@ -281,6 +299,13 @@ pub(crate) fn sections(input: &SectionInputs<'_>) -> Vec<(String, String)> {
             ("runtimeToolPrompt", Js::from(input.runtime_tool_prompt)),
         ]),
     ));
+    // OD-B19 (A3): the body's `systemPrompt`, when it has one.
+    if let Some(system_prompt) = input.client_system_prompt {
+        out.push((
+            "client-system",
+            digest(&[("clientSystemPrompt", Js::from(system_prompt))]),
+        ));
+    }
     out.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
@@ -482,6 +507,8 @@ mod tests {
             user_instructions: "",
             locale: None,
             runtime_tool_prompt: &tool,
+            craft: None,
+            client_system_prompt: None,
         });
         assert_eq!(
             sections_json(&got),

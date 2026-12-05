@@ -1023,6 +1023,8 @@ pub(crate) struct CreateTurn<'a> {
     pub continued_from: Option<&'a str>,
     /// OD-B19: the project's metadata (a Spekin project's), stated in the bundle.
     pub metadata: Option<&'a Js>,
+    /// OD-B19 (A3): the body's `systemPrompt`, in the bundle's client instructions.
+    pub system_prompt: Option<&'a str>,
 }
 
 /// Everything a create writes and answers.
@@ -1156,19 +1158,22 @@ pub(crate) fn plan(
         .join("od-next-task-inputs")
         .join(&minted.task_execution_id);
     let (skill_identity, skill_payload) = empty_skill_package();
-    let composed = od_next::compose(&od_next::Input {
-        od_root: turn.od_root,
-        locale: turn.locale,
-        model: turn.model,
-        user_instructions: turn.user_instructions,
-        daemon_url: turn.daemon_url,
-        snapshot_id: &minted.snapshot_id,
-        done_key: &minted.done_key,
-        current_prompt: turn.current_prompt,
-        prior_transcript: turn.prior_transcript,
-        tool_token: true,
-        metadata: turn.metadata,
-    })?;
+    let composed = od_next::compose_with_system_prompt(
+        &od_next::Input {
+            od_root: turn.od_root,
+            locale: turn.locale,
+            model: turn.model,
+            user_instructions: turn.user_instructions,
+            daemon_url: turn.daemon_url,
+            snapshot_id: &minted.snapshot_id,
+            done_key: &minted.done_key,
+            current_prompt: turn.current_prompt,
+            prior_transcript: turn.prior_transcript,
+            tool_token: true,
+            metadata: turn.metadata,
+        },
+        turn.system_prompt,
+    )?;
     let bundle = composed.prompt;
     let bundle = bundle.as_str();
     #[allow(clippy::cast_precision_loss)] // A bundle's byte count fits a float exactly.
@@ -1587,6 +1592,7 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
             .unwrap_or_default(),
         continued_from: v.get("continuedFrom").and_then(serde_json::Value::as_str),
         metadata: metadata.as_ref(),
+        system_prompt: ask.system_prompt.as_deref(),
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,

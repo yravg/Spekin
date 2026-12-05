@@ -85,6 +85,8 @@ pub(crate) struct Ask {
     pub od_follow: Option<OdFollow>,
     /// OD-B19 (card 2b): the body says its message is a continuation directive (`resumeContinuation`).
     pub resume_continuation: bool,
+    /// OD-B19 (A3): the body's `systemPrompt` (a Spekin project's accepted design-system instructions).
+    pub system_prompt: Option<String>,
     /// OD-B19: the project's metadata on the OD Next path (a Spekin project's), stated in the bundle.
     pub project_metadata: Option<Js>,
 }
@@ -96,6 +98,16 @@ pub(crate) struct OdFollow {
     /// The earlier task's frozen bundle (the resumed delta is composed against it).
     pub bundle: String,
     pub transcript: String,
+}
+
+/// `isBrowserUseRequested` (browser/browser-use-diagnostics.ts) for one text.
+fn browser_use_requested(text: &str) -> bool {
+    let tagged = text
+        .split(prompt::is_js_space)
+        .any(|word| word == "@agent-browser");
+    tagged
+        || text.contains("Browser tab context:")
+        || text.contains("Use the selected OpenDesign Browser tab as the bound target.")
 }
 
 /// Body keys the web client sends for a plain turn, with the values that keep it plain.
@@ -115,6 +127,14 @@ fn plain_value(key: &str, value: &Js) -> bool {
         "priorTranscript" => matches!(value, Js::Null | Js::Str(_)),
         // OD-B19 (card 2b): a continuation directive (`od run continue`, the chat's Continue).
         "resumeContinuation" => matches!(value, Js::Null | Js::Bool(_)),
+        // OD-B19 (A3): a project's design-system instructions; not blank, and not one that asks for the
+        // browser (`isBrowserUseRequested`: its diagnostic is not ported).
+        "systemPrompt" => {
+            matches!(value, Js::Null)
+                || value
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty() && !browser_use_requested(s))
+        }
         "sessionMode" => value.as_str() == Some("design"),
         "submission" | "skillId" | "designSystemId" | "reasoning" | "serviceTier" => {
             matches!(value, Js::Null)
@@ -198,6 +218,10 @@ pub(crate) fn eligible(body: &[u8], headers: &HeaderMap) -> Result<Ask, String> 
         od_next: false,
         od_follow: None,
         resume_continuation: body.get("resumeContinuation") == Some(&Js::Bool(true)),
+        system_prompt: body
+            .get("systemPrompt")
+            .and_then(Js::as_str)
+            .map(str::to_owned),
         project_metadata: None,
     })
 }
@@ -656,10 +680,22 @@ pub(crate) fn od_next_signals(ask: &Ask) -> Result<(), String> {
     Ok(())
 }
 
+/// OD-B19: the daemon's `CRAFT_DIR` when this server knows it: `<OpenDesign checkout>/craft`.
+/// Under `OD_RESOURCE_ROOT` the daemon resolves its resources elsewhere (not ported): `None`.
+fn craft_dir(od_root: Option<&Path>) -> Option<PathBuf> {
+    if std::env::var_os("OD_RESOURCE_ROOT").is_some_and(|v| !v.is_empty()) {
+        return None;
+    }
+    Some(od_root?.join("craft"))
+}
+
 /// OD-B19 (card 3c): a legacy turn whose effective signals (this turn's, or the conversation's
-/// latched ones) name a deck: the daemon adds its typography craft references (craft.ts
-/// `resolveCraftRequirements`, `loadCraftSections`), which are not ported, so the turn is the daemon's.
-fn legacy_deck(projects: &EngineProjects, ask: &Ask) -> Result<(), String> {
+/// latched ones) name a deck gets the daemon's typography craft references (craft.ts); when this
+/// server does not know the daemon's craft folder ([`craft_dir`]) the turn is the daemon's.
+fn legacy_deck(projects: &EngineProjects, ask: &Ask, od_root: Option<&Path>) -> Result<(), String> {
+    if craft_dir(od_root).is_some() {
+        return Ok(());
+    }
     let fresh = if std::env::var("OD_INTENT_SIGNAL_MODE").as_deref() == Ok("legacy") {
         prompt::intent::detect(&[&ask.message, &ask.prompt])
     } else {
@@ -828,9 +864,9 @@ fn check(state: &AppState, body: &[u8], headers: &HeaderMap) -> Result<Taken, Re
             .ok()
             .and_then(|db| project_metadata_of(&db, &ask.project));
     }
-    // OD-B19 (card 3c): a legacy deck turn gets the daemon's craft references (craft.ts), not ported.
+    // OD-B19 (card 3c): a legacy deck turn needs the daemon's craft folder.
     if !ask.od_next {
-        legacy_deck(projects, &ask).map_err(refuse)?;
+        legacy_deck(projects, &ask, state.od_root.as_deref()).map_err(refuse)?;
     }
     // OD-B19 (card 3c): a legacy turn reads the memory and MCP servers its prompt names.
     ask.user_instructions = if ask.od_next {
@@ -1103,6 +1139,7 @@ fn od_next_turn(
         prior_transcript: ask.od_follow.as_ref().map_or("", |f| f.transcript.as_str()),
         continued_from: ask.od_follow.as_ref().map(|f| f.task.as_str()),
         metadata: ask.project_metadata.as_ref(),
+        system_prompt: ask.system_prompt.as_deref(),
     };
     let created = od_next_create::plan(&od_next_create::Policy::from_process(), &turn, minted)
         .map_err(refuse)?;
@@ -1771,13 +1808,18 @@ impl Job {
         };
         // OD-B19 (card 3c): the latched intent signals, the personal memory, the connected MCP
         // servers and (card 2b) the request a continuation directive continues.
-        prompt::compose_with(
+        // OD-B19: a deck turn's craft references and (A3) the body's `systemPrompt`.
+        prompt::compose_turn(
             &input,
             &prompt::Extra {
                 signals: legacy.signals,
                 memory: legacy.memory.clone(),
                 mcp_connected: &legacy.mcp,
                 resume_continuation_original_request: legacy.original_request.as_deref(),
+            },
+            &prompt::Turn {
+                craft: legacy.craft.as_ref(),
+                system_prompt: self.ask.system_prompt.as_deref(),
             },
         )
     }
@@ -1879,11 +1921,17 @@ impl Job {
             let db = self.projects.chat().ok()?;
             user_request_before(&db, &self.ask.conversation, anchor)
         });
+        // OD-B19: the craft references the signals request (`resolveCraftRequirements`,
+        // `loadCraftSections` from the checkout's craft folder).
+        let craft = craft_dir(self.od_root.as_deref()).and_then(|dir| {
+            prompt::craft::load(&dir, &prompt::craft::plain_requirements(signals.deck))
+        });
         Legacy {
             signals,
             memory,
             mcp,
             original_request,
+            craft,
         }
     }
 
@@ -2080,6 +2128,8 @@ impl Job {
             user_instructions: &self.ask.user_instructions,
             locale: self.ask.locale.as_deref(),
             runtime_tool_prompt: &tool,
+            craft: legacy.craft.as_ref(),
+            client_system_prompt: self.ask.system_prompt.as_deref(),
         });
         if composed.cache.get("missReason").and_then(Js::as_str) == Some("stable-prompt-changed") {
             composed.cache.set(
@@ -3905,6 +3955,8 @@ struct Legacy {
     memory: prompt::memory::Memory,
     mcp: Vec<prompt::mcp::Server>,
     original_request: Option<String>,
+    /// OD-B19: the craft references the turn's signals request (a deck: typography).
+    craft: Option<prompt::craft::Craft>,
 }
 
 /// `userRequestBeforeAssistantMessage` (db.ts 2941-2957): the latest user turn before the stored
@@ -4696,8 +4748,9 @@ impl Job {
             tool_token,
             metadata: self.ask.project_metadata.as_ref(),
         };
-        prompt::od_next::compose(&input(self.claims_tool_token))
-            .or_else(|_| prompt::od_next::compose(&input(true)))
+        let system_prompt = self.ask.system_prompt.as_deref();
+        prompt::od_next::compose_with_system_prompt(&input(self.claims_tool_token), system_prompt)
+            .or_else(|_| prompt::od_next::compose_with_system_prompt(&input(true), system_prompt))
             .unwrap_or_else(|_| prompt::od_next::Composed {
                 prompt: Self::bundle(created),
                 telemetry: Js::Null,
@@ -5052,9 +5105,11 @@ impl Job {
         } else {
             (&p.cold, "bundle", prompt::od_next::bundle_schema())
         };
-        let (stable_hash, stable_sections) = prompt::od_next::stable(
+        // OD-B19 (A3): the production run copies the chat body, `systemPrompt` included.
+        let (stable_hash, stable_sections) = prompt::od_next::stable_with(
             self.engine_url.as_deref().unwrap_or_default(),
             self.claims_tool_token,
+            self.ask.system_prompt.as_deref(),
         );
         let base = Js::obj()
             .with("stablePromptHash", stable_hash.as_str())

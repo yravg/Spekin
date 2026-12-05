@@ -663,6 +663,7 @@ fn tree(input: &Input<'_>, system_prompt: Option<&str>) -> Result<Node, String> 
 
 /// The request-stage bundle of a first turn, with the start's `promptTelemetry` and `promptCache`;
 /// `Err` names why the turn is not composed here (the daemon's, then).
+#[cfg(test)]
 pub(crate) fn compose(input: &Input<'_>) -> Result<Composed, String> {
     compose_with_system_prompt(input, None)
 }
@@ -724,12 +725,7 @@ pub(crate) fn exact_send(prompt: &str, kind: &str, schema: &str, stage: &str) ->
 }
 
 /// A task run's stable instructions at the start (no composed system prompt, no stable context, the
-/// run's own tool prompt, no body `systemPrompt`): their hash and `agent_sessions.stable_prompt_sections`.
-pub(crate) fn stable(daemon_url: &str, tool_token: bool) -> (String, String) {
-    stable_with(daemon_url, tool_token, None)
-}
-
-/// [`stable`] with the body's `systemPrompt` (OD-B19 A3): the fourth stable part, and the
+/// run's own tool prompt) with the body's `systemPrompt` (OD-B19 A3): the fourth stable part, and the
 /// `client-system` section (`[["clientSystemPrompt", systemPrompt]]`) when the body has one.
 pub(crate) fn stable_with(
     daemon_url: &str,
