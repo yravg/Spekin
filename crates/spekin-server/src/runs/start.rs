@@ -37,6 +37,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use super::claude_stream::child::Termination;
 use super::claude_stream::{ClaudeStream, Options, stamp_tool_timing};
 use super::js::Js;
 use super::live::{Frame, LiveRun, Record};
@@ -1524,6 +1525,10 @@ impl Job {
         if help.contains("--thinking-display") {
             args.extend(["--thinking-display".into(), "summarized".into()]);
         }
+        // OD-B17: a claude run with a strategy task forwards its sub-agents' text (`observeNativeChildBehavior`).
+        if self.on_od_next() && help.contains("--forward-subagent-text") {
+            args.push("--forward-subagent-text".into());
+        }
         if let Some(model) = &self.ask.model {
             args.extend(["--model".into(), model.clone()]);
         }
@@ -1839,8 +1844,11 @@ impl Job {
         }
         let mut stdout = child.stdout.take();
         let mut stderr = child.stderr.take();
+        // OD-B17 (card 4e-2): a claude run with a strategy task observes its sub-agents
+        // (`observeClaudeNativeChildBehavior`).
         let mut parser = ClaudeStream::new(Options {
             suppress_html_artifacts_after_file_write: true,
+            observe_children: self.on_od_next(),
         });
         let mut out_buf = vec![0_u8; 64 * 1024];
         let mut err_buf = vec![0_u8; 8 * 1024];
@@ -1890,22 +1898,25 @@ impl Job {
         };
         #[cfg(not(unix))]
         let signal = None;
-        // OD-B14: an OD Next claude run reports its sub-agent evidence when the child closes.
-        if self.on_od_next() {
-            let termination = if self.run.lock().cancel_requested {
-                "canceled"
-            } else if code == Some(0.0) && signal.is_none() && seen.stream_error.is_none() {
-                "complete"
-            } else {
-                "stream_incomplete"
-            };
+        // OD-B14, OD-B17 (card 4e-2): an OD Next claude run closes its sub-agents' evidence
+        // (`finishOpenChildEvidence`: the facts of those still open) and reports the coverage.
+        let termination = if self.run.lock().cancel_requested {
+            Termination::Canceled
+        } else if code == Some(0.0) && signal.is_none() && seen.stream_error.is_none() {
+            Termination::Complete
+        } else {
+            Termination::StreamIncomplete
+        };
+        let (facts, coverage) = parser.finish_children(termination, now());
+        self.handle(facts, pending, seen, &mut deadline).await;
+        if let Some(coverage) = coverage {
             self.send(
                 pending,
                 "agent",
                 &Js::obj()
                     .with("type", "diagnostic")
                     .with("name", "child_evidence_coverage_v1")
-                    .with("coverage", od_next_run::child_coverage(termination)),
+                    .with("coverage", coverage),
             );
         }
         (code, signal)
@@ -1925,6 +1936,19 @@ impl Job {
                 .and_then(Js::as_str)
                 .unwrap_or_default()
                 .to_owned();
+            // OD-B17: the sub-agent evidence facts go out as they are (`sendAgentEvent`), not through
+            // the claude callback.
+            if ty == "diagnostic" {
+                if self.send(pending, "agent", &ev) {
+                    *deadline = None;
+                    self.flush(pending);
+                } else if deadline.is_none() && !pending.is_empty() {
+                    *deadline = Some(
+                        tokio::time::Instant::now() + Duration::from_millis(persist::FLUSH_MS),
+                    );
+                }
+                continue;
+            }
             if ty == "error" {
                 if self.run.lock().cancel_requested || seen.stream_error.is_some() {
                     continue;

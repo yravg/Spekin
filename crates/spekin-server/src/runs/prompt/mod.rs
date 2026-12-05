@@ -18,6 +18,7 @@
 pub(crate) mod od_next;
 pub(crate) mod od_next_follow;
 mod redact;
+pub(crate) use redact::redact_prompt_text;
 mod telemetry;
 
 use std::sync::OnceLock;
