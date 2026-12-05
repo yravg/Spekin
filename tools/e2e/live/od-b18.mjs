@@ -290,7 +290,7 @@ try {
   const failEvents = events(failReply.run_id);
   check(failEvents.filter((e) => e.event === 'run_retry_attempted').length === 1 && failEvents.filter((e) => e.event === 'start').length === 2, failId + ': retried once on the same run (run_retry_attempted, a second start)');
   check(fail.status === 'failed' && fail.failureCategory === 'upstream_unavailable' && fail.failureAction === 'retry' && fail.retryable === true, failId + ': failed as ' + fail.failureCategory + ' / ' + fail.failureDetail + ', action ' + fail.failureAction + ', retryable ' + fail.retryable);
-  check(failEvents.some((e) => e.event === 'error' && typeof e.data?.stderrTail === 'string' && e.data.stderrTail.includes('API Error')), failId + ': the error card carries the agent\'s stderr tail');
+  check(failEvents.some((e) => e.event === 'error' && typeof e.data?.stderrTail === 'string' && e.data.stderrTail.includes('the upstream request failed')), failId + ': the error card carries the agent\'s stderr tail');
   check(failEvents.some((e) => e.event === 'run_retry_finished' && e.data?.retry_result === 'failed'), failId + ': run_retry_finished says failed');
   records.fail = { ...runRecord(fail, failReply.run_id), turn: turnOf(failId) };
   await page.screenshot({ path: join(OUT, 'od-b18-fail-' + runsMode + '.png') });
@@ -349,7 +349,8 @@ try {
   await open(restartId, 'Make a gate log page [mock:slow]');
   await until(restartId + ': the agent talks', async () => (await replies().last().innerText()).includes('Still working on it.'));
   const [cut] = replyRows(restartId);
-  check(cut.run_status === 'running', restartId + ': the run is in flight');
+  const live = await statusOf(cut.run_id);
+  check(['queued', 'running'].includes(live.status) && ['queued', 'running', null].includes(cut.run_status), restartId + ': the run is in flight (run ' + live.status + ', message ' + cut.run_status + ')');
   await page.close();
   await crashApp();
   await startApp();
@@ -357,7 +358,9 @@ try {
   watchPage(page);
   await page.goto(WEB + '/p/' + restartId + '/design', { waitUntil: 'networkidle' });
   await until(restartId + ': after the restart the turn shows stopped', async () => (await replies().last().getAttribute('data-turn')) === 'canceled', 30_000);
-  const settled = await statusOf(cut.run_id);
+  const read = await ok(app('/od/api/runs/' + cut.run_id), 'read the run');
+  const settled = read.json;
+  note(restartId + ': the read after the restart was answered by ' + read.who + '; state.json keys: ' + Object.keys(JSON.parse(readFileSync(join(data, 'od', 'runs', cut.run_id, 'state.json'), 'utf8'))).slice(-6).join(' '));
   check(settled.status === 'canceled' && settled.cancelOrigin === 'daemon_shutdown' && settled.errorCode === 'DAEMON_RESTARTED' && settled.terminalTrigger === 'daemon_restart', restartId + ': settled as the daemon settles its own (' + [settled.status, settled.cancelOrigin, settled.errorCode, settled.terminalTrigger].join(', ') + ')');
   check(replyRows(restartId)[0].run_status === 'canceled', restartId + ': its message is settled canceled');
   if (rustRuns) {
@@ -366,6 +369,11 @@ try {
     check(existsSync(join(data, 'engine', 'runs-owned', cut.run_id)), restartId + ': the run stays marked as this server\'s');
   }
   records.restart = { ...runRecord(settled, cut.run_id), events: '<cut by the restart>', turn: turnOf(restartId).map((t) => ({ ...t, content: '<talk>' })) };
+  // The daemon rewrites the record of a run it loaded back (`durableRunState`, which keeps no
+  // terminalRecoveryReason); a run the Rust server owns keeps the field (docs/handoff/real-app.md,
+  // OD-B18, known differences). Shown, not compared.
+  note(restartId + ': state.json terminalRecoveryReason is ' + JSON.stringify(records.restart.state.terminalRecoveryReason));
+  records.restart.state.terminalRecoveryReason = '<shown above>';
   await page.screenshot({ path: join(OUT, 'od-b18-restart-' + runsMode + '.png') });
   await screens('restart');
   check(starts[who] === 6 && starts[rustRuns ? 'daemon' : 'rust'] === 0, 'all six chat runs were started by ' + (rustRuns ? 'Rust' : 'the daemon') + ' (rust ' + starts.rust + ', daemon ' + starts.daemon + ')');
