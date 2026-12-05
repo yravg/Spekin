@@ -425,6 +425,11 @@ async function derive(input) {
       ? { refused: true }
       : { enabled: enabledServers.map(server), connected: enabledServers.filter((s) => typeof tokens[s.id] === 'string').map(server) };
     if (!refresh) derived.connectedMcp = record.mcp.connected.map((s) => (s.label === null ? { id: s.id } : s));
+    // OD-B19: the project `.mcp.json` claude gets (server.ts 14146-14183): this text, or unlinked when null.
+    if (!refresh) {
+      const claude = mcpConfig.buildClaudeMcpJson(enabledServers, tokens);
+      record.mcpJson = claude ? JSON.stringify(claude, null, 2) : null;
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -589,6 +594,62 @@ for (const [name, input] of [
   ['MCP token to refresh, server disabled', said('Make a gate log page', { data: [mcpServers, mcpTokenFile({ 'yard-off': { accessToken: 'meranti-access-1', refreshToken: 'meranti-refresh-1', expiresAt: NOW - 1 } })] })],
 ]) {
   derivations.push({ name, input, derived: (await derive(input)).record });
+}
+// OD-B19: the project `.mcp.json` for claude (mcp-config.ts buildClaudeMcpJson, mergeAuthHeader,
+// effectiveMcpAuthMode), derivation only.
+const mcpFile = (servers) => ({ path: 'mcp-config.json', content: JSON.stringify({ servers }) });
+const claudeSets = [
+  ['stdio servers', [
+    { id: 'yard-files', command: '  node  ', args: ['yard.js', 3, '--crane', ''], env: { YARD: 'meranti', BLANK: '  ', '  ': 'x', __proto__: 'p', NUM: 5, 10: 'ten', 2: 'two', QUOTE: 'say "hi"\n\ttab \u0001 🚢 \\ end' } },
+    { id: 'yard-bare', transport: 'stdio', command: 'yard-mcp', args: [], env: {} },
+    { id: 'yard-noargs', command: 'yard-mcp', args: 'not a list', env: ['not', 'a', 'map'] },
+  ], {}],
+  ['remote servers with headers', [
+    { id: 'meranti-gate', transport: 'http', url: 'https://mcp.meranti-yard.example/mcp', headers: { 'X-Yard': 'east', 'X-Blank': ' ' } },
+    { id: 'yard-sse', transport: 'sse', url: 'https://sse.meranti-yard.example/stream?shift=night#top', headers: { 'X-Crane': 'C1' } },
+    { id: 'yard-local', transport: 'http', url: 'http://127.0.0.1:7011/mcp', headers: { 'X-Local': '1' } },
+  ], { 'meranti-gate': { accessToken: 'meranti-access-1' }, 'yard-sse': { accessToken: 'meranti-access-2' }, 'yard-local': { accessToken: 'meranti-access-3' } }],
+  ['oauth tokens merged', [
+    { id: 'yard-plain', transport: 'http', url: 'https://plain.meranti-yard.example/' },
+    { id: 'yard-blank-auth', transport: 'http', url: 'https://blank.meranti-yard.example/', headers: { Authorization: '   ', 'X-After': 'a' } },
+    { id: 'yard-pinned', transport: 'sse', url: 'https://pinned.meranti-yard.example/', headers: { Authorization: 'Bearer meranti-user-pinned' } },
+    { id: 'yard-pinned-lower', transport: 'http', url: 'https://lower.meranti-yard.example/', headers: { authorization: 'Token meranti-user', 'X-B': 'b' } },
+    { id: 'yard-none', transport: 'http', url: 'https://none.meranti-yard.example/', authMode: 'none' },
+    { id: 'yard-loop-oauth', transport: 'http', url: 'http://localhost:7012/', authMode: 'oauth' },
+    { id: 'yard-bad-mode', transport: 'http', url: 'https://mode.meranti-yard.example/', authMode: 'bearer' },
+    { id: 'yard-no-token', transport: 'http', url: 'https://notoken.meranti-yard.example/' },
+    { id: 'yard-stdio-token', command: 'yard-mcp' },
+    { id: 'yard-expired', transport: 'http', url: 'https://expired.meranti-yard.example/' },
+  ], {
+    'yard-plain': { accessToken: ' meranti-access-1 ' }, 'yard-blank-auth': { accessToken: 'meranti-access-2' }, 'yard-pinned': { accessToken: 'meranti-access-3' },
+    'yard-pinned-lower': { accessToken: 'meranti-access-4' }, 'yard-none': { accessToken: 'meranti-access-5' }, 'yard-loop-oauth': { accessToken: 'meranti-access-6' },
+    'yard-bad-mode': { accessToken: 'meranti-access-7' }, 'yard-stdio-token': { accessToken: 'meranti-access-8' }, 'yard-expired': { accessToken: 'meranti-access-9', expiresAt: NOW - 1 },
+  }],
+  ['URLs as the daemon writes them', [
+    { id: 'yard-case', transport: 'http', url: 'HTTPS://Caps.Meranti-Yard.example' },
+    { id: 'yard-port80', transport: 'http', url: 'http://port.meranti-yard.example:80/a/b' },
+    { id: 'yard-port443', transport: 'sse', url: 'https://port.meranti-yard.example:0443/p?q=1#f' },
+    { id: 'yard-port', transport: 'http', url: 'https://port.meranti-yard.example:08443/Mixed/Case?A=B&c=%41#Frag' },
+    { id: 'yard-empty-query', transport: 'http', url: 'https://q.meranti-yard.example?#' },
+    { id: 'yard-ip', transport: 'http', url: 'http://10.0.4.17:9000' },
+  ], {}],
+  ['disabled servers only', [
+    { id: 'yard-off', transport: 'http', url: 'https://off.meranti-yard.example/', enabled: false },
+    { id: 'yard-off-stdio', command: 'yard-mcp', enabled: false },
+  ], {}],
+  ['numeric ids and duplicates', [
+    { id: 'zeta', command: 'z' },
+    { id: '42', command: 'forty-two' },
+    { id: '7', transport: 'http', url: 'https://seven.meranti-yard.example/' },
+    { id: 'zeta', command: 'dupe' },
+    { id: 'alpha', command: 'a', enabled: false },
+    { id: 'Alpha', command: 'A' },
+  ], { 7: { accessToken: 'meranti-access-7' } }],
+  ['no servers', [], {}],
+];
+for (const [name, servers, tokens] of claudeSets) {
+  const input = said('Make a gate log page', { data: [mcpFile(servers), mcpTokenFile(tokens)] });
+  derivations.push({ name: 'claude .mcp.json: ' + name, input, derived: (await derive(input)).record });
 }
 // The recall pieces alone: the latest TodoWrite input of a message's persisted events, the plan it
 // recalls and the block it renders (contracts/prompts/todo-recall.ts).

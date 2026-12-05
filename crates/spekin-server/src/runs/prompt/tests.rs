@@ -234,6 +234,11 @@ fn derive(name: &str, i: &Value, record: &Value) -> Derived {
         record["mcp"]["connected"],
         "{name}: connected MCP"
     );
+    assert_eq!(
+        mcp::claude_mcp_json(&mcp).as_deref(),
+        record["mcpJson"].as_str(),
+        "{name}: .mcp.json"
+    );
     Derived {
         signals,
         memory,
@@ -246,8 +251,8 @@ fn derive(name: &str, i: &Value, record: &Value) -> Derived {
 fn derivations_alone_are_the_daemons() {
     let golden = golden();
     let list = golden["derivations"].as_array().expect("derivations");
-    assert!(list.len() >= 2);
-    let mut refused = 0;
+    assert!(list.len() >= 9);
+    let (mut refused, mut written, mut unlinked) = (0, 0, 0);
     for d in list {
         let (name, i, record) = (
             d["name"].as_str().unwrap_or_default(),
@@ -266,9 +271,66 @@ fn derivations_alone_are_the_daemons() {
                 record["mcp"]["connected"],
                 "{name}"
             );
+            let file = mcp::claude_mcp_json(&got);
+            assert_eq!(
+                file.as_deref(),
+                record["mcpJson"].as_str(),
+                "{name}: .mcp.json"
+            );
+            if file.is_some() {
+                written += 1;
+            } else {
+                unlinked += 1;
+            }
         }
     }
-    assert!(refused >= 1);
+    assert!(
+        refused >= 1 && written >= 5 && unlinked >= 2,
+        "{refused} {written} {unlinked}"
+    );
+}
+
+/// OD-B19: a URL is written as `new URL(url).toString()` writes it, dropped when it is not http(s),
+/// and refused when this port would have to guess.
+#[test]
+fn mcp_urls_are_the_daemons_or_refused() {
+    let ok = |u: &str| mcp::http_url(u).expect(u);
+    assert_eq!(
+        ok("HTTP://Yard.Example:80").as_deref(),
+        Some("http://yard.example/")
+    );
+    assert_eq!(ok("ftp://yard.example/"), None);
+    assert_eq!(ok("not a url"), None);
+    for unsure in [
+        "http:yard.example",
+        "https://[::1]/",
+        "https://user@yard.example/",
+        "https://yard.example/a/../b",
+        "https://yard.example/a b",
+        "https://010.0.0.1/",
+        "https://yard.example:99999/",
+        "https://xn--yard.example/",
+    ] {
+        assert!(mcp::http_url(unsure).is_err(), "{unsure}");
+    }
+}
+
+/// OD-B19: `.mcp.json` goes only into a directory under the projects root.
+#[test]
+fn mcp_json_is_written_only_under_the_projects_root() {
+    let sep = std::path::MAIN_SEPARATOR;
+    let root = format!("{sep}data{sep}projects");
+    assert!(mcp::managed_project_cwd(
+        &format!("{root}{sep}meranti"),
+        &root
+    ));
+    assert!(!mcp::managed_project_cwd(&root, &root));
+    assert!(!mcp::managed_project_cwd(
+        &format!("{root}-other{sep}x"),
+        &root
+    ));
+    assert!(!mcp::managed_project_cwd("", &root));
+    assert!(!mcp::managed_project_cwd(&format!("{root}{sep}x"), ""));
 }
 
 /// OD-B19: the exact detectors agree with the daemon on every recorded text.
