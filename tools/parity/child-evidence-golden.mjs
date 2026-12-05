@@ -253,7 +253,7 @@ add('child tool names that are not safe', [
 ]);
 add('prompt redacted', [
   init(),
-  assistant('msg_1', [task('toolu_t1', { prompt: 'Read /Users/meranti/yard/gate.csv with key sk-ant-api03-' + 'A'.repeat(40) + ' and token ghp_' + 'b'.repeat(36) + ' then C:\\Yard\\gate.csv' })], { stop: 'tool_use' }),
+  assistant('msg_1', [task('toolu_t1', { prompt: 'Read /Users/meranti/yard/gate.csv with key sk-test-' + 'A'.repeat(30) + ' and token gho_' + 'b'.repeat(36) + ' then C:\\Yard\\gate.csv' })], { stop: 'tool_use' }),
   user([result('toolu_t1')], { result: done() }),
 ]);
 add('prompt truncated', [
