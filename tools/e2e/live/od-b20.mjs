@@ -6,9 +6,9 @@
 //   2. A deck turn, a media turn and a form's answers in its chat (Spekin draws no form; the answers are
 //      typed in the form OpenDesign sends them): Rust's with rust since OD-B20.
 //   3. A comment: Edit element on the preview, a change to the heading (commentAttachments), and a
-//      reference: one image on References, then Learn style (attachments). Card A4 is not ported:
-//      the daemon's in both modes, and Rust says so on served-run-start.
-//   4. Counts which server started each run (rust 4 + daemon 2 with rust; daemon 6 with daemon), writes
+//      reference: one image on References, then Learn style (attachments). OD-B21: both are Rust's
+//      with rust (card A4).
+//   4. Counts which server started each run (rust 6 with rust; daemon 6 with daemon), writes
 //      what the project's turns left (replies, run records, journals, files, the binding, the stored
 //      intent signals) to tools/e2e/out/od-b20-<mode>.json and compares it with the other mode's.
 //   5. 0 page errors, no sideways scroll, and Ctrl+C leaves no process.
@@ -342,7 +342,7 @@ try {
   check(sent.at(-1)?.currentPrompt === form, 'the chat sent the answers as the current prompt');
   await page.screenshot({ path: join(OUT, 'od-b20-chat-' + runsMode + '.png') });
 
-  // 3. A comment on an element (Edit element on the preview): commentAttachments, card A4, the daemon's.
+  // 3. A comment on an element (Edit element on the preview): commentAttachments. OD-B21: Rust's with rust.
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Preview' }).click();
   await work.getByRole('button', { name: 'Edit element', exact: true }).click();
   await until('the picking preview is ready', async () => (await page.locator('.ap-live-pickhint').innerText()) === 'Click a part of the page.');
@@ -350,31 +350,31 @@ try {
     await preview.locator('#title').click();
     return (await page.locator('.ap-live-ask p').innerText()).includes('h1');
   });
-  await asked('a turn with a comment attachment', id, 'Change the heading', { commentAttachments: [{ selector: 'body > h1:nth-of-type(1)' }] }, false);
+  await asked('a turn with a comment attachment', id, 'Change the heading', { commentAttachments: [{ id: 'c-1', order: 1, filePath: 'index.html', elementId: 'title', selector: 'body > h1:nth-of-type(1)', comment: 'Steel tonnage, Meranti Yard' }] }, rustRuns);
   await page.locator('.ap-live-ask').getByRole('textbox', { name: 'What should change about this element?' }).fill('Steel tonnage, Meranti Yard');
   await page.keyboard.press('Enter');
   await ended('comment turn', 5);
-  await startedBy('comment turn', 'daemon');
+  await startedBy('comment turn', who);
   check(sent.at(-1)?.commentAttachments?.length === 1, 'the chat sent the marked element (commentAttachments)');
   await page.screenshot({ path: join(OUT, 'od-b20-comment-' + runsMode + '.png') });
 
-  // A reference image, then Learn style (attachments, card A4): the daemon's.
+  // A reference image, then Learn style (attachments). OD-B21: Rust's with rust.
   await page.goto(WEB + '/p/' + id + '/design?artifact=references', { waitUntil: 'networkidle' });
   const chooser = page.waitForEvent('filechooser');
   await work.getByRole('button', { name: 'Choose files' }).click();
   await (await chooser).setFiles([{ name: 'meranti-tracker.png', mimeType: 'image/png', buffer: screenshot([10, 125, 85], [232, 241, 251]) }]);
   await until('the image is added', async () => (await work.locator('[data-upload="added"]').count()) === 1);
-  await asked('a turn with a reference attachment', id, 'Learn style from 1 reference', { attachments: ['references/meranti-tracker.png'] }, false);
+  await asked('a turn with a reference attachment', id, 'Learn style from 1 reference', { attachments: ['references/meranti-tracker.png'] }, rustRuns);
   await work.getByRole('button', { name: /^Learn style from 1 reference/ }).click();
   await ended('reference turn', 6);
-  await startedBy('reference turn', 'daemon');
+  await startedBy('reference turn', who);
   check(sent.at(-1)?.attachments?.length === 1, 'the chat sent the reference (attachments)');
   await page.screenshot({ path: join(OUT, 'od-b20-reference-' + runsMode + '.png') });
   records.project = await projectRecord(id);
   records.signals = { stored: rows('SELECT intent_signals_json AS s FROM conversations WHERE project_id = ? ORDER BY created_at', id).map((r) => r.s) };
 
   note('run starts: rust ' + starts.rust + ', daemon ' + starts.daemon);
-  check(starts.rust === (rustRuns ? 4 : 0) && starts.daemon === (rustRuns ? 2 : 6), 'Rust started ' + starts.rust + ' and the daemon ' + starts.daemon + ' of the 6 runs, as SPEKIN_ENGINE_RUNS=' + runsMode + ' says');
+  check(starts.rust === (rustRuns ? 6 : 0) && starts.daemon === (rustRuns ? 0 : 6), 'Rust started ' + starts.rust + ' and the daemon ' + starts.daemon + ' of the 6 runs, as SPEKIN_ENGINE_RUNS=' + runsMode + ' says');
   check(failed.length === 0, 'no run call failed in the browser' + (failed.length ? ': ' + failed.join(' ; ') : ''));
   check(pageErrors.length === 0, 'Spekin\'s screens: 0 page errors' + (pageErrors.length ? ': ' + pageErrors.join(' | ') : ''));
   const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);

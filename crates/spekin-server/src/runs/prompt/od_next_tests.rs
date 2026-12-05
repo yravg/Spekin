@@ -59,6 +59,8 @@ fn input<'a>(i: &'a Value, x: &'a Extra) -> Input<'a> {
         memory_body: x.derived.as_ref().map_or("", |d| d.memory.body.as_str()),
         craft: x.derived.as_ref().and_then(|d| d.craft.as_ref()),
         connected_mcp: &x.mcp,
+        attachments: s("attachments").unwrap_or_default(),
+        request_input_facts: s("requestInputFacts").unwrap_or_default(),
     }
 }
 
@@ -217,6 +219,8 @@ fn xml_text_is_split_around_cdata_ends_and_refused_with_forbidden_characters() {
         memory_body: "",
         craft: None,
         connected_mcp: "",
+        attachments: "",
+        request_input_facts: "",
     };
     let split = compose(&base("a ]]> b\r\nc")).expect("composed").prompt;
     assert!(split.contains("<![CDATA[a ]]]]><![CDATA[> b\nc]]>"));

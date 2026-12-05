@@ -153,6 +153,12 @@ pub(crate) struct Input<'a> {
     /// OD-B20 (card 3i): `renderConnectedExternalMcpDirective` of the enabled external MCP servers
     /// holding a live token, the `connected_external_mcp` slot; empty when none.
     pub connected_mcp: &'a str,
+    /// OD-B21 (card A4): `serializeOdNextAttachmentFactsV1` of the task's frozen attachments, the
+    /// `task_metadata/attachments` slot; empty when none.
+    pub attachments: &'a str,
+    /// OD-B21: `serializeOdNextWorkspaceInputFactsV1` (comments, MCP servers, linked folders), the
+    /// `context/request_input_facts` slot; empty when the request carried none of them.
+    pub request_input_facts: &'a str,
 }
 
 /// The bundle and the records a start that sends it keeps.
@@ -627,6 +633,8 @@ fn tree(input: &Input<'_>, system_prompt: Option<&str>) -> Result<Node, String> 
         return Err("no applied snapshot or OpenDesign checkout".into());
     }
     let mut task_metadata = vec![text("task_type", &a.task_type)?];
+    // OD-B21 (card A4): the frozen attachments' identities.
+    task_metadata.extend(optional("attachments", input.attachments));
     task_metadata.extend(optional(
         "task_configuration",
         &task_configuration(input.locale, input.model)?,
@@ -653,6 +661,8 @@ fn tree(input: &Input<'_>, system_prompt: Option<&str>) -> Result<Node, String> 
         &runtime_tool_prompt(input.daemon_url, true),
     ));
     context.extend(optional("stable_request_context", &stable_context(input)?));
+    // OD-B21 (card A4): the comment count and the workspace facts.
+    context.extend(optional("request_input_facts", input.request_input_facts));
     // OD-B20 (card 3i): the connected external MCP servers.
     context.extend(optional("connected_external_mcp", input.connected_mcp));
     // OD-B19 (A3): the body's `systemPrompt` (a project's design-system instructions) after the
@@ -898,6 +908,8 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
             memory_body: &memory_body,
             craft: craft.as_ref(),
             connected_mcp: &connected_mcp,
+            attachments: s("attachments").unwrap_or_default(),
+            request_input_facts: s("requestInputFacts").unwrap_or_default(),
         },
         s("systemPrompt"),
     );

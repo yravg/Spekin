@@ -3,7 +3,8 @@
 // SPEKIN_ENGINE_RUNS names (daemon by default; rust needs SPEKIN_ENGINE_ROUTES=rust, the default).
 //   1. The Rust server says whether it takes a start: with rust, a plain project's first turn and
 //      (OD-B19) a Spekin project's (made with metadata, on the OD Next path), never a turn it does not
-//      compose at 100% (a turn with an attachment, card A4; an OD Next deck turn until OD-B20), and
+//      compose at 100% (a reference to a file that is not in the project: the freeze refuses it,
+//      OD-B21; an OD Next deck turn until OD-B20), and
 //      nothing at all with daemon.
 //   2. Spekin's chat on a plain project: the reply streams in, the run ends succeeded, and the daemon
 //      reads the turn back from the shared database and the run folder (one writer, both readers).
@@ -204,9 +205,10 @@ try {
   const spekinAnswer = await ask(turn('b9-spekin', 'Make a gate log page'));
   // OD-B19: a Spekin project's turn is Rust's with rust (it was the daemon's until OD-B18).
   check(spekinAnswer.served === rustRuns, 'a Spekin project (with metadata) is ' + (rustRuns ? 'taken by Rust' : 'left to the daemon: ' + spekinAnswer.reason));
-  // OD-B20: an OD Next deck turn is Rust's now (run card 3h); a turn with an attachment (card A4) is not.
+  // OD-B21: a reference to a file that is in the project is Rust's. This file is not, so the freeze
+  // refuses it and the turn stays the daemon's (the same automatic fallback the daemon takes).
   const attachedAnswer = await ask({ ...turn('b9-spekin', 'Use this photo of the gate'), attachments: ['references/gate.png'] });
-  check(attachedAnswer.served === false, 'a turn with an attachment is left to the daemon: ' + attachedAnswer.reason);
+  check(attachedAnswer.served === false, 'a reference to a missing file is left to the daemon: ' + attachedAnswer.reason);
   const direct = await rust('/od/api/runs', { method: 'POST', body: { ...turn('b9-spekin', 'Use this photo of the gate'), attachments: ['references/gate.png'] } });
   check(direct.status === 501, 'and a start Rust does not take is refused when sent to it directly (501)');
 

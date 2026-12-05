@@ -247,6 +247,11 @@ function compose(input, derived = {}) {
   const hostProtocol = contracts.renderChatTurnHostProtocolInstructions(input.doneKey, 'ordinary', typeof input.locale === 'string' ? input.locale : undefined);
   const cwdHint = pi.formatDesignFilesWorkspaceHint(input.cwd, input.files, input.folders);
   // OD-B17 (card 4d): a later turn carries the task list an earlier turn last declared.
+  // OD-B21 (card A4): the references kept (resolveSafeProjectAttachments, given here) and the comments as sent.
+  const safeAttachments = input.attachments ?? [];
+  const safeComments = pi.normalizeCommentAttachments(input.comments ?? []);
+  const attachmentHint = pi.formatProjectAttachmentHint(safeAttachments);
+  const commentHint = pi.renderCommentAttachmentHint(safeComments);
   const userRequestPrompt = srv.composeChatUserRequestForAgent(input.message, input.currentPrompt, { skipTranscript: resuming, ...(input.taskList ? { previousTurnTaskList: input.taskList } : {}), ...(input.continuation !== undefined ? { resumeContinuationOriginalRequest: input.continuation } : {}) });
   const { composedPrompt, clientInstructionPrompt } = pi.composeChatAgentTextPayload({
     formOverride,
@@ -263,8 +268,8 @@ function compose(input, derived = {}) {
     linkedDirectoryReferences: '',
     echoGuard: ECHO_GUARD,
     requestOrStageText: userRequestPrompt,
-    projectAttachmentReferences: '',
-    commentAttachmentReferences: '',
+    projectAttachmentReferences: attachmentHint,
+    commentAttachmentReferences: commentHint,
     imageReferences: '',
     strategyInputStage: null,
   });
@@ -285,8 +290,8 @@ function compose(input, derived = {}) {
       { kind: 'pluginStagePrompt', content: '' },
       { kind: 'cwdHint', content: cwdHint, metadata: input.cwd ? [input.cwd] : [] },
       { kind: 'linkedDirsHint', content: '', metadata: [] },
-      { kind: 'attachments', content: '', metadata: [] },
-      { kind: 'commentAttachments', content: '', metadata: [] },
+      { kind: 'attachments', content: attachmentHint, metadata: safeAttachments },
+      { kind: 'commentAttachments', content: commentHint, metadata: safeComments },
       { kind: 'promptImagePaths', content: '', metadata: [] },
     ],
   });
@@ -367,6 +372,25 @@ for (const [i, taskList] of taskLists.entries()) {
     const input = { locale: i === 2 ? 'zh-CN' : null, userInstructions: '', daemonUrl: 'http://127.0.0.1:61535', toolToken: true, doneKey: 'bcae58e337436a2d', cwd: cwds[0], files: [], folders: [], message, currentPrompt: message, resume, taskList };
     cases.push({ name: 'task list ' + i + (resume ? ' resumed' : ''), input, ...compose(input) });
   }
+}
+
+// ---- OD-B21 (card A4): turns with Spekin's references (attachments) and comments (Edit element) ----
+// Comments as Spekin's frame edit sends them (apps/web/src/data/frame-edit.ts), and the shapes the
+// daemon's normaliser folds (no id, no order, blank fields, long text cut, a computed style, a query).
+const meranti = (over = {}) => ({ id: 'c-1', order: 1, filePath: 'gate-log.html', elementId: 'crane-table', selector: 'main > table.crane', label: 'Crane table', comment: 'Make the crane column wider', currentText: 'Crane  Bay\n Shift', pagePosition: { x: 12.4, y: 80.5, width: 640, height: 220.49 }, htmlHint: '<table class="crane">', ...over });
+const referenceTurns = [
+  { name: 'one image reference', attachments: ['references/gate-photo.png'] },
+  { name: 'references in order', attachments: ['references/gate-photo.png', 'notes/yard plan.pdf', 'a.md'] },
+  { name: 'one comment', comments: [meranti()] },
+  { name: 'comments sorted, defaults', comments: [meranti({ id: '', order: 3, label: '', currentText: '', htmlHint: '' }), meranti({ id: 'c-2', order: 1.5, comment: '', intent: '  widen\tthe   bay column  ' }), { filePath: 'x.html', elementId: 'no-selector' }, 'skip me', null] },
+  { name: 'comment long text and style', comments: [meranti({ currentText: 'Bay '.repeat(80), htmlHint: '<td data-crane="'.repeat(20), style: { color: ' #123 ', fontSize: '14px', bogus: 'x', paddingTop: ' ', borderRadius: 'r'.repeat(130) } })] },
+  { name: 'comment as a query', comments: [meranti({ commentContext: 'query', source: 'board-batch', order: -4 })] },
+  { name: 'references and a comment', attachments: ['references/gate-photo.png'], comments: [meranti()], resume: { stored: 'same' } },
+];
+for (const t of referenceTurns) {
+  const message = 'Change the crane table in gate-log.html: make it wider';
+  const input = { locale: null, userInstructions: '', daemonUrl: 'http://127.0.0.1:61535', toolToken: true, doneKey: 'bcae58e337436a2d', cwd: cwds[0], ...fileSets.some, message, currentPrompt: message, resume: t.resume ?? null, ...(t.attachments ? { attachments: t.attachments } : {}), ...(t.comments ? { comments: t.comments } : {}) };
+  cases.push({ name: 'references: ' + t.name, input, ...compose(input) });
 }
 
 // ---- OD-B19 (card 3c): turns whose prompt reads what startChatRun derives for them ----
@@ -797,6 +821,10 @@ const odNextGoldenPath = resolve(root, 'crates/spekin-server/src/runs/golden/od_
 const odNextTurnPath = resolve(root, 'crates/spekin-server/tests/fixtures/od-b11-daemon-bundle.json');
 // The OpenDesign checkout (the head names the bundled plugin's files under it) and a made-up one.
 const OD_ROOT = resolve(root, 'vendor/open-design');
+// OD-B21: a generated 4x3 PNG (tools/parity/task-inputs-golden.mjs makes the same) and a comment as
+// Spekin's frame edit sends it.
+const GATE_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg==';
+const MERANTI_COMMENT = { id: 'c-1', order: 1, filePath: 'gate-log.html', elementId: 'crane-table', selector: 'main > table.crane', label: 'Crane table', comment: 'Make the crane column wider', currentText: 'Crane Bay', pagePosition: { x: 12, y: 80, width: 640, height: 220 }, htmlHint: '<table class="crane">' };
 const FICTIONAL_ROOT = '/opt/meranti/open-design';
 
 /** Real first turns on the compiled daemon, rollout on (its default), the mock claude as the agent. */
@@ -815,6 +843,11 @@ const REAL = [
   { name: 'form answers, generic', message: '[form answers: crew]\n- Shift: night [mock:md]' },
   { name: 'memory', message: 'Show the notes of the gate log [mock:md]', data: () => memorySets.small },
   { name: 'mcp connected', message: 'Make a gate log page [mock:md]', data: () => [realMcpServers, realMcpTokens] },
+  // OD-B21 (card A4): Spekin's references (Learn style, Use references: attachments) and comments (Edit
+  // element: commentAttachments); `project` files go into the project folder before the turn.
+  { name: 'image reference', message: 'Use the gate photo as the style reference [mock:md]', project: [{ path: 'references/gate-photo.png', b64: GATE_PNG }], attachments: ['references/gate-photo.png'] },
+  { name: 'comment', message: 'Change the crane table in gate-log.html: make it wider [mock:md]', comments: [MERANTI_COMMENT] },
+  { name: 'references and a comment', message: 'Match the photo and widen the crane table [mock:md]', project: [{ path: 'references/gate-photo.png', b64: GATE_PNG }, { path: 'notes/yard plan.txt', b64: Buffer.from('Meranti Yard, berth 4.\n').toString('base64') }], attachments: ['notes/yard plan.txt', 'references/gate-photo.png'], comments: [MERANTI_COMMENT, { ...MERANTI_COMMENT, id: 'c-2', order: 2, elementId: 'bay-list', selector: 'ul.bays' }] },
 ];
 // A connected external MCP server for a real turn (a token with no expiry) and one with no token.
 const realMcpServers = { path: 'mcp-config.json', content: JSON.stringify({ servers: [
@@ -863,22 +896,33 @@ async function recordOdNextTurns() {
         if (f.mtimeMs) utimesSync(path, f.mtimeMs / 1000, f.mtimeMs / 1000);
       }
       await post('/api/projects', { id, conversationId: id + '-chat', name: 'Meranti gate log ' + i });
+      for (const f of turn.project ?? []) {
+        const path = join(data, 'od', 'projects', id, f.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, Buffer.from(f.b64, 'base64'));
+      }
       const currentPrompt = turn.currentPrompt ?? turn.message;
-      const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message: turn.message, currentPrompt, userMessageId: id + '-ask', assistantMessageId: id + '-reply', clientRequestId: id, sessionMode: 'design', skillId: null, designSystemId: null, attachments: [], commentAttachments: [], model: turn.model ?? null, ...(turn.locale !== undefined ? { locale: turn.locale } : {}) };
+      const body = { agentId: 'claude', projectId: id, conversationId: id + '-chat', message: turn.message, currentPrompt, userMessageId: id + '-ask', assistantMessageId: id + '-reply', clientRequestId: id, sessionMode: 'design', skillId: null, designSystemId: null, attachments: turn.attachments ?? [], commentAttachments: turn.comments ?? [], model: turn.model ?? null, ...(turn.locale !== undefined ? { locale: turn.locale } : {}) };
       const { runId } = await post('/api/runs', body);
       await (await fetch(OD + '/api/runs/' + runId + '/events')).text();
       const db = new DatabaseSync(join(data, 'od', 'app.sqlite'), { readOnly: true });
       const row = db.prepare('SELECT snapshot_id, prompt_bundle_text FROM strategy_task_executions WHERE conversation_id = ?').get(id + '-chat');
       const frozen = db.prepare('SELECT payload_json FROM strategy_task_frozen_skill_packages WHERE task_execution_id = (SELECT task_execution_id FROM strategy_task_executions WHERE conversation_id = ?)').get(id + '-chat');
+      // OD-B21: the bundle's two fact slots from the daemon's frozen manifest.
+      const taskRow = db.prepare('SELECT task_execution_id FROM strategy_task_executions WHERE conversation_id = ?').get(id + '-chat');
       db.close();
       must(row && frozen, 'the daemon took ' + turn.name + ' on the OD Next path');
       const state = JSON.parse(readFileSync(join(data, 'od', 'runs', runId, 'state.json'), 'utf8'));
       for (const f of files) rmSync(join(data, 'od', f.path.split('/')[0]), { recursive: true, force: true });
+      const manifest = JSON.parse(readFileSync(join(data, 'od', 'od-next-task-inputs', taskRow.task_execution_id, 'manifest.json'), 'utf8'));
+      const attachmentFacts = contracts.serializeOdNextAttachmentFactsV1(manifest.requestInputFacts);
+      const workspaceFacts = contracts.serializeOdNextWorkspaceInputFactsV1(manifest.requestInputFacts);
+      must(Boolean(attachmentFacts) === Boolean(turn.attachments?.length) && Boolean(workspaceFacts) === Boolean(turn.attachments?.length || turn.comments?.length), 'the frozen facts of ' + turn.name);
       const doneKey = /<od-production-ready key="([0-9a-f]{16})" \/>/.exec(row.prompt_bundle_text)?.[1];
       must(doneKey, 'the done key of ' + turn.name);
       turns.push({
         name: turn.name,
-        input: { odRoot: OD_ROOT, locale: turn.locale ?? null, model: turn.model ?? null, userInstructions: turn.userInstructions ?? '', daemonUrl: OD, snapshotId: row.snapshot_id, doneKey, message: turn.message, currentPrompt, toolToken: true, data: files, nowMs: NOW, signals: { stored: null } },
+        input: { odRoot: OD_ROOT, locale: turn.locale ?? null, model: turn.model ?? null, userInstructions: turn.userInstructions ?? '', daemonUrl: OD, snapshotId: row.snapshot_id, doneKey, message: turn.message, currentPrompt, toolToken: true, data: files, nowMs: NOW, signals: { stored: null }, ...(attachmentFacts ? { attachments: attachmentFacts } : {}), ...(workspaceFacts ? { requestInputFacts: workspaceFacts } : {}) },
         bundle: row.prompt_bundle_text,
         promptTelemetry: state.promptTelemetry,
         promptCache: state.promptCache,
@@ -955,12 +999,12 @@ function composeOdNext(input, derived = {}) {
       recipeIdentity: { ...recipeIdentity, appliedSnapshot: input.snapshotId },
       runtimeFacts: '',
       taskType: parsedReal[0].taskMetadata.taskType,
-      attachments: '',
+      attachments: input.attachments ?? '',
       taskConfiguration: taskConfigText(input.locale, input.model),
       stableContext: stableContext(locale, input.userInstructions, { metadata: input.metadata, memoryBody: derived.memoryBody, craftBody: derived.craftBody, craftSections: derived.craftSections }),
       priorTranscript: input.priorTranscript ?? '',
       frozenSkillPackage: fsp.renderFrozenSkillRosterContext(emptyPackage),
-      requestInputFacts: '',
+      requestInputFacts: input.requestInputFacts ?? '',
       userSelectedSkills: fsp.resolveFrozenSkillBundleBodies(emptyPackage),
     },
     strategyInputStage: 'request',

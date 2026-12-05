@@ -899,7 +899,9 @@ pub(crate) fn task_configuration(
         .with("configuration", configuration))
 }
 
-/// `createOdNextTaskInputSnapshot`'s `manifest.json` for a turn with nothing attached.
+/// `createOdNextTaskInputSnapshot`'s `manifest.json` for a turn with nothing attached (the
+/// tests' reference; a create writes [`crate::runs::task_inputs::TaskInputs::manifest`]).
+#[cfg(test)]
 pub(crate) fn task_input_manifest(task_execution_id: &str, configuration: &Js) -> String {
     let facts = Js::obj()
         .with("schema", "open-design.od-next-request-input-facts/v1")
@@ -1030,6 +1032,9 @@ pub(crate) struct CreateTurn<'a> {
     pub memory_body: &'a str,
     pub craft: Option<&'a crate::runs::prompt::craft::Craft>,
     pub connected_mcp: &'a str,
+    /// OD-B21 (card A4): the turn's frozen references (and a follow-up's inherited files) and its
+    /// comment count.
+    pub inputs: &'a crate::runs::task_inputs::TaskInputs,
 }
 
 /// Everything a create writes and answers.
@@ -1059,6 +1064,10 @@ pub(crate) struct Created {
     pub memory_body: String,
     pub craft: Option<crate::runs::prompt::craft::Craft>,
     pub connected_mcp: String,
+    /// OD-B21 (card A4): the frozen task inputs and the two bundle slots they fill.
+    pub inputs: crate::runs::task_inputs::TaskInputs,
+    pub attachment_facts: String,
+    pub request_input_facts: String,
 }
 
 /// `projectStrategyTask` right after the create: one run, nothing timed yet.
@@ -1161,7 +1170,11 @@ pub(crate) fn plan(
         .unwrap_or_default();
     let package_hash = text(&binding, "packageHash").unwrap_or_default().to_owned();
     let configuration = task_configuration("discovery", turn.locale, turn.model)?;
-    let manifest = task_input_manifest(&minted.task_execution_id, &configuration);
+    let manifest = turn
+        .inputs
+        .manifest(&minted.task_execution_id, &configuration);
+    let attachment_facts = turn.inputs.attachment_facts();
+    let request_input_facts = turn.inputs.workspace_facts();
     let manifest_sha256 = sha256_hex(manifest.as_bytes());
     let snapshot_dir = turn
         .od_data
@@ -1184,6 +1197,8 @@ pub(crate) fn plan(
             memory_body: turn.memory_body,
             craft: turn.craft,
             connected_mcp: turn.connected_mcp,
+            attachments: &attachment_facts,
+            request_input_facts: &request_input_facts,
         },
         turn.system_prompt,
     )?;
@@ -1362,6 +1377,9 @@ pub(crate) fn plan(
         memory_body: turn.memory_body.to_owned(),
         craft: turn.craft.cloned(),
         connected_mcp: turn.connected_mcp.to_owned(),
+        inputs: turn.inputs.clone(),
+        attachment_facts,
+        request_input_facts,
     })
 }
 
@@ -1412,17 +1430,22 @@ pub(crate) fn write(db: &mut Connection, created: &Created) -> Result<(), String
     let root = created.snapshot_dir.parent().ok_or("no task input root")?;
     make_dir(root, true).map_err(|e| format!("od-next-task-inputs: {e}"))?;
     make_dir(&created.snapshot_dir, false).map_err(|e| format!("the task input folder: {e}"))?;
-    let frozen = make_dir(&created.snapshot_dir.join("attachments"), false).and_then(|()| {
-        write_read_only(
-            &created.snapshot_dir.join("manifest.json"),
-            created.manifest.as_bytes(),
-        )
-    });
     let undo = |why: String| {
         let _ = std::fs::remove_dir_all(&created.snapshot_dir);
         why
     };
-    frozen.map_err(|e| undo(format!("the task input manifest: {e}")))?;
+    make_dir(&created.snapshot_dir.join("attachments"), false)
+        .map_err(|e| undo(format!("the task input attachments: {e}")))?;
+    // OD-B21 (card A4): the frozen copies before the manifest that names them.
+    created
+        .inputs
+        .write_files(&created.snapshot_dir)
+        .map_err(undo)?;
+    write_read_only(
+        &created.snapshot_dir.join("manifest.json"),
+        created.manifest.as_bytes(),
+    )
+    .map_err(|e| undo(format!("the task input manifest: {e}")))?;
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(|e| undo(format!("the engine database: {e}")))?;
@@ -1499,6 +1522,16 @@ pub(crate) fn to_json(
     for (name, text) in &shells.files {
         files.set(&format!("projects/{project}/{name}"), Js::Str(text.clone()));
     }
+    // OD-B21 (card A4): the frozen copies, by their SHA-256.
+    for (rel, sha) in created.inputs.listed() {
+        files.set(
+            &format!(
+                "od-next-task-inputs/{}/{rel}",
+                created.minted.task_execution_id
+            ),
+            Js::Str(sha),
+        );
+    }
     Js::obj()
         .with("policy", created.policy.clone())
         .with("decision", created.decision.clone())
@@ -1574,6 +1607,23 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
         Ok(extras) => extras,
         Err(reason) => return refused(reason),
     };
+    // OD-B21 (card A4): the turn's references frozen, with the continued task's files.
+    let inherited = match v.get("continuedFrom").and_then(serde_json::Value::as_str) {
+        Some(task) => match crate::runs::task_inputs::inherited(&db, &od_data, task) {
+            Ok(files) => files,
+            Err(reason) => return refused(reason),
+        },
+        None => Vec::new(),
+    };
+    let inputs = match crate::runs::task_inputs::TaskInputs::freeze(
+        &od_data.join("projects").join(&ask.project),
+        &ask.attachments,
+        &inherited,
+        ask.comments_raw.as_array().map_or(0, Vec::len),
+    ) {
+        Ok(inputs) => inputs,
+        Err(reason) => return refused(reason),
+    };
     let minted = match v.get("minted").filter(|m| m.is_object()) {
         Some(m) => {
             let s = |key: &str| {
@@ -1615,6 +1665,7 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
         memory_body: &extras.memory,
         craft: extras.craft.as_ref(),
         connected_mcp: &extras.mcp,
+        inputs: &inputs,
     };
     let created = match plan(&Policy::from_process(), &turn, minted) {
         Ok(created) => created,
@@ -1629,11 +1680,15 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
             .iter()
             .map(|t| {
                 let n = |key: &str| t[key].as_f64().ok_or(format!("no stage {key}"));
+                let started_at = n("startedAt")?;
+                let completed_at = n("completedAt")?;
                 Ok(StageTimes {
                     row_id: t["rowId"].as_str().ok_or("no stage rowId")?.to_owned(),
-                    started_at: n("startedAt")?,
+                    started_at,
                     ended_at: n("endedAt")?,
-                    completed_at: n("completedAt")?,
+                    completed_at,
+                    started_stamp: t["startedStamp"].as_f64().unwrap_or(started_at),
+                    completed_stamp: t["completedStamp"].as_f64().unwrap_or(completed_at),
                 })
             })
             .collect::<Result<_, String>>()?,
@@ -1647,6 +1702,8 @@ pub(crate) fn create_json(input: &str) -> Result<String, String> {
                     started_at: now,
                     ended_at: now,
                     completed_at: now,
+                    started_stamp: now,
+                    completed_stamp: now,
                 }
             })
             .collect(),
@@ -1945,13 +2002,17 @@ fn pretty(value: &Js, depth: usize) -> String {
     }
 }
 
-/// One stage's instants: when it started, its devloop row ended and it completed, and the row's id.
+/// One stage's instants: when it started, its devloop row ended and it completed, the row's id,
+/// and the journal stamps of the two frames. The daemon takes those stamps a moment after the
+/// instants inside the frame, so a replay is given the stamps it observed.
 #[derive(Debug, Clone)]
 pub(crate) struct StageTimes {
     pub row_id: String,
     pub started_at: f64,
     pub ended_at: f64,
     pub completed_at: f64,
+    pub started_stamp: f64,
+    pub completed_stamp: f64,
 }
 
 /// `runPipeline` for the strategy's pipeline: every stage runs once (no `repeat`), its atoms are
@@ -1983,7 +2044,7 @@ pub(crate) fn pipeline(
                         .with("iteration", 0.0)
                         .with("startedAt", t.started_at),
                 )
-                .with("timestamp", t.started_at),
+                .with("timestamp", t.started_stamp),
         );
         rows.push(Row {
             table: "run_devloop_iterations",
@@ -2012,7 +2073,7 @@ pub(crate) fn pipeline(
                         .with("completedAt", t.completed_at)
                         .with("converged", true),
                 )
-                .with("timestamp", t.completed_at),
+                .with("timestamp", t.completed_stamp),
         );
     }
     Ok((frames, rows))

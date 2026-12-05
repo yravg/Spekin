@@ -34,12 +34,28 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
         let task_list = task_list(&i["taskList"]);
         // OD-B19: a turn with derived inputs is derived here too, and checked against the daemon's.
         let derived = (!case["derived"].is_null()).then(|| derive(name, i, &case["derived"]));
-        let extra = derived.as_ref().map_or_else(Extra::default, |d| Extra {
+        // OD-B21 (card A4): the references kept and the comments as sent, normalised here.
+        let attachments: Vec<String> = i["attachments"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let comments = crate::runs::references::normalize_comments(
+            &Js::parse(&i["comments"].to_string()).unwrap_or(Js::Null),
+        )
+        .expect(name);
+        let mut extra = derived.as_ref().map_or_else(Extra::default, |d| Extra {
             signals: d.signals,
             memory: d.memory.clone(),
             mcp_connected: &d.mcp.connected,
             resume_continuation_original_request: i["continuation"].as_str(),
+            ..Extra::default()
         });
+        extra.attachments = &attachments;
+        extra.comments = &comments;
         let turn = Turn {
             craft: derived.as_ref().and_then(|d| d.craft.as_ref()),
             system_prompt: i["systemPrompt"].as_str(),
