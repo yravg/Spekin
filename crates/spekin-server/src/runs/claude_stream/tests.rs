@@ -156,6 +156,7 @@ fn same(
 fn replay(bytes: &[u8], cuts: &[usize], suppress: bool) -> Vec<Js> {
     let mut parser = ClaudeStream::new(Options {
         suppress_html_artifacts_after_file_write: suppress,
+        observe_children: false,
     });
     let mut events = Vec::new();
     let mut from = 0;

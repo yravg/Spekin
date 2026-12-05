@@ -37,6 +37,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use super::claude_stream::child::Termination;
 use super::claude_stream::{ClaudeStream, Options, stamp_tool_timing};
 use super::js::Js;
 use super::live::{Frame, LiveRun, Record};
@@ -462,8 +463,8 @@ pub(crate) fn plain_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), Strin
 }
 
 /// OD-B13: the engine's records of a plain turn, the first or a later one. A later turn is taken
-/// when every earlier turn has ended and was folded into its message, and none of them declared a
-/// task list (the daemon recalls an unfinished one into the next prompt, which is not ported).
+/// when every earlier turn has ended and was folded into its message (OD-B17: a task list one of
+/// them declared is recalled into the prompt).
 pub(crate) fn turn_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String> {
     let fail = |e: rusqlite::Error| format!("the engine database: {e}");
     let turns: i64 = db
@@ -536,33 +537,8 @@ pub(crate) fn turn_in(db: &rusqlite::Connection, ask: &Ask) -> Result<(), String
     {
         return Err("a conversation with a turn whose events are not folded".into());
     }
-    let mut events = db
-        .prepare(
-            "SELECT events_json FROM messages WHERE conversation_id = ?1 AND role = 'assistant'",
-        )
-        .map_err(fail)?;
-    let lists: Vec<Option<String>> = events
-        .query_map([&ask.conversation], |r| r.get(0))
-        .map_err(fail)?
-        .collect::<Result<_, _>>()
-        .map_err(fail)?;
-    for list in lists.into_iter().flatten() {
-        let declared = serde_json::from_str::<Value>(&list)
-            .ok()
-            .and_then(|v| v.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .any(|e| {
-                e.get("kind").and_then(Value::as_str) == Some("tool_use")
-                    && is_todo_write(e.get("name").and_then(Value::as_str))
-            });
-        if declared {
-            return Err(
-                "a conversation whose earlier turn declared a task list (the daemon recalls it)"
-                    .into(),
-            );
-        }
-    }
+    // OD-B17 (card 4d): a task list an earlier turn declared is recalled into this turn's request
+    // (`compose`), as the daemon does.
     Ok(())
 }
 
@@ -1524,6 +1500,10 @@ impl Job {
         if help.contains("--thinking-display") {
             args.extend(["--thinking-display".into(), "summarized".into()]);
         }
+        // OD-B17: a claude run with a strategy task forwards its sub-agents' text (`observeNativeChildBehavior`).
+        if self.on_od_next() && help.contains("--forward-subagent-text") {
+            args.push("--forward-subagent-text".into());
+        }
         if let Some(model) = &self.ask.model {
             args.extend(["--model".into(), model.clone()]);
         }
@@ -1552,6 +1532,22 @@ impl Job {
         let files = entries(crate::files::disk::list(cwd, None));
         let folders = entries(crate::files::disk::folders(cwd));
         let cwd = cwd.to_string_lossy();
+        // OD-B17 (card 4d): the task list an earlier turn last declared (`previousTurnTaskList`); an
+        // OD Next run sends its bundle instead, which carries none.
+        let task_list = if self.on_od_next() {
+            Vec::new()
+        } else {
+            self.projects
+                .chat()
+                .map(|db| {
+                    prompt::todo_recall::for_conversation(
+                        &db,
+                        &self.ask.conversation,
+                        &self.ask.assistant_message,
+                    )
+                })
+                .unwrap_or_default()
+        };
         prompt::compose(&prompt::Input {
             locale: self.ask.locale.as_deref(),
             user_instructions: &self.ask.user_instructions,
@@ -1564,6 +1560,7 @@ impl Job {
             message: &self.ask.message,
             current_prompt: &self.ask.prompt,
             resume,
+            task_list: &task_list,
         })
     }
 
@@ -1839,8 +1836,11 @@ impl Job {
         }
         let mut stdout = child.stdout.take();
         let mut stderr = child.stderr.take();
+        // OD-B17 (card 4e-2): a claude run with a strategy task observes its sub-agents
+        // (`observeClaudeNativeChildBehavior`).
         let mut parser = ClaudeStream::new(Options {
             suppress_html_artifacts_after_file_write: true,
+            observe_children: self.on_od_next(),
         });
         let mut out_buf = vec![0_u8; 64 * 1024];
         let mut err_buf = vec![0_u8; 8 * 1024];
@@ -1890,22 +1890,25 @@ impl Job {
         };
         #[cfg(not(unix))]
         let signal = None;
-        // OD-B14: an OD Next claude run reports its sub-agent evidence when the child closes.
-        if self.on_od_next() {
-            let termination = if self.run.lock().cancel_requested {
-                "canceled"
-            } else if code == Some(0.0) && signal.is_none() && seen.stream_error.is_none() {
-                "complete"
-            } else {
-                "stream_incomplete"
-            };
+        // OD-B14, OD-B17 (card 4e-2): an OD Next claude run closes its sub-agents' evidence
+        // (`finishOpenChildEvidence`: the facts of those still open) and reports the coverage.
+        let termination = if self.run.lock().cancel_requested {
+            Termination::Canceled
+        } else if code == Some(0.0) && signal.is_none() && seen.stream_error.is_none() {
+            Termination::Complete
+        } else {
+            Termination::StreamIncomplete
+        };
+        let (facts, coverage) = parser.finish_children(termination, now());
+        self.handle(facts, pending, seen, &mut deadline).await;
+        if let Some(coverage) = coverage {
             self.send(
                 pending,
                 "agent",
                 &Js::obj()
                     .with("type", "diagnostic")
                     .with("name", "child_evidence_coverage_v1")
-                    .with("coverage", od_next_run::child_coverage(termination)),
+                    .with("coverage", coverage),
             );
         }
         (code, signal)
@@ -1925,6 +1928,19 @@ impl Job {
                 .and_then(Js::as_str)
                 .unwrap_or_default()
                 .to_owned();
+            // OD-B17: the sub-agent evidence facts go out as they are (`sendAgentEvent`), not through
+            // the claude callback.
+            if ty == "diagnostic" {
+                if self.send(pending, "agent", &ev) {
+                    *deadline = None;
+                    self.flush(pending);
+                } else if deadline.is_none() && !pending.is_empty() {
+                    *deadline = Some(
+                        tokio::time::Instant::now() + Duration::from_millis(persist::FLUSH_MS),
+                    );
+                }
+                continue;
+            }
             if ty == "error" {
                 if self.run.lock().cancel_requested || seen.stream_error.is_some() {
                     continue;

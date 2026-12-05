@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 
+use super::todo_recall::RecalledTodo;
 use super::*;
 
 const GOLDEN: &str = include_str!("../golden/prompt.json");
@@ -30,6 +31,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
         let i = &case["input"];
         let s = |key: &str| i[key].as_str().unwrap_or_default();
         let (files, folders) = (entries(&i["files"]), entries(&i["folders"]));
+        let task_list = task_list(&i["taskList"]);
         let resume = match i["resume"]["stored"].as_str() {
             None => None,
             Some(stored) => {
@@ -46,6 +48,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
                     message: s("message"),
                     current_prompt: s("currentPrompt"),
                     resume: None,
+                    task_list: &task_list,
                 })
                 .stable_hash;
                 Some(Resume {
@@ -65,6 +68,7 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
             message: s("message"),
             current_prompt: s("currentPrompt"),
             resume,
+            task_list: &task_list,
         });
         assert_eq!(
             composed.prompt,
@@ -88,6 +92,48 @@ fn every_recorded_turn_composes_to_the_daemons_bytes_telemetry_and_cache() {
         );
     }
     assert!(resumed >= 3, "{resumed} resumed turns");
+}
+
+/// A golden case's `taskList` (the whole snapshot an earlier turn declared), if any.
+fn task_list(value: &Value) -> Vec<RecalledTodo> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|t| RecalledTodo {
+            content: t["content"].as_str().unwrap_or_default().to_owned(),
+            status: t["status"].as_str().unwrap_or_default().to_owned(),
+        })
+        .collect()
+}
+
+/// OD-B17 (card 4d): the latest task list of a reply's events, the plan recalled and its block.
+#[test]
+fn the_task_list_recall_is_the_daemons() {
+    let golden = golden();
+    let recalls = golden["todoRecalls"].as_array().expect("todoRecalls");
+    assert!(recalls.len() >= 15, "{} recall cases", recalls.len());
+    let mut blocks = 0;
+    for (n, case) in recalls.iter().enumerate() {
+        let events = Js::parse(&case["events"].to_string()).expect("events");
+        let input = todo_recall::latest_todo_write_input(&events);
+        let expected_input = Js::parse(&case["input"].to_string()).expect("input");
+        assert_eq!(
+            input.clone().unwrap_or(Js::Null).to_value(),
+            expected_input.to_value(),
+            "case {n}: latest input"
+        );
+        let recalled = todo_recall::recalled_todos(input.as_ref());
+        assert_eq!(recalled, task_list(&case["recalled"]), "case {n}: recalled");
+        let rendered = todo_recall::render(&recalled);
+        blocks += usize::from(rendered.is_some());
+        assert_eq!(
+            rendered.as_deref(),
+            case["rendered"].as_str(),
+            "case {n}: rendered"
+        );
+    }
+    assert!(blocks >= 5, "{blocks} rendered blocks");
 }
 
 #[test]

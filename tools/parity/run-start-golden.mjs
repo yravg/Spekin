@@ -78,6 +78,14 @@ const SCENARIOS = [
   { name: 'od-next marker', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]' }] },
   { name: 'od-next follow-up', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]' }, { message: 'Change it [mock:v2]' }] },
   { name: 'od-next after daemon', rollout: 'active', turns: [{ message: 'Make a gate log page [mock:ready]', by: 'daemon' }, { message: 'Change it [mock:v2]' }] },
+  // OD-B17 (card 4d): a follow-up after a turn that declared a task list (TodoWrite, two steps open):
+  // the recall in its request, Rust after Rust and Rust after the daemon.
+  { name: 'task list', recall: 2, turns: [{ message: 'Make a gate log page [mock:todo]' }, { message: 'Change it [mock:v2]' }] },
+  { name: 'task list after daemon', recall: 2, turns: [{ message: 'Make a gate log page [mock:todo]', by: 'daemon' }, { message: 'Change it [mock:v2]' }] },
+  // OD-B17 (card 4e-2): a Task sub-agent; on the OD Next path its facts and the coverage, on the
+  // legacy path its frames shown as the daemon shows them.
+  { name: 'od-next task', tree: true, children: 1, message: 'Make a gate log page [mock:task]', rollout: 'active' },
+  { name: 'task', message: 'Make a gate log page [mock:task]' },
   {
     name: 'od-next settings',
     message: 'Show the gate log ]]> for Tuesday [mock:md]',
@@ -734,6 +742,17 @@ function compareTurns(sc, daemon, rust) {
     for (const line of diff.slice(0, 40)) console.log('  ' + line);
     return false;
   }
+  // OD-B17 (card 4d): the recall of the earlier turn's task list is in that turn's request, on both sides.
+  if (sc.recall) {
+    const heading = "## Where an earlier turn's task list stood";
+    const has = [d, r].map((side) => side.turns[sc.recall - 1].promptRecords.prompt.includes(heading));
+    if (!has.every(Boolean)) {
+      console.log('FAIL ' + sc.name + ': turn ' + sc.recall + ' has no task-list recall (daemon ' + has[0] + ', rust ' + has[1] + ')');
+      return false;
+    }
+    console.log('ok   ' + sc.name + ' (' + counts + ', daemon = rust; turn ' + sc.recall + ' recalls the task list)');
+    return true;
+  }
   console.log('ok   ' + sc.name + ' (' + counts + ', daemon = rust)');
   return true;
 }
@@ -822,6 +841,15 @@ for (const sc of RUN) {
     if (all.some((f) => f.event === 'diagnostic' && f.data?.type === 'deliverable_syntax_validation')) parts.push('diagnostic sent');
     if (all.some((f) => f.data?.name === 'filesystem_empty_answer_autofilled')) parts.push('empty answer autofilled');
     if (daemon.projectFiles) parts.push(daemon.projectFiles.length + ' project files compared');
+    // OD-B17 (card 4e-2): the sub-agent facts and the coverage the daemon sent (equal on both sides below).
+    const fact = (name) => all.filter((f) => f.event === 'agent' && f.data?.type === 'diagnostic' && f.data?.name === name).length;
+    const coverage = all.find((f) => f.event === 'agent' && f.data?.name === 'child_evidence_coverage_v1')?.data?.coverage;
+    const [childFacts, toolFacts] = [fact('claude_child_runtime_fact'), fact('claude_child_tool_runtime_fact')];
+    if (coverage) parts.push('sub-agent facts ' + childFacts + ' child and ' + toolFacts + ' tool, coverage ' + coverage.availability + ' with ' + coverage.knownChildCount + ' known');
+    if (sc.children !== undefined && (coverage?.knownChildCount !== sc.children || childFacts === 0)) {
+      failed++;
+      parts.push('FAILED: expected ' + sc.children + ' known sub-agent(s) with facts');
+    }
     return parts.length ? '; ' + parts.join(', ') : '';
   })();
   const [d, r] = [normalise(exclude(daemon)), normalise(exclude(rust))];

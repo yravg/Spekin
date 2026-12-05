@@ -11,6 +11,7 @@
 //! `tools/parity/claude-stream-golden.mjs` records the daemon's own events for the golden test.
 
 mod budget;
+pub(crate) mod child;
 mod guard;
 mod json;
 mod scanner;
@@ -34,6 +35,10 @@ use crate::runs::js::Js;
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Options {
     pub suppress_html_artifacts_after_file_write: bool,
+    /// OD-B17: `observeClaudeNativeChildBehavior` (a claude run with a strategy task): the sub-agent
+    /// evidence collector reads every frame, and a sub-agent's own frames are evidence only
+    /// (`suppressForwardedSubagentEvents`).
+    pub observe_children: bool,
 }
 
 /// JavaScript's `\s`, as a regex class.
@@ -111,6 +116,7 @@ struct Task {
 /// The parser's state for one run (`createClaudeStreamHandler`).
 pub(crate) struct ClaudeStream {
     options: Options,
+    children: Option<child::Collector>,
     buffer: String,
     now: f64,
     out: Vec<Js>,
@@ -425,6 +431,7 @@ impl ClaudeStream {
     pub fn new(options: Options) -> Self {
         ClaudeStream {
             options,
+            children: options.observe_children.then(child::Collector::new),
             buffer: String::new(),
             now: 0.0,
             out: Vec::new(),
@@ -494,6 +501,22 @@ impl ClaudeStream {
         }
         self.flush_pending_artifact_text();
         std::mem::take(&mut self.out)
+    }
+
+    /// `finishOpenChildEvidence(reason)` then `childEvidenceCoverage()` at `now`: the facts of the
+    /// sub-agents still open and the coverage; nothing when the run does not observe sub-agents.
+    pub fn finish_children(
+        &mut self,
+        reason: child::Termination,
+        now: f64,
+    ) -> (Vec<Js>, Option<Js>) {
+        match self.children.as_mut() {
+            Some(children) => {
+                let facts = children.finish(reason, now);
+                (facts, Some(children.coverage()))
+            }
+            None => (Vec::new(), None),
+        }
     }
 
     /// `onEvent(event)`: the event goes to the caller with this chunk's others.
@@ -983,6 +1006,18 @@ impl ClaudeStream {
     /// `handleObject`: one parsed stdout line.
     fn handle_object(&mut self, obj: &Js) {
         if !obj.is_record() {
+            return;
+        }
+        if let Some(children) = self.children.as_mut() {
+            let facts = children.observe(obj, self.now);
+            self.out.extend(facts);
+        }
+        if self.options.observe_children
+            && obj
+                .get("parent_tool_use_id")
+                .and_then(Js::as_str)
+                .is_some_and(|p| !js_trim(p).is_empty())
+        {
             return;
         }
         let kind = str_of(obj, "type");

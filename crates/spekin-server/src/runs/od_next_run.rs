@@ -976,30 +976,6 @@ pub(crate) fn written_file_names<'a>(events: impl Iterator<Item = &'a Js>) -> Ve
     names
 }
 
-/// The `child_evidence_coverage_v1` of a claude run that started no sub-agents.
-pub(crate) fn child_coverage(termination: &str) -> Js {
-    let complete = termination == "complete";
-    let code = format!("child_collection_{termination}");
-    let (limitations, counts) = if complete {
-        (Vec::new(), Vec::new())
-    } else {
-        (
-            vec![Js::from(code.as_str())],
-            vec![Js::obj().with("code", code.as_str()).with("count", 1.0)],
-        )
-    };
-    Js::obj()
-        .with(
-            "availability",
-            if complete { "complete" } else { "unavailable" },
-        )
-        .with("source", "claude_stream_json")
-        .with("knownChildCount", 0.0)
-        .with("explicitZero", complete)
-        .with("limitations", Js::Arr(limitations))
-        .with("diagnosticCounts", Js::Arr(counts))
-}
-
 /// The key order of `projectStrategyTask` and its parts (the read side builds them unordered).
 const TASK_KEYS: [&str; 16] = [
     "taskExecutionId",

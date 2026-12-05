@@ -18,7 +18,9 @@
 pub(crate) mod od_next;
 pub(crate) mod od_next_follow;
 mod redact;
+pub(crate) use redact::redact_prompt_text;
 mod telemetry;
+pub(crate) mod todo_recall;
 
 use std::sync::OnceLock;
 
@@ -296,14 +298,24 @@ pub(crate) fn workspace_hint(cwd: Option<&str>, files: &[Entry], folders: &[Entr
     lines.join("\n")
 }
 
-/// `composeChatUserRequestForAgent(message, currentPrompt, { skipTranscript })` for a turn with no
-/// form answers, no unfinished task list and no lost session to continue.
-pub(crate) fn user_request(message: &str, current_prompt: &str, resuming: bool) -> String {
-    let body = if resuming { current_prompt } else { message };
-    if js_trim(body).is_empty() {
+/// `composeChatUserRequestForAgent(message, currentPrompt, { skipTranscript, previousTurnTaskList })`
+/// for a turn with no form answers and no lost session to continue; OD-B17 (card 4d): the task list an
+/// earlier turn declared goes first when any of it is still open.
+pub(crate) fn user_request(
+    message: &str,
+    current_prompt: &str,
+    resuming: bool,
+    task_list: &[todo_recall::RecalledTodo],
+) -> String {
+    let source = if resuming { current_prompt } else { message };
+    let body = if js_trim(source).is_empty() {
         "(No extra typed instruction.)".to_owned()
     } else {
-        body.to_owned()
+        source.to_owned()
+    };
+    match todo_recall::render(task_list) {
+        Some(recall) => format!("{recall}\n\n{body}"),
+        None => body,
     }
 }
 
@@ -329,6 +341,8 @@ pub(crate) struct Input<'a> {
     pub message: &'a str,
     pub current_prompt: &'a str,
     pub resume: Option<Resume>,
+    /// OD-B17: the task list an earlier turn of the conversation last declared, whole.
+    pub task_list: &'a [todo_recall::RecalledTodo],
 }
 
 /// The composed prompt and what the run records of it.
@@ -392,7 +406,12 @@ pub(crate) fn compose(input: &Input<'_>) -> Composed {
     let client_system = trimmed_join([done.as_str(), next.as_str(), focus.as_str()]);
     let client_instruction = trimmed_join([client_system.as_str()]);
     let cwd_hint = workspace_hint(input.cwd, input.files, input.folders);
-    let request = user_request(input.message, input.current_prompt, resuming);
+    let request = user_request(
+        input.message,
+        input.current_prompt,
+        resuming,
+        input.task_list,
+    );
     let instruction = trimmed_join([
         if include_stable {
             daemon_system.as_str()
