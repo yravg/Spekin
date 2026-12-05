@@ -4062,8 +4062,11 @@ impl Job {
         );
         match self.task(&db) {
             Some(task) => {
-                // OD-B18: the record keeps the ended task too, as `run.strategyTask` does.
-                if let Some(od) = self.run.lock().record.od_next.as_mut() {
+                // OD-B18: a failed or stopped run's record keeps the ended task (`beforeFinish`
+                // reads it back after the task's end); a succeeded run's keeps the one it had.
+                if matches!(status, "failed" | "canceled")
+                    && let Some(od) = self.run.lock().record.od_next.as_mut()
+                {
                     od.strategy_task = task.clone();
                 }
                 data.with("strategyTask", task)
