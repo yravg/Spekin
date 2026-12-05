@@ -620,15 +620,30 @@ pub(crate) fn od_next_extras(
     od_root: Option<&Path>,
     ask: &Ask,
 ) -> Result<OdNextExtras, String> {
-    let fresh = prompt::intent::fresh(&ask.message, &ask.prompt);
-    let stored = prompt::intent::read(db, &ask.conversation)
+    od_next_extras_for(
+        db,
+        data,
+        od_root,
+        (&ask.message, &ask.prompt),
+        &ask.conversation,
+        ask.project_metadata.as_ref(),
+    )
+}
+
+/// [`od_next_extras`] for a turn's message and current prompt, conversation and project metadata.
+pub(crate) fn od_next_extras_for(
+    db: &rusqlite::Connection,
+    data: &Path,
+    od_root: Option<&Path>,
+    (message, current_prompt): (&str, &str),
+    conversation: &str,
+    metadata: Option<&Js>,
+) -> Result<OdNextExtras, String> {
+    let fresh = prompt::intent::fresh(message, current_prompt);
+    let stored = prompt::intent::read(db, conversation)
         .map_err(|e| format!("the engine database: {e}"))?;
     let signals = prompt::intent::merge(stored, fresh);
-    let kind = ask
-        .project_metadata
-        .as_ref()
-        .and_then(|m| m.get("kind"))
-        .and_then(Js::as_str);
+    let kind = metadata.and_then(|m| m.get("kind")).and_then(Js::as_str);
     let requested = prompt::craft::requirements(&prompt::craft::Requirements {
         metadata_kind: kind,
         freeform_deck_signal: signals.deck,

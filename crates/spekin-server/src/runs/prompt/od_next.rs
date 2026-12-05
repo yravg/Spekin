@@ -846,8 +846,10 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
     let metadata = (!v["metadata"].is_null())
         .then(|| Js::parse(&v["metadata"].to_string()))
         .flatten();
-    // OD-B20: the derived craft (`craftBody`, `craftSections`), when the turn has one.
-    let craft = s("craftBody").map(|body| super::craft::Craft {
+    // OD-B20: the derived craft (`craftBody`, `craftSections`), memory and MCP servers, given, or
+    // (`odData` the engine's data folder, `message`, `conversationId`) derived from that folder as a
+    // run start here derives them.
+    let mut craft = s("craftBody").map(|body| super::craft::Craft {
         body: body.to_owned(),
         sections: v["craftSections"]
             .as_array()
@@ -858,6 +860,28 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
             })
             .unwrap_or_default(),
     });
+    let mut memory_body = s("memoryBody").unwrap_or_default().to_owned();
+    let mut connected_mcp = s("connectedMcp").unwrap_or_default().to_owned();
+    if let Some(data) = s("odData") {
+        let data = std::path::Path::new(data);
+        let db = rusqlite::Connection::open(data.join("app.sqlite"))
+            .map_err(|e| format!("the engine database: {e}"))?;
+        let current = s("currentPrompt").unwrap_or_default();
+        let extras = crate::runs::start::od_next_extras_for(
+            &db,
+            data,
+            s("odRoot").map(std::path::Path::new),
+            (s("message").unwrap_or(current), current),
+            s("conversationId").unwrap_or_default(),
+            metadata.as_ref(),
+        );
+        match extras {
+            Ok(x) => (craft, memory_body, connected_mcp) = (x.craft, x.memory, x.mcp),
+            Err(reason) => {
+                return Ok(format!("{{\"refused\":{}}}", Js::Str(reason).stringify()));
+            }
+        }
+    }
     let composed = compose_with_system_prompt(
         &Input {
             od_root: s("odRoot").ok_or("no odRoot")?,
@@ -871,9 +895,9 @@ pub(crate) fn compose_json(input: &str) -> Result<String, String> {
             prior_transcript: s("priorTranscript").unwrap_or_default(),
             tool_token: v["toolToken"].as_bool().unwrap_or(false),
             metadata: metadata.as_ref(),
-            memory_body: s("memoryBody").unwrap_or_default(),
+            memory_body: &memory_body,
             craft: craft.as_ref(),
-            connected_mcp: s("connectedMcp").unwrap_or_default(),
+            connected_mcp: &connected_mcp,
         },
         s("systemPrompt"),
     );
