@@ -2612,7 +2612,7 @@ Overall: done, part open (the OD Next signal blocks, memory and MCP on OD Next, 
 
 ### OD-B20: run cards 3h and 3i, the OD Next signals, form answers, memory and MCP in Rust (5 Dec 2026)
 
-> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-b20-od-next-signals` (or `main` once its pull request is merged). Read AGENTS.md, then this section with its "What still blocks `rust` as the default" and "Left, as cards". Next step: **card A4, attachments and comment attachments (Spekin's references and comments), both paths** (then chat memory extraction, B1-B4, 4b, 5, 6; one card per pull request). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test --release`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/run-start-golden.mjs` (67/67), `node tools/parity/prompt-golden.mjs` and the other goldens in `tools/parity/`, and the live proofs od-b9 to od-b20 in both modes (`SPEKIN_ENGINE_RUNS=daemon|rust node tools/e2e/live/od-b20.mjs`, ports 5521/9521/9522).
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-b20-od-next-signals` (or `main` once its pull request is merged). Read AGENTS.md, then this section and the OD-B21 section after it. Card A4 is done there. Next step: **chat memory extraction** (then a visual or pod comment and a comment that carries images, B1-B4, 4b, 5, 6; one card per pull request). Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test --release`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/run-start-golden.mjs` (79/79 after OD-B21), `node tools/parity/prompt-golden.mjs` and the other goldens in `tools/parity/`, and the live proofs od-b9 to od-b21 in both modes.
 
 Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with the daemon after the run-start golden's normalisations.
 
@@ -2634,7 +2634,7 @@ Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with t
 
 #### Known differences and limits
 
-- **Attachments and comment attachments** (Spekin's references and comments): the daemon's, both paths (`plain_value` refuses a non-empty `attachments` or `commentAttachments`). On OD Next the daemon freezes each attachment into the task-input snapshot (copies, SHA-256, image type by the bytes, `attachments/attachment-NNN.ext`, the manifest's `requestInputFacts`, a projection folder, attachments a follow-up inherits) and states them in the bundle's `attachments` slot; on the legacy path the project, comment and image references. Card A4.
+- **Attachments and comment attachments** (Spekin's references and comments): element comments and in-project file and image references are Rust's on both paths (OD-B21). Still the daemon's: a visual or pod comment, a comment that carries images, and a reference the freeze refuses (missing, a symlink, outside the project, over the per-file cap, too many). Rust refuses those and the request is forwarded. On OD Next the daemon then runs that turn on its legacy composer.
 - **Chat memory extraction** (`chatExtractionEnabled`): still the daemon's on both paths. It writes memory before the prompt and after the run through an LLM call (memory-llm.ts); not ported.
 - **A memory entry or craft file with post-Build semantics** on OD Next: the daemon runs the turn on its legacy composer; Rust leaves it to the daemon (dry compose). Proven at the composer (prompt-golden cases refused by both), not by a run-start scenario (the harness compares OD Next records).
 - **The OD Next deck framework, device frame and layout primitives** are not composed: they never appear on a discovery task, which every first turn and follow-up create here is (`od_next_create::plan` binds `discovery`). A task of another type is not created by this server.
@@ -2644,7 +2644,7 @@ Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with t
 
 #### What still blocks `rust` as the default
 
-Run cards 3h and 3i are done. **Is a normal Spekin user's run now all Rust's with `rust`?** Not all. An idea on Home, a New project's first turn and chat follow-ups, with deck, media or platform words, a form's answers, personal memory on and external MCP servers configured, are Rust's now. Still the daemon's: **a turn that carries a reference or a comment** (attachments, commentAttachments: Learn style, Use references, Edit element), **chat memory extraction switched on** (then every turn), a memory entry or craft file the daemon's guard refuses, and Spekin projects with the OD Next rollout off. Still to come: **card A4** (attachments), chat memory extraction, cards B1-B4 (Spekin projects with the rollout off), card 4b (tool token), run card 5 (other agents), run card 6 (telemetry).
+Run cards 3h and 3i are done, and card A4 is done for the Spekin paths (OD-B21). **Is a normal Spekin user's run now all Rust's with `rust`?** Not all. An idea on Home, a New project's first turn and chat follow-ups, with deck, media or platform words, a form's answers, personal memory entries, external MCP servers, an element comment and an in-project reference, are Rust's now. Still the daemon's: **chat memory extraction switched on** (then every turn), a visual or pod comment and a comment that carries images, a reference the freeze refuses, a memory entry or craft file the daemon's guard refuses, and Spekin projects with the OD Next rollout off. Still to come: chat memory extraction, the two comment kinds above, cards B1-B4, card 4b (tool token), run card 5 (other agents), run card 6 (telemetry).
 
 #### Status
 
@@ -2653,11 +2653,11 @@ Run cards 3h and 3i are done. **Is a normal Spekin user's run now all Rust's wit
 | 1 run card 3h: OD Next signals (latch, deck craft), form override, production latch | done | 0aa7268, 09c1ae7 |
 | 2 card 3i: memory and MCP on OD Next, the `engine_settings` refusals dropped | done | 0aa7268, 09c1ae7 |
 | 2 chat memory extraction | open | (card below) |
-| 3 card A4: attachments and comment attachments | open | (card below) |
+| 3 card A4: attachments and comment attachments | done, part open | OD-B21 (visual and pod comments, and a comment with images, stay refused) |
 | prompt-golden (11 real turns, 116 cases), run-start scenarios (67/67), live proof od-b20, od-b19 updated | done | 0aa7268, 09c1ae7, 6fb6347, fb3dcda, 490f819 |
 | `rust` as the default | open | (cards above) |
 
-Overall: done, part open (cards 3h and 3i done; A4 and chat memory extraction open; the default stays `daemon`).
+Overall: done, part open (cards 3h and 3i done; A4 done for the Spekin paths in OD-B21, with visual and pod comments and a comment that carries images still open; chat memory extraction open; the default stays `daemon`).
 
 #### Evidence (macOS, Node 26.13.0)
 
@@ -2671,8 +2671,8 @@ Overall: done, part open (cards 3h and 3i done; A4 and chat memory extraction op
 
 #### Left, as cards
 
-1. **Card A4, attachments and comment attachments** (both paths; Spekin's references and comments). OD Next: the task-input snapshot's attachment freeze (`task-input-snapshot.ts`: path checks, regular non-symlink files, per-file and per-task byte and count caps, image type by the bytes, `attachments/attachment-NNN.ext` read-only copies with their SHA-256, `requestInputFacts` with `attachmentTransport` in the manifest, the projection folder the run reads, inherited attachments on a follow-up), the bundle's `attachments` slot (`serializeOdNextAttachmentFactsV1`), the resumed delta's "Attachment references" line; the legacy composer's project, comment and image references. Prompt-golden real turns with an image reference and a comment, run-start scenarios, then drop the `attachments`/`commentAttachments` refusal in `plain_value`.
-2. **Chat memory extraction** (`chatExtractionEnabled`): the memory written before the prompt and after the run (memory-llm.ts); needs a mock for its LLM call.
+1. **Card A4** is done for element comments and file and image references, both paths, including the freeze edges (OD-B21). Left from that surface: a visual or pod comment, and a comment that carries images. Rust refuses them; the daemon still runs those turns on OD Next.
+2. **Chat memory extraction** (`chatExtractionEnabled`): the memory written before the prompt and after the run (memory-llm.ts); needs a mock for its LLM call. Next card.
 3. **Cards B1-B4, Spekin projects on the legacy path** (only with the rollout off), then 4b, 5, 6 as before.
 
 #### Not checked
@@ -2682,10 +2682,86 @@ Overall: done, part open (cards 3h and 3i done; A4 and chat memory extraction op
 - An OD Next task of a type other than discovery created by Rust (none is: the deck framework, device frame and layout primitives are not composed).
 - A real external MCP server started by claude from the `.mcp.json`, and OAuth token refresh (a token that would be refreshed stays the daemon's).
 - A memory entry with post-Build semantics end to end (the composer refuses it, and the daemon's legacy fallback was seen once in a run-start attempt; not kept as a scenario).
-- Why the replayed OD Next create's pipeline frames differed twice from the daemon's (see Evidence); it did not come back in 49 runs.
+- Why the replayed OD Next create's pipeline frames differed twice from the daemon's (see Evidence); it did not come back in 49 runs. OD-B21 found it again (the journal timestamp was 1 ms after `startedAt`) and the replay now uses that timestamp.
 - `OD_RESOURCE_ROOT` set (packaged OpenDesign).
 - OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
 - `npm run e2e:live` as a whole (the lead runs it).
+
+### OD-B21: references and comments on a turn in Rust (5 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, worktree `Spekin-odb21`, branch `od-b21-attachments` (or `main` once its pull request is merged). Read AGENTS.md, then this section. Item 3 (the create composes from the dry run's memory, MCP and craft) and card A4 for element comments and in-project references are done. Next step: **chat memory extraction** (`chatExtractionEnabled`, memory-llm.ts, a mock for its LLM call), then a visual or pod comment and a comment that carries images, then B1-B4, 4b, 5, 6. One card per pull request. Do not flip the default. Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test --release -p spekin-server`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/run-start-golden.mjs` (79/79), the other goldens in `tools/parity/`, and `SPEKIN_ENGINE_RUNS=daemon|rust node tools/e2e/live/od-b21.mjs` (ports 5531/9531/9532) plus od-b9 through od-b20.
+
+Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with the daemon after the run-start golden's normalisations. Started by a Claude Opus 5.5 worker and finished by Grok 4.7 Fast. Nothing of the earlier worker's commits was discarded.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| 1. Lead review of OD-B20. `od_next_turn` composes from the memory, MCP and craft the dry run already read, so a file change between the dry run and the create cannot fail a turn Rust said it takes | `runs/start.rs`, commit e6903a6 |
+| 2. Card A4, both paths. OD Next freezes references (`task_inputs`: path checks, regular non-symlink files, 16 MiB / 32 MiB / 32 caps, media type by the bytes, `attachments/attachment-NNN.ext` mode 0444 with SHA-256, `requestInputFacts` and `attachmentTransport`, the projection under `od-next-run-inputs`, inherited files on a follow-up). The bundle's `attachments` slot and the workspace facts, the resumed delta's "Attachment references" line, the legacy composer's project, comment and image references. The `attachments` / `commentAttachments` refusal in `plain_value` is gone. A reference the freeze refuses, a visual or pod comment, and a comment with images stay refused, and the request is forwarded | `runs/task_inputs.rs`, `runs/references.rs`, `runs/start.rs`, `runs/prompt/od_next.rs`, `runs/prompt/od_next_follow.rs` |
+| 3. Goldens. Prompt-golden: 7 legacy turns and 3 real OD Next turns (an image reference, an element comment, a comment). Task-inputs golden from the compiled daemon. Run-start: 12 scenarios (image, comment, a JPEG named `.png`, a follow-up that inherits, a symlink, a path outside the project, a file over the cap, too many files, a visual comment, and the legacy image, comment and follow-up) | `tools/parity/prompt-golden.mjs`, `tools/parity/task-inputs-golden.mjs`, `tools/parity/run-start-golden.mjs` |
+| 4. Live proof from Spekin's own screens, and the earlier proofs whose expectation this card changes | `tools/e2e/live/od-b21.mjs` (new); `od-b9.mjs`, `od-b10.mjs`, `od-b11.mjs`, `od-b20.mjs` |
+
+The mock claude's default reply gap is 0. A 20 ms gap between 12-character deltas crossed the 250 ms message flush, and a batch that ended on the blank line before `<script>` dropped that line from one side's stored body. Slow and stubborn replies stay at 600 ms. The OD Next create replay uses the journal's pipeline timestamps (`startedStamp`, `completedStamp`): the daemon's frame can be 1 ms after `startedAt`. The `stop ignored` scenario drops in-flight talk and renumbers the close frames, because the stubborn mock can still be writing a chunk one side has closed.
+
+#### Compared, and how
+
+- `node tools/parity/run-start-golden.mjs`: exit 0, **79/79 scenarios equal** (the 67 earlier ones unchanged), about 1053 s. New, all equal: `od-next image reference` (prompt 78,652 bytes), `od-next comment` (78,208), `od-next a JPEG named .png` (78,626; both sides store `image/jpeg` and `.jpg`), `od-next references follow-up` (78,865 / 2,618 / 3,860), `image reference` (51,718), `comment` (43,414), `references follow-up` (51,683 / 6,716). Freeze refusals, both sides the daemon's legacy turn after "automatic preparation failed before Run claim": symlink (51,660), outside the project (51,483), over the cap (42,276), too many (44,013). `od-next visual comment` (78,173): Rust left it to the daemon, and the daemon still ran OD Next.
+- `tools/e2e/live/od-b21.mjs` (5531/9531/9532, mock claude, OD Next rollout on): a New project's first turn, a generated PNG on References then Learn style, Edit element on the preview heading, then a follow-up. Daemon exit 0, 28 PASS (daemon 4 starts). Rust exit 0, 29 PASS (rust 4, daemon 0). Equal to the other mode in 11/11 records (4 turns, files, binding, 4 frozen task manifests and their copy hashes and modes, the projection). 0 page errors, no sideways scroll (1440 <= 1440). The empty `od-next-run-inputs` root is left behind, as the daemon leaves it; no run folder remains. The frozen copies stay.
+
+#### Known differences and limits
+
+- **A visual or pod comment, and a comment that carries images**, are not ported. `references::normalize_comments` refuses them. The daemon still runs those turns on OD Next. An incomplete comment (no file path, element id and selector) is dropped, as the daemon drops it.
+- **A reference the freeze refuses** (missing, a symlink, outside the project, over the per-file cap, too many) is the daemon's. That matches the daemon: its automatic rollout runs the turn on the legacy composer. With the rollout off, the legacy composer names the path and Rust takes the turn, file present or not (`od-b10`).
+- **Chat memory extraction** (`chatExtractionEnabled`) is not started.
+- **The projection root** `od-next-run-inputs` stays as an empty directory after the run folders are removed. The per-run folder is removed when the run finishes.
+- A memory entry or craft file with post-Build semantics, an OD Next task that is not discovery, `OD_INTENT_SIGNAL_MODE=legacy`, and craft under `OD_RESOURCE_ROOT`, as OD-B20 left them.
+
+#### What still blocks `rust` as the default
+
+**Is a normal Spekin user's run now all Rust's with `rust`?** Not all. An idea on Home, a New project's first turn and chat follow-ups, with deck, media or platform words, a form's answers, personal memory entries, external MCP servers, an element comment and an in-project reference (Learn style, Use references, Edit element), are Rust's now. Still the daemon's: chat memory extraction switched on (then every turn), a visual or pod comment and a comment that carries images, a reference the freeze refuses, a memory entry or craft file the daemon's guard refuses, Spekin projects with the OD Next rollout off (B1-B4), the tool token (4b), other agents (5) and telemetry (6). The default stays `daemon`.
+
+#### Status
+
+| Item | Status | Commit |
+|---|---|---|
+| 3 the create uses the dry run's memory, MCP and craft | done | e6903a6 |
+| 1 card A4: element comments, file and image references, both paths, freeze edges | done | 4f77da4 through b592c20 |
+| 1 a visual or pod comment, and a comment with images | open | (card below) |
+| 2 chat memory extraction | open | (card below) |
+| prompt-golden (14 real OD Next turns, 119 cases), task-inputs golden, run-start 79/79, live proof od-b21 | done | 41aa3d3, 0cfd1e6, 51d920b, db234b5, e528a1b |
+| `rust` as the default | open | (cards below) |
+
+Overall: done, part open (item 3 and the Spekin paths of card A4 done; visual and pod comments, comments with images, and chat memory extraction open; the default stays `daemon`).
+
+#### Evidence (macOS, Node 26.13.0)
+
+- `cargo test --release -p spekin-server`: exit 0, 325 passed, 0 failed. `cargo clippy --release --all-targets -- -D warnings`: exit 0. `cargo fmt --check` is inside `npm run gate` (`rust:check`).
+- `node tools/parity/run-start-golden.mjs`: exit 0, **79/79 scenarios equal**.
+- `node tools/parity/prompt-golden.mjs`: exit 0, 108 cases, 54 signal texts, 62 redactions; OD Next 14 real turns equal to the glue, 119 cases (16 refused by the daemon); OD-B15 8 production turns, 4 cold bundles, 4 follow-up bundles, 8 resumed deltas (3 full bundles), 5 transcripts; 6/6 files current.
+- The other goldens, one shell, exit 0: task-inputs 23 freeze (10 refused), 14 comment, 2 reference, current; od-next-create 43 environments x 6 turns, 35 task input manifests, 2/2 files current; syntax 47 (allow 23, warn:no_safe_fix 18, warn:check_incomplete 5, skip 1), current; child-evidence 42 (128 facts); failure 405; artifact-fs 61 tree and 13 path; produced 38; html-versions 48 unchanged; deliverable 140; usage 503 cases, 358666 bytes; timing 430 cases, 373303 bytes; status 135; question-form 1021 (398 with a form); claude-stream 534 stream, 314 timing, 47 budget, 17 storage, 4559689 bytes.
+- `npm run gate:od:fixture`: exit 0. Every required group 100% (agents, conversations, files, health, previews, projects, and the made-up computers live, failing, hanging, missing, runs).
+- `npm run gate`: exit 0 (vitest 71 files, 772 tests; cargo workspace tests 747 passed, 0 failed; `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings` inside `rust:check`).
+- Live proofs, both modes, mock claude, all exit 0 except the one failure named here. `od-b21`: daemon 28 PASS, rust 0 / daemon 4; rust 29 PASS, rust 4 / daemon 0; 11/11 records; 0 page errors; no sideways scroll (1440 <= 1440). `od-b9` through `od-b20`: daemon all exit 0; rust all exit 0 after `od-b10` was updated. Before that update, `od-b10` rust exited 1 because it still expected a legacy reference to be refused. Starts (daemon mode / rust mode): od-b9 rust 0 daemon 3 / rust 3 daemon 0; od-b10 0/1 and 1/0 (prompt 42,141 / 42,095 bytes, 464 lines, 1 differs, the tool-token line, as before); od-b11 0/1 and 1/0 (1,103 lines, 0 differ, 77,829/77,829 bytes); od-b12 0/1 and 1/0 (create 134 values, equal); od-b13 0/2 and 2/0 (9/9); od-b14 0/2 and 2/0 (9/9); od-b15 0/2 and 2/0 (10/10); od-b16 0/2 and 2/0 (18/18); od-b17 0/3 and 3/0 (14/14); od-b18 0/6 and 6/0 (20/20); od-b19 0/6 and 6/0 (12/12); od-b20 0/6 and 6/0 (9/9). `od-b20` with rust is rust 6, daemon 0: the comment and the reference are Rust's now. `od-b9` and `od-b11` still refuse a missing file on the OD Next path (served false, and od-b9's direct POST stays 501).
+- Secret scan: the fixtures hold no key shapes. Images, references, comments and memory entries in fixtures are fictional (Meranti Yard). The test images are generated.
+
+#### Left, as cards
+
+1. **Chat memory extraction** (`chatExtractionEnabled`): the memory written before the prompt and after the run (memory-llm.ts); needs a mock for its LLM call. Next card.
+2. **A visual or pod comment, and a comment that carries images.** Rust refuses them. The daemon still runs those turns on OD Next. An element comment, which is what Spekin's Edit element sends, is done.
+3. **Cards B1-B4, Spekin projects on the legacy path** (only with the rollout off), then 4b (tool token), 5 (other agents), 6 (telemetry).
+
+#### Not checked
+
+- A real claude CLI: only the mock claude.
+- Windows and Linux on this machine (GitHub CI runs Linux; file modes of the frozen copies are part of the create compare).
+- Chat memory extraction, a visual or pod comment, and a comment that carries images, end to end.
+- An OD Next task of a type other than discovery.
+- A real external MCP server, and OAuth token refresh.
+- `OD_RESOURCE_ROOT` set (packaged OpenDesign).
+- OpenDesign's own screens with `SPEKIN_ENGINE_RUNS=rust`.
+- `npm run e2e:live` as a whole (the lead runs it).
+- The full workspace `cargo test --release` (the crate this card touches, `spekin-server`, is the 325 above; `npm run gate` runs the workspace tests without `--release`).
 
 ## Not checked yet
 
