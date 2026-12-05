@@ -39,6 +39,8 @@ mod strategy;
 mod stream;
 mod syntax;
 pub(crate) mod task_inputs;
+#[cfg(test)]
+mod task_inputs_tests;
 mod timing;
 mod usage;
 
