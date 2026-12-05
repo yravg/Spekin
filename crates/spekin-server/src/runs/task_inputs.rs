@@ -235,22 +235,22 @@ pub(crate) fn media_type(bytes: &[u8]) -> (&'static str, &'static str) {
     if bytes.len() >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4b && [3, 5, 7].contains(&bytes[2]) {
         return ("application/zip", ".zip");
     }
-    if let Ok(text) = std::str::from_utf8(bytes) {
-        if !text.contains('\u{FFFD}') {
-            let head = text
-                .trim_start_matches(crate::runs::prompt::is_js_space)
-                .to_lowercase();
-            if head.starts_with("<svg") {
-                return ("image/svg+xml", ".svg");
-            }
-            if head.starts_with("<!doctype html") || head.starts_with("<html") {
-                return ("text/html", ".html");
-            }
-            if (head.starts_with('{') || head.starts_with('[')) && Js::parse(text).is_some() {
-                return ("application/json", ".json");
-            }
-            return ("text/plain", ".txt");
+    if let Ok(text) = std::str::from_utf8(bytes)
+        && !text.contains('\u{FFFD}')
+    {
+        let head = text
+            .trim_start_matches(crate::runs::prompt::is_js_space)
+            .to_lowercase();
+        if head.starts_with("<svg") {
+            return ("image/svg+xml", ".svg");
         }
+        if head.starts_with("<!doctype html") || head.starts_with("<html") {
+            return ("text/html", ".html");
+        }
+        if (head.starts_with('{') || head.starts_with('[')) && Js::parse(text).is_some() {
+            return ("application/json", ".json");
+        }
+        return ("text/plain", ".txt");
     }
     ("application/octet-stream", ".bin")
 }

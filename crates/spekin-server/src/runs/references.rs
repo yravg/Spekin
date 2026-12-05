@@ -138,11 +138,8 @@ pub(crate) fn normalize_comments(input: &Js) -> Result<Vec<Js>, String> {
             continue;
         }
         let get = |k: &str| raw.get(k);
-        match get("selectionKind").and_then(Js::as_str) {
-            Some("visual" | "pod") => {
-                return Err("a visual or pod comment (not ported)".into());
-            }
-            _ => {}
+        if let Some("visual" | "pod") = get("selectionKind").and_then(Js::as_str) {
+            return Err("a visual or pod comment (not ported)".into());
         }
         if get("imageAttachments")
             .and_then(Js::as_array)

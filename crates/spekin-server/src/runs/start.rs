@@ -2126,18 +2126,17 @@ impl Job {
         let cwd_text = cwd.to_string_lossy().into_owned();
         // OD-B21 (card A4): an OD Next run reads its task's frozen inputs from a read-only copy
         // (`createOdNextRunInputProjection`), removed when the run finishes.
-        if let Some(projection) = self.projection() {
-            if let Some(created) = &self.od_next {
-                if let Err(e) = super::task_inputs::Projection::create(
-                    &self.engine_data(),
-                    &created.minted.task_execution_id,
-                    &created.manifest_sha256,
-                    &self.run_id(),
-                ) {
-                    eprintln!("[od-next] run input projection failed: {e}");
-                    projection.remove();
-                }
-            }
+        if let Some(projection) = self.projection()
+            && let Some(created) = &self.od_next
+            && let Err(e) = super::task_inputs::Projection::create(
+                &self.engine_data(),
+                &created.minted.task_execution_id,
+                &created.manifest_sha256,
+                &self.run_id(),
+            )
+        {
+            eprintln!("[od-next] run input projection failed: {e}");
+            projection.remove();
         }
         // OD-B13: `resolveAgentResumeContext`: continue the conversation's claude session when
         // the model, the folder and the latest finished turn still match it.
