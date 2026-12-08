@@ -1,0 +1,2459 @@
+{
+ "about": "OD-B21 (card A4): the daemon's attachment freeze, comment normaliser and reference list, recorded by tools/parity/task-inputs-golden.mjs from the compiled daemon (fictional Meranti Yard content, generated images).",
+ "configuration": {
+  "schema": "open-design.od-next-task-configuration/v1",
+  "taskType": "discovery",
+  "locale": "und",
+  "selectedAgentId": "claude",
+  "route": "full_plan",
+  "mode": "unresolved",
+  "configuration": {
+   "sessionMode": "design",
+   "mediaExecution": {
+    "mode": "enabled"
+   }
+  }
+ },
+ "freeze": [
+  {
+   "name": "one image reference",
+   "case": {
+    "name": "one image reference",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [
+     "references/gate-photo.png"
+    ]
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.png\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"97a41b584dca552a71287ab79025bc68f19207f4034ae33c2ce1f789ffe71cec\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.png",
+      "mode": "400",
+      "sha256": "fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":73,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.png\",\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.png"
+    ]
+   }
+  },
+  {
+   "name": "references in order",
+   "case": {
+    "name": "references in order",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [
+     "notes/yard plan.txt",
+     "references/gate-photo.png",
+     "gate-log.html",
+     "notes/bays.json"
+    ]
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.txt\",\"mediaType\":\"text/plain\",\"bytes\":54,\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"},{\"id\":\"attachment-002\",\"order\":2,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-002.png\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"id\":\"attachment-003\",\"order\":3,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-003.html\",\"mediaType\":\"text/html\",\"bytes\":38,\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"},{\"id\":\"attachment-004\",\"order\":4,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-004.json\",\"mediaType\":\"application/json\",\"bytes\":20,\"sha256\":\"e88ee82fc3e02eaae7a3a5e5698d6e23899218e41864f92685db9c33419ad5f4\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"2b367738809bdb976e7e0b1b7bf7fba1da7dd223f24d65816aade3611b992667\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":54,\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"},{\"sourcePathHash\":\"97a41b584dca552a71287ab79025bc68f19207f4034ae33c2ce1f789ffe71cec\",\"id\":\"attachment-002\",\"relativePath\":\"attachments/attachment-002.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"sourcePathHash\":\"828e7852c3ea6f60a47a7c80eca3cb79cd0e1b1c2f07020db5e9ea16ad62af48\",\"id\":\"attachment-003\",\"relativePath\":\"attachments/attachment-003.html\",\"kind\":\"file\",\"mediaType\":\"text/html\",\"bytes\":38,\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"},{\"sourcePathHash\":\"c58795e84284328dc0e5a7d61b57f88820f706fb066b9e7d54c28bc6ce802eaa\",\"id\":\"attachment-004\",\"relativePath\":\"attachments/attachment-004.json\",\"kind\":\"file\",\"mediaType\":\"application/json\",\"bytes\":20,\"sha256\":\"e88ee82fc3e02eaae7a3a5e5698d6e23899218e41864f92685db9c33419ad5f4\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.txt",
+      "mode": "400",
+      "sha256": "02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53"
+     },
+     {
+      "name": "attachment-002.png",
+      "mode": "400",
+      "sha256": "fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb"
+     },
+     {
+      "name": "attachment-003.html",
+      "mode": "400",
+      "sha256": "33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229"
+     },
+     {
+      "name": "attachment-004.json",
+      "mode": "400",
+      "sha256": "e88ee82fc3e02eaae7a3a5e5698d6e23899218e41864f92685db9c33419ad5f4"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":54,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.txt\",\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"},{\"bytes\":73,\"id\":\"attachment-002\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":2,\"reference\":\"task-input:attachments/attachment-002.png\",\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"bytes\":38,\"id\":\"attachment-003\",\"kind\":\"file\",\"mediaType\":\"text/html\",\"order\":3,\"reference\":\"task-input:attachments/attachment-003.html\",\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"},{\"bytes\":20,\"id\":\"attachment-004\",\"kind\":\"file\",\"mediaType\":\"application/json\",\"order\":4,\"reference\":\"task-input:attachments/attachment-004.json\",\"sha256\":\"e88ee82fc3e02eaae7a3a5e5698d6e23899218e41864f92685db9c33419ad5f4\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.txt",
+     "task-input:attachments/attachment-002.png",
+     "task-input:attachments/attachment-003.html",
+     "task-input:attachments/attachment-004.json"
+    ]
+   }
+  },
+  {
+   "name": "a JPEG named .png (the type by the bytes)",
+   "case": {
+    "name": "a JPEG named .png (the type by the bytes)",
+    "files": [
+     {
+      "path": "references/lying.png",
+      "b64": "/9j/4AAQSkZJRgAB/9k="
+     }
+    ],
+    "attachments": [
+     "references/lying.png"
+    ]
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.jpg\",\"mediaType\":\"image/jpeg\",\"bytes\":14,\"sha256\":\"0936618c04c6c867c2b88b42599f873be1586da262bb2afaf127849fd5f873fe\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"95ddf067032151dfd8d4b9a60fdeaf95476e18c184ce6624c4a83b174a6bacc5\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.jpg\",\"kind\":\"file\",\"mediaType\":\"image/jpeg\",\"bytes\":14,\"sha256\":\"0936618c04c6c867c2b88b42599f873be1586da262bb2afaf127849fd5f873fe\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.jpg",
+      "mode": "400",
+      "sha256": "0936618c04c6c867c2b88b42599f873be1586da262bb2afaf127849fd5f873fe"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":14,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"image/jpeg\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.jpg\",\"sha256\":\"0936618c04c6c867c2b88b42599f873be1586da262bb2afaf127849fd5f873fe\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.jpg"
+    ]
+   }
+  },
+  {
+   "name": "types by the bytes",
+   "case": {
+    "name": "types by the bytes",
+    "files": [
+     {
+      "path": "a.gif",
+      "b64": "R0lGODlhLi4uLg=="
+     },
+     {
+      "path": "a.webp",
+      "b64": "UklGRgAAAABXRUJQVlA4IA=="
+     },
+     {
+      "path": "a.pdf",
+      "b64": "JVBERi0xLjcK"
+     },
+     {
+      "path": "a.zip",
+      "b64": "UEsDBAAA"
+     },
+     {
+      "path": "a.svg",
+      "b64": "CiAgPFNWRyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4="
+     },
+     {
+      "path": "a.html",
+      "b64": "PEhUTUw+PC9IVE1MPg=="
+     },
+     {
+      "path": "bad.json",
+      "b64": "eyJjcmFuZSI6IH0="
+     },
+     {
+      "path": "a.bin",
+      "b64": "wygA"
+     },
+     {
+      "path": "empty.txt",
+      "b64": ""
+     },
+     {
+      "path": "bom.txt",
+      "b64": "77u/eyJhIjoxfQ=="
+     },
+     {
+      "path": "nbsp.json",
+      "b64": "wqBbMV0="
+     }
+    ],
+    "attachments": [
+     "a.gif",
+     "a.webp",
+     "a.pdf",
+     "a.zip",
+     "a.svg",
+     "a.html",
+     "bad.json",
+     "a.bin",
+     "empty.txt",
+     "bom.txt",
+     "nbsp.json"
+    ]
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.gif\",\"mediaType\":\"image/gif\",\"bytes\":10,\"sha256\":\"8482dea691286619ad10a43fd6d8f998463018bea3f22587a4eab2426a812be0\"},{\"id\":\"attachment-002\",\"order\":2,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-002.webp\",\"mediaType\":\"image/webp\",\"bytes\":16,\"sha256\":\"4d4595a822e3cae9085d85fd882367dec5b17e4f4a550da52276b229b3077054\"},{\"id\":\"attachment-003\",\"order\":3,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-003.pdf\",\"mediaType\":\"application/pdf\",\"bytes\":9,\"sha256\":\"0716f9264c9fe19f5d7455276107f3ddcc1d3497f63d60689a73558ae8a1bf5e\"},{\"id\":\"attachment-004\",\"order\":4,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-004.zip\",\"mediaType\":\"application/zip\",\"bytes\":6,\"sha256\":\"be0c7ebd8b5fd4585f4b493d0325f974789b089cf31d26fe1078df41a5412fe3\"},{\"id\":\"attachment-005\",\"order\":5,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-005.svg\",\"mediaType\":\"image/svg+xml\",\"bytes\":44,\"sha256\":\"317f13f37260c6acf3596bdae4f98932c82c2a008ad731ec61ac92b0ec5db69c\"},{\"id\":\"attachment-006\",\"order\":6,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-006.html\",\"mediaType\":\"text/html\",\"bytes\":13,\"sha256\":\"7b4f72a40bd21934680f085afe8a30bf85acff1a8365af43102025c4ccf52b73\"},{\"id\":\"attachment-007\",\"order\":7,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-007.txt\",\"mediaType\":\"text/plain\",\"bytes\":11,\"sha256\":\"9fe6cdcf900425876e3acaafadb38e3f043e20720422975dfe5385c79a6ec7e4\"},{\"id\":\"attachment-008\",\"order\":8,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-008.bin\",\"mediaType\":\"application/octet-stream\",\"bytes\":3,\"sha256\":\"fadbe034d767c53cb160282b37f73303e865bdb7fb5f3740fafe013c9fdba49f\"},{\"id\":\"attachment-009\",\"order\":9,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-009.txt\",\"mediaType\":\"text/plain\",\"bytes\":0,\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},{\"id\":\"attachment-010\",\"order\":10,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-010.txt\",\"mediaType\":\"text/plain\",\"bytes\":10,\"sha256\":\"e3170108e7583c4ad52e05763a606c1dceef76c81a8e1503dde511b5ca764f81\"},{\"id\":\"attachment-011\",\"order\":11,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-011.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"ce33a00e012d01b99f282e4ca24bf7b7da9d88197f1341333ae1027d46beaca1\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"3858ccbe858725e00f031ed08ffb3778b08d59e71a1ad1abf71f01e1b59e3f4b\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.gif\",\"kind\":\"file\",\"mediaType\":\"image/gif\",\"bytes\":10,\"sha256\":\"8482dea691286619ad10a43fd6d8f998463018bea3f22587a4eab2426a812be0\"},{\"sourcePathHash\":\"fe992ffc31823ef5d69a18dc8146087033ef558ab90b6af869e343fd47b31f96\",\"id\":\"attachment-002\",\"relativePath\":\"attachments/attachment-002.webp\",\"kind\":\"file\",\"mediaType\":\"image/webp\",\"bytes\":16,\"sha256\":\"4d4595a822e3cae9085d85fd882367dec5b17e4f4a550da52276b229b3077054\"},{\"sourcePathHash\":\"a7949e623819aa32baf4c32d0457e275b4eff130ec61f43cf284ffdef26efcf4\",\"id\":\"attachment-003\",\"relativePath\":\"attachments/attachment-003.pdf\",\"kind\":\"file\",\"mediaType\":\"application/pdf\",\"bytes\":9,\"sha256\":\"0716f9264c9fe19f5d7455276107f3ddcc1d3497f63d60689a73558ae8a1bf5e\"},{\"sourcePathHash\":\"d42cf35afe0bcfc26772d92fe13bf3cdaf9b8cf8f0df8eebf569e6a88536e72f\",\"id\":\"attachment-004\",\"relativePath\":\"attachments/attachment-004.zip\",\"kind\":\"file\",\"mediaType\":\"application/zip\",\"bytes\":6,\"sha256\":\"be0c7ebd8b5fd4585f4b493d0325f974789b089cf31d26fe1078df41a5412fe3\"},{\"sourcePathHash\":\"fdf18ab1ec97d07940ab97570141563df2faa213ef6124c86dcc3a5340a32015\",\"id\":\"attachment-005\",\"relativePath\":\"attachments/attachment-005.svg\",\"kind\":\"file\",\"mediaType\":\"image/svg+xml\",\"bytes\":44,\"sha256\":\"317f13f37260c6acf3596bdae4f98932c82c2a008ad731ec61ac92b0ec5db69c\"},{\"sourcePathHash\":\"7aa267cfbf8eb1a78126330fc578814a7c7fb5dcaba0103bd27a965c05304357\",\"id\":\"attachment-006\",\"relativePath\":\"attachments/attachment-006.html\",\"kind\":\"file\",\"mediaType\":\"text/html\",\"bytes\":13,\"sha256\":\"7b4f72a40bd21934680f085afe8a30bf85acff1a8365af43102025c4ccf52b73\"},{\"sourcePathHash\":\"168e936dbd914a36c40fdf63db945c66faf847e6b1e4c34b8a5c2f0255f38a34\",\"id\":\"attachment-007\",\"relativePath\":\"attachments/attachment-007.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":11,\"sha256\":\"9fe6cdcf900425876e3acaafadb38e3f043e20720422975dfe5385c79a6ec7e4\"},{\"sourcePathHash\":\"4fef9cffec13baaa0b8bab5ae61005c5ee8bdb7880b255d60c27e8b7b45202ba\",\"id\":\"attachment-008\",\"relativePath\":\"attachments/attachment-008.bin\",\"kind\":\"file\",\"mediaType\":\"application/octet-stream\",\"bytes\":3,\"sha256\":\"fadbe034d767c53cb160282b37f73303e865bdb7fb5f3740fafe013c9fdba49f\"},{\"sourcePathHash\":\"78907f14915cf120820225aca1b971d11ebb26132387502a7d187e32cf01c641\",\"id\":\"attachment-009\",\"relativePath\":\"attachments/attachment-009.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":0,\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},{\"sourcePathHash\":\"af990544b7e08afbd2d71dc1368068d266bc9e96d3c9bb4b4cca19cb32340c37\",\"id\":\"attachment-010\",\"relativePath\":\"attachments/attachment-010.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":10,\"sha256\":\"e3170108e7583c4ad52e05763a606c1dceef76c81a8e1503dde511b5ca764f81\"},{\"sourcePathHash\":\"1b25b77dc3a9890797a6a8121d1ff9f07c7eba19680f8481618967cbbc0a95e5\",\"id\":\"attachment-011\",\"relativePath\":\"attachments/attachment-011.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"ce33a00e012d01b99f282e4ca24bf7b7da9d88197f1341333ae1027d46beaca1\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.gif",
+      "mode": "400",
+      "sha256": "8482dea691286619ad10a43fd6d8f998463018bea3f22587a4eab2426a812be0"
+     },
+     {
+      "name": "attachment-002.webp",
+      "mode": "400",
+      "sha256": "4d4595a822e3cae9085d85fd882367dec5b17e4f4a550da52276b229b3077054"
+     },
+     {
+      "name": "attachment-003.pdf",
+      "mode": "400",
+      "sha256": "0716f9264c9fe19f5d7455276107f3ddcc1d3497f63d60689a73558ae8a1bf5e"
+     },
+     {
+      "name": "attachment-004.zip",
+      "mode": "400",
+      "sha256": "be0c7ebd8b5fd4585f4b493d0325f974789b089cf31d26fe1078df41a5412fe3"
+     },
+     {
+      "name": "attachment-005.svg",
+      "mode": "400",
+      "sha256": "317f13f37260c6acf3596bdae4f98932c82c2a008ad731ec61ac92b0ec5db69c"
+     },
+     {
+      "name": "attachment-006.html",
+      "mode": "400",
+      "sha256": "7b4f72a40bd21934680f085afe8a30bf85acff1a8365af43102025c4ccf52b73"
+     },
+     {
+      "name": "attachment-007.txt",
+      "mode": "400",
+      "sha256": "9fe6cdcf900425876e3acaafadb38e3f043e20720422975dfe5385c79a6ec7e4"
+     },
+     {
+      "name": "attachment-008.bin",
+      "mode": "400",
+      "sha256": "fadbe034d767c53cb160282b37f73303e865bdb7fb5f3740fafe013c9fdba49f"
+     },
+     {
+      "name": "attachment-009.txt",
+      "mode": "400",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     },
+     {
+      "name": "attachment-010.txt",
+      "mode": "400",
+      "sha256": "e3170108e7583c4ad52e05763a606c1dceef76c81a8e1503dde511b5ca764f81"
+     },
+     {
+      "name": "attachment-011.txt",
+      "mode": "400",
+      "sha256": "ce33a00e012d01b99f282e4ca24bf7b7da9d88197f1341333ae1027d46beaca1"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":10,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"image/gif\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.gif\",\"sha256\":\"8482dea691286619ad10a43fd6d8f998463018bea3f22587a4eab2426a812be0\"},{\"bytes\":16,\"id\":\"attachment-002\",\"kind\":\"file\",\"mediaType\":\"image/webp\",\"order\":2,\"reference\":\"task-input:attachments/attachment-002.webp\",\"sha256\":\"4d4595a822e3cae9085d85fd882367dec5b17e4f4a550da52276b229b3077054\"},{\"bytes\":9,\"id\":\"attachment-003\",\"kind\":\"file\",\"mediaType\":\"application/pdf\",\"order\":3,\"reference\":\"task-input:attachments/attachment-003.pdf\",\"sha256\":\"0716f9264c9fe19f5d7455276107f3ddcc1d3497f63d60689a73558ae8a1bf5e\"},{\"bytes\":6,\"id\":\"attachment-004\",\"kind\":\"file\",\"mediaType\":\"application/zip\",\"order\":4,\"reference\":\"task-input:attachments/attachment-004.zip\",\"sha256\":\"be0c7ebd8b5fd4585f4b493d0325f974789b089cf31d26fe1078df41a5412fe3\"},{\"bytes\":44,\"id\":\"attachment-005\",\"kind\":\"file\",\"mediaType\":\"image/svg+xml\",\"order\":5,\"reference\":\"task-input:attachments/attachment-005.svg\",\"sha256\":\"317f13f37260c6acf3596bdae4f98932c82c2a008ad731ec61ac92b0ec5db69c\"},{\"bytes\":13,\"id\":\"attachment-006\",\"kind\":\"file\",\"mediaType\":\"text/html\",\"order\":6,\"reference\":\"task-input:attachments/attachment-006.html\",\"sha256\":\"7b4f72a40bd21934680f085afe8a30bf85acff1a8365af43102025c4ccf52b73\"},{\"bytes\":11,\"id\":\"attachment-007\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":7,\"reference\":\"task-input:attachments/attachment-007.txt\",\"sha256\":\"9fe6cdcf900425876e3acaafadb38e3f043e20720422975dfe5385c79a6ec7e4\"},{\"bytes\":3,\"id\":\"attachment-008\",\"kind\":\"file\",\"mediaType\":\"application/octet-stream\",\"order\":8,\"reference\":\"task-input:attachments/attachment-008.bin\",\"sha256\":\"fadbe034d767c53cb160282b37f73303e865bdb7fb5f3740fafe013c9fdba49f\"},{\"bytes\":0,\"id\":\"attachment-009\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":9,\"reference\":\"task-input:attachments/attachment-009.txt\",\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},{\"bytes\":10,\"id\":\"attachment-010\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":10,\"reference\":\"task-input:attachments/attachment-010.txt\",\"sha256\":\"e3170108e7583c4ad52e05763a606c1dceef76c81a8e1503dde511b5ca764f81\"},{\"bytes\":5,\"id\":\"attachment-011\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":11,\"reference\":\"task-input:attachments/attachment-011.txt\",\"sha256\":\"ce33a00e012d01b99f282e4ca24bf7b7da9d88197f1341333ae1027d46beaca1\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.gif",
+     "task-input:attachments/attachment-002.webp",
+     "task-input:attachments/attachment-003.pdf",
+     "task-input:attachments/attachment-004.zip",
+     "task-input:attachments/attachment-005.svg",
+     "task-input:attachments/attachment-006.html",
+     "task-input:attachments/attachment-007.txt",
+     "task-input:attachments/attachment-008.bin",
+     "task-input:attachments/attachment-009.txt",
+     "task-input:attachments/attachment-010.txt",
+     "task-input:attachments/attachment-011.txt"
+    ]
+   }
+  },
+  {
+   "name": "the same reference twice, an empty entry, an absolute path inside",
+   "case": {
+    "name": "the same reference twice, an empty entry, an absolute path inside",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [
+     "",
+     "references/crane.png",
+     "references/crane.png",
+     "@ROOT@/notes/bays.json",
+     "./references/../gate-log.html"
+    ]
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.png\",\"mediaType\":\"image/png\",\"bytes\":75,\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"id\":\"attachment-002\",\"order\":2,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-002.png\",\"mediaType\":\"image/png\",\"bytes\":75,\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"id\":\"attachment-003\",\"order\":3,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-003.json\",\"mediaType\":\"application/json\",\"bytes\":20,\"sha256\":\"e88ee82fc3e02eaae7a3a5e5698d6e23899218e41864f92685db9c33419ad5f4\"},{\"id\":\"attachment-004\",\"order\":4,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-004.html\",\"mediaType\":\"text/html\",\"bytes\":38,\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"41e43ba4a6f4ae24136608648bc459bc2a14c51bdb7ae8f69406d873eb4e92c1\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":75,\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"sourcePathHash\":\"41e43ba4a6f4ae24136608648bc459bc2a14c51bdb7ae8f69406d873eb4e92c1\",\"id\":\"attachment-002\",\"relativePath\":\"attachments/attachment-002.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":75,\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"sourcePathHash\":\"c58795e84284328dc0e5a7d61b57f88820f706fb066b9e7d54c28bc6ce802eaa\",\"id\":\"attachment-003\",\"relativePath\":\"attachments/attachment-003.json\",\"kind\":\"file\",\"mediaType\":\"application/json\",\"bytes\":20,\"sha256\":\"e88ee82fc3e02eaae7a3a5e5698d6e23899218e41864f92685db9c33419ad5f4\"},{\"sourcePathHash\":\"828e7852c3ea6f60a47a7c80eca3cb79cd0e1b1c2f07020db5e9ea16ad62af48\",\"id\":\"attachment-004\",\"relativePath\":\"attachments/attachment-004.html\",\"kind\":\"file\",\"mediaType\":\"text/html\",\"bytes\":38,\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.png",
+      "mode": "400",
+      "sha256": "381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12"
+     },
+     {
+      "name": "attachment-002.png",
+      "mode": "400",
+      "sha256": "381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12"
+     },
+     {
+      "name": "attachment-003.json",
+      "mode": "400",
+      "sha256": "e88ee82fc3e02eaae7a3a5e5698d6e23899218e41864f92685db9c33419ad5f4"
+     },
+     {
+      "name": "attachment-004.html",
+      "mode": "400",
+      "sha256": "33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":75,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.png\",\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"bytes\":75,\"id\":\"attachment-002\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":2,\"reference\":\"task-input:attachments/attachment-002.png\",\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"bytes\":20,\"id\":\"attachment-003\",\"kind\":\"file\",\"mediaType\":\"application/json\",\"order\":3,\"reference\":\"task-input:attachments/attachment-003.json\",\"sha256\":\"e88ee82fc3e02eaae7a3a5e5698d6e23899218e41864f92685db9c33419ad5f4\"},{\"bytes\":38,\"id\":\"attachment-004\",\"kind\":\"file\",\"mediaType\":\"text/html\",\"order\":4,\"reference\":\"task-input:attachments/attachment-004.html\",\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.png",
+     "task-input:attachments/attachment-002.png",
+     "task-input:attachments/attachment-003.json",
+     "task-input:attachments/attachment-004.html"
+    ]
+   }
+  },
+  {
+   "name": "a symlink",
+   "case": {
+    "name": "a symlink",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     },
+     {
+      "path": "link.png",
+      "link": "references/gate-photo.png"
+     }
+    ],
+    "attachments": [
+     "link.png"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_INVALID"
+   }
+  },
+  {
+   "name": "a symlinked folder",
+   "case": {
+    "name": "a symlinked folder",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     },
+     {
+      "path": "refs",
+      "link": "references"
+     }
+    ],
+    "attachments": [
+     "refs/crane.png"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_INVALID"
+   }
+  },
+  {
+   "name": "a path outside the project",
+   "case": {
+    "name": "a path outside the project",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "outside": [
+     {
+      "path": "secret.txt",
+      "b64": "bm90IHRoZSBwcm9qZWN0"
+     }
+    ],
+    "attachments": [
+     "../outside/secret.txt"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_INVALID"
+   }
+  },
+  {
+   "name": "a symlink out of the project",
+   "case": {
+    "name": "a symlink out of the project",
+    "files": [
+     {
+      "path": "out.txt",
+      "link": "../outside/secret.txt"
+     }
+    ],
+    "outside": [
+     {
+      "path": "secret.txt",
+      "b64": "bm90IHRoZSBwcm9qZWN0"
+     }
+    ],
+    "attachments": [
+     "out.txt"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_INVALID"
+   }
+  },
+  {
+   "name": "a missing file",
+   "case": {
+    "name": "a missing file",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [
+     "references/missing.png"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_INVALID"
+   }
+  },
+  {
+   "name": "a folder",
+   "case": {
+    "name": "a folder",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [
+     "references"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_INVALID"
+   }
+  },
+  {
+   "name": "a file at the per-file cap",
+   "case": {
+    "name": "a file at the per-file cap",
+    "files": [
+     {
+      "path": "big.txt",
+      "fill": 16777216
+     }
+    ],
+    "attachments": [
+     "big.txt"
+    ]
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.txt\",\"mediaType\":\"text/plain\",\"bytes\":16777216,\"sha256\":\"3be9ed30db1b327107ba8900e740dad43104aa968671b1f423ca896e06ebf569\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"ffa9d0dd71bf7bd77b958c3f56a1ba4ce65de31f2916a29049d73ef3d50e1de9\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":16777216,\"sha256\":\"3be9ed30db1b327107ba8900e740dad43104aa968671b1f423ca896e06ebf569\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.txt",
+      "mode": "400",
+      "sha256": "3be9ed30db1b327107ba8900e740dad43104aa968671b1f423ca896e06ebf569"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":16777216,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.txt\",\"sha256\":\"3be9ed30db1b327107ba8900e740dad43104aa968671b1f423ca896e06ebf569\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.txt"
+    ]
+   }
+  },
+  {
+   "name": "a file over the per-file cap",
+   "case": {
+    "name": "a file over the per-file cap",
+    "files": [
+     {
+      "path": "big.txt",
+      "fill": 16777217
+     }
+    ],
+    "attachments": [
+     "big.txt"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_OVERSIZE"
+   }
+  },
+  {
+   "name": "files over the task byte cap",
+   "case": {
+    "name": "files over the task byte cap",
+    "files": [
+     {
+      "path": "a.txt",
+      "fill": 11534336
+     },
+     {
+      "path": "b.txt",
+      "fill": 11534336
+     },
+     {
+      "path": "c.txt",
+      "fill": 11534336
+     }
+    ],
+    "attachments": [
+     "a.txt",
+     "b.txt",
+     "c.txt"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_OVERSIZE"
+   }
+  },
+  {
+   "name": "32 files",
+   "case": {
+    "name": "32 files",
+    "files": [
+     {
+      "path": "bay-0.txt",
+      "b64": "YmF5IDA="
+     },
+     {
+      "path": "bay-1.txt",
+      "b64": "YmF5IDE="
+     },
+     {
+      "path": "bay-2.txt",
+      "b64": "YmF5IDI="
+     },
+     {
+      "path": "bay-3.txt",
+      "b64": "YmF5IDM="
+     },
+     {
+      "path": "bay-4.txt",
+      "b64": "YmF5IDQ="
+     },
+     {
+      "path": "bay-5.txt",
+      "b64": "YmF5IDU="
+     },
+     {
+      "path": "bay-6.txt",
+      "b64": "YmF5IDY="
+     },
+     {
+      "path": "bay-7.txt",
+      "b64": "YmF5IDc="
+     },
+     {
+      "path": "bay-8.txt",
+      "b64": "YmF5IDg="
+     },
+     {
+      "path": "bay-9.txt",
+      "b64": "YmF5IDk="
+     },
+     {
+      "path": "bay-10.txt",
+      "b64": "YmF5IDEw"
+     },
+     {
+      "path": "bay-11.txt",
+      "b64": "YmF5IDEx"
+     },
+     {
+      "path": "bay-12.txt",
+      "b64": "YmF5IDEy"
+     },
+     {
+      "path": "bay-13.txt",
+      "b64": "YmF5IDEz"
+     },
+     {
+      "path": "bay-14.txt",
+      "b64": "YmF5IDE0"
+     },
+     {
+      "path": "bay-15.txt",
+      "b64": "YmF5IDE1"
+     },
+     {
+      "path": "bay-16.txt",
+      "b64": "YmF5IDE2"
+     },
+     {
+      "path": "bay-17.txt",
+      "b64": "YmF5IDE3"
+     },
+     {
+      "path": "bay-18.txt",
+      "b64": "YmF5IDE4"
+     },
+     {
+      "path": "bay-19.txt",
+      "b64": "YmF5IDE5"
+     },
+     {
+      "path": "bay-20.txt",
+      "b64": "YmF5IDIw"
+     },
+     {
+      "path": "bay-21.txt",
+      "b64": "YmF5IDIx"
+     },
+     {
+      "path": "bay-22.txt",
+      "b64": "YmF5IDIy"
+     },
+     {
+      "path": "bay-23.txt",
+      "b64": "YmF5IDIz"
+     },
+     {
+      "path": "bay-24.txt",
+      "b64": "YmF5IDI0"
+     },
+     {
+      "path": "bay-25.txt",
+      "b64": "YmF5IDI1"
+     },
+     {
+      "path": "bay-26.txt",
+      "b64": "YmF5IDI2"
+     },
+     {
+      "path": "bay-27.txt",
+      "b64": "YmF5IDI3"
+     },
+     {
+      "path": "bay-28.txt",
+      "b64": "YmF5IDI4"
+     },
+     {
+      "path": "bay-29.txt",
+      "b64": "YmF5IDI5"
+     },
+     {
+      "path": "bay-30.txt",
+      "b64": "YmF5IDMw"
+     },
+     {
+      "path": "bay-31.txt",
+      "b64": "YmF5IDMx"
+     }
+    ],
+    "attachments": [
+     "bay-0.txt",
+     "bay-1.txt",
+     "bay-2.txt",
+     "bay-3.txt",
+     "bay-4.txt",
+     "bay-5.txt",
+     "bay-6.txt",
+     "bay-7.txt",
+     "bay-8.txt",
+     "bay-9.txt",
+     "bay-10.txt",
+     "bay-11.txt",
+     "bay-12.txt",
+     "bay-13.txt",
+     "bay-14.txt",
+     "bay-15.txt",
+     "bay-16.txt",
+     "bay-17.txt",
+     "bay-18.txt",
+     "bay-19.txt",
+     "bay-20.txt",
+     "bay-21.txt",
+     "bay-22.txt",
+     "bay-23.txt",
+     "bay-24.txt",
+     "bay-25.txt",
+     "bay-26.txt",
+     "bay-27.txt",
+     "bay-28.txt",
+     "bay-29.txt",
+     "bay-30.txt",
+     "bay-31.txt"
+    ]
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"aca68e8de6f783fe71bb68e7b2a6553e5933310ddc2b6f58be9a2d255990a77f\"},{\"id\":\"attachment-002\",\"order\":2,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-002.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"1b4ed2d5a3f1d752e0fc7cb45fbb3d67e07e5113d0cb748ab9a0736bba78e019\"},{\"id\":\"attachment-003\",\"order\":3,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-003.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"812d12bbc5f3b50e84372fee941665a9f6b5df10c14d75447b7c89d64f334ae6\"},{\"id\":\"attachment-004\",\"order\":4,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-004.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"349c773365bf5bf11f6fc074b84677eacad6118c23c8d2c6fd6ca645b123819d\"},{\"id\":\"attachment-005\",\"order\":5,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-005.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"5cdfb5b93a99eb6b3b0f6debc90eb37aa52dd49025291875d7e729173ab61cf2\"},{\"id\":\"attachment-006\",\"order\":6,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-006.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"e532fbad1a5e665372b1926116fd0cac0cf6abe3d8007c8072304821886aecaf\"},{\"id\":\"attachment-007\",\"order\":7,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-007.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"6a3d3310243c16ec62e28ac2b5f038fc9abf55c80d3b11859a8cc7f404114de1\"},{\"id\":\"attachment-008\",\"order\":8,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-008.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"15de49085c1b9446ebc0d8f1b0cc25aa451fa51b707dcf2ab79a0f47accca995\"},{\"id\":\"attachment-009\",\"order\":9,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-009.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"7618b05e334553a627eb1b79b7876282fce9337f3211f19f102ffb87dcdbf8bf\"},{\"id\":\"attachment-010\",\"order\":10,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-010.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"96a4539993689d752c0e2e4ad34f3405cb3acc5ccb79f983a178bb6ee9f82dd3\"},{\"id\":\"attachment-011\",\"order\":11,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-011.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"05a9f158a9ce95d21118888724223fe58e182f8e7ef0f4d6176493fb2de16eef\"},{\"id\":\"attachment-012\",\"order\":12,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-012.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"541f9a6e1cdfab8abf0f0a74afae01ad0afc51a8022007754ef4cd1dd413850e\"},{\"id\":\"attachment-013\",\"order\":13,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-013.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"a4437980a885b8d8f7d032ef0c3c3ba9c72a842acb1b4650f4e4b4422a1bbd25\"},{\"id\":\"attachment-014\",\"order\":14,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-014.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"b00c133c088528a445db9aa52fc1467210e7d2573ce775f5cd02e25c718c0dd8\"},{\"id\":\"attachment-015\",\"order\":15,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-015.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"04fa1b1607836a926780826e06cbe12b02131ebe2febb1f25efa9f9204205a3c\"},{\"id\":\"attachment-016\",\"order\":16,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-016.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"855379f3ba7d04bf47536b060a7c67c2609c8f1536de9e67408dc25fa4e926cc\"},{\"id\":\"attachment-017\",\"order\":17,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-017.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"27b7558693df4d5ca61953bac32245b6e15ae402d48654c4d59cb016d16d0d68\"},{\"id\":\"attachment-018\",\"order\":18,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-018.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"2d990ef5a9450b95cd1aa56d7c319d4a5d737933bdda566593c9471134f5de03\"},{\"id\":\"attachment-019\",\"order\":19,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-019.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"4ca5acfa5e0c3b8f51cfd50a3eb54eee9ba2fc0b92d2e6a5da989b564ccadfc3\"},{\"id\":\"attachment-020\",\"order\":20,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-020.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"98698a211ba491329d899e8fc3143c553b3eedb5b1e89dc5773ce208ade5e641\"},{\"id\":\"attachment-021\",\"order\":21,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-021.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"206ccd471eac03d41b5074cd6a23e2fe900212014d49d8af3b9271c73890e5de\"},{\"id\":\"attachment-022\",\"order\":22,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-022.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"8e6a327c66ea5dbe7c80feeedce9d92411dbc66f55c21ac8d5e8e8b60271d061\"},{\"id\":\"attachment-023\",\"order\":23,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-023.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"d72df7710dd59234127485842445448097652d88d67c0455065f6a9f00639b1f\"},{\"id\":\"attachment-024\",\"order\":24,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-024.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"89ea20198a63f5297284602ba6c9ebff5ad38a0fabfa7629c37c00033498ba52\"},{\"id\":\"attachment-025\",\"order\":25,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-025.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"ca00dcbb4b4864dbd11f66ff5402bcb6f69b2a7dd35a4b5ace10eac6526fc2ea\"},{\"id\":\"attachment-026\",\"order\":26,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-026.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"d0a05969e721bb2fce1b433726f9134c6b780cba5107b8cd3445495befb3fdd1\"},{\"id\":\"attachment-027\",\"order\":27,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-027.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"bbdc3a521fea4c50476f14d93c6ded504f9416517c2736a229b30261cf32c322\"},{\"id\":\"attachment-028\",\"order\":28,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-028.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"5e3bb11eca19817e2f27500a27f71950c1f7bc0c92673a3e0504895a53e99a04\"},{\"id\":\"attachment-029\",\"order\":29,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-029.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"86cb96282ad98f2b8f1f171e835342f92e4022138e616d7d32009f8b528a8a46\"},{\"id\":\"attachment-030\",\"order\":30,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-030.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"097be9e14dca6ee73aae515e9954e6666b8f309c3a0626c9630940c107dd3a09\"},{\"id\":\"attachment-031\",\"order\":31,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-031.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"1ddf2922c0bad65dd864f790b4bff6f042dfc38b45976aff30343644b6cce000\"},{\"id\":\"attachment-032\",\"order\":32,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-032.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"c469faf47121a5fe7dfd1f32a9c08ecf5ee093658b4a94b0b5e29781239bf348\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"0be2946d3dc21bde499fd7dc69148859230dd57982a6c56785b75a54239b0a4b\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"aca68e8de6f783fe71bb68e7b2a6553e5933310ddc2b6f58be9a2d255990a77f\"},{\"sourcePathHash\":\"735db0bcf88d22154e81da0b842930007d41bf2d950cfffebf6ce75150b182c0\",\"id\":\"attachment-002\",\"relativePath\":\"attachments/attachment-002.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"1b4ed2d5a3f1d752e0fc7cb45fbb3d67e07e5113d0cb748ab9a0736bba78e019\"},{\"sourcePathHash\":\"24edc9f671377bdbdf43e70eb34fad239183f7c42298e24464811dad5471f00e\",\"id\":\"attachment-003\",\"relativePath\":\"attachments/attachment-003.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"812d12bbc5f3b50e84372fee941665a9f6b5df10c14d75447b7c89d64f334ae6\"},{\"sourcePathHash\":\"b6c4ebd1d3d01e312751f6aa926f68eab1325d5394ceb66b10a34e07f5e99a64\",\"id\":\"attachment-004\",\"relativePath\":\"attachments/attachment-004.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"349c773365bf5bf11f6fc074b84677eacad6118c23c8d2c6fd6ca645b123819d\"},{\"sourcePathHash\":\"b5ea15477eee6bb0c2e56c34d006132527f207c960285afe4be786052ea3c200\",\"id\":\"attachment-005\",\"relativePath\":\"attachments/attachment-005.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"5cdfb5b93a99eb6b3b0f6debc90eb37aa52dd49025291875d7e729173ab61cf2\"},{\"sourcePathHash\":\"76fc5fd5434d221da78a6dacde8cd92847a317f9f72599f75c502deb06c4f748\",\"id\":\"attachment-006\",\"relativePath\":\"attachments/attachment-006.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"e532fbad1a5e665372b1926116fd0cac0cf6abe3d8007c8072304821886aecaf\"},{\"sourcePathHash\":\"459136c66102d19648652fed87b3b7f70ac41ca929a37f49ca9e399b68b6d224\",\"id\":\"attachment-007\",\"relativePath\":\"attachments/attachment-007.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"6a3d3310243c16ec62e28ac2b5f038fc9abf55c80d3b11859a8cc7f404114de1\"},{\"sourcePathHash\":\"eadb586c8d2075b00ed6a744d0811c9d56326e186d88048565ced87f3e726a1f\",\"id\":\"attachment-008\",\"relativePath\":\"attachments/attachment-008.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"15de49085c1b9446ebc0d8f1b0cc25aa451fa51b707dcf2ab79a0f47accca995\"},{\"sourcePathHash\":\"dfe33a43e68534ae1a1fcb27fb353c1ea646aa532e1b2570b5a9a3e87096f8b7\",\"id\":\"attachment-009\",\"relativePath\":\"attachments/attachment-009.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"7618b05e334553a627eb1b79b7876282fce9337f3211f19f102ffb87dcdbf8bf\"},{\"sourcePathHash\":\"4806e04d4f8c79182804f5c3046fe79a0836e25d70a9f23782086f89b9757c91\",\"id\":\"attachment-010\",\"relativePath\":\"attachments/attachment-010.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"96a4539993689d752c0e2e4ad34f3405cb3acc5ccb79f983a178bb6ee9f82dd3\"},{\"sourcePathHash\":\"8849624c48656cbe5127caa65bd7685dd462060ff488ede1b4f2c00e0c9e69a7\",\"id\":\"attachment-011\",\"relativePath\":\"attachments/attachment-011.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"05a9f158a9ce95d21118888724223fe58e182f8e7ef0f4d6176493fb2de16eef\"},{\"sourcePathHash\":\"a4ac4d0445634f38ccb80fe02df9295758f67c050a09c95b90437df6593abccc\",\"id\":\"attachment-012\",\"relativePath\":\"attachments/attachment-012.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"541f9a6e1cdfab8abf0f0a74afae01ad0afc51a8022007754ef4cd1dd413850e\"},{\"sourcePathHash\":\"1dc23720d362f7e27640ef31a62b817ef816747113db67e669971c75e0fe2e0f\",\"id\":\"attachment-013\",\"relativePath\":\"attachments/attachment-013.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"a4437980a885b8d8f7d032ef0c3c3ba9c72a842acb1b4650f4e4b4422a1bbd25\"},{\"sourcePathHash\":\"732c1ca7d7e1e1cdfb1bde60f7fbc0ec9ebf6ba5015113b7d941c4f6ac9549cd\",\"id\":\"attachment-014\",\"relativePath\":\"attachments/attachment-014.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"b00c133c088528a445db9aa52fc1467210e7d2573ce775f5cd02e25c718c0dd8\"},{\"sourcePathHash\":\"69c4ed4600e11b6b23f8363d98c486c9425c00d9041f64bd4552c93faf48649a\",\"id\":\"attachment-015\",\"relativePath\":\"attachments/attachment-015.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"04fa1b1607836a926780826e06cbe12b02131ebe2febb1f25efa9f9204205a3c\"},{\"sourcePathHash\":\"00160cf382dd71de9d68d2acf440aed8c7698a834356eb679d0713ac7ba850d9\",\"id\":\"attachment-016\",\"relativePath\":\"attachments/attachment-016.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"855379f3ba7d04bf47536b060a7c67c2609c8f1536de9e67408dc25fa4e926cc\"},{\"sourcePathHash\":\"7f210babfcb79b6250c2d4a0aef3bca46e236ca15dbc7e1f2879f63c14d675a1\",\"id\":\"attachment-017\",\"relativePath\":\"attachments/attachment-017.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"27b7558693df4d5ca61953bac32245b6e15ae402d48654c4d59cb016d16d0d68\"},{\"sourcePathHash\":\"5006f6ddb9e48e42eb48edc957353b0670a04f086d93bf59901e69702ec19240\",\"id\":\"attachment-018\",\"relativePath\":\"attachments/attachment-018.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"2d990ef5a9450b95cd1aa56d7c319d4a5d737933bdda566593c9471134f5de03\"},{\"sourcePathHash\":\"26ec10304617e67979c748b2fb4838f7f14036d1a4b9dfafd223f0a4bfde58f0\",\"id\":\"attachment-019\",\"relativePath\":\"attachments/attachment-019.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"4ca5acfa5e0c3b8f51cfd50a3eb54eee9ba2fc0b92d2e6a5da989b564ccadfc3\"},{\"sourcePathHash\":\"20d99da786bf7c7136d6af1f9e334bd97b22a8a654f1a575bcbcab9202bb573f\",\"id\":\"attachment-020\",\"relativePath\":\"attachments/attachment-020.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"98698a211ba491329d899e8fc3143c553b3eedb5b1e89dc5773ce208ade5e641\"},{\"sourcePathHash\":\"63df789cf2a40639e9d9429b280cf92f6e97b3dcb61dc101fbceb9151657e6ad\",\"id\":\"attachment-021\",\"relativePath\":\"attachments/attachment-021.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"206ccd471eac03d41b5074cd6a23e2fe900212014d49d8af3b9271c73890e5de\"},{\"sourcePathHash\":\"f633cfb57cdccc7a30bc814659afbbc046ca2c4944e9df6690735d85d7cc8d4c\",\"id\":\"attachment-022\",\"relativePath\":\"attachments/attachment-022.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"8e6a327c66ea5dbe7c80feeedce9d92411dbc66f55c21ac8d5e8e8b60271d061\"},{\"sourcePathHash\":\"6950dfa114908ebce63e83aa3f36690da84a954e17f1f43368fb0593984f1c29\",\"id\":\"attachment-023\",\"relativePath\":\"attachments/attachment-023.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"d72df7710dd59234127485842445448097652d88d67c0455065f6a9f00639b1f\"},{\"sourcePathHash\":\"4a7bb78a509ff0554fa91bfab89a1808097d3ca35b7763a8611dcaf207962f3c\",\"id\":\"attachment-024\",\"relativePath\":\"attachments/attachment-024.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"89ea20198a63f5297284602ba6c9ebff5ad38a0fabfa7629c37c00033498ba52\"},{\"sourcePathHash\":\"4ec2130085b716e7e34af04c27a81b64dd190f72e884de796527dbd307702d64\",\"id\":\"attachment-025\",\"relativePath\":\"attachments/attachment-025.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"ca00dcbb4b4864dbd11f66ff5402bcb6f69b2a7dd35a4b5ace10eac6526fc2ea\"},{\"sourcePathHash\":\"a2bed1e5b8353d80642259df3e359953ca209894cc61574495bae867e3ed12c7\",\"id\":\"attachment-026\",\"relativePath\":\"attachments/attachment-026.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"d0a05969e721bb2fce1b433726f9134c6b780cba5107b8cd3445495befb3fdd1\"},{\"sourcePathHash\":\"12ce5fa29dcd63df1622f71d7acb8bad578d6fc1443dcab30e5b680affdca572\",\"id\":\"attachment-027\",\"relativePath\":\"attachments/attachment-027.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"bbdc3a521fea4c50476f14d93c6ded504f9416517c2736a229b30261cf32c322\"},{\"sourcePathHash\":\"d9d5b46e8b2132e0b90792a52d7ddbe4e08251ec1b4553052d03666594602195\",\"id\":\"attachment-028\",\"relativePath\":\"attachments/attachment-028.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"5e3bb11eca19817e2f27500a27f71950c1f7bc0c92673a3e0504895a53e99a04\"},{\"sourcePathHash\":\"68e5041113f730511e2099f8e91e302bffeb64dd93b4157b2e6bfe348188be12\",\"id\":\"attachment-029\",\"relativePath\":\"attachments/attachment-029.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"86cb96282ad98f2b8f1f171e835342f92e4022138e616d7d32009f8b528a8a46\"},{\"sourcePathHash\":\"84d906d869920435603b1d6ae02cfb347a45d09bc224a84493ca49ffe21080a5\",\"id\":\"attachment-030\",\"relativePath\":\"attachments/attachment-030.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"097be9e14dca6ee73aae515e9954e6666b8f309c3a0626c9630940c107dd3a09\"},{\"sourcePathHash\":\"6f7d2bae76b9fc4c60a46e59ecc575bedc126bb8492cf1b0a15d496de2f4ff01\",\"id\":\"attachment-031\",\"relativePath\":\"attachments/attachment-031.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"1ddf2922c0bad65dd864f790b4bff6f042dfc38b45976aff30343644b6cce000\"},{\"sourcePathHash\":\"f54f578eebe2d87efe7f7a1a9f3ceb73ee2de67325c3addbe520e2b0d3bd8d73\",\"id\":\"attachment-032\",\"relativePath\":\"attachments/attachment-032.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"c469faf47121a5fe7dfd1f32a9c08ecf5ee093658b4a94b0b5e29781239bf348\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.txt",
+      "mode": "400",
+      "sha256": "aca68e8de6f783fe71bb68e7b2a6553e5933310ddc2b6f58be9a2d255990a77f"
+     },
+     {
+      "name": "attachment-002.txt",
+      "mode": "400",
+      "sha256": "1b4ed2d5a3f1d752e0fc7cb45fbb3d67e07e5113d0cb748ab9a0736bba78e019"
+     },
+     {
+      "name": "attachment-003.txt",
+      "mode": "400",
+      "sha256": "812d12bbc5f3b50e84372fee941665a9f6b5df10c14d75447b7c89d64f334ae6"
+     },
+     {
+      "name": "attachment-004.txt",
+      "mode": "400",
+      "sha256": "349c773365bf5bf11f6fc074b84677eacad6118c23c8d2c6fd6ca645b123819d"
+     },
+     {
+      "name": "attachment-005.txt",
+      "mode": "400",
+      "sha256": "5cdfb5b93a99eb6b3b0f6debc90eb37aa52dd49025291875d7e729173ab61cf2"
+     },
+     {
+      "name": "attachment-006.txt",
+      "mode": "400",
+      "sha256": "e532fbad1a5e665372b1926116fd0cac0cf6abe3d8007c8072304821886aecaf"
+     },
+     {
+      "name": "attachment-007.txt",
+      "mode": "400",
+      "sha256": "6a3d3310243c16ec62e28ac2b5f038fc9abf55c80d3b11859a8cc7f404114de1"
+     },
+     {
+      "name": "attachment-008.txt",
+      "mode": "400",
+      "sha256": "15de49085c1b9446ebc0d8f1b0cc25aa451fa51b707dcf2ab79a0f47accca995"
+     },
+     {
+      "name": "attachment-009.txt",
+      "mode": "400",
+      "sha256": "7618b05e334553a627eb1b79b7876282fce9337f3211f19f102ffb87dcdbf8bf"
+     },
+     {
+      "name": "attachment-010.txt",
+      "mode": "400",
+      "sha256": "96a4539993689d752c0e2e4ad34f3405cb3acc5ccb79f983a178bb6ee9f82dd3"
+     },
+     {
+      "name": "attachment-011.txt",
+      "mode": "400",
+      "sha256": "05a9f158a9ce95d21118888724223fe58e182f8e7ef0f4d6176493fb2de16eef"
+     },
+     {
+      "name": "attachment-012.txt",
+      "mode": "400",
+      "sha256": "541f9a6e1cdfab8abf0f0a74afae01ad0afc51a8022007754ef4cd1dd413850e"
+     },
+     {
+      "name": "attachment-013.txt",
+      "mode": "400",
+      "sha256": "a4437980a885b8d8f7d032ef0c3c3ba9c72a842acb1b4650f4e4b4422a1bbd25"
+     },
+     {
+      "name": "attachment-014.txt",
+      "mode": "400",
+      "sha256": "b00c133c088528a445db9aa52fc1467210e7d2573ce775f5cd02e25c718c0dd8"
+     },
+     {
+      "name": "attachment-015.txt",
+      "mode": "400",
+      "sha256": "04fa1b1607836a926780826e06cbe12b02131ebe2febb1f25efa9f9204205a3c"
+     },
+     {
+      "name": "attachment-016.txt",
+      "mode": "400",
+      "sha256": "855379f3ba7d04bf47536b060a7c67c2609c8f1536de9e67408dc25fa4e926cc"
+     },
+     {
+      "name": "attachment-017.txt",
+      "mode": "400",
+      "sha256": "27b7558693df4d5ca61953bac32245b6e15ae402d48654c4d59cb016d16d0d68"
+     },
+     {
+      "name": "attachment-018.txt",
+      "mode": "400",
+      "sha256": "2d990ef5a9450b95cd1aa56d7c319d4a5d737933bdda566593c9471134f5de03"
+     },
+     {
+      "name": "attachment-019.txt",
+      "mode": "400",
+      "sha256": "4ca5acfa5e0c3b8f51cfd50a3eb54eee9ba2fc0b92d2e6a5da989b564ccadfc3"
+     },
+     {
+      "name": "attachment-020.txt",
+      "mode": "400",
+      "sha256": "98698a211ba491329d899e8fc3143c553b3eedb5b1e89dc5773ce208ade5e641"
+     },
+     {
+      "name": "attachment-021.txt",
+      "mode": "400",
+      "sha256": "206ccd471eac03d41b5074cd6a23e2fe900212014d49d8af3b9271c73890e5de"
+     },
+     {
+      "name": "attachment-022.txt",
+      "mode": "400",
+      "sha256": "8e6a327c66ea5dbe7c80feeedce9d92411dbc66f55c21ac8d5e8e8b60271d061"
+     },
+     {
+      "name": "attachment-023.txt",
+      "mode": "400",
+      "sha256": "d72df7710dd59234127485842445448097652d88d67c0455065f6a9f00639b1f"
+     },
+     {
+      "name": "attachment-024.txt",
+      "mode": "400",
+      "sha256": "89ea20198a63f5297284602ba6c9ebff5ad38a0fabfa7629c37c00033498ba52"
+     },
+     {
+      "name": "attachment-025.txt",
+      "mode": "400",
+      "sha256": "ca00dcbb4b4864dbd11f66ff5402bcb6f69b2a7dd35a4b5ace10eac6526fc2ea"
+     },
+     {
+      "name": "attachment-026.txt",
+      "mode": "400",
+      "sha256": "d0a05969e721bb2fce1b433726f9134c6b780cba5107b8cd3445495befb3fdd1"
+     },
+     {
+      "name": "attachment-027.txt",
+      "mode": "400",
+      "sha256": "bbdc3a521fea4c50476f14d93c6ded504f9416517c2736a229b30261cf32c322"
+     },
+     {
+      "name": "attachment-028.txt",
+      "mode": "400",
+      "sha256": "5e3bb11eca19817e2f27500a27f71950c1f7bc0c92673a3e0504895a53e99a04"
+     },
+     {
+      "name": "attachment-029.txt",
+      "mode": "400",
+      "sha256": "86cb96282ad98f2b8f1f171e835342f92e4022138e616d7d32009f8b528a8a46"
+     },
+     {
+      "name": "attachment-030.txt",
+      "mode": "400",
+      "sha256": "097be9e14dca6ee73aae515e9954e6666b8f309c3a0626c9630940c107dd3a09"
+     },
+     {
+      "name": "attachment-031.txt",
+      "mode": "400",
+      "sha256": "1ddf2922c0bad65dd864f790b4bff6f042dfc38b45976aff30343644b6cce000"
+     },
+     {
+      "name": "attachment-032.txt",
+      "mode": "400",
+      "sha256": "c469faf47121a5fe7dfd1f32a9c08ecf5ee093658b4a94b0b5e29781239bf348"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":5,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.txt\",\"sha256\":\"aca68e8de6f783fe71bb68e7b2a6553e5933310ddc2b6f58be9a2d255990a77f\"},{\"bytes\":5,\"id\":\"attachment-002\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":2,\"reference\":\"task-input:attachments/attachment-002.txt\",\"sha256\":\"1b4ed2d5a3f1d752e0fc7cb45fbb3d67e07e5113d0cb748ab9a0736bba78e019\"},{\"bytes\":5,\"id\":\"attachment-003\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":3,\"reference\":\"task-input:attachments/attachment-003.txt\",\"sha256\":\"812d12bbc5f3b50e84372fee941665a9f6b5df10c14d75447b7c89d64f334ae6\"},{\"bytes\":5,\"id\":\"attachment-004\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":4,\"reference\":\"task-input:attachments/attachment-004.txt\",\"sha256\":\"349c773365bf5bf11f6fc074b84677eacad6118c23c8d2c6fd6ca645b123819d\"},{\"bytes\":5,\"id\":\"attachment-005\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":5,\"reference\":\"task-input:attachments/attachment-005.txt\",\"sha256\":\"5cdfb5b93a99eb6b3b0f6debc90eb37aa52dd49025291875d7e729173ab61cf2\"},{\"bytes\":5,\"id\":\"attachment-006\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":6,\"reference\":\"task-input:attachments/attachment-006.txt\",\"sha256\":\"e532fbad1a5e665372b1926116fd0cac0cf6abe3d8007c8072304821886aecaf\"},{\"bytes\":5,\"id\":\"attachment-007\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":7,\"reference\":\"task-input:attachments/attachment-007.txt\",\"sha256\":\"6a3d3310243c16ec62e28ac2b5f038fc9abf55c80d3b11859a8cc7f404114de1\"},{\"bytes\":5,\"id\":\"attachment-008\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":8,\"reference\":\"task-input:attachments/attachment-008.txt\",\"sha256\":\"15de49085c1b9446ebc0d8f1b0cc25aa451fa51b707dcf2ab79a0f47accca995\"},{\"bytes\":5,\"id\":\"attachment-009\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":9,\"reference\":\"task-input:attachments/attachment-009.txt\",\"sha256\":\"7618b05e334553a627eb1b79b7876282fce9337f3211f19f102ffb87dcdbf8bf\"},{\"bytes\":5,\"id\":\"attachment-010\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":10,\"reference\":\"task-input:attachments/attachment-010.txt\",\"sha256\":\"96a4539993689d752c0e2e4ad34f3405cb3acc5ccb79f983a178bb6ee9f82dd3\"},{\"bytes\":6,\"id\":\"attachment-011\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":11,\"reference\":\"task-input:attachments/attachment-011.txt\",\"sha256\":\"05a9f158a9ce95d21118888724223fe58e182f8e7ef0f4d6176493fb2de16eef\"},{\"bytes\":6,\"id\":\"attachment-012\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":12,\"reference\":\"task-input:attachments/attachment-012.txt\",\"sha256\":\"541f9a6e1cdfab8abf0f0a74afae01ad0afc51a8022007754ef4cd1dd413850e\"},{\"bytes\":6,\"id\":\"attachment-013\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":13,\"reference\":\"task-input:attachments/attachment-013.txt\",\"sha256\":\"a4437980a885b8d8f7d032ef0c3c3ba9c72a842acb1b4650f4e4b4422a1bbd25\"},{\"bytes\":6,\"id\":\"attachment-014\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":14,\"reference\":\"task-input:attachments/attachment-014.txt\",\"sha256\":\"b00c133c088528a445db9aa52fc1467210e7d2573ce775f5cd02e25c718c0dd8\"},{\"bytes\":6,\"id\":\"attachment-015\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":15,\"reference\":\"task-input:attachments/attachment-015.txt\",\"sha256\":\"04fa1b1607836a926780826e06cbe12b02131ebe2febb1f25efa9f9204205a3c\"},{\"bytes\":6,\"id\":\"attachment-016\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":16,\"reference\":\"task-input:attachments/attachment-016.txt\",\"sha256\":\"855379f3ba7d04bf47536b060a7c67c2609c8f1536de9e67408dc25fa4e926cc\"},{\"bytes\":6,\"id\":\"attachment-017\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":17,\"reference\":\"task-input:attachments/attachment-017.txt\",\"sha256\":\"27b7558693df4d5ca61953bac32245b6e15ae402d48654c4d59cb016d16d0d68\"},{\"bytes\":6,\"id\":\"attachment-018\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":18,\"reference\":\"task-input:attachments/attachment-018.txt\",\"sha256\":\"2d990ef5a9450b95cd1aa56d7c319d4a5d737933bdda566593c9471134f5de03\"},{\"bytes\":6,\"id\":\"attachment-019\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":19,\"reference\":\"task-input:attachments/attachment-019.txt\",\"sha256\":\"4ca5acfa5e0c3b8f51cfd50a3eb54eee9ba2fc0b92d2e6a5da989b564ccadfc3\"},{\"bytes\":6,\"id\":\"attachment-020\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":20,\"reference\":\"task-input:attachments/attachment-020.txt\",\"sha256\":\"98698a211ba491329d899e8fc3143c553b3eedb5b1e89dc5773ce208ade5e641\"},{\"bytes\":6,\"id\":\"attachment-021\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":21,\"reference\":\"task-input:attachments/attachment-021.txt\",\"sha256\":\"206ccd471eac03d41b5074cd6a23e2fe900212014d49d8af3b9271c73890e5de\"},{\"bytes\":6,\"id\":\"attachment-022\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":22,\"reference\":\"task-input:attachments/attachment-022.txt\",\"sha256\":\"8e6a327c66ea5dbe7c80feeedce9d92411dbc66f55c21ac8d5e8e8b60271d061\"},{\"bytes\":6,\"id\":\"attachment-023\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":23,\"reference\":\"task-input:attachments/attachment-023.txt\",\"sha256\":\"d72df7710dd59234127485842445448097652d88d67c0455065f6a9f00639b1f\"},{\"bytes\":6,\"id\":\"attachment-024\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":24,\"reference\":\"task-input:attachments/attachment-024.txt\",\"sha256\":\"89ea20198a63f5297284602ba6c9ebff5ad38a0fabfa7629c37c00033498ba52\"},{\"bytes\":6,\"id\":\"attachment-025\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":25,\"reference\":\"task-input:attachments/attachment-025.txt\",\"sha256\":\"ca00dcbb4b4864dbd11f66ff5402bcb6f69b2a7dd35a4b5ace10eac6526fc2ea\"},{\"bytes\":6,\"id\":\"attachment-026\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":26,\"reference\":\"task-input:attachments/attachment-026.txt\",\"sha256\":\"d0a05969e721bb2fce1b433726f9134c6b780cba5107b8cd3445495befb3fdd1\"},{\"bytes\":6,\"id\":\"attachment-027\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":27,\"reference\":\"task-input:attachments/attachment-027.txt\",\"sha256\":\"bbdc3a521fea4c50476f14d93c6ded504f9416517c2736a229b30261cf32c322\"},{\"bytes\":6,\"id\":\"attachment-028\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":28,\"reference\":\"task-input:attachments/attachment-028.txt\",\"sha256\":\"5e3bb11eca19817e2f27500a27f71950c1f7bc0c92673a3e0504895a53e99a04\"},{\"bytes\":6,\"id\":\"attachment-029\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":29,\"reference\":\"task-input:attachments/attachment-029.txt\",\"sha256\":\"86cb96282ad98f2b8f1f171e835342f92e4022138e616d7d32009f8b528a8a46\"},{\"bytes\":6,\"id\":\"attachment-030\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":30,\"reference\":\"task-input:attachments/attachment-030.txt\",\"sha256\":\"097be9e14dca6ee73aae515e9954e6666b8f309c3a0626c9630940c107dd3a09\"},{\"bytes\":6,\"id\":\"attachment-031\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":31,\"reference\":\"task-input:attachments/attachment-031.txt\",\"sha256\":\"1ddf2922c0bad65dd864f790b4bff6f042dfc38b45976aff30343644b6cce000\"},{\"bytes\":6,\"id\":\"attachment-032\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":32,\"reference\":\"task-input:attachments/attachment-032.txt\",\"sha256\":\"c469faf47121a5fe7dfd1f32a9c08ecf5ee093658b4a94b0b5e29781239bf348\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.txt",
+     "task-input:attachments/attachment-002.txt",
+     "task-input:attachments/attachment-003.txt",
+     "task-input:attachments/attachment-004.txt",
+     "task-input:attachments/attachment-005.txt",
+     "task-input:attachments/attachment-006.txt",
+     "task-input:attachments/attachment-007.txt",
+     "task-input:attachments/attachment-008.txt",
+     "task-input:attachments/attachment-009.txt",
+     "task-input:attachments/attachment-010.txt",
+     "task-input:attachments/attachment-011.txt",
+     "task-input:attachments/attachment-012.txt",
+     "task-input:attachments/attachment-013.txt",
+     "task-input:attachments/attachment-014.txt",
+     "task-input:attachments/attachment-015.txt",
+     "task-input:attachments/attachment-016.txt",
+     "task-input:attachments/attachment-017.txt",
+     "task-input:attachments/attachment-018.txt",
+     "task-input:attachments/attachment-019.txt",
+     "task-input:attachments/attachment-020.txt",
+     "task-input:attachments/attachment-021.txt",
+     "task-input:attachments/attachment-022.txt",
+     "task-input:attachments/attachment-023.txt",
+     "task-input:attachments/attachment-024.txt",
+     "task-input:attachments/attachment-025.txt",
+     "task-input:attachments/attachment-026.txt",
+     "task-input:attachments/attachment-027.txt",
+     "task-input:attachments/attachment-028.txt",
+     "task-input:attachments/attachment-029.txt",
+     "task-input:attachments/attachment-030.txt",
+     "task-input:attachments/attachment-031.txt",
+     "task-input:attachments/attachment-032.txt"
+    ]
+   }
+  },
+  {
+   "name": "33 files (too many)",
+   "case": {
+    "name": "33 files (too many)",
+    "files": [
+     {
+      "path": "bay-0.txt",
+      "b64": "YmF5IDA="
+     },
+     {
+      "path": "bay-1.txt",
+      "b64": "YmF5IDE="
+     },
+     {
+      "path": "bay-2.txt",
+      "b64": "YmF5IDI="
+     },
+     {
+      "path": "bay-3.txt",
+      "b64": "YmF5IDM="
+     },
+     {
+      "path": "bay-4.txt",
+      "b64": "YmF5IDQ="
+     },
+     {
+      "path": "bay-5.txt",
+      "b64": "YmF5IDU="
+     },
+     {
+      "path": "bay-6.txt",
+      "b64": "YmF5IDY="
+     },
+     {
+      "path": "bay-7.txt",
+      "b64": "YmF5IDc="
+     },
+     {
+      "path": "bay-8.txt",
+      "b64": "YmF5IDg="
+     },
+     {
+      "path": "bay-9.txt",
+      "b64": "YmF5IDk="
+     },
+     {
+      "path": "bay-10.txt",
+      "b64": "YmF5IDEw"
+     },
+     {
+      "path": "bay-11.txt",
+      "b64": "YmF5IDEx"
+     },
+     {
+      "path": "bay-12.txt",
+      "b64": "YmF5IDEy"
+     },
+     {
+      "path": "bay-13.txt",
+      "b64": "YmF5IDEz"
+     },
+     {
+      "path": "bay-14.txt",
+      "b64": "YmF5IDE0"
+     },
+     {
+      "path": "bay-15.txt",
+      "b64": "YmF5IDE1"
+     },
+     {
+      "path": "bay-16.txt",
+      "b64": "YmF5IDE2"
+     },
+     {
+      "path": "bay-17.txt",
+      "b64": "YmF5IDE3"
+     },
+     {
+      "path": "bay-18.txt",
+      "b64": "YmF5IDE4"
+     },
+     {
+      "path": "bay-19.txt",
+      "b64": "YmF5IDE5"
+     },
+     {
+      "path": "bay-20.txt",
+      "b64": "YmF5IDIw"
+     },
+     {
+      "path": "bay-21.txt",
+      "b64": "YmF5IDIx"
+     },
+     {
+      "path": "bay-22.txt",
+      "b64": "YmF5IDIy"
+     },
+     {
+      "path": "bay-23.txt",
+      "b64": "YmF5IDIz"
+     },
+     {
+      "path": "bay-24.txt",
+      "b64": "YmF5IDI0"
+     },
+     {
+      "path": "bay-25.txt",
+      "b64": "YmF5IDI1"
+     },
+     {
+      "path": "bay-26.txt",
+      "b64": "YmF5IDI2"
+     },
+     {
+      "path": "bay-27.txt",
+      "b64": "YmF5IDI3"
+     },
+     {
+      "path": "bay-28.txt",
+      "b64": "YmF5IDI4"
+     },
+     {
+      "path": "bay-29.txt",
+      "b64": "YmF5IDI5"
+     },
+     {
+      "path": "bay-30.txt",
+      "b64": "YmF5IDMw"
+     },
+     {
+      "path": "bay-31.txt",
+      "b64": "YmF5IDMx"
+     },
+     {
+      "path": "bay-32.txt",
+      "b64": "YmF5IDMy"
+     }
+    ],
+    "attachments": [
+     "bay-0.txt",
+     "bay-1.txt",
+     "bay-2.txt",
+     "bay-3.txt",
+     "bay-4.txt",
+     "bay-5.txt",
+     "bay-6.txt",
+     "bay-7.txt",
+     "bay-8.txt",
+     "bay-9.txt",
+     "bay-10.txt",
+     "bay-11.txt",
+     "bay-12.txt",
+     "bay-13.txt",
+     "bay-14.txt",
+     "bay-15.txt",
+     "bay-16.txt",
+     "bay-17.txt",
+     "bay-18.txt",
+     "bay-19.txt",
+     "bay-20.txt",
+     "bay-21.txt",
+     "bay-22.txt",
+     "bay-23.txt",
+     "bay-24.txt",
+     "bay-25.txt",
+     "bay-26.txt",
+     "bay-27.txt",
+     "bay-28.txt",
+     "bay-29.txt",
+     "bay-30.txt",
+     "bay-31.txt",
+     "bay-32.txt"
+    ]
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_OVERSIZE"
+   }
+  },
+  {
+   "name": "comments only",
+   "case": {
+    "name": "comments only",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [],
+    "commentCount": 2
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[],\"comments\":{\"count\":2},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[]}",
+    "files": [],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "",
+    "workspaceFacts": "{\"comments\":{\"count\":2},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": []
+   }
+  },
+  {
+   "name": "nothing attached",
+   "case": {
+    "name": "nothing attached",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": []
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000001\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[]}",
+    "files": [],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "",
+    "workspaceFacts": "",
+    "references": []
+   }
+  },
+  {
+   "name": "a follow-up inherits",
+   "case": {
+    "name": "a follow-up inherits",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [],
+    "commentCount": 1,
+    "prior": {
+     "attachments": [
+      "references/gate-photo.png",
+      "notes/yard plan.txt"
+     ]
+    }
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000002\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.png\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"id\":\"attachment-002\",\"order\":2,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-002.txt\",\"mediaType\":\"text/plain\",\"bytes\":54,\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"}],\"comments\":{\"count\":1},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"97a41b584dca552a71287ab79025bc68f19207f4034ae33c2ce1f789ffe71cec\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"sourcePathHash\":\"2b367738809bdb976e7e0b1b7bf7fba1da7dd223f24d65816aade3611b992667\",\"id\":\"attachment-002\",\"relativePath\":\"attachments/attachment-002.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":54,\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.png",
+      "mode": "400",
+      "sha256": "fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb"
+     },
+     {
+      "name": "attachment-002.txt",
+      "mode": "400",
+      "sha256": "02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":73,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.png\",\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"bytes\":54,\"id\":\"attachment-002\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":2,\"reference\":\"task-input:attachments/attachment-002.txt\",\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":1},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.png",
+     "task-input:attachments/attachment-002.txt"
+    ]
+   }
+  },
+  {
+   "name": "a follow-up adds one and repeats one",
+   "case": {
+    "name": "a follow-up adds one and repeats one",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [
+     "references/crane.png",
+     "references/gate-photo.png"
+    ],
+    "prior": {
+     "attachments": [
+      "references/gate-photo.png",
+      "notes/yard plan.txt"
+     ]
+    }
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000002\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.png\",\"mediaType\":\"image/png\",\"bytes\":75,\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"id\":\"attachment-002\",\"order\":2,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-002.png\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"id\":\"attachment-003\",\"order\":3,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-003.txt\",\"mediaType\":\"text/plain\",\"bytes\":54,\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"41e43ba4a6f4ae24136608648bc459bc2a14c51bdb7ae8f69406d873eb4e92c1\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":75,\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"sourcePathHash\":\"97a41b584dca552a71287ab79025bc68f19207f4034ae33c2ce1f789ffe71cec\",\"id\":\"attachment-002\",\"relativePath\":\"attachments/attachment-002.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"sourcePathHash\":\"2b367738809bdb976e7e0b1b7bf7fba1da7dd223f24d65816aade3611b992667\",\"id\":\"attachment-003\",\"relativePath\":\"attachments/attachment-003.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":54,\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.png",
+      "mode": "400",
+      "sha256": "381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12"
+     },
+     {
+      "name": "attachment-002.png",
+      "mode": "400",
+      "sha256": "fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb"
+     },
+     {
+      "name": "attachment-003.txt",
+      "mode": "400",
+      "sha256": "02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":75,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.png\",\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"bytes\":73,\"id\":\"attachment-002\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":2,\"reference\":\"task-input:attachments/attachment-002.png\",\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"},{\"bytes\":54,\"id\":\"attachment-003\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":3,\"reference\":\"task-input:attachments/attachment-003.txt\",\"sha256\":\"02cc4b8237fffc1cc70d3c67e4a31b146283724280589dd7d86219affff23c53\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.png",
+     "task-input:attachments/attachment-002.png",
+     "task-input:attachments/attachment-003.txt"
+    ]
+   }
+  },
+  {
+   "name": "a follow-up of a follow-up",
+   "case": {
+    "name": "a follow-up of a follow-up",
+    "files": [
+     {
+      "path": "references/gate-photo.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+     },
+     {
+      "path": "references/crane.png",
+      "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+     },
+     {
+      "path": "notes/yard plan.txt",
+      "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+     },
+     {
+      "path": "notes/bays.json",
+      "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+     },
+     {
+      "path": "gate-log.html",
+      "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+     }
+    ],
+    "attachments": [
+     "gate-log.html"
+    ],
+    "prior": {
+     "attachments": [
+      "references/crane.png"
+     ],
+     "prior": {
+      "attachments": [
+       "references/gate-photo.png"
+      ]
+     }
+    }
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000003\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.html\",\"mediaType\":\"text/html\",\"bytes\":38,\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"},{\"id\":\"attachment-002\",\"order\":2,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-002.png\",\"mediaType\":\"image/png\",\"bytes\":75,\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"id\":\"attachment-003\",\"order\":3,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-003.png\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"828e7852c3ea6f60a47a7c80eca3cb79cd0e1b1c2f07020db5e9ea16ad62af48\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.html\",\"kind\":\"file\",\"mediaType\":\"text/html\",\"bytes\":38,\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"},{\"sourcePathHash\":\"41e43ba4a6f4ae24136608648bc459bc2a14c51bdb7ae8f69406d873eb4e92c1\",\"id\":\"attachment-002\",\"relativePath\":\"attachments/attachment-002.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":75,\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"sourcePathHash\":\"97a41b584dca552a71287ab79025bc68f19207f4034ae33c2ce1f789ffe71cec\",\"id\":\"attachment-003\",\"relativePath\":\"attachments/attachment-003.png\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"bytes\":73,\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.html",
+      "mode": "400",
+      "sha256": "33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229"
+     },
+     {
+      "name": "attachment-002.png",
+      "mode": "400",
+      "sha256": "381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12"
+     },
+     {
+      "name": "attachment-003.png",
+      "mode": "400",
+      "sha256": "fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":38,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"text/html\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.html\",\"sha256\":\"33a759648ddcc7eec202796b0f645ef22825a7e61f68919ced1c20be1631a229\"},{\"bytes\":75,\"id\":\"attachment-002\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":2,\"reference\":\"task-input:attachments/attachment-002.png\",\"sha256\":\"381a91645ce766c1a4287d61c7b1a2fb97c050f2f1c3d75b405db37e412ffb12\"},{\"bytes\":73,\"id\":\"attachment-003\",\"kind\":\"file\",\"mediaType\":\"image/png\",\"order\":3,\"reference\":\"task-input:attachments/attachment-003.png\",\"sha256\":\"fa7d67e3d6e06ca56581a440db8432ff3154226aee42e24b76bf695ad10988fb\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.html",
+     "task-input:attachments/attachment-002.png",
+     "task-input:attachments/attachment-003.png"
+    ]
+   }
+  },
+  {
+   "name": "inherited within the count cap (repeats skipped)",
+   "case": {
+    "name": "inherited within the count cap (repeats skipped)",
+    "files": [
+     {
+      "path": "bay-0.txt",
+      "b64": "YmF5IDA="
+     },
+     {
+      "path": "bay-1.txt",
+      "b64": "YmF5IDE="
+     },
+     {
+      "path": "bay-2.txt",
+      "b64": "YmF5IDI="
+     },
+     {
+      "path": "bay-3.txt",
+      "b64": "YmF5IDM="
+     },
+     {
+      "path": "bay-4.txt",
+      "b64": "YmF5IDQ="
+     },
+     {
+      "path": "bay-5.txt",
+      "b64": "YmF5IDU="
+     },
+     {
+      "path": "bay-6.txt",
+      "b64": "YmF5IDY="
+     },
+     {
+      "path": "bay-7.txt",
+      "b64": "YmF5IDc="
+     },
+     {
+      "path": "bay-8.txt",
+      "b64": "YmF5IDg="
+     },
+     {
+      "path": "bay-9.txt",
+      "b64": "YmF5IDk="
+     },
+     {
+      "path": "bay-10.txt",
+      "b64": "YmF5IDEw"
+     },
+     {
+      "path": "bay-11.txt",
+      "b64": "YmF5IDEx"
+     },
+     {
+      "path": "bay-12.txt",
+      "b64": "YmF5IDEy"
+     },
+     {
+      "path": "bay-13.txt",
+      "b64": "YmF5IDEz"
+     },
+     {
+      "path": "bay-14.txt",
+      "b64": "YmF5IDE0"
+     },
+     {
+      "path": "bay-15.txt",
+      "b64": "YmF5IDE1"
+     },
+     {
+      "path": "bay-16.txt",
+      "b64": "YmF5IDE2"
+     },
+     {
+      "path": "bay-17.txt",
+      "b64": "YmF5IDE3"
+     },
+     {
+      "path": "bay-18.txt",
+      "b64": "YmF5IDE4"
+     },
+     {
+      "path": "bay-19.txt",
+      "b64": "YmF5IDE5"
+     }
+    ],
+    "attachments": [
+     "bay-7.txt",
+     "bay-8.txt",
+     "bay-9.txt",
+     "bay-10.txt",
+     "bay-11.txt",
+     "bay-12.txt",
+     "bay-13.txt",
+     "bay-14.txt",
+     "bay-15.txt",
+     "bay-16.txt",
+     "bay-17.txt",
+     "bay-18.txt",
+     "bay-19.txt"
+    ],
+    "prior": {
+     "attachments": [
+      "bay-0.txt",
+      "bay-1.txt",
+      "bay-2.txt",
+      "bay-3.txt",
+      "bay-4.txt",
+      "bay-5.txt",
+      "bay-6.txt",
+      "bay-7.txt",
+      "bay-8.txt",
+      "bay-9.txt",
+      "bay-10.txt",
+      "bay-11.txt",
+      "bay-12.txt",
+      "bay-13.txt",
+      "bay-14.txt",
+      "bay-15.txt",
+      "bay-16.txt",
+      "bay-17.txt",
+      "bay-18.txt",
+      "bay-19.txt"
+     ]
+    }
+   },
+   "expect": {
+    "manifest": "{\"schema\":\"open-design.od-next-task-input-snapshot/v1\",\"taskExecutionId\":\"odnext_00000000000000000000000000000002\",\"taskConfiguration\":{\"schema\":\"open-design.od-next-task-configuration/v1\",\"taskType\":\"discovery\",\"locale\":\"und\",\"selectedAgentId\":\"claude\",\"route\":\"full_plan\",\"mode\":\"unresolved\",\"configuration\":{\"sessionMode\":\"design\",\"mediaExecution\":{\"mode\":\"enabled\"}}},\"requestInputFacts\":{\"schema\":\"open-design.od-next-request-input-facts/v1\",\"attachmentTransport\":{\"scheme\":\"task-input\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"access\":\"out_of_band\"},\"attachments\":[{\"id\":\"attachment-001\",\"order\":1,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-001.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"15de49085c1b9446ebc0d8f1b0cc25aa451fa51b707dcf2ab79a0f47accca995\"},{\"id\":\"attachment-002\",\"order\":2,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-002.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"7618b05e334553a627eb1b79b7876282fce9337f3211f19f102ffb87dcdbf8bf\"},{\"id\":\"attachment-003\",\"order\":3,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-003.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"96a4539993689d752c0e2e4ad34f3405cb3acc5ccb79f983a178bb6ee9f82dd3\"},{\"id\":\"attachment-004\",\"order\":4,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-004.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"05a9f158a9ce95d21118888724223fe58e182f8e7ef0f4d6176493fb2de16eef\"},{\"id\":\"attachment-005\",\"order\":5,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-005.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"541f9a6e1cdfab8abf0f0a74afae01ad0afc51a8022007754ef4cd1dd413850e\"},{\"id\":\"attachment-006\",\"order\":6,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-006.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"a4437980a885b8d8f7d032ef0c3c3ba9c72a842acb1b4650f4e4b4422a1bbd25\"},{\"id\":\"attachment-007\",\"order\":7,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-007.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"b00c133c088528a445db9aa52fc1467210e7d2573ce775f5cd02e25c718c0dd8\"},{\"id\":\"attachment-008\",\"order\":8,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-008.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"04fa1b1607836a926780826e06cbe12b02131ebe2febb1f25efa9f9204205a3c\"},{\"id\":\"attachment-009\",\"order\":9,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-009.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"855379f3ba7d04bf47536b060a7c67c2609c8f1536de9e67408dc25fa4e926cc\"},{\"id\":\"attachment-010\",\"order\":10,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-010.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"27b7558693df4d5ca61953bac32245b6e15ae402d48654c4d59cb016d16d0d68\"},{\"id\":\"attachment-011\",\"order\":11,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-011.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"2d990ef5a9450b95cd1aa56d7c319d4a5d737933bdda566593c9471134f5de03\"},{\"id\":\"attachment-012\",\"order\":12,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-012.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"4ca5acfa5e0c3b8f51cfd50a3eb54eee9ba2fc0b92d2e6a5da989b564ccadfc3\"},{\"id\":\"attachment-013\",\"order\":13,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-013.txt\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"98698a211ba491329d899e8fc3143c553b3eedb5b1e89dc5773ce208ade5e641\"},{\"id\":\"attachment-014\",\"order\":14,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-014.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"aca68e8de6f783fe71bb68e7b2a6553e5933310ddc2b6f58be9a2d255990a77f\"},{\"id\":\"attachment-015\",\"order\":15,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-015.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"1b4ed2d5a3f1d752e0fc7cb45fbb3d67e07e5113d0cb748ab9a0736bba78e019\"},{\"id\":\"attachment-016\",\"order\":16,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-016.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"812d12bbc5f3b50e84372fee941665a9f6b5df10c14d75447b7c89d64f334ae6\"},{\"id\":\"attachment-017\",\"order\":17,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-017.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"349c773365bf5bf11f6fc074b84677eacad6118c23c8d2c6fd6ca645b123819d\"},{\"id\":\"attachment-018\",\"order\":18,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-018.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"5cdfb5b93a99eb6b3b0f6debc90eb37aa52dd49025291875d7e729173ab61cf2\"},{\"id\":\"attachment-019\",\"order\":19,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-019.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"e532fbad1a5e665372b1926116fd0cac0cf6abe3d8007c8072304821886aecaf\"},{\"id\":\"attachment-020\",\"order\":20,\"kind\":\"file\",\"reference\":\"task-input:attachments/attachment-020.txt\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"6a3d3310243c16ec62e28ac2b5f038fc9abf55c80d3b11859a8cc7f404114de1\"}],\"comments\":{\"count\":0},\"workspace\":{\"project\":{\"reference\":\"workspace:project\",\"access\":\"out_of_band\"},\"linkedDirectories\":[]},\"mcp\":{\"serverCount\":0,\"registration\":\"out_of_band\"}},\"files\":[{\"sourcePathHash\":\"eadb586c8d2075b00ed6a744d0811c9d56326e186d88048565ced87f3e726a1f\",\"id\":\"attachment-001\",\"relativePath\":\"attachments/attachment-001.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"15de49085c1b9446ebc0d8f1b0cc25aa451fa51b707dcf2ab79a0f47accca995\"},{\"sourcePathHash\":\"dfe33a43e68534ae1a1fcb27fb353c1ea646aa532e1b2570b5a9a3e87096f8b7\",\"id\":\"attachment-002\",\"relativePath\":\"attachments/attachment-002.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"7618b05e334553a627eb1b79b7876282fce9337f3211f19f102ffb87dcdbf8bf\"},{\"sourcePathHash\":\"4806e04d4f8c79182804f5c3046fe79a0836e25d70a9f23782086f89b9757c91\",\"id\":\"attachment-003\",\"relativePath\":\"attachments/attachment-003.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"96a4539993689d752c0e2e4ad34f3405cb3acc5ccb79f983a178bb6ee9f82dd3\"},{\"sourcePathHash\":\"8849624c48656cbe5127caa65bd7685dd462060ff488ede1b4f2c00e0c9e69a7\",\"id\":\"attachment-004\",\"relativePath\":\"attachments/attachment-004.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"05a9f158a9ce95d21118888724223fe58e182f8e7ef0f4d6176493fb2de16eef\"},{\"sourcePathHash\":\"a4ac4d0445634f38ccb80fe02df9295758f67c050a09c95b90437df6593abccc\",\"id\":\"attachment-005\",\"relativePath\":\"attachments/attachment-005.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"541f9a6e1cdfab8abf0f0a74afae01ad0afc51a8022007754ef4cd1dd413850e\"},{\"sourcePathHash\":\"1dc23720d362f7e27640ef31a62b817ef816747113db67e669971c75e0fe2e0f\",\"id\":\"attachment-006\",\"relativePath\":\"attachments/attachment-006.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"a4437980a885b8d8f7d032ef0c3c3ba9c72a842acb1b4650f4e4b4422a1bbd25\"},{\"sourcePathHash\":\"732c1ca7d7e1e1cdfb1bde60f7fbc0ec9ebf6ba5015113b7d941c4f6ac9549cd\",\"id\":\"attachment-007\",\"relativePath\":\"attachments/attachment-007.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"b00c133c088528a445db9aa52fc1467210e7d2573ce775f5cd02e25c718c0dd8\"},{\"sourcePathHash\":\"69c4ed4600e11b6b23f8363d98c486c9425c00d9041f64bd4552c93faf48649a\",\"id\":\"attachment-008\",\"relativePath\":\"attachments/attachment-008.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"04fa1b1607836a926780826e06cbe12b02131ebe2febb1f25efa9f9204205a3c\"},{\"sourcePathHash\":\"00160cf382dd71de9d68d2acf440aed8c7698a834356eb679d0713ac7ba850d9\",\"id\":\"attachment-009\",\"relativePath\":\"attachments/attachment-009.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"855379f3ba7d04bf47536b060a7c67c2609c8f1536de9e67408dc25fa4e926cc\"},{\"sourcePathHash\":\"7f210babfcb79b6250c2d4a0aef3bca46e236ca15dbc7e1f2879f63c14d675a1\",\"id\":\"attachment-010\",\"relativePath\":\"attachments/attachment-010.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"27b7558693df4d5ca61953bac32245b6e15ae402d48654c4d59cb016d16d0d68\"},{\"sourcePathHash\":\"5006f6ddb9e48e42eb48edc957353b0670a04f086d93bf59901e69702ec19240\",\"id\":\"attachment-011\",\"relativePath\":\"attachments/attachment-011.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"2d990ef5a9450b95cd1aa56d7c319d4a5d737933bdda566593c9471134f5de03\"},{\"sourcePathHash\":\"26ec10304617e67979c748b2fb4838f7f14036d1a4b9dfafd223f0a4bfde58f0\",\"id\":\"attachment-012\",\"relativePath\":\"attachments/attachment-012.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"4ca5acfa5e0c3b8f51cfd50a3eb54eee9ba2fc0b92d2e6a5da989b564ccadfc3\"},{\"sourcePathHash\":\"20d99da786bf7c7136d6af1f9e334bd97b22a8a654f1a575bcbcab9202bb573f\",\"id\":\"attachment-013\",\"relativePath\":\"attachments/attachment-013.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":6,\"sha256\":\"98698a211ba491329d899e8fc3143c553b3eedb5b1e89dc5773ce208ade5e641\"},{\"sourcePathHash\":\"0be2946d3dc21bde499fd7dc69148859230dd57982a6c56785b75a54239b0a4b\",\"id\":\"attachment-014\",\"relativePath\":\"attachments/attachment-014.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"aca68e8de6f783fe71bb68e7b2a6553e5933310ddc2b6f58be9a2d255990a77f\"},{\"sourcePathHash\":\"735db0bcf88d22154e81da0b842930007d41bf2d950cfffebf6ce75150b182c0\",\"id\":\"attachment-015\",\"relativePath\":\"attachments/attachment-015.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"1b4ed2d5a3f1d752e0fc7cb45fbb3d67e07e5113d0cb748ab9a0736bba78e019\"},{\"sourcePathHash\":\"24edc9f671377bdbdf43e70eb34fad239183f7c42298e24464811dad5471f00e\",\"id\":\"attachment-016\",\"relativePath\":\"attachments/attachment-016.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"812d12bbc5f3b50e84372fee941665a9f6b5df10c14d75447b7c89d64f334ae6\"},{\"sourcePathHash\":\"b6c4ebd1d3d01e312751f6aa926f68eab1325d5394ceb66b10a34e07f5e99a64\",\"id\":\"attachment-017\",\"relativePath\":\"attachments/attachment-017.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"349c773365bf5bf11f6fc074b84677eacad6118c23c8d2c6fd6ca645b123819d\"},{\"sourcePathHash\":\"b5ea15477eee6bb0c2e56c34d006132527f207c960285afe4be786052ea3c200\",\"id\":\"attachment-018\",\"relativePath\":\"attachments/attachment-018.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"5cdfb5b93a99eb6b3b0f6debc90eb37aa52dd49025291875d7e729173ab61cf2\"},{\"sourcePathHash\":\"76fc5fd5434d221da78a6dacde8cd92847a317f9f72599f75c502deb06c4f748\",\"id\":\"attachment-019\",\"relativePath\":\"attachments/attachment-019.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"e532fbad1a5e665372b1926116fd0cac0cf6abe3d8007c8072304821886aecaf\"},{\"sourcePathHash\":\"459136c66102d19648652fed87b3b7f70ac41ca929a37f49ca9e399b68b6d224\",\"id\":\"attachment-020\",\"relativePath\":\"attachments/attachment-020.txt\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"bytes\":5,\"sha256\":\"6a3d3310243c16ec62e28ac2b5f038fc9abf55c80d3b11859a8cc7f404114de1\"}]}",
+    "files": [
+     {
+      "name": "attachment-001.txt",
+      "mode": "400",
+      "sha256": "15de49085c1b9446ebc0d8f1b0cc25aa451fa51b707dcf2ab79a0f47accca995"
+     },
+     {
+      "name": "attachment-002.txt",
+      "mode": "400",
+      "sha256": "7618b05e334553a627eb1b79b7876282fce9337f3211f19f102ffb87dcdbf8bf"
+     },
+     {
+      "name": "attachment-003.txt",
+      "mode": "400",
+      "sha256": "96a4539993689d752c0e2e4ad34f3405cb3acc5ccb79f983a178bb6ee9f82dd3"
+     },
+     {
+      "name": "attachment-004.txt",
+      "mode": "400",
+      "sha256": "05a9f158a9ce95d21118888724223fe58e182f8e7ef0f4d6176493fb2de16eef"
+     },
+     {
+      "name": "attachment-005.txt",
+      "mode": "400",
+      "sha256": "541f9a6e1cdfab8abf0f0a74afae01ad0afc51a8022007754ef4cd1dd413850e"
+     },
+     {
+      "name": "attachment-006.txt",
+      "mode": "400",
+      "sha256": "a4437980a885b8d8f7d032ef0c3c3ba9c72a842acb1b4650f4e4b4422a1bbd25"
+     },
+     {
+      "name": "attachment-007.txt",
+      "mode": "400",
+      "sha256": "b00c133c088528a445db9aa52fc1467210e7d2573ce775f5cd02e25c718c0dd8"
+     },
+     {
+      "name": "attachment-008.txt",
+      "mode": "400",
+      "sha256": "04fa1b1607836a926780826e06cbe12b02131ebe2febb1f25efa9f9204205a3c"
+     },
+     {
+      "name": "attachment-009.txt",
+      "mode": "400",
+      "sha256": "855379f3ba7d04bf47536b060a7c67c2609c8f1536de9e67408dc25fa4e926cc"
+     },
+     {
+      "name": "attachment-010.txt",
+      "mode": "400",
+      "sha256": "27b7558693df4d5ca61953bac32245b6e15ae402d48654c4d59cb016d16d0d68"
+     },
+     {
+      "name": "attachment-011.txt",
+      "mode": "400",
+      "sha256": "2d990ef5a9450b95cd1aa56d7c319d4a5d737933bdda566593c9471134f5de03"
+     },
+     {
+      "name": "attachment-012.txt",
+      "mode": "400",
+      "sha256": "4ca5acfa5e0c3b8f51cfd50a3eb54eee9ba2fc0b92d2e6a5da989b564ccadfc3"
+     },
+     {
+      "name": "attachment-013.txt",
+      "mode": "400",
+      "sha256": "98698a211ba491329d899e8fc3143c553b3eedb5b1e89dc5773ce208ade5e641"
+     },
+     {
+      "name": "attachment-014.txt",
+      "mode": "400",
+      "sha256": "aca68e8de6f783fe71bb68e7b2a6553e5933310ddc2b6f58be9a2d255990a77f"
+     },
+     {
+      "name": "attachment-015.txt",
+      "mode": "400",
+      "sha256": "1b4ed2d5a3f1d752e0fc7cb45fbb3d67e07e5113d0cb748ab9a0736bba78e019"
+     },
+     {
+      "name": "attachment-016.txt",
+      "mode": "400",
+      "sha256": "812d12bbc5f3b50e84372fee941665a9f6b5df10c14d75447b7c89d64f334ae6"
+     },
+     {
+      "name": "attachment-017.txt",
+      "mode": "400",
+      "sha256": "349c773365bf5bf11f6fc074b84677eacad6118c23c8d2c6fd6ca645b123819d"
+     },
+     {
+      "name": "attachment-018.txt",
+      "mode": "400",
+      "sha256": "5cdfb5b93a99eb6b3b0f6debc90eb37aa52dd49025291875d7e729173ab61cf2"
+     },
+     {
+      "name": "attachment-019.txt",
+      "mode": "400",
+      "sha256": "e532fbad1a5e665372b1926116fd0cac0cf6abe3d8007c8072304821886aecaf"
+     },
+     {
+      "name": "attachment-020.txt",
+      "mode": "400",
+      "sha256": "6a3d3310243c16ec62e28ac2b5f038fc9abf55c80d3b11859a8cc7f404114de1"
+     }
+    ],
+    "modes": {
+     "snapshot": "700",
+     "attachments": "700",
+     "manifest": "400"
+    },
+    "attachmentFacts": "{\"attachmentTransport\":{\"access\":\"out_of_band\",\"rootEnvironmentVariable\":\"OD_TASK_INPUT_DIR\",\"scheme\":\"task-input\"},\"attachments\":[{\"bytes\":5,\"id\":\"attachment-001\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":1,\"reference\":\"task-input:attachments/attachment-001.txt\",\"sha256\":\"15de49085c1b9446ebc0d8f1b0cc25aa451fa51b707dcf2ab79a0f47accca995\"},{\"bytes\":5,\"id\":\"attachment-002\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":2,\"reference\":\"task-input:attachments/attachment-002.txt\",\"sha256\":\"7618b05e334553a627eb1b79b7876282fce9337f3211f19f102ffb87dcdbf8bf\"},{\"bytes\":5,\"id\":\"attachment-003\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":3,\"reference\":\"task-input:attachments/attachment-003.txt\",\"sha256\":\"96a4539993689d752c0e2e4ad34f3405cb3acc5ccb79f983a178bb6ee9f82dd3\"},{\"bytes\":6,\"id\":\"attachment-004\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":4,\"reference\":\"task-input:attachments/attachment-004.txt\",\"sha256\":\"05a9f158a9ce95d21118888724223fe58e182f8e7ef0f4d6176493fb2de16eef\"},{\"bytes\":6,\"id\":\"attachment-005\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":5,\"reference\":\"task-input:attachments/attachment-005.txt\",\"sha256\":\"541f9a6e1cdfab8abf0f0a74afae01ad0afc51a8022007754ef4cd1dd413850e\"},{\"bytes\":6,\"id\":\"attachment-006\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":6,\"reference\":\"task-input:attachments/attachment-006.txt\",\"sha256\":\"a4437980a885b8d8f7d032ef0c3c3ba9c72a842acb1b4650f4e4b4422a1bbd25\"},{\"bytes\":6,\"id\":\"attachment-007\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":7,\"reference\":\"task-input:attachments/attachment-007.txt\",\"sha256\":\"b00c133c088528a445db9aa52fc1467210e7d2573ce775f5cd02e25c718c0dd8\"},{\"bytes\":6,\"id\":\"attachment-008\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":8,\"reference\":\"task-input:attachments/attachment-008.txt\",\"sha256\":\"04fa1b1607836a926780826e06cbe12b02131ebe2febb1f25efa9f9204205a3c\"},{\"bytes\":6,\"id\":\"attachment-009\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":9,\"reference\":\"task-input:attachments/attachment-009.txt\",\"sha256\":\"855379f3ba7d04bf47536b060a7c67c2609c8f1536de9e67408dc25fa4e926cc\"},{\"bytes\":6,\"id\":\"attachment-010\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":10,\"reference\":\"task-input:attachments/attachment-010.txt\",\"sha256\":\"27b7558693df4d5ca61953bac32245b6e15ae402d48654c4d59cb016d16d0d68\"},{\"bytes\":6,\"id\":\"attachment-011\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":11,\"reference\":\"task-input:attachments/attachment-011.txt\",\"sha256\":\"2d990ef5a9450b95cd1aa56d7c319d4a5d737933bdda566593c9471134f5de03\"},{\"bytes\":6,\"id\":\"attachment-012\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":12,\"reference\":\"task-input:attachments/attachment-012.txt\",\"sha256\":\"4ca5acfa5e0c3b8f51cfd50a3eb54eee9ba2fc0b92d2e6a5da989b564ccadfc3\"},{\"bytes\":6,\"id\":\"attachment-013\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":13,\"reference\":\"task-input:attachments/attachment-013.txt\",\"sha256\":\"98698a211ba491329d899e8fc3143c553b3eedb5b1e89dc5773ce208ade5e641\"},{\"bytes\":5,\"id\":\"attachment-014\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":14,\"reference\":\"task-input:attachments/attachment-014.txt\",\"sha256\":\"aca68e8de6f783fe71bb68e7b2a6553e5933310ddc2b6f58be9a2d255990a77f\"},{\"bytes\":5,\"id\":\"attachment-015\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":15,\"reference\":\"task-input:attachments/attachment-015.txt\",\"sha256\":\"1b4ed2d5a3f1d752e0fc7cb45fbb3d67e07e5113d0cb748ab9a0736bba78e019\"},{\"bytes\":5,\"id\":\"attachment-016\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":16,\"reference\":\"task-input:attachments/attachment-016.txt\",\"sha256\":\"812d12bbc5f3b50e84372fee941665a9f6b5df10c14d75447b7c89d64f334ae6\"},{\"bytes\":5,\"id\":\"attachment-017\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":17,\"reference\":\"task-input:attachments/attachment-017.txt\",\"sha256\":\"349c773365bf5bf11f6fc074b84677eacad6118c23c8d2c6fd6ca645b123819d\"},{\"bytes\":5,\"id\":\"attachment-018\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":18,\"reference\":\"task-input:attachments/attachment-018.txt\",\"sha256\":\"5cdfb5b93a99eb6b3b0f6debc90eb37aa52dd49025291875d7e729173ab61cf2\"},{\"bytes\":5,\"id\":\"attachment-019\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":19,\"reference\":\"task-input:attachments/attachment-019.txt\",\"sha256\":\"e532fbad1a5e665372b1926116fd0cac0cf6abe3d8007c8072304821886aecaf\"},{\"bytes\":5,\"id\":\"attachment-020\",\"kind\":\"file\",\"mediaType\":\"text/plain\",\"order\":20,\"reference\":\"task-input:attachments/attachment-020.txt\",\"sha256\":\"6a3d3310243c16ec62e28ac2b5f038fc9abf55c80d3b11859a8cc7f404114de1\"}],\"schema\":\"open-design.od-next-request-input-facts/v1\"}",
+    "workspaceFacts": "{\"comments\":{\"count\":0},\"mcp\":{\"registration\":\"out_of_band\",\"serverCount\":0},\"schema\":\"open-design.od-next-request-input-facts/v1\",\"workspace\":{\"linkedDirectories\":[],\"project\":{\"access\":\"out_of_band\",\"reference\":\"workspace:project\"}}}",
+    "references": [
+     "task-input:attachments/attachment-001.txt",
+     "task-input:attachments/attachment-002.txt",
+     "task-input:attachments/attachment-003.txt",
+     "task-input:attachments/attachment-004.txt",
+     "task-input:attachments/attachment-005.txt",
+     "task-input:attachments/attachment-006.txt",
+     "task-input:attachments/attachment-007.txt",
+     "task-input:attachments/attachment-008.txt",
+     "task-input:attachments/attachment-009.txt",
+     "task-input:attachments/attachment-010.txt",
+     "task-input:attachments/attachment-011.txt",
+     "task-input:attachments/attachment-012.txt",
+     "task-input:attachments/attachment-013.txt",
+     "task-input:attachments/attachment-014.txt",
+     "task-input:attachments/attachment-015.txt",
+     "task-input:attachments/attachment-016.txt",
+     "task-input:attachments/attachment-017.txt",
+     "task-input:attachments/attachment-018.txt",
+     "task-input:attachments/attachment-019.txt",
+     "task-input:attachments/attachment-020.txt"
+    ]
+   }
+  },
+  {
+   "name": "inherited past the count cap",
+   "case": {
+    "name": "inherited past the count cap",
+    "files": [
+     {
+      "path": "bay-0.txt",
+      "b64": "YmF5IDA="
+     },
+     {
+      "path": "bay-1.txt",
+      "b64": "YmF5IDE="
+     },
+     {
+      "path": "bay-2.txt",
+      "b64": "YmF5IDI="
+     },
+     {
+      "path": "bay-3.txt",
+      "b64": "YmF5IDM="
+     },
+     {
+      "path": "bay-4.txt",
+      "b64": "YmF5IDQ="
+     },
+     {
+      "path": "bay-5.txt",
+      "b64": "YmF5IDU="
+     },
+     {
+      "path": "bay-6.txt",
+      "b64": "YmF5IDY="
+     },
+     {
+      "path": "bay-7.txt",
+      "b64": "YmF5IDc="
+     },
+     {
+      "path": "bay-8.txt",
+      "b64": "YmF5IDg="
+     },
+     {
+      "path": "bay-9.txt",
+      "b64": "YmF5IDk="
+     },
+     {
+      "path": "bay-10.txt",
+      "b64": "YmF5IDEw"
+     },
+     {
+      "path": "bay-11.txt",
+      "b64": "YmF5IDEx"
+     },
+     {
+      "path": "bay-12.txt",
+      "b64": "YmF5IDEy"
+     },
+     {
+      "path": "bay-13.txt",
+      "b64": "YmF5IDEz"
+     },
+     {
+      "path": "bay-14.txt",
+      "b64": "YmF5IDE0"
+     },
+     {
+      "path": "bay-15.txt",
+      "b64": "YmF5IDE1"
+     },
+     {
+      "path": "bay-16.txt",
+      "b64": "YmF5IDE2"
+     },
+     {
+      "path": "bay-17.txt",
+      "b64": "YmF5IDE3"
+     },
+     {
+      "path": "bay-18.txt",
+      "b64": "YmF5IDE4"
+     },
+     {
+      "path": "bay-19.txt",
+      "b64": "YmF5IDE5"
+     },
+     {
+      "path": "bay-20.txt",
+      "b64": "YmF5IDIw"
+     },
+     {
+      "path": "bay-21.txt",
+      "b64": "YmF5IDIx"
+     },
+     {
+      "path": "bay-22.txt",
+      "b64": "YmF5IDIy"
+     },
+     {
+      "path": "bay-23.txt",
+      "b64": "YmF5IDIz"
+     },
+     {
+      "path": "bay-24.txt",
+      "b64": "YmF5IDI0"
+     },
+     {
+      "path": "bay-25.txt",
+      "b64": "YmF5IDI1"
+     },
+     {
+      "path": "bay-26.txt",
+      "b64": "YmF5IDI2"
+     },
+     {
+      "path": "bay-27.txt",
+      "b64": "YmF5IDI3"
+     },
+     {
+      "path": "bay-28.txt",
+      "b64": "YmF5IDI4"
+     },
+     {
+      "path": "bay-29.txt",
+      "b64": "YmF5IDI5"
+     },
+     {
+      "path": "bay-30.txt",
+      "b64": "YmF5IDMw"
+     },
+     {
+      "path": "bay-31.txt",
+      "b64": "YmF5IDMx"
+     },
+     {
+      "path": "bay-32.txt",
+      "b64": "YmF5IDMy"
+     }
+    ],
+    "attachments": [
+     "bay-20.txt",
+     "bay-21.txt",
+     "bay-22.txt",
+     "bay-23.txt",
+     "bay-24.txt",
+     "bay-25.txt",
+     "bay-26.txt",
+     "bay-27.txt",
+     "bay-28.txt",
+     "bay-29.txt",
+     "bay-30.txt",
+     "bay-31.txt",
+     "bay-32.txt"
+    ],
+    "prior": {
+     "attachments": [
+      "bay-0.txt",
+      "bay-1.txt",
+      "bay-2.txt",
+      "bay-3.txt",
+      "bay-4.txt",
+      "bay-5.txt",
+      "bay-6.txt",
+      "bay-7.txt",
+      "bay-8.txt",
+      "bay-9.txt",
+      "bay-10.txt",
+      "bay-11.txt",
+      "bay-12.txt",
+      "bay-13.txt",
+      "bay-14.txt",
+      "bay-15.txt",
+      "bay-16.txt",
+      "bay-17.txt",
+      "bay-18.txt",
+      "bay-19.txt"
+     ]
+    }
+   },
+   "expect": {
+    "error": "OD_NEXT_INPUT_SNAPSHOT_OVERSIZE"
+   }
+  }
+ ],
+ "comments": [
+  {
+   "name": "as Spekin sends one",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">"
+    }
+   ],
+   "ported": true,
+   "normalized": "[{\"id\":\"c-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"}]",
+   "hint": "\n\n<attached-preview-comments>\nHard scope: change ONLY the elements identified below by selector / position / pod members. Do NOT modify sibling sub-pages, parent layout, global CSS, design tokens, or unrelated rules even if you notice issues there — surface those as a follow-up note in your reply instead of editing them. If the user's request cannot be satisfied without touching outside this scope, ask the user before proceeding. For visual marks, inspect the screenshot when one is provided (otherwise locate the region from the structured fields) and modify the marked region first.\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: Make the crane column wider\n</attached-preview-comments>"
+  },
+  {
+   "name": "none",
+   "comments": [],
+   "ported": true,
+   "normalized": "[]",
+   "hint": ""
+  },
+  {
+   "name": "not a list",
+   "comments": {
+    "id": "c-1"
+   },
+   "ported": true,
+   "normalized": "[]",
+   "hint": ""
+  },
+  {
+   "name": "defaults and order",
+   "comments": [
+    {
+     "id": "  ",
+     "order": "x",
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "  ",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": null,
+     "htmlHint": "<table class=\"crane\">"
+    },
+    {
+     "id": "c-1",
+     "order": 0.5,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">"
+    },
+    {
+     "id": "neg",
+     "order": -3,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">"
+    },
+    {
+     "id": "half",
+     "order": 2.5,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">"
+    }
+   ],
+   "ported": true,
+   "normalized": "[{\"id\":\"comment-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":0,\"y\":0,\"width\":0,\"height\":0},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"},{\"id\":\"c-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"},{\"id\":\"neg\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"},{\"id\":\"half\",\"order\":3,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"}]",
+   "hint": "\n\n<attached-preview-comments>\nHard scope: change ONLY the elements identified below by selector / position / pod members. Do NOT modify sibling sub-pages, parent layout, global CSS, design tokens, or unrelated rules even if you notice issues there — surface those as a follow-up note in your reply instead of editing them. If the user's request cannot be satisfied without touching outside this scope, ask the user before proceeding. For visual marks, inspect the screenshot when one is provided (otherwise locate the region from the structured fields) and modify the marked region first.\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: (unlabeled)\nposition: x=0, y=0, width=0, height=0\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: Make the crane column wider\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: Make the crane column wider\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: Make the crane column wider\n\n3. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: Make the crane column wider\n</attached-preview-comments>"
+  },
+  {
+   "name": "dropped entries",
+   "comments": [
+    null,
+    7,
+    "x",
+    {
+     "filePath": "a.html",
+     "elementId": "e"
+    },
+    {
+     "elementId": "e",
+     "selector": "s"
+    },
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">"
+    }
+   ],
+   "ported": true,
+   "normalized": "[{\"id\":\"c-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"}]",
+   "hint": "\n\n<attached-preview-comments>\nHard scope: change ONLY the elements identified below by selector / position / pod members. Do NOT modify sibling sub-pages, parent layout, global CSS, design tokens, or unrelated rules even if you notice issues there — surface those as a follow-up note in your reply instead of editing them. If the user's request cannot be satisfied without touching outside this scope, ask the user before proceeding. For visual marks, inspect the screenshot when one is provided (otherwise locate the region from the structured fields) and modify the marked region first.\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: Make the crane column wider\n</attached-preview-comments>"
+  },
+  {
+   "name": "whitespace and cuts",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "  keep\tinner  space ",
+     "currentText": " a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b  a \n\n b ",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+     "intent": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"
+    }
+   ],
+   "ported": true,
+   "normalized": "[{\"id\":\"c-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"keep\\tinner  space\",\"currentText\":\"a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh...\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"}]",
+   "hint": "\n\n<attached-preview-comments>\nHard scope: change ONLY the elements identified below by selector / position / pod members. Do NOT modify sibling sub-pages, parent layout, global CSS, design tokens, or unrelated rules even if you notice issues there — surface those as a follow-up note in your reply instead of editing them. If the user's request cannot be satisfied without touching outside this scope, ask the user before proceeding. For visual marks, inspect the screenshot when one is provided (otherwise locate the region from the structured fields) and modify the marked region first.\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b\nhtmlHint: hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh...\ncomputedStyle: (none)\ncomment: keep\tinner  space\n</attached-preview-comments>"
+  },
+  {
+   "name": "a cut through an emoji",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🚢tail",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">"
+    }
+   ],
+   "ported": false,
+   "normalized": null,
+   "hint": null
+  },
+  {
+   "name": "intent as the comment",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">",
+     "intent": " widen  it "
+    }
+   ],
+   "ported": true,
+   "normalized": "[{\"id\":\"c-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"widen it\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"}]",
+   "hint": "\n\n<attached-preview-comments>\nHard scope: change ONLY the elements identified below by selector / position / pod members. Do NOT modify sibling sub-pages, parent layout, global CSS, design tokens, or unrelated rules even if you notice issues there — surface those as a follow-up note in your reply instead of editing them. If the user's request cannot be satisfied without touching outside this scope, ask the user before proceeding. For visual marks, inspect the screenshot when one is provided (otherwise locate the region from the structured fields) and modify the marked region first.\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: widen it\n</attached-preview-comments>"
+  },
+  {
+   "name": "a query",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">",
+     "commentContext": "query"
+    }
+   ],
+   "ported": true,
+   "normalized": "[{\"id\":\"c-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"query\",\"source\":\"saved-comment\"}]",
+   "hint": "\n\n<attached-preview-comments>\nHard scope: change ONLY the elements identified below by selector / position / pod members. Do NOT modify sibling sub-pages, parent layout, global CSS, design tokens, or unrelated rules even if you notice issues there — surface those as a follow-up note in your reply instead of editing them. If the user's request cannot be satisfied without touching outside this scope, ask the user before proceeding. For visual marks, inspect the screenshot when one is provided (otherwise locate the region from the structured fields) and modify the marked region first.\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nselector: main > table.crane\nposition: x=12, y=80, width=640, height=220\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\n</attached-preview-comments>"
+  },
+  {
+   "name": "a style",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">",
+     "style": {
+      "color": " rgb(1, 2,  3) ",
+      "fontWeight": 700,
+      "lineHeight": "\n",
+      "textAlign": "center",
+      "fontFamily": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "unknown": "x"
+     }
+    }
+   ],
+   "ported": true,
+   "normalized": "[{\"id\":\"c-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"style\":{\"color\":\"rgb(1, 2, 3)\",\"textAlign\":\"center\",\"fontFamily\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\"},\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"}]",
+   "hint": "\n\n<attached-preview-comments>\nHard scope: change ONLY the elements identified below by selector / position / pod members. Do NOT modify sibling sub-pages, parent layout, global CSS, design tokens, or unrelated rules even if you notice issues there — surface those as a follow-up note in your reply instead of editing them. If the user's request cannot be satisfied without touching outside this scope, ask the user before proceeding. For visual marks, inspect the screenshot when one is provided (otherwise locate the region from the structured fields) and modify the marked region first.\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: color: rgb(1, 2, 3); textAlign: center; fontFamily: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\ncomment: Make the crane column wider\n</attached-preview-comments>"
+  },
+  {
+   "name": "a deck slide",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">",
+     "slideIndex": 2.7
+    },
+    {
+     "id": "c-2",
+     "order": 2,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">",
+     "slideIndex": -1
+    }
+   ],
+   "ported": true,
+   "normalized": "[{\"id\":\"c-1\",\"order\":1,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"},{\"id\":\"c-2\",\"order\":2,\"filePath\":\"gate-log.html\",\"elementId\":\"crane-table\",\"selector\":\"main > table.crane\",\"label\":\"Crane table\",\"comment\":\"Make the crane column wider\",\"currentText\":\"Crane Bay\",\"pagePosition\":{\"x\":12,\"y\":80,\"width\":640,\"height\":220},\"htmlHint\":\"<table class=\\\"crane\\\">\",\"selectionKind\":\"element\",\"memberCount\":0,\"podMembers\":[],\"commentContext\":\"context\",\"source\":\"saved-comment\"}]",
+   "hint": "\n\n<attached-preview-comments>\nHard scope: change ONLY the elements identified below by selector / position / pod members. Do NOT modify sibling sub-pages, parent layout, global CSS, design tokens, or unrelated rules even if you notice issues there — surface those as a follow-up note in your reply instead of editing them. If the user's request cannot be satisfied without touching outside this scope, ask the user before proceeding. For visual marks, inspect the screenshot when one is provided (otherwise locate the region from the structured fields) and modify the marked region first.\n\n1. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: Make the crane column wider\n\n2. crane-table\ntargetKind: element\nfile: gate-log.html\nlabel: Crane table\nposition: x=12, y=80, width=640, height=220\nselector: main > table.crane\ncurrentText: Crane Bay\nhtmlHint: <table class=\"crane\">\ncomputedStyle: (none)\ncomment: Make the crane column wider\n</attached-preview-comments>"
+  },
+  {
+   "name": "pod (not ported)",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">",
+     "selectionKind": "pod",
+     "podMembers": [
+      {
+       "elementId": "a",
+       "selector": "b"
+      }
+     ]
+    }
+   ],
+   "ported": false,
+   "normalized": null,
+   "hint": null
+  },
+  {
+   "name": "visual (not ported)",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">",
+     "selectionKind": "visual",
+     "screenshotPath": "/tmp/x.png"
+    }
+   ],
+   "ported": false,
+   "normalized": null,
+   "hint": null
+  },
+  {
+   "name": "images (not ported)",
+   "comments": [
+    {
+     "id": "c-1",
+     "order": 1,
+     "filePath": "gate-log.html",
+     "elementId": "crane-table",
+     "selector": "main > table.crane",
+     "label": "Crane table",
+     "comment": "Make the crane column wider",
+     "currentText": "Crane Bay",
+     "pagePosition": {
+      "x": 12,
+      "y": 80,
+      "width": 640,
+      "height": 220
+     },
+     "htmlHint": "<table class=\"crane\">",
+     "imageAttachments": [
+      {
+       "path": "/tmp/x.png"
+      }
+     ]
+    }
+   ],
+   "ported": false,
+   "normalized": null,
+   "hint": null
+  }
+ ],
+ "references": [
+  {
+   "name": "kept and dropped",
+   "files": [
+    {
+     "path": "references/gate-photo.png",
+     "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+    },
+    {
+     "path": "references/crane.png",
+     "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+    },
+    {
+     "path": "notes/yard plan.txt",
+     "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+    },
+    {
+     "path": "notes/bays.json",
+     "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+    },
+    {
+     "path": "gate-log.html",
+     "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+    }
+   ],
+   "attachments": [
+    "references/gate-photo.png",
+    "",
+    "references/missing.png",
+    "../outside.txt",
+    "references",
+    "@ROOT@/gate-log.html",
+    "notes/yard plan.txt"
+   ],
+   "safe": [
+    "references/gate-photo.png",
+    "references",
+    "@ROOT@/gate-log.html",
+    "notes/yard plan.txt"
+   ],
+   "hint": "\n\nAttached project files in user-visible order:\n1. `references/gate-photo.png`\n2. `references`\n3. `@ROOT@/gate-log.html`\n4. `notes/yard plan.txt`\n\nWhen the user says \"first attachment\", \"second file\", or similar, map those references to the numbered list above."
+  },
+  {
+   "name": "none",
+   "files": [
+    {
+     "path": "references/gate-photo.png",
+     "b64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQz++GIwacHAD78Q0tRBxDbQAAAABJRU5ErkJggg=="
+    },
+    {
+     "path": "references/crane.png",
+     "b64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGN4UCXzoEqGAUIBACwGBdmdmenyAAAAAElFTkSuQmCC"
+    },
+    {
+     "path": "notes/yard plan.txt",
+     "b64": "TWVyYW50aSBZYXJkLCBiZXJ0aCA0OiB0d28gY3JhbmVzIG9uIHRoZSBuaWdodCBzaGlmdC4K"
+    },
+    {
+     "path": "notes/bays.json",
+     "b64": "IHsiYmF5cyI6IFsxLCAyLCAzXX0="
+    },
+    {
+     "path": "gate-log.html",
+     "b64": "PCFkb2N0eXBlIGh0bWw+PHRpdGxlPkdhdGUgbG9nPC90aXRsZT4="
+    }
+   ],
+   "attachments": [],
+   "safe": [],
+   "hint": ""
+  }
+ ]
+}

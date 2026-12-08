@@ -358,9 +358,18 @@ async fn every_other_start_is_left_to_the_daemon() {
             with(&body, json!({ "skillId": "web-prototype" })),
         ),
         ("another agent", with(&body, json!({ "agentId": "codex" }))),
+        // OD-B21 (card A4): references and element comments are Rust's now; a visual mark and a
+        // reference that is not a path are not.
         (
-            "an attachment",
-            with(&body, json!({ "attachments": ["a.png"] })),
+            "a visual comment",
+            with(
+                &body,
+                json!({ "commentAttachments": [{ "selectionKind": "visual", "filePath": "index.html", "elementId": "e1" }] }),
+            ),
+        ),
+        (
+            "an attachment that is not a path",
+            with(&body, json!({ "attachments": [7] })),
         ),
         (
             "an unknown field",

@@ -155,7 +155,16 @@ pub(crate) fn build(composed: &str, sections: &[Section<'_>]) -> Js {
         let (redacted, metadata) = if is_content {
             (sanitize(section.kind, section.content), None)
         } else {
-            let s = summary(section.metadata.as_ref(), section.content);
+            let mut s = summary(section.metadata.as_ref(), section.content);
+            // OD-B21 (card A4): every comment this server composes is an element selection.
+            if section.kind == "commentAttachments"
+                && let Some(paths) = section.metadata.as_ref().filter(|m| !m.is_empty())
+            {
+                s.set(
+                    "selectionKinds",
+                    Js::obj().with("element", num(paths.len())),
+                );
+            }
             (s.stringify(), Some(s))
         };
         built.push(Built {
