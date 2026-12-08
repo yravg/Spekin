@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { odProjectsGuard, odRustRoutes, odServe } from './vite-od';
+import { odProjectsGuard, odRebrandResponses, odRustRoutes, odServe } from './vite-od';
 import { engineRoutes } from './od-app/engine-routes';
 import { engineRuns } from './od-app/run-starts';
 import { frontFromEnv, fromThisComputer, tailnetPlugin } from './od-app/tailnet-gate';
@@ -51,7 +51,7 @@ const rustPrefix = '/__spk-rust-' + randomUUID();
 export default defineConfig({
   // Tells Spekin's router whether OpenDesign owns "/" (live mode only), so S27 knows its own address.
   define: { 'import.meta.env.VITE_SPK_OD_HOME': JSON.stringify(odOpts.live && odOpts.home ? '1' : '0') },
-  plugins: [tailnetPlugin({ live: odOpts.live, tokenFile: process.env.SPEKIN_TAILNET_TOKEN_FILE, webPort: port, front }), react(), odServe(odOpts), odProjectsGuard({ api, od, live: odOpts.live, allowed: fromThisComputer }), odRustRoutes({ api, od, live: odOpts.live, mode: engine, runs, prefix: rustPrefix, allowed: fromThisComputer })],
+  plugins: [tailnetPlugin({ live: odOpts.live, tokenFile: process.env.SPEKIN_TAILNET_TOKEN_FILE, webPort: port, front }), react(), odServe(odOpts), odRebrandResponses({ live: odOpts.live, allowed: fromThisComputer }), odProjectsGuard({ api, od, live: odOpts.live, allowed: fromThisComputer }), odRustRoutes({ api, od, live: odOpts.live, mode: engine, runs, prefix: rustPrefix, allowed: fromThisComputer })],
   // Tailnet (owner): tailscale serve proxies *.ts.net to this loopback-only server. Sample mode shows
   // the sample app there; /api and /od answer this computer only. Live mode asks for the token first.
   server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, fs: { allow: [repoRoot], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'tailnet-token*'] }, proxy: { [rustPrefix + '/']: { target: api, changeOrigin: true, rewrite: (path) => path.slice(rustPrefix.length), bypass: local }, '/api': { target: api, bypass: local }, '^/od/': { target: od, changeOrigin: true, rewrite: (path) => path.replace(/^\/od/, ''), bypass: local } } },
