@@ -2698,7 +2698,7 @@ Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with t
 | Piece | Where |
 |---|---|
 | 1. Lead review of OD-B20. `od_next_turn` composes from the memory, MCP and craft the dry run already read, so a file change between the dry run and the create cannot fail a turn Rust said it takes | `runs/start.rs`, commit e6903a6 |
-| 2. Card A4, both paths. OD Next freezes references (`task_inputs`: path checks, regular non-symlink files, 16 MiB / 32 MiB / 32 caps, media type by the bytes, `attachments/attachment-NNN.ext` mode 0444 with SHA-256, `requestInputFacts` and `attachmentTransport`, the projection under `od-next-run-inputs`, inherited files on a follow-up). The bundle's `attachments` slot and the workspace facts, the resumed delta's "Attachment references" line, the legacy composer's project, comment and image references. The `attachments` / `commentAttachments` refusal in `plain_value` is gone. A reference the freeze refuses, a visual or pod comment, and a comment with images stay refused, and the request is forwarded | `runs/task_inputs.rs`, `runs/references.rs`, `runs/start.rs`, `runs/prompt/od_next.rs`, `runs/prompt/od_next_follow.rs` |
+| 2. Card A4, both paths. OD Next freezes references (`task_inputs`: path checks, regular non-symlink files, 16 MiB / 32 MiB / 32 caps, media type by the bytes, `attachments/attachment-NNN.ext` mode 0400 with SHA-256, `requestInputFacts` and `attachmentTransport`, the 0444 projection under `od-next-run-inputs` for request and production runs, inherited files on a follow-up). The bundle's `attachments` slot and the workspace facts, the resumed delta's "Attachment references" line, the legacy composer's project and comment references. The `attachments` / `commentAttachments` refusal in `plain_value` is gone. A reference the freeze refuses, `imagePaths` uploads, a visual or pod comment, and a comment with images stay refused, and the request is forwarded | `runs/task_inputs.rs`, `runs/references.rs`, `runs/start.rs`, `runs/prompt/od_next.rs`, `runs/prompt/od_next_follow.rs` |
 | 3. Goldens. Prompt-golden: 7 legacy turns and 3 real OD Next turns (an image reference, an element comment, a comment). Task-inputs golden from the compiled daemon. Run-start: 12 scenarios (image, comment, a JPEG named `.png`, a follow-up that inherits, a symlink, a path outside the project, a file over the cap, too many files, a visual comment, and the legacy image, comment and follow-up) | `tools/parity/prompt-golden.mjs`, `tools/parity/task-inputs-golden.mjs`, `tools/parity/run-start-golden.mjs` |
 | 4. Live proof from Spekin's own screens, and the earlier proofs whose expectation this card changes | `tools/e2e/live/od-b21.mjs` (new); `od-b9.mjs`, `od-b10.mjs`, `od-b11.mjs`, `od-b20.mjs` |
 
@@ -2711,7 +2711,7 @@ The mock claude's default reply gap is 0. A 20 ms gap between 12-character delta
 
 #### Known differences and limits
 
-- **A visual or pod comment, and a comment that carries images**, are not ported. `references::normalize_comments` refuses them. The daemon still runs those turns on OD Next. An incomplete comment (no file path, element id and selector) is dropped, as the daemon drops it.
+- **A visual or pod comment, a comment that carries images, and `imagePaths` uploads** (files outside the project under `UPLOAD_DIR`), are not ported. `references::normalize_comments` and `plain_value` refuse them. The daemon still runs those turns on OD Next (and renders `@path` for `imagePaths` on the legacy path). An incomplete comment (no file path, element id and selector) is dropped, as the daemon drops it.
 - **A reference the freeze refuses** (missing, a symlink, outside the project, over the per-file cap, too many) is the daemon's. That matches the daemon: its automatic rollout runs the turn on the legacy composer. With the rollout off, the legacy composer names the path and Rust takes the turn, file present or not (`od-b10`).
 - **Chat memory extraction** (`chatExtractionEnabled`) is not started.
 - **The projection root** `od-next-run-inputs` stays as an empty directory after the run folders are removed. The per-run folder is removed when the run finishes.
@@ -2748,7 +2748,7 @@ Overall: done, part open (item 3 and the Spekin paths of card A4 done; visual an
 #### Left, as cards
 
 1. **Chat memory extraction** (`chatExtractionEnabled`): the memory written before the prompt and after the run (memory-llm.ts); needs a mock for its LLM call. Next card.
-2. **A visual or pod comment, and a comment that carries images.** Rust refuses them. The daemon still runs those turns on OD Next. An element comment, which is what Spekin's Edit element sends, is done.
+2. **A visual or pod comment, a comment that carries images, and `imagePaths` uploads.** Rust refuses them. The daemon still runs those turns on OD Next. An element comment, which is what Spekin's Edit element sends, is done.
 3. **Cards B1-B4, Spekin projects on the legacy path** (only with the rollout off), then 4b (tool token), 5 (other agents), 6 (telemetry).
 
 #### Not checked

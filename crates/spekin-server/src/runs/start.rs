@@ -1401,6 +1401,9 @@ struct Job {
 /// marker (`prepareMarkerContinuation`).
 struct Production {
     source_run: String,
+    /// OD-B21: task identity & manifest digest so production runs also project task inputs.
+    task_execution_id: String,
+    manifest_sha256: String,
     /// The task's frozen bundle.
     frozen: String,
     /// The production turn (the run's `finalText`): its prompt when it resumes the session.
@@ -2124,19 +2127,36 @@ impl Job {
         let cwd = self.projects.folder(&self.ask.project);
         let _ = std::fs::create_dir_all(&cwd);
         let cwd_text = cwd.to_string_lossy().into_owned();
-        // OD-B21 (card A4): an OD Next run reads its task's frozen inputs from a read-only copy
-        // (`createOdNextRunInputProjection`), removed when the run finishes.
-        if let Some(projection) = self.projection()
-            && let Some(created) = &self.od_next
-            && let Err(e) = super::task_inputs::Projection::create(
+        // OD-B21 (card A4): an OD Next run (initial or production continuation) reads its task's
+        // frozen inputs from a read-only copy (`createOdNextRunInputProjection`), removed when the
+        // run finishes or its task drops. Any tamper or projection failure fails the run before
+        // spawning Claude (server.ts 11906-11931).
+        let mut projection_guard = None;
+        if let Some((task_id, sha)) = self.projection_target() {
+            if let Ok(db) = self.projects.chat()
+                && let Ok(persisted) = super::task_inputs::manifest_sha256(&db, task_id)
+                && persisted != sha
+            {
+                return self
+                    .fail_before_spawn(
+                        "OD_NEXT_INPUT_SNAPSHOT_TAMPERED",
+                        "OD Next Run input descriptor no longer matches the persisted task identity.",
+                    )
+                    .await;
+            }
+            match super::task_inputs::Projection::create(
                 &self.engine_data(),
-                &created.minted.task_execution_id,
-                &created.manifest_sha256,
+                task_id,
+                sha,
                 &self.run_id(),
-            )
-        {
-            eprintln!("[od-next] run input projection failed: {e}");
-            projection.remove();
+            ) {
+                Ok(projection) => {
+                    projection_guard = Some(super::task_inputs::ProjectionGuard::new(projection));
+                }
+                Err(error) => {
+                    return self.fail_before_spawn(error.code, &error.message).await;
+                }
+            }
         }
         // OD-B13: `resolveAgentResumeContext`: continue the conversation's claude session when
         // the model, the folder and the latest finished turn still match it.
@@ -2378,7 +2398,33 @@ impl Job {
                 }
             }
         };
-        self.finish(&mut pending, &mut seen, outcome, &turn).await
+        self.finish(&mut pending, &mut seen, outcome, &turn, projection_guard)
+            .await
+    }
+
+    /// Fail an attempt before spawning the agent (`failRun` in server.ts 11722-11725).
+    async fn fail_before_spawn(&self, code: &str, message: &str) -> Step {
+        let mut pending = Pending::default();
+        let mut seen = Seen::default();
+        {
+            let mut inner = self.run.lock();
+            inner.record.error = Some(message.to_owned());
+            inner.record.error_code = Some(code.to_owned());
+        }
+        self.send(
+            &mut pending,
+            "error",
+            &failure::sse_error_payload(code, message, &Js::obj()),
+        );
+        self.flush(&mut pending);
+        let work = EndWork::default();
+        if self.on_od_next() {
+            let _ = self.settle_task("failed", &work, &seen, None, &mut pending);
+            self.release_reply(&mut pending, &mut seen);
+        }
+        self.conclude(&mut pending, &mut seen, "failed", Some(1.0), None, &work)
+            .await;
+        Step::Done(None)
     }
 
     /// The agent's environment additions (`createAgentRuntimeEnv`, `spawnEnvForAgent`).
@@ -2391,14 +2437,29 @@ impl Job {
             .unwrap_or_default()
     }
 
+    /// OD-B21: the `(task_execution_id, manifest_sha256)` pair for any OD Next run (request turn
+    /// or automatic production continuation).
+    fn projection_target(&self) -> Option<(&str, &str)> {
+        if let Some(created) = &self.od_next {
+            Some((
+                created.minted.task_execution_id.as_str(),
+                created.manifest_sha256.as_str(),
+            ))
+        } else if let Some(prod) = &self.production {
+            Some((
+                prod.task_execution_id.as_str(),
+                prod.manifest_sha256.as_str(),
+            ))
+        } else {
+            None
+        }
+    }
+
     /// OD-B21 (card A4): an OD Next run's projection of its task inputs
     /// (`<data>/od-next-run-inputs/<task>/<run>`).
     fn projection(&self) -> Option<super::task_inputs::Projection> {
-        let created = self.od_next.as_ref()?;
-        let access_root = self
-            .engine_data()
-            .join("od-next-run-inputs")
-            .join(&created.minted.task_execution_id);
+        let (task_id, _) = self.projection_target()?;
+        let access_root = self.engine_data().join("od-next-run-inputs").join(task_id);
         Some(super::task_inputs::Projection {
             dir: access_root.join(self.run_id()),
             access_root,
@@ -2406,12 +2467,7 @@ impl Job {
     }
 
     fn env(&self, cwd: &Path) -> Vec<(String, String)> {
-        let data = self
-            .projects
-            .runs()
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_default();
+        let data = self.engine_data();
         let mut env = vec![
             (
                 "OD_DATA_DIR".to_owned(),
@@ -2782,10 +2838,11 @@ impl Job {
         seen: &mut Seen,
         outcome: Outcome,
         turn: &Turn,
+        mut projection_guard: Option<super::task_inputs::ProjectionGuard>,
     ) -> Step {
         // OD-B21 (card A4): `cleanupOdNextRunInputProjection` as the run finishes.
-        if let Some(projection) = self.projection() {
-            projection.remove();
+        if let Some(guard) = projection_guard.as_mut() {
+            guard.cleanup();
         }
         let Outcome {
             code,
@@ -5234,6 +5291,12 @@ impl Job {
         ask.message.clone_from(&turn);
         ask.prompt.clone_from(&turn);
         ask.od_follow = None;
+        let manifest_sha256 = self
+            .od_next
+            .as_ref()
+            .map(|c| c.manifest_sha256.clone())
+            .or_else(|| self.production.as_ref().map(|p| p.manifest_sha256.clone()))
+            .map_or_else(|| super::task_inputs::manifest_sha256(db, &task.task), Ok)?;
         Ok(Some(Job {
             run,
             projects: self.projects.clone(),
@@ -5245,6 +5308,8 @@ impl Job {
             od_next: None,
             production: Some(Box::new(Production {
                 source_run: source,
+                task_execution_id: task.task,
+                manifest_sha256,
                 frozen: task.bundle,
                 turn,
                 cold,

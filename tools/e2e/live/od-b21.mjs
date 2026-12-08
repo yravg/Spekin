@@ -178,8 +178,6 @@ async function until(what, test, ms = 60_000) {
   throw new Error('timed out: ' + what);
 }
 
-/** A plain project: no metadata, skill, design system or pending prompt, as the engine's API makes it. */
-const plain = (id) => ok(daemon('/api/projects', { method: 'POST', body: { id, conversationId: id + '-chat', name: id } }), 'make ' + id);
 const turn = (id, text) => {
   const message = randomUUID();
   // The project's conversation as the engine holds it (a Spekin project's is not `<id>-chat`).
@@ -210,7 +208,6 @@ function conversationOf(id) {
 }
 const who = rustRuns ? 'rust' : 'daemon';
 const events = (id) => readFileSync(join(data, 'od', 'runs', id, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-const replyRows = (id) => rows("SELECT id, run_id, run_status, content, events_json FROM messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY position", id + '-chat');
 const statusOf = async (runId) => (await ok(app('/od/api/runs/' + runId), 'read the run')).json;
 /** What a run's record and journal say, for the comparison between modes. */
 function runRecord(status, runId) {
@@ -222,7 +219,6 @@ function runRecord(status, runId) {
     events: events(runId).map((e) => e.event + (e.data?.type ? ':' + e.data.type : '') + (e.data?.name ? ':' + e.data.name : '')),
   };
 }
-const turnOf = (id) => replyRows(id).map((r) => ({ runStatus: r.run_status, content: r.content, statuses: JSON.parse(r.events_json ?? '[]').filter((e) => e.kind === 'status').map((e) => e.label + (e.failureCategory ? ' ' + e.failureCategory : '')) }));
 
 
 const { PNG } = createRequire(join(ROOT, 'package.json'))('pngjs');

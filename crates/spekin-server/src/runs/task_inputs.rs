@@ -133,6 +133,67 @@ fn no_symlink_components(root: &str, target: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Typed snapshot error matching OpenDesign's `OdNextTaskInputSnapshotError` codes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SnapshotError {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl SnapshotError {
+    fn invalid(message: impl Into<String>) -> Self {
+        Self {
+            code: "OD_NEXT_INPUT_SNAPSHOT_INVALID",
+            message: message.into(),
+        }
+    }
+
+    fn tampered(message: impl Into<String>) -> Self {
+        Self {
+            code: "OD_NEXT_INPUT_SNAPSHOT_TAMPERED",
+            message: message.into(),
+        }
+    }
+
+    fn oversize(message: impl Into<String>) -> Self {
+        Self {
+            code: "OD_NEXT_INPUT_SNAPSHOT_OVERSIZE",
+            message: message.into(),
+        }
+    }
+
+    fn toctou(message: impl Into<String>) -> Self {
+        Self {
+            code: "OD_NEXT_INPUT_SNAPSHOT_TOCTOU",
+            message: message.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for SnapshotError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+/// `safeTaskId`: `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`.
+fn safe_task_id(value: &str) -> Result<&str, SnapshotError> {
+    let bytes = value.as_bytes();
+    let ok = !bytes.is_empty()
+        && bytes.len() <= 128
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes[1..]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
+    if ok {
+        Ok(value)
+    } else {
+        Err(SnapshotError::invalid(
+            "OD Next task execution id is not a safe path segment.",
+        ))
+    }
+}
+
 /// `readSourceWithoutFollowingSymlinks` for a project reference.
 fn read_source(root: &str, source: &str) -> Result<Vec<u8>, String> {
     let declared = resolve("/", root);
@@ -140,13 +201,19 @@ fn read_source(root: &str, source: &str) -> Result<Vec<u8>, String> {
     if !within(&declared, &resolved) {
         return Err("an attachment outside the project".into());
     }
-    no_symlink_components(&declared, &resolved)?;
-    let link = std::fs::symlink_metadata(&resolved).map_err(|e| format!("lstat: {e}"))?;
+    read_verified_file(&declared, &resolved, FILE_CAP).map_err(|e| e.message)
+}
+
+/// Shared symlink-free, `O_NOFOLLOW`, bounded, TOCTOU-checked regular file read
+/// (`readSourceWithoutFollowingSymlinks` / `readManagedSnapshotFile`).
+fn read_verified_file(root: &str, target: &str, max_bytes: u64) -> Result<Vec<u8>, SnapshotError> {
+    no_symlink_components(root, target).map_err(SnapshotError::invalid)?;
+    let link = std::fs::symlink_metadata(target)
+        .map_err(|e| SnapshotError::invalid(format!("lstat: {e}")))?;
     if link.file_type().is_symlink() || !link.is_file() {
-        return Err("an attachment that is not a regular non-symlink file".into());
-    }
-    if !within(&real(&declared)?, &real(&resolved)?) {
-        return Err("an attachment whose realpath escapes the project".into());
+        return Err(SnapshotError::invalid(
+            "an attachment that is not a regular non-symlink file",
+        ));
     }
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
@@ -155,36 +222,70 @@ fn read_source(root: &str, source: &str) -> Result<Vec<u8>, String> {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(nofollow());
     }
-    let mut file = options.open(&resolved).map_err(|e| format!("open: {e}"))?;
-    let before = file.metadata().map_err(|e| format!("fstat: {e}"))?;
+    let mut file = options
+        .open(target)
+        .map_err(|e| SnapshotError::invalid(format!("open: {e}")))?;
+    let before = file
+        .metadata()
+        .map_err(|e| SnapshotError::invalid(format!("fstat: {e}")))?;
     if !before.is_file() || !same_identity(&link, &before) {
-        return Err("an attachment that changed between its check and its open".into());
+        return Err(SnapshotError::toctou(
+            "an attachment that changed between its check and its open",
+        ));
     }
-    if before.len() > FILE_CAP {
-        return Err("an attachment over the per-file byte cap".into());
+    if before.len() > max_bytes {
+        return Err(SnapshotError::oversize(
+            "an attachment over the per-file byte cap",
+        ));
     }
     let mut bytes = Vec::new();
     Read::by_ref(&mut file)
-        .take(FILE_CAP + 1)
+        .take(max_bytes + 1)
         .read_to_end(&mut bytes)
-        .map_err(|e| format!("read: {e}"))?;
-    let after = file.metadata().map_err(|e| format!("fstat: {e}"))?;
-    if bytes.len() as u64 != before.len()
-        || after.len() != before.len()
-        || !same_identity(&before, &after)
-        || after.modified().ok() != before.modified().ok()
-    {
-        return Err("an attachment that changed while it was frozen".into());
+        .map_err(|e| SnapshotError::invalid(format!("read: {e}")))?;
+    let after = file
+        .metadata()
+        .map_err(|e| SnapshotError::invalid(format!("fstat: {e}")))?;
+    if bytes.len() as u64 != before.len() || !same_stat(&before, &after) {
+        return Err(SnapshotError::toctou(
+            "an attachment that changed while it was frozen",
+        ));
     }
     Ok(bytes)
 }
 
-/// `O_NOFOLLOW`: 0o400000 on Linux, 0x100 on macOS and the BSDs.
+/// `O_NOFOLLOW`: 0o100000 on Linux ARM/ARM64/PowerPC/m68k, 0o400000 on other Linux arches,
+/// 0x100 on macOS and the BSDs.
 #[cfg(unix)]
 fn nofollow() -> i32 {
-    if cfg!(target_os = "linux") {
+    #[cfg(all(
+        target_os = "linux",
+        any(
+            target_arch = "aarch64",
+            target_arch = "arm",
+            target_arch = "powerpc",
+            target_arch = "powerpc64",
+            target_arch = "m68k"
+        )
+    ))]
+    {
+        0o100_000
+    }
+    #[cfg(all(
+        target_os = "linux",
+        not(any(
+            target_arch = "aarch64",
+            target_arch = "arm",
+            target_arch = "powerpc",
+            target_arch = "powerpc64",
+            target_arch = "m68k"
+        ))
+    ))]
+    {
         0o400_000
-    } else {
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
         0x100
     }
 }
@@ -196,8 +297,23 @@ fn same_identity(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
 }
 
 #[cfg(not(unix))]
-fn same_identity(_: &std::fs::Metadata, _: &std::fs::Metadata) -> bool {
-    false
+fn same_identity(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    a.len() == b.len() && a.modified().ok() == b.modified().ok()
+}
+
+#[cfg(unix)]
+fn same_stat(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    same_identity(a, b)
+        && a.len() == b.len()
+        && a.modified().ok() == b.modified().ok()
+        && a.ctime() == b.ctime()
+        && a.ctime_nsec() == b.ctime_nsec()
+}
+
+#[cfg(not(unix))]
+fn same_stat(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    same_identity(a, b)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -485,56 +601,117 @@ impl TaskInputs {
     }
 
     /// `loadOdNextTaskInputSnapshot`'s files: the manifest must have the digest the task's frozen
-    /// identity names and every file its declared size and digest. Anything else (a tampered or
-    /// unreadable snapshot) is an `Err`. Each file comes with its `relativePath`.
+    /// identity names and every file its declared size, digest, media type, and matching fact.
+    /// Anything else (a tampered, symlinked, oversize, or unreadable snapshot) is a typed
+    /// `SnapshotError`. Each file comes with its `relativePath`.
     pub(crate) fn load(
         snapshots_root: &Path,
         task_execution_id: &str,
         manifest_sha256: &str,
-    ) -> Result<Vec<(String, Frozen)>, String> {
-        let dir = snapshots_root.join(task_execution_id);
-        let meta = std::fs::symlink_metadata(&dir).map_err(|e| format!("the snapshot: {e}"))?;
+    ) -> Result<Vec<(String, Frozen)>, SnapshotError> {
+        let safe_id = safe_task_id(task_execution_id)?;
+        let root_str = resolve("/", &snapshots_root.to_string_lossy());
+        let root_meta = std::fs::symlink_metadata(&root_str)
+            .map_err(|e| SnapshotError::invalid(format!("the snapshot root: {e}")))?;
+        if root_meta.file_type().is_symlink() || !root_meta.is_dir() {
+            return Err(SnapshotError::invalid(
+                "OD Next snapshot root must be a managed non-symlink directory.",
+            ));
+        }
+        let real_root = real(&root_str).map_err(SnapshotError::invalid)?;
+        let dir_str = resolve(&root_str, safe_id);
+        if !within(&root_str, &dir_str) {
+            return Err(SnapshotError::invalid(
+                "OD Next task input snapshot is outside its managed root.",
+            ));
+        }
+        let meta = std::fs::symlink_metadata(&dir_str)
+            .map_err(|e| SnapshotError::invalid(format!("the snapshot: {e}")))?;
         if meta.file_type().is_symlink() || !meta.is_dir() {
-            return Err("an inherited snapshot that is not a plain folder".into());
+            return Err(SnapshotError::invalid(
+                "an inherited snapshot that is not a plain folder",
+            ));
         }
-        let manifest_path = dir.join("manifest.json");
-        let manifest_meta = std::fs::symlink_metadata(&manifest_path)
-            .map_err(|e| format!("the inherited manifest: {e}"))?;
-        if !manifest_meta.is_file() || manifest_meta.len() > MANIFEST_CAP {
-            return Err("an inherited manifest that is not a plain file under its cap".into());
+        let real_dir = real(&dir_str).map_err(SnapshotError::invalid)?;
+        if !within(&real_root, &real_dir)
+            || Path::new(&real_dir).file_name().and_then(|n| n.to_str()) != Some(safe_id)
+        {
+            return Err(SnapshotError::invalid(
+                "OD Next task input snapshot is outside its managed root.",
+            ));
         }
-        let bytes =
-            std::fs::read(&manifest_path).map_err(|e| format!("the inherited manifest: {e}"))?;
+        let manifest_path = resolve(&real_dir, "manifest.json");
+        let bytes = read_verified_file(&real_dir, &manifest_path, MANIFEST_CAP)?;
         if sha256_hex(&bytes) != manifest_sha256 {
-            return Err("an inherited manifest whose digest changed".into());
+            return Err(SnapshotError::tampered(
+                "OD Next task input manifest digest mismatch.",
+            ));
         }
-        let text = std::str::from_utf8(&bytes).map_err(|_| "an inherited manifest not UTF-8")?;
-        let manifest = Js::parse(text).ok_or("an inherited manifest that is not JSON")?;
+        let text = std::str::from_utf8(&bytes)
+            .map_err(|_| SnapshotError::invalid("an inherited manifest not UTF-8"))?;
+        let manifest = Js::parse(text)
+            .ok_or_else(|| SnapshotError::invalid("an inherited manifest not JSON"))?;
         let str_of = |v: &Js, k: &str| v.get(k).and_then(Js::as_str).map(str::to_owned);
         if str_of(&manifest, "schema").as_deref() != Some(SNAPSHOT_SCHEMA)
             || str_of(&manifest, "taskExecutionId").as_deref() != Some(task_execution_id)
         {
-            return Err("an inherited manifest of another schema or task".into());
+            return Err(SnapshotError::invalid(
+                "an inherited manifest of another schema or task",
+            ));
         }
         let files = manifest
             .get("files")
             .and_then(Js::as_array)
-            .ok_or("an inherited manifest without files")?;
+            .ok_or_else(|| SnapshotError::invalid("an inherited manifest without files"))?;
         let facts = manifest
             .get("requestInputFacts")
             .and_then(|f| f.get("attachments"))
             .and_then(Js::as_array)
-            .ok_or("an inherited manifest without facts")?;
-        if files.len() > COUNT_CAP || facts.len() != files.len() {
-            return Err("an inherited manifest whose files and facts disagree".into());
+            .ok_or_else(|| SnapshotError::invalid("an inherited manifest without facts"))?;
+        if files.len() > COUNT_CAP {
+            return Err(SnapshotError::oversize(
+                "OD Next task input file count exceeds the task cap.",
+            ));
         }
-        let mut out = Vec::new();
-        let mut total = 0u64;
+        if facts.len() != files.len() {
+            return Err(SnapshotError::tampered(
+                "OD Next task input facts do not match frozen files.",
+            ));
+        }
+        // Validate every declared entry and aggregate bound before opening any file.
+        struct Declared {
+            id: String,
+            rel: String,
+            kind: String,
+            media_type: String,
+            size_f64: f64,
+            size_u64: u64,
+            sha: String,
+            source_path_hash: Option<String>,
+        }
+        let mut declared = Vec::with_capacity(files.len());
+        let mut seen_ids = std::collections::HashSet::with_capacity(files.len());
+        let mut seen_rels = std::collections::HashSet::with_capacity(files.len());
+        let mut declared_total = 0u64;
         for f in files {
-            let rel = str_of(f, "relativePath").ok_or("an inherited file without a path")?;
-            let kind = str_of(f, "kind").ok_or("an inherited file without a kind")?;
-            let sha = str_of(f, "sha256").ok_or("an inherited file without a digest")?;
-            let size = f.get("bytes").and_then(Js::as_f64).ok_or("no size")?;
+            let id = str_of(f, "id")
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| SnapshotError::invalid("an inherited file without an id"))?;
+            let rel = str_of(f, "relativePath")
+                .ok_or_else(|| SnapshotError::invalid("an inherited file without a path"))?;
+            let kind = str_of(f, "kind")
+                .ok_or_else(|| SnapshotError::invalid("an inherited file without a kind"))?;
+            let media_type = str_of(f, "mediaType")
+                .ok_or_else(|| SnapshotError::invalid("an inherited file without a mediaType"))?;
+            let sha = str_of(f, "sha256")
+                .ok_or_else(|| SnapshotError::invalid("an inherited file without a digest"))?;
+            let size = f
+                .get("bytes")
+                .and_then(Js::as_f64)
+                .filter(|n| n.is_finite() && *n >= 0.0 && n.fract() == 0.0)
+                .ok_or_else(|| SnapshotError::invalid("an inherited file with invalid size"))?;
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let size_u64 = size as u64;
             let well_formed = rel
                 .strip_prefix("attachments/attachment-")
                 .and_then(|r| r.split_once('.'))
@@ -552,42 +729,95 @@ impl TaskInputs {
                 || !sha
                     .bytes()
                     .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                || !seen_ids.insert(id.clone())
+                || !seen_rels.insert(rel.clone())
             {
-                return Err("an inherited file reference that is not well formed".into());
+                return Err(SnapshotError::invalid(
+                    "OD Next task input file reference is invalid.",
+                ));
             }
-            let path = dir.join(&rel);
-            let m =
-                std::fs::symlink_metadata(&path).map_err(|e| format!("an inherited file: {e}"))?;
-            if !m.is_file() {
-                return Err("an inherited file that is not a plain file".into());
+            if size_u64 > FILE_CAP || declared_total.saturating_add(size_u64) > TOTAL_CAP {
+                return Err(SnapshotError::oversize(
+                    "OD Next task input files exceed the configured byte cap.",
+                ));
             }
-            let content = std::fs::read(&path).map_err(|e| format!("an inherited file: {e}"))?;
-            #[allow(clippy::cast_precision_loss)] // At most 16 MiB.
-            let len = content.len() as f64;
-            total += content.len() as u64;
-            #[allow(clippy::float_cmp)] // Whole byte counts.
-            let same_size = len == size;
-            if !same_size
-                || content.len() as u64 > FILE_CAP
-                || total > TOTAL_CAP
-                || sha256_hex(&content) != sha
+            declared_total += size_u64;
+            declared.push(Declared {
+                id,
+                rel,
+                kind,
+                media_type,
+                size_f64: size,
+                size_u64,
+                sha,
+                source_path_hash: str_of(f, "sourcePathHash"),
+            });
+        }
+        let mut out = Vec::with_capacity(declared.len());
+        for (index, item) in declared.into_iter().enumerate() {
+            let abs = resolve(&real_dir, &item.rel);
+            if !within(&real_dir, &abs) {
+                return Err(SnapshotError::invalid(
+                    "OD Next task input file escapes its snapshot.",
+                ));
+            }
+            let content = read_verified_file(&real_dir, &abs, FILE_CAP)?;
+            let (detected_media, _) = media_type(&content);
+            if content.len() as u64 != item.size_u64
+                || sha256_hex(&content) != item.sha
+                || detected_media != item.media_type
             {
-                return Err("an inherited file whose size or digest changed".into());
+                return Err(SnapshotError::tampered(
+                    "OD Next task input file identity mismatch.",
+                ));
+            }
+            let fact = &facts[index];
+            let expected_ref = format!("task-input:{}", item.rel);
+            #[allow(clippy::cast_precision_loss, clippy::float_cmp)]
+            let fact_matches = str_of(fact, "id").as_deref() == Some(item.id.as_str())
+                && fact.get("order").and_then(Js::as_f64) == Some((index + 1) as f64)
+                && str_of(fact, "reference").as_deref() == Some(expected_ref.as_str())
+                && str_of(fact, "sha256").as_deref() == Some(item.sha.as_str())
+                && fact.get("bytes").and_then(Js::as_f64) == Some(item.size_f64)
+                && str_of(fact, "mediaType").as_deref() == Some(item.media_type.as_str())
+                && str_of(fact, "kind").as_deref() == Some(item.kind.as_str());
+            if !fact_matches {
+                return Err(SnapshotError::tampered(
+                    "OD Next task input facts do not match frozen files.",
+                ));
             }
             out.push((
-                rel,
+                item.rel,
                 Frozen {
-                    source_path_hash: str_of(f, "sourcePathHash"),
-                    kind,
-                    media_type: str_of(f, "mediaType").unwrap_or_default(),
+                    source_path_hash: item.source_path_hash,
+                    kind: item.kind,
+                    media_type: item.media_type,
                     extension: String::new(),
                     content,
-                    sha256: sha,
+                    sha256: item.sha,
                 },
             ));
         }
         Ok(out)
     }
+}
+
+/// Persisted `taskInputManifestSha256` from `strategy_task_executions.frozen_input_identity_json`.
+pub(crate) fn manifest_sha256(db: &rusqlite::Connection, task: &str) -> Result<String, String> {
+    let identity: String = db
+        .query_row(
+            "SELECT frozen_input_identity_json FROM strategy_task_executions WHERE task_execution_id = ?1",
+            [task],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("the task's identity: {e}"))?;
+    Js::parse(&identity)
+        .and_then(|j| {
+            j.get("taskInputManifestSha256")
+                .and_then(Js::as_str)
+                .map(str::to_owned)
+        })
+        .ok_or_else(|| "a task without its input manifest digest".to_owned())
 }
 
 /// OD-B21: the frozen files of a task a follow-up continues, by the input manifest digest its
@@ -597,20 +827,7 @@ pub(crate) fn inherited(
     data: &Path,
     task: &str,
 ) -> Result<Vec<Frozen>, String> {
-    let identity: String = db
-        .query_row(
-            "SELECT frozen_input_identity_json FROM strategy_task_executions WHERE task_execution_id = ?1",
-            [task],
-            |row| row.get(0),
-        )
-        .map_err(|e| format!("the continued task's identity: {e}"))?;
-    let sha = Js::parse(&identity)
-        .and_then(|j| {
-            j.get("taskInputManifestSha256")
-                .and_then(Js::as_str)
-                .map(str::to_owned)
-        })
-        .ok_or("a continued task without its input manifest digest")?;
+    let sha = manifest_sha256(db, task)?;
     TaskInputs::load(&data.join("od-next-task-inputs"), task, &sha)
         .map(|files| files.into_iter().map(|(_, f)| f).collect())
         .map_err(|why| format!("a continued task whose inputs do not load ({why})"))
@@ -637,6 +854,29 @@ pub(crate) struct Projection {
     pub access_root: PathBuf,
 }
 
+/// RAII cleanup guard for a created [`Projection`]: removes the projection even if the run task
+/// exits early, panics, or is aborted.
+#[derive(Debug)]
+pub(crate) struct ProjectionGuard(Option<Projection>);
+
+impl ProjectionGuard {
+    pub(crate) fn new(projection: Projection) -> Self {
+        Self(Some(projection))
+    }
+
+    pub(crate) fn cleanup(&mut self) {
+        if let Some(projection) = self.0.take() {
+            projection.remove();
+        }
+    }
+}
+
+impl Drop for ProjectionGuard {
+    fn drop(&mut self) {
+        self.cleanup();
+    }
+}
+
 #[cfg(unix)]
 fn chmod(path: &Path, mode: u32) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -656,19 +896,36 @@ impl Projection {
         task_execution_id: &str,
         manifest_sha256: &str,
         run: &str,
-    ) -> Result<Projection, String> {
+    ) -> Result<Projection, SnapshotError> {
+        let safe_task = safe_task_id(task_execution_id)?;
+        let safe_run = safe_task_id(run)?;
         let files = TaskInputs::load(
             &data.join("od-next-task-inputs"),
-            task_execution_id,
+            safe_task,
             manifest_sha256,
         )?;
         let root = data.join("od-next-run-inputs");
-        let task_root = root.join(task_execution_id);
-        let dir = task_root.join(run);
-        let io = |e: std::io::Error| format!("the run's task inputs: {e}");
+        let task_root = root.join(safe_task);
+        let dir = task_root.join(safe_run);
+        let io = |e: std::io::Error| SnapshotError::invalid(format!("the run's task inputs: {e}"));
         std::fs::create_dir_all(&root).map_err(io)?;
-        if !task_root.exists() {
-            std::fs::create_dir(&task_root).map_err(io)?;
+        let root_meta = std::fs::symlink_metadata(&root).map_err(io)?;
+        if root_meta.file_type().is_symlink() || !root_meta.is_dir() {
+            return Err(SnapshotError::invalid(
+                "OD Next projection root must be a managed non-symlink directory.",
+            ));
+        }
+        match std::fs::create_dir(&task_root) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                let task_meta = std::fs::symlink_metadata(&task_root).map_err(io)?;
+                if task_meta.file_type().is_symlink() || !task_meta.is_dir() {
+                    return Err(SnapshotError::invalid(
+                        "OD Next task projection root must be a non-symlink directory.",
+                    ));
+                }
+            }
+            Err(e) => return Err(io(e)),
         }
         chmod(&task_root, 0o700).map_err(io)?;
         let projection = Projection {
@@ -703,24 +960,54 @@ impl Projection {
         Ok(projection)
     }
 
-    /// `removeOdNextRunInputProjection`: the run's folder, then the task folder when empty.
+    /// `removeOdNextRunInputProjection`: the run's folder, empty synthetic sandbox mount dirs in
+    /// the access root, then the task folder when empty.
     pub(crate) fn remove(&self) {
+        if self.dir.parent() != Some(self.access_root.as_path()) {
+            return;
+        }
+        let Ok(root_meta) = std::fs::symlink_metadata(&self.access_root) else {
+            return;
+        };
+        if root_meta.file_type().is_symlink() || !root_meta.is_dir() {
+            return;
+        }
+        let _ = chmod(&self.access_root, 0o700);
         remove_tree(&self.dir);
-        let _ = std::fs::remove_dir(&self.access_root);
+        if let Ok(entries) = std::fs::read_dir(&self.access_root) {
+            for entry in entries.flatten() {
+                let candidate = entry.path();
+                if let Ok(meta) = std::fs::symlink_metadata(&candidate)
+                    && !meta.file_type().is_symlink()
+                    && meta.is_dir()
+                    && std::fs::read_dir(&candidate).is_ok_and(|mut it| it.next().is_none())
+                {
+                    let _ = std::fs::remove_dir(&candidate);
+                }
+            }
+        }
+        if std::fs::remove_dir(&self.access_root).is_err() {
+            let _ = chmod(&self.access_root, 0o700);
+        }
     }
 }
 
-/// A projection folder made writable again, then removed.
-fn remove_tree(dir: &Path) {
-    if !dir.exists() {
+/// A projection folder made writable again (never following symlinks), then removed.
+fn remove_tree(target: &Path) {
+    let Ok(meta) = std::fs::symlink_metadata(target) else {
+        return;
+    };
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        let _ = std::fs::remove_file(target);
         return;
     }
-    let _ = chmod(dir, 0o700);
-    let attachments = dir.join("attachments");
-    if attachments.exists() {
-        let _ = chmod(&attachments, 0o700);
+    let _ = chmod(target, 0o700);
+    if let Ok(entries) = std::fs::read_dir(target) {
+        for entry in entries.flatten() {
+            remove_tree(&entry.path());
+        }
     }
-    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir(target);
 }
 
 #[cfg(test)]

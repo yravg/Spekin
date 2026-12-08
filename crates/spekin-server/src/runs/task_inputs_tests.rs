@@ -277,3 +277,95 @@ fn every_reference_list_is_the_daemons() {
         );
     }
 }
+
+#[test]
+fn load_and_projection_enforce_safety_and_drop_cleanup() {
+    use sha2::{Digest, Sha256};
+
+    use super::task_inputs::{Projection, ProjectionGuard};
+
+    let tmp = tempfile::tempdir().expect("tmp");
+    let project = tmp.path().join("project");
+    std::fs::create_dir_all(&project).expect("project");
+    std::fs::write(project.join("note.txt"), b"meranti yard brief").expect("note");
+
+    let frozen = TaskInputs::freeze(&project, &["note.txt".to_owned()], &[], 0).expect("freeze");
+    let data = tmp.path().join("data");
+    let snapshots = data.join("od-next-task-inputs");
+    let task_id = "task-meranti-1";
+    let snap_dir = snapshots.join(task_id);
+    std::fs::create_dir_all(snap_dir.join("attachments")).expect("snap");
+    frozen.write_files(&snap_dir).expect("write");
+    let config = Js::obj().with("taskType", "discovery");
+    let manifest_text = frozen.manifest(task_id, &config);
+    std::fs::write(snap_dir.join("manifest.json"), &manifest_text).expect("manifest");
+    let manifest_sha = format!("{:x}", Sha256::digest(manifest_text.as_bytes()));
+
+    // Bad task id is rejected.
+    let bad_id = TaskInputs::load(&snapshots, "../escape", &manifest_sha).expect_err("bad id");
+    assert_eq!(bad_id.code, "OD_NEXT_INPUT_SNAPSHOT_INVALID");
+
+    // Tampered manifest mediaType is rejected.
+    let tampered_manifest = manifest_text.replace("text/plain", "application/json");
+    let tampered_sha = format!("{:x}", Sha256::digest(tampered_manifest.as_bytes()));
+    let bad_snap = snapshots.join("task-meranti-tampered");
+    std::fs::create_dir_all(bad_snap.join("attachments")).expect("bad snap");
+    frozen.write_files(&bad_snap).expect("write");
+    std::fs::write(
+        bad_snap.join("manifest.json"),
+        tampered_manifest.replace(task_id, "task-meranti-tampered"),
+    )
+    .expect("write tampered");
+    let tampered_sha2 = format!(
+        "{:x}",
+        Sha256::digest(
+            tampered_manifest
+                .replace(task_id, "task-meranti-tampered")
+                .as_bytes()
+        )
+    );
+    let _ = tampered_sha;
+    let err = TaskInputs::load(&snapshots, "task-meranti-tampered", &tampered_sha2)
+        .expect_err("mediaType mismatch");
+    assert_eq!(err.code, "OD_NEXT_INPUT_SNAPSHOT_TAMPERED");
+
+    // Symlinked snapshots root and symlinked attachments dir are rejected on Unix.
+    #[cfg(unix)]
+    {
+        let root_link = tmp.path().join("snapshots-link");
+        std::os::unix::fs::symlink(&snapshots, &root_link).expect("symlink root");
+        let err = TaskInputs::load(&root_link, task_id, &manifest_sha).expect_err("symlink root");
+        assert_eq!(err.code, "OD_NEXT_INPUT_SNAPSHOT_INVALID");
+
+        let link_task = "task-meranti-symlink";
+        let link_dir = snapshots.join(link_task);
+        std::fs::create_dir_all(&link_dir).expect("link dir");
+        std::os::unix::fs::symlink(snap_dir.join("attachments"), link_dir.join("attachments"))
+            .expect("symlink attachments");
+        let link_manifest = frozen.manifest(link_task, &config);
+        let link_sha = format!("{:x}", Sha256::digest(link_manifest.as_bytes()));
+        std::fs::write(link_dir.join("manifest.json"), &link_manifest).expect("manifest");
+        let err = TaskInputs::load(&snapshots, link_task, &link_sha).expect_err("symlink att");
+        assert_eq!(err.code, "OD_NEXT_INPUT_SNAPSHOT_INVALID");
+    }
+
+    // Projection::create + ProjectionGuard removes run dir, empty synthetic mount dirs, and task root on Drop.
+    let proj = Projection::create(&data, task_id, &manifest_sha, "run-1").expect("projection");
+    let proj_dir = proj.dir.clone();
+    let access_root = proj.access_root.clone();
+    assert!(proj_dir.join("attachments/attachment-001.txt").is_file());
+    // Simulate a sandbox synthetic empty mount dir in access_root.
+    std::fs::create_dir(access_root.join(".codex")).expect("synthetic mount");
+    {
+        let _guard = ProjectionGuard::new(proj);
+        assert!(proj_dir.exists());
+    }
+    assert!(
+        !proj_dir.exists(),
+        "ProjectionGuard Drop must remove run dir"
+    );
+    assert!(
+        !access_root.exists(),
+        "ProjectionGuard Drop must clean empty synthetic mount dirs and remove task root"
+    );
+}

@@ -22,11 +22,9 @@ fn clean(value: Option<&Js>) -> String {
         .unwrap_or_default()
 }
 
-/// `compactString`: trimmed, each run of whitespace one space, cut to `max` UTF-16 units with
-/// `...`. A cut through a surrogate pair (a lone surrogate JSON would escape) is an `Err`.
-fn compact(value: Option<&Js>, max: usize) -> Result<String, String> {
-    let text = clean(value);
-    let mut out = String::new();
+/// Collapse runs of JS whitespace into a single ASCII space.
+fn collapse_js_space(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
     let mut in_space = false;
     for c in text.chars() {
         if is_js_space(c) {
@@ -39,6 +37,13 @@ fn compact(value: Option<&Js>, max: usize) -> Result<String, String> {
             in_space = false;
         }
     }
+    out
+}
+
+/// `compactString`: trimmed, each run of whitespace one space, cut to `max` UTF-16 units with
+/// `...`. A cut through a surrogate pair (a lone surrogate JSON would escape) is an `Err`.
+fn compact(value: Option<&Js>, max: usize) -> Result<String, String> {
+    let out = collapse_js_space(&clean(value));
     let units: Vec<u16> = out.encode_utf16().collect();
     if units.len() <= max {
         return Ok(out);
@@ -96,19 +101,7 @@ fn style(value: Option<&Js>) -> Result<Option<Js>, String> {
         let Some(text) = record.get(key).and_then(Js::as_str) else {
             continue;
         };
-        let mut squeezed = String::new();
-        let mut in_space = false;
-        for c in text.chars() {
-            if is_js_space(c) {
-                if !in_space {
-                    squeezed.push(' ');
-                }
-                in_space = true;
-            } else {
-                squeezed.push(c);
-                in_space = false;
-            }
-        }
+        let squeezed = collapse_js_space(text);
         let trimmed = squeezed.trim_matches(is_js_space);
         if trimmed.is_empty() {
             continue;
@@ -351,8 +344,11 @@ const IMAGE_EXTS: [&str; 8] = [
 
 /// `path.extname` of a base name.
 fn extname(name: &str) -> &str {
+    if name == ".." {
+        return "";
+    }
     match name.rfind('.') {
-        Some(i) if i > 0 && !name[..i].chars().all(|c| c == '.') => &name[i..],
+        Some(i) if i > 0 => &name[i..],
         _ => "",
     }
 }
@@ -411,7 +407,9 @@ mod tests {
     fn extnames_as_node() {
         assert_eq!(extname("a.PNG"), ".PNG");
         assert_eq!(extname(".hidden"), "");
-        assert_eq!(extname("..x"), "");
+        assert_eq!(extname(".."), "");
+        assert_eq!(extname("..."), ".");
+        assert_eq!(extname("..x"), ".x");
         assert_eq!(extname("a."), ".");
         assert_eq!(extname("noext"), "");
     }
