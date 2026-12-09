@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, statSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { extname, join, normalize, sep } from 'node:path';
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http';
 import type { Plugin, Connect, InlineConfig, PluginOption } from 'vite';
 
 const WEB = (repoRoot: string) => join(repoRoot, 'vendor/open-design/apps/web');
@@ -28,6 +28,7 @@ import { localMedia } from './od-app/local-media-serve';
 import { rustUrl, type EngineRoutes } from './od-app/engine-routes';
 import { isRunStart, startRun, type EngineRuns } from './od-app/run-starts';
 import { odBuildBroken } from './od-app/build-guard';
+import { createSseRebrander, isJsonContentType, isSseContentType, rebrandJsonBody, rebrandScope, shouldRebrandJson, shouldRebrandSse } from './od-app/rebrand-response';
 
 // OpenDesign's own marks (audit C1) are replaced by Spekin's mark; everything else in public/ is served as is.
 const BRAND_FILES = new Set(['/logo.svg', '/logo-mark.svg', '/logo-scan.svg', '/logo-tiles.svg', '/logo-03.svg', '/brand-icon.svg', '/app-icon.svg', '/auth-symbol.svg', '/official_badge.svg']);
@@ -223,6 +224,179 @@ export function odRustRoutes(o: { api: string; od: string; live: boolean; mode: 
           })
           .catch(() => next());
       });
+    },
+  };
+}
+
+/**
+ * OD-C11: Connect middleware that rebrands user-facing "OpenDesign" / "Open Design" text in
+ * `/od/api/*` JSON and SSE responses without editing vendor/open-design or breaking Rust/daemon parity.
+ */
+export function odRebrandResponsesMiddleware(o: { allowed: (headers: Record<string, unknown>) => boolean }): Connect.NextHandleFunction {
+  return (req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
+    if (req.method === 'HEAD' || !o.allowed(req.headers)) return next();
+    const scope = rebrandScope(req.url ?? '/');
+    if (!scope) return next();
+
+    // Ask upstream for uncompressed UTF-8 so JSON and SSE frames can be inspected safely.
+    delete req.headers['accept-encoding'];
+
+    const origWriteHead = res.writeHead.bind(res);
+    const origWrite = res.write.bind(res);
+    const origEnd = res.end.bind(res);
+
+    type Mode = 'undecided' | 'passthrough' | 'json' | 'sse';
+    let mode: Mode = 'undecided';
+    let pendingHead: { statusCode: number; statusMessage?: string } | null = null;
+    const chunks: Buffer[] = [];
+    let sse: ReturnType<typeof createSseRebrander> | null = null;
+    let decoder: TextDecoder | null = null;
+
+    const toBuffer = (chunk: unknown, encoding?: BufferEncoding): Buffer => {
+      if (Buffer.isBuffer(chunk)) return chunk;
+      if (chunk instanceof Uint8Array) return Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+      return Buffer.from(String(chunk), encoding ?? 'utf8');
+    };
+
+    const headerString = (name: string): string | undefined => {
+      const v = res.getHeader(name);
+      return Array.isArray(v) ? v.join(', ') : v !== undefined ? String(v) : undefined;
+    };
+
+    const flushHead = () => {
+      res.writeHead = origWriteHead;
+      if (!pendingHead) return;
+      const { statusCode, statusMessage } = pendingHead;
+      pendingHead = null;
+      if (statusMessage !== undefined) origWriteHead(statusCode, statusMessage);
+      else origWriteHead(statusCode);
+    };
+
+    const decide = () => {
+      if (mode !== 'undecided') return;
+      const status = pendingHead?.statusCode ?? res.statusCode ?? 200;
+      const encoding = (headerString('content-encoding') ?? '').trim().toLowerCase();
+      if (encoding && encoding !== 'identity') {
+        mode = 'passthrough';
+        flushHead();
+        return;
+      }
+      const ct = headerString('content-type');
+      if (isJsonContentType(ct) && shouldRebrandJson(scope, status)) {
+        mode = 'json';
+        return;
+      }
+      if (isSseContentType(ct) && shouldRebrandSse(scope)) {
+        mode = 'sse';
+        res.removeHeader('content-length');
+        sse = createSseRebrander(scope);
+        decoder = new TextDecoder('utf-8');
+        flushHead();
+        return;
+      }
+      mode = 'passthrough';
+      flushHead();
+    };
+
+    const applyHeaderArg = (headers: OutgoingHttpHeaders | readonly string[] | undefined) => {
+      if (!headers) return;
+      if (Array.isArray(headers)) {
+        for (let i = 0; i + 1 < headers.length; i += 2) {
+          res.setHeader(String(headers[i]), String(headers[i + 1]));
+        }
+        return;
+      }
+      for (const [k, v] of Object.entries(headers)) {
+        if (v !== undefined) res.setHeader(k, v);
+      }
+    };
+
+    res.writeHead = ((statusCode: number, statusMessageOrHeaders?: string | OutgoingHttpHeaders | readonly string[], headers?: OutgoingHttpHeaders | readonly string[]) => {
+      res.statusCode = statusCode;
+      if (typeof statusMessageOrHeaders === 'string') {
+        pendingHead = { statusCode, statusMessage: statusMessageOrHeaders };
+        applyHeaderArg(headers);
+      } else {
+        pendingHead = { statusCode };
+        applyHeaderArg(statusMessageOrHeaders);
+      }
+      return res;
+    }) as ServerResponse['writeHead'];
+
+    res.write = ((chunk: unknown, encodingOrCb?: BufferEncoding | ((error?: Error | null) => void), cb?: (error?: Error | null) => void) => {
+      decide();
+      const encoding = typeof encodingOrCb === 'string' ? encodingOrCb : undefined;
+      const callback = typeof encodingOrCb === 'function' ? encodingOrCb : cb;
+      if (mode === 'passthrough') {
+        return encoding ? origWrite(chunk, encoding, callback) : origWrite(chunk, callback);
+      }
+      const buf = toBuffer(chunk, encoding);
+      if (mode === 'json') {
+        chunks.push(buf);
+        if (callback) callback(null);
+        return true;
+      }
+      const text = decoder!.decode(buf, { stream: true });
+      const out = sse!.push(text);
+      if (out) return origWrite(out, 'utf8', callback);
+      if (callback) callback(null);
+      return true;
+    }) as ServerResponse['write'];
+
+    res.end = ((chunkOrCb?: unknown, encodingOrCb?: BufferEncoding | (() => void), cb?: () => void) => {
+      let chunk: unknown;
+      let encoding: BufferEncoding | undefined;
+      let callback: (() => void) | undefined;
+      if (typeof chunkOrCb === 'function') {
+        callback = chunkOrCb as () => void;
+      } else {
+        chunk = chunkOrCb;
+        if (typeof encodingOrCb === 'function') callback = encodingOrCb;
+        else {
+          encoding = encodingOrCb;
+          callback = cb;
+        }
+      }
+      decide();
+      if (mode === 'passthrough') {
+        if (chunk === undefined) return origEnd(callback);
+        return encoding ? origEnd(chunk, encoding, callback) : origEnd(chunk, callback);
+      }
+      if (mode === 'json') {
+        if (chunk !== undefined) chunks.push(toBuffer(chunk, encoding));
+        const raw = Buffer.concat(chunks);
+        const status = pendingHead?.statusCode ?? res.statusCode ?? 200;
+        const text = raw.toString('utf8');
+        const nextText = rebrandJsonBody(text, scope, status);
+        const out = nextText === text ? raw : Buffer.from(nextText, 'utf8');
+        res.removeHeader('transfer-encoding');
+        res.setHeader('content-length', String(out.length));
+        flushHead();
+        return origEnd(out, callback);
+      }
+      let out = '';
+      if (chunk !== undefined) out += sse!.push(decoder!.decode(toBuffer(chunk, encoding), { stream: true }));
+      const tailDecoded = decoder!.decode();
+      if (tailDecoded) out += sse!.push(tailDecoded);
+      out += sse!.flush();
+      if (out) return origEnd(out, 'utf8', callback);
+      return origEnd(callback);
+    }) as ServerResponse['end'];
+
+    next();
+  };
+}
+
+/**
+ * OD-C11: Vite plugin that installs odRebrandResponsesMiddleware in live mode before odProjectsGuard,
+ * odRustRoutes and the /od proxy, so both daemon and Rust engine answers are rebranded consistently.
+ */
+export function odRebrandResponses(o: { live: boolean; allowed: (headers: Record<string, unknown>) => boolean }): Plugin {
+  return {
+    name: 'spekin-opendesign-rebrand-responses',
+    configureServer(server) {
+      if (!o.live) return;
+      server.middlewares.use(odRebrandResponsesMiddleware({ allowed: o.allowed }));
     },
   };
 }
