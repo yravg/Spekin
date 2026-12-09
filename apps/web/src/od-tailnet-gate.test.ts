@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // Imported by a name TypeScript does not follow, so the gate's node imports stay out of the web check
 // (as vite-od.ts). `npm run gate` runs this file.
 const GATE = '../od-app/tailnet-gate';
-const { fromThisComputer, guardServer, tokenReader, frontUser, frontFromEnv } = await import(/* @vite-ignore */ GATE);
+const { fromThisComputer, guardServer, tokenReader, frontUser, frontFromEnv, peopleReader, passcodeHash, SIGN_IN, SIGN_OUT } = await import(/* @vite-ignore */ GATE);
 
 // OD-A11 (D-TAIL-1): a request from another device reaches the live app only with the install's
 // secret. A real HTTP server stands in for vite; its handler is whatever lies behind the gate.
@@ -433,5 +433,122 @@ describe('behind a sign-in proxy (SPEKIN_FRONT_*)', () => {
     expect(frontFromEnv({ SPEKIN_FRONT_HOST: PUB, SPEKIN_FRONT_EMAILS: 'a@b.io, bad, c@d.io' })).toEqual({ host: PUB, emails: ['a@b.io', 'c@d.io'] });
     expect(frontFromEnv({ SPEKIN_FRONT_HOST: PUB })).toBeNull();
     expect(frontFromEnv({})).toBeNull();
+  });
+});
+
+// Per-person sign-in (Clausarium's method, 9 Dec 2026): e-mail and passcode against $SPEKIN_DATA/people.json.
+describe('people sign in with e-mail and passcode', () => {
+  const SECRET = randomBytes(32).toString('base64url');
+  const PASS = 'abcde-fghjk-mnpqr-stuvw';
+  let dir = '';
+  let file = '';
+  let pServer: Server;
+  let pPort = 0;
+  const write = (users: unknown[]) => {
+    writeFileSync(file, JSON.stringify({ secret: SECRET, users }));
+    chmodSync(file, 0o600);
+  };
+  const ANA = () => ({ id: 'ana1', email: 'ana@example.test', hash: passcodeHash(SECRET, PASS) });
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'spk-people-'));
+    file = join(dir, 'people.json');
+    write([ANA()]);
+    pServer = createServer((_req, res) => res.end('APP'));
+    guardServer(pServer, { token: () => token, people: peopleReader(file), webPort: 5173, now: () => now });
+    await new Promise<void>((done) => pServer.listen(0, '127.0.0.1', done));
+    pPort = (pServer.address() as AddressInfo).port;
+  });
+  afterEach(async () => {
+    await new Promise<void>((done) => void pServer.close(() => done()));
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const go = (path: string, headers: Record<string, string> = away(), method = 'GET', body?: string) =>
+    new Promise<Answer>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: pPort, path, method, headers: body === undefined ? headers : { ...headers, 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(Buffer.byteLength(body)) } }, (res) => {
+        let text = '';
+        res.on('data', (c) => (text += c));
+        res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body: text }));
+      });
+      req.on('error', reject);
+      req.end(body);
+    });
+  const form = (email: string, passcode: string) => new URLSearchParams({ email, passcode }).toString();
+  const post = (email: string, passcode: string, headers = away({ origin: SELF })) => go(SIGN_IN, headers, 'POST', form(email, passcode));
+
+  it('shows the sign-in form instead of the app, on every path', async () => {
+    for (const path of CLOSED) {
+      const a = await go(path);
+      expect(a.status, path).toBe(401);
+      expect(a.body).toContain('Sign in to Spekin');
+      expect(a.body).not.toContain('APP');
+    }
+  });
+
+  it('refuses a wrong passcode and an unknown e-mail the same way', async () => {
+    for (const [e, p] of [['ana@example.test', 'wrong-passcode-1'], ['nobody@example.test', PASS], ['ana@example.test', '']]) {
+      const a = await post(e, p);
+      expect(a.status).toBe(401);
+      expect(a.body).toContain('Wrong e-mail or passcode.');
+      expect(a.headers['set-cookie']).toBeUndefined();
+    }
+  });
+
+  it('lets the right person in with a cookie that is not the passcode, and signs out', async () => {
+    const a = await post('ANA@example.test ', PASS);
+    expect(a.status).toBe(303);
+    expect(a.headers.location).toBe('/');
+    const set = a.headers['set-cookie']![0]!;
+    expect(set).toMatch(/^spk_user=u-ana1\.\d+\.[A-Za-z0-9_-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict$/);
+    expect(set).not.toContain(PASS);
+    const cookie = set.split(';')[0]!;
+    const inside = await go('/api/projects', away({ cookie }));
+    expect(inside.status).toBe(200);
+    expect(inside.body).toBe('APP');
+    const out = await go(SIGN_OUT, away({ cookie }));
+    expect(out.status).toBe(302);
+    expect(String(out.headers['set-cookie'])).toContain('spk_user=; Path=/; Max-Age=0');
+  });
+
+  it('signs a person out at once on reset, disable or removal, and refuses a forged or expired cookie', async () => {
+    const cookie = (await post('ana@example.test', PASS)).headers['set-cookie']![0]!.split(';')[0]!;
+    write([{ ...ANA(), hash: passcodeHash(SECRET, 'another-passcode') }]);
+    expect((await go('/', away({ cookie }))).status).toBe(401);
+    write([{ ...ANA(), disabled: true }]);
+    expect((await go('/', away({ cookie }))).status).toBe(401);
+    expect((await post('ana@example.test', PASS)).status).toBe(401);
+    write([ANA()]);
+    expect((await go('/', away({ cookie }))).status).toBe(200);
+    expect((await go('/', away({ cookie: cookie.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) }))).status).toBe(401);
+    expect((await go('/', away({ cookie: cookie.replace('ana1', 'bob1') }))).status).toBe(401);
+    now += 31 * 24 * 3600 * 1000;
+    expect((await go('/', away({ cookie }))).status).toBe(401);
+  });
+
+  it('stops guessing after 10 failures per e-mail or client, and refuses a sign-in from another site', async () => {
+    for (let i = 0; i < 10; i++) expect((await post('ana@example.test', 'guess-' + i)).status).toBe(401);
+    const blocked = await post('ana@example.test', PASS);
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['set-cookie']).toBeUndefined();
+    now += 16 * 60 * 1000;
+    expect((await post('ana@example.test', PASS)).status).toBe(303);
+    expect((await post('ana@example.test', PASS, away({ origin: 'https://evil.example' }))).status).toBe(403);
+    expect((await post('ana@example.test', PASS, away({ origin: 'null', 'sec-fetch-site': 'cross-site' }))).status).toBe(403);
+    expect((await post('ana@example.test', PASS, away({ origin: 'null', 'sec-fetch-site': 'same-origin' }))).status).toBe(303);
+    const page = await go('/');
+    expect(page.headers['referrer-policy']).toBe('same-origin');
+  });
+
+  it('keeps the printed token link working beside it, and answers this computer as before', async () => {
+    const a = await go('/?spk=' + token);
+    expect(a.status).toBe(302);
+    expect((await go('/', { host: '127.0.0.1:5173' })).status).toBe(200);
+  });
+
+  it('never signs in from a non-tailnet host or without a people file', async () => {
+    expect((await post('ana@example.test', PASS, { host: 'evil.example', 'x-forwarded-for': '1.2.3.4', origin: 'https://evil.example' })).status).toBe(401);
+    rmSync(file);
+    const a = await post('ana@example.test', PASS);
+    expect(a.status).toBe(401);
+    expect(a.headers['set-cookie']).toBeUndefined();
   });
 });

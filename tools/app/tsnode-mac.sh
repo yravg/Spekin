@@ -3,9 +3,12 @@
 # Clausarium and Solvarium have theirs. A second, userspace tailscaled ("node") runs as LaunchAgent
 # com.yravg.tsnode.spekin with its state in ~/.local/share/ts-nodes/spekin, and `tailscale serve`
 # on that node proxies :443 to the app on 127.0.0.1:5173 (com.yravg.spekin.app, tools/app/install-mac.sh).
-# Tailnet only: never Funnel. The app's OD-A11 token gate still applies (bare URL = 401 lock page).
+# Public through Tailscale Funnel, like Clausarium (owner decision 9 Dec 2026); --tailnet-only keeps it private.
+# The gate in apps/web/od-app/tailnet-gate.ts lets no one in without a passcode (npm run people) or the ?spk= link:
+# every other request, page, asset or API, is 401. Only :443 is public; the API ports stay on 127.0.0.1.
 # First run prints a login URL: the owner opens it once and approves the machine "spekin".
 # Undo: tools/app/tsnode-mac.sh --remove      Handoff: docs/handoff/tailscale-preview.md
+#   tools/app/tsnode-mac.sh [--tailnet-only]
 set -euo pipefail
 NAME="${SPEKIN_TSNODE_NAME:-spekin}"
 LABEL="com.yravg.tsnode.$NAME"
@@ -38,5 +41,10 @@ if ! "$TS" --socket="$SOCK" status >/dev/null 2>&1; then
   echo "Not signed in yet. Open the login URL below once and approve machine \"$NAME\":"
   "$TS" --socket="$SOCK" up --hostname="$NAME"
 fi
-"$TS" --socket="$SOCK" serve --bg --https=443 http://127.0.0.1:5173 >/dev/null
+if [ "${1:-}" = "--tailnet-only" ]; then
+  "$TS" --socket="$SOCK" funnel --https=443 off >/dev/null 2>&1 || true
+  "$TS" --socket="$SOCK" serve --bg --https=443 http://127.0.0.1:5173 >/dev/null
+else
+  "$TS" --socket="$SOCK" funnel --bg --https=443 http://127.0.0.1:5173 >/dev/null
+fi
 "$TS" --socket="$SOCK" serve status

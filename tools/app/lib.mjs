@@ -133,7 +133,7 @@ export function webEnv(base, cfg) {
   // The live app reaches both back ends through the dev proxy, never directly.
   delete env.VITE_API_BASE;
   // OD-A11: the web server asks other devices for this install's token.
-  return { ...env, SPEKIN_TAILNET_TOKEN_FILE: tailnetTokenFile(cfg.data), VITE_SPK_DATA: 'api', SPK_WEB_PORT: String(cfg.webPort), SPK_API_PORT: String(cfg.apiPort), SPEKIN_OD_PORT: String(cfg.odPort), SPEKIN_ENGINE_ROUTES: cfg.engineRoutes, SPEKIN_ENGINE_RUNS: cfg.engineRuns };
+  return { ...env, SPEKIN_TAILNET_TOKEN_FILE: tailnetTokenFile(cfg.data), SPEKIN_PEOPLE_FILE: join(cfg.data, 'people.json'), VITE_SPK_DATA: 'api', SPK_WEB_PORT: String(cfg.webPort), SPK_API_PORT: String(cfg.apiPort), SPEKIN_OD_PORT: String(cfg.odPort), SPEKIN_ENGINE_ROUTES: cfg.engineRoutes, SPEKIN_ENGINE_RUNS: cfg.engineRuns };
 }
 
 /** `stamp` is what the last build recorded: the submodule commit and the Node ABI (native modules). */
