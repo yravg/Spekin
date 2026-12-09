@@ -84,8 +84,11 @@ The old address `https://enricos-mac-mini.tail314bf8.ts.net:8447/` still works.
 |---|---|---|
 | Found the Clausarium pattern | done | `tailscale --socket=~/.local/share/ts-nodes/clausarium/ts.sock serve status` |
 | Node `com.yravg.tsnode.spekin` installed and running | done | `launchctl list \| grep tsnode.spekin` |
-| Node signed in to the tailnet | see PR / final report | needs the owner to approve the login URL once |
-| `serve :443 -> 5173` on the node | see PR / final report | `tailscale --socket=... serve status` |
-| Hub card points at spekin.tail314bf8.ts.net | done | `hub_build.py` line `("Spekin", ...)` |
+| Node signed in to the tailnet | blocked (owner) | `tailscale --socket=~/.local/share/ts-nodes/spekin/ts.sock status` says "Logged out"; login URL is in `~/.local/share/ts-nodes/spekin/up.log` |
+| `serve :443 -> 5173` on the node | open | cannot be set while logged out ("No serve config") |
+| Hub card points at spekin.tail314bf8.ts.net | done | hub 200, card `href='https://spekin.tail314bf8.ts.net/'` |
+| App behind the token gate | done | via the old name :8447: bare 401, `?spk=` link 200 to `/onboarding`, 0 page/console errors, 0 px sideways overflow at 1440x900 (headless Chromium) |
+
+**Exact next step:** the owner opens the login URL from `up.log` (or runs `tailscale --socket=$HOME/.local/share/ts-nodes/spekin/ts.sock up --hostname=spekin` for a fresh one) and approves machine `spekin` in the admin console. If it shows as `spekin-1`, remove any older `spekin` machine first and rename it to `spekin`. Then any agent runs `tools/app/tsnode-mac.sh` (sets the serve) and checks `curl -s -o /dev/null -w '%{http_code}' https://spekin.tail314bf8.ts.net/` = 401 and the token link = 200, then `python3 ~/.hermes/scripts/hub_build.py` so the device list shows the new machine.
 
 Not checked: Tailscale ACLs for other users (only the owner's devices were tested).
