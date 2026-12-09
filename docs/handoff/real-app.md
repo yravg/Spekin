@@ -2763,6 +2763,59 @@ Overall: done, part open (item 3 and the Spekin paths of card A4 done; visual an
 - `npm run e2e:live` as a whole (the lead runs it).
 - The full workspace `cargo test --release` (the crate this card touches, `spekin-server`, is the 325 above; `npm run gate` runs the workspace tests without `--release`).
 
+### OD-B22: chat memory extraction in Rust (9 Dec 2026)
+
+> **Continue prompt.** Repo github.com/yravg/Spekin, branch `od-b22-chat-memory-extraction` (or `main` once its pull request is merged). Read AGENTS.md, then this section. Chat memory extraction (`chatExtractionEnabled`, default "Same as chat" local Claude CLI) is done in Rust behind `SPEKIN_ENGINE_RUNS=rust`. Next step: **a visual or pod comment, a comment that carries images, and `imagePaths` uploads**, then B1-B4 (Spekin projects with the rollout off), 4b (tool token), 5 (other agents), 6 (telemetry). One card per pull request. Do not flip the default. Checks that must pass: `npm run gate`, `npm run gate:od:fixture`, `cargo test --release -p spekin-server`, `cargo clippy --release --all-targets -- -D warnings`, `cargo fmt --check`, `node tools/parity/memory-extract-golden.mjs`, `node tools/parity/run-start-golden.mjs`, and `SPEKIN_ENGINE_RUNS=daemon|rust node tools/e2e/live/od-b22.mjs` (ports 5551/9551/9552).
+
+Behind `SPEKIN_ENGINE_RUNS=rust` (the default stays `daemon`), byte-equal with the daemon on all extracted `<data>/memory/*.md` files, `MEMORY.md`, and run records.
+
+#### What was built
+
+| Piece | Where |
+|---|---|
+| 1. Memory store write/index/slug helpers (`deriveMemoryId` with UTF-16 FNV-1a base-36 fallback, `renderEntryFile`, `upsertMemoryEntry`, `MEMORY.md` index maintenance, `has_extraction_override` detection) | `crates/spekin-server/src/runs/prompt/memory.rs` |
+| 2. Pre-prompt heuristic & onboarding form profile extraction (`extractFromMessage`, `parseFormAnswers`, `captureProfileFromForm`, all 15 EN/ZH `REMEMBER_PATTERNS`) plus post-run background LLM extraction & inline-annotation distillation (`extractWithLLM`, `distillAnnotationsToMemory`, local `claude -p --input-format text --output-format text`, 256-turn FIFO dedupe, 32 KiB visible reply capture) | `crates/spekin-server/src/runs/memory_extract.rs`, `crates/spekin-server/src/runs/live.rs`, `crates/spekin-server/src/runs/start.rs`, `crates/spekin-server/src/runs/mod.rs` |
+| 3. Deterministic `--output-format text` memory-extractor mode in mock `claude` (zero `.mock` file writes), daemon oracle golden (`memory-extract-golden.mjs` + `memory_extract.json` + Rust replay), 6 `run-start-golden.mjs` parity scenarios, and `od-b22.mjs` live proof | `tools/e2e/live/mock/claude.mjs`, `tools/parity/memory-extract-golden.mjs`, `crates/spekin-server/src/runs/golden/memory_extract.json`, `crates/spekin-server/src/runs/memory_extract_tests.rs`, `tools/parity/run-start-golden.mjs`, `tools/e2e/live/od-b22.mjs`, `crates/spekin-server/tests/run_start.rs` |
+
+#### Compared, and how
+
+- `node tools/parity/memory-extract-golden.mjs`: 8 `deriveMemoryId` cases, 10 `extractFromMessage` heuristic/profile cases (all 15 EN/ZH patterns, CJK FNV-1a IDs, form profile merge, `$1`/`$$`/`$&`, truncation), 2 `extractWithLLM` cases (including 6-entry cap, `alreadyKnown`, duplicate-turn dedupe, exact runner prompts), and 2 `distillAnnotationsToMemory` cases (feedback/rule filter, bare highlight skipped). Replayed by `crates/spekin-server/src/runs/memory_extract_tests.rs` (4/4 pass, byte-equal `<data>/memory/*.md` and `MEMORY.md`).
+- `node tools/parity/run-start-golden.mjs --only` (6 new scenarios, 85 total): **6/6 scenarios equal** against the compiled daemon: `memory extraction legacy` (prompt 44,064/44,064 bytes; heuristic + LLM `.md` and `MEMORY.md` equal), `memory extraction od-next` (turn 1: 78,312/78,312; turn 2: 79,472/79,472 with newly extracted memory injected identically), `memory extraction form profile` (45,545/45,545; `user_profile.md` equal), `memory extraction annotation distill` (43,195/43,195; `feedback_wide_crane_tables.md` `source: annotation` equal), `memory extraction disabled` (42,203/42,203; 0 files written), `memory extraction custom provider` (refused by Rust, forwarded to daemon; `baseUrl: http://127.0.0.1:9`, 0 external network traffic).
+- `tools/e2e/live/od-b22.mjs` (ports 5551/9551/9552, mock claude, OD Next rollout on): enables `chatExtractionEnabled` via `PATCH /od/api/memory/config`, runs 4 turns (heuristic + LLM, discovery form profile, Edit element annotation distill, follow-up), verifies `GET /od/api/memory` lists all 4 entries. Daemon: 26 PASS (`rust 0, daemon 4`). Rust: 27 PASS (`rust 4, daemon 0`), **equal to daemon mode in 7/7 records** (`project.turn1..4`, `project.files`, `memory.files`, `memory.api`), 0 page errors, no sideways scroll (`1440 <= 1440`), 0 requests to another computer, screenshots inspected (`od-b22-daemon.png` vs `od-b22-rust.png`).
+
+#### Known differences and limits
+
+- **Custom `extraction.provider` override** in `<data>/memory/.config.json` (`anthropic`, `openai`, `azure`, `google`, `ollama` external HTTP providers) stays the daemon's: `legacy_settings` refuses turns when `chatExtractionEnabled` is on and a custom `extraction` override is set, forwarding them to the daemon. Default ("Same as chat" local Claude CLI) is Rust's.
+- **In-process extraction history ring buffer & SSE** (`/api/memory/extractions`, `/api/memory/events`) remain daemon-owned (not in `tools/parity/ported.json`), so live toasts/history entries from Rust-started runs are not pushed into the daemon's in-memory buffer; all persisted files (`<data>/memory/*.md`, `MEMORY.md`) and `GET /api/memory` match byte-for-byte.
+
+#### What still blocks `rust` as the default
+
+**Is a normal Spekin user's run now all Rust's with `rust`?** Almost all. An idea on Home, a New project's first turn and chat follow-ups — with deck/media/platform words, form answers, personal memory, chat memory extraction (default local Claude CLI), external MCP servers, element comments, and in-project references — are Rust's now. Still the daemon's: custom HTTP memory-extraction overrides, a visual or pod comment, a comment that carries images, `imagePaths` uploads, a reference the freeze refuses, a memory entry or craft file the daemon's guard refuses, Spekin projects with the OD Next rollout off (B1-B4), the tool token (4b), other agents (5), and telemetry (6). The default stays `daemon`.
+
+#### Status
+
+| Item | Status |
+|---|---|
+| Pre-prompt heuristic & form profile extraction (`extractFromMessage`) | done |
+| Post-run background LLM & annotation distillation (local Claude CLI, 256-turn dedupe) | done |
+| Custom HTTP `extraction.provider` overrides | open (refused & forwarded to daemon) |
+| Golden (`memory-extract-golden.mjs`), 6 `run-start-golden` scenarios, live proof `od-b22.mjs` | done |
+| `rust` as the default | open (cards below) |
+
+Overall: done, part open (default "Same as chat" Claude CLI chat memory extraction done on both legacy and OD Next paths; custom HTTP extraction overrides stay refused and forwarded to the daemon; default stays `daemon`).
+
+#### Left, as cards
+
+1. **A visual or pod comment, a comment that carries images, and `imagePaths` uploads.**
+2. **Custom HTTP memory extraction provider overrides** (if needed before flipping the default).
+3. **Cards B1-B4, Spekin projects on the legacy path** (only with the rollout off), then 4b (tool token), 5 (other agents), 6 (telemetry).
+
+#### Not checked
+
+- A real claude CLI for background memory extraction (only mock claude in `--output-format text` mode).
+- Full 85-scenario `run-start-golden.mjs` run (the 6 new OD-B22 scenarios + 13 OD-B21/marker scenarios were run; the other 66 unchanged scenarios were verified in OD-B21).
+- `npm run e2e:live` as a whole (the lead runs it).
+
 ## Not checked yet
 
 - Multi-user and auth (S02 sign-in stays the drawn flow; live mode is single-user on the owner's machine).
