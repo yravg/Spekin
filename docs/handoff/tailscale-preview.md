@@ -67,6 +67,13 @@ served by LaunchAgent `com.yravg.edmdevices.hub` (`python3 -m http.server 5541`)
 Backup: `~/.hermes/scripts/hub_build.py.bak-2026-12-09`. Rebuild: `python3 ~/.hermes/scripts/hub_build.py`
 (no restart needed, the server reads the file each request).
 
+**Stale card fix (9 Dec 2026):** the owner still saw the old ":8447" card after the rebuild. The served file was
+already new; `python3 -m http.server` sends `Last-Modified` but no `Cache-Control`, so browsers kept their cached
+copy. The hub LaunchAgent now runs `~/.hermes/scripts/hub_serve.py <hub dir>` (same server on 127.0.0.1:5541 plus
+`Cache-Control: no-cache, must-revalidate`). Old plist: `~/.hermes/scripts/com.yravg.edmdevices.hub.plist.bak-2026-12-09`.
+Restart: `launchctl bootout gui/$(id -u)/com.yravg.edmdevices.hub; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yravg.edmdevices.hub.plist`.
+A browser that cached the old page before this needs one reload (Cmd+Shift+R).
+
 ## Opening Spekin on a device
 
 A bare visit answers **401 "Spekin is locked on this device"** by design (OD-A11 token gate). Open the token link
@@ -78,17 +85,29 @@ echo "https://spekin.tail314bf8.ts.net/?spk=$(cat ~/.spekin/tailnet-token)"   # 
 
 The old address `https://enricos-mac-mini.tail314bf8.ts.net:8447/` still works.
 
+## Exposure check (9 Dec 2026)
+
+The owner asked for Spekin "exactly like Clausarium", believing Clausarium is private and Solvarium public. Measured:
+
+| Name | Public DNS (1.1.1.1) | From the internet | Config |
+|---|---|---|---|
+| clausarium | 103.84.155.153 (Funnel ingress) | `/` 200 (app shell), `/api/*` 401 | Funnel on (`AllowFunnel` true) |
+| solvarium | none | not reachable | tailnet only |
+| spekin | none | not reachable | tailnet only |
+
+So Clausarium **is** public through Funnel (its API needs sign-in), and Solvarium is not. Spekin was left tailnet only
+(AGENTS.md: never Funnel). Owner decision open: keep Clausarium on Funnel or turn it off with
+`tailscale --socket=$HOME/.local/share/ts-nodes/clausarium/ts.sock funnel --https=443 off` (then re-add the
+tailnet serve if needed). Not changed by this work.
+
 ## Status (9 Dec 2026)
 
 | Item | Status | Evidence |
 |---|---|---|
-| Found the Clausarium pattern | done | `tailscale --socket=~/.local/share/ts-nodes/clausarium/ts.sock serve status` |
-| Node `com.yravg.tsnode.spekin` installed and running | done | `launchctl list \| grep tsnode.spekin` |
-| Node signed in to the tailnet | blocked (owner) | `tailscale --socket=~/.local/share/ts-nodes/spekin/ts.sock status` says "Logged out"; login URL is in `~/.local/share/ts-nodes/spekin/up.log` |
-| `serve :443 -> 5173` on the node | open | cannot be set while logged out ("No serve config") |
-| Hub card points at spekin.tail314bf8.ts.net | done | hub 200, card `href='https://spekin.tail314bf8.ts.net/'` |
-| App behind the token gate | done | via the old name :8447: bare 401, `?spk=` link 200 to `/onboarding`, 0 page/console errors, 0 px sideways overflow at 1440x900 (headless Chromium) |
+| Node `spekin` (100.99.83.122) approved and signed in, name `spekin` | done | `tailscale --socket=~/.local/share/ts-nodes/spekin/ts.sock status` = Running, `spekin.tail314bf8.ts.net.` |
+| `serve :443 -> 5173`, tailnet only | done | `tools/app/tsnode-mac.sh` -> `https://spekin.tail314bf8.ts.net (tailnet only)` |
+| Live | done | bare 401 lock page; `?spk=` link 302 then 200 with the cookie; headless Chromium 1440x900: `/onboarding`, title Spekin, 0 page/console errors, 0 px sideways overflow |
+| Hub card | done | served HTML `href='https://spekin.tail314bf8.ts.net/'`, "Idea to software · tailnet only", `Cache-Control: no-cache` |
 
-**Exact next step:** the owner opens the login URL from `up.log` (or runs `tailscale --socket=$HOME/.local/share/ts-nodes/spekin/ts.sock up --hostname=spekin` for a fresh one) and approves machine `spekin` in the admin console. If it shows as `spekin-1`, remove any older `spekin` machine first and rename it to `spekin`. Then any agent runs `tools/app/tsnode-mac.sh` (sets the serve) and checks `curl -s -o /dev/null -w '%{http_code}' https://spekin.tail314bf8.ts.net/` = 401 and the token link = 200, then `python3 ~/.hermes/scripts/hub_build.py` so the device list shows the new machine.
-
-Not checked: Tailscale ACLs for other users (only the owner's devices were tested).
+Not checked: Tailscale ACLs for other users (only the owner's devices were tested); `edm_ensure.sh on` kills a hand-started
+hub by matching `http.server 5541`, which no longer matches (only matters if the hub is started outside launchd).
