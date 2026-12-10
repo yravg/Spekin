@@ -35,6 +35,8 @@ npm run e2e:live           # live proofs tools/e2e/live/od-a*.mjs: they start th
 tailscale serve --bg --https=8447 http://127.0.0.1:5173   # owner's Mac: https://<mac>.ts.net:8447. With npm run app, other devices open the link it prints (?spk=…; token in $SPEKIN_DATA/tailnet-token; npm run app -- --new-tailnet-token locks old ones; never --tcp or Funnel); npm run dev shows sample data only. OD-A11, docs/handoff/real-app.md
 # VPS: https://spekin.yraveragehub.io behind Google sign-in (oauth2-proxy -> SPEKIN_FRONT_HOST/EMAILS gate). docs/handoff/vps-deploy.md
 tools/app/install-mac.sh    # owner's Mac: keep the real app (npm run app) always on via launchd (com.yravg.spekin.app, login + restart), served at https://enricos-mac-mini.tail314bf8.ts.net:8447; link with ?spk= token in ~/.local/share/spekin/logs/app.log; --remove undoes
+tools/app/tsnode-mac.sh     # owner's Mac: https://spekin.tail314bf8.ts.net/ (userspace tailscaled com.yravg.tsnode.spekin -> :5173, Funnel on like Clausarium, owner 9 Dec; --tailnet-only); hub card in ~/.hermes/scripts/hub_build.py. docs/handoff/tailscale-preview.md
+npm run people -- add <email>   # per-person sign-in (Clausarium's method): e-mail + passcode form on every other device; $SPEKIN_DATA/people.json (0600, never in git); reset|set|disable|enable|remove|list
 npm run canvas:serve       # boards http://127.0.0.1:5180
 npm run gate               # rules, design/fixture sync, board lint, types, tests, build, Rust fmt/clippy/test, contracts
 npm run gate:od:fixture    # OD-B1: the API groups ported to Rust (tools/parity/ported.json) against the engine's recorded answers, with fake agent CLIs; CI runs it

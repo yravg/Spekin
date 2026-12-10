@@ -18,6 +18,12 @@ import type { Duplex } from 'node:stream';
 import type { Plugin } from 'vite';
 
 export const TAILNET_COOKIE = 'spk_tail';
+/** Per-person sign-in (Clausarium's method): e-mail and passcode, a cookie signed with that person's hash. */
+export const PEOPLE_COOKIE = 'spk_user';
+export const SIGN_IN = '/__spekin/sign-in';
+export const SIGN_OUT = '/__spekin/sign-out';
+const TRIES = 10;
+const TRIES_MS = 15 * 60 * 1000;
 const PARAM = 'spk';
 const COOKIE_SECONDS = 30 * 24 * 3600;
 /** How long a preview scope stays readable after the last signed-in use of it: the servers' own hour. */
@@ -66,7 +72,47 @@ const cookiePairs = (headers: Headers) =>
     .split(';')
     .map((p) => p.trim())
     .filter(Boolean);
-const isOurs = (pair: string) => pair.split('=')[0]!.trim() === TAILNET_COOKIE;
+const isOurs = (pair: string) => [TAILNET_COOKIE, PEOPLE_COOKIE].includes(pair.split('=')[0]!.trim());
+const cookieOf = (headers: Headers, name: string) =>
+  cookiePairs(headers)
+    .filter((p) => p.split('=')[0]!.trim() === name)
+    .map((p) => p.slice(p.indexOf('=') + 1));
+
+/** $SPEKIN_DATA/people.json (mode 0600, never in git): who may sign in. Written by tools/app/people.mjs. */
+export type Person = { id: string; email: string; hash: string; disabled?: boolean };
+export type People = { secret: string; users: Person[] };
+/** HMAC-SHA256(secret, passcode), hex: the passcode itself is never stored. tools/app/people.mjs makes the same. */
+export const passcodeHash = (secret: string, passcode: string) => createHmac('sha256', secret).update(passcode).digest('hex');
+
+/** The people file, read anew each time so a reset or a removal signs that person out at once. */
+export const peopleReader = (file: string | undefined) => (): People | null => {
+  if (!file) return null;
+  try {
+    const data = JSON.parse(readFileSync(file, 'utf8')) as Partial<People>;
+    if (typeof data.secret !== 'string' || data.secret.length < 32 || !Array.isArray(data.users)) return null;
+    const users = data.users.filter(
+      (u): u is Person => !!u && typeof u.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(u.id) && typeof u.email === 'string' && typeof u.hash === 'string' && /^[0-9a-f]{64}$/.test(u.hash),
+    );
+    return users.length ? { secret: data.secret, users } : null;
+  } catch {
+    return null;
+  }
+};
+
+const personMac = (p: Person, body: string) => createHmac('sha256', p.hash).update('spk_user.v1.' + body).digest('base64url');
+const personCookie = (p: Person, nowMs: number) => {
+  const body = 'u-' + p.id + '.' + String(Math.floor(nowMs / 1000) + COOKIE_SECONDS);
+  return body + '.' + personMac(p, body);
+};
+/** Who a spk_user cookie names, if it is signed with that person's current hash and not expired. */
+const personOf = (value: string, people: People | null, nowMs: number): Person | null => {
+  const parts = /^(u-([A-Za-z0-9_-]{1,40})\.(\d{1,12}))\.([A-Za-z0-9_-]{43})$/.exec(value);
+  if (!parts || !people) return null;
+  const p = people.users.find((u) => u.id === parts[2] && !u.disabled);
+  if (!p || Number(parts[3]) * 1000 <= nowMs) return null;
+  return same(parts[4]!, personMac(p, parts[1]!)) ? p : null;
+};
+const clearCookie = (name: string) => name + '=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const decoded = (part: string) => {
@@ -122,7 +168,16 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <body><h1>Spekin is locked on this device.</h1><p>On the Mac that runs Spekin, copy the link that <code>npm run app</code> printed (it ends in <code>?spk=…</code>) and open it here, once. This device then stays unlocked for 30 days.</p>
 <p>Opened the link from another web page and still see this? Reload once.</p></body></html>`;
 
-type Verdict = { go: true } | { go: false; status: 302 | 401 | 403; location?: string; cookie?: string };
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+/** The sign-in page, when people may sign in: the same e-mail and passcode form as Clausarium's. */
+const signInPage = (message?: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Sign in to Spekin</title>
+<style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;max-width:22rem;margin:4rem auto;padding:0 1.25rem;line-height:1.5}label{display:block;margin:.75rem 0 .25rem;font-size:.9rem}input{box-sizing:border-box;width:100%;padding:.55rem .6rem;font:inherit;border:1px solid #8888;border-radius:6px}button{margin-top:1rem;width:100%;padding:.6rem;font:inherit;border:0;border-radius:6px;background:#1b1d1f;color:#fff;cursor:pointer}p.err{color:#b3261e}small{color:#888}</style></head>
+<body><h1>Sign in to Spekin</h1>${message ? '<p class="err" role="alert">' + esc(message) + '</p>' : ''}
+<form method="post" action="${SIGN_IN}"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" required autofocus>
+<label for="passcode">Passcode</label><input id="passcode" name="passcode" type="password" autocomplete="current-password" required><button type="submit">Sign in</button></form>
+<p><small>No passcode? Ask the owner of this Spekin.</small></p></body></html>`;
+
+type Verdict = { go: true } | { go: false; status: 302 | 303 | 401 | 403 | 429; location?: string; cookie?: string | string[]; form?: boolean; message?: string };
 
 /**
  * A sign-in proxy in front of this server (the VPS: Google sign-in by oauth2-proxy on this machine).
@@ -131,7 +186,7 @@ type Verdict = { go: true } | { go: false; status: 302 | 401 | 403; location?: s
  * the proxy replaces it, and nothing else reaches this loopback-only server from outside.
  */
 export type FrontAuth = { host: string; emails: string[] };
-export type TailnetOptions = { token: () => string | null; webPort: number; now?: () => number; front?: FrontAuth | null };
+export type TailnetOptions = { token: () => string | null; webPort: number; now?: () => number; front?: FrontAuth | null; people?: () => People | null };
 
 /** The signed-in address the sign-in proxy sent on, when this request may be believed. */
 export function frontUser(headers: Headers, peer: string | undefined, front: FrontAuth | null | undefined): string | null {
@@ -200,11 +255,13 @@ function gate(o: TailnetOptions) {
 
   return function judge(req: IncomingMessage, res: ServerResponse | null): Verdict {
     if (fromThisComputer(req.headers, req.socket.remoteAddress)) return { go: true };
-    const locked: Verdict = { go: false, status: 401 };
+    const people = o.people?.() ?? null;
+    const locked: Verdict = { go: false, status: 401, form: people !== null };
     const host = req.headers.host ?? '';
     const token = o.token();
     const byFront = frontUser(req.headers, req.socket.remoteAddress, o.front) !== null;
-    if (!byFront && (!token || !TAILNET_HOST.test(host))) return locked;
+    if (!byFront && ((!token && !people) || !TAILNET_HOST.test(host))) return locked;
+    if (res && (req.url ?? '/').split('?')[0] === SIGN_OUT) return { go: false, status: 302, location: '/', cookie: [clearCookie(PEOPLE_COOKIE), clearCookie(TAILNET_COOKIE)] };
     if (token && scopesOf !== token) {
       scopes.clear();
       scopesOf = token;
@@ -214,7 +271,10 @@ function gate(o: TailnetOptions) {
     const origin = req.headers.origin;
     const upgrade = res === null;
     const reads = !upgrade && (req.method === 'GET' || req.method === 'HEAD');
-    const signedIn = byFront || (token !== null && cookiePairs(req.headers).some((p) => isOurs(p) && goodCookie(p.slice(p.indexOf('=') + 1), token, now())));
+    const signedIn =
+      byFront ||
+      (token !== null && cookieOf(req.headers, TAILNET_COOKIE).some((v) => goodCookie(v, token, now()))) ||
+      cookieOf(req.headers, PEOPLE_COOKIE).some((v) => personOf(v, people, now()) !== null);
     const asked = new URLSearchParams(url.split('?').slice(1).join('?')).getAll(PARAM);
     if (reads && asked.length && token && !byFront) {
       const right = asked.some((a) => same(a, token));
@@ -250,7 +310,8 @@ function gate(o: TailnetOptions) {
 function refuse(res: ServerResponse, v: Extract<Verdict, { go: false }>) {
   res.statusCode = v.status;
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  // The sign-in form must send its own Origin on POST (no-referrer makes a browser send "null").
+  res.setHeader('Referrer-Policy', v.form ? 'same-origin' : 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (v.cookie) res.setHeader('Set-Cookie', v.cookie);
   if (v.location) {
@@ -262,17 +323,85 @@ function refuse(res: ServerResponse, v: Extract<Verdict, { go: false }>) {
     return res.end(JSON.stringify({ error: 'Cross-origin requests are not allowed' }));
   }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
-  return res.end(PAGE);
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'");
+  return res.end(v.form ? signInPage(v.message) : PAGE);
+}
+
+/**
+ * POST /__spekin/sign-in from another device: e-mail and passcode against the people file. Rate limited per
+ * client and per e-mail (TRIES failures in TRIES_MS), the same answer for an unknown e-mail and a wrong passcode.
+ * Returns true when it answered the request.
+ */
+function signInHandler(o: TailnetOptions) {
+  const now = o.now ?? Date.now;
+  const fails = new Map<string, number[]>();
+  const recent = (k: string) => (fails.get(k) ?? []).filter((t) => t > now() - TRIES_MS);
+  const fail = (k: string) => {
+    fails.set(k, [...recent(k), now()]);
+    if (fails.size > 5000) fails.delete(fails.keys().next().value!);
+  };
+  return (req: IncomingMessage, res: ServerResponse): boolean => {
+    if (req.method !== 'POST' || (req.url ?? '').split('?')[0] !== SIGN_IN) return false;
+    if (fromThisComputer(req.headers, req.socket.remoteAddress)) return false;
+    const host = String(req.headers.host ?? '');
+    const people = o.people?.() ?? null;
+    if (!people || !TAILNET_HOST.test(host)) {
+      refuse(res, { go: false, status: 401, form: people !== null });
+      return true;
+    }
+    const origin = req.headers.origin;
+    const sameOrigin = origin === 'https://' + host || (origin === 'null' && req.headers['sec-fetch-site'] === 'same-origin');
+    if (origin !== undefined && !sameOrigin) {
+      refuse(res, { go: false, status: 403 });
+      return true;
+    }
+    const client = 'c:' + (String(req.headers['x-forwarded-for'] ?? '').split(',')[0]!.trim() || req.socket.remoteAddress || '?');
+    let body = '';
+    let tooBig = false;
+    req.setEncoding('utf8');
+    req.on('data', (chunk: string) => {
+      body += chunk;
+      if (body.length > 4096) {
+        tooBig = true;
+        req.destroy();
+      }
+    });
+    req.on('error', () => {});
+    req.on('end', () => {
+      if (tooBig) return;
+      const form = new URLSearchParams(body);
+      const email = (form.get('email') ?? '').trim().toLowerCase();
+      const passcode = form.get('passcode') ?? '';
+      const byEmail = 'e:' + email;
+      if (recent(client).length >= TRIES || recent(byEmail).length >= TRIES) {
+        refuse(res, { go: false, status: 429, form: true, message: 'Too many tries. Wait 15 minutes and try again.' });
+        return;
+      }
+      const person = people.users.find((u) => u.email.trim().toLowerCase() === email && !u.disabled);
+      const hash = passcodeHash(people.secret, passcode);
+      const right = same(hash, person ? person.hash : passcodeHash(people.secret, '\0no one'));
+      if (!person || !right || !passcode) {
+        fail(client);
+        fail(byEmail);
+        refuse(res, { go: false, status: 401, form: true, message: 'Wrong e-mail or passcode.' });
+        return;
+      }
+      fails.delete(byEmail);
+      refuse(res, { go: false, status: 303, location: '/', cookie: PEOPLE_COOKIE + '=' + personCookie(person, now()) + '; Path=/; Max-Age=' + COOKIE_SECONDS + '; HttpOnly; Secure; SameSite=Strict' });
+    });
+    return true;
+  };
 }
 
 /** Put the gate in front of every listener of a web server, whenever they were added. */
 export function guardServer(server: Server, o: TailnetOptions) {
   const judge = gate(o);
+  const signIn = signInHandler(o);
   const emit = server.emit.bind(server) as (event: string, ...args: unknown[]) => boolean;
   server.emit = ((event: string, ...args: unknown[]) => {
     if (event === 'request' || event === 'checkContinue' || event === 'checkExpectation') {
       const [req, res] = args as [IncomingMessage, ServerResponse];
+      if (signIn(req, res)) return true;
       let verdict: Verdict;
       try {
         verdict = judge(req, res);
@@ -302,9 +431,10 @@ export function guardServer(server: Server, o: TailnetOptions) {
 }
 
 /** The live app (and any server given a token file) is gated; `npm run dev` with sample data is as before. */
-export function tailnetPlugin(o: { live: boolean; tokenFile: string | undefined; webPort: number; front?: FrontAuth | null }): Plugin {
+export function tailnetPlugin(o: { live: boolean; tokenFile: string | undefined; peopleFile?: string; webPort: number; front?: FrontAuth | null }): Plugin {
   const put = (server: { httpServer: unknown }) => {
-    if ((o.live || o.tokenFile) && server.httpServer) guardServer(server.httpServer as Server, { token: tokenReader(o.tokenFile), webPort: o.webPort, front: o.front ?? null });
+    if ((o.live || o.tokenFile) && server.httpServer)
+      guardServer(server.httpServer as Server, { token: tokenReader(o.tokenFile), people: peopleReader(o.peopleFile), webPort: o.webPort, front: o.front ?? null });
   };
   return { name: 'spekin-tailnet-gate', enforce: 'pre', configureServer: put, configurePreviewServer: put };
 }
