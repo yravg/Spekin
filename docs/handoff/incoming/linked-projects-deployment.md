@@ -3,14 +3,32 @@
 ```
 Source: Claude Duet (orchestrator session, via owner channel)
 Received: 2026-12-11
-Status: new        (new | triaged | accepted | rejected)
-Affects: future linked-projects screens; no board, card or decision yet
+Ruled: 2026-12-11 (owner rulings D-1 … D-6, recorded in the next section)
+Status: triaged (new | triaged | accepted | rejected)
+Affects: future linked-projects screens; no board, card or drawing yet
 ```
 
-> **Draft for Enrico's review.** Nothing here changes a board, card or decision until it has been
-> triaged, and no frontend is built from it until a board exists and a card links to it.
-> "Build the same as drawn" still stands — there is no drawing yet, so this doc is requirements
-> only.
+> **Owner rulings received 2026-12-11** (D-1 … D-6, next section); where a section below predates a
+> ruling, the ruling wins. No frontend is built from this doc until a board exists and a card links
+> to it, and no Deployment tab UI is built until a design exists. "Build the same as drawn" still
+> stands — there is no drawing yet, so this doc is requirements only.
+
+## Owner rulings — 11 Dec 2026
+
+Enrico ruled on 2026-12-11. Each ruling is binding on the requirements that follow.
+
+- **D-1 · Live-site status.** Spekin checks the site each time the Deployment tab opens
+  (**up / down / slow**), with a manual override for planned maintenance.
+- **D-2 · Git.** Spekin may commit freely in a linked folder; every push needs Enrico's explicit
+  confirm.
+- **D-3 · Folder not found.** Show a banner on the project with a **Relink** button to pick the new
+  location. No automatic search.
+- **D-4 · Stage move into Deployment.** Automatic.
+- **D-5 · Deployed signal.** A release tag (e.g. `v1.2`) only. Merges to `main` do not count.
+- **D-6 · Tab layout.** Status summary on top (**live site status**, **latest release tag**,
+  **last push**, **uncommitted changes**), release timeline below, newest first.
+
+**Do not build the Deployment tab UI until a design exists.**
 
 ## 0. Where the feature stands today
 
@@ -60,7 +78,13 @@ file view is capped: at most 20,000 files scanned, 256 KiB read per file, with `
 `binary` flags carried through to the view. Ignored directories (`.git`, `node_modules`, `target`,
 `dist`, `vendor`, and similar) never appear.
 
+**D-4 rules the stage move into Deployment automatic** — files join the Deployment stage by the
+matching above, with no manual staging step.
+
 ## 2. The Deployment view (stage `deploy`, label "Deployment")
+
+**D-6 rules the tab layout:** a status summary on top — **live site status**, **latest release
+tag**, **last push**, **uncommitted changes** — and the release timeline below, **newest first**.
 
 Four fields, from the contract type `LinkedHosting`:
 
@@ -68,18 +92,28 @@ Four fields, from the contract type `LinkedHosting`:
 |---------------|----------------|--------------------------------------------------|------------------|
 | Host          | `provider`     | detection files: `vercel.json`→Vercel, `netlify.toml`→Netlify, `fly.toml`→Fly, `railway.json`→Railway | "not set" |
 | URL           | `url`         | `package.json`'s `homepage` field, or a `CNAME` domain (trimmed, `https://` prefixed) | "not set" |
-| Status        | `status`      | nothing writes it yet                           | "not set" |
-| Last checked  | `last_checked` | nothing writes it yet                          | "not set" |
+| Status        | `status`      | **D-1:** probed each time the Deployment tab opens — up / down / slow, plus a manual override for planned maintenance | "not set" until the first probe |
+| Last checked  | `last_checked` | **D-1:** timestamp of the latest probe on tab open | "not set" until the first probe |
 
 **Rendering rule (owner, 11 Dec 2026):** a blank field shows **"not set"** — never a placeholder
 dash, never a guessed value, never a hidden row. The four fields are always present, in this order.
 
-**Open question O-1.** `status` and `last_checked` imply a probe that does not exist: today
-detection leaves both empty, and no handler ever writes them. Should Spekin check the URL (a HEAD
-request on read? on view open? on a timer?) or are these manual-entry fields a person keeps
-current? Until the owner answers, the view renders whatever the record holds, "not set" otherwise.
+**O-1 is ruled (D-1).** Spekin checks the URL each time the Deployment tab opens and reports
+**up / down / slow**, with a manual override for planned maintenance; the probe writes `status` and
+`last_checked`. A field never probed renders "not set".
+
+**D-5 rules the deployed signal:** a project counts as deployed only when it carries a release tag
+(e.g. `v1.2`). A merge to `main` is not a deployed signal.
+
+Latest release tag, last push and uncommitted changes are not in the `LinkedHosting` table above —
+they are read from the linked folder's git. Extending the contract to carry them awaits the design.
 
 ## 3. Live-site preview: iframe with an open-link fallback
+
+> **After the 11 Dec rulings:** D-6 lays the tab out as a status summary on top and a release
+> timeline below, newest first, and names no preview frame. Whether an iframe preview survives in
+> the tab at all is unresolved pending the design; the rules below stand for whatever preview the
+> design draws.
 
 - The preview appears **when and only when the URL is confirmed** (non-blank). An empty URL shows
   the "not set" field table, never a broken frame.
@@ -106,14 +140,15 @@ form usable for a corrected path.
 
 - badge the project **"Folder not found"** and show the recorded path;
 - disable, or clearly fail, every folder-dependent action (files, content, git reads, commit, push);
-- offer recovery: **unlink** (removes the record; the folder itself is never touched) and **re-link**
-  at the new path.
+- offer recovery per **D-3**: a banner on the project with a **Relink** button that picks the new
+  location. No automatic search. The unlink route (`DELETE /api/links/{id}`, removes the record;
+  the folder itself is never touched) remains available alongside it.
 
 Note: the path is fixed once the link exists — `LinkUpdateRequest` carries no path field.
 Re-pointing a link means unlink + re-link, and the view should say so plainly rather than pretending
 an edit exists.
 
-## 5. Git actions — NEEDS OWNER APPROVAL AND DESIGN
+## 5. Git actions — ruled in behaviour (D-2); UI needs a design
 
 The API exists (committed above). Semantics as implemented:
 
@@ -125,17 +160,20 @@ The API exists (committed above). Semantics as implemented:
   `git_timeout`; a git that cannot run answers HTTP 400 `git_could_not_run`.
 - Results come back as `GitAction{ok, code, output}` — raw git output, unfiltered.
 
-**No UI for these actions is specified or approved, and none may be built from this doc.** Writing
-into a person's real repository — staging everything with `add -A`, pushing to its configured
-remote — is the highest-stakes surface in this feature. Before any button exists, the owner must
-approve the design:
+**Ruled 2026-12-11 (D-2):** Spekin may commit freely in a linked folder — no confirmation step for
+a commit — but **every push needs Enrico's explicit confirm**.
 
-- **U-1** confirmation model: type-to-confirm? a staged diff preview first?
+**No UI for these actions may be built from this doc.** Writing into a person's real repository —
+staging everything with `add -A`, pushing to its configured remote — is the highest-stakes surface
+in this feature; the UI waits for a design, and the design must answer what remains open:
+
+- **U-1** presentation of the push confirmation: type-to-confirm? a staged diff preview first?
 - **U-2** whether push belongs in the first cut at all, or commit-only until proven.
 - **U-3** branch safety: refuse or warn on `main`? warn on a dirty tree?
 - **U-4** how much raw git output to show, and where.
 
-This section is a requirement placeholder marked for the owner's approval, not a spec.
+This section is a requirement placeholder, not a spec: D-2 rules the behaviour; the presentation
+awaits the design.
 
 ## 6. Candidate repos on this Mac (read-only listing, 11 Dec 2026)
 
@@ -162,15 +200,18 @@ rest are personal, thesis or tool folders, intentionally not enumerated):
 Not candidates by nature: `nexu-io/open-design` (upstream reference, vendored read-only) and
 `_retired` (archived).
 
-## 7. Open questions for the owner
+## 7. Open questions for the owner (after the 11 Dec 2026 rulings)
 
-- **O-1** `status` / `last_checked`: does Spekin ever probe the URL, or are they manual-entry fields?
+- **O-1** `status` / `last_checked` — **ruled (D-1):** Spekin checks the URL each time the
+  Deployment tab opens and reports up / down / slow, with a manual override for planned maintenance.
 - **O-2** iframe policy: sandbox attributes, and whether a refused frame should degrade silently to
-  the open-link affordance or say "this site cannot be previewed".
-- **O-3** git actions: approval model per U-1…U-4 above.
-- **O-4** unlink + re-link UX: one "change folder" flow, or two separate destructive steps?
+  the open-link affordance or say "this site cannot be previewed" — **open.**
+- **O-3** git actions — **ruled (D-2):** commit freely; every push needs Enrico's explicit confirm.
+  How the confirmation presents itself remains open.
+- **O-4** folder-not-found recovery — **ruled (D-3):** a banner on the project with a Relink button
+  to pick the new location; no automatic search.
 - **O-5** scope of the first cut: all eight stages drawn for a linked project, or Deployment first
-  and the rest later?
+  and the rest later? — **open.**
 
 ## 8. What this doc is not
 
