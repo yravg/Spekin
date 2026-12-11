@@ -10,9 +10,8 @@ export function ChatPanel(props: {
   className?: string;
   title: string;
   sub: string;
-  /** The context list. Left out, with its two handlers, where nothing can be attached yet (live mode). */
-  ctxItems?: ContextItem[];
-  ctxFoot?: string;
+  ctxItems: ContextItem[];
+  ctxFoot: string;
   placeholder: string;
   draft: string;
   model: SampleModel;
@@ -22,19 +21,18 @@ export function ChatPanel(props: {
   beforeComposer?: ReactNode;
   composer?: ReactNode;
   onResize: (delta: number) => void;
-  onHistory?: () => void;
-  onNewChat?: () => void;
-  onCollapse?: () => void;
-  onRemoveCtx?: (name: string) => void;
-  onAddCtx?: () => void;
-  sendDisabled?: boolean;
+  onHistory: () => void;
+  onNewChat: () => void;
+  onCollapse: () => void;
+  onRemoveCtx: (name: string) => void;
+  onAddCtx: () => void;
   onJump?: () => void;
   onShowSteps?: () => void;
   onStopRun?: () => void;
   onDraftChange: (value: string) => void;
   onComposerKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
-  onAttach?: () => void;
-  onMention?: () => void;
+  onAttach: () => void;
+  onMention: () => void;
   onOpenModel: () => void;
   onSend: () => void;
   children: ReactNode;
@@ -68,7 +66,6 @@ export function ChatPanel(props: {
     onMention,
     onOpenModel,
     onSend,
-    sendDisabled,
     children,
   } = props;
 
@@ -94,29 +91,25 @@ export function ChatPanel(props: {
         <b>{title}</b>
         <span>· {sub}</span>
         <span className="sp-fill" />
-        {onHistory ? <IconBtn icon="history" label="Chat history" does="Lists earlier chats of this stage" sm feature="F114" onClick={onHistory} /> : null}
-        {onNewChat ? (
-          <IconBtn
-            icon="plus"
-            label="New chat"
-            does="Starts a new chat in this stage; the context list is kept"
-            sm
-            feature="F114"
-            onClick={onNewChat}
-          />
-        ) : null}
-        {onCollapse ? (
-          <IconBtn
-            icon="panel"
-            label="Collapse chat"
-            does="Collapses the chat panel; the board keeps its viewport"
-            sm
-            feature="F114"
-            onClick={onCollapse}
-          />
-        ) : null}
+        <IconBtn icon="history" label="Chat history" does="Lists earlier chats of this stage" sm feature="F114" onClick={onHistory} />
+        <IconBtn
+          icon="plus"
+          label="New chat"
+          does="Starts a new chat in this stage; the context list is kept"
+          sm
+          feature="F114"
+          onClick={onNewChat}
+        />
+        <IconBtn
+          icon="panel"
+          label="Collapse chat"
+          does="Collapses the chat panel; the board keeps its viewport"
+          sm
+          feature="F114"
+          onClick={onCollapse}
+        />
       </div>
-      {ctxItems && onRemoveCtx && onAddCtx ? <ContextBasket items={ctxItems} foot={ctxFoot ?? ''} onRemove={onRemoveCtx} onAdd={onAddCtx} /> : null}
+      <ContextBasket items={ctxItems} foot={ctxFoot} onRemove={onRemoveCtx} onAdd={onAddCtx} />
       <div className="sp-msgs">{children}</div>
       {jump ? (
         <button
@@ -168,7 +161,6 @@ export function ChatPanel(props: {
           onMention={onMention}
           onOpenModel={onOpenModel}
           onSend={onSend}
-          sendDisabled={sendDisabled}
         />
       )}
     </aside>

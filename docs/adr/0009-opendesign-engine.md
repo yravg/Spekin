@@ -1,6 +1,6 @@
 # 0009 · Engine: OpenDesign's daemon now, a Rust port behind a parity gate
 
-Status: accepted (owner, 29 Nov 2026, D-OD-1: "Run OpenDesign's daemon and rewrite the engine in Rust")
+Status: superseded by ADR 0010 (11 Dec 2026); originally accepted (owner, 29 Nov 2026, D-OD-1: "Run OpenDesign's daemon and rewrite the engine in Rust")
 
 ## Context
 Every screen matches its board (163 states), but the app only records intent: there are no real projects, no model calls and no generated designs. The owner wants Spekin to work like OpenDesign and not reinvent what OpenDesign already has (29 Nov). OpenDesign (`nexu-io/open-design`, Apache-2.0) keeps its working engine in a Node daemon (`apps/daemon`, the `od` bin): projects, agent CLI spawning, artifacts, skills, design systems, plugins, about 60 API groups. ADR 0002 puts business rules in the Rust core.

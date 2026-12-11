@@ -1,0 +1,752 @@
+//! Link-in-place (owner rule, 11 Dec 2026): connect a folder that already exists on this computer
+//! to Spekin without copying, cloning or moving anything. The rules and the record types live in
+//! `spekin_core::linked`; this module only walks, reads and runs git over the folder's own files.
+//!
+//! Storage follows house discipline: one JSON file per id under `$SPEKIN_DATA/links/`, written
+//! through [`DocStore`]'s atomic temp+rename. Without `SPEKIN_DATA` there is no registry and the
+//! routes refuse with their own code, the way the real-projects routes do.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use axum::{
+    Json,
+    extract::{Path as PathParam, Query, State},
+    http::StatusCode,
+};
+use serde::Deserialize;
+use spekin_core::{
+    FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
+    LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
+    LinkedHosting, LinkedProject, LinkedStage, LinkedTaskFile, LinksResponse, UnlinkResponse,
+    assign_stages, detect_hosting, is_task_file, link_id, parse_task_items,
+};
+use spekin_store_fs::DocStore;
+use tokio::process::Command;
+use tokio::time::timeout;
+
+use crate::{AppState, ServerError, map_store_error};
+
+/// Where link records live under the data folder, one JSON file per id.
+const LINKS_DIR: &str = "links";
+/// A walk never carries more than this many files, so a huge folder cannot hang the page.
+const SCAN_MAX_FILES: usize = 20_000;
+/// One read never carries more than this many bytes into memory.
+const READ_MAX_BYTES: u64 = 256 * 1024;
+/// A git command that runs longer than this is killed.
+const GIT_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Folders never walked into: a walk that enters `node_modules` would bury the real files under
+/// tens of thousands of others.
+const IGNORE_DIRS: [&str; 12] = [
+    ".git",
+    ".venv",
+    "venv",
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    "out",
+    "coverage",
+    "__pycache__",
+    ".next",
+    "vendor",
+];
+
+/// File names whose contents decide hosting facts, whenever they sit.
+const DETECT_FILES: [&str; 8] = [
+    "package.json",
+    "cname",
+    "vercel.json",
+    "netlify.toml",
+    "fly.toml",
+    "railway.json",
+    "render.yaml",
+    "docker-compose.yml",
+];
+
+/// One route path parameter, sent as the `{id}` segment.
+#[derive(Deserialize)]
+pub(crate) struct IdPath {
+    id: String,
+}
+
+/// The question-mark pair the content route reads.
+#[derive(Deserialize)]
+pub(crate) struct ContentQuery {
+    #[serde(default)]
+    path: String,
+}
+
+/// What one git command printed, with its exit code, scrubbed of URL credentials.
+struct GitOutput {
+    code: i32,
+    text: String,
+}
+
+impl GitOutput {
+    fn success(&self) -> bool {
+        self.code == 0
+    }
+}
+
+/// The link records themselves: one JSON file per id under `$SPEKIN_DATA/links/`, opened the way
+/// the real-project store is opened from `SPEKIN_DATA`. Without it there is no registry and every
+/// route refuses, the way the real-projects routes do.
+fn registry(_: &AppState) -> Result<DocStore, ServerError> {
+    let root = std::env::var_os("SPEKIN_DATA")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(unavailable)?;
+    DocStore::open(root.join(LINKS_DIR)).map_err(map_store_error)
+}
+
+fn unavailable() -> ServerError {
+    ServerError::new(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "links_unavailable",
+        "this server keeps no link records: start it with SPEKIN_DATA (npm run app does)",
+    )
+}
+
+/// Every record, each with whether its folder is still there.
+pub(crate) async fn list(State(s): State<AppState>) -> Result<Json<LinksResponse>, ServerError> {
+    let store = registry(&s)?;
+    let links = store.list::<LinkedProject>().map_err(map_store_error)?;
+    let mut entries: Vec<LinkedEntry> = links
+        .into_iter()
+        .map(|link| {
+            let present = !link.path.is_empty() && Path::new(&link.path).is_dir();
+            LinkedEntry { link, present }
+        })
+        .collect();
+    entries.sort_by_key(|a| a.link.name.to_lowercase());
+    Ok(Json(LinksResponse { links: entries }))
+}
+
+/// Link the folder that already exists at this path, in place: read its files, split them into
+/// the eight stages, find its task lists and its hosting facts. Re-linking the same path
+/// refreshes the detected halves and keeps the words a person typed.
+pub(crate) async fn create(
+    State(s): State<AppState>,
+    body: Json<LinkCreateRequest>,
+) -> Result<Json<LinkDetail>, ServerError> {
+    let LinkCreateRequest {
+        path,
+        name,
+        description,
+    } = body.0;
+    let folder = PathBuf::from(&path);
+    if !folder.is_dir() {
+        return Err(ServerError::unprocessable(
+            "folder_not_found",
+            format!("`{path}` is not a folder on this computer"),
+        ));
+    }
+    let folder = folder.canonicalize().map_err(|_| {
+        ServerError::unprocessable(
+            "folder_not_found",
+            format!("`{path}` cannot be read"),
+        )
+    })?;
+    let folder_name = folder
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "project".into());
+    let id = link_id(&folder_name);
+
+    let store = registry(&s)?;
+    let existing = store.get::<LinkedProject>(&id).map_err(map_store_error)?;
+    if let Some(existing) = &existing {
+        // An id links to exactly one folder: a different folder claiming the same id is refused,
+        // never taken over.
+        if existing.path != folder.to_string_lossy().as_ref() {
+            return Err(ServerError::conflict(
+                "link_id_taken",
+                format!("the id `{id}` already links to `{}`", existing.path),
+            ));
+        }
+    }
+    // Relink in place: refresh the detected halves, keep the words a person typed.
+    let (stages, tasks, hosting) = inspect(&folder);
+    let had_existing = existing.is_some();
+    let record = match existing {
+        Some(mut existing) => {
+            existing.name = chosen(name, &existing.name);
+            existing.description = chosen(description, &existing.description);
+            existing.stages = merge_summaries(stages, &existing.stages);
+            existing.tasks = tasks;
+            existing.hosting = hosting;
+            existing.updated_at = unix_now();
+            existing
+        }
+        None => LinkedProject {
+            id: id.clone(),
+            name: chosen(name, &folder_name),
+            description: description
+                .map(|d| d.trim().to_string())
+                .filter(|d| !d.is_empty())
+                .unwrap_or_default(),
+            path: folder.to_string_lossy().into_owned(),
+            stages,
+            tasks,
+            hosting,
+            created_at: unix_now(),
+            updated_at: unix_now(),
+        },
+    };
+    let saved = if had_existing {
+        store.put(&id, &record)
+    } else {
+        store.create(&id, &record)
+    }
+    .map_err(map_store_error)?;
+    if !saved {
+        return Err(ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "link_write_failed",
+            "the writing side of the link store could not keep the change",
+        ));
+    }
+    let git = if Path::new(&record.path).is_dir() {
+        Some(git_status(&folder).await)
+    } else {
+        None
+    };
+    Ok(Json(LinkDetail {
+        entry: LinkedEntry {
+            link: record,
+            present: true,
+        },
+        git,
+    }))
+}
+
+/// Change what a person typed about the link; the folder and its files are never touched.
+pub(crate) async fn update(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    body: Json<LinkUpdateRequest>,
+) -> Result<Json<LinkDetail>, ServerError> {
+    let LinkUpdateRequest {
+        name,
+        description,
+        stages,
+        hosting,
+    } = body.0;
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    if let Some(stages) = stages {
+        for stage in &stages {
+            if !LINKED_STAGE_ORDER.contains(&stage.stage.as_str()) {
+                return Err(ServerError::bad_request(
+                    "unknown_stage",
+                    format!("`{}` is not one of the eight stages", stage.stage),
+                ));
+            }
+        }
+        link.stages = stages;
+    }
+    if let Some(hosting) = hosting {
+        link.hosting = hosting;
+    }
+    link.name = chosen(name, &link.name);
+    link.description = chosen(description, &link.description);
+    link.updated_at = unix_now();
+    let id = link.id.clone();
+    if !store.put(&id, &link).map_err(map_store_error)? {
+        return Err(ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "link_write_failed",
+            "the writing side of the link store could not keep the change",
+        ));
+    }
+    let folder = PathBuf::from(&link.path);
+    let git = if folder.is_dir() {
+        Some(git_status(&folder).await)
+    } else {
+        None
+    };
+    Ok(Json(LinkDetail {
+        entry: LinkedEntry {
+            present: folder.is_dir(),
+            link,
+        },
+        git,
+    }))
+}
+
+/// Remove the record. The folder on disk is never touched — that is the point of linking.
+pub(crate) async fn remove(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<UnlinkResponse>, ServerError> {
+    let id = params.id;
+    let store = registry(&s)?;
+    let existed = store.remove(&id).map_err(map_store_error)?;
+    Ok(Json(UnlinkResponse {
+        removed: existed,
+        id,
+    }))
+}
+
+/// One link with everything the view shows: the record plus what the folder's own git says.
+pub(crate) async fn detail(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<LinkDetail>, ServerError> {
+    let store = registry(&s)?;
+    let link = load(&store, &params.id)?;
+    let folder = PathBuf::from(&link.path);
+    let git = if folder.is_dir() {
+        Some(git_status(&folder).await)
+    } else {
+        None
+    };
+    Ok(Json(LinkDetail {
+        entry: LinkedEntry {
+            present: folder.is_dir(),
+            link,
+        },
+        git,
+    }))
+}
+
+/// The folder's file list, relative paths, sorted, capped.
+pub(crate) async fn files(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<FilesResponse>, ServerError> {
+    let folder = folder_of(&s, &params.id)?;
+    let (paths, truncated) = scan(&folder);
+    Ok(Json(FilesResponse {
+        files: paths,
+        truncated,
+    }))
+}
+
+/// One file's text, capped and binary-flagged, resolved inside the linked folder.
+pub(crate) async fn content(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    Query(query): Query<ContentQuery>,
+) -> Result<Json<FileContentView>, ServerError> {
+    if query.path.trim().is_empty() {
+        return Err(ServerError::bad_request(
+            "path_required",
+            "a position inside the folder is required",
+        ));
+    }
+    let folder = folder_of(&s, &params.id)?;
+    let full = match resolve_inside(&folder, &query.path) {
+        Some(path) => path,
+        None => {
+            return Err(ServerError::bad_request(
+                "invalid_path",
+                "a position inside the folder is required",
+            ))
+        }
+    };
+    if !full.is_file() {
+        return Err(ServerError::not_found(
+            "file_not_found",
+            format!("`{}` is not a file in this folder", query.path.trim()),
+        ));
+    }
+    let (bytes, truncated, binary) = read_limited(&full);
+    let content = if binary {
+        String::new()
+    } else {
+        String::from_utf8_lossy(&bytes).into_owned()
+    };
+    Ok(Json(FileContentView {
+        path: query.path,
+        content,
+        truncated,
+        binary,
+    }))
+}
+
+/// What the folder's own git reports, read through the folder's own git.
+pub(crate) async fn git(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<GitStatus>, ServerError> {
+    let folder = folder_of(&s, &params.id)?;
+    let status = git_status(&folder).await;
+    Ok(Json(status))
+}
+
+/// Stage everything in the folder and commit it with the message given — the folder's own git,
+/// its own identity, its own history.
+pub(crate) async fn commit(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    body: Json<GitCommitRequest>,
+) -> Result<Json<GitAction>, ServerError> {
+    let folder = folder_of(&s, &params.id)?;
+    let message = body.0.message.trim().to_string();
+    if message.is_empty() {
+        return Err(ServerError::bad_request(
+            "commit_message_required",
+            "a message is required",
+        ));
+    }
+    let staging = run(&folder, &["add", "-A"]).await?;
+    if !staging.success() {
+        return Ok(Json(GitAction {
+            ok: false,
+            code: staging.code,
+            output: staging.text,
+        }));
+    }
+    let result = run(&folder, &["commit", "-m", &message]).await?;
+    Ok(Json(GitAction {
+        ok: result.success(),
+        code: result.code,
+        output: result.text,
+    }))
+}
+
+/// Push the folder's own commits to its own remote, never a force, never a rewrite.
+pub(crate) async fn push(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<GitAction>, ServerError> {
+    let folder = folder_of(&s, &params.id)?;
+    let result = run(&folder, &["push"]).await?;
+    Ok(Json(GitAction {
+        ok: result.success(),
+        code: result.code,
+        output: result.text,
+    }))
+}
+
+/// The folder a record points at, established as still a folder on this computer.
+fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> {
+    let store = registry(s)?;
+    let link = load(&store, id)?;
+    let folder = PathBuf::from(&link.path);
+    if !folder.is_dir() {
+        return Err(ServerError::new(
+            StatusCode::CONFLICT,
+            "folder_not_found",
+            format!("the folder `{}` is no longer on this computer", link.path),
+        ));
+    }
+    Ok(folder)
+}
+
+/// One record, or a 404.
+fn load(store: &DocStore, id: &str) -> Result<LinkedProject, ServerError> {
+    match store.get::<LinkedProject>(id).map_err(map_store_error)? {
+        Some(link) => Ok(link),
+        None => Err(ServerError::not_found(
+            "link_not_found",
+            format!("no link called `{id}`"),
+        )),
+    }
+}
+
+/// Walk the folder, skipping built directories, with a hard cap so a huge folder cannot hang the
+/// page. Paths are always relative to the folder, sorted, and never escape it.
+fn scan(folder: &Path) -> (Vec<String>, bool) {
+    let mut paths = Vec::new();
+    let mut queue = std::collections::VecDeque::new();
+    let mut truncated = false;
+    let mut seen_dirs = 0usize;
+    queue.push_back(folder.to_path_buf());
+    while let Some(dir) = queue.pop_front() {
+        seen_dirs += 1;
+        if seen_dirs > 1_000 || paths.len() >= SCAN_MAX_FILES {
+            truncated = true;
+            break;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let mut entries: Vec<_> = entries.filter_map(|e| e.ok()).collect();
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let path = entry.path();
+            if path.is_dir() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if !IGNORE_DIRS.contains(&name.as_str()) {
+                    queue.push_back(path);
+                }
+            } else if let Ok(rel) = path.strip_prefix(folder) {
+                paths.push(rel.to_string_lossy().replace('\\', "/"));
+                if paths.len() >= SCAN_MAX_FILES {
+                    truncated = true;
+                    break;
+                }
+            }
+        }
+    }
+    paths.sort();
+    (paths, truncated)
+}
+
+/// Read at most [`READ_MAX_BYTES`], flagging longer files and binary containers.
+fn read_limited(path: &Path) -> (Vec<u8>, bool, bool) {
+    use std::io::Read;
+    let mut buffer = Vec::new();
+    let mut file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(_) => return (Vec::new(), false, false),
+    };
+    let mut limited = file.by_ref().take(READ_MAX_BYTES + 1);
+    let _ = limited.read_to_end(&mut buffer);
+    let truncated = buffer.len() as u64 > READ_MAX_BYTES;
+    if truncated {
+        buffer.truncate(READ_MAX_BYTES as usize);
+    }
+    let binary = buffer[..8192.min(buffer.len())].contains(&0);
+    (buffer, truncated, binary)
+}
+
+/// One relative path inside the folder, resolved without ever leaving it.
+fn resolve_inside(folder: &Path, relative: &str) -> Option<PathBuf> {
+    let mut path = folder.to_path_buf();
+    for part in relative.split('/') {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        if part == ".." {
+            return None;
+        }
+        path.push(part);
+    }
+    Some(path)
+}
+
+/// What the folder itself confirms: its files, per stage, plus its task lists and hosting.
+fn inspect(folder: &Path) -> (Vec<LinkedStage>, Vec<LinkedTaskFile>, LinkedHosting) {
+    let (paths, _truncated) = scan(folder);
+    let stages = assign_stages(&paths);
+    let tasks = task_files(folder, &paths);
+    let hosting = detect_hosting(&hosting_files(folder, &paths));
+    (stages, tasks, hosting)
+}
+
+/// The task-shaped files in the folder, with their items parsed out.
+fn task_files(folder: &Path, paths: &[String]) -> Vec<LinkedTaskFile> {
+    let mut files = Vec::new();
+    for rel in paths.iter().filter(|r| is_task_file(r)) {
+        let (bytes, _truncated, binary) =
+            read_limited(&resolve_inside(folder, rel).unwrap_or_default());
+        let text = if binary {
+            String::new()
+        } else {
+            String::from_utf8_lossy(&bytes).into_owned()
+        };
+        files.push(LinkedTaskFile {
+            path: rel.clone(),
+            items: parse_task_items(rel, &text),
+        });
+    }
+    files
+}
+
+/// The files whose contents decide hosting facts, read whichever the folder carries.
+fn hosting_files(folder: &Path, paths: &[String]) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    for rel in paths.iter().filter(|r| is_detect_file(r)) {
+        let (bytes, _truncated, binary) =
+            read_limited(&resolve_inside(folder, rel).unwrap_or_default());
+        if binary {
+            continue;
+        }
+        pairs.push((
+            rel.clone(),
+            String::from_utf8_lossy(&bytes).into_owned(),
+        ));
+    }
+    pairs
+}
+
+fn is_detect_file(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel).to_lowercase();
+    DETECT_FILES.contains(&name.as_str())
+}
+
+/// The first non-blank of the two: what the request said, or what the record said.
+fn chosen(incoming: Option<String>, existing: &str) -> String {
+    incoming
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| existing.to_string())
+}
+
+/// Keep the summary a person wrote when a relink refreshes the file lists.
+fn merge_summaries(fresh: Vec<LinkedStage>, old: &[LinkedStage]) -> Vec<LinkedStage> {
+    fresh
+        .into_iter()
+        .map(|stage| {
+            let summary = old
+                .iter()
+                .find(|s| s.stage == stage.stage)
+                .map(|s| s.summary.clone())
+                .unwrap_or_default();
+            LinkedStage {
+                stage: stage.stage,
+                summary,
+                files: stage.files,
+            }
+        })
+        .collect()
+}
+
+/// UTC Unix seconds, the same clock the audit stamps use.
+fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+        .unwrap_or(i64::MAX)
+}
+
+/// Run one git command in the folder's own working directory, never interactive: a command that
+/// would ask for credentials fails instead of waiting for a keyboard.
+async fn run(folder: &Path, args: &[&str]) -> Result<GitOutput, ServerError> {
+    let mut command = Command::new("git");
+    command
+        .args(args)
+        .current_dir(folder)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .kill_on_drop(true);
+    let output = timeout(GIT_TIMEOUT, command.output())
+        .await
+        .map_err(|_| {
+            ServerError::new(
+                StatusCode::GATEWAY_TIMEOUT,
+                "git_timeout",
+                "git did not finish within 60s",
+            )
+        })?
+        .map_err(|e| {
+            ServerError::new(
+                StatusCode::BAD_REQUEST,
+                "git_could_not_run",
+                format!("could not run git: {e}"),
+            )
+        })?;
+    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let err = String::from_utf8_lossy(&output.stderr);
+    if !err.trim().is_empty() {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&err);
+    }
+    Ok(GitOutput {
+        code: output.status.code().unwrap_or(-1),
+        text: scrub(&text),
+    })
+}
+
+/// Remove URL credentials before anything reaches a browser or a log.
+fn scrub(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for token in text.split_inclusive(char::is_whitespace) {
+        match token.find("://") {
+            Some(scheme_end) => {
+                let rest = &token[scheme_end + 3..];
+                match rest.find('@') {
+                    Some(at) if !rest[at..].contains('/') => {
+                        out.push_str(&token[..token.len() - token[scheme_end + 3..].len() + at + 1]);
+                        out.push_str("***@");
+                    }
+                    _ => out.push_str(token),
+                }
+            }
+            None => out.push_str(token),
+        }
+    }
+    out
+}
+
+/// What the folder's own git says: is it a repository, which branch, what changed, and the
+/// state of its remote. Plain commands, plain output, no interpretation.
+async fn git_status(folder: &Path) -> GitStatus {
+    let is_repo = run(folder, &["rev-parse", "--is-inside-work-tree"])
+        .await
+        .map(|o| o.success())
+        .unwrap_or(false);
+    if !is_repo {
+        return GitStatus {
+            is_repo: false,
+            branch: String::new(),
+            upstream: String::new(),
+            ahead: 0,
+            behind: 0,
+            files: Vec::new(),
+            remote: String::new(),
+            head: String::new(),
+            last_commit: String::new(),
+        };
+    }
+    let branch = run(folder, &["symbolic-ref", "--short", "HEAD"])
+        .await
+        .map(|o| o.text.trim().to_string())
+        .unwrap_or_default();
+    let upstream = run(folder, &["rev-parse", "--abbrev-ref", "@{upstream}"])
+        .await
+        .map(|o| o.text.trim().to_string())
+        .unwrap_or_default();
+    let (ahead, behind) = match run(folder, &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]).await {
+        Ok(out) if out.success() => {
+            let mut it = out.text.split_whitespace();
+            let a = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+            let b = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+            (a, b)
+        }
+        _ => (0, 0),
+    };
+    let files = match run(folder, &["status", "--porcelain"]).await {
+        Ok(out) if out.success() => out
+            .text
+            .lines()
+            .filter_map(|line| {
+                let (status, path) = line.split_once(' ')?;
+                Some(GitFile {
+                    path: path.to_string(),
+                    status: status.to_string(),
+                })
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let remote_name = run(folder, &["remote"])
+        .await
+        .ok()
+        .and_then(|o| {
+            o.text
+                .lines()
+                .map(|l| l.trim().to_string())
+                .find(|n| !n.is_empty())
+        });
+    let remote = match remote_name {
+        Some(name) => run(folder, &["remote", "get-url", "--push", &name])
+            .await
+            .map(|o| o.text.trim().to_string())
+            .unwrap_or_default(),
+        None => String::new(),
+    };
+    let head = run(folder, &["rev-parse", "HEAD"])
+        .await
+        .map(|o| o.text.trim().to_string())
+        .unwrap_or_default();
+    let last_commit = run(folder, &["log", "-1", "--pretty=format:%h %s"])
+        .await
+        .map(|o| o.text.trim().to_string())
+        .unwrap_or_default();
+    GitStatus {
+        is_repo: true,
+        branch,
+        upstream,
+        ahead,
+        behind,
+        files,
+        remote,
+        head,
+        last_commit,
+    }
+}

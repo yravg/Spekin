@@ -10,15 +10,12 @@ export function Composer(props: {
   model: SampleModel;
   onDraftChange: (value: string) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
-  /** Left out where nothing can be attached or mentioned yet (live mode). */
-  onAttach?: () => void;
-  onMention?: () => void;
+  onAttach: () => void;
+  onMention: () => void;
   onOpenModel: () => void;
   onSend: () => void;
-  /** While a run goes on, or with nothing to send. */
-  sendDisabled?: boolean | undefined;
 }) {
-  const { placeholder, draft, model, onDraftChange, onKeyDown, onAttach, onMention, onOpenModel, onSend, sendDisabled } = props;
+  const { placeholder, draft, model, onDraftChange, onKeyDown, onAttach, onMention, onOpenModel, onSend } = props;
   return (
     <div className="sp-comp">
       <div className="ta ap-ta-wrap">
@@ -34,28 +31,24 @@ export function Composer(props: {
         />
       </div>
       <div className="row">
-        {onAttach ? (
-          <IconBtn
-            icon="plus"
-            label="Attach a file"
-            does="Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice"
-            size={15}
-            sm
-            feature="F114"
-            onClick={onAttach}
-          />
-        ) : null}
-        {onMention ? (
-          <IconBtn
-            icon="at"
-            label="Mention an artifact"
-            does="Inserts an artifact reference and adds it to the context list"
-            size={15}
-            sm
-            feature="F106"
-            onClick={onMention}
-          />
-        ) : null}
+        <IconBtn
+          icon="plus"
+          label="Attach a file"
+          does="Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice"
+          size={15}
+          sm
+          feature="F114"
+          onClick={onAttach}
+        />
+        <IconBtn
+          icon="at"
+          label="Mention an artifact"
+          does="Inserts an artifact reference and adds it to the context list"
+          size={15}
+          sm
+          feature="F106"
+          onClick={onMention}
+        />
         <button
           type="button"
           className="sp-model"
@@ -76,7 +69,6 @@ export function Composer(props: {
           aria-label="Send"
           data-does="Sends the message with exactly the listed context; a paid run reserves its maximum first"
           data-feature="F114"
-          disabled={sendDisabled || undefined}
           onClick={onSend}
         >
           <Icon name="up" size={15} stroke={2} />

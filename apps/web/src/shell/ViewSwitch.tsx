@@ -9,11 +9,11 @@ const VIEWS: [ViewMode, IconName][] = [
 ];
 
 // Mirrors kit.mjs views(cur). View mode switcher (F105).
-export function ViewSwitch(props: { current: ViewMode; onChange: (mode: ViewMode) => void; only?: ViewMode[] }) {
-  const { current, onChange, only } = props;
+export function ViewSwitch(props: { current: ViewMode; onChange: (mode: ViewMode) => void }) {
+  const { current, onChange } = props;
   return (
     <div className="sp-seg" role="group" aria-label="View" data-feature="F105">
-      {VIEWS.filter(([v]) => !only || only.includes(v)).map(([v, i]) => (
+      {VIEWS.map(([v, i]) => (
         <button
           key={v}
           type="button"
