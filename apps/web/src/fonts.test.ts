@@ -30,9 +30,8 @@ const subset = (range: string) => (range.startsWith('U+0000') ? 'latin' : 'latin
 
 describe('fonts come from this computer (OD-A12)', () => {
   it('the app page asks no other computer for anything', () => {
-    for (const page of ['apps/web/index.html', 'apps/web/od.html']) {
-      expect(readFileSync(join(ROOT, page), 'utf8').match(REMOTE_LOAD) ?? [], page).toEqual([]);
-    }
+    const page = 'apps/web/index.html';
+    expect(readFileSync(join(ROOT, page), 'utf8').match(REMOTE_LOAD) ?? [], page).toEqual([]);
   });
 
   it('no built board asks another computer for anything', () => {

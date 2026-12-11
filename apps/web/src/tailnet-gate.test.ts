@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // Imported by a name TypeScript does not follow, so the gate's node imports stay out of the web check
 // (as vite-od.ts). `npm run gate` runs this file.
-const GATE = '../od-app/tailnet-gate';
+const GATE = '../gateway/tailnet-gate';
 const { fromThisComputer, guardServer, tokenReader, frontUser, frontFromEnv, peopleReader, passcodeHash, SIGN_IN, SIGN_OUT } = await import(/* @vite-ignore */ GATE);
 
 // OD-A11 (D-TAIL-1): a request from another device reaches the live app only with the install's
