@@ -22,3 +22,4 @@ The lead reads it, sets `Status`, and for each accepted point either adds or cha
 |---|---|---|---|---|
 | [2026-11-23-review-supplement-v1.0.md](2026-11-23-review-supplement-v1.0.md) | external review agent (via owner) | 2026-11-23 | triaged | C-01 to C-05, PRD v0.2.3, decisions of 23 Nov |
 | [2026-11-23-dpai-addendum-v1.0.md](2026-11-23-dpai-addendum-v1.0.md) | external review agent (via owner) | 2026-11-23 | triaged | acceptance checks for the S29, S31, S32 and S34 cards |
+| [2026-12-11-claude-linked-projects-deployed.md](2026-12-11-claude-linked-projects-deployed.md) | Claude, mattpo-mode (owner's grilling of 11 Dec) | 2026-12-11 | new | – |
