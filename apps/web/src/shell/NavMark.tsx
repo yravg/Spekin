@@ -1,4 +1,3 @@
-import { SPEKIN_HOME } from '../home-path';
 import { useInRouterContext, useNavigate } from 'react-router';
 import { IconBtn } from '../ui/Button';
 
@@ -16,9 +15,9 @@ function RoutedNavMark(props: NavMarkProps) {
   return (
     <NavMarkView
       {...props}
-      onHome={() => navigate(SPEKIN_HOME)}
+      onHome={() => navigate('/')}
       // A first visit has nothing to go back to inside Spekin, so Back goes to Projects home.
-      onBack={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate(SPEKIN_HOME))}
+      onBack={() => ((window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate('/'))}
     />
   );
 }
@@ -29,7 +28,7 @@ function NavMarkView(props: NavMarkProps & { onHome?: () => void; onBack?: () =>
     <div className={'sp-nav' + (touch ? ' mod-nav' : '')} data-feature={feature}>
       <a
         className="sp-mark"
-        href={SPEKIN_HOME}
+        href="/"
         aria-label="Spekin home: all projects"
         data-does="Goes to Projects home; your work keeps its saved state"
         data-feature={feature}

@@ -3,11 +3,6 @@
 // This module only fetches and checks shapes. It decides no rules, and the screens still
 // read apps/web/src/data/source.ts until the lead switches them (IMP-03 note).
 import type {
-  BundleView,
-  ExportRequest,
-  HandoffRequest,
-  SealExportRequest,
-  SealHandoffRequest,
   AddGithubSkillRequest,
   AuditEntry,
   AuditError,
@@ -15,7 +10,6 @@ import type {
   BuildContextRequest,
   BuildManifestRequest,
   Check,
-  CheckProjectRequest,
   CheckSkillUpdateRequest,
   Contract,
   ContractsResponse,
@@ -26,14 +20,11 @@ import type {
   Evidence,
   GenUiValidation,
   HeldUpdate,
-  InitProjectRequest,
   LibrarySkill,
-  LiveProjectView,
   Manifest,
   MatrixRow,
   ModelCapability,
   Project,
-  ProjectDraft,
   ProjectEntry,
   Rejection,
   RequestContext,
@@ -51,22 +42,6 @@ import type {
   Stage,
   UpdateCheck,
   UsageSnapshot,
-  AcceptArtifactRequest,
-  AcceptFrameRequest,
-  FramesView,
-  RejectFrameRequest,
-  RevertFrameRequest,
-  PlanningArtifact,
-  PlanningReport,
-  PlanningView,
-  AcceptDesignRequest,
-  ChooseTokenRequest,
-  AddReferenceRequest,
-  DesignRequest,
-  DesignView,
-  ListedReference,
-  RemoveReferenceRequest,
-  ReferencesView,
 } from '@spekin/contracts';
 // ts-rs exports the contract types, not the enum values; the value lists come from Rust (IMP-44).
 import { STAGE_IDS, STAGE_TONES } from '@spekin/contracts';
@@ -168,7 +143,6 @@ const AUDIT_ACTIONS = [
   'settle',
   'skill_update_applied',
   'skill_update_held',
-  'export',
 ] as const;
 const AUDIT_ERROR_KINDS = ['edited', 'broken_chain', 'sequence', 'truncated'] as const;
 
@@ -472,9 +446,7 @@ function isManifest(v: unknown): v is Manifest {
     isString(v.framework) &&
     Array.isArray(v.artifacts) &&
     Array.isArray(v.exclusions) &&
-    Array.isArray(v.required_inputs) &&
-    (v.assets === undefined || Array.isArray(v.assets)) &&
-    (v.unbundled === undefined || Array.isArray(v.unbundled))
+    Array.isArray(v.required_inputs)
   );
 }
 
@@ -551,11 +523,12 @@ async function postJson(
   body: unknown | undefined,
   signal: AbortSignal | undefined,
 ): Promise<unknown> {
-  // Always declared, body or not: a browser sends `Content-Length: 0` with a bodiless POST, and the
-  // server refuses a POST that has a body header and no JSON content type.
-  const headers: Record<string, string> = { accept: 'application/json', 'content-type': 'application/json' };
+  const headers: Record<string, string> = { accept: 'application/json' };
   const init: RequestInit = { method: 'POST', headers, signal };
-  if (body !== undefined) init.body = JSON.stringify(body);
+  if (body !== undefined) {
+    headers['content-type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
   const response = await doFetch(url, init);
   if (!response.ok) {
     const err = await readErrorDetails(response);
@@ -619,212 +592,6 @@ export async function fetchStages(id: string, options: ApiOptions = {}): Promise
   return result.value;
 }
 
-// OD-A2: real projects (live mode). The rules live in spekin-core; these only fetch and check shapes.
-
-function isLiveProjectView(v: unknown): v is LiveProjectView {
-  if (!isRecord(v) || typeof v.deleted !== 'boolean' || !isNumber(v.days_left)) return false;
-  const r = v.record;
-  return isRecord(r) && isString(r.id) && isProject(r.project) && isStages(r.stages) && (r.domain === null || isString(r.domain)) && isString(r.idea);
-}
-
-/** Every real project the server keeps, deleted ones marked. */
-export async function fetchLiveProjects(options: ApiOptions = {}): Promise<LiveProjectView[]> {
-  const url = `${apiBase(options)}/api/projects`;
-  const result = await getJson(url, options.signal);
-  if (!result.found || !Array.isArray(result.value) || !result.value.every(isLiveProjectView)) {
-    throw new ApiError('shape', `API projects body is not a LiveProjectView[]: ${url}`, { url });
-  }
-  return result.value;
-}
-
-/** Check the create dialog's input and name the project, before the engine creates it. */
-export async function checkProject(req: CheckProjectRequest, options: ApiOptions = {}): Promise<ProjectDraft> {
-  const url = `${apiBase(options)}/api/projects/check`;
-  const value = await postJson(url, req, options.signal);
-  if (!isRecord(value) || !isString(value.name) || !isString(value.idea)) {
-    throw new ApiError('shape', `API check body is not a ProjectDraft: ${url}`, { url });
-  }
-  return { name: value.name, idea: value.idea };
-}
-
-/** Keep an engine project's stages, state and ledger (idempotent). */
-export async function initProject(id: string, req: InitProjectRequest, options: ApiOptions = {}): Promise<LiveProjectView> {
-  const url = `${projectUrl(id, options)}/init`;
-  const value = await postJson(url, req, options.signal);
-  if (!isLiveProjectView(value)) {
-    throw new ApiError('shape', `API init body is not a LiveProjectView: ${url}`, { url });
-  }
-  return value;
-}
-
-const PLANNING_ARTIFACTS: readonly string[] = ['interview', 'decisions', 'pitch', 'spec'] satisfies PlanningArtifact[];
-
-function isPlanningView(v: unknown): v is PlanningView {
-  return (
-    isRecord(v) &&
-    isStages(v.stages) &&
-    Array.isArray(v.accepted) &&
-    v.accepted.every((a: unknown) => isRecord(a) && PLANNING_ARTIFACTS.includes(a.artifact as string) && typeof a.n === 'number' && isString(a.content))
-  );
-}
-
-function planningView(value: unknown, url: string): PlanningView {
-  if (!isPlanningView(value)) throw new ApiError('shape', `API planning body is not a PlanningView: ${url}`, { url });
-  return value;
-}
-
-/** A real project's stages and accepted planning revisions (OD-A7). */
-export async function fetchPlanning(projectId: string, options: ApiOptions = {}): Promise<PlanningView> {
-  const url = `${projectUrl(projectId, options)}/planning`;
-  const result = await getJson(url, options.signal);
-  if (!result.found) throw new ApiError('http', `API has no planning for this project: ${url}`, { url, status: 404 });
-  return planningView(result.value, url);
-}
-
-/** Tell the server what the engine holds; it keeps the stages that follow. Accepts nothing. */
-export async function reportPlanning(projectId: string, report: PlanningReport, options: ApiOptions = {}): Promise<PlanningView> {
-  const url = `${projectUrl(projectId, options)}/planning`;
-  return planningView(await postJson(url, report, options.signal), url);
-}
-
-/** A person's Accept of one planning draft: its next revision. */
-export async function acceptArtifact(
-  projectId: string,
-  artifact: PlanningArtifact,
-  req: AcceptArtifactRequest,
-  options: ApiOptions = {},
-): Promise<Revision> {
-  const url = `${projectUrl(projectId, options)}/revisions/${encodeURIComponent(artifact)}/accept`;
-  const value = await postJson(url, req, options.signal);
-  if (!isRevision(value)) {
-    throw new ApiError('shape', `API accept body is not a Revision: ${url}`, { url });
-  }
-  return value;
-}
-
-// ── Reference images and the design system (OD-A5) ──
-
-const TOKEN_STATES: readonly string[] = ['inferred', 'accepted', 'conflict'];
-const DRAFT_CHOICES: readonly unknown[] = [null, 'accept', 'dismiss'];
-
-function isReference(v: unknown): v is ListedReference {
-  return isRecord(v) && isString(v.path) && isString(v.name) && isString(v.mime) && isNumber(v.bytes) && isString(v.batch) && isString(v.sha256) && isNumber(v.added_at) && isNumber(v.days_left);
-}
-
-function isReferencesView(v: unknown): v is ReferencesView {
-  return isRecord(v) && Array.isArray(v.references) && v.references.every(isReference) && isNumber(v.max_bytes) && isNumber(v.max_per_batch) && isNumber(v.keep_days);
-}
-
-function isDesignToken(t: unknown): boolean {
-  return isRecord(t) && isString(t.name) && isString(t.value) && isString(t.usage) && isString(t.source);
-}
-
-function isDesignView(v: unknown): v is DesignView {
-  if (!isRecord(v) || !Array.isArray(v.tokens) || !(v.proposed === null || isString(v.proposed))) return false;
-  const accepted = v.accepted;
-  if (accepted !== null && !(isRecord(accepted) && isNumber(accepted.n) && isString(accepted.content) && Array.isArray(accepted.tokens) && accepted.tokens.every(isDesignToken))) return false;
-  return v.tokens.every(
-    (t: unknown) =>
-      isRecord(t) && TOKEN_STATES.includes(t.state as string) && DRAFT_CHOICES.includes(t.choice) && (t.accepted_value === null || isString(t.accepted_value)) && isDesignToken(t.token),
-  );
-}
-
-function shaped<T>(value: unknown, is: (v: unknown) => v is T, what: string, url: string): T {
-  if (!is(value)) throw new ApiError('shape', `API body is not ${what}: ${url}`, { url });
-  return value;
-}
-
-async function readShaped<T>(url: string, is: (v: unknown) => v is T, what: string, signal: AbortSignal | undefined): Promise<T> {
-  const result = await getJson(url, signal);
-  if (!result.found) throw new ApiError('http', `API has no ${what} for this project: ${url}`, { url, status: 404 });
-  return shaped(result.value, is, what, url);
-}
-
-/** The reference images of a real project, with the limits. */
-export function fetchReferences(projectId: string, options: ApiOptions = {}): Promise<ReferencesView> {
-  return readShaped(`${projectUrl(projectId, options)}/references`, isReferencesView, 'a ReferencesView', options.signal);
-}
-
-/** Hand one image to the server, which checks it and gives it to the engine. */
-export async function addReference(projectId: string, req: AddReferenceRequest, options: ApiOptions = {}): Promise<ListedReference> {
-  const url = `${projectUrl(projectId, options)}/references`;
-  return shaped(await postJson(url, req, options.signal), isReference, 'a ListedReference', url);
-}
-
-/** Remove one reference: its file in the project folder and its record. Answers what is left. */
-export async function removeReference(projectId: string, req: RemoveReferenceRequest, options: ApiOptions = {}): Promise<ReferencesView> {
-  const url = `${projectUrl(projectId, options)}/references/remove`;
-  return shaped(await postJson(url, req, options.signal), isReferencesView, 'a ReferencesView', url);
-}
-
-/** The accepted design system of a real project. */
-export function fetchDesignSystem(projectId: string, options: ApiOptions = {}): Promise<DesignView> {
-  return readShaped(`${projectUrl(projectId, options)}/design-system`, isDesignView, 'a DesignView', options.signal);
-}
-
-/** The tokens of the draft, each with its state. Accepts nothing. */
-export async function reviewDesignSystem(projectId: string, req: DesignRequest, options: ApiOptions = {}): Promise<DesignView> {
-  const url = `${projectUrl(projectId, options)}/design-system`;
-  return shaped(await postJson(url, req, options.signal), isDesignView, 'a DesignView', url);
-}
-
-/** A person accepts or dismisses one token. It stays in the draft: no revision. */
-export async function chooseDesignToken(projectId: string, req: ChooseTokenRequest, options: ApiOptions = {}): Promise<DesignView> {
-  const url = `${projectUrl(projectId, options)}/design-system/draft`;
-  return shaped(await postJson(url, req, options.signal), isDesignView, 'a DesignView', url);
-}
-
-/** A person's Accept of the whole draft DESIGN.md: the next revision. */
-export async function acceptDesignSystem(projectId: string, req: AcceptDesignRequest, options: ApiOptions = {}): Promise<Revision> {
-  const url = `${projectUrl(projectId, options)}/design-system/accept`;
-  return shaped(await postJson(url, req, options.signal), isRevision, 'a Revision', url);
-}
-
-function isFramesView(v: unknown): v is FramesView {
-  return (
-    isRecord(v) &&
-    Array.isArray(v.frames) &&
-    v.frames.every((f: unknown) => isRecord(f) && isString(f.path) && Array.isArray(f.revisions) && f.revisions.every(isRevision)) &&
-    Array.isArray(v.log) &&
-    v.log.every((e: unknown) => isRecord(e) && isString(e.action) && isString(e.reason) && isString(e.target_id))
-  );
-}
-
-function framesView(value: unknown, url: string): FramesView {
-  if (!isFramesView(value)) throw new ApiError('shape', `API frames body is not a FramesView: ${url}`, { url });
-  return value;
-}
-
-/** A real project's accepted frame revisions and review decisions (OD-A4). */
-export async function fetchFrames(projectId: string, options: ApiOptions = {}): Promise<FramesView> {
-  const url = `${projectUrl(projectId, options)}/frames`;
-  const result = await getJson(url, options.signal);
-  if (!result.found) throw new ApiError('http', `API has no frames for this project: ${url}`, { url, status: 404 });
-  return framesView(result.value, url);
-}
-
-async function frameRevision(url: string, body: unknown, signal?: AbortSignal): Promise<Revision> {
-  const value = await postJson(url, body, signal);
-  if (!isRevision(value)) throw new ApiError('shape', `API frame body is not a Revision: ${url}`, { url });
-  return value;
-}
-
-/** A person's Accept of one draft page: its next revision. */
-export async function acceptFrame(projectId: string, req: AcceptFrameRequest, options: ApiOptions = {}): Promise<Revision> {
-  return frameRevision(`${projectUrl(projectId, options)}/frames/accept`, req, options.signal);
-}
-
-/** A person's Reject of one draft page: an audit entry, no revision. */
-export async function rejectFrame(projectId: string, req: RejectFrameRequest, options: ApiOptions = {}): Promise<FramesView> {
-  const url = `${projectUrl(projectId, options)}/frames/reject`;
-  return framesView(await postJson(url, req, options.signal), url);
-}
-
-/** A person's Revert: a new revision holding an older one. */
-export async function revertFrame(projectId: string, req: RevertFrameRequest, options: ApiOptions = {}): Promise<Revision> {
-  return frameRevision(`${projectUrl(projectId, options)}/frames/revert`, req, options.signal);
-}
-
 /** Accept a pending proposal against the project's current revision (IMP-04). */
 export async function acceptProposal(
   projectId: string,
@@ -880,19 +647,6 @@ export async function reserveRun(
     throw new ApiError('shape', `API reserve body is not a Reservation: ${url}`, { url });
   }
   return value;
-}
-
-/** The project's holds not settled yet (OD-A3). */
-export async function fetchActiveRuns(
-  projectId: string,
-  options: ApiOptions = {},
-): Promise<Reservation[]> {
-  const url = `${projectUrl(projectId, options)}/runs/active`;
-  const result = await getJson(url, options.signal);
-  if (!result.found || !Array.isArray(result.value) || !result.value.every(isReservation)) {
-    throw new ApiError('shape', `API active runs body is not a list of Reservations: ${url}`, { url });
-  }
-  return result.value;
 }
 
 /** Current hosted credit usage snapshot for a project (IMP-09). `null` on 404. */
@@ -1221,49 +975,4 @@ export async function rollbackSkill(
     throw new ApiError('shape', `API skill rollback body is not a LibrarySkill: ${url}`, { url });
   }
   return value;
-}
-
-// ── Hand-off and export (OD-A6) ──
-
-/** The two bundles: S34's hand-off and S25's export. */
-export type BundleKind = 'handoff' | 'export';
-
-function isBundleView(v: unknown): v is BundleView {
-  return (
-    isRecord(v) &&
-    Array.isArray(v.items) &&
-    v.items.every((i: unknown) => isRecord(i) && isString(i.id) && isString(i.name) && isString(i.kind) && typeof i.selected === 'boolean') &&
-    (v.manifest === null || isManifest(v.manifest)) &&
-    Array.isArray(v.files) &&
-    v.files.every((f: unknown) => isRecord(f) && isString(f.path) && isNumber(f.bytes) && isString(f.sha256)) &&
-    (v.prompt === null || isString(v.prompt)) &&
-    (v.last_export === null || (isRecord(v.last_export) && isString(v.last_export.manifest_id) && Array.isArray(v.last_export.changed)))
-  );
-}
-
-async function bundleView(url: string, body: unknown, signal?: AbortSignal): Promise<BundleView> {
-  const value = await postJson(url, body, signal);
-  if (!isBundleView(value)) throw new ApiError('shape', `API bundle body is not a BundleView: ${url}`, { url });
-  return value;
-}
-
-/** What a bundle of a real project would hold; records nothing. */
-export function previewBundle(kind: BundleKind, projectId: string, req: HandoffRequest | ExportRequest, options: ApiOptions = {}): Promise<BundleView> {
-  return bundleView(`${projectUrl(projectId, options)}/${kind}`, req, options.signal);
-}
-
-/** The zip of the manifest the person was looking at; the server records the download. */
-export async function downloadBundle(kind: BundleKind, projectId: string, req: SealHandoffRequest | SealExportRequest, options: ApiOptions = {}): Promise<Blob> {
-  const url = `${projectUrl(projectId, options)}/${kind}/zip`;
-  const response = await doFetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req), signal: options.signal });
-  if (!response.ok) {
-    const err = await readErrorDetails(response);
-    throw new ApiError('http', err.message ?? `API answered ${response.status} for ${url}`, { url, status: response.status, ...(err.code !== undefined ? { code: err.code } : {}) });
-  }
-  return response.blob();
-}
-
-/** Records that the agent prompt of a hand-off was copied. */
-export function recordHandoffCopy(projectId: string, req: SealHandoffRequest, options: ApiOptions = {}): Promise<BundleView> {
-  return bundleView(`${projectUrl(projectId, options)}/handoff/copied`, req, options.signal);
 }

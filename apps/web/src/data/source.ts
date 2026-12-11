@@ -69,9 +69,6 @@ import type {
 export type * from '@spekin/sample';
 
 export const SAMPLE_PROJECT_ID = 'meranti-yard';
-/** One of the sample's made-up projects. A live project's id is a UUID, so none of these is real. */
-export const isSampleProjectId = (id: string): boolean =>
-  id === SAMPLE_PROJECT_ID || id === sampleModule.INTAKE_NEW.slug || sampleModule.INTAKE_PROJECTS.some((p) => p.id === id);
 
 /** Everything the boards draw that has no API yet. Identical in both modes. */
 export type SampleSurface = typeof sampleModule;

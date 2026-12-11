@@ -7,7 +7,7 @@ import { frontFromEnv, fromThisComputer, tailnetPlugin } from './gateway/tailnet
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 // SPK_WEB_PORT lets two worktrees run side by side (e.g. 5174); point the harness at it with APP_URL.
 const port = Number(process.env.SPK_WEB_PORT || 5173);
-// Live mode (`npm run app`): /api and /od both reach the Rust server (crates/spekin-server).
+// Live mode (`npm run app`): /api reaches the Rust server (crates/spekin-server).
 // The browser's Origin header goes through unchanged, so the server still refuses other sites.
 const api = 'http://127.0.0.1:' + (process.env.SPK_API_PORT || 8787);
 
@@ -24,7 +24,7 @@ const hosts = ['.ts.net', ...(front ? [front.host] : [])];
 export default defineConfig({
   plugins: [tailnetPlugin({ live: process.env.VITE_SPK_DATA === 'api', tokenFile: process.env.SPEKIN_TAILNET_TOKEN_FILE, peopleFile: process.env.SPEKIN_PEOPLE_FILE, webPort: port, front }), react()],
   // Tailnet (owner): tailscale serve proxies *.ts.net to this loopback-only server. Sample mode shows
-  // the sample app there; /api and /od answer this computer only. Live mode asks for the token first.
-  server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, fs: { allow: [repoRoot], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'tailnet-token*'] }, proxy: { '/api': { target: api, bypass: local }, '^/od/': { target: api, changeOrigin: true, rewrite: (path) => path.replace(/^\/od/, ''), bypass: local } } },
+  // the sample app there; /api answers this computer only. Live mode asks for the token first.
+  server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, fs: { allow: [repoRoot], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'tailnet-token*'] }, proxy: { '/api': { target: api, bypass: local } } },
   preview: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts },
 });

@@ -1,34 +1,27 @@
 #!/usr/bin/env node
-// `npm run app`: Spekin in live mode (card OD-A1, ADR 0009). Starts three services on loopback and
-// stops all of them on Ctrl+C, SIGTERM or when one of them dies:
-//   1. OpenDesign's daemon (vendor/open-design), installed and built on the first run and again when
-//      the submodule commit or the Node ABI changes;
-//   2. the Rust server (cargo run -p spekin-server);
-//   3. the web app in api mode, which reaches both through the vite proxy (/od and /api);
-//   and, unless SPEKIN_CLOUD=off, Spekin cloud (cargo run -p spekin-cloud, card OD-C8), which the
-//   daemon reaches through the spekin-vela shim set as VELA_BIN. SPEKIN_CLOUD_PORT 8791.
-// Ports: SPEKIN_OD_PORT 8790, SPK_API_PORT 8787, SPK_WEB_PORT 5173. Data: SPEKIN_DATA (~/.spekin).
-// SPEKIN_ENGINE_ROUTES=daemon|rust (card OD-B5): who answers the engine reads ported to Rust.
-// SPEKIN_ENGINE_RUNS=daemon|rust (card OD-B9): who starts a run; rust takes a plain project's first turn.
-// Other devices (card OD-A11): the app answers a tailnet request only with the token of this install
+// `npm run app`: Spekin in live mode on its own engine. Starts two services on loopback and stops
+// both on Ctrl+C, SIGTERM or when one of them dies:
+//   1. the Rust server (cargo run -p spekin-server), which serves /api over its stores;
+//   2. the web app in api mode, which reaches the server through the vite proxy (/api).
+// There is no external daemon and no cloud shim: everything below is Spekin's own code.
+// Ports: SPK_API_PORT 8787, SPK_WEB_PORT 5173. Data: SPEKIN_DATA (~/.spekin).
+// Other devices: the app answers a tailnet request only with the token of this install
 // ($SPEKIN_DATA/tailnet-token); `npm run app -- --new-tailnet-token` replaces it.
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { connect } from 'node:net';
+import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { connect } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { LOOPBACK, appConfig, cloudEnv, daemonEnv, needsBuild, serverEnv, webEnv, withTelemetryOff } from './lib.mjs';
+import { LOOPBACK, appConfig, serverEnv, webEnv } from './lib.mjs';
 import { tailnetLines, tailnetToken, tailscaleStatus } from './tailnet.mjs';
 
-const PNPM = 'pnpm@10.33.2'; // OpenDesign's pinned package manager; Spekin itself stays on npm.
 const root = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
 const say = (s) => console.log('[app] ' + s);
 
-// Every child leads its own process group, so one signal reaches its whole tree (npm, vite, cargo,
-// the daemon's agent processes) and nothing is left behind.
+// Every child leads its own process group, so one signal reaches its whole tree (npm, vite, cargo)
+// and nothing is left behind.
 const groups = new Map(); // pid -> name
 let stopping = null;
 
@@ -84,7 +77,7 @@ async function stopGroup(pid, name) {
 function stop(code) {
   stopping ??= (async () => {
     say('stopping');
-    // Last started, first stopped: the web app, then the server, then the engine.
+    // Last started, first stopped: the web app, then the server.
     for (const [pid, name] of [...groups].reverse()) await stopGroup(pid, name);
     say('stopped');
     process.exit(code);
@@ -112,7 +105,7 @@ process.on('exit', () => {
 
 const inUse = (port) =>
   new Promise((resolve) => {
-    const socket = connect({ port, host: LOOPBACK });
+    const socket = require('node:net').connect({ port, host: LOOPBACK });
     socket.once('connect', () => (socket.destroy(), resolve(true)));
     socket.once('error', () => resolve(false));
   });
@@ -143,70 +136,15 @@ async function service(name, cmd, args, url, opts, seconds = 120) {
   say(name + ' is ready');
 }
 
-async function engine(cfg) {
-  if (!existsSync(join(cfg.odDir, 'package.json'))) {
-    say('fetching the vendor/open-design submodule');
-    await step('submodule', 'git', ['submodule', 'update', '--init', '--depth', '1', 'vendor/open-design']);
-  }
-  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-  const pinned = git('rev-parse', ':vendor/open-design');
-  const checkedOut = git('-C', cfg.odDir, 'rev-parse', 'HEAD');
-  if (checkedOut !== pinned) {
-    say('warning: vendor/open-design is at ' + checkedOut.slice(0, 12) + ', this branch pins ' + pinned.slice(0, 12) + '; to match: git submodule update --depth 1 vendor/open-design');
-  }
-  const daemon = join(cfg.odDir, 'apps', 'daemon');
-  const stampFile = join(daemon, 'dist', 'spekin-build.json');
-  const now = { commit: checkedOut, abi: process.versions.modules };
-  let stamp = null;
-  try {
-    stamp = JSON.parse(readFileSync(stampFile, 'utf8'));
-  } catch {
-    // never built
-  }
-  // OD-C1..C7: OpenDesign's web screens (apps/web/vite-od.ts) need the web app's dependencies too.
-  const web = join(cfg.odDir, 'apps', 'web');
-  const built = existsSync(join(daemon, 'dist', 'cli.js')) && existsSync(join(daemon, 'node_modules')) && existsSync(join(web, 'node_modules', 'react'));
-  if (needsBuild(stamp, now, built)) {
-    say('installing and building the OpenDesign daemon at ' + now.commit.slice(0, 12) + ' (first run, or the engine changed)');
-    // npm's own npm_* variables would steer pnpm to npm; the target list limits OpenDesign's
-    // postinstall build to the daemon and the workspace packages it needs.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('npm_')));
-    await step('engine build', 'npx', ['-y', PNPM, 'install', '--frozen-lockfile', '--filter', '@open-design/daemon...', '--filter', '@open-design/web...'], {
-      cwd: cfg.odDir,
-      env: { ...env, OPEN_DESIGN_POSTINSTALL_TARGETS: '["apps/daemon"]' },
-    });
-    if (!existsSync(join(daemon, 'dist', 'cli.js'))) throw new Error('the daemon build produced no apps/daemon/dist/cli.js');
-    // The workspace packages OpenDesign's web screens import (contracts, host, components, ...) export from dist/.
-    await step('screens build', 'npx', ['-y', PNPM, '--filter', '@open-design/web^...', '--if-present', 'run', 'build'], { cwd: cfg.odDir, env });
-    writeFileSync(stampFile, JSON.stringify(now) + '\n');
-  }
-
-  mkdirSync(cfg.odDataDir, { recursive: true });
-  const configFile = join(cfg.odDataDir, 'app-config.json');
-  let saved = null;
-  let readable = true;
-  if (existsSync(configFile)) {
-    try {
-      saved = JSON.parse(readFileSync(configFile, 'utf8'));
-    } catch {
-      readable = false;
-      say('warning: ' + configFile + ' is not valid JSON; left as it is');
-    }
-  }
-  const next = readable ? withTelemetryOff(saved) : null;
-  if (next) writeFileSync(configFile, JSON.stringify(next, null, 2) + '\n');
-}
-
 async function main() {
   const cfg = appConfig(process.env, homedir(), root);
   // Before the port check, so the lock also works on an app that is already running.
   const renew = process.argv.includes('--new-tailnet-token');
-  const tailnet = tailnetToken(cfg.data, { renew });
+  const tailnet = tailnetToken(cfg.dataRoot, { renew });
   if (renew) say('new tailnet token made: earlier tailnet links and cookies no longer work');
   const tailnetSays = () => tailnetLines(tailscaleStatus(process.env), cfg.webPort, tailnet.token);
   // A service already on a port would answer the health check in place of ours.
-  const ports = [['SPEKIN_OD_PORT', cfg.odPort], ['SPK_API_PORT', cfg.apiPort], ['SPK_WEB_PORT', cfg.webPort]];
-  if (cfg.cloud) ports.push(['SPEKIN_CLOUD_PORT', cfg.cloudPort]);
+  const ports = [['SPK_API_PORT', cfg.apiPort], ['SPK_WEB_PORT', cfg.webPort]];
   for (const [variable, port] of ports) {
     if (await inUse(port)) {
       // The app may be the one already running; it reads the token file, so this link is its link now.
@@ -214,34 +152,22 @@ async function main() {
       throw new Error('port ' + port + ' is already in use; stop what is on it or set ' + variable);
     }
   }
-  await engine(cfg);
-  say(cfg.cloud ? 'building the Rust server, Spekin cloud and the spekin-vela shim' : 'building the Rust server (Spekin cloud is off)');
-  await step('server build', 'cargo', ['build', '-p', 'spekin-server', ...(cfg.cloud ? ['-p', 'spekin-cloud', '-p', 'spekin-vela'] : [])]);
+  say('building the Rust server');
+  await step('server build', 'cargo', ['build', '-p', 'spekin-server']);
 
   const url = (port) => 'http://' + LOOPBACK + ':' + port;
-  if (cfg.cloud) await service('cloud', 'cargo', ['run', '-p', 'spekin-cloud'], url(cfg.cloudPort) + '/api/health', { env: cloudEnv(process.env, cfg) });
-  // OD-B8: taken before the engine starts, so a run that ended earlier is one it reads from disk.
-  const odStartedAt = Date.now();
-  await service('od', process.execPath, ['apps/daemon/dist/cli.js', '--no-open', '--port', String(cfg.odPort), '--host', LOOPBACK], url(cfg.odPort) + '/api/health', {
-    cwd: cfg.odDir,
-    env: daemonEnv(process.env, cfg),
-  });
-  await service('api', 'cargo', ['run', '-p', 'spekin-server'], url(cfg.apiPort) + '/api/health', { env: serverEnv(process.env, cfg, odStartedAt) });
-  // Ready means the app answers and its proxy reaches the engine.
+  await service('api', 'cargo', ['run', '-p', 'spekin-server'], url(cfg.apiPort) + '/api/health', { env: serverEnv(process.env, cfg) });
+  // Ready means the app answers and its proxy reaches the server.
   // vite itself, not `npm run dev`: npm reports a stop on purpose as a failed script.
   const vite = join(dirname(createRequire(join(root, 'apps/web/package.json')).resolve('vite/package.json')), 'bin', 'vite.js');
-  await service('web', process.execPath, [vite], url(cfg.webPort) + '/od/api/health', { cwd: join(root, 'apps/web'), env: webEnv(process.env, cfg) });
+  await service('web', process.execPath, [vite], url(cfg.webPort) + '/', { cwd: join(root, 'apps/web'), env: webEnv(process.env, cfg) });
 
   console.log(
     [
       '',
       'Spekin is running in live mode. Ctrl+C stops it.',
       '  App     ' + url(cfg.webPort),
-      '  API     ' + url(cfg.apiPort) + '   (Rust server, projects in ' + join(cfg.data, 'projects') + ')',
-      '  Engine  ' + url(cfg.odPort) + '   (OpenDesign daemon, data in ' + cfg.odDataDir + ')',
-      '  Routes  ' + (cfg.engineRoutes === 'rust' ? 'rust: the Rust server answers the ported engine reads (SPEKIN_ENGINE_ROUTES=daemon to go back)' : 'daemon: OpenDesign answers every engine call (SPEKIN_ENGINE_ROUTES=rust to try Rust)'),
-      '  Runs    ' + (cfg.engineRuns === 'rust' ? 'rust: the Rust server starts a plain project\'s first turn, the daemon the rest (SPEKIN_ENGINE_RUNS=daemon to go back)' : 'daemon: OpenDesign starts every run'),
-      cfg.cloud ? '  Cloud   ' + url(cfg.cloudPort) + '   (Spekin cloud, data in ' + cfg.cloudDataDir + ')' : '  Cloud   off (SPEKIN_CLOUD=off)',
+      '  API     ' + url(cfg.apiPort) + '   (Rust server, projects in ' + join(cfg.dataRoot, 'projects') + ')',
       ...tailnetSays(),
       '',
     ].join('\n'),

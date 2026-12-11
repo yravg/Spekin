@@ -5,10 +5,9 @@ import { useWorkspace } from '../state/workspace';
 import { MiniDashboard } from '../shell/MiniDashboard';
 import { NavMark } from '../shell/NavMark';
 import { Pill } from '../ui/Pill';
-import { DeviceIcon } from './DeviceIcon';
-import { MobileTabs, StageSheet, type MobileTab } from './T01Parts';
+import { DeviceIcon, type DeviceIconName } from './DeviceIcon';
 
-export type { MobileTab };
+export type MobileTab = 'frames' | 'style' | 'review' | 'handoff';
 export type MobileSheet = 'none' | 'actions' | 'confirm' | 'ready' | 'stages' | 'filter' | 'propose';
 
 export interface MobileFindingItem {
@@ -72,6 +71,13 @@ const REVISIONS: [string, string, ['ok' | 'mute', string]][] = [
   ['r6', 'Accepted · 12:41 · Rina (sample)', ['ok', 'Baseline']],
   ['r5', 'Accepted · yesterday', ['mute', 'Earlier']],
   ['r4', 'Accepted · 19 Nov', ['mute', 'Earlier']],
+];
+
+const TABS: [MobileTab, string, DeviceIconName, string][] = [
+  ['frames', 'Frames', 'grid', 'Shows the frame list and the single-frame viewer; a tab never approves anything'],
+  ['style', 'Style', 'palette', 'Shows the learned style of accepted frames (S30); a tab never approves anything'],
+  ['review', 'Review', 'req', 'Shows the review queue: findings, compare, apply and dismiss; a tab never approves anything'],
+  ['handoff', 'Hand off', 'download', 'Shows the hand-off bundle of accepted revisions only; a tab never approves anything'],
 ];
 
 export function createInitialMobileState(): MobileWorkspaceState {
@@ -583,7 +589,45 @@ export function ResponsiveProjectShell(props: {
     }
 
     if (sheet === 'stages') {
-      return <StageSheet stages={stages} current={currentStage.id} onSwitch={onSwitchStage} onClose={() => setSheet('none')} />;
+      return (
+        <>
+          <div className="mod-scrim" onClick={() => setSheet('none')} />
+          <div className="mod-sh mod-r" role="dialog" aria-modal="true" aria-label="Stages" data-feature="F356">
+            <div className="mod-grab" />
+            <h4>Stages</h4>
+            {stages.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="mod-sa"
+                aria-current={s.id === currentStage.id ? 'page' : undefined}
+                data-does={'Switches to the ' + s.name + ' stage in place; never approves anything'}
+                data-feature="F356"
+                onClick={() => {
+                  onSwitchStage(s.id);
+                  setSheet('none');
+                }}
+              >
+                <span>
+                  {s.n}. {s.name}
+                </span>
+                <small>{s.text}</small>
+              </button>
+            ))}
+            <div className="btns">
+              <button
+                type="button"
+                className="mod-b ghost grow"
+                data-does="Closes the stage sheet without switching"
+                data-feature="F356"
+                onClick={() => setSheet('none')}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </>
+      );
     }
 
     if (sheet === 'filter') {
@@ -722,7 +766,23 @@ export function ResponsiveProjectShell(props: {
             <span className="mod-avt">{project.initials}</span>
           </header>
 
-          <MobileTabs tier="tablet" current={tab} waiting={pendingCount} onSelect={selectTab} />
+          <div className="mod-t4" role="tablist" aria-label="Frame workspace">
+            {TABS.map(([id, label, icon, does]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-current={tab === id ? 'page' : undefined}
+                data-does={does}
+                data-feature="F344"
+                onClick={() => selectTab(id)}
+              >
+                <DeviceIcon name={icon} size={18} />
+                {label}
+                {id === 'review' && pendingCount > 0 ? <span className="bd">{pendingCount}</span> : null}
+              </button>
+            ))}
+          </div>
 
           {tab === 'style' ? (
             renderStyleView()
@@ -1218,7 +1278,23 @@ export function ResponsiveProjectShell(props: {
               </div>
             )}
 
-            <MobileTabs tier="phone" current={tab} waiting={pendingCount} onSelect={selectTab} />
+            <div className="mod-tb" role="tablist" aria-label="Frame workspace">
+              {TABS.map(([id, label, icon, does]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-current={tab === id ? 'page' : undefined}
+                  data-does={does}
+                  data-feature="F344"
+                  onClick={() => selectTab(id)}
+                >
+                  <DeviceIcon name={icon} size={22} />
+                  {label}
+                  {id === 'review' && pendingCount > 0 ? <span className="bd">{pendingCount}</span> : null}
+                </button>
+              ))}
+            </div>
           </>
         )}
 
