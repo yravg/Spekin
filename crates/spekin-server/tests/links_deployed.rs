@@ -607,3 +607,135 @@ async fn the_summary_gives_every_field_or_an_explicit_empty() {
     assert_eq!(s["uncommitted"], Value::Null, "{s}");
     assert_eq!(s["site"]["status"], "not_set", "{s}");
 }
+
+async fn push(
+    client: &reqwest::Client,
+    base: &str,
+    id: &str,
+    branch: &str,
+    ahead: i64,
+) -> (StatusCode, Value) {
+    let resp = client
+        .post(format!("{base}/api/links/{id}/git/push"))
+        .json(&json!({ "branch": branch, "ahead": ahead }))
+        .send()
+        .await
+        .expect("push request");
+    let status = resp.status();
+    (status, resp.json().await.expect("push body"))
+}
+
+/// The ref a bare remote holds for `branch`, or `None`.
+fn remote_ref(remote: &Path, refname: &str) -> Option<String> {
+    let out = Command::new("git")
+        .args(["rev-parse", "--verify", "-q", refname])
+        .current_dir(remote)
+        .output()
+        .expect("rev-parse");
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// Ticket 06: no upstream is refused with a reason and nothing is pushed; a stale confirm asks
+/// again; a confirmed push sends the current branch only (no other branch, no tag) to its own
+/// upstream.
+#[tokio::test]
+async fn a_push_goes_only_when_confirmed_and_only_to_the_current_branch_upstream() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    let remote = tempfile::TempDir::new().expect("remote temp dir");
+    make_repo(project.path());
+    let (_server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, project.path()).await;
+
+    // No upstream: refused with a reason, and the status no longer reads git's error as a name.
+    let (_, status) = get_json(&client, &format!("{base}/api/links/{id}/git")).await;
+    assert_eq!(status["upstream"], "", "{status}");
+    let (code, body) = push(&client, &base, &id, "main", 0).await;
+    assert_eq!(code, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "no_upstream", "{body}");
+
+    add_upstream(project.path(), remote.path());
+    let pushed_before = remote_ref(remote.path(), "refs/heads/main");
+    for n in 0..2 {
+        std::fs::write(project.path().join(format!("f{n}.txt")), "x\n").expect("write");
+        git(project.path(), &["add", "-A"]);
+        git(project.path(), &["commit", "-q", "-m", &format!("c{n}")]);
+    }
+    git(project.path(), &["tag", "-a", "v9.9.9", "-m", "local only"]);
+    git(project.path(), &["branch", "side"]);
+    let (_, status) = get_json(&client, &format!("{base}/api/links/{id}/git")).await;
+    assert_eq!(status["upstream"], "origin/main", "{status}");
+    assert_eq!(status["ahead"], 2, "{status}");
+
+    // The prompt showed 1 commit, the folder has 2: ask again, push nothing.
+    let (code, body) = push(&client, &base, &id, "main", 1).await;
+    assert_eq!(code, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "push_confirm_stale", "{body}");
+    assert_eq!(body["ahead"], 2, "{body}");
+    assert_eq!(body["branch"], "main", "{body}");
+    assert_eq!(remote_ref(remote.path(), "refs/heads/main"), pushed_before);
+
+    // Confirmed: main goes to its upstream, and nothing else does.
+    let (code, body) = push(&client, &base, &id, "main", 2).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["ok"], true, "{body}");
+    let head = git(project.path(), &["rev-parse", "HEAD"]);
+    assert_eq!(remote_ref(remote.path(), "refs/heads/main"), Some(head));
+    assert_eq!(
+        remote_ref(remote.path(), "refs/heads/side"),
+        None,
+        "another branch was pushed"
+    );
+    assert_eq!(
+        remote_ref(remote.path(), "refs/tags/v9.9.9"),
+        None,
+        "a tag was pushed"
+    );
+
+    // Nothing left to push.
+    let (code, body) = push(&client, &base, &id, "main", 0).await;
+    assert_eq!(code, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "nothing_to_push", "{body}");
+}
+
+/// Ticket 06: a rejected (non-fast-forward) push is reported and never retried with force: the
+/// remote keeps the commit someone else pushed.
+#[tokio::test]
+async fn a_rejected_push_is_reported_and_never_forced() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    let remote = tempfile::TempDir::new().expect("remote temp dir");
+    let other = tempfile::TempDir::new().expect("other clone temp dir");
+    make_repo(project.path());
+    add_upstream(project.path(), remote.path());
+
+    // Someone else pushes first.
+    git(
+        other.path(),
+        &["clone", "-q", &remote.path().to_string_lossy(), "."],
+    );
+    std::fs::write(other.path().join("theirs.txt"), "theirs\n").expect("write");
+    git(other.path(), &["add", "-A"]);
+    git(other.path(), &["commit", "-q", "-m", "theirs"]);
+    git(other.path(), &["push", "-q", "origin", "main"]);
+    let theirs = remote_ref(remote.path(), "refs/heads/main");
+
+    std::fs::write(project.path().join("mine.txt"), "mine\n").expect("write");
+    git(project.path(), &["add", "-A"]);
+    git(project.path(), &["commit", "-q", "-m", "mine"]);
+
+    let (_server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, project.path()).await;
+    let (code, body) = push(&client, &base, &id, "main", 1).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["ok"], false, "{body}");
+    let output = body["output"].as_str().unwrap_or_default();
+    assert!(output.contains("rejected"), "{body}");
+    assert_eq!(
+        remote_ref(remote.path(), "refs/heads/main"),
+        theirs,
+        "the remote was rewritten"
+    );
+}

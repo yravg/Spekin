@@ -184,6 +184,8 @@ export type { LinkedStage } from './generated/LinkedStage';
 export type { LinkedTaskFile } from './generated/LinkedTaskFile';
 export type { LinkedTaskItem } from './generated/LinkedTaskItem';
 export type { LinksResponse } from './generated/LinksResponse';
+export type { PushRefusal } from './generated/PushRefusal';
+export type { GitPushRequest } from './generated/GitPushRequest';
 export type { LinkSummary } from './generated/LinkSummary';
 export type { SiteOverrideRequest } from './generated/SiteOverrideRequest';
 export type { SiteStatusView } from './generated/SiteStatusView';
