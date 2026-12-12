@@ -187,3 +187,96 @@ async fn releases_of_a_plain_folder_are_empty_and_a_missing_folder_is_a_conflict
     assert_eq!(status, StatusCode::CONFLICT, "gone releases: {body}");
     assert_eq!(body["code"], "folder_not_found", "gone releases: {body}");
 }
+
+/// Ticket 02: opening (GET) or refreshing (POST the same path again) a linked project with at least
+/// one release moves it into `deploy` once, with one audit entry, and never back.
+#[tokio::test]
+async fn the_first_release_moves_the_project_into_deploy_forward_only() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    make_repo(project.path());
+
+    let (_server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, project.path()).await;
+    let detail_url = format!("{base}/api/links/{id}");
+
+    // No release: the project stays where new links start.
+    let (status, body) = get_json(&client, &detail_url).await;
+    assert_eq!(status, StatusCode::OK, "detail: {body}");
+    assert_eq!(body["entry"]["link"]["current_stage"], "planning", "{body}");
+    assert_eq!(
+        body["entry"]["link"]["audit"]["entries"],
+        json!([]),
+        "{body}"
+    );
+
+    // A tag that is not a release moves nothing.
+    git(project.path(), &["tag", "v1.0-rc1"]);
+    let (_, body) = get_json(&client, &detail_url).await;
+    assert_eq!(body["entry"]["link"]["current_stage"], "planning", "{body}");
+
+    // The first release: opening the project moves it into deploy with one audit entry.
+    git(project.path(), &["tag", "v1.0"]);
+    let (_, body) = get_json(&client, &detail_url).await;
+    assert_eq!(body["entry"]["link"]["current_stage"], "deploy", "{body}");
+    let entries = body["entry"]["link"]["audit"]["entries"]
+        .as_array()
+        .expect("audit entries");
+    assert_eq!(entries.len(), 1, "{body}");
+    assert_eq!(entries[0]["action"], "stage_move", "{body}");
+    assert_eq!(entries[0]["revision"], "v1.0", "{body}");
+
+    // Opening it again and refreshing it write nothing more.
+    let (_, body) = get_json(&client, &detail_url).await;
+    assert_eq!(
+        body["entry"]["link"]["audit"]["entries"]
+            .as_array()
+            .map(Vec::len),
+        Some(1),
+        "{body}"
+    );
+    link(&client, &base, project.path()).await;
+
+    // Deleting the tag never moves the project back, through the detail or the list.
+    git(project.path(), &["tag", "-d", "v1.0"]);
+    let (_, body) = get_json(&client, &detail_url).await;
+    assert_eq!(body["entry"]["link"]["current_stage"], "deploy", "{body}");
+    assert_eq!(
+        body["entry"]["link"]["audit"]["entries"]
+            .as_array()
+            .map(Vec::len),
+        Some(1),
+        "{body}"
+    );
+    let (_, list) = get_json(&client, &format!("{base}/api/links")).await;
+    assert_eq!(
+        list["links"][0]["link"]["current_stage"], "deploy",
+        "{list}"
+    );
+}
+
+/// Ticket 02: refreshing (linking the same folder again) is the other way a release is noticed.
+#[tokio::test]
+async fn refreshing_a_released_project_moves_it_into_deploy() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    make_repo(project.path());
+    let (_server, client, base) = start_server(data.path()).await;
+    link(&client, &base, project.path()).await;
+    git(project.path(), &["tag", "-a", "v0.1.0", "-m", "first"]);
+    let resp = client
+        .post(format!("{base}/api/links"))
+        .json(&json!({ "path": project.path().to_string_lossy() }))
+        .send()
+        .await
+        .expect("refresh request");
+    let body: Value = resp.json().await.expect("refresh body");
+    assert_eq!(body["entry"]["link"]["current_stage"], "deploy", "{body}");
+    assert_eq!(
+        body["entry"]["link"]["audit"]["entries"]
+            .as_array()
+            .map(Vec::len),
+        Some(1),
+        "{body}"
+    );
+}

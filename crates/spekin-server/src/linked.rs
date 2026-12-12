@@ -16,11 +16,11 @@ use axum::{
 };
 use serde::Deserialize;
 use spekin_core::{
-    FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
+    AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
     LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
     LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse,
-    ReleasesResponse, UnlinkResponse, assign_stages, detect_hosting, is_task_file, link_id,
-    parse_task_items, releases_from_tags,
+    ReleasesResponse, UnlinkResponse, assign_stages, default_current_stage, detect_hosting,
+    is_task_file, link_id, move_to_deploy_on_release, parse_task_items, releases_from_tags,
 };
 use spekin_store_fs::DocStore;
 use tokio::process::Command;
@@ -168,7 +168,7 @@ pub(crate) async fn create(
     // Relink in place: refresh the detected halves, keep the words a person typed.
     let (stages, tasks, hosting) = inspect(&folder);
     let had_existing = existing.is_some();
-    let record = match existing {
+    let mut record = match existing {
         Some(mut existing) => {
             existing.name = chosen(name, &existing.name);
             existing.description = chosen(description, &existing.description);
@@ -187,12 +187,20 @@ pub(crate) async fn create(
                 .unwrap_or_default(),
             path: folder.to_string_lossy().into_owned(),
             stages,
+            current_stage: default_current_stage(),
             tasks,
             hosting,
+            audit: AuditLog::new(),
             created_at: unix_now(),
             updated_at: unix_now(),
         },
     };
+    // A refresh is one of the two moments a release is noticed (the other is opening it).
+    move_to_deploy_on_release(
+        &mut record,
+        git_releases(&folder).await.first(),
+        unix_now_u64(),
+    );
     let saved = if had_existing {
         store.put(&id, &record)
     } else {
@@ -294,8 +302,19 @@ pub(crate) async fn detail(
     PathParam(params): PathParam<IdPath>,
 ) -> Result<Json<LinkDetail>, ServerError> {
     let store = registry(&s)?;
-    let link = load(&store, &params.id)?;
+    let mut link = load(&store, &params.id)?;
     let folder = PathBuf::from(&link.path);
+    // Opening a project is one of the two moments a release is noticed: the forward-only move.
+    if folder.is_dir()
+        && move_to_deploy_on_release(
+            &mut link,
+            git_releases(&folder).await.first(),
+            unix_now_u64(),
+        )
+    {
+        link.updated_at = unix_now();
+        save(&store, &link)?;
+    }
     let git = if folder.is_dir() {
         Some(git_status(&folder).await)
     } else {
@@ -661,6 +680,23 @@ fn unix_now() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
         .unwrap_or(i64::MAX)
+}
+
+/// The same clock as [`unix_now`], unsigned, as the audit log takes it.
+fn unix_now_u64() -> u64 {
+    u64::try_from(unix_now()).unwrap_or(0)
+}
+
+/// Keep a changed record, or say the store could not.
+fn save(store: &DocStore, link: &LinkedProject) -> Result<(), ServerError> {
+    if !store.put(&link.id, link).map_err(map_store_error)? {
+        return Err(ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "link_write_failed",
+            "the writing side of the link store could not keep the change",
+        ));
+    }
+    Ok(())
 }
 
 /// Run one git command in the folder's own working directory, never interactive: a command that
