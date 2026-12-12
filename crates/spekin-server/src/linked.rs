@@ -18,8 +18,9 @@ use serde::Deserialize;
 use spekin_core::{
     FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
     LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
-    LinkedHosting, LinkedProject, LinkedStage, LinkedTaskFile, LinksResponse, UnlinkResponse,
-    assign_stages, detect_hosting, is_task_file, link_id, parse_task_items,
+    LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse,
+    ReleasesResponse, UnlinkResponse, assign_stages, detect_hosting, is_task_file, link_id,
+    parse_task_items, releases_from_tags,
 };
 use spekin_store_fs::DocStore;
 use tokio::process::Command;
@@ -417,6 +418,69 @@ pub(crate) async fn push(
         code: result.code,
         output: result.text,
     }))
+}
+
+/// Every release of the linked folder, newest version first: its `vX.Y` and `vX.Y.Z` tags, read
+/// through the folder's own git. A folder that is not a repository has none.
+pub(crate) async fn releases(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<ReleasesResponse>, ServerError> {
+    let folder = folder_of(&s, &params.id)?;
+    Ok(Json(ReleasesResponse {
+        releases: git_releases(&folder).await,
+    }))
+}
+
+/// One NUL-separated line per tag: name, object type, peeled commit (annotated tags), own object
+/// (lightweight tags), creator date and, for an annotated tag, its message. Each record ends with
+/// an ASCII record separator so a multi-line message cannot split it.
+const TAG_FORMAT: &str = "%(refname:strip=2)%00%(objecttype)%00%(*objectname)%00%(objectname)%00%(creatordate:unix)%00%(contents)%1e";
+
+/// The release tags of a folder, through its own git; empty when it is not a repository or git
+/// cannot list them.
+async fn git_releases(folder: &Path) -> Vec<LinkedRelease> {
+    let out = match run(
+        folder,
+        &[
+            "for-each-ref",
+            "refs/tags",
+            &format!("--format={TAG_FORMAT}"),
+        ],
+    )
+    .await
+    {
+        Ok(out) if out.success() => out.text,
+        _ => return Vec::new(),
+    };
+    let tags = out
+        .split('\u{1e}')
+        .filter_map(|record| {
+            let record = record.trim_start_matches('\n');
+            let mut fields = record.splitn(6, '\0');
+            let name = fields.next()?.to_string();
+            let kind = fields.next()?;
+            let peeled = fields.next()?;
+            let own = fields.next()?;
+            let date = fields.next()?.trim().parse().unwrap_or(0);
+            let contents = fields.next().unwrap_or_default();
+            if name.is_empty() {
+                return None;
+            }
+            let annotated = kind == "tag";
+            Some(LinkedRelease {
+                tag: name,
+                commit: if annotated { peeled } else { own }.to_string(),
+                date,
+                notes: if annotated {
+                    contents.trim_end().to_string()
+                } else {
+                    String::new()
+                },
+            })
+        })
+        .collect();
+    releases_from_tags(tags)
 }
 
 /// The folder a record points at, established as still a folder on this computer.
