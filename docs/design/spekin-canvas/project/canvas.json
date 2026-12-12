@@ -328,9 +328,17 @@
    "title": "S58 · Screen chip, favourite star and floating window",
    "is_interactive": true
   },
-  "S49-live-projects.dc.html": {
+  "S59-linked-project.dc.html": {
    "x": 0,
    "y": 101172,
+   "w": 1900,
+   "h": 1500,
+   "title": "S59 · Linked project: stages, files, tasks and Deployment",
+   "is_interactive": true
+  },
+  "S49-live-projects.dc.html": {
+   "x": 0,
+   "y": 103092,
    "w": 1900,
    "h": 1903,
    "title": "S49 · Live: Projects home states",
@@ -338,7 +346,7 @@
   },
   "S50-live-project.dc.html": {
    "x": 2020,
-   "y": 101172,
+   "y": 103092,
    "w": 1900,
    "h": 1827,
    "title": "S50 · Live: a project's empty, missing and failed states",
@@ -346,7 +354,7 @@
   },
   "S51-live-design-chat.dc.html": {
    "x": 0,
-   "y": 103195,
+   "y": 105115,
    "w": 1900,
    "h": 1902,
    "title": "S51 · Live: design chat, frame and run states",
@@ -354,7 +362,7 @@
   },
   "S52-live-models.dc.html": {
    "x": 2020,
-   "y": 103195,
+   "y": 105115,
    "w": 1900,
    "h": 1803,
    "title": "S52 · Live: Models and usage states",
@@ -362,7 +370,7 @@
   },
   "S53-live-planning.dc.html": {
    "x": 0,
-   "y": 105217,
+   "y": 107137,
    "w": 1900,
    "h": 1809,
    "title": "S53 · Live: planning run and drafts",
@@ -370,7 +378,7 @@
   },
   "S54-live-element-edit.dc.html": {
    "x": 2020,
-   "y": 105217,
+   "y": 107137,
    "w": 1900,
    "h": 1678,
    "title": "S54 · Live: element edit, takes and review",
@@ -378,7 +386,7 @@
   },
   "S55-live-style.dc.html": {
    "x": 0,
-   "y": 107146,
+   "y": 109066,
    "w": 1900,
    "h": 1858,
    "title": "S55 · Live: references and style",
@@ -386,7 +394,7 @@
   },
   "S56-live-handoff.dc.html": {
    "x": 2020,
-   "y": 107146,
+   "y": 109066,
    "w": 1900,
    "h": 1715,
    "title": "S56 · Live: hand-off and export",
@@ -394,7 +402,7 @@
   },
   "S57-live-devices.dc.html": {
    "x": 0,
-   "y": 109124,
+   "y": 111044,
    "w": 1900,
    "h": 1599,
    "title": "S57 · Live: tablet and phone",
@@ -442,6 +450,7 @@
   "S47-community-search.dc.html",
   "S48-od-1024.dc.html",
   "S58-screen-chip-windows.dc.html",
+  "S59-linked-project.dc.html",
   "S49-live-projects.dc.html",
   "S50-live-project.dc.html",
   "S51-live-design-chat.dc.html",
@@ -561,6 +570,13 @@
   "t15": {
    "x": 0,
    "y": 100872,
+   "text": "Linked projects",
+   "kind": "title1",
+   "maxW": 1600
+  },
+  "t16": {
+   "x": 0,
+   "y": 102792,
    "text": "Spekin live mode (captured)",
    "kind": "title1",
    "maxW": 1600
