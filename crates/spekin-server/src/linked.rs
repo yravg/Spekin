@@ -13,17 +13,18 @@ use axum::{
     Json,
     extract::{Path as PathParam, Query, State},
     http::StatusCode,
+    response::{IntoResponse, Response},
 };
 use serde::Deserialize;
 use spekin_core::{
-    AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
-    LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkSummary, LinkUpdateRequest, LinkedEntry,
-    LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse,
-    ReleasesResponse, SITE_DOWN, SiteOverrideRequest, SiteStatusView, UnlinkResponse,
-    assign_stages, classify_site, clear_site_override, default_current_stage, detect_hosting,
-    effective_site_status, is_task_file, link_id, link_summary, move_to_deploy_on_release,
-    owner_sets_hosting, parse_task_items, refresh_hosting, releases_from_tags, set_site_override,
-    site_status_without_check,
+    AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitPushRequest,
+    GitStatus, LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkSummary, LinkUpdateRequest,
+    LinkedEntry, LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile,
+    LinksResponse, PushUpstream, ReleasesResponse, SITE_DOWN, SiteOverrideRequest, SiteStatusView,
+    UnlinkResponse, assign_stages, classify_site, clear_site_override, default_current_stage,
+    detect_hosting, effective_site_status, is_task_file, link_id, link_summary,
+    move_to_deploy_on_release, owner_sets_hosting, parse_task_items, plan_push, refresh_hosting,
+    releases_from_tags, set_site_override, site_status_without_check,
 };
 use spekin_store_fs::DocStore;
 use tokio::process::Command;
@@ -431,18 +432,64 @@ pub(crate) async fn commit(
     }))
 }
 
-/// Push the folder's own commits to its own remote, never a force, never a rewrite.
+/// Push the current branch to its own upstream, and only after the owner confirmed the branch and
+/// the number of commits the prompt showed (ADR 0011). Never forced, never a tag, never another
+/// branch, never a new remote branch. A refusal answers 409 with the reason and the branch and
+/// count as they are now, so the prompt can ask again. A push the remote rejects (for example a
+/// non-fast-forward) is reported as it is and never retried.
 pub(crate) async fn push(
     State(s): State<AppState>,
     PathParam(params): PathParam<IdPath>,
-) -> Result<Json<GitAction>, ServerError> {
-    let folder = folder_of(&s, &params.id)?;
-    let result = run(&folder, &["push"]).await?;
-    Ok(Json(GitAction {
-        ok: result.success(),
-        code: result.code,
-        output: result.text,
-    }))
+    body: Json<GitPushRequest>,
+) -> Response {
+    let folder = match folder_of(&s, &params.id) {
+        Ok(folder) => folder,
+        Err(e) => return e.into_response(),
+    };
+    let status = git_status(&folder).await;
+    let upstream = PushUpstream {
+        remote: git_line(
+            &folder,
+            &[
+                "config",
+                "--get",
+                &format!("branch.{}.remote", status.branch),
+            ],
+        )
+        .await,
+        merge: git_line(
+            &folder,
+            &[
+                "config",
+                "--get",
+                &format!("branch.{}.merge", status.branch),
+            ],
+        )
+        .await,
+    };
+    let args = match plan_push(&status, &upstream, &body.0) {
+        Ok(args) => args,
+        Err(refusal) => return (StatusCode::CONFLICT, Json(refusal)).into_response(),
+    };
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match run(&folder, &args).await {
+        Ok(result) => Json(GitAction {
+            ok: result.success(),
+            code: result.code,
+            output: result.text,
+        })
+        .into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// The trimmed output of one git command when it succeeds; blank when it fails, so git's error
+/// text is never read as a value.
+async fn git_line(folder: &Path, args: &[&str]) -> String {
+    match run(folder, args).await {
+        Ok(out) if out.success() => out.text.trim().to_string(),
+        _ => String::new(),
+    }
 }
 
 /// Every release of the linked folder, newest version first: its `vX.Y` and `vX.Y.Z` tags, read
@@ -905,14 +952,10 @@ async fn git_status(folder: &Path) -> GitStatus {
             last_commit: String::new(),
         };
     }
-    let branch = run(folder, &["symbolic-ref", "--short", "HEAD"])
-        .await
-        .map(|o| o.text.trim().to_string())
-        .unwrap_or_default();
-    let upstream = run(folder, &["rev-parse", "--abbrev-ref", "@{upstream}"])
-        .await
-        .map(|o| o.text.trim().to_string())
-        .unwrap_or_default();
+    // A failed command prints its error, never a name: a detached HEAD has no branch, and a
+    // branch without an upstream has a blank upstream (the push guard relies on both).
+    let branch = git_line(folder, &["symbolic-ref", "--short", "HEAD"]).await;
+    let upstream = git_line(folder, &["rev-parse", "--abbrev-ref", "@{upstream}"]).await;
     let (ahead, behind) = match run(
         folder,
         &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],

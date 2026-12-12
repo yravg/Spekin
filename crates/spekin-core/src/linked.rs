@@ -246,6 +246,118 @@ pub fn clear_site_override(hosting: &mut LinkedHosting) {
     hosting.override_status.clear();
 }
 
+/// Body of `POST /api/links/{id}/git/push`: what the owner saw and confirmed in the push prompt,
+/// taken from `GitStatus` (ADR 0011). If either no longer matches, the push asks again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct GitPushRequest {
+    /// The current branch the prompt named.
+    pub branch: String,
+    /// How many commits the prompt said would go (`GitStatus.ahead`).
+    pub ahead: i64,
+}
+
+/// A refused push: why, and what the folder shows now, so the prompt can ask again with the
+/// current branch and count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PushRefusal {
+    /// `not_a_repository`, `detached_head`, `no_upstream`, `unsafe_upstream`,
+    /// `push_confirm_stale` or `nothing_to_push`.
+    pub code: String,
+    pub reason: String,
+    /// The current branch, now.
+    pub branch: String,
+    /// The current number of commits ahead of the upstream, now.
+    pub ahead: i64,
+}
+
+/// The current branch's configured upstream, as git's own config names it:
+/// `branch.<name>.remote` and `branch.<name>.merge`. Blank when there is none.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PushUpstream {
+    pub remote: String,
+    pub merge: String,
+}
+
+/// The push guard (owner, 11 Dec 2026; ADR 0011): the git arguments that push the current branch
+/// to its own configured upstream and nothing else, never forced, never with tags or submodules,
+/// and only when the branch and count the owner confirmed still match. Anything else is refused
+/// with a reason and the current branch and count.
+pub fn plan_push(
+    status: &GitStatus,
+    upstream: &PushUpstream,
+    confirmed: &GitPushRequest,
+) -> Result<Vec<String>, PushRefusal> {
+    let refuse = |code: &str, reason: String| PushRefusal {
+        code: code.to_string(),
+        reason,
+        branch: status.branch.clone(),
+        ahead: status.ahead,
+    };
+    if !status.is_repo {
+        return Err(refuse(
+            "not_a_repository",
+            "this folder is not a git repository".into(),
+        ));
+    }
+    if status.branch.is_empty() {
+        return Err(refuse(
+            "detached_head",
+            "HEAD is not on a branch, so there is no current branch to push".into(),
+        ));
+    }
+    if status.upstream.is_empty()
+        || upstream.remote.is_empty()
+        || upstream.remote == "."
+        || upstream.merge.is_empty()
+    {
+        return Err(refuse(
+            "no_upstream",
+            format!(
+                "`{}` has no upstream branch on a remote; Spekin never creates one",
+                status.branch
+            ),
+        ));
+    }
+    if upstream.remote.starts_with('-')
+        || upstream.remote.contains(char::is_whitespace)
+        || !upstream.merge.starts_with("refs/heads/")
+        || status.branch.starts_with('-')
+    {
+        return Err(refuse(
+            "unsafe_upstream",
+            format!(
+                "the upstream `{}` `{}` is not a plain remote branch",
+                upstream.remote, upstream.merge
+            ),
+        ));
+    }
+    if confirmed.branch != status.branch || confirmed.ahead != status.ahead {
+        return Err(refuse(
+            "push_confirm_stale",
+            format!(
+                "the prompt said {} commit(s) on `{}`; the folder now has {} on `{}`: confirm again",
+                confirmed.ahead, confirmed.branch, status.ahead, status.branch
+            ),
+        ));
+    }
+    if status.ahead <= 0 {
+        return Err(refuse(
+            "nothing_to_push",
+            format!("`{}` has no commits that its upstream lacks", status.branch),
+        ));
+    }
+    Ok(vec![
+        "-c".into(),
+        "push.followTags=false".into(),
+        "push".into(),
+        "--recurse-submodules=no".into(),
+        upstream.remote.clone(),
+        format!("refs/heads/{}:{}", status.branch, upstream.merge),
+    ])
+}
+
 /// Body of `GET /api/links/{id}/summary`: the status summary on top of the Deployed view. Every
 /// field is always sent; one that is not known is `null` (or blank), never left out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1203,5 +1315,150 @@ mod tests {
         assert_eq!(full.latest_release.map(|r| r.tag), Some("v1.0".into()));
         assert_eq!(full.last_push, Some(1_796_119_200));
         assert_eq!(full.uncommitted, Some(2));
+    }
+
+    fn status(branch: &str, upstream: &str, ahead: i64) -> GitStatus {
+        GitStatus {
+            is_repo: true,
+            branch: branch.into(),
+            upstream: upstream.into(),
+            ahead,
+            behind: 0,
+            files: Vec::new(),
+            remote: String::new(),
+            head: String::new(),
+            last_commit: String::new(),
+        }
+    }
+
+    fn confirmed(branch: &str, ahead: i64) -> GitPushRequest {
+        GitPushRequest {
+            branch: branch.into(),
+            ahead,
+        }
+    }
+
+    fn upstream(remote: &str, merge: &str) -> PushUpstream {
+        PushUpstream {
+            remote: remote.into(),
+            merge: merge.into(),
+        }
+    }
+
+    #[test]
+    fn a_confirmed_push_goes_from_the_current_branch_to_its_own_upstream_never_forced() {
+        let args = plan_push(
+            &status("feature", "origin/feature", 2),
+            &upstream("origin", "refs/heads/feature"),
+            &confirmed("feature", 2),
+        )
+        .expect("a confirmed push is allowed");
+        assert_eq!(
+            args,
+            [
+                "-c",
+                "push.followTags=false",
+                "push",
+                "--recurse-submodules=no",
+                "origin",
+                "refs/heads/feature:refs/heads/feature",
+            ]
+        );
+        assert!(
+            !args
+                .iter()
+                .any(|a| a.contains("force") || a.starts_with('+'))
+        );
+
+        // An upstream with another name on the remote is still the branch's own upstream.
+        let args = plan_push(
+            &status("local-name", "origin/other-name", 1),
+            &upstream("origin", "refs/heads/other-name"),
+            &confirmed("local-name", 1),
+        )
+        .expect("allowed");
+        assert_eq!(
+            args.last().map(String::as_str),
+            Some("refs/heads/local-name:refs/heads/other-name")
+        );
+    }
+
+    #[test]
+    fn a_push_without_an_upstream_or_a_branch_is_refused_with_a_reason() {
+        let refuse = |s: &GitStatus, u: &PushUpstream, c: &GitPushRequest| {
+            plan_push(s, u, c).expect_err("refused").code
+        };
+        let mut not_repo = status("main", "origin/main", 1);
+        not_repo.is_repo = false;
+        assert_eq!(
+            refuse(
+                &not_repo,
+                &upstream("origin", "refs/heads/main"),
+                &confirmed("main", 1)
+            ),
+            "not_a_repository"
+        );
+        assert_eq!(
+            refuse(&status("", "", 0), &upstream("", ""), &confirmed("", 0)),
+            "detached_head"
+        );
+        assert_eq!(
+            refuse(
+                &status("main", "", 0),
+                &upstream("", ""),
+                &confirmed("main", 0)
+            ),
+            "no_upstream"
+        );
+        // An upstream in the same repository (remote ".") is not a remote: nothing to push to.
+        assert_eq!(
+            refuse(
+                &status("main", "dev", 1),
+                &upstream(".", "refs/heads/dev"),
+                &confirmed("main", 1)
+            ),
+            "no_upstream"
+        );
+        // A remote name or merge ref that could be read as an option or a forced refspec.
+        assert_eq!(
+            refuse(
+                &status("main", "x/main", 1),
+                &upstream("--force", "refs/heads/main"),
+                &confirmed("main", 1)
+            ),
+            "unsafe_upstream"
+        );
+        assert_eq!(
+            refuse(
+                &status("main", "origin/main", 1),
+                &upstream("origin", "+refs/heads/main"),
+                &confirmed("main", 1)
+            ),
+            "unsafe_upstream"
+        );
+    }
+
+    #[test]
+    fn a_changed_branch_or_count_asks_again_and_nothing_to_push_is_refused() {
+        let up = upstream("origin", "refs/heads/main");
+        let stale = plan_push(
+            &status("main", "origin/main", 3),
+            &up,
+            &confirmed("main", 2),
+        )
+        .expect_err("count changed");
+        assert_eq!(stale.code, "push_confirm_stale");
+        assert_eq!(stale.branch, "main");
+        assert_eq!(stale.ahead, 3, "the refusal carries what to confirm now");
+        let stale = plan_push(&status("main", "origin/main", 2), &up, &confirmed("dev", 2))
+            .expect_err("branch changed");
+        assert_eq!(stale.code, "push_confirm_stale");
+        let none = plan_push(
+            &status("main", "origin/main", 0),
+            &up,
+            &confirmed("main", 0),
+        )
+        .expect_err("nothing to push");
+        assert_eq!(none.code, "nothing_to_push");
     }
 }
