@@ -1,14 +1,7 @@
 // S59 Linked project (board docs/design/spekin-canvas/boards-linked.mjs, approved 12 Dec 2026): one folder
 // linked in place, read through the Rust link API in live mode, or from the shared sample (LINKED in
 // docs/design/spekin-canvas/sample/parts/linked.mjs) in sample mode. The screen only draws this view model.
-import type {
-  FileContentView,
-  GitAction,
-  LinkDetail,
-  LinkSummary,
-  OutgoingCommit,
-  StageTone,
-} from "@spekin/contracts";
+import type { FileContentView, GitAction, LinkDetail, LinkSummary, OutgoingCommit, StageTone } from '@spekin/contracts';
 import {
   checkLinkLive,
   commitLink,
@@ -23,25 +16,20 @@ import {
   setLinkOverride,
   unlinkLink,
   updateLink,
-} from "./api";
-import {
-  LINKED_STAGES,
-  liveLinks,
-  stageTones,
-  type LinkedFolders,
-} from "./links";
-import { liveProjects, type LiveProjects } from "./live";
-import { dataMode, sampleData } from "./source";
+} from './api';
+import { LINKED_STAGES, liveLinks, stageTones, type LinkedFolders } from './links';
+import { liveProjects, type LiveProjects } from './live';
+import { dataMode, sampleData } from './source';
 
 export const STAGE_LABELS: Record<string, string> = {
-  planning: "Planning",
-  spec: "Specification",
-  design: "Design",
-  frontend: "Frontend",
-  backend: "Backend",
-  integration: "Integration",
-  testing: "Testing",
-  deploy: "Deployment",
+  planning: 'Planning',
+  spec: 'Specification',
+  design: 'Design',
+  frontend: 'Frontend',
+  backend: 'Backend',
+  integration: 'Integration',
+  testing: 'Testing',
+  deploy: 'Deployment',
 };
 
 export interface LinkedRelease {
@@ -104,31 +92,20 @@ export interface LinkedProjectSource {
   refresh(path: string): Promise<void>;
   relink(id: string, path: string): Promise<void>;
   unlink(id: string): Promise<void>;
-  writeSummary(
-    view: LinkedProjectView,
-    stage: string,
-    text: string,
-  ): Promise<void>;
+  writeSummary(view: LinkedProjectView, stage: string, text: string): Promise<void>;
 }
 
 /** The eight dots: as on the card (earlier stages ready, current in progress); a gone folder shows none ready. */
 export const viewTones = (v: LinkedProjectView): StageTone[] =>
-  v.present
-    ? stageTones(v.currentStage, v.site.status === "up")
-    : LINKED_STAGES.map(() => "ring" as StageTone);
+  v.present ? stageTones(v.currentStage, v.site.status === 'up') : LINKED_STAGES.map(() => 'ring' as StageTone);
 
 /** Recent: your projects by when they were made, links by when they last changed, newest first, five at most. */
 export function railOrder(items: RailItem[]): RailItem[] {
   return [...items].sort((a, b) => b.at - a.at).slice(0, 5);
 }
-const linkTone = (stages: StageTone[]): StageTone =>
-  stages.find((t) => t !== "ok") ?? "ok";
+const linkTone = (stages: StageTone[]): StageTone => stages.find((t) => t !== 'ok') ?? 'ok';
 
-function fromDetail(
-  detail: LinkDetail,
-  summary: LinkSummary | null,
-  releases: LinkedRelease[],
-): LinkedProjectView {
+function fromDetail(detail: LinkDetail, summary: LinkSummary | null, releases: LinkedRelease[]): LinkedProjectView {
   const { entry, git } = detail;
   const link = entry.link;
   const checked = Date.parse(link.hosting.last_checked);
@@ -137,11 +114,11 @@ function fromDetail(
     name: link.name,
     path: link.path,
     present: entry.present,
-    currentStage: summary?.current_stage || link.current_stage || "planning",
+    currentStage: summary?.current_stage || link.current_stage || 'planning',
     git:
       git && git.is_repo
         ? {
-            branch: git.branch || "detached",
+            branch: git.branch || 'detached',
             upstream: git.upstream,
             ahead: Number(git.ahead),
             dirty: git.files.length,
@@ -153,7 +130,7 @@ function fromDetail(
         id,
         name: STAGE_LABELS[id] ?? id,
         files: s?.files ?? [],
-        summary: s?.summary ?? "",
+        summary: s?.summary ?? '',
       };
     }),
     tasks: link.tasks.map((t) => ({
@@ -161,33 +138,25 @@ function fromDetail(
       items: t.items.map((i) => ({ text: i.text, done: i.done })),
     })),
     site: {
-      status: summary?.site.status || link.hosting.status || "not_set",
+      status: summary?.site.status || link.hosting.status || 'not_set',
       overridden: summary?.site.overridden ?? false,
       responseMs: Number(link.hosting.response_ms ?? 0),
       url: summary?.site_url || link.hosting.url,
       checked: Number.isNaN(checked) ? 0 : checked,
     },
-    lastPush:
-      summary?.last_push === null || summary?.last_push === undefined
-        ? null
-        : Number(summary.last_push) * 1000,
+    lastPush: summary?.last_push === null || summary?.last_push === undefined ? null : Number(summary.last_push) * 1000,
     releases,
   };
 }
 
-export function liveLinkedProject(
-  projects: LiveProjects = liveProjects,
-  links: LinkedFolders = liveLinks,
-): LinkedProjectSource {
+export function liveLinkedProject(projects: LiveProjects = liveProjects, links: LinkedFolders = liveLinks): LinkedProjectSource {
   return {
     async open(id) {
       const detail = await fetchLink(id);
       if (!detail) return null;
       const summary = await fetchLinkSummary(id).catch(() => null);
       const releases = detail.entry.present
-        ? (
-            await fetchLinkReleases(id).catch(() => ({ releases: [] }))
-          ).releases.map((r) => ({
+        ? (await fetchLinkReleases(id).catch(() => ({ releases: [] }))).releases.map((r) => ({
             tag: r.tag,
             commit: r.commit.slice(0, 7),
             date: Number(r.date) * 1000,
@@ -197,10 +166,7 @@ export function liveLinkedProject(
       return fromDetail(detail, summary, releases);
     },
     async rail() {
-      const [list, folders] = await Promise.all([
-        projects.list().catch(() => ({ live: [], deleted: [] })),
-        links.list().catch(() => []),
-      ]);
+      const [list, folders] = await Promise.all([projects.list().catch(() => ({ live: [], deleted: [] })), links.list().catch(() => [])]);
       return {
         projects: list.live.length,
         deleted: list.deleted.length,
@@ -209,7 +175,7 @@ export function liveLinkedProject(
             id: p.id,
             name: p.name,
             link: false,
-            tone: "ring" as StageTone,
+            tone: 'ring' as StageTone,
             at: p.createdAt,
           })),
           ...folders.map((f) => ({
@@ -234,11 +200,8 @@ export function liveLinkedProject(
     async writeSummary(view, stage, text) {
       const detail = await fetchLink(view.id);
       if (!detail) return;
-      const stages = detail.entry.link.stages.map((s) =>
-        s.stage === stage ? { ...s, summary: text } : s,
-      );
-      if (!stages.some((s) => s.stage === stage))
-        stages.push({ stage, summary: text, files: [] });
+      const stages = detail.entry.link.stages.map((s) => (s.stage === stage ? { ...s, summary: text } : s));
+      if (!stages.some((s) => s.stage === stage)) stages.push({ stage, summary: text, files: [] });
       await updateLink(view.id, { stages });
     },
   };
@@ -269,7 +232,7 @@ export function sampleLinkedProject(): LinkedProjectSource {
         id: s,
         name: STAGE_LABELS[s] ?? s,
         files: l.stages[s] ?? [],
-        summary: words[id]?.[s] ?? l.summaries[s] ?? "",
+        summary: words[id]?.[s] ?? l.summaries[s] ?? '',
       })),
       tasks: l.tasks,
       site: {
@@ -288,7 +251,7 @@ export function sampleLinkedProject(): LinkedProjectSource {
       })),
     };
   };
-  const ok: GitAction = { ok: true, code: 0, output: "" };
+  const ok: GitAction = { ok: true, code: 0, output: '' };
   return {
     open: async (id) => view(id),
     async rail() {
@@ -300,7 +263,7 @@ export function sampleLinkedProject(): LinkedProjectSource {
             id: p.id,
             name: p.name,
             link: false,
-            tone: "ring" as StageTone,
+            tone: 'ring' as StageTone,
             at: p.createdAt,
           })),
           ...S.links.map((l) => {
@@ -309,9 +272,7 @@ export function sampleLinkedProject(): LinkedProjectSource {
               id: l.id,
               name: l.name,
               link: true,
-              tone: linkTone(
-                stageTones(v.currentStage, v.site.status === "up"),
-              ),
+              tone: linkTone(stageTones(v.currentStage, v.site.status === 'up')),
               at: l.updated_at * 1000,
             };
           }),
@@ -320,7 +281,7 @@ export function sampleLinkedProject(): LinkedProjectSource {
     },
     async content(id, path) {
       const text = S.links.find((l) => l.id === id)?.contents[path];
-      return { path, content: text ?? "", truncated: false, binary: false };
+      return { path, content: text ?? '', truncated: false, binary: false };
     },
     outgoing: async (id) => S.links.find((l) => l.id === id)?.outgoing ?? [],
     check: async () => undefined,
@@ -336,5 +297,4 @@ export function sampleLinkedProject(): LinkedProjectSource {
   };
 }
 
-export const linkedProjectSource = (): LinkedProjectSource =>
-  dataMode() === "api" ? liveLinkedProject() : sampleLinkedProject();
+export const linkedProjectSource = (): LinkedProjectSource => (dataMode() === 'api' ? liveLinkedProject() : sampleLinkedProject());
