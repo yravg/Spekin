@@ -27,7 +27,7 @@ npm run gate. Never push to main, never force push, do not merge without the lea
 | 04 Override | IMP-79 | `lnk-04-override` | #172 | done, part open | head `83da12a`; gate exit 0; same CI picture |
 | 05 Summary | IMP-80 | `lnk-05-summary` | #173 | done, part open | head `46520b1`; gate exit 0; same CI picture |
 | 06 Safe push + ADR 0011 | IMP-81 | `lnk-06-push` | #174 | done, part open | head `7026e89`; gate exit 0; same CI picture; ADR 0011 `proposed`, the lead accepts on merge |
-| 07 Relink | IMP-82 | `lnk-07-relink` | #175 | done, part open | see PR #175; two owner questions below |
+| 07 Relink | IMP-82 | `lnk-07-relink` | #175 | done, part open | gate exit 0 at `1c904a3` (the last commit after it is this doc line); two owner questions below |
 | 08 Screens | IMP-83 | – | – | blocked | needs boards: Deployed view (summary, Released, Live), folder banner, push prompt |
 
 "Part open" for every PR: the CI `rust` job's last step, "Parity gate (ported API groups)", fails on the base branch itself. `tools/parity/*.mjs` import `daemonEnv` from `tools/app/lib.mjs`, and the revert `d58d1ab` (ADR 0010) removed it. The lead chose to leave it for now (12 Dec) and has asked the owner whether to drop the CI step or restore the export. Every other CI step passes.
