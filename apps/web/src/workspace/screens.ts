@@ -69,6 +69,8 @@ export const SCREENS: Screen[] = [
   { n: 'S57', name: 'Live: tablet and phone', kw: 'live tablet phone mobile', open: '/p/{project}/design', live: true },
   // Added after the canvas (owner, 12 Dec 2026). Drawn on S58; opens once it is built and approved.
   { n: 'S58', name: 'Screen chip, favourite star and floating window', kw: 'screen number chip favourite star floating window dock link', open: null, after: true },
+  // Added after the canvas (owner feedback, 12 Dec 2026). Drawn on S59; opens once it is built and approved.
+  { n: 'S59', name: 'Linked project: stages, files, tasks and Deployment', kw: 'linked folder project stages files tasks deployment release push relink', open: null, after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];

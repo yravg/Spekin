@@ -32274,6 +32274,506 @@
     "later": []
   },
   {
+    "board": "S59-linked-project.dc.html",
+    "hash": "99f6e1184c09177e",
+    "screen": "S59",
+    "features": [
+      "F626",
+      "F627",
+      "F628",
+      "F629",
+      "F630",
+      "F631",
+      "F632",
+      "F633",
+      "F634",
+      "F635",
+      "F121",
+      "F130",
+      "F134"
+    ],
+    "states": [
+      {
+        "state": "stages",
+        "entry": "Projects › Linked folders › Meranti site (card name) › Frontend.",
+        "data": "GET /api/links/meranti-site (stages, tasks); GET summary (current stage)."
+      },
+      {
+        "state": "file",
+        "entry": "Stages › Frontend › src/app.ts.",
+        "data": "GET /api/links/meranti-site/content?path=src/app.ts."
+      },
+      {
+        "state": "deploy",
+        "entry": "Stages › Deployment.",
+        "data": "GET summary, GET releases; POST live/check on open."
+      },
+      {
+        "state": "push",
+        "entry": "Deployment › Push.",
+        "data": "GET git (branch, ahead); POST git/push { branch, ahead }."
+      },
+      {
+        "state": "gone",
+        "entry": "Projects › Linked folders › Old site (Folder not found) › name.",
+        "data": "GET /api/links (present: false)."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog: link a folder that already exists on this computer, in place",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Home: the composer and your recent projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Goes back to All projects, to this folder's card in Linked folders",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the folder again: files, task lists, hosting and git (POST /api/links with its path)",
+        "feature": "F626"
+      },
+      {
+        "does": "Copies the folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Shows the Planning stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Specification stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Design stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Frontend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Backend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Integration stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Testing stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Deployment stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Opens src/app.ts read-only, from the folder itself",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens src/pages/variance.tsx read-only, from the folder itself",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens src/pages/packages.tsx read-only, from the folder itself",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens src/ui/table.tsx read-only, from the folder itself",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens a text box for the stage summary (PATCH /api/links/{id}); only the record changes, never the folder",
+        "feature": "F630"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog: link a folder that already exists on this computer, in place",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Home: the composer and your recent projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Goes back to All projects, to this folder's card in Linked folders",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the folder again: files, task lists, hosting and git (POST /api/links with its path)",
+        "feature": "F626"
+      },
+      {
+        "does": "Copies the folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Shows the Planning stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Specification stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Design stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Frontend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Backend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Integration stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Testing stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Deployment stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Opens src/app.ts read-only, from the folder itself",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens src/pages/variance.tsx read-only, from the folder itself",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens src/pages/packages.tsx read-only, from the folder itself",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens src/ui/table.tsx read-only, from the folder itself",
+        "feature": "F628"
+      },
+      {
+        "does": "Closes the file; the stage list stays",
+        "feature": "F631"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog: link a folder that already exists on this computer, in place",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Home: the composer and your recent projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Goes back to All projects, to this folder's card in Linked folders",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the folder again: files, task lists, hosting and git (POST /api/links with its path)",
+        "feature": "F626"
+      },
+      {
+        "does": "Copies the folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Shows the Planning stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Specification stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Design stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Frontend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Backend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Integration stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Testing stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Deployment stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Checks the live site once (POST live/check, 10 s): up, slow or down",
+        "feature": "F632"
+      },
+      {
+        "does": "Sets the site status by hand; it shows as an override until cleared (PUT live/override)",
+        "feature": "F632"
+      },
+      {
+        "does": "Commits every change in the folder with your message (git add -A, git commit)",
+        "feature": "F634"
+      },
+      {
+        "does": "Asks you first, then pushes main to its own upstream; never forced",
+        "feature": "F634"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog: link a folder that already exists on this computer, in place",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Home: the composer and your recent projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Goes back to All projects, to this folder's card in Linked folders",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the folder again: files, task lists, hosting and git (POST /api/links with its path)",
+        "feature": "F626"
+      },
+      {
+        "does": "Copies the folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Shows the Planning stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Specification stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Design stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Frontend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Backend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Integration stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Testing stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Deployment stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Checks the live site once (POST live/check, 10 s): up, slow or down",
+        "feature": "F632"
+      },
+      {
+        "does": "Sets the site status by hand; it shows as an override until cleared (PUT live/override)",
+        "feature": "F632"
+      },
+      {
+        "does": "Commits every change in the folder with your message (git add -A, git commit)",
+        "feature": "F634"
+      },
+      {
+        "does": "Asks you first, then pushes main to its own upstream; never forced",
+        "feature": "F634"
+      },
+      {
+        "does": "Closes without pushing",
+        "feature": "F634"
+      },
+      {
+        "does": "Closes without pushing",
+        "feature": "F634"
+      },
+      {
+        "does": "Pushes main to origin/main (POST git/push with the branch and count shown here)",
+        "feature": "F634"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog: link a folder that already exists on this computer, in place",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Home: the composer and your recent projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens Old site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Goes back to All projects, to this folder's card in Linked folders",
+        "feature": "F626"
+      },
+      {
+        "does": "Copies the folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Asks for the folder where the project is now (Choose in Finder or a path) and relinks it; only the same repository is accepted",
+        "feature": "F635"
+      },
+      {
+        "does": "Removes the link record; the folder, wherever it is, is not touched",
+        "feature": "F635"
+      },
+      {
+        "does": "Shows the Planning stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Specification stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Design stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Frontend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Backend stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Integration stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Testing stage: its files and what a person wrote about it",
+        "feature": "F627"
+      },
+      {
+        "does": "Shows the Deployment stage: its files and what a person wrote about it",
+        "feature": "F627"
+      }
+    ],
+    "later": [
+      "Reads the folder again; off while the folder is not at its path"
+    ]
+  },
+  {
     "board": "T01-tablet-phone.dc.html",
     "hash": "837a8ffebe3843ff",
     "screen": "T01",
