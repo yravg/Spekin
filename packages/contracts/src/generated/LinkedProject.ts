@@ -48,6 +48,12 @@ tasks: Array<LinkedTaskFile>,
  */
 audit: AuditLog, 
 /**
+ * Which git repository this is: the ids of its root commits, learned when it is linked,
+ * refreshed or opened. Relink accepts only a folder that shares one ([`same_repository`]).
+ * Empty for a folder that is not a repository, or a record not opened since this existed.
+ */
+repo_roots: Array<string>, 
+/**
  * UTC Unix seconds, stamped by the writer on create and on every change.
  */
 created_at: bigint, updated_at: bigint, };

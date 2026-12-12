@@ -20,11 +20,12 @@ use spekin_core::{
     AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitPushRequest,
     GitStatus, LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkSummary, LinkUpdateRequest,
     LinkedEntry, LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile,
-    LinksResponse, PushUpstream, ReleasesResponse, SITE_DOWN, SiteOverrideRequest, SiteStatusView,
-    UnlinkResponse, assign_stages, classify_site, clear_site_override, default_current_stage,
-    detect_hosting, effective_site_status, is_task_file, link_id, link_summary,
-    move_to_deploy_on_release, owner_sets_hosting, parse_task_items, plan_push, refresh_hosting,
-    releases_from_tags, set_site_override, site_status_without_check,
+    LinksResponse, PushUpstream, ReleasesResponse, RelinkRequest, SITE_DOWN, SiteOverrideRequest,
+    SiteStatusView, UnlinkResponse, assign_stages, classify_site, clear_site_override,
+    default_current_stage, detect_hosting, effective_site_status, is_task_file, link_id,
+    link_summary, move_to_deploy_on_release, owner_sets_hosting, parse_task_items, plan_push,
+    refresh_hosting, releases_from_tags, roots_after_relink, same_repository, set_site_override,
+    site_status_without_check,
 };
 use spekin_store_fs::DocStore;
 use tokio::process::Command;
@@ -40,8 +41,8 @@ const SCAN_MAX_FILES: usize = 20_000;
 const READ_MAX_BYTES: u64 = 256 * 1024;
 /// A git command that runs longer than this is killed.
 const GIT_TIMEOUT: Duration = Duration::from_secs(60);
-/// A live site check that has no answer after this long is down. Anything slower than
-/// `SLOW_AFTER_MS` (3 s) but within this is slow.
+/// A live site check that has no answer after this long is down (owner decision, 12 Dec 2026:
+/// 10 seconds). Anything slower than `SLOW_AFTER_MS` (3 s) but within this is slow.
 const LIVE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Folders never walked into: a walk that enters `node_modules` would bury the real files under
@@ -158,10 +159,22 @@ pub(crate) async fn create(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "project".into());
-    let id = link_id(&folder_name);
-
     let store = registry(&s)?;
-    let existing = store.get::<LinkedProject>(&id).map_err(map_store_error)?;
+    // A folder that is already linked (also under another name, after a Relink) refreshes that
+    // link; otherwise the id comes from the folder name.
+    let canonical = folder.to_string_lossy().into_owned();
+    let by_path = store
+        .list::<LinkedProject>()
+        .map_err(map_store_error)?
+        .into_iter()
+        .find(|link| link.path == canonical);
+    let id = by_path
+        .as_ref()
+        .map_or_else(|| link_id(&folder_name), |link| link.id.clone());
+    let existing = match by_path {
+        Some(link) => Some(link),
+        None => store.get::<LinkedProject>(&id).map_err(map_store_error)?,
+    };
     if let Some(existing) = &existing {
         // An id links to exactly one folder: a different folder claiming the same id is refused,
         // never taken over.
@@ -181,6 +194,7 @@ pub(crate) async fn create(
             existing.description = chosen(description, &existing.description);
             existing.stages = merge_summaries(stages, &existing.stages);
             existing.tasks = tasks;
+            learn_repository(&mut existing, &folder).await;
             existing.hosting = refresh_hosting(hosting, &existing.hosting);
             existing.updated_at = unix_now();
             existing
@@ -198,6 +212,7 @@ pub(crate) async fn create(
             tasks,
             hosting,
             audit: AuditLog::new(),
+            repo_roots: repo_roots(&folder).await,
             created_at: unix_now(),
             updated_at: unix_now(),
         },
@@ -311,16 +326,19 @@ pub(crate) async fn detail(
     let store = registry(&s)?;
     let mut link = load(&store, &params.id)?;
     let folder = PathBuf::from(&link.path);
-    // Opening a project is one of the two moments a release is noticed: the forward-only move.
-    if folder.is_dir()
-        && move_to_deploy_on_release(
+    if folder.is_dir() {
+        // Opening a project is one of the two moments a release is noticed (the forward-only
+        // move), and one of the moments the link learns which repository it is (for Relink).
+        let learned = learn_repository(&mut link, &folder).await;
+        let moved = move_to_deploy_on_release(
             &mut link,
             git_releases(&folder).await.first(),
             unix_now_u64(),
-        )
-    {
-        link.updated_at = unix_now();
-        save(&store, &link)?;
+        );
+        if learned || moved {
+            link.updated_at = unix_now();
+            save(&store, &link)?;
+        }
     }
     let git = if folder.is_dir() {
         Some(git_status(&folder).await)
@@ -532,6 +550,92 @@ pub(crate) async fn live_check(
     link.updated_at = unix_now();
     save(&store, &link)?;
     Ok(Json(link.hosting))
+}
+
+/// Point a link at its folder's new location, chosen by the owner (D-3: never a disk search).
+/// Only a folder of the same repository is accepted. The link keeps its id, stage, hosting,
+/// stage summaries, audit and creation time; the files, task lists and detected hosting facts are
+/// read fresh from the new place, the same way a refresh reads them.
+pub(crate) async fn relink(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    body: Json<RelinkRequest>,
+) -> Result<Json<LinkDetail>, ServerError> {
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    let path = body.0.path;
+    let folder = PathBuf::from(path.trim());
+    if !folder.is_dir() {
+        return Err(ServerError::unprocessable(
+            "folder_not_found",
+            format!("`{path}` is not a folder on this computer"),
+        ));
+    }
+    let folder = folder.canonicalize().map_err(|_| {
+        ServerError::unprocessable("folder_not_found", format!("`{path}` cannot be read"))
+    })?;
+    let new_path = folder.to_string_lossy().into_owned();
+    let others = store.list::<LinkedProject>().map_err(map_store_error)?;
+    if let Some(other) = others
+        .iter()
+        .find(|other| other.id != link.id && other.path == new_path)
+    {
+        return Err(ServerError::conflict(
+            "path_already_linked",
+            format!("`{new_path}` is already linked as `{}`", other.id),
+        ));
+    }
+    let found = repo_roots(&folder).await;
+    same_repository(&link.repo_roots, &found)
+        .map_err(|(code, reason)| ServerError::conflict(code, reason))?;
+
+    let (stages, tasks, hosting) = inspect(&folder);
+    link.path = new_path;
+    link.stages = merge_summaries(stages, &link.stages);
+    link.tasks = tasks;
+    link.hosting = refresh_hosting(hosting, &link.hosting);
+    link.repo_roots = roots_after_relink(&link.repo_roots, &found);
+    move_to_deploy_on_release(
+        &mut link,
+        git_releases(&folder).await.first(),
+        unix_now_u64(),
+    );
+    link.updated_at = unix_now();
+    save(&store, &link)?;
+    let git = Some(git_status(&folder).await);
+    Ok(Json(LinkDetail {
+        entry: LinkedEntry {
+            link,
+            present: true,
+        },
+        git,
+    }))
+}
+
+/// The ids of the repository's root commits, sorted; empty when the folder is not a repository
+/// or has no commits. This is how a link knows which repository it is when its folder has gone.
+async fn repo_roots(folder: &Path) -> Vec<String> {
+    let mut roots: Vec<String> = match run(folder, &["rev-list", "--max-parents=0", "HEAD"]).await {
+        Ok(out) if out.success() => out
+            .text
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect(),
+        _ => Vec::new(),
+    };
+    roots.sort();
+    roots
+}
+
+/// Record which repository the folder holds, when it holds one; returns whether that changed.
+async fn learn_repository(link: &mut LinkedProject, folder: &Path) -> bool {
+    let roots = repo_roots(folder).await;
+    if roots.is_empty() || roots == link.repo_roots {
+        return false;
+    }
+    link.repo_roots = roots;
+    true
 }
 
 /// The status summary of the Deployed view in one read: site status (with the override flag),

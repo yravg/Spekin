@@ -358,6 +358,40 @@ pub fn plan_push(
     ])
 }
 
+/// Body of `POST /api/links/{id}/relink`: the folder's new location, chosen by the owner. Spekin
+/// never searches the disk for a missing folder (D-3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RelinkRequest {
+    pub path: String,
+}
+
+/// Whether a link may move to a folder whose repository has the root commits `found`, given the
+/// repository the link recorded (`stored`). The only refusal is two known repositories with no
+/// root commit in common: a moved folder or a fresh clone shares one and is accepted. Owner,
+/// 12 Dec 2026: a plain folder (not a git repository, `found` empty) may be relinked, and an old
+/// link that never recorded its repository (`stored` empty) accepts the new folder.
+pub fn same_repository(stored: &[String], found: &[String]) -> Result<(), (&'static str, String)> {
+    if stored.is_empty() || found.is_empty() || stored.iter().any(|root| found.contains(root)) {
+        Ok(())
+    } else {
+        Err((
+            "not_same_repo",
+            "the new folder holds a different repository (no root commit in common)".into(),
+        ))
+    }
+}
+
+/// The repository a link records after a Relink: the new folder's, when it is a repository;
+/// otherwise the one already known, so relinking to a plain folder never forgets it.
+pub fn roots_after_relink(stored: &[String], found: &[String]) -> Vec<String> {
+    if found.is_empty() {
+        stored.to_vec()
+    } else {
+        found.to_vec()
+    }
+}
+
 /// Body of `GET /api/links/{id}/summary`: the status summary on top of the Deployed view. Every
 /// field is always sent; one that is not known is `null` (or blank), never left out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -463,6 +497,11 @@ pub struct LinkedProject {
     /// What happened to the link by itself, append-only (for now: the move into `deploy`).
     #[serde(default)]
     pub audit: AuditLog,
+    /// Which git repository this is: the ids of its root commits, learned when it is linked,
+    /// refreshed or opened. Relink accepts only a folder that shares one ([`same_repository`]).
+    /// Empty for a folder that is not a repository, or a record not opened since this existed.
+    #[serde(default)]
+    pub repo_roots: Vec<String>,
     /// UTC Unix seconds, stamped by the writer on create and on every change.
     pub created_at: i64,
     pub updated_at: i64,
@@ -1075,6 +1114,7 @@ mod tests {
             hosting: LinkedHosting::default(),
             tasks: Vec::new(),
             audit: AuditLog::new(),
+            repo_roots: Vec::new(),
             created_at: 0,
             updated_at: 0,
         }
@@ -1460,5 +1500,46 @@ mod tests {
         )
         .expect_err("nothing to push");
         assert_eq!(none.code, "nothing_to_push");
+    }
+
+    fn roots(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn relink_accepts_a_folder_of_the_same_repository_only() {
+        // Same root commit: the same repository, moved or cloned again.
+        assert!(same_repository(&roots(&["aaa"]), &roots(&["aaa"])).is_ok());
+        // A history that gained a second root still shares the first.
+        assert!(same_repository(&roots(&["aaa"]), &roots(&["bbb", "aaa"])).is_ok());
+        // Another repository.
+        let other = same_repository(&roots(&["aaa"]), &roots(&["ccc"])).expect_err("refused");
+        assert_eq!(other.0, "not_same_repo");
+        // Owner, 12 Dec 2026: a plain folder (not a git repository) may be relinked.
+        assert!(same_repository(&roots(&["aaa"]), &[]).is_ok());
+        assert!(same_repository(&[], &[]).is_ok());
+        // Owner, 12 Dec 2026: an old link that never recorded its repository accepts the new
+        // folder (which then records it).
+        assert!(same_repository(&[], &roots(&["aaa"])).is_ok());
+    }
+
+    #[test]
+    fn relink_records_the_new_repository_and_never_forgets_a_known_one() {
+        assert_eq!(roots_after_relink(&[], &roots(&["aaa"])), roots(&["aaa"]));
+        assert_eq!(
+            roots_after_relink(&roots(&["aaa"]), &roots(&["aaa", "bbb"])),
+            roots(&["aaa", "bbb"])
+        );
+        // Relinked to a plain folder: the known repository stays recorded.
+        assert_eq!(roots_after_relink(&roots(&["aaa"]), &[]), roots(&["aaa"]));
+    }
+
+    #[test]
+    fn a_record_written_before_repo_roots_existed_loads_with_none() {
+        let old = r#"{"id":"demo","name":"Demo","description":"","path":"/tmp/demo",
+            "stages":[],"hosting":{"provider":"","url":"","status":"","last_checked":""},
+            "tasks":[],"created_at":1,"updated_at":1}"#;
+        let link: LinkedProject = serde_json::from_str(old).expect("old record loads");
+        assert!(link.repo_roots.is_empty());
     }
 }

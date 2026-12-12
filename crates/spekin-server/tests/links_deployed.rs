@@ -739,3 +739,197 @@ async fn a_rejected_push_is_reported_and_never_forced() {
         "the remote was rewritten"
     );
 }
+
+async fn relink(
+    client: &reqwest::Client,
+    base: &str,
+    id: &str,
+    path: &Path,
+) -> (StatusCode, Value) {
+    let resp = client
+        .post(format!("{base}/api/links/{id}/relink"))
+        .json(&json!({ "path": path.to_string_lossy() }))
+        .send()
+        .await
+        .expect("relink request");
+    let status = resp.status();
+    (status, resp.json().await.expect("relink body"))
+}
+
+/// Ticket 07: a folder that moved is "not found" until the owner relinks it; Relink keeps the id,
+/// the stage, the hosting and the history, and accepts only a folder of the same repository.
+#[tokio::test]
+async fn relink_points_a_moved_project_at_its_new_folder_and_keeps_everything() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let home = tempfile::TempDir::new().expect("home temp dir");
+    let old_dir = home.path().join("demo-app");
+    std::fs::create_dir(&old_dir).expect("mkdir");
+    make_repo(&old_dir);
+    git(&old_dir, &["tag", "v1.0"]);
+
+    let (_server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, &old_dir).await;
+    set_url(&client, &base, &id, "https://demo.example").await;
+    let (_, before) = get_json(&client, &format!("{base}/api/links/{id}")).await;
+    assert_eq!(
+        before["entry"]["link"]["current_stage"], "deploy",
+        "{before}"
+    );
+
+    // The folder moves: the project says so, and reads refuse with folder_not_found.
+    let new_dir = home.path().join("moved").join("demo-app-renamed");
+    std::fs::create_dir_all(new_dir.parent().expect("parent")).expect("mkdir");
+    std::fs::rename(&old_dir, &new_dir).expect("move the folder");
+    let (_, body) = get_json(&client, &format!("{base}/api/links/{id}")).await;
+    assert_eq!(body["entry"]["present"], false, "{body}");
+    let (status, body) = get_json(&client, &format!("{base}/api/links/{id}/files")).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "folder_not_found", "{body}");
+
+    // Another repository is refused with a reason, and the record is unchanged.
+    let other = tempfile::TempDir::new().expect("other temp dir");
+    git_at(
+        other.path(),
+        &["init", "-q", "-b", "main"],
+        "2026-12-01T10:00:00Z",
+    );
+    std::fs::write(other.path().join("x.txt"), "x\n").expect("write");
+    git(other.path(), &["add", "-A"]);
+    git_at(
+        other.path(),
+        &["commit", "-q", "-m", "other"],
+        "2026-11-01T10:00:00Z",
+    );
+    let (status, body) = relink(&client, &base, &id, other.path()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "not_same_repo", "{body}");
+
+    // A path that is not a folder.
+    let (status, body) = relink(&client, &base, &id, &home.path().join("nowhere")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["code"], "folder_not_found", "{body}");
+
+    // The same repository at its new place: same id, present again, everything kept.
+    let (status, body) = relink(&client, &base, &id, &new_dir).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let link_after = &body["entry"]["link"];
+    assert_eq!(body["entry"]["present"], true, "{body}");
+    assert_eq!(link_after["id"], id.as_str(), "{body}");
+    let canonical = std::fs::canonicalize(&new_dir).expect("canonical");
+    assert_eq!(
+        link_after["path"],
+        canonical.to_string_lossy().as_ref(),
+        "{body}"
+    );
+    assert_eq!(link_after["current_stage"], "deploy", "{body}");
+    assert_eq!(
+        link_after["hosting"]["url"], "https://demo.example",
+        "{body}"
+    );
+    assert_eq!(
+        link_after["audit"], before["entry"]["link"]["audit"],
+        "{body}"
+    );
+    assert_eq!(
+        link_after["created_at"], before["entry"]["link"]["created_at"],
+        "{body}"
+    );
+    let (status, _) = get_json(&client, &format!("{base}/api/links/{id}/files")).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Refreshing the relinked folder (linking its new path again) is the same link, not a new one.
+    assert_eq!(link(&client, &base, &new_dir).await, id);
+    let (_, list) = get_json(&client, &format!("{base}/api/links")).await;
+    assert_eq!(list["links"].as_array().map(Vec::len), Some(1), "{list}");
+
+    // A folder another link already points at is refused.
+    let second = tempfile::TempDir::new().expect("second temp dir");
+    git(
+        second.path(),
+        &["clone", "-q", &new_dir.to_string_lossy(), "."],
+    );
+    let second_id = link(&client, &base, second.path()).await;
+    assert_ne!(second_id, id);
+    let (status, body) = relink(&client, &base, &id, second.path()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "path_already_linked", "{body}");
+}
+
+/// Ticket 07 (owner, 12 Dec 2026): a plain folder that is not a git repository can be relinked,
+/// and relinking a repository's link to a plain folder keeps the repository it knew.
+#[tokio::test]
+async fn relink_accepts_a_plain_folder() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let home = tempfile::TempDir::new().expect("home temp dir");
+    let old_dir = home.path().join("notes");
+    std::fs::create_dir(&old_dir).expect("mkdir");
+    std::fs::write(old_dir.join("plan.md"), "# plan\n").expect("write");
+    let (_server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, &old_dir).await;
+
+    let new_dir = home.path().join("notes-moved");
+    std::fs::rename(&old_dir, &new_dir).expect("move the folder");
+    let (status, body) = relink(&client, &base, &id, &new_dir).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["entry"]["present"], true, "{body}");
+    assert_eq!(body["entry"]["link"]["id"], id.as_str(), "{body}");
+    assert_eq!(body["entry"]["link"]["repo_roots"], json!([]), "{body}");
+
+    // A repository's link relinked to a plain folder: accepted, and the known repository stays.
+    let repo = home.path().join("app");
+    std::fs::create_dir(&repo).expect("mkdir");
+    make_repo(&repo);
+    let root = git(&repo, &["rev-list", "--max-parents=0", "HEAD"]);
+    let repo_id = link(&client, &base, &repo).await;
+    let plain = tempfile::TempDir::new().expect("plain temp dir");
+    let (status, body) = relink(&client, &base, &repo_id, plain.path()).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["entry"]["link"]["repo_roots"], json!([root]), "{body}");
+}
+
+/// Ticket 07 (owner, 12 Dec 2026): an old link that never recorded its repository accepts the
+/// new folder and records its repository from then on.
+#[tokio::test]
+async fn relink_of_an_old_link_records_the_new_folders_repository() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let home = tempfile::TempDir::new().expect("home temp dir");
+    let old_dir = home.path().join("legacy");
+    std::fs::create_dir(&old_dir).expect("mkdir");
+    make_repo(&old_dir);
+    let root = git(&old_dir, &["rev-list", "--max-parents=0", "HEAD"]);
+
+    let (server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, &old_dir).await;
+    drop(server);
+    // Make it an old record: written before `repo_roots` existed.
+    let record_path = data.path().join("links").join(format!("{id}.json"));
+    let mut record: Value =
+        serde_json::from_str(&std::fs::read_to_string(&record_path).expect("read record"))
+            .expect("record json");
+    record.as_object_mut().expect("object").remove("repo_roots");
+    std::fs::write(&record_path, record.to_string()).expect("write record");
+    // The folder moves before the link is opened again, so it never learns its repository.
+    let new_dir = home.path().join("legacy-moved");
+    std::fs::rename(&old_dir, &new_dir).expect("move the folder");
+
+    let (_server, client, base) = start_server(data.path()).await;
+    let (_, before) = get_json(&client, &format!("{base}/api/links/{id}")).await;
+    assert_eq!(before["entry"]["link"]["repo_roots"], json!([]), "{before}");
+    let (status, body) = relink(&client, &base, &id, &new_dir).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["entry"]["link"]["repo_roots"], json!([root]), "{body}");
+
+    // From now on another repository is refused.
+    let other = tempfile::TempDir::new().expect("other temp dir");
+    git(other.path(), &["init", "-q", "-b", "main"]);
+    std::fs::write(other.path().join("x.txt"), "x\n").expect("write");
+    git(other.path(), &["add", "-A"]);
+    git_at(
+        other.path(),
+        &["commit", "-q", "-m", "other"],
+        "2026-11-01T10:00:00Z",
+    );
+    let (status, body) = relink(&client, &base, &id, other.path()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "not_same_repo", "{body}");
+}
