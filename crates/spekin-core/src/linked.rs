@@ -246,6 +246,48 @@ pub fn clear_site_override(hosting: &mut LinkedHosting) {
     hosting.override_status.clear();
 }
 
+/// Body of `GET /api/links/{id}/summary`: the status summary on top of the Deployed view. Every
+/// field is always sent; one that is not known is `null` (or blank), never left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LinkSummary {
+    /// False when the linked folder is gone; the git fields are then `null`.
+    pub present: bool,
+    /// The project's stage, one of [`LINKED_STAGE_ORDER`].
+    pub current_stage: String,
+    /// The site status that shows, with the override flag and the last measurement.
+    pub site: SiteStatusView,
+    /// The live site address; blank when none is set.
+    pub site_url: String,
+    /// The newest release; `null` when the folder has none (or is gone).
+    pub latest_release: Option<LinkedRelease>,
+    /// UTC Unix seconds of the newest commit on the upstream (remote-tracking) branch (owner,
+    /// 12 Dec 2026); `null` when there is no upstream, no repository or no folder.
+    pub last_push: Option<i64>,
+    /// How many files `git status` reports changed or new; `null` when there is no repository
+    /// or no folder.
+    pub uncommitted: Option<i64>,
+}
+
+/// Put the summary together from the record and what the folder's git reported.
+pub fn link_summary(
+    link: &LinkedProject,
+    present: bool,
+    latest_release: Option<LinkedRelease>,
+    last_push: Option<i64>,
+    uncommitted: Option<i64>,
+) -> LinkSummary {
+    LinkSummary {
+        present,
+        current_stage: link.current_stage.clone(),
+        site: effective_site_status(&link.hosting),
+        site_url: link.hosting.url.clone(),
+        latest_release,
+        last_push,
+        uncommitted,
+    }
+}
+
 /// Hosting after a refresh (linking the same folder again): the repository's facts are read
 /// fresh, but the owner's address always wins over a detected one (owner, 12 Dec 2026), and the
 /// last check (and anything else Spekin measured or the owner chose) is kept.
@@ -1119,5 +1161,47 @@ mod tests {
         assert_eq!(view.status, SITE_NOT_SET);
         assert!(!view.overridden);
         assert_eq!(view.measured, "");
+    }
+
+    #[test]
+    fn every_summary_field_is_present_or_explicitly_empty() {
+        let link = project("planning");
+        let empty = link_summary(&link, false, None, None, None);
+        let json = serde_json::to_value(&empty).expect("serialise");
+        for key in [
+            "present",
+            "current_stage",
+            "site",
+            "site_url",
+            "latest_release",
+            "last_push",
+            "uncommitted",
+        ] {
+            assert!(json.get(key).is_some(), "`{key}` is missing: {json}");
+        }
+        assert_eq!(json["latest_release"], serde_json::Value::Null);
+        assert_eq!(json["last_push"], serde_json::Value::Null);
+        assert_eq!(json["uncommitted"], serde_json::Value::Null);
+        assert_eq!(json["site"]["status"], SITE_NOT_SET);
+        assert_eq!(json["present"], false);
+
+        let mut released = project("deploy");
+        released.hosting = hosting("https://x.example", true);
+        released.hosting.status = SITE_DOWN.into();
+        released.hosting.override_status = SITE_UP.into();
+        let full = link_summary(
+            &released,
+            true,
+            Some(tag("v1.0", "abc", 7, "notes")),
+            Some(1_796_119_200),
+            Some(2),
+        );
+        assert_eq!(full.current_stage, "deploy");
+        assert_eq!(full.site.status, SITE_UP);
+        assert!(full.site.overridden);
+        assert_eq!(full.site_url, "https://x.example");
+        assert_eq!(full.latest_release.map(|r| r.tag), Some("v1.0".into()));
+        assert_eq!(full.last_push, Some(1_796_119_200));
+        assert_eq!(full.uncommitted, Some(2));
     }
 }

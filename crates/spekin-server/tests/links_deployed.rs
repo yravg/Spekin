@@ -524,3 +524,86 @@ async fn an_override_survives_a_recheck_and_a_restart_until_cleared() {
         json!({ "status": "down", "overridden": false, "measured": "down" })
     );
 }
+
+/// A bare repository in `remote` as `origin` of `dir`, with `main` pushed and tracking it.
+fn add_upstream(dir: &Path, remote: &Path) {
+    git(remote, &["init", "-q", "--bare", "-b", "main"]);
+    git(dir, &["remote", "add", "origin", &remote.to_string_lossy()]);
+    git(dir, &["push", "-q", "-u", "origin", "main"]);
+}
+
+/// Ticket 05: one read gives site status (with the override flag), latest release, last push
+/// (the newest commit time on the upstream branch) and uncommitted changes; nothing is missing.
+#[tokio::test]
+async fn the_summary_gives_every_field_or_an_explicit_empty() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    let remote = tempfile::TempDir::new().expect("remote temp dir");
+    make_repo(project.path());
+
+    let (_server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, project.path()).await;
+    let summary_url = format!("{base}/api/links/{id}/summary");
+
+    // A repository with no upstream, no release and no address.
+    let (status, s) = get_json(&client, &summary_url).await;
+    assert_eq!(status, StatusCode::OK, "{s}");
+    assert_eq!(
+        s,
+        json!({
+            "present": true,
+            "current_stage": "planning",
+            "site": { "status": "not_set", "overridden": false, "measured": "" },
+            "site_url": "",
+            "latest_release": null,
+            "last_push": null,
+            "uncommitted": 0,
+        })
+    );
+
+    // Pushed once (2026-12-01T10:00:00Z), then a later local commit that is not pushed, a
+    // release, a changed file, and an override.
+    add_upstream(project.path(), remote.path());
+    std::fs::write(project.path().join("later.txt"), "later\n").expect("write");
+    git(project.path(), &["add", "-A"]);
+    git_at(
+        project.path(),
+        &["commit", "-q", "-m", "not pushed"],
+        "2026-12-05T10:00:00Z",
+    );
+    git(project.path(), &["tag", "v1.0.0"]);
+    std::fs::write(project.path().join("dirty.txt"), "dirty\n").expect("write");
+    set_url(&client, &base, &id, "https://site.example").await;
+    client
+        .put(format!("{base}/api/links/{id}/live/override"))
+        .json(&json!({ "status": "down" }))
+        .send()
+        .await
+        .expect("override");
+
+    let (_, s) = get_json(&client, &summary_url).await;
+    assert_eq!(s["present"], true, "{s}");
+    assert_eq!(s["latest_release"]["tag"], "v1.0.0", "{s}");
+    assert_eq!(
+        s["last_push"], 1_796_119_200,
+        "last push is the upstream's newest commit: {s}"
+    );
+    assert_eq!(s["uncommitted"], 1, "{s}");
+    assert_eq!(s["site"]["status"], "down", "{s}");
+    assert_eq!(s["site"]["overridden"], true, "{s}");
+    assert_eq!(s["site_url"], "https://site.example", "{s}");
+
+    // The folder has gone: still one answer, with the git fields explicitly empty.
+    let gone = tempfile::TempDir::new().expect("gone temp dir");
+    let gone_dir = gone.path().join("gone-project");
+    std::fs::create_dir(&gone_dir).expect("mkdir");
+    let gone_id = link(&client, &base, &gone_dir).await;
+    std::fs::remove_dir(&gone_dir).expect("remove");
+    let (status, s) = get_json(&client, &format!("{base}/api/links/{gone_id}/summary")).await;
+    assert_eq!(status, StatusCode::OK, "{s}");
+    assert_eq!(s["present"], false, "{s}");
+    assert_eq!(s["latest_release"], Value::Null, "{s}");
+    assert_eq!(s["last_push"], Value::Null, "{s}");
+    assert_eq!(s["uncommitted"], Value::Null, "{s}");
+    assert_eq!(s["site"]["status"], "not_set", "{s}");
+}

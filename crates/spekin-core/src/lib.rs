@@ -93,14 +93,14 @@ pub use ledger::{
 };
 pub use linked::{
     DEPLOY_STAGE, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
-    LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
+    LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkSummary, LinkUpdateRequest, LinkedEntry,
     LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile, LinkedTaskItem,
     LinksResponse, ReleasesResponse, SITE_DOWN, SITE_NOT_SET, SITE_SLOW, SITE_UP, SLOW_AFTER_MS,
     SiteOverrideRequest, SiteStatusView, TASK_FILE_NAMES, UnlinkResponse, assign_stages,
     classify_site, clear_site_override, default_current_stage, detect_hosting,
-    effective_site_status, is_task_file, link_id, move_to_deploy_on_release, owner_sets_hosting,
-    parse_task_items, refresh_hosting, release_version, releases_from_tags, set_site_override,
-    site_status_without_check, stage_of_path,
+    effective_site_status, is_task_file, link_id, link_summary, move_to_deploy_on_release,
+    owner_sets_hosting, parse_task_items, refresh_hosting, release_version, releases_from_tags,
+    set_site_override, site_status_without_check, stage_of_path,
 };
 pub use live::{
     CheckProjectRequest, IDEA_MAX_CHARS, IDEA_MIN_CHARS, InitProjectRequest, LiveProjectError,

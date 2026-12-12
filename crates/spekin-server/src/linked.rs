@@ -17,12 +17,12 @@ use axum::{
 use serde::Deserialize;
 use spekin_core::{
     AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
-    LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
+    LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkSummary, LinkUpdateRequest, LinkedEntry,
     LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse,
     ReleasesResponse, SITE_DOWN, SiteOverrideRequest, SiteStatusView, UnlinkResponse,
     assign_stages, classify_site, clear_site_override, default_current_stage, detect_hosting,
-    effective_site_status, is_task_file, link_id, move_to_deploy_on_release, owner_sets_hosting,
-    parse_task_items, refresh_hosting, releases_from_tags, set_site_override,
+    effective_site_status, is_task_file, link_id, link_summary, move_to_deploy_on_release,
+    owner_sets_hosting, parse_task_items, refresh_hosting, releases_from_tags, set_site_override,
     site_status_without_check,
 };
 use spekin_store_fs::DocStore;
@@ -485,6 +485,43 @@ pub(crate) async fn live_check(
     link.updated_at = unix_now();
     save(&store, &link)?;
     Ok(Json(link.hosting))
+}
+
+/// The status summary of the Deployed view in one read: site status (with the override flag),
+/// latest release, last push and uncommitted changes. A folder that has gone still answers, with
+/// its git fields `null`, so the view can show the folder banner beside what the record knows.
+pub(crate) async fn summary(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<LinkSummary>, ServerError> {
+    let store = registry(&s)?;
+    let link = load(&store, &params.id)?;
+    let folder = PathBuf::from(&link.path);
+    if !folder.is_dir() {
+        return Ok(Json(link_summary(&link, false, None, None, None)));
+    }
+    let status = git_status(&folder).await;
+    if !status.is_repo {
+        return Ok(Json(link_summary(&link, true, None, None, None)));
+    }
+    let latest = git_releases(&folder).await.into_iter().next();
+    let uncommitted = i64::try_from(status.files.len()).unwrap_or(i64::MAX);
+    Ok(Json(link_summary(
+        &link,
+        true,
+        latest,
+        last_push(&folder).await,
+        Some(uncommitted),
+    )))
+}
+
+/// "Last push" (owner, 12 Dec 2026): the commit time of the newest commit on the upstream
+/// (remote-tracking) branch; `None` without an upstream.
+async fn last_push(folder: &Path) -> Option<i64> {
+    match run(folder, &["log", "-1", "--format=%ct", "@{upstream}", "--"]).await {
+        Ok(out) if out.success() => out.text.trim().parse().ok(),
+        _ => None,
+    }
 }
 
 /// The owner overrides the site status by hand; it stays, marked as an override, until cleared.
