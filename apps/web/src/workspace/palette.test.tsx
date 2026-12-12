@@ -110,7 +110,7 @@ describe('command palette', () => {
     await type('ticket detail');
     expect(pal()!.querySelector('[role="option"]')?.textContent).toContain('S16');
     await press('Escape');
-    await act(async () => new Promise((r) => requestAnimationFrame(() => r(null))));
+    await act(async () => new Promise<void>((r) => requestAnimationFrame(() => r())));
     expect(document.activeElement).toBe(b);
     b.remove();
   });
