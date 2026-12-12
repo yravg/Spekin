@@ -4,6 +4,7 @@ Spekin takes an idea through eight stages to working software, using one living 
 
 ## Where the work stands
 
+- **Live site, 12 Dec:** the demo projects stay beside your own in live mode and open the Meranti Yard sample (PR #178, owner rule). Linking an existing folder has no board yet; a wireframe waits for the owner (PR #179). [docs/handoff/live-demos-link.md](docs/handoff/live-demos-link.md).
 - **Own engine (ADR 0010, 12 Dec):** OpenDesign is gone (no daemon, no submodule). `npm run app` runs Spekin's own screens on the Rust server alone; Home, New project and a Planning run work end to end. The 0009 notes below are history. Read [docs/handoff/own-engine.md](docs/handoff/own-engine.md) first.
 - **Canvas:** done. 14 boards, 81 states, 212 features (`docs/design/spekin-canvas`). S40 Skills library was added 23 Nov; the S35 offline state (F378) brought the count to 81.
 - **PRD:** canonical v0.2.3 (`inputs/Spekin-PRD-v0.2.3.md`). The latest review is triaged in `docs/handoff/incoming/2026-11-23-review-supplement-v1.0.md`.
