@@ -2,6 +2,26 @@
 
 Only this lane edits this file. Write here before you stop working.
 
+## IMP-76 to IMP-83 · Linked projects reaching Deployed (core lane, Claude Opus 5.5 worker) — 12 Dec 2026
+
+**Status:** tickets 01 to 07 `done, part open` (PRs #169 to #175; only the inherited CI parity step fails, removed by #176 on the owner's 12 Dec decision); IMP-83 (ticket 08) `blocked` on boards. State per ticket: the handoff. **Spec:** PR #168, `docs/handoff/incoming/2026-12-11-claude-linked-projects-deployed.md` on branch `claude/linked-projects-deployed-spec` (the owner accepted it on 12 Dec). **Handoff:** [docs/handoff/linked-deployed.md](../linked-deployed.md).
+**Base:** `feat/import-existing-project` (fmt commit `f326ef9` on top of `4ab9ae7`). There is one PR per ticket. They are stacked in ticket order and every PR's base is `feat/import-existing-project`, so merge them in order, with merge commits.
+
+| Card | Ticket | What | Branch |
+|---|---|---|---|
+| IMP-76 | 01 | Release list from a linked project's tags (`GET /api/links/{id}/releases`) | `lnk-01-releases` |
+| IMP-77 | 02 | `current_stage` on `LinkedProject`; an automatic, forward-only move into `deploy` on the first release, with one audit entry | `lnk-02-stage` |
+| IMP-78 | 03 | Live site address (the owner's address wins) and an on-demand check: up, slow (over 3 s), down, not set | `lnk-03-live` |
+| IMP-79 | 04 | Manual site status override, kept until the owner clears it | `lnk-04-override` |
+| IMP-80 | 05 | Status summary read: site status, latest release, last push, uncommitted changes | `lnk-05-summary` |
+| IMP-81 | 06 | Safe push: the current branch to its own upstream, with the confirmed branch and count, never forced; ADR 0011 | `lnk-06-push` |
+| IMP-82 | 07 | Relink to a new folder: same id and history; refused only for another repository (plain folders and old links accepted, owner 12 Dec) | `lnk-07-relink` |
+| IMP-83 | 08 | Screens: Deployed view, folder banner, push prompt | `blocked` on boards (house rule 2) |
+
+**Files these cards own:** `crates/spekin-core/src/linked.rs`, `crates/spekin-core/src/lib.rs` (re-exports), `crates/spekin-core/src/audit.rs` (one new action), `crates/spekin-server/src/linked.rs`, `crates/spekin-server/src/lib.rs` (route lines only), `crates/spekin-server/tests/links*.rs`, `packages/contracts/src/generated/*` and `packages/contracts/src/index.ts` (generated types), `docs/adr/0011-*`, this card, and `docs/handoff/linked-deployed.md`. No UI.
+
+**Owner rulings used (12 Dec):** a detected site address fills `url` only while the owner has not set one, and the owner's address always wins. "Last push" is the commit time of the newest commit on the upstream (remote-tracking) branch.
+
 ## IMP-43 · Skills audit client (core lane, hy4) — 24 Nov 2026
 
 **Status:** `done`. **Branch:** `imp-43-skills-audit` (base `origin/main`), one PR.

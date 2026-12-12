@@ -9,6 +9,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::audit::{AuditAction, AuditEvent, AuditLog};
+
 /// The eight canonical stage ids, in header order (the same list [`crate::StageId`] carries). A
 /// linked folder gets the same eight stages an imported project would; the detector only decides
 /// which of the folder's files each stage shows.
@@ -132,15 +134,340 @@ pub struct LinkedStage {
     pub files: Vec<String>,
 }
 
-/// Hosting facts confirmed by the repository itself. Every field stays blank where the repo does
-/// not confirm it; the linker never guesses a provider or invents a URL.
+/// Hosting facts confirmed by the repository itself, plus the one live site address and its last
+/// check. Every detected field stays blank where the repo does not confirm it; the linker never
+/// guesses a provider or invents a URL.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct LinkedHosting {
     pub provider: String,
+    /// The live site address: the owner's, or (only while the owner has set none) the one the
+    /// repository wrote down (`package.json` `homepage`, `CNAME`).
     pub url: String,
+    /// The last measured status: [`SITE_UP`], [`SITE_SLOW`], [`SITE_DOWN`] or
+    /// [`SITE_NOT_SET`]; blank until the first check.
     pub status: String,
+    /// When the last check ran, as an HTTP date (`Sat, 12 Dec 2026 05:00:00 GMT`); blank until then.
     pub last_checked: String,
+    /// True when the owner set `url`; a detected address never replaces it.
+    #[serde(default)]
+    pub url_by_owner: bool,
+    /// How long the last check took to answer, in milliseconds; 0 when it got no answer.
+    #[serde(default)]
+    pub response_ms: i64,
+    /// The status the owner chose by hand ([`SITE_UP`], [`SITE_SLOW`] or [`SITE_DOWN`]); blank
+    /// when there is none. While set it is what shows, marked as an override; checks never change
+    /// it, and it stays until the owner clears it.
+    #[serde(default)]
+    pub override_status: String,
+}
+
+/// A check status: the site answered 2xx or 3xx within [`SLOW_AFTER_MS`].
+pub const SITE_UP: &str = "up";
+/// A check status: the site answered 2xx or 3xx, but after more than [`SLOW_AFTER_MS`].
+pub const SITE_SLOW: &str = "slow";
+/// A check status: an error, no answer in time, or a 4xx/5xx (or any other) answer.
+pub const SITE_DOWN: &str = "down";
+/// A check status: there is no site address, which is never read as down.
+pub const SITE_NOT_SET: &str = "not_set";
+/// Slower than this is slow (owner, 11 Dec 2026: "slow means over 3 seconds").
+pub const SLOW_AFTER_MS: u64 = 3_000;
+
+/// What one check means: `code` is the HTTP status the address answered with (no redirect is
+/// followed), or `None` when it gave no answer; `elapsed_ms` is how long the answer took.
+pub fn classify_site(code: Option<u16>, elapsed_ms: u64) -> &'static str {
+    match code {
+        Some(200..=399) if elapsed_ms <= SLOW_AFTER_MS => SITE_UP,
+        Some(200..=399) => SITE_SLOW,
+        _ => SITE_DOWN,
+    }
+}
+
+/// The status a check gives without any request: `not_set` for a blank address, so an unset
+/// address never reads as an outage. `None` means there is an address to check.
+pub fn site_status_without_check(url: &str) -> Option<&'static str> {
+    url.trim().is_empty().then_some(SITE_NOT_SET)
+}
+
+/// The site status as the summary and the Live tab show it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SiteStatusView {
+    /// What shows: the owner's override when there is one, else the last measured status, else
+    /// [`SITE_NOT_SET`] when there is no address; blank when there is an address not yet checked.
+    pub status: String,
+    /// True when `status` is the owner's override, not a measurement (the view shows a badge).
+    pub overridden: bool,
+    /// The last measured status, kept while an override shows; blank until the first check.
+    pub measured: String,
+}
+
+/// Body of `PUT /api/links/{id}/live/override`: the status the owner chose.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SiteOverrideRequest {
+    pub status: String,
+}
+
+/// Which status shows, and whether it is the owner's override.
+pub fn effective_site_status(hosting: &LinkedHosting) -> SiteStatusView {
+    let measured = hosting.status.clone();
+    if !hosting.override_status.is_empty() {
+        return SiteStatusView {
+            status: hosting.override_status.clone(),
+            overridden: true,
+            measured,
+        };
+    }
+    let status = site_status_without_check(&hosting.url)
+        .map(str::to_string)
+        .unwrap_or_else(|| measured.clone());
+    SiteStatusView {
+        status,
+        overridden: false,
+        measured,
+    }
+}
+
+/// Set the owner's override. Only up, slow or down can be chosen; anything else is refused and
+/// changes nothing.
+pub fn set_site_override(hosting: &mut LinkedHosting, status: &str) -> Result<(), String> {
+    if ![SITE_UP, SITE_SLOW, SITE_DOWN].contains(&status) {
+        return Err(format!(
+            "`{status}` is not a status the owner can choose: up, slow or down"
+        ));
+    }
+    hosting.override_status = status.to_string();
+    Ok(())
+}
+
+/// Clear the owner's override: the last measured status shows again.
+pub fn clear_site_override(hosting: &mut LinkedHosting) {
+    hosting.override_status.clear();
+}
+
+/// Body of `POST /api/links/{id}/git/push`: what the owner saw and confirmed in the push prompt,
+/// taken from `GitStatus` (ADR 0011). If either no longer matches, the push asks again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct GitPushRequest {
+    /// The current branch the prompt named.
+    pub branch: String,
+    /// How many commits the prompt said would go (`GitStatus.ahead`).
+    pub ahead: i64,
+}
+
+/// A refused push: why, and what the folder shows now, so the prompt can ask again with the
+/// current branch and count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PushRefusal {
+    /// `not_a_repository`, `detached_head`, `no_upstream`, `unsafe_upstream`,
+    /// `push_confirm_stale` or `nothing_to_push`.
+    pub code: String,
+    pub reason: String,
+    /// The current branch, now.
+    pub branch: String,
+    /// The current number of commits ahead of the upstream, now.
+    pub ahead: i64,
+}
+
+/// The current branch's configured upstream, as git's own config names it:
+/// `branch.<name>.remote` and `branch.<name>.merge`. Blank when there is none.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PushUpstream {
+    pub remote: String,
+    pub merge: String,
+}
+
+/// The push guard (owner, 11 Dec 2026; ADR 0011): the git arguments that push the current branch
+/// to its own configured upstream and nothing else, never forced, never with tags or submodules,
+/// and only when the branch and count the owner confirmed still match. Anything else is refused
+/// with a reason and the current branch and count.
+pub fn plan_push(
+    status: &GitStatus,
+    upstream: &PushUpstream,
+    confirmed: &GitPushRequest,
+) -> Result<Vec<String>, PushRefusal> {
+    let refuse = |code: &str, reason: String| PushRefusal {
+        code: code.to_string(),
+        reason,
+        branch: status.branch.clone(),
+        ahead: status.ahead,
+    };
+    if !status.is_repo {
+        return Err(refuse(
+            "not_a_repository",
+            "this folder is not a git repository".into(),
+        ));
+    }
+    if status.branch.is_empty() {
+        return Err(refuse(
+            "detached_head",
+            "HEAD is not on a branch, so there is no current branch to push".into(),
+        ));
+    }
+    if status.upstream.is_empty()
+        || upstream.remote.is_empty()
+        || upstream.remote == "."
+        || upstream.merge.is_empty()
+    {
+        return Err(refuse(
+            "no_upstream",
+            format!(
+                "`{}` has no upstream branch on a remote; Spekin never creates one",
+                status.branch
+            ),
+        ));
+    }
+    if upstream.remote.starts_with('-')
+        || upstream.remote.contains(char::is_whitespace)
+        || !upstream.merge.starts_with("refs/heads/")
+        || status.branch.starts_with('-')
+    {
+        return Err(refuse(
+            "unsafe_upstream",
+            format!(
+                "the upstream `{}` `{}` is not a plain remote branch",
+                upstream.remote, upstream.merge
+            ),
+        ));
+    }
+    if confirmed.branch != status.branch || confirmed.ahead != status.ahead {
+        return Err(refuse(
+            "push_confirm_stale",
+            format!(
+                "the prompt said {} commit(s) on `{}`; the folder now has {} on `{}`: confirm again",
+                confirmed.ahead, confirmed.branch, status.ahead, status.branch
+            ),
+        ));
+    }
+    if status.ahead <= 0 {
+        return Err(refuse(
+            "nothing_to_push",
+            format!("`{}` has no commits that its upstream lacks", status.branch),
+        ));
+    }
+    Ok(vec![
+        "-c".into(),
+        "push.followTags=false".into(),
+        "push".into(),
+        "--recurse-submodules=no".into(),
+        upstream.remote.clone(),
+        format!("refs/heads/{}:{}", status.branch, upstream.merge),
+    ])
+}
+
+/// Body of `POST /api/links/{id}/relink`: the folder's new location, chosen by the owner. Spekin
+/// never searches the disk for a missing folder (D-3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RelinkRequest {
+    pub path: String,
+}
+
+/// Whether a link may move to a folder whose repository has the root commits `found`, given the
+/// repository the link recorded (`stored`). The only refusal is two known repositories with no
+/// root commit in common: a moved folder or a fresh clone shares one and is accepted. Owner,
+/// 12 Dec 2026: a plain folder (not a git repository, `found` empty) may be relinked, and an old
+/// link that never recorded its repository (`stored` empty) accepts the new folder.
+pub fn same_repository(stored: &[String], found: &[String]) -> Result<(), (&'static str, String)> {
+    if stored.is_empty() || found.is_empty() || stored.iter().any(|root| found.contains(root)) {
+        Ok(())
+    } else {
+        Err((
+            "not_same_repo",
+            "the new folder holds a different repository (no root commit in common)".into(),
+        ))
+    }
+}
+
+/// The repository a link records after a Relink: the new folder's, when it is a repository;
+/// otherwise the one already known, so relinking to a plain folder never forgets it.
+pub fn roots_after_relink(stored: &[String], found: &[String]) -> Vec<String> {
+    if found.is_empty() {
+        stored.to_vec()
+    } else {
+        found.to_vec()
+    }
+}
+
+/// Body of `GET /api/links/{id}/summary`: the status summary on top of the Deployed view. Every
+/// field is always sent; one that is not known is `null` (or blank), never left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LinkSummary {
+    /// False when the linked folder is gone; the git fields are then `null`.
+    pub present: bool,
+    /// The project's stage, one of [`LINKED_STAGE_ORDER`].
+    pub current_stage: String,
+    /// The site status that shows, with the override flag and the last measurement.
+    pub site: SiteStatusView,
+    /// The live site address; blank when none is set.
+    pub site_url: String,
+    /// The newest release; `null` when the folder has none (or is gone).
+    pub latest_release: Option<LinkedRelease>,
+    /// UTC Unix seconds of the newest commit on the upstream (remote-tracking) branch (owner,
+    /// 12 Dec 2026); `null` when there is no upstream, no repository or no folder.
+    pub last_push: Option<i64>,
+    /// How many files `git status` reports changed or new; `null` when there is no repository
+    /// or no folder.
+    pub uncommitted: Option<i64>,
+}
+
+/// Put the summary together from the record and what the folder's git reported.
+pub fn link_summary(
+    link: &LinkedProject,
+    present: bool,
+    latest_release: Option<LinkedRelease>,
+    last_push: Option<i64>,
+    uncommitted: Option<i64>,
+) -> LinkSummary {
+    LinkSummary {
+        present,
+        current_stage: link.current_stage.clone(),
+        site: effective_site_status(&link.hosting),
+        site_url: link.hosting.url.clone(),
+        latest_release,
+        last_push,
+        uncommitted,
+    }
+}
+
+/// Hosting after a refresh (linking the same folder again): the repository's facts are read
+/// fresh, but the owner's address always wins over a detected one (owner, 12 Dec 2026), and the
+/// last check (and anything else Spekin measured or the owner chose) is kept.
+pub fn refresh_hosting(detected: LinkedHosting, existing: &LinkedHosting) -> LinkedHosting {
+    let mut next = existing.clone();
+    next.provider = detected.provider;
+    if !existing.url_by_owner {
+        if next.url != detected.url {
+            // A different detected address: the old measurement was of another site.
+            next.status.clear();
+            next.last_checked.clear();
+            next.response_ms = 0;
+        }
+        next.url = detected.url;
+    }
+    next
+}
+
+/// Hosting after the owner sends it through `PATCH /api/links/{id}`: the provider and the address
+/// are the owner's; a non-blank address is marked as the owner's, a blank one hands the field back
+/// to detection. Measured facts are never taken from a request: they are kept when the address
+/// is unchanged and cleared when it changed.
+pub fn owner_sets_hosting(current: &LinkedHosting, incoming: LinkedHosting) -> LinkedHosting {
+    let url = incoming.url.trim().to_string();
+    let mut next = current.clone();
+    next.provider = incoming.provider.trim().to_string();
+    if url != current.url {
+        next.status.clear();
+        next.last_checked.clear();
+        next.response_ms = 0;
+    }
+    next.url_by_owner = !url.is_empty();
+    next.url = url;
+    next
 }
 
 /// One linked folder: the path plus the small metadata recorded beside it. The record is the only
@@ -156,12 +483,25 @@ pub struct LinkedProject {
     pub description: String,
     /// Absolute path to the folder on this computer.
     pub path: String,
+    /// The stage the project as a whole is in, one of [`LINKED_STAGE_ORDER`]. Records written
+    /// before this field existed load in `planning`. Only a release moves it, into `deploy`, and
+    /// never back ([`move_to_deploy_on_release`]).
+    #[serde(default = "default_current_stage")]
+    pub current_stage: String,
     /// The eight stages in canonical order, each with its detected files.
     pub stages: Vec<LinkedStage>,
     /// Facts the repository confirms for itself; blank where it confirms none.
     pub hosting: LinkedHosting,
     /// Task lists detected in the folder, with their items parsed out.
     pub tasks: Vec<LinkedTaskFile>,
+    /// What happened to the link by itself, append-only (for now: the move into `deploy`).
+    #[serde(default)]
+    pub audit: AuditLog,
+    /// Which git repository this is: the ids of its root commits, learned when it is linked,
+    /// refreshed or opened. Relink accepts only a folder that shares one ([`same_repository`]).
+    /// Empty for a folder that is not a repository, or a record not opened since this existed.
+    #[serde(default)]
+    pub repo_roots: Vec<String>,
     /// UTC Unix seconds, stamped by the writer on create and on every change.
     pub created_at: i64,
     pub updated_at: i64,
@@ -503,6 +843,103 @@ fn parse_json_tasks(content: &str) -> Vec<LinkedTaskItem> {
     items
 }
 
+/// One release of a linked project: a git tag shaped `vX.Y` or `vX.Y.Z` (owner, 11 Dec 2026).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LinkedRelease {
+    /// The tag name exactly as git has it, for example `v1.2.0`.
+    pub tag: String,
+    /// The full id of the commit the tag points at.
+    pub commit: String,
+    /// UTC Unix seconds: the tagger date of an annotated tag, the commit date of a lightweight one.
+    pub date: i64,
+    /// An annotated tag's message; empty for a lightweight tag.
+    pub notes: String,
+}
+
+/// Body of `GET /api/links/{id}/releases`: every release, newest version first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReleasesResponse {
+    pub releases: Vec<LinkedRelease>,
+}
+
+/// The version a tag names, when the whole name is `v<int>.<int>` or `v<int>.<int>.<int>`.
+/// `vX.Y` reads as `vX.Y.0`. Anything else (`v1.2-beta`, `release-1`, `1.2.3`) is not a release.
+pub fn release_version(tag: &str) -> Option<(u64, u64, u64)> {
+    let rest = tag.strip_prefix('v')?;
+    let parts: Vec<&str> = rest.split('.').collect();
+    if !(2..=3).contains(&parts.len()) {
+        return None;
+    }
+    let mut numbers = [0u64; 3];
+    for (slot, part) in numbers.iter_mut().zip(&parts) {
+        if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        *slot = part.parse().ok()?;
+    }
+    Some((numbers[0], numbers[1], numbers[2]))
+}
+
+/// Keep only the tags that are releases, newest version first; equal versions (`v2.0` and
+/// `v2.0.0`) are ordered by tag date, newest first, then by name so the order is stable.
+pub fn releases_from_tags(tags: Vec<LinkedRelease>) -> Vec<LinkedRelease> {
+    let mut releases: Vec<((u64, u64, u64), LinkedRelease)> = tags
+        .into_iter()
+        .filter_map(|t| release_version(&t.tag).map(|v| (v, t)))
+        .collect();
+    releases.sort_by(|(va, a), (vb, b)| {
+        vb.cmp(va)
+            .then_with(|| b.date.cmp(&a.date))
+            .then_with(|| b.tag.cmp(&a.tag))
+    });
+    releases.into_iter().map(|(_, r)| r).collect()
+}
+
+/// The stage every link record starts in, and the one records written before `current_stage`
+/// existed load in.
+pub fn default_current_stage() -> String {
+    LINKED_STAGE_ORDER[0].to_string()
+}
+
+/// The stage a linked project reaches when it is released: `deploy`, the last stage.
+pub const DEPLOY_STAGE: &str = "deploy";
+
+/// The automatic, forward-only move into `deploy` (owner, 11 Dec 2026). Run whenever a linked
+/// project is opened or refreshed, with its newest release, if any. When there is a release and
+/// the project is still before `deploy`, the stage becomes `deploy` and exactly one audit entry
+/// is appended. Nothing else changes, and no call ever moves the stage back: a deleted tag
+/// (`newest` is `None`) or a project already in `deploy` leaves the record as it is.
+/// Returns whether the record changed (so the caller writes it). `now` is UTC Unix seconds.
+pub fn move_to_deploy_on_release(
+    link: &mut LinkedProject,
+    newest: Option<&LinkedRelease>,
+    now: u64,
+) -> bool {
+    let Some(release) = newest else {
+        return false;
+    };
+    if link.current_stage == DEPLOY_STAGE {
+        return false;
+    }
+    let from = std::mem::replace(&mut link.current_stage, DEPLOY_STAGE.to_string());
+    link.audit.append(
+        AuditEvent {
+            actor: "spekin".into(),
+            action: AuditAction::StageMove,
+            target_id: link.id.clone(),
+            revision: Some(release.tag.clone()),
+            reason: format!(
+                "release {} found: moved from {from} to {DEPLOY_STAGE}",
+                release.tag
+            ),
+        },
+        now,
+    );
+    true
+}
+
 /// Pull one top-level string field out of a JSON object, for the `homepage` read above. Tolerant
 /// on purpose: a broken manifest simply confirms nothing.
 fn json_string_field(content: &str, field: &str) -> Option<String> {
@@ -603,5 +1040,506 @@ mod tests {
         assert!(is_task_file("TODO.MD"));
         assert!(!is_task_file("README.md"));
         assert!(is_task_file("docs/tasks.md"));
+    }
+
+    fn tag(name: &str, commit: &str, date: i64, notes: &str) -> LinkedRelease {
+        LinkedRelease {
+            tag: name.to_string(),
+            commit: commit.to_string(),
+            date,
+            notes: notes.to_string(),
+        }
+    }
+
+    #[test]
+    fn only_vx_y_and_vx_y_z_tags_are_releases() {
+        assert_eq!(release_version("v1.2"), Some((1, 2, 0)));
+        assert_eq!(release_version("v1.2.3"), Some((1, 2, 3)));
+        assert_eq!(release_version("v10.0.12"), Some((10, 0, 12)));
+        for not_a_release in [
+            "v1.2-beta",
+            "release-1",
+            "1.2.3",
+            "v1",
+            "v1.2.3.4",
+            "V1.2",
+            "v1..2",
+            "v1.2.",
+            "v.1.2",
+            "v1.+2",
+            "v1.2 ",
+            "",
+        ] {
+            assert_eq!(release_version(not_a_release), None, "{not_a_release}");
+        }
+    }
+
+    #[test]
+    fn releases_are_filtered_and_ordered_newest_version_first() {
+        let tags = vec![
+            tag("v1.2", "aaa", 100, ""),
+            tag("v1.10.0", "bbb", 50, "big one"),
+            tag("v1.2-beta", "ccc", 300, ""),
+            tag("release-1", "ddd", 400, ""),
+            tag("1.2.3", "eee", 500, ""),
+            tag("v1.9.9", "fff", 200, ""),
+            tag("v0.1", "ggg", 10, ""),
+        ];
+        let releases = releases_from_tags(tags);
+        let names: Vec<&str> = releases.iter().map(|r| r.tag.as_str()).collect();
+        // Semantic order, not string order: 1.10.0 is newer than 1.9.9.
+        assert_eq!(names, ["v1.10.0", "v1.9.9", "v1.2", "v0.1"]);
+        assert_eq!(releases[0].notes, "big one");
+        assert_eq!(releases[0].commit, "bbb");
+    }
+
+    #[test]
+    fn equal_versions_are_ordered_by_tag_date_newest_first() {
+        let releases = releases_from_tags(vec![
+            tag("v2.0", "old", 100, ""),
+            tag("v2.0.0", "new", 200, ""),
+        ]);
+        let names: Vec<&str> = releases.iter().map(|r| r.tag.as_str()).collect();
+        assert_eq!(names, ["v2.0.0", "v2.0"]);
+    }
+
+    fn project(stage: &str) -> LinkedProject {
+        LinkedProject {
+            id: "demo".into(),
+            name: "Demo".into(),
+            description: String::new(),
+            path: "/tmp/demo".into(),
+            current_stage: stage.into(),
+            stages: Vec::new(),
+            hosting: LinkedHosting::default(),
+            tasks: Vec::new(),
+            audit: AuditLog::new(),
+            repo_roots: Vec::new(),
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn a_record_written_before_current_stage_existed_loads_in_planning() {
+        let old = r#"{"id":"demo","name":"Demo","description":"","path":"/tmp/demo",
+            "stages":[],"hosting":{"provider":"","url":"","status":"","last_checked":""},
+            "tasks":[],"created_at":1,"updated_at":1}"#;
+        let link: LinkedProject = serde_json::from_str(old).expect("old record loads");
+        assert_eq!(link.current_stage, "planning");
+        assert!(link.audit.is_empty());
+    }
+
+    #[test]
+    fn no_release_leaves_the_stage_where_it_is() {
+        let mut link = project("design");
+        assert!(!move_to_deploy_on_release(&mut link, None, 10));
+        assert_eq!(link.current_stage, "design");
+        assert!(link.audit.is_empty());
+    }
+
+    #[test]
+    fn the_first_release_moves_the_project_into_deploy_once_with_one_audit_entry() {
+        let mut link = project("planning");
+        let release = tag("v1.0.0", "abc", 5, "");
+        assert!(move_to_deploy_on_release(&mut link, Some(&release), 10));
+        assert_eq!(link.current_stage, "deploy");
+        assert_eq!(link.audit.len(), 1);
+        let entry = &link.audit.entries()[0];
+        assert_eq!(entry.action, AuditAction::StageMove);
+        assert_eq!(entry.target_id, "demo");
+        assert_eq!(entry.revision.as_deref(), Some("v1.0.0"));
+        assert_eq!(entry.at, 10);
+        assert!(entry.reason.contains("planning"), "{}", entry.reason);
+        assert!(link.audit.verify().is_ok());
+
+        // A second refresh with the same (or a newer) release writes nothing more.
+        let newer = tag("v1.1.0", "def", 6, "");
+        assert!(!move_to_deploy_on_release(&mut link, Some(&newer), 11));
+        assert_eq!(link.audit.len(), 1);
+    }
+
+    #[test]
+    fn the_move_is_forward_only() {
+        // Deleting the tag afterwards (no release any more) never moves the project back.
+        let mut link = project("deploy");
+        assert!(!move_to_deploy_on_release(&mut link, None, 10));
+        assert_eq!(link.current_stage, "deploy");
+        assert!(link.audit.is_empty());
+        // Every stage before deploy moves forward on a release; none moves back.
+        for stage in LINKED_STAGE_ORDER {
+            let mut link = project(stage);
+            let moved = move_to_deploy_on_release(&mut link, Some(&tag("v0.1", "a", 1, "")), 2);
+            assert_eq!(moved, stage != "deploy", "{stage}");
+            assert_eq!(link.current_stage, "deploy", "{stage}");
+        }
+    }
+
+    fn hosting(url: &str, by_owner: bool) -> LinkedHosting {
+        LinkedHosting {
+            url: url.into(),
+            url_by_owner: by_owner,
+            ..LinkedHosting::default()
+        }
+    }
+
+    #[test]
+    fn a_detected_address_fills_the_url_only_while_the_owner_has_set_none() {
+        let detected = LinkedHosting {
+            provider: "Vercel".into(),
+            url: "https://detected.example".into(),
+            ..LinkedHosting::default()
+        };
+        // Nothing set yet: the detected address fills it.
+        let merged = refresh_hosting(detected.clone(), &LinkedHosting::default());
+        assert_eq!(merged.url, "https://detected.example");
+        assert!(!merged.url_by_owner);
+        assert_eq!(merged.provider, "Vercel");
+
+        // The owner's address always wins, and measured facts survive a refresh.
+        let mut owner = hosting("https://mine.example", true);
+        owner.status = "up".into();
+        owner.response_ms = 120;
+        owner.last_checked = "Sat, 12 Dec 2026 05:00:00 GMT".into();
+        let merged = refresh_hosting(detected.clone(), &owner);
+        assert_eq!(merged.url, "https://mine.example");
+        assert!(merged.url_by_owner);
+        assert_eq!(merged.status, "up");
+        assert_eq!(merged.response_ms, 120);
+        assert_eq!(merged.last_checked, "Sat, 12 Dec 2026 05:00:00 GMT");
+
+        // A detected address that changed replaces an older detected one.
+        let merged = refresh_hosting(detected, &hosting("https://old.example", false));
+        assert_eq!(merged.url, "https://detected.example");
+    }
+
+    #[test]
+    fn the_owner_sets_the_address_and_clearing_it_lets_detection_fill_it_again() {
+        let mut current = hosting("https://detected.example", false);
+        current.status = "down".into();
+        let incoming = LinkedHosting {
+            url: " https://mine.example ".into(),
+            status: "up".into(),
+            ..LinkedHosting::default()
+        };
+        let set = owner_sets_hosting(&current, incoming);
+        assert_eq!(set.url, "https://mine.example");
+        assert!(set.url_by_owner);
+        // A new address has not been measured; a status sent by the client is never taken.
+        assert_eq!(set.status, "");
+        assert_eq!(set.response_ms, 0);
+
+        let cleared = owner_sets_hosting(&set, LinkedHosting::default());
+        assert_eq!(cleared.url, "");
+        assert!(!cleared.url_by_owner);
+
+        // Sending the same address keeps the last measurement.
+        let mut measured = set.clone();
+        measured.status = "slow".into();
+        let same = owner_sets_hosting(&measured, hosting("https://mine.example", false));
+        assert_eq!(same.status, "slow");
+        assert!(same.url_by_owner);
+    }
+
+    #[test]
+    fn a_check_is_up_slow_or_down_with_three_seconds_as_the_line() {
+        assert_eq!(classify_site(Some(200), 10), SITE_UP);
+        assert_eq!(classify_site(Some(301), 2_999), SITE_UP);
+        assert_eq!(classify_site(Some(204), 3_000), SITE_UP);
+        assert_eq!(classify_site(Some(200), 3_001), SITE_SLOW);
+        assert_eq!(classify_site(Some(399), 9_000), SITE_SLOW);
+        assert_eq!(classify_site(Some(404), 10), SITE_DOWN);
+        assert_eq!(classify_site(Some(500), 10), SITE_DOWN);
+        assert_eq!(classify_site(Some(101), 10), SITE_DOWN);
+        // No answer at all (refused, timed out, bad TLS): down.
+        assert_eq!(classify_site(None, 10), SITE_DOWN);
+    }
+
+    #[test]
+    fn a_missing_address_is_not_set_and_never_down() {
+        assert_eq!(site_status_without_check(""), Some(SITE_NOT_SET));
+        assert_eq!(site_status_without_check("   "), Some(SITE_NOT_SET));
+        assert_eq!(site_status_without_check("https://x.example"), None);
+    }
+
+    #[test]
+    fn an_override_is_what_shows_until_it_is_cleared_and_the_measurement_is_kept() {
+        let mut h = hosting("https://x.example", true);
+        h.status = SITE_DOWN.into();
+        assert_eq!(
+            effective_site_status(&h),
+            SiteStatusView {
+                status: SITE_DOWN.into(),
+                overridden: false,
+                measured: SITE_DOWN.into(),
+            }
+        );
+
+        set_site_override(&mut h, "up").expect("up is allowed");
+        assert_eq!(h.override_status, "up");
+        let view = effective_site_status(&h);
+        assert_eq!(view.status, "up");
+        assert!(view.overridden);
+        assert_eq!(view.measured, SITE_DOWN, "the measured result is kept");
+
+        // A later check changes the measurement, never the override.
+        h.status = SITE_SLOW.into();
+        assert_eq!(effective_site_status(&h).status, "up");
+
+        clear_site_override(&mut h);
+        let view = effective_site_status(&h);
+        assert_eq!(view.status, SITE_SLOW);
+        assert!(!view.overridden);
+    }
+
+    #[test]
+    fn only_up_slow_or_down_can_be_chosen_as_an_override() {
+        let mut h = LinkedHosting::default();
+        for ok in [SITE_UP, SITE_SLOW, SITE_DOWN] {
+            assert!(set_site_override(&mut h, ok).is_ok(), "{ok}");
+        }
+        for bad in ["", "not_set", "UP", "broken"] {
+            assert!(set_site_override(&mut h, bad).is_err(), "{bad}");
+        }
+        assert_eq!(
+            h.override_status, SITE_DOWN,
+            "a refused value changes nothing"
+        );
+    }
+
+    #[test]
+    fn with_no_address_and_no_override_the_status_is_not_set() {
+        let view = effective_site_status(&LinkedHosting::default());
+        assert_eq!(view.status, SITE_NOT_SET);
+        assert!(!view.overridden);
+        assert_eq!(view.measured, "");
+    }
+
+    #[test]
+    fn every_summary_field_is_present_or_explicitly_empty() {
+        let link = project("planning");
+        let empty = link_summary(&link, false, None, None, None);
+        let json = serde_json::to_value(&empty).expect("serialise");
+        for key in [
+            "present",
+            "current_stage",
+            "site",
+            "site_url",
+            "latest_release",
+            "last_push",
+            "uncommitted",
+        ] {
+            assert!(json.get(key).is_some(), "`{key}` is missing: {json}");
+        }
+        assert_eq!(json["latest_release"], serde_json::Value::Null);
+        assert_eq!(json["last_push"], serde_json::Value::Null);
+        assert_eq!(json["uncommitted"], serde_json::Value::Null);
+        assert_eq!(json["site"]["status"], SITE_NOT_SET);
+        assert_eq!(json["present"], false);
+
+        let mut released = project("deploy");
+        released.hosting = hosting("https://x.example", true);
+        released.hosting.status = SITE_DOWN.into();
+        released.hosting.override_status = SITE_UP.into();
+        let full = link_summary(
+            &released,
+            true,
+            Some(tag("v1.0", "abc", 7, "notes")),
+            Some(1_796_119_200),
+            Some(2),
+        );
+        assert_eq!(full.current_stage, "deploy");
+        assert_eq!(full.site.status, SITE_UP);
+        assert!(full.site.overridden);
+        assert_eq!(full.site_url, "https://x.example");
+        assert_eq!(full.latest_release.map(|r| r.tag), Some("v1.0".into()));
+        assert_eq!(full.last_push, Some(1_796_119_200));
+        assert_eq!(full.uncommitted, Some(2));
+    }
+
+    fn status(branch: &str, upstream: &str, ahead: i64) -> GitStatus {
+        GitStatus {
+            is_repo: true,
+            branch: branch.into(),
+            upstream: upstream.into(),
+            ahead,
+            behind: 0,
+            files: Vec::new(),
+            remote: String::new(),
+            head: String::new(),
+            last_commit: String::new(),
+        }
+    }
+
+    fn confirmed(branch: &str, ahead: i64) -> GitPushRequest {
+        GitPushRequest {
+            branch: branch.into(),
+            ahead,
+        }
+    }
+
+    fn upstream(remote: &str, merge: &str) -> PushUpstream {
+        PushUpstream {
+            remote: remote.into(),
+            merge: merge.into(),
+        }
+    }
+
+    #[test]
+    fn a_confirmed_push_goes_from_the_current_branch_to_its_own_upstream_never_forced() {
+        let args = plan_push(
+            &status("feature", "origin/feature", 2),
+            &upstream("origin", "refs/heads/feature"),
+            &confirmed("feature", 2),
+        )
+        .expect("a confirmed push is allowed");
+        assert_eq!(
+            args,
+            [
+                "-c",
+                "push.followTags=false",
+                "push",
+                "--recurse-submodules=no",
+                "origin",
+                "refs/heads/feature:refs/heads/feature",
+            ]
+        );
+        assert!(
+            !args
+                .iter()
+                .any(|a| a.contains("force") || a.starts_with('+'))
+        );
+
+        // An upstream with another name on the remote is still the branch's own upstream.
+        let args = plan_push(
+            &status("local-name", "origin/other-name", 1),
+            &upstream("origin", "refs/heads/other-name"),
+            &confirmed("local-name", 1),
+        )
+        .expect("allowed");
+        assert_eq!(
+            args.last().map(String::as_str),
+            Some("refs/heads/local-name:refs/heads/other-name")
+        );
+    }
+
+    #[test]
+    fn a_push_without_an_upstream_or_a_branch_is_refused_with_a_reason() {
+        let refuse = |s: &GitStatus, u: &PushUpstream, c: &GitPushRequest| {
+            plan_push(s, u, c).expect_err("refused").code
+        };
+        let mut not_repo = status("main", "origin/main", 1);
+        not_repo.is_repo = false;
+        assert_eq!(
+            refuse(
+                &not_repo,
+                &upstream("origin", "refs/heads/main"),
+                &confirmed("main", 1)
+            ),
+            "not_a_repository"
+        );
+        assert_eq!(
+            refuse(&status("", "", 0), &upstream("", ""), &confirmed("", 0)),
+            "detached_head"
+        );
+        assert_eq!(
+            refuse(
+                &status("main", "", 0),
+                &upstream("", ""),
+                &confirmed("main", 0)
+            ),
+            "no_upstream"
+        );
+        // An upstream in the same repository (remote ".") is not a remote: nothing to push to.
+        assert_eq!(
+            refuse(
+                &status("main", "dev", 1),
+                &upstream(".", "refs/heads/dev"),
+                &confirmed("main", 1)
+            ),
+            "no_upstream"
+        );
+        // A remote name or merge ref that could be read as an option or a forced refspec.
+        assert_eq!(
+            refuse(
+                &status("main", "x/main", 1),
+                &upstream("--force", "refs/heads/main"),
+                &confirmed("main", 1)
+            ),
+            "unsafe_upstream"
+        );
+        assert_eq!(
+            refuse(
+                &status("main", "origin/main", 1),
+                &upstream("origin", "+refs/heads/main"),
+                &confirmed("main", 1)
+            ),
+            "unsafe_upstream"
+        );
+    }
+
+    #[test]
+    fn a_changed_branch_or_count_asks_again_and_nothing_to_push_is_refused() {
+        let up = upstream("origin", "refs/heads/main");
+        let stale = plan_push(
+            &status("main", "origin/main", 3),
+            &up,
+            &confirmed("main", 2),
+        )
+        .expect_err("count changed");
+        assert_eq!(stale.code, "push_confirm_stale");
+        assert_eq!(stale.branch, "main");
+        assert_eq!(stale.ahead, 3, "the refusal carries what to confirm now");
+        let stale = plan_push(&status("main", "origin/main", 2), &up, &confirmed("dev", 2))
+            .expect_err("branch changed");
+        assert_eq!(stale.code, "push_confirm_stale");
+        let none = plan_push(
+            &status("main", "origin/main", 0),
+            &up,
+            &confirmed("main", 0),
+        )
+        .expect_err("nothing to push");
+        assert_eq!(none.code, "nothing_to_push");
+    }
+
+    fn roots(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn relink_accepts_a_folder_of_the_same_repository_only() {
+        // Same root commit: the same repository, moved or cloned again.
+        assert!(same_repository(&roots(&["aaa"]), &roots(&["aaa"])).is_ok());
+        // A history that gained a second root still shares the first.
+        assert!(same_repository(&roots(&["aaa"]), &roots(&["bbb", "aaa"])).is_ok());
+        // Another repository.
+        let other = same_repository(&roots(&["aaa"]), &roots(&["ccc"])).expect_err("refused");
+        assert_eq!(other.0, "not_same_repo");
+        // Owner, 12 Dec 2026: a plain folder (not a git repository) may be relinked.
+        assert!(same_repository(&roots(&["aaa"]), &[]).is_ok());
+        assert!(same_repository(&[], &[]).is_ok());
+        // Owner, 12 Dec 2026: an old link that never recorded its repository accepts the new
+        // folder (which then records it).
+        assert!(same_repository(&[], &roots(&["aaa"])).is_ok());
+    }
+
+    #[test]
+    fn relink_records_the_new_repository_and_never_forgets_a_known_one() {
+        assert_eq!(roots_after_relink(&[], &roots(&["aaa"])), roots(&["aaa"]));
+        assert_eq!(
+            roots_after_relink(&roots(&["aaa"]), &roots(&["aaa", "bbb"])),
+            roots(&["aaa", "bbb"])
+        );
+        // Relinked to a plain folder: the known repository stays recorded.
+        assert_eq!(roots_after_relink(&roots(&["aaa"]), &[]), roots(&["aaa"]));
+    }
+
+    #[test]
+    fn a_record_written_before_repo_roots_existed_loads_with_none() {
+        let old = r#"{"id":"demo","name":"Demo","description":"","path":"/tmp/demo",
+            "stages":[],"hosting":{"provider":"","url":"","status":"","last_checked":""},
+            "tasks":[],"created_at":1,"updated_at":1}"#;
+        let link: LinkedProject = serde_json::from_str(old).expect("old record loads");
+        assert!(link.repo_roots.is_empty());
     }
 }

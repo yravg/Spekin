@@ -13,13 +13,19 @@ use axum::{
     Json,
     extract::{Path as PathParam, Query, State},
     http::StatusCode,
+    response::{IntoResponse, Response},
 };
 use serde::Deserialize;
 use spekin_core::{
-    FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
-    LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
-    LinkedHosting, LinkedProject, LinkedStage, LinkedTaskFile, LinksResponse, UnlinkResponse,
-    assign_stages, detect_hosting, is_task_file, link_id, parse_task_items,
+    AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitPushRequest,
+    GitStatus, LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkSummary, LinkUpdateRequest,
+    LinkedEntry, LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile,
+    LinksResponse, PushUpstream, ReleasesResponse, RelinkRequest, SITE_DOWN, SiteOverrideRequest,
+    SiteStatusView, UnlinkResponse, assign_stages, classify_site, clear_site_override,
+    default_current_stage, detect_hosting, effective_site_status, is_task_file, link_id,
+    link_summary, move_to_deploy_on_release, owner_sets_hosting, parse_task_items, plan_push,
+    refresh_hosting, releases_from_tags, roots_after_relink, same_repository, set_site_override,
+    site_status_without_check,
 };
 use spekin_store_fs::DocStore;
 use tokio::process::Command;
@@ -35,6 +41,9 @@ const SCAN_MAX_FILES: usize = 20_000;
 const READ_MAX_BYTES: u64 = 256 * 1024;
 /// A git command that runs longer than this is killed.
 const GIT_TIMEOUT: Duration = Duration::from_secs(60);
+/// A live site check that has no answer after this long is down (owner decision, 12 Dec 2026:
+/// 10 seconds). Anything slower than `SLOW_AFTER_MS` (3 s) but within this is slow.
+const LIVE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Folders never walked into: a walk that enters `node_modules` would bury the real files under
 /// tens of thousands of others.
@@ -150,10 +159,22 @@ pub(crate) async fn create(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "project".into());
-    let id = link_id(&folder_name);
-
     let store = registry(&s)?;
-    let existing = store.get::<LinkedProject>(&id).map_err(map_store_error)?;
+    // A folder that is already linked (also under another name, after a Relink) refreshes that
+    // link; otherwise the id comes from the folder name.
+    let canonical = folder.to_string_lossy().into_owned();
+    let by_path = store
+        .list::<LinkedProject>()
+        .map_err(map_store_error)?
+        .into_iter()
+        .find(|link| link.path == canonical);
+    let id = by_path
+        .as_ref()
+        .map_or_else(|| link_id(&folder_name), |link| link.id.clone());
+    let existing = match by_path {
+        Some(link) => Some(link),
+        None => store.get::<LinkedProject>(&id).map_err(map_store_error)?,
+    };
     if let Some(existing) = &existing {
         // An id links to exactly one folder: a different folder claiming the same id is refused,
         // never taken over.
@@ -167,13 +188,14 @@ pub(crate) async fn create(
     // Relink in place: refresh the detected halves, keep the words a person typed.
     let (stages, tasks, hosting) = inspect(&folder);
     let had_existing = existing.is_some();
-    let record = match existing {
+    let mut record = match existing {
         Some(mut existing) => {
             existing.name = chosen(name, &existing.name);
             existing.description = chosen(description, &existing.description);
             existing.stages = merge_summaries(stages, &existing.stages);
             existing.tasks = tasks;
-            existing.hosting = hosting;
+            learn_repository(&mut existing, &folder).await;
+            existing.hosting = refresh_hosting(hosting, &existing.hosting);
             existing.updated_at = unix_now();
             existing
         }
@@ -186,12 +208,21 @@ pub(crate) async fn create(
                 .unwrap_or_default(),
             path: folder.to_string_lossy().into_owned(),
             stages,
+            current_stage: default_current_stage(),
             tasks,
             hosting,
+            audit: AuditLog::new(),
+            repo_roots: repo_roots(&folder).await,
             created_at: unix_now(),
             updated_at: unix_now(),
         },
     };
+    // A refresh is one of the two moments a release is noticed (the other is opening it).
+    move_to_deploy_on_release(
+        &mut record,
+        git_releases(&folder).await.first(),
+        unix_now_u64(),
+    );
     let saved = if had_existing {
         store.put(&id, &record)
     } else {
@@ -245,7 +276,7 @@ pub(crate) async fn update(
         link.stages = stages;
     }
     if let Some(hosting) = hosting {
-        link.hosting = hosting;
+        link.hosting = owner_sets_hosting(&link.hosting, hosting);
     }
     link.name = chosen(name, &link.name);
     link.description = chosen(description, &link.description);
@@ -293,8 +324,22 @@ pub(crate) async fn detail(
     PathParam(params): PathParam<IdPath>,
 ) -> Result<Json<LinkDetail>, ServerError> {
     let store = registry(&s)?;
-    let link = load(&store, &params.id)?;
+    let mut link = load(&store, &params.id)?;
     let folder = PathBuf::from(&link.path);
+    if folder.is_dir() {
+        // Opening a project is one of the two moments a release is noticed (the forward-only
+        // move), and one of the moments the link learns which repository it is (for Relink).
+        let learned = learn_repository(&mut link, &folder).await;
+        let moved = move_to_deploy_on_release(
+            &mut link,
+            git_releases(&folder).await.first(),
+            unix_now_u64(),
+        );
+        if learned || moved {
+            link.updated_at = unix_now();
+            save(&store, &link)?;
+        }
+    }
     let git = if folder.is_dir() {
         Some(git_status(&folder).await)
     } else {
@@ -405,18 +450,331 @@ pub(crate) async fn commit(
     }))
 }
 
-/// Push the folder's own commits to its own remote, never a force, never a rewrite.
+/// Push the current branch to its own upstream, and only after the owner confirmed the branch and
+/// the number of commits the prompt showed (ADR 0011). Never forced, never a tag, never another
+/// branch, never a new remote branch. A refusal answers 409 with the reason and the branch and
+/// count as they are now, so the prompt can ask again. A push the remote rejects (for example a
+/// non-fast-forward) is reported as it is and never retried.
 pub(crate) async fn push(
     State(s): State<AppState>,
     PathParam(params): PathParam<IdPath>,
-) -> Result<Json<GitAction>, ServerError> {
+    body: Json<GitPushRequest>,
+) -> Response {
+    let folder = match folder_of(&s, &params.id) {
+        Ok(folder) => folder,
+        Err(e) => return e.into_response(),
+    };
+    let status = git_status(&folder).await;
+    let upstream = PushUpstream {
+        remote: git_line(
+            &folder,
+            &[
+                "config",
+                "--get",
+                &format!("branch.{}.remote", status.branch),
+            ],
+        )
+        .await,
+        merge: git_line(
+            &folder,
+            &[
+                "config",
+                "--get",
+                &format!("branch.{}.merge", status.branch),
+            ],
+        )
+        .await,
+    };
+    let args = match plan_push(&status, &upstream, &body.0) {
+        Ok(args) => args,
+        Err(refusal) => return (StatusCode::CONFLICT, Json(refusal)).into_response(),
+    };
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match run(&folder, &args).await {
+        Ok(result) => Json(GitAction {
+            ok: result.success(),
+            code: result.code,
+            output: result.text,
+        })
+        .into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// The trimmed output of one git command when it succeeds; blank when it fails, so git's error
+/// text is never read as a value.
+async fn git_line(folder: &Path, args: &[&str]) -> String {
+    match run(folder, args).await {
+        Ok(out) if out.success() => out.text.trim().to_string(),
+        _ => String::new(),
+    }
+}
+
+/// Every release of the linked folder, newest version first: its `vX.Y` and `vX.Y.Z` tags, read
+/// through the folder's own git. A folder that is not a repository has none.
+pub(crate) async fn releases(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<ReleasesResponse>, ServerError> {
     let folder = folder_of(&s, &params.id)?;
-    let result = run(&folder, &["push"]).await?;
-    Ok(Json(GitAction {
-        ok: result.success(),
-        code: result.code,
-        output: result.text,
+    Ok(Json(ReleasesResponse {
+        releases: git_releases(&folder).await,
     }))
+}
+
+/// Check the live site once, now, because the owner asked (the Live tab opened, or a re-check):
+/// one request to the stored address, no redirect followed, no background timer anywhere. The
+/// result is stored on the record and returned. A blank address is `not_set` and requests nothing.
+pub(crate) async fn live_check(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<LinkedHosting>, ServerError> {
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    let url = link.hosting.url.trim().to_string();
+    let (status, response_ms) = match site_status_without_check(&url) {
+        Some(status) => (status, 0),
+        None => {
+            if !(url.starts_with("http://") || url.starts_with("https://")) {
+                return Err(ServerError::bad_request(
+                    "invalid_site_address",
+                    format!("`{url}` is not an http or https address"),
+                ));
+            }
+            probe_site(&url).await
+        }
+    };
+    link.hosting.status = status.to_string();
+    link.hosting.response_ms = response_ms;
+    link.hosting.last_checked = httpdate::fmt_http_date(SystemTime::now());
+    link.updated_at = unix_now();
+    save(&store, &link)?;
+    Ok(Json(link.hosting))
+}
+
+/// Point a link at its folder's new location, chosen by the owner (D-3: never a disk search).
+/// Only a folder of the same repository is accepted. The link keeps its id, stage, hosting,
+/// stage summaries, audit and creation time; the files, task lists and detected hosting facts are
+/// read fresh from the new place, the same way a refresh reads them.
+pub(crate) async fn relink(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    body: Json<RelinkRequest>,
+) -> Result<Json<LinkDetail>, ServerError> {
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    let path = body.0.path;
+    let folder = PathBuf::from(path.trim());
+    if !folder.is_dir() {
+        return Err(ServerError::unprocessable(
+            "folder_not_found",
+            format!("`{path}` is not a folder on this computer"),
+        ));
+    }
+    let folder = folder.canonicalize().map_err(|_| {
+        ServerError::unprocessable("folder_not_found", format!("`{path}` cannot be read"))
+    })?;
+    let new_path = folder.to_string_lossy().into_owned();
+    let others = store.list::<LinkedProject>().map_err(map_store_error)?;
+    if let Some(other) = others
+        .iter()
+        .find(|other| other.id != link.id && other.path == new_path)
+    {
+        return Err(ServerError::conflict(
+            "path_already_linked",
+            format!("`{new_path}` is already linked as `{}`", other.id),
+        ));
+    }
+    let found = repo_roots(&folder).await;
+    same_repository(&link.repo_roots, &found)
+        .map_err(|(code, reason)| ServerError::conflict(code, reason))?;
+
+    let (stages, tasks, hosting) = inspect(&folder);
+    link.path = new_path;
+    link.stages = merge_summaries(stages, &link.stages);
+    link.tasks = tasks;
+    link.hosting = refresh_hosting(hosting, &link.hosting);
+    link.repo_roots = roots_after_relink(&link.repo_roots, &found);
+    move_to_deploy_on_release(
+        &mut link,
+        git_releases(&folder).await.first(),
+        unix_now_u64(),
+    );
+    link.updated_at = unix_now();
+    save(&store, &link)?;
+    let git = Some(git_status(&folder).await);
+    Ok(Json(LinkDetail {
+        entry: LinkedEntry {
+            link,
+            present: true,
+        },
+        git,
+    }))
+}
+
+/// The ids of the repository's root commits, sorted; empty when the folder is not a repository
+/// or has no commits. This is how a link knows which repository it is when its folder has gone.
+async fn repo_roots(folder: &Path) -> Vec<String> {
+    let mut roots: Vec<String> = match run(folder, &["rev-list", "--max-parents=0", "HEAD"]).await {
+        Ok(out) if out.success() => out
+            .text
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect(),
+        _ => Vec::new(),
+    };
+    roots.sort();
+    roots
+}
+
+/// Record which repository the folder holds, when it holds one; returns whether that changed.
+async fn learn_repository(link: &mut LinkedProject, folder: &Path) -> bool {
+    let roots = repo_roots(folder).await;
+    if roots.is_empty() || roots == link.repo_roots {
+        return false;
+    }
+    link.repo_roots = roots;
+    true
+}
+
+/// The status summary of the Deployed view in one read: site status (with the override flag),
+/// latest release, last push and uncommitted changes. A folder that has gone still answers, with
+/// its git fields `null`, so the view can show the folder banner beside what the record knows.
+pub(crate) async fn summary(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<LinkSummary>, ServerError> {
+    let store = registry(&s)?;
+    let link = load(&store, &params.id)?;
+    let folder = PathBuf::from(&link.path);
+    if !folder.is_dir() {
+        return Ok(Json(link_summary(&link, false, None, None, None)));
+    }
+    let status = git_status(&folder).await;
+    if !status.is_repo {
+        return Ok(Json(link_summary(&link, true, None, None, None)));
+    }
+    let latest = git_releases(&folder).await.into_iter().next();
+    let uncommitted = i64::try_from(status.files.len()).unwrap_or(i64::MAX);
+    Ok(Json(link_summary(
+        &link,
+        true,
+        latest,
+        last_push(&folder).await,
+        Some(uncommitted),
+    )))
+}
+
+/// "Last push" (owner, 12 Dec 2026): the commit time of the newest commit on the upstream
+/// (remote-tracking) branch; `None` without an upstream.
+async fn last_push(folder: &Path) -> Option<i64> {
+    match run(folder, &["log", "-1", "--format=%ct", "@{upstream}", "--"]).await {
+        Ok(out) if out.success() => out.text.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+/// The owner overrides the site status by hand; it stays, marked as an override, until cleared.
+pub(crate) async fn set_override(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    body: Json<SiteOverrideRequest>,
+) -> Result<Json<SiteStatusView>, ServerError> {
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    set_site_override(&mut link.hosting, body.0.status.trim())
+        .map_err(|reason| ServerError::bad_request("invalid_site_status", reason))?;
+    link.updated_at = unix_now();
+    save(&store, &link)?;
+    Ok(Json(effective_site_status(&link.hosting)))
+}
+
+/// The owner clears the override; the last measured status shows again.
+pub(crate) async fn clear_override(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<SiteStatusView>, ServerError> {
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    clear_site_override(&mut link.hosting);
+    link.updated_at = unix_now();
+    save(&store, &link)?;
+    Ok(Json(effective_site_status(&link.hosting)))
+}
+
+/// One request to the site; the status it means and how long the answer took (0 for none).
+async fn probe_site(url: &str) -> (&'static str, i64) {
+    let client = match reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(LIVE_TIMEOUT)
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => return (SITE_DOWN, 0),
+    };
+    let started = std::time::Instant::now();
+    match client.get(url).send().await {
+        Ok(resp) => {
+            let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            (
+                classify_site(Some(resp.status().as_u16()), elapsed),
+                i64::try_from(elapsed).unwrap_or(i64::MAX),
+            )
+        }
+        Err(_) => (classify_site(None, 0), 0),
+    }
+}
+
+/// One NUL-separated line per tag: name, object type, peeled commit (annotated tags), own object
+/// (lightweight tags), creator date and, for an annotated tag, its message. Each record ends with
+/// an ASCII record separator so a multi-line message cannot split it.
+const TAG_FORMAT: &str = "%(refname:strip=2)%00%(objecttype)%00%(*objectname)%00%(objectname)%00%(creatordate:unix)%00%(contents)%1e";
+
+/// The release tags of a folder, through its own git; empty when it is not a repository or git
+/// cannot list them.
+async fn git_releases(folder: &Path) -> Vec<LinkedRelease> {
+    let out = match run(
+        folder,
+        &[
+            "for-each-ref",
+            "refs/tags",
+            &format!("--format={TAG_FORMAT}"),
+        ],
+    )
+    .await
+    {
+        Ok(out) if out.success() => out.text,
+        _ => return Vec::new(),
+    };
+    let tags = out
+        .split('\u{1e}')
+        .filter_map(|record| {
+            let record = record.trim_start_matches('\n');
+            let mut fields = record.splitn(6, '\0');
+            let name = fields.next()?.to_string();
+            let kind = fields.next()?;
+            let peeled = fields.next()?;
+            let own = fields.next()?;
+            let date = fields.next()?.trim().parse().unwrap_or(0);
+            let contents = fields.next().unwrap_or_default();
+            if name.is_empty() {
+                return None;
+            }
+            let annotated = kind == "tag";
+            Some(LinkedRelease {
+                tag: name,
+                commit: if annotated { peeled } else { own }.to_string(),
+                date,
+                notes: if annotated {
+                    contents.trim_end().to_string()
+                } else {
+                    String::new()
+                },
+            })
+        })
+        .collect();
+    releases_from_tags(tags)
 }
 
 /// The folder a record points at, established as still a folder on this computer.
@@ -599,6 +957,23 @@ fn unix_now() -> i64 {
         .unwrap_or(i64::MAX)
 }
 
+/// The same clock as [`unix_now`], unsigned, as the audit log takes it.
+fn unix_now_u64() -> u64 {
+    u64::try_from(unix_now()).unwrap_or(0)
+}
+
+/// Keep a changed record, or say the store could not.
+fn save(store: &DocStore, link: &LinkedProject) -> Result<(), ServerError> {
+    if !store.put(&link.id, link).map_err(map_store_error)? {
+        return Err(ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "link_write_failed",
+            "the writing side of the link store could not keep the change",
+        ));
+    }
+    Ok(())
+}
+
 /// Run one git command in the folder's own working directory, never interactive: a command that
 /// would ask for credentials fails instead of waiting for a keyboard.
 async fn run(folder: &Path, args: &[&str]) -> Result<GitOutput, ServerError> {
@@ -681,14 +1056,10 @@ async fn git_status(folder: &Path) -> GitStatus {
             last_commit: String::new(),
         };
     }
-    let branch = run(folder, &["symbolic-ref", "--short", "HEAD"])
-        .await
-        .map(|o| o.text.trim().to_string())
-        .unwrap_or_default();
-    let upstream = run(folder, &["rev-parse", "--abbrev-ref", "@{upstream}"])
-        .await
-        .map(|o| o.text.trim().to_string())
-        .unwrap_or_default();
+    // A failed command prints its error, never a name: a detached HEAD has no branch, and a
+    // branch without an upstream has a blank upstream (the push guard relies on both).
+    let branch = git_line(folder, &["symbolic-ref", "--short", "HEAD"]).await;
+    let upstream = git_line(folder, &["rev-parse", "--abbrev-ref", "@{upstream}"]).await;
     let (ahead, behind) = match run(
         folder,
         &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
