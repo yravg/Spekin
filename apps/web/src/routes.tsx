@@ -9,6 +9,7 @@ import { dataMode, isSampleProjectId, SAMPLE_PROJECT_ID, type StageId } from './
 import { LiveProjectsHome, type LiveHomeView } from './projects/LiveProjectsHome';
 import { odOwnsHome, SPEKIN_HOME } from './home-path';
 import { isLiveProject, LiveProjectShell, type LiveView } from './shell/LiveProjectShell';
+import { AppFrame } from './workspace/Palette';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -88,4 +89,5 @@ export const routes: RouteObject[] = [
   { path: '*', element: <NotFound /> },
 ];
 
-export const router = createBrowserRouter(routes);
+// AppFrame holds the Cmd/Ctrl+K command palette and the r=<number> screen link on every page.
+export const router = createBrowserRouter([{ element: <AppFrame />, children: routes }]);

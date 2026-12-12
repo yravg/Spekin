@@ -1,0 +1,261 @@
+// Command palette (yravg canvas board standard; Milestonium app/src/ui/Palette.jsx as the reference).
+// Cmd+K (macOS) or Ctrl+K opens it from any page; Esc closes it and returns focus. It lists every screen by number,
+// name and keywords (screens.ts), plus commands and projects. Opening a screen adds r=<number> to the link, so a
+// reload or a shared link reopens it, and the tab title carries the number.
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router';
+import { liveProjects, type LiveProject } from '../data/live';
+import { dataMode, SAMPLE_PROJECT_ID } from '../data/source';
+import { SPEKIN_ALL_PROJECTS, SPEKIN_HOME } from '../home-path';
+import { IntakeIcon } from '../projects/IntakeIcon';
+import { GROUP_LABEL, groupPalette, isPaletteKey, pushRecent, rankPalette, toggleFav, type PaletteEntry } from './palette-order';
+import { SCREENS, screenByNumber, screenNumber, screenPath, withScreenParam } from './screens';
+
+const RECENT_KEY = 'spk.palette.recent';
+const FAV_KEY = 'spk.palette.favourites';
+const readList = (key: string): string[] => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+const writeList = (key: string, v: string[]) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    // Private mode or a full store: the palette still works, it only forgets.
+  }
+};
+
+/** Sample S27 Projects home draws its own Cmd+K switcher (F128); it keeps the key there. */
+const ownsKey = (live: boolean, path: string) => !live && ['/', '/projects', '/welcome'].includes(path);
+const projectInPath = (path: string) => /^\/p\/([^/]+)/.exec(path)?.[1] ?? null;
+
+interface Target {
+  entry: PaletteEntry;
+  to: string;
+}
+
+export function CommandPalette({ onClose, live, current }: { onClose: () => void; live: boolean; current: string }) {
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const [favs, setFavs] = useState(() => readList(FAV_KEY));
+  const [recent, setRecent] = useState(() => readList(RECENT_KEY));
+  const [mine, setMine] = useState<LiveProject[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    input.current?.focus();
+    if (!live) return;
+    let on = true;
+    liveProjects
+      .list()
+      .then((l) => on && setMine(l.live))
+      .catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [live]);
+
+  const here = projectInPath(current);
+  const project = here && here !== SAMPLE_PROJECT_ID ? decodeURIComponent(here) : (mine[0]?.id ?? null);
+
+  const targets = useMemo(() => {
+    const t: Target[] = [];
+    for (const s of SCREENS) {
+      const to = screenPath(s, { live, project });
+      if (to) t.push({ entry: { id: 'scr:' + s.n, kind: 'screen', n: s.n, label: s.name, kw: s.kw, fav: favs.includes(s.n), sub: s.live ? 'your project' : undefined }, to: withScreenParam(to, s.n) });
+    }
+    t.push({ entry: { id: 'cmd:home', kind: 'command', label: 'Go to Projects home', kw: 'start home' }, to: SPEKIN_HOME });
+    t.push({ entry: { id: 'cmd:all', kind: 'command', label: 'Show all projects', kw: 'list projects' }, to: SPEKIN_ALL_PROJECTS });
+    t.push({ entry: { id: 'cmd:new', kind: 'command', label: 'New project', kw: 'create start idea' }, to: SPEKIN_HOME });
+    t.push({ entry: { id: 'prj:' + SAMPLE_PROJECT_ID, kind: 'project', label: 'Meranti Yard', sub: 'Demo project', kw: 'demo sample' }, to: '/p/' + SAMPLE_PROJECT_ID + '/design' });
+    for (const p of mine) t.push({ entry: { id: 'prj:' + p.id, kind: 'project', label: p.name, sub: p.idea || 'Your project' }, to: '/p/' + encodeURIComponent(p.id) + '/planning' });
+    const usageAt = live && project ? '/p/' + encodeURIComponent(project) + '/usage' : '/p/' + SAMPLE_PROJECT_ID + '/usage?section=models';
+    t.push({ entry: { id: 'set:usage', kind: 'setting', label: 'Models and usage', kw: 'settings models agents credits api key' }, to: usageAt });
+    return t;
+  }, [favs, live, mine, project]);
+
+  const exact = screenNumber(q);
+  const exactId = exact && targets.some((t) => t.entry.id === 'scr:' + exact) ? 'scr:' + exact : null;
+  const ranked = rankPalette(
+    targets.map((t) => t.entry),
+    exactId ? '' : q,
+    recent,
+    exactId,
+  );
+  const shown = exactId ? ranked.filter((e) => e.id === exactId) : ranked;
+  const groups = groupPalette(shown, recent, exactId);
+  const flat = groups.flatMap(([, es]) => es);
+  const active = flat[Math.min(sel, flat.length - 1)];
+
+  const run = useCallback(
+    (e: PaletteEntry | undefined) => {
+      const t = e && targets.find((x) => x.entry.id === e.id);
+      if (!t) return;
+      const next = pushRecent(recent, t.entry.id);
+      setRecent(next);
+      writeList(RECENT_KEY, next);
+      onClose();
+      navigate(t.to);
+    },
+    [navigate, onClose, recent, targets],
+  );
+  const star = (n: string) => {
+    const next = toggleFav(favs, n);
+    setFavs(next);
+    writeList(FAV_KEY, next);
+  };
+
+  const onKey = (e: ReactKeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const d = e.key === 'ArrowDown' ? 1 : -1;
+      setSel((s) => (flat.length ? (Math.min(s, flat.length - 1) + d + flat.length) % flat.length : 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      run(active);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    }
+  };
+
+  let i = -1;
+  return (
+    <div className="spk-pal-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="spk-pal" role="dialog" aria-modal="true" aria-label="Command palette" data-screen="PALETTE">
+        <div className="int-pq">
+          <IntakeIcon name="search" size={18} />
+          <input
+            ref={input}
+            className="spk-pal-in"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="spk-pal-list"
+            aria-activedescendant={active ? 'spk-pi-' + flat.indexOf(active) : undefined}
+            aria-label="Find a screen by number, name or keyword, a command or a project"
+            placeholder="Type a screen number (S05), a name or a keyword"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setSel(0);
+            }}
+            onKeyDown={onKey}
+          />
+          <span className="int-k">esc</span>
+        </div>
+        <div className="spk-pal-list" id="spk-pal-list" role="listbox" aria-label="Results">
+          {groups.length === 0 ? <p className="spk-pal-none">Nothing matches. Try a screen number such as S05, or a word such as pitch.</p> : null}
+          {groups.map(([g, es]) => (
+            <div key={g} role="group" aria-label={GROUP_LABEL[g]}>
+              <div className="int-pg">{GROUP_LABEL[g]}</div>
+              {es.map((e) => {
+                i += 1;
+                const idx = i;
+                return (
+                  <div key={e.id} className="spk-pal-row">
+                    <button
+                      type="button"
+                      id={'spk-pi-' + idx}
+                      role="option"
+                      aria-selected={active === e}
+                      className={'int-pr spk-pal-pr' + (active === e ? ' sel' : '')}
+                      data-does={'Opens ' + (e.n ? e.n + ' ' : '') + e.label + '; Enter does the same on the highlighted row'}
+                      onMouseMove={() => setSel(idx)}
+                      onClick={() => run(e)}
+                    >
+                      <span className="spk-pal-n">{e.n ?? ''}</span>
+                      <span className="t">
+                        {e.label}
+                        {e.sub ? <small>{e.sub}</small> : null}
+                      </span>
+                    </button>
+                    {e.kind === 'screen' && e.n ? (
+                      <button
+                        type="button"
+                        className={'spk-pal-star' + (e.fav ? ' on' : '')}
+                        aria-pressed={!!e.fav}
+                        aria-label={(e.fav ? 'Remove ' : 'Add ') + e.n + ' ' + (e.fav ? 'from' : 'to') + ' favourites'}
+                        data-does="Stars the screen: starred screens show first under Favourites"
+                        onClick={() => star(e.n!)}
+                      >
+                        {e.fav ? '★' : '☆'}
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="spk-pal-foot">
+          <span>
+            <span className="int-k">↑↓</span> move
+          </span>
+          <span>
+            <span className="int-k">↵</span> open
+          </span>
+          <span>
+            <span className="int-k">esc</span> close
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The root of every route: holds the Cmd/Ctrl+K palette and the r=<number> link. */
+export function AppFrame() {
+  const live = dataMode() === 'api';
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const back = useRef<HTMLElement | null>(null);
+  const path = location.pathname;
+  const pathNow = useRef(path);
+  pathNow.current = path;
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!isPaletteKey(e) || e.defaultPrevented || ownsKey(live, pathNow.current)) return;
+      e.preventDefault();
+      setOpen((o) => {
+        if (!o) back.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        return !o;
+      });
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [live]);
+
+  // r=<number>: the tab title names the screen, and a link that is only "?r=S05" opens the screen's page.
+  const r = new URLSearchParams(location.search).get('r');
+  useEffect(() => {
+    const s = screenByNumber(r);
+    if (!s) return;
+    document.title = s.n + ' ' + s.name + ' · Spekin';
+    const to = screenPath(s, { live, project: projectInPath(path) });
+    if (to && (path === '/' || path === SPEKIN_HOME) && to.split('?')[0] !== path) navigate(withScreenParam(to, s.n), { replace: true });
+    return () => {
+      document.title = 'Spekin';
+    };
+  }, [r, path, live, navigate]);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    const el = back.current;
+    back.current = null;
+    if (el && el.isConnected) requestAnimationFrame(() => el.focus());
+  }, []);
+
+  return (
+    <>
+      <Outlet />
+      {open ? <CommandPalette onClose={close} live={live} current={path} /> : null}
+    </>
+  );
+}
