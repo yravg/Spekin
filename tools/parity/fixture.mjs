@@ -16,8 +16,8 @@ import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { daemonEnv } from '../app/lib.mjs';
 import { COMPUTERS, COMPUTER_CONFIG, computerFiles } from './computers.mjs';
+import { daemonEnv } from './daemon-env.mjs';
 
 /** OD-B8: the group replayed on its own data folder (runs-data.mjs), not on a made-up computer. */
 const RUNS = 'runs';
@@ -191,6 +191,7 @@ async function send(url) {
   await answer.arrayBuffer();
   if (!answer.ok) throw new Error(url + ' answered ' + answer.status);
 }
+
 
 /**
  * Record the daemon's answers on one made-up computer into cases/agents-<computer>/: a fresh daemon

@@ -221,6 +221,9 @@ pub(crate) struct Inner {
     /// `resumeAutoReseeded`, ...), and this attempt's stderr (`failureStderrWindow`, 32 KiB).
     pub attempts: Attempts,
     pub stderr_window: String,
+    /// OD-B22: streamed visible reply text captured for post-run memory extraction (32 KiB cap).
+    pub memory_reply: String,
+    pub memory_reply_utf16: usize,
 }
 
 /// OD-B18: what a run keeps across its attempts.
@@ -296,6 +299,8 @@ impl LiveRun {
                 ledger: super::ledger::Ledger::default(),
                 attempts: Attempts::default(),
                 stderr_window: String::new(),
+                memory_reply: String::new(),
+                memory_reply_utf16: 0,
             }),
             tx,
             stdin: tokio::sync::Mutex::new(None),

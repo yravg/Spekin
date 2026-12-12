@@ -12,7 +12,7 @@ import { createServer } from 'node:net';
 import { homedir, hostname, tmpdir, userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { daemonEnv } from '../app/lib.mjs';
+import { daemonEnv } from './daemon-env.mjs';
 import { createAgentsFixture, fixtureEnv, linkNodeTools } from './fixture.mjs';
 import { createRedactor } from './lib.mjs';
 import { RUNS_DATA, snapshot } from './runs-data.mjs';

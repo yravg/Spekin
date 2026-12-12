@@ -40,14 +40,9 @@ jobs:
       - run: cargo test --workspace
       - name: Generated TypeScript contracts are committed
         run: node tools/check-contracts.mjs
-      # ADR 0009: the API groups listed in tools/parity/ported.json answer as the engine did. Builds
-      # the Rust server (already compiled above), starts it in the fixture environment and replays
-      # the recorded cases; no engine and no npm install.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Parity gate (ported API groups)
-        run: node tools/parity/fixture.mjs gate
+      # ADR 0010: no parity gate. It compared the ported API groups with the OpenDesign engine,
+      # which ADR 0010 removed (its tools import `daemonEnv`, which that removal took out of
+      # tools/app/lib.mjs). tools/parity/ stays as history; nothing in CI runs it.
   state-gate:
     # Required: every board state whose click path is marked "checked" must reach and match its board (GATE=checked).
     # The full report (all states, drafts included) is uploaded as an artifact.
