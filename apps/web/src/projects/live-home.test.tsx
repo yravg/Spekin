@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { takeAutoSend } from '../data/chat';
+import type { LinkedFolder, LinkedFolders, LinkOutcome } from '../data/links';
 import type { LiveList, LiveProject, LiveProjects } from '../data/live';
 import { LiveProjectsHome } from './LiveProjectsHome';
 
@@ -63,12 +64,26 @@ function Where() {
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 
-async function draw(projects: LiveProjects, view: 'home' | 'all' | 'first' = 'home') {
+function fakeLinks(answer: (path: string, name: string) => Promise<LinkOutcome>, start: LinkedFolder[] = []) {
+  const state = [...start];
+  const links: LinkedFolders = {
+    list: vi.fn(async () => [...state]),
+    link: vi.fn(async (path: string, name: string) => {
+      const out = await answer(path, name);
+      if (out.at === 'linked') state.push(out.folder);
+      return out;
+    }),
+  };
+  return links;
+}
+const noLinks = () => fakeLinks(async () => ({ at: 'nodata' }));
+
+async function draw(projects: LiveProjects, view: 'home' | 'all' | 'first' = 'home', links: LinkedFolders = noLinks()) {
   await act(async () =>
     root.render(
       <MemoryRouter initialEntries={['/']}>
         <Routes>
-          <Route path="/" element={<LiveProjectsHome initialView={view} projects={projects} />} />
+          <Route path="/" element={<LiveProjectsHome initialView={view} projects={projects} links={links} />} />
           <Route path="/p/:project/:stage" element={<Where />} />
         </Routes>
       </MemoryRouter>,
@@ -92,7 +107,7 @@ const type = async (value: string) => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
 };
-const cards = () => all('.int-card:not([data-demo]) .int-cn').map((c) => c.textContent);
+const cards = () => all('.int-card:not([data-demo]):not(.ap-link-card) .int-cn').map((c) => c.textContent);
 // The name only: a Viewer card adds its pill after the name.
 const demos = () => all('[data-demos] .int-card[data-demo] .int-cn').map((c) => c.firstChild?.textContent);
 const ownText = () => {
@@ -219,5 +234,97 @@ describe('S27 Projects home, live (OD-A2)', () => {
     await click(button('Try again'));
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(text()).toContain('Yard');
+  });
+});
+
+const MILE = '/Users/you/Developer/Milestonium';
+const mile: LinkedFolder = { id: 'milestonium', name: 'Milestonium', path: MILE, present: true, git: 'main · 0 uncommitted' };
+const field = (label: string) => container.querySelector<HTMLInputElement>('[role="dialog"] input[aria-label="' + label + '"]')!;
+const fill = async (label: string, value: string) => {
+  const box = field(label);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, value);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+const linkBtn = () => all('[role="dialog"] .int-mf .sp-btn.ink')[0]!;
+const msg = () => container.querySelector('[role="dialog"] [data-link-state]');
+const linkDialog = () => container.querySelector('[role="dialog"][aria-label="Link a folder"]');
+
+describe('Link a folder (wireframe link-existing-folder.html, owner approved 12 Dec)', () => {
+  it('opens from the rail and from All projects; Link waits for a path; Cancel and Escape close it', async () => {
+    await draw(fake({ live: [project('p-9', 'Yard', 1)], deleted: [] }), 'all');
+    expect(all('button').filter((b) => b.textContent === 'Link a folder')).toHaveLength(2);
+    expect(text()).toContain('Linked folders');
+    expect(container.querySelector('[data-link-empty]')?.textContent).toContain('No linked folders yet');
+    await click(all('.int-rail button').find((b) => b.textContent === 'Link a folder'));
+    expect(linkDialog()).not.toBeNull();
+    expect(text()).toContain('Nothing is copied, cloned or moved.');
+    expect((linkBtn() as HTMLButtonElement).disabled).toBe(true);
+    await fill('Folder on this computer', MILE);
+    expect((linkBtn() as HTMLButtonElement).disabled).toBe(false);
+    expect(field('Name').placeholder).toBe('Milestonium');
+    await click(button('Cancel'));
+    expect(linkDialog()).toBeNull();
+    await click(all('.int-ph button').find((b) => b.textContent === 'Link a folder'));
+    expect(linkDialog()).not.toBeNull();
+    await act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(linkDialog()).toBeNull();
+  });
+
+  it('links: Linking… while the server reads, then Linked with the counts, then Open project shows the card', async () => {
+    let finish!: (o: LinkOutcome) => void;
+    const links = fakeLinks(() => new Promise((r) => (finish = r)));
+    await draw(fake({ live: [project('p-9', 'Yard', 1)], deleted: [] }), 'home', links);
+    await click(all('.int-rail button').find((b) => b.textContent === 'Link a folder'));
+    await fill('Folder on this computer', MILE);
+    await click(linkBtn());
+    expect(links.link).toHaveBeenCalledWith(MILE, '');
+    expect(linkBtn().textContent).toBe('Linking…');
+    expect((linkBtn() as HTMLButtonElement).disabled).toBe(true);
+    expect(msg()?.getAttribute('data-link-state')).toBe('linking');
+    await act(async () => finish({ at: 'linked', folder: mile, files: 214, taskLists: 2, hosting: 'not set', isRepo: true }));
+    await settle();
+    expect(msg()?.textContent).toBe('Linked. Milestonium: 214 files sorted into the eight stages, 2 task lists, hosting: not set.');
+    expect(linkBtn().textContent).toBe('Open project');
+    await click(linkBtn());
+    expect(linkDialog()).toBeNull();
+    const card = container.querySelector('[data-linked] [data-link="milestonium"]');
+    expect(card?.textContent).toContain(MILE);
+    expect(card?.textContent).toContain('main · 0 uncommitted');
+    expect(document.activeElement).toBe(card);
+  });
+
+  it.each([
+    [{ at: 'notfound', path: MILE + 'x' } as LinkOutcome, 'notfound', 'Folder not found. ' + MILE + 'x is not a folder on this computer. Check the path and try again.'],
+    [
+      { at: 'taken', id: 'milestonium', existing: '/Users/you/Old/Milestonium' } as LinkOutcome,
+      'taken',
+      'Already linked. The name milestonium already links to /Users/you/Old/Milestonium. Open that link, or Relink it to this folder.',
+    ],
+    [{ at: 'nodata' } as LinkOutcome, 'nodata', 'Linking is off. Spekin has no data folder (SPEKIN_DATA). Start it with npm run app.'],
+    [
+      { at: 'linked', folder: { ...mile, git: 'No git' }, files: 3, taskLists: 0, hosting: 'not set', isRepo: false } as LinkOutcome,
+      'nogit',
+      'Linked, without git. This folder is not a git repository, so Releases, Commit and Push stay off. Everything else works.',
+    ],
+    [{ at: 'failed', detail: 'Failed to fetch' } as LinkOutcome, 'failed', 'The folder was not linked. Failed to fetch'],
+  ])('shows the server answer %#, keeping what was typed', async (answer, state, words) => {
+    await draw(fake({ live: [], deleted: [] }), 'all', fakeLinks(async () => answer));
+    await click(all('.int-ph button').find((b) => b.textContent === 'Link a folder'));
+    await fill('Folder on this computer', MILE);
+    await click(linkBtn());
+    expect(msg()?.getAttribute('data-link-state')).toBe(state);
+    expect(msg()?.textContent).toBe(words);
+    expect(field('Folder on this computer').value).toBe(MILE);
+    expect(field('Folder on this computer').closest('.int-fi')?.classList.contains('ap-link-err')).toBe(state === 'notfound');
+    expect(linkBtn().textContent).toBe(state === 'nogit' ? 'Open project' : 'Link');
+  });
+
+  it('lists linked folders on All projects, and says when a folder is gone', async () => {
+    const gone: LinkedFolder = { id: 'old', name: 'Old', path: '/x/Old', present: false, git: '' };
+    await draw(fake({ live: [], deleted: [] }), 'all', fakeLinks(async () => ({ at: 'nodata' }), [mile, gone]));
+    expect(all('[data-linked] [data-link]').map((c) => c.getAttribute('data-link'))).toEqual(['milestonium', 'old']);
+    expect(container.querySelector('[data-link="old"]')?.textContent).toContain('Folder not found');
   });
 });

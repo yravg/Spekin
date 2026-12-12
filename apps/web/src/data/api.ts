@@ -16,6 +16,10 @@ import type {
   BuildManifestRequest,
   Check,
   CheckProjectRequest,
+  GitStatus,
+  LinkCreateRequest,
+  LinkDetail,
+  LinkedEntry,
   CheckSkillUpdateRequest,
   Contract,
   ContractsResponse,
@@ -634,6 +638,40 @@ export async function fetchLiveProjects(options: ApiOptions = {}): Promise<LiveP
   if (!result.found || !Array.isArray(result.value) || !result.value.every(isLiveProjectView)) {
     throw new ApiError('shape', `API projects body is not a LiveProjectView[]: ${url}`, { url });
   }
+  return result.value;
+}
+
+// Link-in-place (owner rule, 11 Dec 2026): folders that already exist on this computer.
+const isLinkedEntry = (v: unknown): v is LinkedEntry =>
+  isRecord(v) && typeof v.present === 'boolean' && isRecord(v.link) && isString(v.link.id) && isString(v.link.name) && isString(v.link.path) && Array.isArray(v.link.stages) && Array.isArray(v.link.tasks) && isRecord(v.link.hosting);
+const isGitStatus = (v: unknown): v is GitStatus => isRecord(v) && typeof v.is_repo === 'boolean' && isString(v.branch) && Array.isArray(v.files);
+
+/** Every linked folder, each with whether it is still there. */
+export async function fetchLinks(options: ApiOptions = {}): Promise<LinkedEntry[]> {
+  const url = `${apiBase(options)}/api/links`;
+  const result = await getJson(url, options.signal);
+  if (!result.found || !isRecord(result.value) || !Array.isArray(result.value.links) || !result.value.links.every(isLinkedEntry)) {
+    throw new ApiError('shape', `API links body is not a LinksResponse: ${url}`, { url });
+  }
+  return result.value.links;
+}
+
+/** Link the folder at this path, in place. */
+export async function createLink(req: LinkCreateRequest, options: ApiOptions = {}): Promise<LinkDetail> {
+  const url = `${apiBase(options)}/api/links`;
+  const value = await postJson(url, req, options.signal);
+  if (!isRecord(value) || !isLinkedEntry(value.entry) || !(value.git === null || value.git === undefined || isGitStatus(value.git))) {
+    throw new ApiError('shape', `API link body is not a LinkDetail: ${url}`, { url });
+  }
+  return value as LinkDetail;
+}
+
+/** The linked folder's own git: branch and uncommitted files, or not a repository. */
+export async function fetchLinkGit(id: string, options: ApiOptions = {}): Promise<GitStatus | null> {
+  const url = `${apiBase(options)}/api/links/${encodeURIComponent(id)}/git`;
+  const result = await getJson(url, options.signal);
+  if (!result.found) return null;
+  if (!isGitStatus(result.value)) throw new ApiError('shape', `API git body is not a GitStatus: ${url}`, { url });
   return result.value;
 }
 

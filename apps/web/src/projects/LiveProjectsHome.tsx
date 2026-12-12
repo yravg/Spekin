@@ -7,6 +7,8 @@ import { LiveMobileHome } from '../mobile/LiveMobileHome';
 import { Icon } from '../ui/Icon';
 import { IntakeIcon } from './IntakeIcon';
 import { sampleData, SAMPLE_PROJECT_ID } from '../data/source';
+import { liveLinks, type LinkedFolder, type LinkedFolders } from '../data/links';
+import { LinkedStrip, LinkFolderDialog } from './LinkFolder';
 import { DOMAINS, IntakeBtn, IntakeIconBtn, ProjectCard, ProjectThumb, TXT, type CreateDomain } from './ProjectsHome';
 
 // S27 Projects home in live mode (card OD-A2): the boards' markup and classes, with the engine's
@@ -112,7 +114,15 @@ function LiveCard(props: {
   );
 }
 
-export function LiveProjectsHome({ initialView = 'home', projects = liveProjects }: { initialView?: LiveHomeView; projects?: LiveProjects }) {
+export function LiveProjectsHome({
+  initialView = 'home',
+  projects = liveProjects,
+  links = liveLinks,
+}: {
+  initialView?: LiveHomeView;
+  projects?: LiveProjects;
+  links?: LinkedFolders;
+}) {
   const navigate = useNavigate();
   const [view, setView] = useState<LiveHomeView>(initialView);
   const [list, setList] = useState<LiveList | null>(null);
@@ -123,7 +133,29 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
   const [idea, setIdea] = useState('');
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
+  // Link an existing folder (wireframe link-existing-folder.html, owner approved 12 Dec 2026).
+  const [linkDialog, setLinkDialog] = useState(false);
+  const [linked, setLinked] = useState<LinkedFolder[] | null>(null);
+  const [showLink, setShowLink] = useState<string | null>(null);
   const tier = useLayoutTier();
+  const readLinks = useCallback(async () => {
+    try {
+      setLinked(await links.list());
+    } catch {
+      setLinked([]);
+    }
+  }, [links]);
+  useEffect(() => {
+    void readLinks();
+  }, [readLinks]);
+  useEffect(() => {
+    if (!showLink || !linked) return;
+    const card = [...document.querySelectorAll<HTMLElement>('[data-link]')].find((el) => el.dataset.link === showLink);
+    if (!card) return;
+    card.scrollIntoView?.({ block: 'center' });
+    card.focus();
+    setShowLink(null);
+  }, [showLink, linked, view]);
 
   // Only the newest read may draw: an older, slower answer is dropped.
   const reading = useRef(0);
@@ -149,6 +181,7 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
       setDialog(false);
+      setLinkDialog(false);
       setMenu(null);
     }
     window.addEventListener('keydown', onKey);
@@ -307,6 +340,9 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
             <div className="int-rtop">
               <IntakeBtn label="New project" cls="ink" icon="plus" does="Opens the Create project dialog" feature="F130" onClick={() => setDialog(true)} />
             </div>
+            <div className="int-rtop">
+              <IntakeBtn label="Link a folder" cls="ghost" does="Opens the Link a folder dialog: link a folder that already exists on this computer, in place" feature="LINK" onClick={() => setLinkDialog(true)} />
+            </div>
             <button
               type="button"
               className="int-nav"
@@ -451,6 +487,7 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
                     </p>
                   </div>
                   <span className="sp-fill" />
+                  <IntakeBtn label="Link a folder" cls="ghost" does="Opens the Link a folder dialog: link a folder that already exists on this computer, in place" feature="LINK" onClick={() => setLinkDialog(true)} />
                   <IntakeBtn label="New project" cls="ink" icon="plus" does="Opens the Create project dialog" feature="F130" onClick={() => setDialog(true)} />
                 </div>
                 <div className="int-grid" data-feature="F125">
@@ -464,12 +501,25 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
                   )}
                 </div>
                 {showDeleted && !shown.length ? <p className="ap-live-hint">Nothing was deleted.</p> : null}
+                {showDeleted ? null : <LinkedStrip folders={linked} />}
                 {showDeleted ? null : demoStrip}
               </div>
             )}
           </section>
         </div>
 
+        {linkDialog ? (
+          <LinkFolderDialog
+            links={links}
+            onClose={() => setLinkDialog(false)}
+            onLinked={() => void readLinks()}
+            onOpen={(id) => {
+              setLinkDialog(false);
+              setView('all');
+              setShowLink(id);
+            }}
+          />
+        ) : null}
         {dialog ? <div className="int-scrim" onClick={() => setDialog(false)} /> : null}
         {dialog ? (
           <div className="int-mod" role="dialog" aria-label="New project" data-feature="F130">
