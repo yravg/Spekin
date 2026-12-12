@@ -18,7 +18,9 @@ export async function replay(page, h, id) {
       await page.goto(base + s.goto);
     } else if (s.wait) await page.waitForSelector(s.wait, { timeout: STEP_MS });
     else if (s.click) await page.locator(s.click).first().click({ timeout: STEP_MS });
-    else if (s.dblclick) await page.locator(s.dblclick).first().dblclick({ timeout: STEP_MS });
+    // clickIf: a click that only happens when the control is there (a star kept on from an earlier state of the same board)
+        else if (s.clickIf) { if (await page.locator(s.clickIf).count()) await page.locator(s.clickIf).first().click({ timeout: STEP_MS }); }
+        else if (s.dblclick) await page.locator(s.dblclick).first().dblclick({ timeout: STEP_MS });
     else if (s.hover) await page.locator(s.hover).first().hover({ timeout: STEP_MS });
     else if (s.press) await page.keyboard.press(s.press);
     else if (s.type) await page.locator(s.type[0]).first().fill(s.type[1], { timeout: STEP_MS });

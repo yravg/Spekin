@@ -27,6 +27,7 @@ import { LiveDesignStage } from './LiveDesignStage';
 import { NavMark } from './NavMark';
 import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
+import { ScreenChip } from '../workspace/ScreenChip';
 
 // S35 for a real project in live mode (cards OD-A2, OD-A3 and OD-A7): the project's own name and
 // eight stages, from the engine and the Rust server; on Planning and Specification the artifacts a
@@ -336,6 +337,7 @@ export function LiveProjectShell({
               <span>/</span>
               <span>{domain}</span>
             </button>
+            <ScreenChip n={view === 'usage' ? 'S52' : stage.id === 'design' ? 'S51' : stage.id === 'planning' ? 'S53' : 'S50'} />
           </div>
           <span className="sp-fill" />
           <span className="sp-save" data-save="saved" data-feature="F112" role="status">

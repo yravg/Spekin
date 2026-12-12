@@ -67,8 +67,8 @@ export const SCREENS: Screen[] = [
   { n: 'S55', name: 'Live: references and style', kw: 'live references style', open: '/p/{project}/design', live: true },
   { n: 'S56', name: 'Live: hand-off and export', kw: 'live hand-off handoff export', open: '/p/{project}/spec/export', live: true },
   { n: 'S57', name: 'Live: tablet and phone', kw: 'live tablet phone mobile', open: '/p/{project}/design', live: true },
-  // Added after the canvas (owner, 12 Dec 2026). Drawn on S58; opens once it is built and approved.
-  { n: 'S58', name: 'Screen chip, favourite star and floating window', kw: 'screen number chip favourite star floating window dock link', open: null, after: true },
+  // Added after the canvas (owner, 12 Dec 2026), built 12 Dec 2026. It lives in every project screen; it opens on S05, as drawn.
+  { n: 'S58', name: 'Screen chip, favourite star and floating window', kw: 'screen number chip favourite star floating window dock link', open: M + '/planning?artifact=decisions', after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];
@@ -98,3 +98,6 @@ export function withScreenParam(path: string, n: string): string {
   search.set('r', n);
   return p + '?' + search.toString();
 }
+
+/** The screen's short name, before any ": details" part (window titles and the dock, as the S58 board draws them). */
+export const shortName = (s: Screen): string => s.name.split(':')[0] ?? s.name;

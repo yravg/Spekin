@@ -374,6 +374,7 @@ export function ProjectShell({
     <div className="ap-root" data-screen={screenId} data-panel={panel ?? undefined}>
       <div className="sp-app">
         <TopBar
+          screen={screenId}
           project={displayProject}
           usage={
             usageView

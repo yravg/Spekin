@@ -3,6 +3,7 @@ import type { SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { IconBtn } from '../ui/Button';
 import { NavMark } from './NavMark';
+import { ScreenChip } from '../workspace/ScreenChip';
 
 // S35 top bar. Markup mirrors docs/design/spekin-canvas/kit.mjs top(): same classes, labels, order and data-feature ids.
 // Board-only marks (isnew, newtag) are left out; they are canvas language, not app UI.
@@ -22,6 +23,8 @@ export function TopBar(props: {
   // S36 draws the top bar static (no ⌘K hint, one EN chip, meter open). Copy that markup only for that screen.
   plain?: boolean;
   usagePct?: number;
+  /** S58: the screen number shown after the project name (its name in the tooltip and the tab title). */
+  screen?: string;
 }) {
   const { project, usage, save, busy } = props;
   const pct = props.usagePct ?? Math.round((usage.used / usage.cap) * 100);
@@ -36,6 +39,7 @@ export function TopBar(props: {
           <span>{project.product}</span>
           {props.plain ? null : <kbd className="sp-kbd">⌘K</kbd>}
         </button>
+        {props.screen ? <ScreenChip n={props.screen} /> : null}
         <span className="sp-sep" />
         <button type="button" className="sp-chip" data-does="Opens the increment picker: which feature increment the stages describe" data-feature="F103" onClick={props.onOpenIncrement}>
           <span className="k">Increment</span>

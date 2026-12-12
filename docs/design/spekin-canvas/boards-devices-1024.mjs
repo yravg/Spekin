@@ -32,9 +32,9 @@ export function boards(K) {
       ext: 'New (D-RESP-1, 28 Nov 2026). The desktop boards are drawn at 1440 px; T01 starts below 1024 px. Between them the same desktop layout gives way: nothing scrolls sideways and no control is covered. This board draws the three screens that needed their own 1024 layout.',
       lives: 'Spekin web app · the same routes as desktop. The layout changes by the width of the app root (a container query named spk), not by the user agent.',
       views: [
-        { id: 's30', label: 'S30 Style review', html: s30, entry: 'Projects &gt; Meranti Yard &gt; DESIGN.md (Visual review) with the window at 1024 by 768.', data: 'The S30 Visual review html (sample/parts/style.mjs → STYLE_TOKENS, STYLE_CTX).' },
-        { id: 's32', label: 'S32 Applied in place', html: s32, entry: 'S32 Applied in place with the window at 1024 by 768.', data: 'The S32 Applied in place html (sample/parts/review.mjs).' },
-        { id: 's34', label: 'S34 Copied', html: s34, entry: 'Hand off &gt; Copy for a coding agent with the window at 1024 by 768.', data: 'The S34 Copied html (sample/parts/delivery.mjs → DELIVERY_PROMPT, DELIVERY_FRAMEWORKS).' },
+        { id: 's30', screen: 'S30', screenName: 'Style review', label: 'S30 Style review', html: s30, entry: 'Projects &gt; Meranti Yard &gt; DESIGN.md (Visual review) with the window at 1024 by 768.', data: 'The S30 Visual review html (sample/parts/style.mjs → STYLE_TOKENS, STYLE_CTX).' },
+        { id: 's32', screen: 'S32', screenName: 'Targeted change', label: 'S32 Applied in place', html: s32, entry: 'S32 Applied in place with the window at 1024 by 768.', data: 'The S32 Applied in place html (sample/parts/review.mjs).' },
+        { id: 's34', screen: 'S34', screenName: 'Coding hand-off', label: 'S34 Copied', html: s34, entry: 'Hand off &gt; Copy for a coding agent with the window at 1024 by 768.', data: 'The S34 Copied html (sample/parts/delivery.mjs → DELIVERY_PROMPT, DELIVERY_FRAMEWORKS).' },
       ],
       side: {
         must: [

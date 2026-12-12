@@ -2,17 +2,20 @@
 // Cmd+K (macOS) or Ctrl+K opens it from any page; Esc closes it and returns focus. It lists every screen by number,
 // name and keywords (screens.ts), plus commands and projects. Opening a screen adds r=<number> to the link, so a
 // reload or a shared link reopens it, and the tab title carries the number.
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { liveProjects, type LiveProject } from '../data/live';
 import { dataMode, SAMPLE_PROJECT_ID } from '../data/source';
 import { SPEKIN_ALL_PROJECTS, SPEKIN_HOME } from '../home-path';
 import { IntakeIcon } from '../projects/IntakeIcon';
-import { GROUP_LABEL, groupPalette, isPaletteKey, pushRecent, rankPalette, toggleFav, type PaletteEntry } from './palette-order';
+import { Icon } from '../ui/Icon';
+import { GROUP_LABEL, groupPalette, isPaletteKey, pushRecent, rankPalette, type PaletteEntry } from './palette-order';
+import { useWins, wins } from './win-store';
+import { FloatingWindows } from './FloatingWindows';
 import { SCREENS, screenByNumber, screenNumber, screenPath, withScreenParam } from './screens';
 
 const RECENT_KEY = 'spk.palette.recent';
-const FAV_KEY = 'spk.palette.favourites';
 const readList = (key: string): string[] => {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -42,7 +45,7 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
-  const [favs, setFavs] = useState(() => readList(FAV_KEY));
+  const favs = useWins().favs;
   const [recent, setRecent] = useState(() => readList(RECENT_KEY));
   const [mine, setMine] = useState<LiveProject[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -92,23 +95,21 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
   const flat = groups.flatMap(([, es]) => es);
   const active = flat[Math.min(sel, flat.length - 1)];
 
+  // Enter opens the page; Shift+Enter opens a screen in a Floating window over this one (S58, F622).
   const run = useCallback(
-    (e: PaletteEntry | undefined) => {
+    (e: PaletteEntry | undefined, inWindow = false) => {
       const t = e && targets.find((x) => x.entry.id === e.id);
       if (!t) return;
       const next = pushRecent(recent, t.entry.id);
       setRecent(next);
       writeList(RECENT_KEY, next);
       onClose();
-      navigate(t.to);
+      if (inWindow && t.entry.kind === 'screen' && t.entry.n) wins.open(t.entry.n);
+      else navigate(t.to);
     },
     [navigate, onClose, recent, targets],
   );
-  const star = (n: string) => {
-    const next = toggleFav(favs, n);
-    setFavs(next);
-    writeList(FAV_KEY, next);
-  };
+  const star = (n: string) => wins.toggleFav(n);
 
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -117,7 +118,7 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
       setSel((s) => (flat.length ? (Math.min(s, flat.length - 1) + d + flat.length) % flat.length : 0));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      run(active);
+      run(active, e.shiftKey);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       onClose();
@@ -146,6 +147,7 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
             }}
             onKeyDown={onKey}
           />
+          <span className="sp-fill" />
           <span className="int-k">esc</span>
         </div>
         <div className="spk-pal-list" id="spk-pal-list" role="listbox" aria-label="Results">
@@ -166,7 +168,7 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
                       className={'int-pr spk-pal-pr' + (active === e ? ' sel' : '')}
                       data-does={'Opens ' + (e.n ? e.n + ' ' : '') + e.label + '; Enter does the same on the highlighted row'}
                       onMouseMove={() => setSel(idx)}
-                      onClick={() => run(e)}
+                      onClick={(ev) => run(e, ev.shiftKey)}
                     >
                       <span className="spk-pal-n">{e.n ?? ''}</span>
                       <span className="t">
@@ -183,7 +185,7 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
                         data-does="Stars the screen: starred screens show first under Favourites"
                         onClick={() => star(e.n!)}
                       >
-                        {e.fav ? '★' : '☆'}
+                        <Icon name="star" size={14} />
                       </button>
                     ) : null}
                   </div>
@@ -198,6 +200,9 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
           </span>
           <span>
             <span className="int-k">↵</span> open
+          </span>
+          <span>
+            <span className="int-k">⇧↵</span> open in a window
           </span>
           <span>
             <span className="int-k">esc</span> close
@@ -234,16 +239,25 @@ export function AppFrame() {
 
   // r=<number>: the tab title names the screen, and a link that is only "?r=S05" opens the screen's page.
   const r = new URLSearchParams(location.search).get('r');
+  // Only the first page of a visit follows a bare "/?r=S05" to the screen; later r= changes come from the front window.
+  const first = useRef(location.key);
   useEffect(() => {
     const s = screenByNumber(r);
     if (!s) return;
     document.title = s.n + ' ' + s.name + ' · Spekin';
     const to = screenPath(s, { live, project: projectInPath(path) });
-    if (to && (path === '/' || path === SPEKIN_HOME) && to.split('?')[0] !== path) navigate(withScreenParam(to, s.n), { replace: true });
+    if (to && first.current === location.key && (path === '/' || path === SPEKIN_HOME) && to.split('?')[0] !== path) navigate(withScreenParam(to, s.n), { replace: true });
     return () => {
       document.title = 'Spekin';
     };
-  }, [r, path, live, navigate]);
+  }, [r, path, live, navigate, location.key]);
+
+  // The palette and windows sit inside the project window (.sp-app), as the S58 board draws them; elsewhere on the body.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const el = document.querySelector<HTMLElement>('.sp-app');
+    setHost((h) => (h === el ? h : el));
+  });
 
   const close = useCallback(() => {
     setOpen(false);
@@ -255,7 +269,13 @@ export function AppFrame() {
   return (
     <>
       <Outlet />
-      {open ? <CommandPalette onClose={close} live={live} current={path} /> : null}
+      {createPortal(
+        <>
+          <FloatingWindows />
+          {open ? <CommandPalette onClose={close} live={live} current={path} /> : null}
+        </>,
+        host ?? document.body,
+      )}
     </>
   );
 }

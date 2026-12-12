@@ -40,7 +40,7 @@ export function boards(K) {
   const sevCls = (u) => (u.sev === 'warn' ? ' mod-warn' : u.sev === 'crit' ? ' mod-crit' : '');
   const meter = (u) => '<span class="isnew mod-r" data-feature="F290">' + NT + '<button type="button" class="sp-meter mod-on' + sevCls(u) + '" aria-pressed="true" data-does="Opens the usage view of this project: used, reserved, pending and the cap. This view is open now" data-feature="F290">Hosted<i><u style="width:' + Math.min(100, pct(u)) + '%"></u></i><b>' + fmt(u.used) + '</b>of ' + fmt(u.cap) + ' cr</button></span>';
   const topBar = (u) => '<header class="sp-top"><span class="sp-mark" aria-hidden="true">S</span>' +
-    '<span class="sp-proj"><b>' + S.PROJECT.name + '</b><span>/</span><span>' + S.PROJECT.product + '</span>' + ic('chev', 14) + '</span><span class="sp-sep"></span>' +
+    '<span class="sp-proj"><b>' + S.PROJECT.name + '</b><span>/</span><span>' + S.PROJECT.product + '</span>' + ic('chev', 14) + '</span>' + K.SCR + '<span class="sp-sep"></span>' +
     '<span class="sp-chip"><span class="k">Increment</span>' + S.PROJECT.increment + ic('chev', 12) + '</span>' +
     '<span class="sp-chip">' + ic('lock', 12) + '<span class="k">Spec</span><span class="r">' + S.PROJECT.spec + '</span>accepted</span>' +
     '<span class="sp-fill"></span><span class="sp-save"><span class="dot ok"></span>Saved 12:41</span>' + meter(u) +

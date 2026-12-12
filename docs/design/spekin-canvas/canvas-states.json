@@ -709,7 +709,7 @@
   },
   {
     "board": "S05-decision-log.dc.html",
-    "hash": "b9fcc8346650fe69",
+    "hash": "79c4552095dcb820",
     "screen": "S05",
     "features": [
       "F421",
@@ -732,7 +732,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -769,6 +772,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -955,6 +966,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -1143,6 +1162,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -1321,6 +1348,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -1503,6 +1538,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -1643,7 +1686,7 @@
   },
   {
     "board": "S06-pitch.dc.html",
-    "hash": "d53389948903a6ca",
+    "hash": "74264e518ffb1c09",
     "screen": "S06",
     "features": [
       "F431",
@@ -1666,7 +1709,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -1703,6 +1749,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S06; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -1909,6 +1963,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S06; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -2089,6 +2151,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S06; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -2271,6 +2341,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S06; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -2449,6 +2527,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S06; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -2605,7 +2691,7 @@
   },
   {
     "board": "S07-spec-depth.dc.html",
-    "hash": "b6fd40d7dc8473b6",
+    "hash": "3613482794f46731",
     "screen": "S07",
     "features": [
       "F441",
@@ -2627,7 +2713,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -2669,6 +2758,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S07; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -2851,6 +2948,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S07; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -3041,6 +3146,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S07; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -3221,6 +3334,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S07; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -3407,6 +3528,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S07; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -3587,6 +3716,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S07; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -3747,7 +3884,7 @@
   },
   {
     "board": "S14-design-system.dc.html",
-    "hash": "a87fdde9f57999ba",
+    "hash": "7526ba6b3f2bb439",
     "screen": "S14",
     "features": [
       "F451",
@@ -3769,7 +3906,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -3811,6 +3951,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S14; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -3973,6 +4121,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S14; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -4127,6 +4283,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S14; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -4305,6 +4469,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S14; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -4473,6 +4645,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S14; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -4633,6 +4813,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S14; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -4789,7 +4977,7 @@
   },
   {
     "board": "S15-ticket-board.dc.html",
-    "hash": "8f396b9f7b5e7e2e",
+    "hash": "b23465ca3413068d",
     "screen": "S15",
     "features": [
       "F471",
@@ -4811,7 +4999,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -4853,6 +5044,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S15; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -5109,6 +5308,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S15; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -5391,6 +5598,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S15; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -5549,6 +5764,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S15; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -5839,6 +6062,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S15; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -6103,6 +6334,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S15; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -6263,7 +6502,7 @@
   },
   {
     "board": "S16-ticket-detail.dc.html",
-    "hash": "0527d0d74eded322",
+    "hash": "8c7c16fb1cc465cf",
     "screen": "S16",
     "features": [
       "F481",
@@ -6285,7 +6524,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -6322,6 +6564,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S16; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -6486,6 +6736,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S16; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -6652,6 +6910,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S16; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -6816,6 +7082,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S16; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -6978,6 +7252,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S16; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -7148,7 +7430,7 @@
   },
   {
     "board": "S18-review-report.dc.html",
-    "hash": "9e170d4fe9615946",
+    "hash": "21499cd3bac062de",
     "screen": "S18",
     "features": [
       "F501",
@@ -7170,7 +7452,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -7207,6 +7492,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S18; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -7381,6 +7674,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S18; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -7539,6 +7840,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S18; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -7705,6 +8014,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S18; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -7869,6 +8186,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S18; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -8025,7 +8350,7 @@
   },
   {
     "board": "S19-adrs-glossary.dc.html",
-    "hash": "b2fd3ffc7a6cc18e",
+    "hash": "f63c00b478cfa847",
     "screen": "S19",
     "features": [
       "F461",
@@ -8047,7 +8372,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -8084,6 +8412,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S19; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -8258,6 +8594,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S19; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -8420,6 +8764,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S19; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -8610,6 +8962,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S19; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -8786,6 +9146,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S19; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -8958,7 +9326,7 @@
   },
   {
     "board": "S20-agent-inbox.dc.html",
-    "hash": "3bb9ec108eb03d73",
+    "hash": "feb3ae4ac3aea807",
     "screen": "S20",
     "features": [
       "F511",
@@ -8980,7 +9348,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -9022,6 +9393,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S20; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -9224,6 +9603,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S20; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -9394,6 +9781,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S20; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -9576,6 +9971,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S20; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -9746,6 +10149,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S20; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -9924,6 +10335,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S20; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -10076,7 +10495,7 @@
   },
   {
     "board": "S21-canvas-step.dc.html",
-    "hash": "3a727acbadb0987a",
+    "hash": "2492f5beafff6771",
     "screen": "S21",
     "features": [
       "F491",
@@ -10098,7 +10517,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -10140,6 +10562,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S21; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -10326,6 +10756,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S21; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -10484,6 +10922,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S21; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -10650,6 +11096,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S21; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -10804,6 +11258,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S21; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -10998,6 +11460,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S21; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -11178,7 +11648,7 @@
   },
   {
     "board": "S25-export.dc.html",
-    "hash": "9fbf2b79e70cafe0",
+    "hash": "d854ff4390fc5960",
     "screen": "S25",
     "features": [
       "F521",
@@ -11200,7 +11670,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -11242,6 +11715,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S25; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -11394,6 +11875,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S25; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -11552,6 +12041,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S25; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -11704,6 +12201,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S25; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -11850,6 +12355,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S25; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -12006,6 +12519,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S25; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -13312,7 +13833,7 @@
   },
   {
     "board": "S28-reference-intake.dc.html",
-    "hash": "40566c9730fddd49",
+    "hash": "58e9e8f9603d2094",
     "screen": "S28",
     "features": [
       "F141",
@@ -13341,7 +13862,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -13383,6 +13907,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S28; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -13549,6 +14081,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S28; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -13707,6 +14247,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S28; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -13883,6 +14431,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S28; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -14073,6 +14629,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S28; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -14251,6 +14815,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S28; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -14444,7 +15016,7 @@
   },
   {
     "board": "S29-frames-canvas.dc.html",
-    "hash": "66d2c686cb41fb2c",
+    "hash": "a8dfa85b839eb541",
     "screen": "S29",
     "features": [
       "F161",
@@ -14461,7 +15033,10 @@
       "F172",
       "F173",
       "F174",
-      "F175"
+      "F175",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -14503,6 +15078,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F161"
+      },
+      {
+        "does": "Copies this screen's link with r=S29; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -14745,6 +15328,14 @@
         "feature": "F161"
       },
       {
+        "does": "Copies this screen's link with r=S29; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F161"
       },
@@ -14983,6 +15574,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F161"
+      },
+      {
+        "does": "Copies this screen's link with r=S29; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -15265,6 +15864,14 @@
         "feature": "F161"
       },
       {
+        "does": "Copies this screen's link with r=S29; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F161"
       },
@@ -15521,6 +16128,14 @@
         "feature": "F161"
       },
       {
+        "does": "Copies this screen's link with r=S29; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F161"
       },
@@ -15761,6 +16376,14 @@
         "feature": "F161"
       },
       {
+        "does": "Copies this screen's link with r=S29; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F161"
       },
@@ -15968,7 +16591,7 @@
   },
   {
     "board": "S30-style-review.dc.html",
-    "hash": "1a09fbef7e1d3fbb",
+    "hash": "cd91ec854dea38ed",
     "screen": "S30",
     "features": [
       "F181",
@@ -15995,7 +16618,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -16037,6 +16663,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S30; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -16277,6 +16911,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S30; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -16585,6 +17227,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S30; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -16903,6 +17553,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S30; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -17121,6 +17779,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S30; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -17387,6 +18053,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S30; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -17650,7 +18324,7 @@
   },
   {
     "board": "S31-alternatives.dc.html",
-    "hash": "2cba4aef1f986d61",
+    "hash": "54dc979dfb63c4d9",
     "screen": "S31",
     "features": [
       "F201",
@@ -17667,7 +18341,10 @@
       "F212",
       "F213",
       "F214",
-      "F215"
+      "F215",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -17709,6 +18386,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F201"
+      },
+      {
+        "does": "Copies this screen's link with r=S31; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -17983,6 +18668,14 @@
         "feature": "F201"
       },
       {
+        "does": "Copies this screen's link with r=S31; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F201"
       },
@@ -18243,6 +18936,14 @@
         "feature": "F201"
       },
       {
+        "does": "Copies this screen's link with r=S31; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F201"
       },
@@ -18465,6 +19166,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F201"
+      },
+      {
+        "does": "Copies this screen's link with r=S31; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -18747,6 +19456,14 @@
         "feature": "F201"
       },
       {
+        "does": "Copies this screen's link with r=S31; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F201"
       },
@@ -18973,6 +19690,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F201"
+      },
+      {
+        "does": "Copies this screen's link with r=S31; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -19258,7 +19983,7 @@
   },
   {
     "board": "S32-targeted-change.dc.html",
-    "hash": "3dc717b639c3c363",
+    "hash": "771a50027ab16568",
     "screen": "S32",
     "features": [
       "F221",
@@ -19289,7 +20014,10 @@
       "F112",
       "F114",
       "F115",
-      "F116"
+      "F116",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -19331,6 +20059,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S32; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -19601,6 +20337,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S32; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -19839,6 +20583,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S32; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -20101,6 +20853,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S32; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -20287,6 +21047,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S32; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -20557,6 +21325,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S32; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -20824,7 +21600,7 @@
   },
   {
     "board": "S33-review-accept.dc.html",
-    "hash": "4dfd04df6215daca",
+    "hash": "43df900745c86893",
     "screen": "S33",
     "features": [
       "F241",
@@ -20855,7 +21631,10 @@
       "F112",
       "F114",
       "F115",
-      "F116"
+      "F116",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -20897,6 +21676,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S33; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -21173,6 +21960,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S33; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -21455,6 +22250,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S33; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -21735,6 +22538,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S33; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -21955,6 +22766,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S33; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -22157,6 +22976,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S33; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -22366,7 +23193,7 @@
   },
   {
     "board": "S34-coding-handoff.dc.html",
-    "hash": "f74ca795098f612e",
+    "hash": "5bb6d00eb63a478f",
     "screen": "S34",
     "features": [
       "F261",
@@ -22394,7 +23221,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -22436,6 +23266,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S34; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -22688,6 +23526,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S34; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -22946,6 +23792,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S34; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -23188,6 +24042,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S34; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -23436,6 +24298,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S34; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -23698,6 +24568,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S34; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -23958,7 +24836,7 @@
   },
   {
     "board": "S35-project-shell.dc.html",
-    "hash": "6c85f35995a19b42",
+    "hash": "bd2a0a1f950a59ed",
     "screen": "S35",
     "features": [
       "F101",
@@ -23977,7 +24855,10 @@
       "F113",
       "F114",
       "F115",
-      "F116"
+      "F116",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -24009,6 +24890,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S35; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -24287,6 +25176,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S35; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -24481,6 +25378,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S35; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -24757,6 +25662,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S35; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -25044,7 +25957,7 @@
   },
   {
     "board": "S36-models-usage.dc.html",
-    "hash": "2f669d77d642fc70",
+    "hash": "86279613a94e7030",
     "screen": "S36",
     "features": [
       "F281",
@@ -25062,7 +25975,10 @@
       "F295",
       "F296",
       "F297",
-      "F299"
+      "F299",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -25097,6 +26013,14 @@
       }
     ],
     "controls": [
+      {
+        "does": "Copies this screen's link with r=S36; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
       {
         "does": "Opens the usage view of this project: used, reserved, pending and the cap. This view is open now",
         "feature": "F290"
@@ -25192,6 +26116,14 @@
       {
         "does": "Edits which model each task uses; a provider change or a higher cost needs prior permission",
         "feature": "F283"
+      },
+      {
+        "does": "Copies this screen's link with r=S36; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the usage view of this project: used, reserved, pending and the cap. This view is open now",
@@ -25318,6 +26250,14 @@
         "feature": "F297"
       },
       {
+        "does": "Copies this screen's link with r=S36; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the usage view of this project: used, reserved, pending and the cap. This view is open now",
         "feature": "F290"
       },
@@ -25426,6 +26366,14 @@
         "feature": "F285"
       },
       {
+        "does": "Copies this screen's link with r=S36; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the usage view of this project: used, reserved, pending and the cap. This view is open now",
         "feature": "F290"
       },
@@ -25472,6 +26420,14 @@
       {
         "does": "Goes back to the context list in the chat to remove items; the estimate updates live",
         "feature": "F287"
+      },
+      {
+        "does": "Copies this screen's link with r=S36; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the usage view of this project: used, reserved, pending and the cap. This view is open now",
@@ -25528,6 +26484,14 @@
       {
         "does": "Shows adjustments entries only",
         "feature": "F289"
+      },
+      {
+        "does": "Copies this screen's link with r=S36; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the usage view of this project: used, reserved, pending and the cap. This view is open now",
@@ -25612,7 +26576,7 @@
   },
   {
     "board": "S37-build-contracts.dc.html",
-    "hash": "254db2822df45e43",
+    "hash": "a534718a7d5d183e",
     "screen": "S37",
     "features": [
       "F301",
@@ -25641,7 +26605,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -25683,6 +26650,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S37; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -25905,6 +26880,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S37; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -26095,6 +27078,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S37; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -26317,6 +27308,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S37; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -26517,6 +27516,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S37; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -26679,6 +27686,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S37; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -26845,7 +27860,7 @@
   },
   {
     "board": "S38-genui-panel.dc.html",
-    "hash": "1aeb8f9066c52458",
+    "hash": "d2a3c3d22e0acd09",
     "screen": "S38",
     "features": [
       "F321",
@@ -26873,7 +27888,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -26915,6 +27933,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S38; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -27091,6 +28117,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S38; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -27285,6 +28319,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S38; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -27461,6 +28503,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S38; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -27625,6 +28675,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S38; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -27783,6 +28841,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S38; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -27976,7 +29042,7 @@
   },
   {
     "board": "S40-skills-library.dc.html",
-    "hash": "25c7661a3ddfcba6",
+    "hash": "a987dd3a5f306f39",
     "screen": "S40",
     "features": [
       "F361",
@@ -28006,7 +29072,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -28048,6 +29117,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S40; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -28342,6 +29419,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S40; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -28510,6 +29595,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S40; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -28672,6 +29765,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S40; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -28982,6 +30083,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S40; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -29148,6 +30257,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S40; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -29320,7 +30437,7 @@
   },
   {
     "board": "S41-enhance-prompt.dc.html",
-    "hash": "4fd868cdb0c0ae9f",
+    "hash": "46a2de11b5712385",
     "screen": "S41",
     "features": [
       "F531",
@@ -29341,7 +30458,10 @@
       "F111",
       "F112",
       "F114",
-      "F115"
+      "F115",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -29383,6 +30503,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S41; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -29529,6 +30657,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S41; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -29671,6 +30807,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S41; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -29819,6 +30963,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S41; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -29977,6 +31129,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S41; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -30131,6 +31291,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S41; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -30525,7 +31693,7 @@
   },
   {
     "board": "S48-od-1024.dc.html",
-    "hash": "a650c97f081cbc49",
+    "hash": "55f671f68b9a0a9b",
     "screen": "S48",
     "features": [
       "F573",
@@ -30966,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "19b31b7b6cf392c9",
+    "hash": "322a1b7ed48e3e84",
     "screen": "S58",
     "features": [
       "F619",
@@ -31651,11 +32819,215 @@
         "feature": "F620"
       },
       {
+        "does": "Opens S14 Design system: kit and GAP register; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S16 Ticket detail: criteria and copyable prompt; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S18 Verification and review report; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S19 ADRs and glossary; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S20 Agent inbox; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S21 Canvas step: approval and sandboxed preview; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S25 Export (Markdown, zip, yravgbuilder); Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S27 Projects home: home, all projects, switcher, create; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S28 Reference intake: drop, pick, paste screenshots; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S29 Frames canvas: board, frames, prompt bar and jobs; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S30 Style review: tokens learned from references; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S31 Alternatives: takes stack and compare with the baseline; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S32 Targeted change: select a part, instruct, review in place; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S33 Review and accept: nitpick pins, stale items and the S08 exact diff; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S34 Coding hand-off; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S35 Project shell: eight stages, artifacts, chat and canvas; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S36 Models and usage: source, local CLI, API key, estimate, ledger and caps; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S37 Build contracts and release readiness; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S38 Contextual GenUI panel in chat; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S40 Skills library: free templates, your own copies, GitHub sources that update; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S41 Enhance prompt; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S58 Screen chip, favourite star and floating window; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens T01 Tablet and phone: frame list, review and hand off; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens T02 Desktop at 1024: the same screens in a smaller window; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
         "does": "Opens Go to Projects home; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
+        "does": "Opens Show all projects; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
         "does": "Opens New project; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Opens Meranti Yard; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Opens Models and usage; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -32803,7 +34175,7 @@
   },
   {
     "board": "T02-desktop-1024.dc.html",
-    "hash": "8c4516b6db3a94fb",
+    "hash": "378df7b8c8480c10",
     "screen": "T02",
     "features": [
       "F543",
@@ -32846,7 +34218,10 @@
       "F271",
       "F272",
       "F273",
-      "F274"
+      "F274",
+      "F619",
+      "F620",
+      "F624"
     ],
     "states": [
       {
@@ -32873,6 +34248,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S30; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",
@@ -33183,6 +34566,14 @@
         "feature": "F103"
       },
       {
+        "does": "Copies this screen's link with r=S32; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
         "does": "Opens the increment picker: which feature increment the stages describe",
         "feature": "F103"
       },
@@ -33441,6 +34832,14 @@
       {
         "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
         "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S34; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
       },
       {
         "does": "Opens the increment picker: which feature increment the stages describe",

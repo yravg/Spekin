@@ -128,6 +128,8 @@ for (const b of manifest) {
         if (s.goto !== undefined) { if (i > 0) throw new Error('goto after the first step is a URL shortcut'); await ap.goto(APP + s.goto); }
         else if (s.wait) await ap.waitForSelector(s.wait, { timeout: STEP_MS });
         else if (s.click) await ap.locator(s.click).first().click({ timeout: STEP_MS });
+        // clickIf: a click that only happens when the control is there (a star kept on from an earlier state of the same board)
+        else if (s.clickIf) { if (await ap.locator(s.clickIf).count()) await ap.locator(s.clickIf).first().click({ timeout: STEP_MS }); }
         else if (s.dblclick) await ap.locator(s.dblclick).first().dblclick({ timeout: STEP_MS });
         else if (s.hover) await ap.locator(s.hover).first().hover({ timeout: STEP_MS });
         else if (s.press) await ap.keyboard.press(s.press);

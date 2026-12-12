@@ -2879,6 +2879,8 @@ input.rev-in::placeholder{color:var(--ink-faint)}
 .sp-app>.spk-pal-scrim{position:absolute}
 .spk-pal{width:min(640px,100%);max-height:calc(100vh - 108px);display:flex;flex-direction:column;background:var(--surface);border-radius:14px;box-shadow:var(--shadow-win),var(--shadow-2);overflow:hidden}
 .spk-pal-q{flex:1;min-width:0;color:var(--ink)}
+.spk-pal-in{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font-family:var(--font);font-size:inherit}
+.spk-pal-in::placeholder{color:var(--ink-faint)}
 .spk-pal-q.ph{color:var(--ink-faint)}
 .spk-pal-list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 8px}
 .spk-pal-row{display:flex;align-items:center;gap:4px}
@@ -2908,6 +2910,8 @@ input.rev-in::placeholder{color:var(--ink-faint)}
 button.sp-scr{border:0;padding:0 4px;cursor:pointer}
 button.sp-scr:hover,button.sp-scr:focus-visible{background:var(--hover)}
 .spk-pal-scrim>.newtag{top:12px;right:12px}
+.sp-app>.spk-pal-scrim .spk-pal{max-height:792px}
+.spk-pal>.int-pq,.spk-pal-foot{flex:none}
 
 /* ---- css/zz-band-1024.css */
 /* 1024 band (IMP-46 to IMP-71). The desktop boards are drawn at 1440 px and the T01 layout starts below 1024 px.

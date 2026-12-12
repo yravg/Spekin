@@ -71,3 +71,21 @@ panes both carry the region numbers (board order). S37: suggestion chips sit aft
 Known shared-tool behaviour, not a Spekin bug: the check hides board `.latertag` with visibility:hidden, so a "later"
 button on a board keeps the tag's width (S37 Share); it stays under the 1% pixel bar.
 Not built: S58 (board only, PR #185, waits for the owner).
+
+## S58 built (13 Dec 2026, owner approved; pushed to main)
+
+Number-only screen chip and favourite star in the project bar of every project screen, Cmd/Ctrl+K with Shift+Enter
+opening a Floating window, window controls (move, resize, minimise to the dock, maximise, dock right, close), and
+`r=<front window>` in the link (a reload reopens it; closing gives the page its own number back).
+
+- App: apps/web/src/workspace/{wins.ts, win-store.ts, ScreenChip.tsx, FloatingWindows.tsx}; Palette.tsx (shared
+  favourites, Shift+Enter, palette and windows rendered inside .sp-app as the board draws them); TopBar.tsx and
+  LiveProjectShell.tsx show the chip. wins.ts is a typed port of yravg-extensions js/canvas/wins.js (57b593e): the
+  extensions are not a package dependency of Spekin, so replace the file with the import when they are.
+- Boards: kit.mjs top() leaves a mark after the project name and board() draws each board's own chip there (T02 shows
+  the screen it draws: S30, S32, S34). The S58 palette state is drawn from the real registry (screens.ts), so it lists
+  what the app lists. css/workspace.css: query row and footer keep their size; input style for the drawn query.
+- Click paths: tools/harness/paths/S58.json (`screen: S05`); new step `clickIf` (click only when present) in
+  state-gate.mjs and canvas-check/replay.mjs, because one board's states share a browser context.
+- Proof: `node tools/e2e/s58.mjs [base] [page]` (chip, star, palette, drag, resize, max, dock, dock bar, reload,
+  close; 0 page errors; 1440x900 and 2040x936). Own state gate 169/169; shared check at 4fa0285: 169 PASS / 0 FAIL.

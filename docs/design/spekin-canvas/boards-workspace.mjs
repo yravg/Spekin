@@ -3,7 +3,14 @@
 // screen opened from the palette with Shift+Enter shows as a Floating window over the current one.
 // The screen under the new parts is S05 Decision log exactly as drawn there (reused, its own NEW marks removed).
 // Numbers and names come from apps/web/src/workspace/screens.ts (the registry); S58 is the next free number.
+import { readFileSync } from 'node:fs';
 import { boards as gapA } from './boards-gap-a.mjs';
+
+// The registry as the app reads it (sample mode: screens that open here, live-only ones left out), so the drawn
+// palette lists what Cmd/Ctrl+K really lists.
+const REG = [...readFileSync(new URL('../../../apps/web/src/workspace/screens.ts', import.meta.url), 'utf8')
+  .matchAll(/\{ n: '([ST]\d\d)', name: (['"])(.*?)\2, kw: .*?, open: (null|M \+ '[^']*'|'[^']*')(, live: true)?/g)]
+  .filter((m) => m[4] !== 'null' && !m[5]).map((m) => ({ n: m[1], name: m[3] }));
 
 export const tier = 'Workspace';
 export const order = 8;
@@ -37,21 +44,23 @@ export function boards(K) {
     }</div>`;
   const grp = (label, rows) => `<div role="group" aria-label="${label}"><div class="int-pg">${label}</div>${rows.join('')}</div>`;
   const palette = `<div class="spk-pal-scrim isnew" data-feature="F621">${NT}<div class="spk-pal" role="dialog" aria-modal="true" aria-label="Command palette">
-<div class="int-pq">${ic('search', 18)}<span class="spk-pal-q">S36<i class="int-caret"></i></span><span class="sp-fill"></span><span class="int-k">esc</span></div>
+<div class="int-pq">${ic('search', 18)}<input class="spk-pal-in" aria-label="Find a screen by number, name or keyword, a command or a project" value="S36"><span class="sp-fill"></span><span class="int-k">esc</span></div>
 <div class="spk-pal-list" role="listbox" aria-label="Results">
 ${grp('Screen number', [row('S36', 'Models and usage: source, local CLI, API key, estimate, ledger and caps', true)])}
 </div>
 <div class="spk-pal-foot"><span><span class="int-k">↑↓</span> move</span><span><span class="int-k">↵</span> open</span><span><span class="int-k">⇧↵</span> open in a window</span><span><span class="int-k">esc</span> close</span></div>
 </div></div>`;
   const recentPalette = palette
-    .replace('<span class="spk-pal-q">S36<i class="int-caret"></i></span>', '<span class="spk-pal-q ph">Type a screen number (S05), a name or a keyword<i class="int-caret"></i></span>')
+    .replace('<input class="spk-pal-in" aria-label="Find a screen by number, name or keyword, a command or a project" value="S36">', '<input class="spk-pal-in" aria-label="Find a screen by number, name or keyword, a command or a project" placeholder="Type a screen number (S05), a name or a keyword">')
     .replace(
       /<div class="spk-pal-list"[\s\S]*?\n<\/div>\n<div class="spk-pal-foot">/,
       `<div class="spk-pal-list" role="listbox" aria-label="Results">
-${grp('Recent', [row('S15', 'Ticket board: trust-ladder order, slices and locks'), row('S06', 'Pitch (Simple)')])}
-${grp('Favourites', [row('S05', 'Decision log', true, true)])}
-${grp('Windows', [row('S02', 'Sign-in and legal pages'), row('S04', 'Interview'), row('S07', 'Spec document at every depth')])}
-${grp('Commands', [row('', 'Go to Projects home'), row('', 'New project')])}
+${grp('Recent', [row('S15', REG.find((x) => x.n === 'S15').name, true), row('S06', REG.find((x) => x.n === 'S06').name)])}
+${grp('Favourites', [row('S05', 'Decision log', false, true)])}
+${grp('Windows', REG.filter((x) => !['S15', 'S06', 'S05'].includes(x.n)).map((x) => row(x.n, x.name)))}
+${grp('Commands', [row('', 'Go to Projects home'), row('', 'Show all projects'), row('', 'New project')])}
+${grp('Projects', [row('', 'Meranti Yard', false, false, 'Demo project')])}
+${grp('Settings', [row('', 'Models and usage')])}
 </div>
 <div class="spk-pal-foot">`,
     );
@@ -119,13 +128,13 @@ ${usageBody}
         ['Reduce Motion', 'All of it is instant.'],
       ],
       stories: [
-        ['F619', 'new', 'Screen chip in the project bar: the permanent number; its tooltip names the screen.', 'yravg standard'],
-        ['F620', 'new', 'Favourite star on the chip, on each palette row and in a window title.', 'yravg standard'],
-        ['F621', 'new', 'Command palette (Cmd/Ctrl+K) from any screen: number, name or keyword; groups in a fixed order.', 'Milestonium'],
-        ['F622', 'new', 'Floating window: a screen opened with Shift+Enter shows over the current one, moved and resized by hand.', 'Solvarium'],
-        ['F623', 'new', 'Window controls: minimise, maximise, dock right, close.', 'Solvarium'],
-        ['F624', 'new', 'Link and tab title: clicking the chip copies the link with r=<number>; the tab reads “S05 Decision log · Spekin”; a reload reopens the front window.', 'Solvarium'],
-        ['F625', 'new', 'Dock of minimised windows with their numbers.', 'Solvarium'],
+        ['F619', 'built', 'Screen chip in the project bar: the permanent number; its tooltip names the screen.', 'yravg standard'],
+        ['F620', 'built', 'Favourite star on the chip, on each palette row and in a window title.', 'yravg standard'],
+        ['F621', 'built', 'Command palette (Cmd/Ctrl+K) from any screen: number, name or keyword; groups in a fixed order.', 'Milestonium'],
+        ['F622', 'built', 'Floating window: a screen opened with Shift+Enter shows over the current one, moved and resized by hand.', 'Solvarium'],
+        ['F623', 'built', 'Window controls: minimise, maximise, dock right, close.', 'Solvarium'],
+        ['F624', 'built', 'Link and tab title: clicking the chip copies the link with r=<number>; the tab reads “S05 Decision log · Spekin”; a reload reopens the front window.', 'Solvarium'],
+        ['F625', 'built', 'Dock of minimised windows with their numbers.', 'Solvarium'],
       ],
       where: '<span><b>Route:</b> any screen, with <code>?r=&lt;number&gt;</code>.</span><span><b>Registry:</b> <code>apps/web/src/workspace/screens.ts</code> and <code>screens.lock.json</code> (next free number S59).</span><span><b>Shared rules:</b> yravg-extensions <code>docs/standards/canvas-boards.md</code> (screens, palette, wins, link); Spekin keeps its own copy until EXT-006.</span>',
     },

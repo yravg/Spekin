@@ -442,3 +442,13 @@ button.mod-agr.mod-live:disabled { cursor: default; }
 .spk-pal-star.on { color: var(--warn); }
 .spk-pal-none { margin: 16px 8px; color: var(--ink-dim); }
 .spk-pal-foot { display: flex; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--ink-dim); }
+
+/* S58 floating windows in the app (board look from spekin.css .spk-win / .spk-dock). The app places them on the
+   viewport; maximise fills the work area under the 48px project bar, dock puts the window as a panel on the right. */
+.spk-win, .spk-dock { position: fixed; }
+.spk-win.max { left: 0; right: 0; top: 48px; bottom: 0; border-radius: 0; }
+.spk-win.docked { right: 0; top: 48px; bottom: 0; width: min(440px, 100vw); border-radius: 0; }
+.spk-win.max .spk-win-h, .spk-win.docked .spk-win-h { cursor: default; }
+.spk-win-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--canvas); }
+.spk-win-grip { cursor: nwse-resize; }
+.sp-star .ic { transition: fill 120ms var(--spring-ui); }

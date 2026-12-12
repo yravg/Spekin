@@ -1,0 +1,119 @@
+{
+  "board": "S58-screen-chip-windows.dc.html",
+  "states": {
+    "chip": {
+      "status": "checked",
+      "screen": "S05",
+      "steps": [
+        { "goto": "/p/meranti-yard/planning" },
+        { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
+        { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
+        { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
+        { "clickIf": ".sp-top .sp-star[aria-pressed=\"true\"]" },
+        { "wait": ".sp-top .sp-star[aria-pressed=\"false\"]" }
+      ]
+    },
+    "star": {
+      "status": "checked",
+      "screen": "S05",
+      "steps": [
+        { "goto": "/p/meranti-yard/planning" },
+        { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
+        { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
+        { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
+        { "clickIf": ".sp-top .sp-star[aria-pressed=\"false\"]" },
+        { "wait": ".sp-top .sp-star.on" }
+      ]
+    },
+    "palette": {
+      "status": "checked",
+      "screen": "S05",
+      "steps": [
+        { "goto": "/p/meranti-yard/planning" },
+        { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
+        { "press": "ControlOrMeta+k" },
+        { "wait": "[aria-label=\"Command palette\"] input" },
+        {
+          "type": ["[aria-label=\"Command palette\"] input", "S06"]
+        },
+        { "press": "Enter" },
+        { "wait": ".sp-top [data-screen-chip=\"S06\"]" },
+        { "press": "ControlOrMeta+k" },
+        { "wait": "[aria-label=\"Command palette\"] input" },
+        {
+          "type": ["[aria-label=\"Command palette\"] input", "S15"]
+        },
+        { "press": "Enter" },
+        { "wait": ".sp-top [data-screen-chip=\"S15\"]" },
+        { "click": ".sp-stage:has-text(\"Planning\")" },
+        { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
+        { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
+        { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
+        { "clickIf": ".sp-top .sp-star[aria-pressed=\"false\"]" },
+        { "wait": ".sp-top .sp-star.on" },
+        { "press": "ControlOrMeta+k" },
+        { "wait": "[aria-label=\"Command palette\"] input" }
+      ]
+    },
+    "number": {
+      "status": "checked",
+      "screen": "S05",
+      "steps": [
+        { "goto": "/p/meranti-yard/planning" },
+        { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
+        { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
+        { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
+        { "clickIf": ".sp-top .sp-star[aria-pressed=\"false\"]" },
+        { "wait": ".sp-top .sp-star.on" },
+        { "press": "ControlOrMeta+k" },
+        { "wait": "[aria-label=\"Command palette\"] input" },
+        {
+          "type": ["[aria-label=\"Command palette\"] input", "S36"]
+        },
+        { "wait": "[aria-label=\"Command palette\"] [role=\"group\"][aria-label=\"Screen number\"]" }
+      ]
+    },
+    "window": {
+      "status": "checked",
+      "screen": "S05",
+      "steps": [
+        { "goto": "/p/meranti-yard/planning" },
+        { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
+        { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
+        { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
+        { "clickIf": ".sp-top .sp-star[aria-pressed=\"false\"]" },
+        { "wait": ".sp-top .sp-star.on" },
+        { "press": "ControlOrMeta+k" },
+        { "wait": "[aria-label=\"Command palette\"] input" },
+        {
+          "type": ["[aria-label=\"Command palette\"] input", "S36"]
+        },
+        { "wait": "[aria-label=\"Command palette\"] [role=\"group\"][aria-label=\"Screen number\"]" },
+        { "press": "Shift+Enter" },
+        { "wait": "section.spk-win[data-win=\"S36\"]" }
+      ]
+    },
+    "min": {
+      "status": "checked",
+      "screen": "S05",
+      "steps": [
+        { "goto": "/p/meranti-yard/planning" },
+        { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
+        { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
+        { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
+        { "clickIf": ".sp-top .sp-star[aria-pressed=\"false\"]" },
+        { "wait": ".sp-top .sp-star.on" },
+        { "press": "ControlOrMeta+k" },
+        { "wait": "[aria-label=\"Command palette\"] input" },
+        {
+          "type": ["[aria-label=\"Command palette\"] input", "S36"]
+        },
+        { "wait": "[aria-label=\"Command palette\"] [role=\"group\"][aria-label=\"Screen number\"]" },
+        { "press": "Shift+Enter" },
+        { "wait": "section.spk-win[data-win=\"S36\"]" },
+        { "click": "[aria-label=\"Minimise S36 Models and usage\"]" },
+        { "wait": ".spk-dock" }
+      ]
+    }
+  }
+}

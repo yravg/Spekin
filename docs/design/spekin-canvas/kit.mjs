@@ -75,13 +75,17 @@ const STAGEDOES = (s) => `Switches the main workspace to ${s.name} in place, no 
 // Home (the Spekin mark opens Projects) and Back, on every header that shows the mark.
 // `touch` is the T01 tablet and phone size: 44 px targets (css/models.css, .mod-nav).
 export const navMark = (f, { touch = false } = {}) => `<div class="isnew sp-nav${touch ? ' mod-nav' : ''}" data-feature="${f}">${NT}<a class="sp-mark" href="/" aria-label="Spekin home: all projects" data-does="Goes to Projects home; your work keeps its saved state" data-feature="${f}">S</a>${ib('back', 'Back', { sm: !touch, s: touch ? 20 : 16, does: 'Goes back to the previous screen in this tab; drafts stay saved', f })}</div>`;
+// S58 (owner approved 12 Dec 2026): every screen in a project shows its number after the project name. top() leaves
+// this mark; board() puts the board's own chip there (screenChip), or drops it when the view already draws one (S58).
+export const SCR = '<!--screen-chip-->';
+export const screenChip = (code, name) => `<span class="sp-scrg" data-feature="F619"><button type="button" class="sp-scr" data-feature="F624" data-screen-chip="${code}" title="${code} ${name}. Click to copy the link (r=${code})" aria-label="Screen ${code} ${name}: copy its link" data-does="Copies this screen's link with r=${code}; opening it, or a reload, shows this screen"><b>${code}</b></button><button type="button" class="sp-star" aria-pressed="false" aria-label="Add ${code} ${name} to favourites" data-does="Stars this screen: it shows first under Favourites in Cmd/Ctrl+K" data-feature="F620">${ic('star', 14)}</button></span>`;
 export function top({ save = ['ok', 'Saved 12:41'], busy = null } = {}) {
   const [sk, st] = save;
   const pct = Math.round(S.USAGE.used / S.USAGE.cap * 100), sev = pct >= 90 ? ' crit' : pct >= 70 ? ' warn' : '';
   return `<header class="sp-top">
 ${navMark('F103')}
 <div class="isnew" style="display:flex;align-items:center;gap:8px;position:relative" data-feature="F103">${NT}
-<button type="button" class="sp-proj" data-does="Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state" data-feature="F103"><b>${S.PROJECT.name}</b><span>/</span><span>${S.PROJECT.product}</span><kbd class="sp-kbd">⌘K</kbd></button>
+<button type="button" class="sp-proj" data-does="Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state" data-feature="F103"><b>${S.PROJECT.name}</b><span>/</span><span>${S.PROJECT.product}</span><kbd class="sp-kbd">⌘K</kbd></button>${SCR}
 <span class="sp-sep"></span>
 <button type="button" class="sp-chip" data-does="Opens the increment picker: which feature increment the stages describe" data-feature="F103"><span class="k">Increment</span>${S.PROJECT.increment}${ic('chev', 12)}</button>
 <button type="button" class="sp-chip" data-does="Opens the accepted spec revision and its history (S07); never edits it" data-feature="F103">${ic('lock', 12)}<span class="k">Spec</span><span class="r">${S.PROJECT.spec}</span>accepted</button>
@@ -204,12 +208,12 @@ export const STORIES = [];
 export const BOARDS = [];
 export function board(R, writeFileSync, heights, { file, code, tier = 'CORE', name, ext, lives, views, side, refs, start, reuses }) {
   const s = start || views[0].id;
-  views.forEach((v) => { v.first = v.id === s; });
+  views.forEach((v) => { v.first = v.id === s; v.html = v.html.split(SCR).join(/class="sp-scrg[ "]/.test(v.html) ? '' : screenChip(v.screen || code, v.screenName || name)); });
   side.stories.forEach(([id, st, tx, src, ex, miss]) => STORIES.push({ id, st, t: tx, src, ex, miss, code, file: file + '.dc.html' }));
   const h = heights[file] || 1500;
   const body = `<div class="board" data-screen="${code}">${header(code, tier, name, ext, lives, views)}<div class="rw"><div class="win">
 ${swaps(views)}
-</div>${aside(side, views, code === 'S35' ? [] : [...new Set([...views.map((v) => v.html).join('').matchAll(reuses ? /data-feature="(F\d+)"/g : /data-feature="(F1(?:0[1-9]|1[0-6]))"/g)].map((m) => m[1]))].filter((id) => !side.stories.some((x) => x[0] === id)).sort(), reuses ? 'Controls on this board, specified on their own boards (' + reuses.map(([c, f]) => '<a href="' + f + '.dc.html">' + c + '</a>').join(', ') + '):' : '')}</div>${refsStrip(refs)}</div>`;
+</div>${aside(side, views, code === 'S35' ? ['F619', 'F620', 'F624'].filter((f) => views.some((v) => v.html.includes('data-feature="' + f + '"'))) : [...new Set([...views.map((v) => v.html).join('').matchAll(reuses ? /data-feature="(F\d+)"/g : /data-feature="(F1(?:0[1-9]|1[0-6])|F6(?:19|20|24))"/g)].map((m) => m[1]))].filter((id) => !side.stories.some((x) => x[0] === id)).sort(), reuses ? 'Controls on this board, specified on their own boards (' + reuses.map(([c, f]) => '<a href="' + f + '.dc.html">' + c + '</a>').join(', ') + '):' : '')}</div>${refsStrip(refs)}</div>`;
   writeFileSync(`${R}/${file}.dc.html`, page(`${code} ${name}`, body, logicOf(views, s), W, h));
   BOARDS.push({ file: file + '.dc.html', title: `${code} · ${name}`, code, tier, name, h });
 }
