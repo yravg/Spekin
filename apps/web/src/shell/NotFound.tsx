@@ -24,11 +24,3 @@ export function NotFound() {
   );
 }
 
-/** Live mode (card OD-A8): a link to one of the sample's made-up projects. */
-export function NotOnThisComputer() {
-  return (
-    <Dead screen="NOTHERE" title="Not a project on this computer">
-      The link names a sample project. This app shows only the projects on this computer.
-    </Dead>
-  );
-}

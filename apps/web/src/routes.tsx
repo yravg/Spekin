@@ -4,7 +4,7 @@ import { ProjectShell } from './shell/ProjectShell';
 import { ProjectsHome } from './projects/ProjectsHome';
 import { SignInScreen } from './auth/SignInScreen';
 import { InterviewScreen } from './interview/InterviewScreen';
-import { NotFound, NotOnThisComputer } from './shell/NotFound';
+import { NotFound } from './shell/NotFound';
 import { dataMode, isSampleProjectId, SAMPLE_PROJECT_ID, type StageId } from './data/source';
 import { LiveProjectsHome, type LiveHomeView } from './projects/LiveProjectsHome';
 import { odOwnsHome, SPEKIN_HOME } from './home-path';
@@ -20,11 +20,13 @@ function PlanningRoute() {
 }
 
 // Live mode (`npm run app`, card OD-A2): S27 lists the engine's projects and each opens in the live
-// shell. A link to a sample project says it is not on this computer (OD-A8). Sample mode is unchanged.
+// shell. The demo projects stay beside them (owner rule, 12 Dec 2026, replacing OD-A8's "not on this
+// computer"): Meranti Yard opens the sample screens over the Rust server's seeded sample, and any other
+// demo id opens Meranti Yard, the same as its card does in sample mode. Sample mode is unchanged.
 const live = dataMode() === 'api';
-// Only `e2e:offline` sets this: it runs the sample screens against the seeded Rust server, no engine.
-const serverSample = import.meta.env?.VITE_SPK_SERVER_SAMPLE === '1';
-const notHere = (id: string) => live && !serverSample && isSampleProjectId(id);
+/** A demo card other than Meranti Yard: the sample draws only Meranti Yard's screens. */
+const demoElsewhere = (id: string) => live && id !== SAMPLE_PROJECT_ID && isSampleProjectId(id);
+const DEMO_HOME = '/p/' + SAMPLE_PROJECT_ID + '/design';
 const home = (view: LiveHomeView & ('home' | 'all' | 'first')) =>
   live ? <LiveProjectsHome key={view} initialView={view} /> : <ProjectsHome initialView={view} />;
 // OD-C14 (D-OD-2 option a): in live mode OpenDesign's Home owns "/" and "/projects", so S27 lives at
@@ -40,13 +42,13 @@ const sampleOnly = (element: ReactElement) => (live ? <Navigate to={SPEKIN_HOME}
 
 function ProjectRoute({ view, stage, children }: { view?: LiveView; stage?: StageId; children: ReactElement }) {
   const { project = '' } = useParams();
-  if (notHere(project)) return <NotOnThisComputer />;
+  if (demoElsewhere(project)) return <Navigate to={DEMO_HOME} replace />;
   return isLiveProject(dataMode(), project) ? <LiveProjectShell view={view} stage={stage} /> : children;
 }
 /** A path under a project that names no screen. */
 function Unmatched() {
   const { project = '' } = useParams();
-  return notHere(project) ? <NotOnThisComputer /> : <NotFound />;
+  return demoElsewhere(project) ? <Navigate to={DEMO_HOME} replace /> : <NotFound />;
 }
 const project = (element: ReactElement, options: { view?: LiveView; stage?: StageId } = {}) => <ProjectRoute {...options}>{element}</ProjectRoute>;
 

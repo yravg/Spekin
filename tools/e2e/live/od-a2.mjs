@@ -350,17 +350,12 @@ try {
   await page.getByRole('heading', { name: 'This page does not exist' }).waitFor();
   check(calls.at(-1)[1] === '/od/api/projects/no-such-project' && calls.at(-1)[2] === 404, 'an unknown project link fails safely (engine 404)');
   check(!existsSync(join(data, 'projects', 'no-such-project')), 'and writes nothing');
-  // OD-A8: a typed link to a sample project never shows the sample.
-  for (const path of ['/p/meranti-yard/design', '/p/meranti-yard', '/p/meranti-yard/planning?artifact=tickets', '/p/meranti-yard/usage', '/p/kenari-fleet/spec/export']) {
-    const before = calls.length;
+  // Owner rule 12 Dec 2026 (replaces OD-A8): a demo link opens the sample; other demo ids open Meranti Yard.
+  for (const [path, lands] of [['/p/meranti-yard/design', '/p/meranti-yard/design'], ['/p/kenari-fleet/spec/export', '/p/meranti-yard/design']]) {
     await page.goto(WEB + path, { waitUntil: 'networkidle' });
-    await page.getByRole('heading', { name: 'Not a project on this computer' }).waitFor();
-    const words = await page.locator('body').innerText();
-    check(!/Meranti|Variance|Rina|Kenari|Inc\. 2|r14/.test(words) && calls.length === before, path + ': says it is not on this computer, shows no sample and asks nothing');
+    await page.waitForURL(WEB + lands);
+    check((await page.locator('[data-screen="NOTHERE"], [data-screen="NOTFOUND"]').count()) === 0, path + ': opens the demo at ' + lands);
   }
-  await page.getByRole('link', { name: 'Go to the start page' }).click();
-  await page.waitForURL(WEB + '/spekin');
-  check(true, 'its link goes home');
   check(pageErrors.length === 0, 'still 0 page errors');
 } catch (error) {
   failure = error;
