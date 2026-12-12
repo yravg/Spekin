@@ -139,6 +139,19 @@ describe('Writes in sample mode (IMP-41): the in-memory copy moves to the next d
     expect(retry).toMatchObject({ ok: true, value: { charged: 24, refunded: 12 } });
   });
 
+  it('a run billed by the agent or an API key holds no credits (ADR 0005)', async () => {
+    const reserved = await sampleSource.reserveRun(SAMPLE_PROJECT_ID, {
+      run_id: 'run-cli',
+      person_id: 'rina',
+      idempotency_key: 'k-cli',
+      estimate: { min: 4900, max: 4960, reserve: 4960 },
+      source: 'local_cli',
+    });
+    expect(reserved).toMatchObject({ ok: true, value: { reserved: 0, source: 'local_cli' } });
+    const settled = await sampleSource.settleRun(SAMPLE_PROJECT_ID, { run_id: 'run-cli', actual: 0 });
+    expect(settled).toMatchObject({ ok: true, value: { charged: 0, refunded: 0, source: 'local_cli' } });
+  });
+
   it('a reserve over the cap fails and holds nothing', async () => {
     const tooBig: RunEstimate = { min: 4900, max: 4960, reserve: 4960 };
     const out = await sampleSource.reserveRun(SAMPLE_PROJECT_ID, {
