@@ -366,32 +366,29 @@ pub struct RelinkRequest {
     pub path: String,
 }
 
-/// Whether a folder whose repository has the root commits `found` is the repository a link
-/// recorded (`stored`). They are the same when they share a root commit, so a moved folder or a
-/// fresh clone is accepted and another repository is not. A record that never learned its
-/// repository (`stored` empty) is refused rather than guessed. Refusals carry a code and a reason.
+/// Whether a link may move to a folder whose repository has the root commits `found`, given the
+/// repository the link recorded (`stored`). The only refusal is two known repositories with no
+/// root commit in common: a moved folder or a fresh clone shares one and is accepted. Owner,
+/// 12 Dec 2026: a plain folder (not a git repository, `found` empty) may be relinked, and an old
+/// link that never recorded its repository (`stored` empty) accepts the new folder.
 pub fn same_repository(stored: &[String], found: &[String]) -> Result<(), (&'static str, String)> {
-    if stored.is_empty() {
-        return Err((
-            "repo_unknown",
-            "this link has not recorded which repository it is, so a new folder cannot be checked \
-             against it"
-                .into(),
-        ));
-    }
-    if found.is_empty() {
-        return Err((
-            "not_same_repo",
-            "the new folder is not a git repository with commits".into(),
-        ));
-    }
-    if stored.iter().any(|root| found.contains(root)) {
+    if stored.is_empty() || found.is_empty() || stored.iter().any(|root| found.contains(root)) {
         Ok(())
     } else {
         Err((
             "not_same_repo",
             "the new folder holds a different repository (no root commit in common)".into(),
         ))
+    }
+}
+
+/// The repository a link records after a Relink: the new folder's, when it is a repository;
+/// otherwise the one already known, so relinking to a plain folder never forgets it.
+pub fn roots_after_relink(stored: &[String], found: &[String]) -> Vec<String> {
+    if found.is_empty() {
+        stored.to_vec()
+    } else {
+        found.to_vec()
     }
 }
 
@@ -1518,12 +1515,23 @@ mod tests {
         // Another repository.
         let other = same_repository(&roots(&["aaa"]), &roots(&["ccc"])).expect_err("refused");
         assert_eq!(other.0, "not_same_repo");
-        // The new folder is not a git repository at all.
-        let plain = same_repository(&roots(&["aaa"]), &[]).expect_err("refused");
-        assert_eq!(plain.0, "not_same_repo");
-        // The record never learned which repository it was: refused, never guessed.
-        let unknown = same_repository(&[], &roots(&["aaa"])).expect_err("refused");
-        assert_eq!(unknown.0, "repo_unknown");
+        // Owner, 12 Dec 2026: a plain folder (not a git repository) may be relinked.
+        assert!(same_repository(&roots(&["aaa"]), &[]).is_ok());
+        assert!(same_repository(&[], &[]).is_ok());
+        // Owner, 12 Dec 2026: an old link that never recorded its repository accepts the new
+        // folder (which then records it).
+        assert!(same_repository(&[], &roots(&["aaa"])).is_ok());
+    }
+
+    #[test]
+    fn relink_records_the_new_repository_and_never_forgets_a_known_one() {
+        assert_eq!(roots_after_relink(&[], &roots(&["aaa"])), roots(&["aaa"]));
+        assert_eq!(
+            roots_after_relink(&roots(&["aaa"]), &roots(&["aaa", "bbb"])),
+            roots(&["aaa", "bbb"])
+        );
+        // Relinked to a plain folder: the known repository stays recorded.
+        assert_eq!(roots_after_relink(&roots(&["aaa"]), &[]), roots(&["aaa"]));
     }
 
     #[test]

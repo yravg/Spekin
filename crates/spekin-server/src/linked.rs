@@ -24,7 +24,7 @@ use spekin_core::{
     SiteStatusView, UnlinkResponse, assign_stages, classify_site, clear_site_override,
     default_current_stage, detect_hosting, effective_site_status, is_task_file, link_id,
     link_summary, move_to_deploy_on_release, owner_sets_hosting, parse_task_items, plan_push,
-    refresh_hosting, releases_from_tags, same_repository, set_site_override,
+    refresh_hosting, releases_from_tags, roots_after_relink, same_repository, set_site_override,
     site_status_without_check,
 };
 use spekin_store_fs::DocStore;
@@ -41,8 +41,8 @@ const SCAN_MAX_FILES: usize = 20_000;
 const READ_MAX_BYTES: u64 = 256 * 1024;
 /// A git command that runs longer than this is killed.
 const GIT_TIMEOUT: Duration = Duration::from_secs(60);
-/// A live site check that has no answer after this long is down. Anything slower than
-/// `SLOW_AFTER_MS` (3 s) but within this is slow.
+/// A live site check that has no answer after this long is down (owner decision, 12 Dec 2026:
+/// 10 seconds). Anything slower than `SLOW_AFTER_MS` (3 s) but within this is slow.
 const LIVE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Folders never walked into: a walk that enters `node_modules` would bury the real files under
@@ -594,7 +594,7 @@ pub(crate) async fn relink(
     link.stages = merge_summaries(stages, &link.stages);
     link.tasks = tasks;
     link.hosting = refresh_hosting(hosting, &link.hosting);
-    link.repo_roots = found;
+    link.repo_roots = roots_after_relink(&link.repo_roots, &found);
     move_to_deploy_on_release(
         &mut link,
         git_releases(&folder).await.first(),

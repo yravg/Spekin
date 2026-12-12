@@ -101,7 +101,8 @@ pub use linked::{
     clear_site_override, default_current_stage, detect_hosting, effective_site_status,
     is_task_file, link_id, link_summary, move_to_deploy_on_release, owner_sets_hosting,
     parse_task_items, plan_push, refresh_hosting, release_version, releases_from_tags,
-    same_repository, set_site_override, site_status_without_check, stage_of_path,
+    roots_after_relink, same_repository, set_site_override, site_status_without_check,
+    stage_of_path,
 };
 pub use live::{
     CheckProjectRequest, IDEA_MAX_CHARS, IDEA_MIN_CHARS, InitProjectRequest, LiveProjectError,
