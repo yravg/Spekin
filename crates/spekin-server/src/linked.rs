@@ -441,8 +441,11 @@ pub(crate) async fn push(
     State(s): State<AppState>,
     PathParam(params): PathParam<IdPath>,
     body: Json<GitPushRequest>,
-) -> Result<Json<GitAction>, Response> {
-    let folder = folder_of(&s, &params.id).map_err(IntoResponse::into_response)?;
+) -> Response {
+    let folder = match folder_of(&s, &params.id) {
+        Ok(folder) => folder,
+        Err(e) => return e.into_response(),
+    };
     let status = git_status(&folder).await;
     let upstream = PushUpstream {
         remote: git_line(
@@ -464,17 +467,20 @@ pub(crate) async fn push(
         )
         .await,
     };
-    let args = plan_push(&status, &upstream, &body.0)
-        .map_err(|refusal| (StatusCode::CONFLICT, Json(refusal)).into_response())?;
+    let args = match plan_push(&status, &upstream, &body.0) {
+        Ok(args) => args,
+        Err(refusal) => return (StatusCode::CONFLICT, Json(refusal)).into_response(),
+    };
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let result = run(&folder, &args)
-        .await
-        .map_err(IntoResponse::into_response)?;
-    Ok(Json(GitAction {
-        ok: result.success(),
-        code: result.code,
-        output: result.text,
-    }))
+    match run(&folder, &args).await {
+        Ok(result) => Json(GitAction {
+            ok: result.success(),
+            code: result.code,
+            output: result.text,
+        })
+        .into_response(),
+        Err(e) => e.into_response(),
+    }
 }
 
 /// The trimmed output of one git command when it succeeds; blank when it fails, so git's error
