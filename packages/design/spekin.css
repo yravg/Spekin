@@ -2865,6 +2865,50 @@ input.rev-in::placeholder{color:var(--ink-faint)}
 .sty-pin .ft{display:flex;align-items:center;gap:6px}
 .sty-pin .ft .s{font:500 11px/1 var(--font);color:var(--ink-dim);margin-right:auto}
 
+/* ---- css/workspace.css */
+/* S58 Screen chip, favourite star and floating window (added after the canvas, 12 Dec 2026). Tokens only. */
+.sp-scr{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px 0 4px;border-radius:7px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line);font:500 12px/1 var(--font);color:var(--ink-dim);white-space:nowrap}
+.sp-scr b{display:inline-flex;align-items:center;height:18px;padding:0 5px;border-radius:5px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-strong);font:600 11px/1 var(--mono);color:var(--ink)}
+.sp-star{display:inline-grid;place-items:center;width:26px;height:26px;border:0;border-radius:7px;background:transparent;color:var(--ink-faint);cursor:pointer}
+.sp-star:hover,.sp-star:focus-visible{background:var(--hover);color:var(--ink)}
+.sp-star.on{color:var(--warn)}
+.sp-star.on .ic{fill:currentColor}
+/* Command palette: in the app it is fixed to the viewport; on a board it sits over the drawn window. */
+.spk-pal-scrim{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;padding:84px 12px 12px;background:color-mix(in srgb,var(--ink) 24%,transparent)}
+.sp-app:has(>.spk-pal-scrim,>.spk-win,>.spk-dock){position:relative}
+.sp-app>.spk-pal-scrim{position:absolute}
+.spk-pal{width:min(640px,100%);max-height:calc(100vh - 108px);display:flex;flex-direction:column;background:var(--surface);border-radius:14px;box-shadow:var(--shadow-win),var(--shadow-2);overflow:hidden}
+.spk-pal-q{flex:1;min-width:0;color:var(--ink)}
+.spk-pal-q.ph{color:var(--ink-faint)}
+.spk-pal-list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 8px}
+.spk-pal-row{display:flex;align-items:center;gap:4px}
+.spk-pal-pr{flex:1;min-width:0;grid-template-columns:40px minmax(0,1fr);text-align:left;cursor:pointer;color:var(--ink)}
+.spk-pal-n{font-family:var(--mono);font-weight:600;color:var(--ink-dim)}
+.spk-pal-star{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--ink-faint);cursor:pointer}
+.spk-pal-star:hover,.spk-pal-star:focus-visible{background:var(--hover);color:var(--ink)}
+.spk-pal-star.on{color:var(--warn)}
+.spk-pal-star.on .ic{fill:currentColor}
+.spk-pal-foot{display:flex;gap:16px;padding:10px 16px;border-top:1px solid var(--line);color:var(--ink-dim)}
+/* Floating window */
+.spk-win{position:absolute;z-index:50;display:flex;flex-direction:column;background:var(--surface);border-radius:12px;box-shadow:var(--shadow-win),var(--shadow-2);overflow:hidden}
+.spk-win-h{display:flex;align-items:center;gap:6px;height:44px;padding:0 8px 0 10px;border-bottom:1px solid var(--line);cursor:move}
+.spk-win-ctl{position:relative;display:flex;gap:2px}
+.spk-win-body{display:flex;flex-direction:column;gap:10px;padding:16px}
+.spk-win-row{display:flex;justify-content:space-between;gap:12px;color:var(--ink-dim)}
+.spk-win-row b{color:var(--ink);font-weight:600}
+.spk-win-meter{height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.spk-win-meter u{display:block;height:100%;background:var(--accent)}
+.spk-win-body .sp-btn{align-self:flex-start}
+.spk-win-grip{position:absolute;right:2px;bottom:2px;width:12px;height:12px;border-right:2px solid var(--line-strong);border-bottom:2px solid var(--line-strong);border-radius:0 0 4px 0}
+/* Dock of minimised windows */
+.spk-dock{position:absolute;z-index:50;left:304px;bottom:12px;display:flex;gap:6px;padding:6px;border-radius:10px;background:var(--surface);box-shadow:var(--shadow-win),var(--shadow-2)}
+.spk-dock-w{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 5px;border:0;border-radius:7px;background:var(--canvas);color:var(--ink);font:500 12px/1 var(--font);cursor:pointer}
+.spk-dock-w b{display:inline-flex;align-items:center;height:18px;padding:0 5px;border-radius:5px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-strong);font:600 11px/1 var(--mono)}
+.sp-scrg{position:relative;display:inline-flex;align-items:center;gap:2px}
+button.sp-scr{border:0;padding:0 4px;cursor:pointer}
+button.sp-scr:hover,button.sp-scr:focus-visible{background:var(--hover)}
+.spk-pal-scrim>.newtag{top:12px;right:12px}
+
 /* ---- css/zz-band-1024.css */
 /* 1024 band (IMP-46 to IMP-71). The desktop boards are drawn at 1440 px and the T01 layout starts below 1024 px.
    In the 1024-1439 band the fixed-width chrome would scroll sideways or cover controls; these rules let it give way.

@@ -1,6 +1,6 @@
 {
-  "note": "Screen numbers are permanent (yravg canvas board standard). Never remove, renumber or reuse an entry. A new screen takes the next free number (S58 and up) and is added here and in screens.ts. Checked by apps/web/src/workspace/screens.test.ts.",
-  "next": "S58",
+  "note": "Screen numbers are permanent (yravg canvas board standard). Never remove, renumber or reuse an entry. A new screen takes the next free number (\"next\") and is added here and in screens.ts. Checked by apps/web/src/workspace/screens.test.ts.",
+  "next": "S59",
   "screens": {
     "S02": "Sign-in and legal pages",
     "S04": "Interview",
@@ -45,6 +45,7 @@
     "S55": "Live: references and style",
     "S56": "Live: hand-off and export",
     "S57": "Live: tablet and phone",
+    "S58": "Screen chip, favourite star and floating window",
     "T01": "Tablet and phone: frame list, review and hand off",
     "T02": "Desktop at 1024: the same screens in a smaller window"
   }

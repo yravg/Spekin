@@ -1,14 +1,15 @@
 // The screen-number registry (yravg canvas board standard, Milestonium's app/src/workspace/screens.js as the
 // reference). Every screen board on the Spekin canvas (docs/design/spekin-canvas/project) is one screen with a
 // permanent number: its board id, S02 to S57, T01 and T02. Main, F00, R00 and G00 are maps, not screens.
-// A new screen takes the next free number (S58 and up). A number is never changed or reused:
+// A new screen takes the next free number (screens.lock.json "next"). A number is never changed or reused:
 // screens.test.ts holds this list against screens.lock.json. The Command palette (Cmd/Ctrl+K) lists every screen
 // by number, name and keywords; `r=<number>` in a link reopens that screen. Pure data so node tests read it.
 //
 // open: where the screen lives today
 //   string           an app path; '{project}' is a project of yours (live mode only)
-//   null             retired: the screen is gone (ADR 0010 removed OpenDesign). The number stays taken.
+//   null             cannot open: retired (ADR 0010 removed OpenDesign), or drawn and not built yet. The number stays taken.
 // live: true       the screen exists only in live mode (`npm run app`), on one of your own projects
+// after: true      numbered after the canvas (S58 and up), drawn on its own board first
 export const SCREEN_RE = /^[ST]\d{2}$/;
 
 export interface Screen {
@@ -17,6 +18,7 @@ export interface Screen {
   kw: string;
   open: string | null;
   live?: true;
+  after?: true;
 }
 
 const M = '/p/meranti-yard';
@@ -65,6 +67,8 @@ export const SCREENS: Screen[] = [
   { n: 'S55', name: 'Live: references and style', kw: 'live references style', open: '/p/{project}/design', live: true },
   { n: 'S56', name: 'Live: hand-off and export', kw: 'live hand-off handoff export', open: '/p/{project}/spec/export', live: true },
   { n: 'S57', name: 'Live: tablet and phone', kw: 'live tablet phone mobile', open: '/p/{project}/design', live: true },
+  // Added after the canvas (owner, 12 Dec 2026). Drawn on S58; opens once it is built and approved.
+  { n: 'S58', name: 'Screen chip, favourite star and floating window', kw: 'screen number chip favourite star floating window dock link', open: null, after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];
