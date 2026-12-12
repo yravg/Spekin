@@ -39,6 +39,17 @@ test('the server and the web app get the same ports, and the web app runs in api
   assert.equal(web.SPEKIN_PEOPLE_FILE, join('/h', '.spekin', 'people.json'));
 });
 
+test('the Rust server starts runs itself: there is no other engine (ADR 0010)', () => {
+  const c = appConfig({}, '/h', '/r');
+  assert.equal(serverEnv({}, c).SPEKIN_ENGINE_RUNS, 'rust');
+  assert.equal(serverEnv({ SPEKIN_ENGINE_RUNS: 'daemon' }, c).SPEKIN_ENGINE_RUNS, 'rust');
+  // The engine's paths are this server's own /od/api/* (reference uploads, the run prompt).
+  assert.equal(serverEnv({}, c).SPEKIN_OD_URL, 'http://127.0.0.1:' + c.apiPort + '/od');
+  // The prompt assets are the repo's own copy, unless the caller names another folder.
+  assert.equal(serverEnv({}, c).SPEKIN_OD_ROOT, join(c.repoRoot, 'engine-assets', 'opendesign'));
+  assert.equal(serverEnv({ SPEKIN_OD_ROOT: '/x' }, c).SPEKIN_OD_ROOT, '/x');
+});
+
 test('the helpers keep everything they were handed, including PATH, so the children find their tools', () => {
   const c = appConfig({}, '/h', '/r');
   const shell = { PATH: '/bin', HOME: '/home/u' };

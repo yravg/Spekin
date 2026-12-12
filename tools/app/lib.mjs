@@ -50,15 +50,20 @@ export function appConfig(env = {}, home = process.env.HOME, root = process.cwd(
 }
 
 // Environment for the Rust server. It binds loopback, keeps its data under the
-// data root, and knows where the web front lives. It takes no engine URL and no
-// rollout knobs: there is no external engine to hand work to. The inherited shell
-// environment (PATH above all) is preserved so the child can find its tools.
+// data root, and knows where the web front lives. It takes no engine URL: there is
+// no external engine to hand work to, so it starts runs itself (SPEKIN_ENGINE_RUNS=rust, ADR 0010).
+// The inherited shell environment (PATH above all) is preserved so the child can find its tools.
 export function serverEnv(env = {}, cfg) {
   return {
     ...env,
     SPEKIN_BIND: `${LOOPBACK}:${cfg.apiPort}`,
     SPEKIN_DATA: cfg.dataRoot,
     SPEKIN_WEB_ORIGIN: `http://${LOOPBACK}:${cfg.webPort}`,
+    SPEKIN_ENGINE_RUNS: 'rust',
+    // The engine is this same server: its /od/api/* routes answer the engine's paths.
+    SPEKIN_OD_URL: `http://${LOOPBACK}:${cfg.apiPort}/od`,
+    // The prompt assets runs compose from (engine-assets/opendesign/README.md).
+    SPEKIN_OD_ROOT: env.SPEKIN_OD_ROOT || join(cfg.repoRoot, 'engine-assets', 'opendesign'),
   };
 }
 
