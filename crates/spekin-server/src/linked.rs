@@ -144,10 +144,7 @@ pub(crate) async fn create(
         ));
     }
     let folder = folder.canonicalize().map_err(|_| {
-        ServerError::unprocessable(
-            "folder_not_found",
-            format!("`{path}` cannot be read"),
-        )
+        ServerError::unprocessable("folder_not_found", format!("`{path}` cannot be read"))
     })?;
     let folder_name = folder
         .file_name()
@@ -344,7 +341,7 @@ pub(crate) async fn content(
             return Err(ServerError::bad_request(
                 "invalid_path",
                 "a position inside the folder is required",
-            ))
+            ));
         }
     };
     if !full.is_file() {
@@ -462,7 +459,9 @@ fn scan(folder: &Path) -> (Vec<String>, bool) {
             truncated = true;
             break;
         }
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         let mut entries: Vec<_> = entries.filter_map(|e| e.ok()).collect();
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
@@ -555,10 +554,7 @@ fn hosting_files(folder: &Path, paths: &[String]) -> Vec<(String, String)> {
         if binary {
             continue;
         }
-        pairs.push((
-            rel.clone(),
-            String::from_utf8_lossy(&bytes).into_owned(),
-        ));
+        pairs.push((rel.clone(), String::from_utf8_lossy(&bytes).into_owned()));
     }
     pairs
 }
@@ -651,7 +647,9 @@ fn scrub(text: &str) -> String {
                 let rest = &token[scheme_end + 3..];
                 match rest.find('@') {
                     Some(at) if !rest[at..].contains('/') => {
-                        out.push_str(&token[..token.len() - token[scheme_end + 3..].len() + at + 1]);
+                        out.push_str(
+                            &token[..token.len() - token[scheme_end + 3..].len() + at + 1],
+                        );
                         out.push_str("***@");
                     }
                     _ => out.push_str(token),
@@ -691,7 +689,12 @@ async fn git_status(folder: &Path) -> GitStatus {
         .await
         .map(|o| o.text.trim().to_string())
         .unwrap_or_default();
-    let (ahead, behind) = match run(folder, &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]).await {
+    let (ahead, behind) = match run(
+        folder,
+        &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
+    )
+    .await
+    {
         Ok(out) if out.success() => {
             let mut it = out.text.split_whitespace();
             let a = it.next().and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -714,15 +717,12 @@ async fn git_status(folder: &Path) -> GitStatus {
             .collect(),
         _ => Vec::new(),
     };
-    let remote_name = run(folder, &["remote"])
-        .await
-        .ok()
-        .and_then(|o| {
-            o.text
-                .lines()
-                .map(|l| l.trim().to_string())
-                .find(|n| !n.is_empty())
-        });
+    let remote_name = run(folder, &["remote"]).await.ok().and_then(|o| {
+        o.text
+            .lines()
+            .map(|l| l.trim().to_string())
+            .find(|n| !n.is_empty())
+    });
     let remote = match remote_name {
         Some(name) => run(folder, &["remote", "get-url", "--push", &name])
             .await

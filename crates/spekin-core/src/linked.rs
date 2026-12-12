@@ -27,18 +27,80 @@ pub const LINKED_STAGE_ORDER: [&str; 8] = [
 /// segments (case-insensitive), so `docs/planning/x.md` lands in planning while `my_spec_notes`
 /// does not sneak into spec unless a segment says `spec`.
 const STAGE_KEYWORDS: [(&str, &[&str]); 8] = [
-    ("planning", &["plan", "plans", "roadmap", "rfc", "rfcs", "proposal", "proposals"]),
-    ("spec", &["spec", "specs", "requirement", "requirements", "prd", "prds"]),
-    ("design", &["design", "mockup", "mockups", "wireframe", "wireframes", "brand"]),
-    ("frontend", &["frontend", "web", "ui", "client", "components", "pages", "screens", "styles"]),
-    ("backend", &["backend", "server", "api", "services", "service", "engine", "crates"]),
-    ("integration", &["integration", "integrations", "workflows", "ci", "actions"]),
-    ("testing", &["test", "tests", "e2e", "fixtures", "harness", "proofs"]),
+    (
+        "planning",
+        &[
+            "plan",
+            "plans",
+            "roadmap",
+            "rfc",
+            "rfcs",
+            "proposal",
+            "proposals",
+        ],
+    ),
+    (
+        "spec",
+        &[
+            "spec",
+            "specs",
+            "requirement",
+            "requirements",
+            "prd",
+            "prds",
+        ],
+    ),
+    (
+        "design",
+        &[
+            "design",
+            "mockup",
+            "mockups",
+            "wireframe",
+            "wireframes",
+            "brand",
+        ],
+    ),
+    (
+        "frontend",
+        &[
+            "frontend",
+            "web",
+            "ui",
+            "client",
+            "components",
+            "pages",
+            "screens",
+            "styles",
+        ],
+    ),
+    (
+        "backend",
+        &[
+            "backend", "server", "api", "services", "service", "engine", "crates",
+        ],
+    ),
+    (
+        "integration",
+        &["integration", "integrations", "workflows", "ci", "actions"],
+    ),
+    (
+        "testing",
+        &["test", "tests", "e2e", "fixtures", "harness", "proofs"],
+    ),
     (
         "deploy",
         &[
-            "deploy", "deployment", "deploys", "docker", "infra", "infrastructure", "k8s",
-            "helm", "ops", "operations",
+            "deploy",
+            "deployment",
+            "deploys",
+            "docker",
+            "infra",
+            "infrastructure",
+            "k8s",
+            "helm",
+            "ops",
+            "operations",
         ],
     ),
 ];
@@ -372,11 +434,20 @@ pub fn parse_task_items(path: &str, content: &str) -> Vec<LinkedTaskItem> {
     for line in content.lines() {
         let trimmed = line.trim_start();
         if let Some(rest) = trimmed.strip_prefix("- [ ] ") {
-            items.push(LinkedTaskItem { text: rest.trim().into(), done: false });
+            items.push(LinkedTaskItem {
+                text: rest.trim().into(),
+                done: false,
+            });
         } else if let Some(rest) = trimmed.strip_prefix("- [x] ") {
-            items.push(LinkedTaskItem { text: rest.trim().into(), done: true });
+            items.push(LinkedTaskItem {
+                text: rest.trim().into(),
+                done: true,
+            });
         } else if let Some(rest) = trimmed.strip_prefix("- [X] ") {
-            items.push(LinkedTaskItem { text: rest.trim().into(), done: true });
+            items.push(LinkedTaskItem {
+                text: rest.trim().into(),
+                done: true,
+            });
         }
     }
     items
@@ -404,9 +475,7 @@ fn parse_json_tasks(content: &str) -> Vec<LinkedTaskItem> {
     let mut items = Vec::new();
     for entry in list {
         match entry {
-            serde_json::Value::String(text) => {
-                items.push(LinkedTaskItem { text, done: false })
-            }
+            serde_json::Value::String(text) => items.push(LinkedTaskItem { text, done: false }),
             serde_json::Value::Object(map) => {
                 let title = ["title", "name", "text", "summary"]
                     .iter()
@@ -422,7 +491,10 @@ fn parse_json_tasks(content: &str) -> Vec<LinkedTaskItem> {
                         .and_then(|v| v.as_str())
                         .is_some_and(|s| s.eq_ignore_ascii_case("done"));
                 if !title.is_empty() {
-                    items.push(LinkedTaskItem { text: title.to_string(), done });
+                    items.push(LinkedTaskItem {
+                        text: title.to_string(),
+                        done,
+                    });
                 }
             }
             _ => {}
@@ -435,7 +507,11 @@ fn parse_json_tasks(content: &str) -> Vec<LinkedTaskItem> {
 /// on purpose: a broken manifest simply confirms nothing.
 fn json_string_field(content: &str, field: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(content).ok()?;
-    value.get(field)?.as_str().map(str::to_string).filter(|s| !s.is_empty())
+    value
+        .get(field)?
+        .as_str()
+        .map(str::to_string)
+        .filter(|s| !s.is_empty())
 }
 
 #[cfg(test)]
@@ -457,11 +533,17 @@ mod tests {
         assert_eq!(stage_of_path("SPEC.md"), Some("spec"));
         assert_eq!(stage_of_path("docs/spec/v1.md"), Some("spec"));
         assert_eq!(stage_of_path("src/components/Button.tsx"), Some("frontend"));
-        assert_eq!(stage_of_path("crates/spekin-server/src/lib.rs"), Some("backend"));
+        assert_eq!(
+            stage_of_path("crates/spekin-server/src/lib.rs"),
+            Some("backend")
+        );
         assert_eq!(stage_of_path("tests/live_projects.rs"), Some("testing"));
         assert_eq!(stage_of_path("tools/deploy.sh"), Some("deploy"));
         assert_eq!(stage_of_path("Dockerfile"), Some("deploy"));
-        assert_eq!(stage_of_path(".github/workflows/ci.yml"), Some("integration"));
+        assert_eq!(
+            stage_of_path(".github/workflows/ci.yml"),
+            Some("integration")
+        );
         assert_eq!(stage_of_path("README.md"), None);
     }
 
@@ -485,7 +567,10 @@ mod tests {
     #[test]
     fn hosting_comes_only_from_what_the_repository_wrote_down() {
         let files = vec![
-            ("package.json".to_string(), r#"{"name":"x","homepage":"https://example.test/site"}"#.to_string()),
+            (
+                "package.json".to_string(),
+                r#"{"name":"x","homepage":"https://example.test/site"}"#.to_string(),
+            ),
             ("vercel.json".to_string(), "{}".to_string()),
             ("CNAME".to_string(), "site.example.test.\n".to_string()),
         ];

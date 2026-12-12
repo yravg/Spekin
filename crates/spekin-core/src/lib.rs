@@ -18,8 +18,8 @@ pub mod genui;
 pub mod github_source;
 pub mod handoff;
 pub mod ledger;
-pub mod live;
 pub mod linked;
+pub mod live;
 pub mod model_source;
 pub mod planning;
 pub mod project;
@@ -91,16 +91,17 @@ pub use ledger::{
     TOKENS_PER_CREDIT, UsageSeverity, UsageSnapshot, WARN_THRESHOLD_PCT, estimate, severity_for,
     usage_credits,
 };
+pub use linked::{
+    FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
+    LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
+    LinkedHosting, LinkedProject, LinkedStage, LinkedTaskFile, LinkedTaskItem, LinksResponse,
+    TASK_FILE_NAMES, UnlinkResponse, assign_stages, detect_hosting, is_task_file, link_id,
+    parse_task_items, stage_of_path,
+};
 pub use live::{
     CheckProjectRequest, IDEA_MAX_CHARS, IDEA_MIN_CHARS, InitProjectRequest, LiveProjectError,
     LiveProjectView, NAME_MAX_CHARS, ProjectDomain, ProjectDraft, ProjectRecord, check_project,
     is_project_id, new_project_record, new_project_state,
-};
-pub use linked::{
-    FileContentView, FilesResponse, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
-    LinkedHosting, LinkedProject, LinkedStage, LinkedTaskFile, LinkedTaskItem, LinksResponse,
-    LINKED_STAGE_ORDER, TASK_FILE_NAMES, UnlinkResponse, GitAction, GitCommitRequest, GitFile,
-    GitStatus, assign_stages, detect_hosting, is_task_file, link_id, parse_task_items, stage_of_path,
 };
 pub use model_source::{
     ApiKeyStatus, CapabilityCheckResult, CapabilityError, CapabilityRegistry, ConnectorStatus,
