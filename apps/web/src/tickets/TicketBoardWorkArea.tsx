@@ -624,7 +624,12 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
 }
 
 // S15 Ticket board. Board: docs/design/spekin-canvas/project/S15-ticket-board.dc.html (data-screen="S15").
-export function TicketBoardWorkArea({ onOpenTicket }: { onOpenTicket?: (ticketId: string) => void } = {}) {
+export function TicketBoardWorkArea({
+  onOpenTicket,
+  onOpenCanvasStep,
+}: { onOpenTicket?: (ticketId: string) => void; onOpenCanvasStep?: () => void } = {}) {
+  // F477: both S21 buttons open the canvas step (the board's data-does); without a router they record the intent.
+  const openCanvasStep = onOpenCanvasStep ?? (() => recordIntent('F477:open-canvas-step'));
   const gapC = gapCSample();
   const view = useWorkspace((s) => s.view('planning'));
   const setView = useWorkspace((s) => s.setView);
@@ -732,7 +737,7 @@ export function TicketBoardWorkArea({ onOpenTicket }: { onOpenTicket?: (ticketId
               cls="ink"
               does="Opens S21 canvas step for Inc. 2"
               feature="F477"
-              onClick={() => recordIntent('F477:open-s21')}
+              onClick={openCanvasStep}
             />
           </div>
         ) : null}
@@ -857,7 +862,7 @@ export function TicketBoardWorkArea({ onOpenTicket }: { onOpenTicket?: (ticketId
               setSelectedId(ticketId);
               setPopover({ kind: 'locked', ticketId });
             }}
-            onOpenCanvasStep={() => recordIntent('F477:open-canvas-step')}
+            onOpenCanvasStep={openCanvasStep}
             onUseReviewedSequence={() => {
               setReviewedSequence((v) => !v);
               recordIntent('F475:reviewed-sequence');

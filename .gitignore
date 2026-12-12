@@ -11,3 +11,4 @@ tools/e2e/out/
 .env
 .env.*
 *.log
+tools/canvas-check/out/

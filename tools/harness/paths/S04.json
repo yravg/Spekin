@@ -4,7 +4,8 @@
     "ask": {
       "status": "checked",
       "steps": [
-        { "goto": "/new/interview" },
+        { "goto": "/" },
+        { "click": "button.sp-send[aria-label=\"Start\"]" },
         { "wait": "[data-screen=\"S04\"] .gpa-q" }
       ]
     },
@@ -20,7 +21,9 @@
     "ground": {
       "status": "checked",
       "steps": [
-        { "goto": "/p/meranti-yard/planning" },
+        { "goto": "/" },
+        { "click": "button.int-cn:has-text(\"Meranti Yard\")" },
+        { "click": "button.sp-stage:has-text(\"Planning\")" },
         { "wait": "[data-screen=\"S04\"] [data-feature=\"F414\"]" }
       ]
     },

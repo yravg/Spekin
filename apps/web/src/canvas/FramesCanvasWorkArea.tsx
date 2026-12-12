@@ -1039,6 +1039,33 @@ export function FramesCanvasWorkArea(props: {
               </div>
             ) : null}
 
+            {/* S31 board order: the frames world comes before the rail and the zoom; the takes viewer after them. */}
+            {viewerOpen ? (
+              <div className="can-world">
+                <FlowArrows id="can-b1" lines={flowLines} />
+                <BoardFrame frame={CANVAS_FRAMES.f01} x={COL[0]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={CANVAS_FRAMES.f02} x={COL[1]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={F03bFrame} x={COL[2]} y={R1} z={Z_BOARD} sel handles onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={CANVAS_FRAMES.f04} x={COL[3]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={CANVAS_FRAMES.f05} x={COL[0]} y={R2} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={CANVAS_FRAMES.ref2} x={COL[1]} y={R2} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <StackCard x={COL[2]} y={R2} z={Z_BOARD} n={5} onOpenStack={openStack} />
+              </div>
+            ) : kept ? (
+              <div className="can-world">
+                <FlowArrows id="can-a1" lines={flowLines} />
+                <BoardFrame frame={CANVAS_FRAMES.f01} x={COL[0]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={CANVAS_FRAMES.f02} x={COL[1]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={F03bFrame} x={COL[2]} y={R1} z={Z_BOARD} sel handles onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={CANVAS_FRAMES.f04} x={COL[3]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={CANVAS_FRAMES.f05} x={COL[0]} y={R2} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <BoardFrame frame={CANVAS_FRAMES.ref2} x={COL[1]} y={R2} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
+                <StackCard x={COL[2]} y={R2} z={Z_BOARD} n={4} onOpenStack={openStack} />
+                <BoardFrame frame={F06Frame} x={COL[3]} y={R2} z={Z_BOARD} sel handles size onMore={(id) => recordIntent('F164:' + id)} />
+                <FlowArrows id="can-b5" lines={[[COL[2] + CW + 4, 425, COL[3] - 4, 425, true]]} />
+              </div>
+            ) : null}
+
             <div className="can-rail" role="toolbar" aria-label="Canvas tools" aria-orientation="vertical" data-feature="F162">
               {RAIL_TOOLS.map(([icName, label, does]) => (
                 <IconBtn
@@ -1223,16 +1250,19 @@ export function FramesCanvasWorkArea(props: {
               />
             </div>
 
+            {kept && !viewerOpen ? (
+              <div className="can-toast" role="status" data-feature="F212">
+                <Icon name="check" size={16} />
+                <span>
+                  <b>Take 3 added to the board as F-06 draft.</b> F-03 is still r8.
+                </span>
+                <Btn label="Undo" sm cls="plain" does="Removes F-06 and puts Take 3 back in the stack" feature="F212" onClick={() => setKept(false)} />
+                <Btn label="Open F-06" sm does="Opens F-06 as a tab in the Design stage" feature="F212" onClick={() => recordIntent('F212:open-f06')} />
+              </div>
+            ) : null}
+
             {viewerOpen ? (
-              <div className="can-world">
-                <FlowArrows id="can-b1" lines={flowLines} />
-                <BoardFrame frame={CANVAS_FRAMES.f01} x={COL[0]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={CANVAS_FRAMES.f02} x={COL[1]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={F03bFrame} x={COL[2]} y={R1} z={Z_BOARD} sel handles onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={CANVAS_FRAMES.f04} x={COL[3]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={CANVAS_FRAMES.f05} x={COL[0]} y={R2} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={CANVAS_FRAMES.ref2} x={COL[1]} y={R2} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <StackCard x={COL[2]} y={R2} z={Z_BOARD} n={5} onOpenStack={openStack} />
+              <>
                 <div className="can-scrim" />
                 <section className="can-vw" role="dialog" aria-label="Takes of F-03 Variance table" data-feature="F201">
                   {viewer === 'stack' ? (
@@ -1445,6 +1475,11 @@ export function FramesCanvasWorkArea(props: {
                               </div>
                               <div className="can-take" style={{ width: 461, height: 324 }}>
                                 <ScaledCanvasUi kind={take.ui} scale={0.72} />
+                                {CANVAS_REGIONS.map(([n, l, t, w, h], i) => (
+                                  <span key={i} className="can-rg" style={{ left: Math.round(l * 0.72), top: Math.round(t * 0.72), width: Math.round(w * 0.72), height: Math.round(h * 0.72) }}>
+                                    <i>{n}</i>
+                                  </span>
+                                ))}
                               </div>
                             </div>
                           </div>
@@ -1719,28 +1754,7 @@ export function FramesCanvasWorkArea(props: {
                     </>
                   ) : null}
                 </section>
-              </div>
-            ) : kept ? (
-              <div className="can-world">
-                <FlowArrows id="can-a1" lines={flowLines} />
-                <BoardFrame frame={CANVAS_FRAMES.f01} x={COL[0]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={CANVAS_FRAMES.f02} x={COL[1]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={F03bFrame} x={COL[2]} y={R1} z={Z_BOARD} sel handles onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={CANVAS_FRAMES.f04} x={COL[3]} y={R1} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={CANVAS_FRAMES.f05} x={COL[0]} y={R2} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <BoardFrame frame={CANVAS_FRAMES.ref2} x={COL[1]} y={R2} z={Z_BOARD} onMore={(id) => recordIntent('F164:' + id)} />
-                <StackCard x={COL[2]} y={R2} z={Z_BOARD} n={4} onOpenStack={openStack} />
-                <BoardFrame frame={F06Frame} x={COL[3]} y={R2} z={Z_BOARD} sel handles size onMore={(id) => recordIntent('F164:' + id)} />
-                <FlowArrows id="can-b5" lines={[[COL[2] + CW + 4, 425, COL[3] - 4, 425, true]]} />
-                <div className="can-toast" role="status" data-feature="F212">
-                  <Icon name="check" size={16} />
-                  <span>
-                    <b>Take 3 added to the board as F-06 draft.</b> F-03 is still r8.
-                  </span>
-                  <Btn label="Undo" sm cls="plain" does="Removes F-06 and puts Take 3 back in the stack" feature="F212" onClick={() => setKept(false)} />
-                  <Btn label="Open F-06" sm does="Opens F-06 as a tab in the Design stage" feature="F212" onClick={() => recordIntent('F212:open-f06')} />
-                </div>
-              </div>
+              </>
             ) : null}
 
             {viewMenuOpen ? (
