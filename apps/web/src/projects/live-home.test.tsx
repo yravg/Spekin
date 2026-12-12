@@ -5,7 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { takeAutoSend } from '../data/chat';
-import type { LinkedFolder, LinkedFolders, LinkOutcome } from '../data/links';
+import { stageTones, type LinkedFolder, type LinkedFolders, type LinkOutcome, type PickerState } from '../data/links';
+import type { NameCandidate } from '@spekin/contracts';
 import type { LiveList, LiveProject, LiveProjects } from '../data/live';
 import { LiveProjectsHome } from './LiveProjectsHome';
 
@@ -64,10 +65,17 @@ function Where() {
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 
-function fakeLinks(answer: (path: string, name: string) => Promise<LinkOutcome>, start: LinkedFolder[] = []) {
+function fakeLinks(
+  answer: (path: string, name: string) => Promise<LinkOutcome>,
+  start: LinkedFolder[] = [],
+  dialog: { picker?: PickerState; pick?: () => Promise<string | null>; names?: NameCandidate[] } = {},
+) {
   const state = [...start];
   const links: LinkedFolders = {
     list: vi.fn(async () => [...state]),
+    suggest: vi.fn(async () => dialog.names ?? []),
+    picker: vi.fn(async () => dialog.picker ?? { available: false, reason: 'the folder dialog needs Spekin to run on a Mac' }),
+    pick: vi.fn(dialog.pick ?? (async () => null)),
     link: vi.fn(async (path: string, name: string) => {
       const out = await answer(path, name);
       if (out.at === 'linked') state.push(out.folder);
@@ -238,7 +246,19 @@ describe('S27 Projects home, live (OD-A2)', () => {
 });
 
 const MILE = '/Users/you/Developer/Milestonium';
-const mile: LinkedFolder = { id: 'milestonium', name: 'Milestonium', path: MILE, present: true, git: 'main · 0 uncommitted' };
+const linkedAt = (id: string, name: string, path: string, currentStage: string, updatedAt: number, over: Partial<LinkedFolder> = {}): LinkedFolder => ({
+  id,
+  name,
+  path,
+  present: true,
+  git: 'main · 0 uncommitted',
+  currentStage,
+  stages: stageTones(currentStage),
+  updatedAt,
+  lastPush: null,
+  ...over,
+});
+const mile = linkedAt('milestonium', 'Milestonium', MILE, 'frontend', Date.UTC(2026, 11, 12), { lastPush: Date.UTC(2026, 11, 10) });
 const field = (label: string) => container.querySelector<HTMLInputElement>('[role="dialog"] input[aria-label="' + label + '"]')!;
 const fill = async (label: string, value: string) => {
   const box = field(label);
@@ -322,9 +342,78 @@ describe('Link a folder (wireframe link-existing-folder.html, owner approved 12 
   });
 
   it('lists linked folders on All projects, and says when a folder is gone', async () => {
-    const gone: LinkedFolder = { id: 'old', name: 'Old', path: '/x/Old', present: false, git: '' };
+    const gone = linkedAt('old', 'Old', '/x/Old', 'planning', 5, { present: false, git: '' });
     await draw(fake({ live: [], deleted: [] }), 'all', fakeLinks(async () => ({ at: 'nodata' }), [mile, gone]));
     expect(all('[data-linked] [data-link]').map((c) => c.getAttribute('data-link'))).toEqual(['milestonium', 'old']);
     expect(container.querySelector('[data-link="old"]')?.textContent).toContain('Folder not found');
+  });
+});
+
+describe('Linked cards, Recent and the folder dialog (owner feedback, 12 Dec)', () => {
+  it('draws a linked card like a project card: stage dots, n of 8 ready, time and owner; Open waits for S59', async () => {
+    await draw(fake({ live: [], deleted: [] }), 'all', fakeLinks(async () => ({ at: 'nodata' }), [mile]));
+    const card = container.querySelector('[data-linked] [data-link="milestonium"]')!;
+    expect(card.getAttribute('data-stage')).toBe('frontend');
+    expect([...card.querySelectorAll('.int-mk .dot')].map((d) => d.className)).toEqual([
+      'dot ok', 'dot ok', 'dot ok', 'dot half', 'dot ring', 'dot ring', 'dot ring', 'dot ring',
+    ]);
+    expect(card.querySelector('.int-cm em')?.textContent).toBe('3 of 8 ready');
+    expect(card.querySelector('.int-mk')?.getAttribute('aria-label')).toContain('Frontend in progress');
+    expect(card.querySelector('.int-cf')?.textContent).toBe('Pushed 10 Dec 2026YYou');
+    const open = card.querySelector<HTMLButtonElement>('.int-th')!;
+    expect(open.disabled).toBe(true);
+    expect(open.getAttribute('data-later')).toContain('board S59');
+  });
+
+  it('lists linked folders in Recent with your projects, newest first; a linked one shows its card', async () => {
+    const older = linkedAt('notes', 'Notes', '/x/Notes', 'planning', 1_000);
+    const links = fakeLinks(async () => ({ at: 'nodata' }), [mile, older]);
+    await draw(fake({ live: [project('p-9', 'Yard', Date.UTC(2026, 11, 11))], deleted: [] }), 'home', links);
+    expect(all('.int-rail .int-rp').map((b) => b.textContent)).toEqual(['Milestonium', 'Yard', 'Notes']);
+    const rec = container.querySelector<HTMLButtonElement>('[data-link-recent="milestonium"]')!;
+    expect(rec.querySelector('.dot')?.className).toBe('dot half');
+    await click(rec);
+    await settle();
+    const card = container.querySelector('[data-linked] [data-link="milestonium"]');
+    expect(card).not.toBeNull();
+    expect(document.activeElement).toBe(card);
+  });
+
+  it('chooses the folder in Finder and suggests the name from the project', async () => {
+    const names: NameCandidate[] = [
+      { name: 'yravgMilestone', source: 'git remote' },
+      { name: 'Milestonium', source: 'folder' },
+    ];
+    const links = fakeLinks(async () => ({ at: 'nodata' }), [], { picker: { available: true }, pick: async () => MILE, names });
+    await draw(fake({ live: [], deleted: [] }), 'all', links);
+    await click(all('.int-ph button').find((b) => b.textContent === 'Link a folder'));
+    await settle();
+    const choose = button('Choose in Finder…') as HTMLButtonElement;
+    expect(choose.disabled).toBe(false);
+    await click(choose);
+    await settle();
+    expect(links.pick).toHaveBeenCalledTimes(1);
+    expect(field('Folder on this computer').value).toBe(MILE);
+    await act(async () => void (await new Promise((r) => setTimeout(r, 300))));
+    expect(links.suggest).toHaveBeenCalledWith(MILE);
+    expect(field('Name').value).toBe('yravgMilestone');
+    const chips = all('[data-name-suggestions] .int-chip');
+    expect(chips.map((c) => c.textContent)).toEqual(['yravgMilestonegit remote', 'Milestoniumfolder']);
+    await click(chips[1]);
+    expect(field('Name').value).toBe('Milestonium');
+    expect(chips[1]?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('says plainly when Finder cannot open, and keeps paste-a-path', async () => {
+    await draw(fake({ live: [], deleted: [] }), 'all', fakeLinks(async () => ({ at: 'nodata' })));
+    await click(all('.int-ph button').find((b) => b.textContent === 'Link a folder'));
+    await settle();
+    const off = container.querySelector<HTMLButtonElement>('[data-picker="off"]')!;
+    expect(off.disabled).toBe(true);
+    expect(container.querySelector('[data-picker-note]')?.textContent).toBe(
+      'Choose in Finder is not available: the folder dialog needs Spekin to run on a Mac. Paste the path instead.',
+    );
+    await fill('Folder on this computer', MILE);
+    expect((linkBtn() as HTMLButtonElement).disabled).toBe(false);
   });
 });

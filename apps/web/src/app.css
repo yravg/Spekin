@@ -421,4 +421,9 @@ button.mod-agr.mod-live:disabled { cursor: default; }
 .ap-link-msg code { overflow-wrap: anywhere; }
 .ap-link-card .int-cp { overflow-wrap: anywhere; }
 .ap-link-card .int-cn { display: flex; align-items: center; gap: 6px; }
+.ap-link-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ap-link-pick .int-fh { flex: 1 1 220px; min-width: 0; }
+.ap-link-names { display: flex; flex-wrap: wrap; gap: 6px; }
+.ap-link-names .int-chip span { color: inherit; opacity: 0.7; font-size: var(--t11); }
+.ap-link-card .int-th[disabled] { cursor: default; }
 .ap-link-card:focus { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -732,6 +732,10 @@ pub fn router(state: AppState) -> Router {
         // Link-in-place (owner rule, 11 Dec 2026): records point at folders that already exist on
         // this computer; Spekin reads them in place and never copies. Registered beside the
         // real-project routes, the same way `live` is.
+        // Link a folder dialog helpers (owner, 12 Dec 2026): name suggestions and the computer's
+        // own folder dialog. Outside /api/links so no link id can ever shadow them.
+        .route("/api/folders/suggest-name", get(linked::suggest_name))
+        .route("/api/folders/pick", get(linked::picker).post(linked::pick))
         .route("/api/links", get(linked::list).post(linked::create))
         .route(
             "/api/links/{id}",

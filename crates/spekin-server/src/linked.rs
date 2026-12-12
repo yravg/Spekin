@@ -17,13 +17,14 @@ use axum::{
 };
 use serde::Deserialize;
 use spekin_core::{
-    AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitPushRequest,
-    GitStatus, LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkSummary, LinkUpdateRequest,
-    LinkedEntry, LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile,
-    LinksResponse, PushUpstream, ReleasesResponse, RelinkRequest, SITE_DOWN, SiteOverrideRequest,
-    SiteStatusView, UnlinkResponse, assign_stages, classify_site, clear_site_override,
-    default_current_stage, detect_hosting, effective_site_status, is_task_file, link_id,
-    link_summary, move_to_deploy_on_release, owner_sets_hosting, parse_task_items, plan_push,
+    AuditLog, FileContentView, FilesResponse, FolderPick, FolderPicker, GitAction,
+    GitCommitRequest, GitFile, GitPushRequest, GitStatus, LINKED_STAGE_ORDER, LinkCreateRequest,
+    LinkDetail, LinkSummary, LinkUpdateRequest, LinkedEntry, LinkedHosting, LinkedProject,
+    LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse, NameSuggestion, PushUpstream,
+    ReleasesResponse, RelinkRequest, SITE_DOWN, SiteOverrideRequest, SiteStatusView,
+    UnlinkResponse, assign_stages, classify_site, clear_site_override, default_current_stage,
+    detect_hosting, effective_site_status, is_task_file, link_id, link_summary,
+    move_to_deploy_on_release, name_candidates, owner_sets_hosting, parse_task_items, plan_push,
     refresh_hosting, releases_from_tags, roots_after_relink, same_repository, set_site_override,
     site_status_without_check,
 };
@@ -778,6 +779,156 @@ async fn git_releases(folder: &Path) -> Vec<LinkedRelease> {
 }
 
 /// The folder a record points at, established as still a folder on this computer.
+/// How long the folder dialog may stay open before it is closed for the person.
+const PICK_TIMEOUT: Duration = Duration::from_secs(300);
+/// One folder dialog at a time: a second ask while one is open is refused, not queued.
+static PICKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// The names the Link a folder dialog offers for a folder, best first (owner, 12 Dec 2026):
+/// `package.json`, `Cargo.toml`, the git remote, then the folder's own name. Read only.
+pub(crate) async fn suggest_name(
+    Query(query): Query<ContentQuery>,
+) -> Result<Json<NameSuggestion>, ServerError> {
+    let path = query.path.trim().to_string();
+    let folder = PathBuf::from(&path);
+    if path.is_empty() || !folder.is_absolute() || !folder.is_dir() {
+        return Err(ServerError::unprocessable(
+            "folder_not_found",
+            format!("`{path}` is not a folder on this computer"),
+        ));
+    }
+    let text = |name: &str| {
+        let (bytes, _, binary) = read_limited(&folder.join(name));
+        (!bytes.is_empty() && !binary).then(|| String::from_utf8_lossy(&bytes).into_owned())
+    };
+    let package_json = text("package.json");
+    let cargo_toml = text("Cargo.toml");
+    let remote = if folder.join(".git").exists() {
+        let origin = git_line(&folder, &["remote", "get-url", "origin"]).await;
+        if origin.is_empty() {
+            let first = git_line(&folder, &["remote"]).await;
+            match first.lines().next() {
+                Some(name) if !name.trim().is_empty() => {
+                    git_line(&folder, &["remote", "get-url", name.trim()]).await
+                }
+                _ => String::new(),
+            }
+        } else {
+            origin
+        }
+    } else {
+        String::new()
+    };
+    let folder_name = folder
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(Json(NameSuggestion {
+        path,
+        candidates: name_candidates(
+            &folder_name,
+            package_json.as_deref(),
+            cargo_toml.as_deref(),
+            Some(remote.as_str()).filter(|r| !r.is_empty()),
+        ),
+    }))
+}
+
+/// The program that shows the folder dialog. `SPEKIN_FOLDER_PICKER=off` turns the dialog off;
+/// another value names a program to run instead (tests use a stub that prints a path).
+fn picker_program() -> Result<Option<PathBuf>, String> {
+    match std::env::var("SPEKIN_FOLDER_PICKER") {
+        Ok(v) if v == "off" => Err("the folder dialog is turned off on this server".into()),
+        Ok(v) if !v.is_empty() => Ok(Some(PathBuf::from(v))),
+        _ if cfg!(target_os = "macos") => {
+            if Path::new("/usr/bin/osascript").exists() {
+                Ok(None)
+            } else {
+                Err("this Mac has no /usr/bin/osascript".into())
+            }
+        }
+        _ => Err("the folder dialog needs Spekin to run on a Mac".into()),
+    }
+}
+
+/// Whether this server can open a folder dialog. The dialog opens on the computer that runs
+/// Spekin, so it only helps a browser on that same computer; the page says so.
+pub(crate) async fn picker() -> Json<FolderPicker> {
+    Json(match picker_program() {
+        Ok(_) => FolderPicker {
+            available: true,
+            reason: String::new(),
+        },
+        Err(reason) => FolderPicker {
+            available: false,
+            reason,
+        },
+    })
+}
+
+/// Open the computer's own folder dialog (macOS "choose folder") and answer with the chosen
+/// folder's absolute path. A browser cannot read a full local path from a file picker, so the
+/// server asks the operating system instead. Closing the dialog answers `cancelled`.
+pub(crate) async fn pick() -> Result<Json<FolderPick>, ServerError> {
+    let program = picker_program().map_err(|reason| {
+        ServerError::new(StatusCode::NOT_IMPLEMENTED, "picker_unavailable", reason)
+    })?;
+    let Ok(_one) = PICKING.try_lock() else {
+        return Err(ServerError::new(
+            StatusCode::CONFLICT,
+            "picker_busy",
+            "a folder dialog is already open on the computer that runs Spekin",
+        ));
+    };
+    let mut command = match program {
+        Some(stub) => Command::new(stub),
+        None => {
+            let mut c = Command::new("/usr/bin/osascript");
+            c.args([
+                "-e",
+                "activate",
+                "-e",
+                "POSIX path of (choose folder with prompt \"Choose the folder to link in Spekin\")",
+            ]);
+            c
+        }
+    };
+    command.kill_on_drop(true);
+    let output = timeout(PICK_TIMEOUT, command.output())
+        .await
+        .map_err(|_| {
+            ServerError::new(
+                StatusCode::GATEWAY_TIMEOUT,
+                "picker_timeout",
+                "nobody chose a folder within 5 minutes; the dialog was closed",
+            )
+        })?
+        .map_err(|e| {
+            ServerError::new(
+                StatusCode::NOT_IMPLEMENTED,
+                "picker_unavailable",
+                format!("could not open the folder dialog: {e}"),
+            )
+        })?;
+    let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if !output.status.success() || chosen.is_empty() {
+        // osascript exits 1 with "User canceled. (-128)" when the dialog is closed.
+        return Ok(Json(FolderPick {
+            path: String::new(),
+            cancelled: true,
+        }));
+    }
+    let trimmed = if chosen.len() > 1 {
+        chosen.trim_end_matches('/').to_string()
+    } else {
+        chosen
+    };
+    Ok(Json(FolderPick {
+        path: trimmed,
+        cancelled: false,
+    }))
+}
+
 fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> {
     let store = registry(s)?;
     let link = load(&store, id)?;

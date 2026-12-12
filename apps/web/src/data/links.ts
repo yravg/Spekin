@@ -2,8 +2,11 @@
 // docs/design/wireframes/link-existing-folder.html). The Rust server reads, sorts and records the
 // folder (`crates/spekin-server/src/linked.rs`); this only asks it and names the outcome the panel shows.
 // A plain folder without git may be linked (owner, 12 Dec): Releases, Commit and Push stay off for it.
-import type { LinkDetail, LinkedEntry } from '@spekin/contracts';
-import { ApiError, createLink, fetchLinkGit, fetchLinks } from './api';
+import type { FolderPick, FolderPicker, LinkDetail, LinkedEntry, LinkSummary, NameCandidate, StageTone } from '@spekin/contracts';
+import { ApiError, createLink, fetchFolderPicker, fetchLinkGit, fetchLinks, fetchLinkSummary, pickFolder, suggestFolderName } from './api';
+
+/** The eight stages in canonical order (spekin-core LINKED_STAGE_ORDER). */
+export const LINKED_STAGES = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'] as const;
 
 /** One card in the Linked folders strip. */
 export interface LinkedFolder {
@@ -14,6 +17,21 @@ export interface LinkedFolder {
   present: boolean;
   /** "main · 0 uncommitted", "No git", or "" while unknown or when the folder is gone. */
   git: string;
+  /** The project's stage (the summary's `current_stage`), one of LINKED_STAGES. */
+  currentStage: string;
+  /** One tone per stage, the same dots a project card draws: before the current stage ready, the current one in progress. */
+  stages: StageTone[];
+  /** UTC milliseconds the record last changed. */
+  updatedAt: number;
+  /** UTC milliseconds of the newest commit on the upstream branch (the summary's last push); null when unknown. */
+  lastPush: number | null;
+}
+
+/** The dots for a project in this stage: earlier stages ready, this one in progress, later ones not started.
+ *  Deployed with its site up counts the last stage ready too. */
+export function stageTones(currentStage: string, siteUp = false): StageTone[] {
+  const at = Math.max(0, LINKED_STAGES.indexOf(currentStage as (typeof LINKED_STAGES)[number]));
+  return LINKED_STAGES.map((_, i) => (i < at || (i === at && siteUp && currentStage === 'deploy') ? 'ok' : i === at ? 'half' : 'ring'));
 }
 
 /** What the dialog shows after Link: the wireframe's states 5 to 9, or a failure it did not draw. */
@@ -24,15 +42,27 @@ export type LinkOutcome =
   | { at: 'nodata' }
   | { at: 'failed'; detail: string };
 
+/** The folder dialog on the computer that runs Spekin: available or why not. */
+export type PickerState = { available: true } | { available: false; reason: string };
+
 export interface LinkedFolders {
   list(): Promise<LinkedFolder[]>;
   link(path: string, name: string): Promise<LinkOutcome>;
+  /** Names to offer for the folder at this path, best first; [] when the path is not a folder. */
+  suggest(path: string): Promise<NameCandidate[]>;
+  picker(): Promise<PickerState>;
+  /** Opens the folder dialog; the chosen path, or null when it was closed. */
+  pick(): Promise<string | null>;
 }
 
 export interface LinkBackends {
   list: typeof fetchLinks;
   create: typeof createLink;
   git: typeof fetchLinkGit;
+  summary: typeof fetchLinkSummary;
+  suggest: typeof suggestFolderName;
+  picker: typeof fetchFolderPicker;
+  pick: typeof pickFolder;
 }
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -48,8 +78,20 @@ export function gitLine(git: { is_repo: boolean; branch: string; files: unknown[
   return (git.branch || 'detached') + ' · ' + git.files.length + ' uncommitted';
 }
 
-function card(entry: LinkedEntry, git: string): LinkedFolder {
-  return { id: entry.link.id, name: entry.link.name, path: entry.link.path, present: entry.present, git };
+function card(entry: LinkedEntry, git: string, summary: LinkSummary | null = null): LinkedFolder {
+  const currentStage = summary?.current_stage || entry.link.current_stage || 'planning';
+  const push = summary?.last_push;
+  return {
+    id: entry.link.id,
+    name: entry.link.name,
+    path: entry.link.path,
+    present: entry.present,
+    git,
+    currentStage,
+    stages: stageTones(currentStage, summary?.site.status === 'up'),
+    updatedAt: Number(entry.link.updated_at) * 1000,
+    lastPush: push === null || push === undefined ? null : Number(push) * 1000,
+  };
 }
 
 function outcome(detail: LinkDetail): LinkOutcome {
@@ -79,20 +121,53 @@ export function refusal(error: unknown, path: string): LinkOutcome {
   return { at: 'failed', detail: said(error) };
 }
 
-export function linkedFolders(api: LinkBackends = { list: fetchLinks, create: createLink, git: fetchLinkGit }): LinkedFolders {
+const BACKENDS: LinkBackends = {
+  list: fetchLinks,
+  create: createLink,
+  git: fetchLinkGit,
+  summary: fetchLinkSummary,
+  suggest: suggestFolderName,
+  picker: fetchFolderPicker,
+  pick: pickFolder,
+};
+
+export function linkedFolders(api: LinkBackends = BACKENDS): LinkedFolders {
   return {
     async list() {
       const entries = await api.list();
-      return Promise.all(
+      const folders = await Promise.all(
         entries.map(async (entry) => {
-          if (!entry.present) return card(entry, '');
+          const summary = await api.summary(entry.link.id).catch(() => null);
+          if (!entry.present) return card(entry, '', summary);
           try {
-            return card(entry, gitLine(await api.git(entry.link.id)));
+            return card(entry, gitLine(await api.git(entry.link.id)), summary);
           } catch {
-            return card(entry, '');
+            return card(entry, '', summary);
           }
         }),
       );
+      // Newest first, the same order as Recent (owner, 12 Dec 2026).
+      return folders.sort((a, b) => b.updatedAt - a.updatedAt);
+    },
+    async suggest(path) {
+      if (!path.trim()) return [];
+      try {
+        return (await api.suggest(path.trim())).candidates;
+      } catch {
+        return [];
+      }
+    },
+    async picker() {
+      try {
+        const p: FolderPicker = await api.picker();
+        return p.available ? { available: true } : { available: false, reason: p.reason };
+      } catch (error) {
+        return { available: false, reason: said(error) };
+      }
+    },
+    async pick() {
+      const p: FolderPick = await api.pick();
+      return p.cancelled || !p.path ? null : p.path;
     },
     async link(path, name) {
       const trimmed = path.trim();

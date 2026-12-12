@@ -9,6 +9,7 @@ import { IntakeIcon } from './IntakeIcon';
 import { sampleData, SAMPLE_PROJECT_ID } from '../data/source';
 import { liveLinks, type LinkedFolder, type LinkedFolders } from '../data/links';
 import { LinkedStrip, LinkFolderDialog } from './LinkFolder';
+import type { StageTone } from '@spekin/contracts';
 import { DOMAINS, IntakeBtn, IntakeIconBtn, ProjectCard, ProjectThumb, TXT, type CreateDomain } from './ProjectsHome';
 
 // S27 Projects home in live mode (card OD-A2): the boards' markup and classes, with the engine's
@@ -220,6 +221,14 @@ export function LiveProjectsHome({
   }
 
   const live = list?.live ?? [];
+  // Recent, newest first (owner, 12 Dec 2026): your projects by when they were made, linked folders by
+  // when they were linked or last refreshed, mixed together, five at most.
+  const recent = [
+    ...live.map((p) => ({ id: p.id, name: p.name, at: p.createdAt, link: false, tone: 'ring' as StageTone })),
+    ...(linked ?? []).map((f) => ({ id: f.id, name: f.name, at: f.updatedAt, link: true, tone: f.stages.find((t) => t !== 'ok') ?? ('ok' as StageTone) })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 5);
   const deleted = list?.deleted ?? [];
   const isFirst = list !== null && (view === 'first' || view === 'home') && live.length === 0;
   const showDeleted = view === 'restore';
@@ -369,13 +378,31 @@ export function LiveProjectsHome({
             <div className="int-rl">
               Recent<span>newest first</span>
             </div>
-            {list && live.length === 0 ? <p className="int-rempty">No projects yet. The ones you make show up here.</p> : null}
-            {live.slice(0, 5).map((p) => (
-              <button key={p.id} type="button" className="int-rp" data-does={'Opens ' + p.name} data-feature="F121" onClick={() => open(p.id)}>
-                <i className="dot ring" />
-                <span>{p.name}</span>
-              </button>
-            ))}
+            {list && recent.length === 0 ? <p className="int-rempty">No projects yet. The ones you make show up here.</p> : null}
+            {recent.map((r) =>
+              r.link ? (
+                <button
+                  key={'link:' + r.id}
+                  type="button"
+                  className="int-rp"
+                  data-link-recent={r.id}
+                  data-does={'Shows ' + r.name + ' in Linked folders on All projects'}
+                  data-feature="F121"
+                  onClick={() => {
+                    setView('all');
+                    setShowLink(r.id);
+                  }}
+                >
+                  <i className={'dot ' + r.tone} />
+                  <span>{r.name}</span>
+                </button>
+              ) : (
+                <button key={r.id} type="button" className="int-rp" data-does={'Opens ' + r.name} data-feature="F121" onClick={() => open(r.id)}>
+                  <i className="dot ring" />
+                  <span>{r.name}</span>
+                </button>
+              ),
+            )}
             <div className="int-rfoot">
               <button
                 type="button"

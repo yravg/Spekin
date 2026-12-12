@@ -20,6 +20,10 @@ import type {
   LinkCreateRequest,
   LinkDetail,
   LinkedEntry,
+  LinkSummary,
+  NameSuggestion,
+  FolderPick,
+  FolderPicker,
   CheckSkillUpdateRequest,
   Contract,
   ContractsResponse,
@@ -673,6 +677,50 @@ export async function fetchLinkGit(id: string, options: ApiOptions = {}): Promis
   if (!result.found) return null;
   if (!isGitStatus(result.value)) throw new ApiError('shape', `API git body is not a GitStatus: ${url}`, { url });
   return result.value;
+}
+
+/** The linked project's status summary: its stage, site, latest release, last push, uncommitted. */
+export async function fetchLinkSummary(id: string, options: ApiOptions = {}): Promise<LinkSummary | null> {
+  const url = `${apiBase(options)}/api/links/${encodeURIComponent(id)}/summary`;
+  const result = await getJson(url, options.signal);
+  if (!result.found) return null;
+  const v = result.value;
+  if (!isRecord(v) || typeof v.present !== 'boolean' || !isString(v.current_stage) || !isRecord(v.site)) {
+    throw new ApiError('shape', `API summary body is not a LinkSummary: ${url}`, { url });
+  }
+  return v as LinkSummary;
+}
+
+/** The names the Link a folder dialog offers for a folder, best first. */
+export async function suggestFolderName(path: string, options: ApiOptions = {}): Promise<NameSuggestion> {
+  const url = `${apiBase(options)}/api/folders/suggest-name?path=${encodeURIComponent(path)}`;
+  const result = await getJson(url, options.signal);
+  const v = result.found ? result.value : null;
+  if (!isRecord(v) || !Array.isArray(v.candidates) || !v.candidates.every((c) => isRecord(c) && isString(c.name) && isString(c.source))) {
+    throw new ApiError('shape', `API suggest-name body is not a NameSuggestion: ${url}`, { url });
+  }
+  return v as NameSuggestion;
+}
+
+/** Whether the computer that runs Spekin can open its own folder dialog. */
+export async function fetchFolderPicker(options: ApiOptions = {}): Promise<FolderPicker> {
+  const url = `${apiBase(options)}/api/folders/pick`;
+  const result = await getJson(url, options.signal);
+  const v = result.found ? result.value : null;
+  if (!isRecord(v) || typeof v.available !== 'boolean' || !isString(v.reason)) {
+    throw new ApiError('shape', `API picker body is not a FolderPicker: ${url}`, { url });
+  }
+  return v as FolderPicker;
+}
+
+/** Open the folder dialog on the computer that runs Spekin; resolves when a folder is chosen or the dialog closes. */
+export async function pickFolder(options: ApiOptions = {}): Promise<FolderPick> {
+  const url = `${apiBase(options)}/api/folders/pick`;
+  const v = await postJson(url, undefined, options.signal);
+  if (!isRecord(v) || !isString(v.path) || typeof v.cancelled !== 'boolean') {
+    throw new ApiError('shape', `API pick body is not a FolderPick: ${url}`, { url });
+  }
+  return v as FolderPick;
 }
 
 /** Check the create dialog's input and name the project, before the engine creates it. */

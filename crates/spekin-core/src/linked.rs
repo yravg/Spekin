@@ -951,6 +951,118 @@ fn json_string_field(content: &str, field: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// One name a folder could be linked under, and where it was read (`GET /api/links/suggest`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct NameCandidate {
+    /// The name as the source spells it.
+    pub name: String,
+    /// Where it came from: `package.json`, `Cargo.toml`, `git remote` or `folder`.
+    pub source: String,
+}
+
+/// Body of `GET /api/links/suggest?path=`: the names the Link a folder dialog offers, best first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct NameSuggestion {
+    /// The folder's absolute path, as read.
+    pub path: String,
+    /// Distinct names, best first: `package.json` name, `Cargo.toml` package name, the git
+    /// remote's repository name, then the folder's own name. Never empty for a real folder.
+    pub candidates: Vec<NameCandidate>,
+}
+
+/// Body of `POST /api/links/pick`: the folder chosen in the computer's own folder dialog.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FolderPick {
+    /// The chosen folder's absolute path; blank when nothing was chosen.
+    pub path: String,
+    /// True when the person closed the dialog without choosing.
+    pub cancelled: bool,
+}
+
+/// Body of `GET /api/links/pick`: whether this server can open a folder dialog at all.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FolderPicker {
+    /// True on a Mac with `osascript`; the dialog opens on the computer that runs Spekin.
+    pub available: bool,
+    /// Why not, in words, when it is not available; blank otherwise.
+    pub reason: String,
+}
+
+/// The names a folder could be linked under, best first and without repeats (case-insensitive):
+/// the `package.json` name (an npm scope dropped), the `[package]` name in `Cargo.toml`, the
+/// repository name in the git remote's URL, then the folder's own name.
+pub fn name_candidates(
+    folder: &str,
+    package_json: Option<&str>,
+    cargo_toml: Option<&str>,
+    remote_url: Option<&str>,
+) -> Vec<NameCandidate> {
+    let found = [
+        (
+            package_json
+                .and_then(|c| json_string_field(c, "name"))
+                .map(|n| {
+                    n.rsplit_once('/')
+                        .map_or(n.clone(), |(_, tail)| tail.to_string())
+                }),
+            "package.json",
+        ),
+        (cargo_toml.and_then(cargo_package_name), "Cargo.toml"),
+        (remote_url.and_then(remote_repo_name), "git remote"),
+        (Some(folder.trim().to_string()), "folder"),
+    ];
+    let mut out: Vec<NameCandidate> = Vec::new();
+    for (name, source) in found {
+        let Some(name) = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()) else {
+            continue;
+        };
+        if out.iter().any(|c| c.name.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        out.push(NameCandidate {
+            name,
+            source: source.to_string(),
+        });
+    }
+    out
+}
+
+/// `name = "…"` inside the `[package]` table of a `Cargo.toml`; a workspace root has none.
+fn cargo_package_name(content: &str) -> Option<String> {
+    let mut in_package = false;
+    for line in content.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_package = line == "[package]";
+            continue;
+        }
+        if !in_package {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() == "name" {
+            let value = value.trim().trim_matches(|c| c == '"' || c == '\'');
+            return (!value.is_empty()).then(|| value.to_string());
+        }
+    }
+    None
+}
+
+/// The repository name at the end of a git remote URL (`https://host/owner/name.git`,
+/// `git@host:owner/name.git`, or a plain path).
+fn remote_repo_name(url: &str) -> Option<String> {
+    let url = url.trim().trim_end_matches('/');
+    let tail = url.rsplit(['/', ':', '\\']).next()?;
+    let name = tail.strip_suffix(".git").unwrap_or(tail);
+    (!name.is_empty()).then(|| name.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1541,5 +1653,66 @@ mod tests {
             "tasks":[],"created_at":1,"updated_at":1}"#;
         let link: LinkedProject = serde_json::from_str(old).expect("old record loads");
         assert!(link.repo_roots.is_empty());
+    }
+
+    fn names(c: &[NameCandidate]) -> Vec<(&str, &str)> {
+        c.iter()
+            .map(|c| (c.name.as_str(), c.source.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn name_candidates_best_first_without_repeats() {
+        let pkg = r#"{"name":"@yravg/milestonium","version":"1.0.0"}"#;
+        let cargo = "[workspace]\nmembers = []\n\n[package]\nname = \"milestonium-engine\"\nversion = \"0.1.0\"\n";
+        let got = name_candidates(
+            "Milestonium",
+            Some(pkg),
+            Some(cargo),
+            Some("https://github.com/yravg/yravgMilestone.git"),
+        );
+        assert_eq!(
+            names(&got),
+            vec![
+                ("milestonium", "package.json"),
+                ("milestonium-engine", "Cargo.toml"),
+                ("yravgMilestone", "git remote"),
+            ]
+        );
+        // The folder name "Milestonium" repeats "milestonium" (case ignored), so it is dropped.
+        let only = name_candidates("Milestonium", Some(r#"{"name":"Milestonium"}"#), None, None);
+        assert_eq!(names(&only), vec![("Milestonium", "package.json")]);
+    }
+
+    #[test]
+    fn name_candidates_fall_back_to_the_folder() {
+        let got = name_candidates(
+            "Milestonium",
+            None,
+            Some("[workspace]\nmembers = [\"a\"]\n"),
+            None,
+        );
+        assert_eq!(names(&got), vec![("Milestonium", "folder")]);
+        let broken = name_candidates(
+            "x",
+            Some("{not json"),
+            Some("[package]\nversion = \"1\""),
+            Some(""),
+        );
+        assert_eq!(names(&broken), vec![("x", "folder")]);
+    }
+
+    #[test]
+    fn remote_repo_name_reads_https_ssh_and_paths() {
+        assert_eq!(
+            remote_repo_name("git@github.com:yravg/Spekin.git").as_deref(),
+            Some("Spekin")
+        );
+        assert_eq!(
+            remote_repo_name("https://github.com/yravg/Spekin/").as_deref(),
+            Some("Spekin")
+        );
+        assert_eq!(remote_repo_name("/srv/git/tools").as_deref(), Some("tools"));
+        assert_eq!(remote_repo_name("").as_deref(), None);
     }
 }

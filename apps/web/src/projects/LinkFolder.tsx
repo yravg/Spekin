@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { folderName, type LinkedFolder, type LinkedFolders, type LinkOutcome } from '../data/links';
+import type { NameCandidate } from '@spekin/contracts';
+import { folderName, type LinkedFolder, type LinkedFolders, type LinkOutcome, type PickerState } from '../data/links';
 import { Pill } from '../ui/Pill';
-import { IntakeBtn, IntakeIconBtn } from './ProjectsHome';
+import { IntakeBtn, IntakeIconBtn, ProjectThumb, TXT } from './ProjectsHome';
+
+const STAGE_NAMES = ['Planning', 'Specification', 'Design', 'Frontend', 'Backend', 'Integration', 'Testing', 'Deployment'];
+const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** The page was opened on the computer that runs Spekin, where the folder dialog will show. */
+const onThisComputer = () => ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(window.location.hostname);
+/** What the S59 linked project screen will do; it waits for the owner's approval of board S59. */
+export const LINKED_OPEN_LATER = 'Opens the linked project screen (board S59, waiting for approval)';
 
 // Link an existing folder in place: the panel as drawn in docs/design/wireframes/link-existing-folder.html
 // (owner approved, 12 Dec 2026). The wireframe's blue notes are not product text. States: 2 empty, 3 typed,
@@ -66,8 +74,58 @@ export function LinkFolderDialog(props: { links: LinkedFolders; onClose: () => v
   const [name, setName] = useState('');
   const [linking, setLinking] = useState(false);
   const [outcome, setOutcome] = useState<LinkOutcome | null>(null);
+  const [picker, setPicker] = useState<PickerState | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [names, setNames] = useState<NameCandidate[]>([]);
+  // A name the person typed or chose is theirs: a later suggestion never overwrites it.
+  const [nameTouched, setNameTouched] = useState(false);
   const pathBox = useRef<HTMLInputElement>(null);
   useEffect(() => pathBox.current?.focus(), []);
+  useEffect(() => {
+    let live = true;
+    void links.picker().then((p) => live && setPicker(p));
+    return () => {
+      live = false;
+    };
+  }, [links]);
+  // Suggest names once the path stops changing (owner, 12 Dec 2026): package.json, Cargo.toml, git remote, folder.
+  useEffect(() => {
+    let live = true;
+    const at = path.trim();
+    if (!at) {
+      setNames([]);
+      return;
+    }
+    const wait = setTimeout(() => {
+      void links.suggest(at).then((found) => {
+        if (!live) return;
+        setNames(found);
+        if (!nameTouched && found[0]) setName(found[0].name);
+      });
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(wait);
+    };
+  }, [links, path, nameTouched]);
+
+  async function choose() {
+    if (picking) return;
+    setPicking(true);
+    setPickError(null);
+    try {
+      const chosen = await links.pick();
+      if (chosen) {
+        setPath(chosen);
+        setOutcome(null);
+      }
+    } catch (error) {
+      setPickError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setPicking(false);
+    }
+  }
 
   const linked = outcome?.at === 'linked' ? outcome : null;
   async function link() {
@@ -120,11 +178,47 @@ export function LinkFolderDialog(props: { links: LinkedFolders; onClose: () => v
                 onChange={edit(setPath)}
               />
             </span>
-            <span className="int-fh">Paste the full path. Mac Finder: right-click the folder, hold Option, Copy "…" as Pathname.</span>
+            <span className="ap-link-pick">
+              {picker?.available ? (
+                <IntakeBtn
+                  label={picking ? 'Finder is open…' : 'Choose in Finder…'}
+                  sm
+                  cls="ghost"
+                  icon="folder"
+                  does="Opens the folder dialog on the Mac that runs Spekin and puts the chosen folder's path here"
+                  feature="LINK"
+                  onClick={() => void choose()}
+                />
+              ) : (
+                <button type="button" className="sp-btn ghost sm" disabled data-picker="off" title={picker ? 'Not available: ' + picker.reason : 'Checking…'}>
+                  Choose in Finder…
+                </button>
+              )}
+              <span className="int-fh" data-picker-note="">
+                {picker === null
+                  ? 'Checking whether Finder can open here…'
+                  : !picker.available
+                    ? 'Choose in Finder is not available: ' + picker.reason + '. Paste the path instead.'
+                    : onThisComputer()
+                      ? 'Or paste the full path. Mac Finder: right-click the folder, hold Option, Copy "…" as Pathname.'
+                      : 'Finder opens on the Mac that runs Spekin, not on this device. On another device, paste the path instead.'}
+              </span>
+            </span>
+            {picking ? (
+              <span className="sp-banner warn ap-link-msg" role="status" data-link-state="picking">
+                <p>Finder is open on the Mac that runs Spekin. Choose the folder there, or press Cancel in Finder.</p>
+              </span>
+            ) : pickError ? (
+              <span className="sp-banner bad ap-link-msg" role="alert" data-link-state="pickfailed">
+                <p>
+                  <b>Finder did not open.</b> {pickError} Paste the path instead.
+                </p>
+              </span>
+            ) : null}
           </label>
           <label className="int-fl">
             <span className="lb">
-              Name<span>optional, the folder's name if empty</span>
+              Name<span>{names.length ? 'suggested from the project; change it if you like' : "optional, the folder's name if empty"}</span>
             </span>
             <span className="int-fi">
               <input
@@ -133,9 +227,34 @@ export function LinkFolderDialog(props: { links: LinkedFolders; onClose: () => v
                 placeholder={folderName(path) || 'Milestonium'}
                 autoComplete="off"
                 value={name}
-                onChange={edit(setName)}
+                onChange={(e) => {
+                  setNameTouched(true);
+                  edit(setName)(e);
+                }}
               />
             </span>
+            {names.length ? (
+              <span className="ap-link-names" data-name-suggestions="">
+                {names.map((c) => (
+                  <button
+                    key={c.source + c.name}
+                    type="button"
+                    className="int-chip"
+                    aria-pressed={c.name === name}
+                    data-does={'Uses ' + c.name + ' (from ' + c.source + ') as the name'}
+                    data-feature="LINK"
+                    onClick={() => {
+                      setNameTouched(true);
+                      setName(c.name);
+                      if (linked) setOutcome(null);
+                    }}
+                  >
+                    {c.name}
+                    <span>{c.source}</span>
+                  </button>
+                ))}
+              </span>
+            ) : null}
           </label>
           {linking ? (
             <div className="sp-banner warn ap-link-msg" role="status" data-link-state="linking">
@@ -173,18 +292,7 @@ export function LinkedStrip({ folders }: { folders: LinkedFolder[] | null }) {
       </div>
       <div className="int-grid">
         {folders?.length ? (
-          folders.map((f) => (
-            <article key={f.id} className="int-card ap-link-card" data-link={f.id} tabIndex={-1}>
-              <div className="int-cb">
-                <span className="int-cn">
-                  {f.name}
-                  <Pill tone="mute" label="linked" />
-                </span>
-                <span className="int-cp">{f.path}</span>
-                <span className="int-cp">{f.present ? f.git : 'Folder not found'}</span>
-              </div>
-            </article>
-          ))
+          folders.map((f) => <LinkedCard key={f.id} folder={f} />)
         ) : (
           <div className="int-card ap-link-card" data-link-empty="">
             <span className="int-cp">
@@ -194,5 +302,48 @@ export function LinkedStrip({ folders }: { folders: LinkedFolder[] | null }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** One linked folder, drawn as a project card (ProjectCard): thumb, name, path, git, the eight stage
+ *  dots from the summary's current stage with "n of 8 ready", time and owner. */
+export function LinkedCard({ folder: f }: { folder: LinkedFolder }) {
+  const ready = f.stages.filter((t) => t === 'ok').length;
+  const aria = 'Stages: ' + STAGE_NAMES.map((n, i) => n + ' ' + TXT[f.stages[i] ?? 'ring']).join(', ');
+  return (
+    <article className="int-card ap-link-card" data-link={f.id} data-stage={f.currentStage} tabIndex={-1}>
+      <div className="int-thw">
+        <button type="button" className="int-th" data-later={LINKED_OPEN_LATER} disabled title={'Later: ' + LINKED_OPEN_LATER}>
+          <ProjectThumb thumb="empty" />
+        </button>
+      </div>
+      <div className="int-cb">
+        <span className="int-cn">
+          {f.name}
+          <Pill tone="mute" label="linked" />
+        </span>
+        <span className="int-cp" title={f.path}>
+          {f.path}
+        </span>
+        <span className="int-cp">{f.present ? f.git : 'Folder not found'}</span>
+        <div className="int-cm">
+          <span className="int-mk" role="img" aria-label={aria}>
+            {f.stages.map((t, i) => (
+              <i key={i} className={'dot ' + t} title={(STAGE_NAMES[i] ?? '') + ': ' + TXT[t]} />
+            ))}
+          </span>
+          <em>{ready} of 8 ready</em>
+        </div>
+        <div className="int-cf">
+          <span>{f.lastPush ? 'Pushed ' + day(f.lastPush) : 'Updated ' + day(f.updatedAt)}</span>
+          <span className="o">
+            <span className="sp-av" aria-hidden="true">
+              Y
+            </span>
+            You
+          </span>
+        </div>
+      </div>
+    </article>
   );
 }
