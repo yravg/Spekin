@@ -8,8 +8,6 @@ const STAGE_NAMES = ['Planning', 'Specification', 'Design', 'Frontend', 'Backend
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** The page was opened on the computer that runs Spekin, where the folder dialog will show. */
 const onThisComputer = () => ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(window.location.hostname);
-/** What the S59 linked project screen will do; it waits for the owner's approval of board S59. */
-export const LINKED_OPEN_LATER = 'Opens the linked project screen (board S59, waiting for approval)';
 
 // Link an existing folder in place: the panel as drawn in docs/design/wireframes/link-existing-folder.html
 // (owner approved, 12 Dec 2026). The wireframe's blue notes are not product text. States: 2 empty, 3 typed,
@@ -272,7 +270,7 @@ export function LinkFolderDialog(props: { links: LinkedFolders; onClose: () => v
             type="button"
             className="sp-btn ink"
             disabled={linking || (!linked && !path.trim())}
-            data-does={linked ? 'Shows the linked folder in All projects' : 'Links the folder in place; disabled until a path is typed'}
+            data-does={linked ? 'Opens the linked project (S59)' : 'Links the folder in place; disabled until a path is typed'}
             data-feature="LINK"
             onClick={() => void link()}
           >
@@ -284,7 +282,7 @@ export function LinkFolderDialog(props: { links: LinkedFolders; onClose: () => v
   );
 }
 
-export function LinkedStrip({ folders }: { folders: LinkedFolder[] | null }) {
+export function LinkedStrip({ folders, onOpen }: { folders: LinkedFolder[] | null; onOpen: (id: string) => void }) {
   return (
     <div className="int-strip" data-linked="">
       <div className="int-sh">
@@ -292,7 +290,7 @@ export function LinkedStrip({ folders }: { folders: LinkedFolder[] | null }) {
       </div>
       <div className="int-grid">
         {folders?.length ? (
-          folders.map((f) => <LinkedCard key={f.id} folder={f} />)
+          folders.map((f) => <LinkedCard key={f.id} folder={f} onOpen={() => onOpen(f.id)} />)
         ) : (
           <div className="int-card ap-link-card" data-link-empty="">
             <span className="int-cp">
@@ -307,21 +305,21 @@ export function LinkedStrip({ folders }: { folders: LinkedFolder[] | null }) {
 
 /** One linked folder, drawn as a project card (ProjectCard): thumb, name, path, git, the eight stage
  *  dots from the summary's current stage with "n of 8 ready", time and owner. */
-export function LinkedCard({ folder: f }: { folder: LinkedFolder }) {
+export function LinkedCard({ folder: f, onOpen }: { folder: LinkedFolder; onOpen: () => void }) {
   const ready = f.stages.filter((t) => t === 'ok').length;
   const aria = 'Stages: ' + STAGE_NAMES.map((n, i) => n + ' ' + TXT[f.stages[i] ?? 'ring']).join(', ');
   return (
     <article className="int-card ap-link-card" data-link={f.id} data-stage={f.currentStage} tabIndex={-1}>
       <div className="int-thw">
-        <button type="button" className="int-th" data-later={LINKED_OPEN_LATER} disabled title={'Later: ' + LINKED_OPEN_LATER}>
+        <button type="button" className="int-th" data-does={'Opens ' + f.name + ': its stages, files, tasks and Deployment (S59)'} data-feature="F626" onClick={onOpen}>
           <ProjectThumb thumb="empty" />
         </button>
       </div>
       <div className="int-cb">
-        <span className="int-cn">
+        <button type="button" className="int-cn" data-does={'Opens ' + f.name + ': its stages, files, tasks and Deployment (S59)'} data-feature="F626" onClick={onOpen}>
           {f.name}
           <Pill tone="mute" label="linked" />
-        </span>
+        </button>
         <span className="int-cp" title={f.path}>
           {f.path}
         </span>

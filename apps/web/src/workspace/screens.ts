@@ -10,6 +10,7 @@
 //   null             cannot open: retired (ADR 0010 removed OpenDesign), or drawn and not built yet. The number stays taken.
 // live: true       the screen exists only in live mode (`npm run app`), on one of your own projects
 // after: true      numbered after the canvas (S58 and up), drawn on its own board first
+// sample: true     the path names the sample (sample mode only); in live mode the screen opens from its own list
 export const SCREEN_RE = /^[ST]\d{2}$/;
 
 export interface Screen {
@@ -18,6 +19,7 @@ export interface Screen {
   kw: string;
   open: string | null;
   live?: true;
+  sample?: true;
   after?: true;
 }
 
@@ -69,8 +71,8 @@ export const SCREENS: Screen[] = [
   { n: 'S57', name: 'Live: tablet and phone', kw: 'live tablet phone mobile', open: '/p/{project}/design', live: true },
   // Added after the canvas (owner, 12 Dec 2026). Drawn on S58; opens once it is built and approved.
   { n: 'S58', name: 'Screen chip, favourite star and floating window', kw: 'screen number chip favourite star floating window dock link', open: null, after: true },
-  // Added after the canvas (owner feedback, 12 Dec 2026). Drawn on S59; opens once it is built and approved.
-  { n: 'S59', name: 'Linked project: stages, files, tasks and Deployment', kw: 'linked folder project stages files tasks deployment release push relink', open: null, after: true },
+  // Added after the canvas (owner feedback, 12 Dec 2026). Built 13 Dec; in live mode it opens from a linked folder's card or Recent.
+  { n: 'S59', name: 'Linked project: stages, files, tasks and Deployment', kw: 'linked folder project stages files tasks deployment release push relink', open: '/l/meranti-site', after: true, sample: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];
@@ -89,6 +91,7 @@ export const screenByNumber = (n: string | null | undefined): Screen | undefined
 export function screenPath(s: Screen, ctx: { live: boolean; project: string | null }): string | null {
   if (!s.open) return null;
   if (s.live && !ctx.live) return null;
+  if (s.sample && ctx.live) return null;
   if (!s.open.includes('{project}')) return s.open;
   return ctx.project ? s.open.replace('{project}', encodeURIComponent(ctx.project)) : null;
 }

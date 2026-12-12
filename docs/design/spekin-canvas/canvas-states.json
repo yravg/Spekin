@@ -32275,7 +32275,7 @@
   },
   {
     "board": "S59-linked-project.dc.html",
-    "hash": "99f6e1184c09177e",
+    "hash": "ed3bbed21808f2bb",
     "screen": "S59",
     "features": [
       "F626",
@@ -32338,6 +32338,10 @@
       },
       {
         "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Old site",
         "feature": "F626"
       },
       {
@@ -32433,6 +32437,10 @@
         "feature": "F626"
       },
       {
+        "does": "Opens Old site",
+        "feature": "F626"
+      },
+      {
         "does": "Opens Meranti Yard",
         "feature": "F121"
       },
@@ -32525,6 +32533,10 @@
         "feature": "F626"
       },
       {
+        "does": "Opens Old site",
+        "feature": "F626"
+      },
+      {
         "does": "Opens Meranti Yard",
         "feature": "F121"
       },
@@ -32610,6 +32622,10 @@
       },
       {
         "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Old site",
         "feature": "F626"
       },
       {
@@ -32707,6 +32723,10 @@
       {
         "does": "Opens All projects",
         "feature": "F121"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
       },
       {
         "does": "Opens Old site",

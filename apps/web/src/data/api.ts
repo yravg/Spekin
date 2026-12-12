@@ -21,6 +21,14 @@ import type {
   LinkDetail,
   LinkedEntry,
   LinkSummary,
+  FileContentView,
+  GitAction,
+  LinkUpdateRequest,
+  LinkedHosting,
+  OutgoingResponse,
+  ReleasesResponse,
+  SiteStatusView,
+  UnlinkResponse,
   NameSuggestion,
   FolderPick,
   FolderPicker,
@@ -689,6 +697,123 @@ export async function fetchLinkSummary(id: string, options: ApiOptions = {}): Pr
     throw new ApiError('shape', `API summary body is not a LinkSummary: ${url}`, { url });
   }
   return v as LinkSummary;
+}
+
+/** Any method with a JSON body (or none), the same error handling as postJson. */
+async function sendJson(method: 'PATCH' | 'DELETE' | 'PUT' | 'POST', url: string, body: unknown, signal: AbortSignal | undefined): Promise<unknown> {
+  if (method === 'POST') return postJson(url, body, signal);
+  if (method === 'PUT') return putJson(url, body, signal);
+  const headers: Record<string, string> = { accept: 'application/json' };
+  const init: RequestInit = { method, headers, signal };
+  if (body !== undefined) {
+    headers['content-type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  const response = await doFetch(url, init);
+  if (!response.ok) {
+    const err = await readErrorDetails(response);
+    throw new ApiError('http', err.message ?? `API answered ${response.status} for ${url}`, {
+      url,
+      status: response.status,
+      ...(err.code !== undefined ? { code: err.code } : {}),
+    });
+  }
+  return parseJson(response, url);
+}
+const linkUrl = (options: ApiOptions, id: string, rest = '') => `${apiBase(options)}/api/links/${encodeURIComponent(id)}${rest}`;
+const shape = (url: string, what: string) => new ApiError('shape', `API body is not a ${what}: ${url}`, { url });
+
+/** One linked folder with its git (S59): null when no link has this id. */
+export async function fetchLink(id: string, options: ApiOptions = {}): Promise<LinkDetail | null> {
+  const url = linkUrl(options, id);
+  const result = await getJson(url, options.signal);
+  if (!result.found) return null;
+  const v = result.value;
+  if (!isRecord(v) || !isLinkedEntry(v.entry) || !(v.git === null || v.git === undefined || isGitStatus(v.git))) throw shape(url, 'LinkDetail');
+  return v as LinkDetail;
+}
+
+/** One file of the linked folder, read-only (S59 file view). */
+export async function fetchLinkContent(id: string, path: string, options: ApiOptions = {}): Promise<FileContentView> {
+  const url = linkUrl(options, id, '/content?path=' + encodeURIComponent(path));
+  const result = await getJson(url, options.signal);
+  const v = result.found ? result.value : null;
+  if (!isRecord(v) || !isString(v.content) || typeof v.truncated !== 'boolean' || typeof v.binary !== 'boolean') throw shape(url, 'FileContentView');
+  return v as FileContentView;
+}
+
+/** Version tags, newest first. */
+export async function fetchLinkReleases(id: string, options: ApiOptions = {}): Promise<ReleasesResponse> {
+  const url = linkUrl(options, id, '/releases');
+  const result = await getJson(url, options.signal);
+  const v = result.found ? result.value : null;
+  if (!isRecord(v) || !Array.isArray(v.releases)) throw shape(url, 'ReleasesResponse');
+  return v as ReleasesResponse;
+}
+
+/** The commits Push would send. */
+export async function fetchLinkOutgoing(id: string, options: ApiOptions = {}): Promise<OutgoingResponse> {
+  const url = linkUrl(options, id, '/git/outgoing');
+  const result = await getJson(url, options.signal);
+  const v = result.found ? result.value : null;
+  if (!isRecord(v) || !Array.isArray(v.commits)) throw shape(url, 'OutgoingResponse');
+  return v as OutgoingResponse;
+}
+
+/** Check the live site once (10 s). */
+export async function checkLinkLive(id: string, options: ApiOptions = {}): Promise<LinkedHosting> {
+  const url = linkUrl(options, id, '/live/check');
+  const v = await postJson(url, undefined, options.signal);
+  if (!isRecord(v) || !isString(v.status)) throw shape(url, 'LinkedHosting');
+  return v as LinkedHosting;
+}
+
+/** Set the site status by hand, or clear it (status null). */
+export async function setLinkOverride(id: string, status: string | null, options: ApiOptions = {}): Promise<SiteStatusView> {
+  const url = linkUrl(options, id, '/live/override');
+  const v = status === null ? await sendJson('DELETE', url, undefined, options.signal) : await sendJson('PUT', url, { status }, options.signal);
+  if (!isRecord(v) || !isString(v.status)) throw shape(url, 'SiteStatusView');
+  return v as SiteStatusView;
+}
+
+/** git add -A, then git commit -m. */
+export async function commitLink(id: string, message: string, options: ApiOptions = {}): Promise<GitAction> {
+  const url = linkUrl(options, id, '/git/commit');
+  const v = await postJson(url, { message }, options.signal);
+  if (!isRecord(v) || typeof v.ok !== 'boolean') throw shape(url, 'GitAction');
+  return v as GitAction;
+}
+
+/** Push the current branch to its own upstream; the server checks branch and count again. */
+export async function pushLink(id: string, branch: string, ahead: number, options: ApiOptions = {}): Promise<GitAction> {
+  const url = linkUrl(options, id, '/git/push');
+  const v = await postJson(url, { branch, ahead }, options.signal);
+  if (!isRecord(v) || typeof v.ok !== 'boolean') throw shape(url, 'GitAction');
+  return v as GitAction;
+}
+
+/** Point the link at the folder where the project is now. */
+export async function relinkLink(id: string, path: string, options: ApiOptions = {}): Promise<LinkDetail> {
+  const url = linkUrl(options, id, '/relink');
+  const v = await postJson(url, { path }, options.signal);
+  if (!isRecord(v) || !isLinkedEntry(v.entry)) throw shape(url, 'LinkDetail');
+  return v as LinkDetail;
+}
+
+/** Change the words kept with the link (name, description, stage summaries). */
+export async function updateLink(id: string, req: LinkUpdateRequest, options: ApiOptions = {}): Promise<LinkDetail> {
+  const url = linkUrl(options, id);
+  const v = await sendJson('PATCH', url, req, options.signal);
+  if (!isRecord(v) || !isLinkedEntry(v.entry)) throw shape(url, 'LinkDetail');
+  return v as LinkDetail;
+}
+
+/** Remove the link record; the folder is not touched. */
+export async function unlinkLink(id: string, options: ApiOptions = {}): Promise<UnlinkResponse> {
+  const url = linkUrl(options, id);
+  const v = await sendJson('DELETE', url, undefined, options.signal);
+  if (!isRecord(v) || typeof v.removed !== 'boolean') throw shape(url, 'UnlinkResponse');
+  return v as UnlinkResponse;
 }
 
 /** The names the Link a folder dialog offers for a folder, best first. */

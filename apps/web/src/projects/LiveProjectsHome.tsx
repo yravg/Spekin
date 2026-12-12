@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { markAutoSend } from '../data/chat';
 import { liveProjects, type LiveList, type LiveProject, type LiveProjects } from '../data/live';
 import { useLayoutTier } from '../mobile/layoutTier';
@@ -125,19 +125,22 @@ export function LiveProjectsHome({
   links?: LinkedFolders;
 }) {
   const navigate = useNavigate();
-  const [view, setView] = useState<LiveHomeView>(initialView);
+  // S59 sends people back here with what to show: a dialog, Recently deleted, or a linked folder's card.
+  const asked = (useLocation().state ?? {}) as { dialog?: 'new' | 'link'; view?: 'restore'; showLink?: string };
+  const [view, setView] = useState<LiveHomeView>(asked.view ?? (asked.showLink ? 'all' : initialView));
   const [list, setList] = useState<LiveList | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<{ title: string; detail: string } | null>(null);
-  const [dialog, setDialog] = useState(false);
+  const [dialog, setDialog] = useState(asked.dialog === 'new');
   const [domain, setDomain] = useState<CreateDomain>('control');
   const [idea, setIdea] = useState('');
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   // Link an existing folder (wireframe link-existing-folder.html, owner approved 12 Dec 2026).
-  const [linkDialog, setLinkDialog] = useState(false);
+  const [linkDialog, setLinkDialog] = useState(asked.dialog === 'link');
   const [linked, setLinked] = useState<LinkedFolder[] | null>(null);
-  const [showLink, setShowLink] = useState<string | null>(null);
+  const [showLink, setShowLink] = useState<string | null>(asked.showLink ?? null);
+  const openLink = (id: string) => navigate('/l/' + encodeURIComponent(id));
   const tier = useLayoutTier();
   const readLinks = useCallback(async () => {
     try {
@@ -386,12 +389,9 @@ export function LiveProjectsHome({
                   type="button"
                   className="int-rp"
                   data-link-recent={r.id}
-                  data-does={'Shows ' + r.name + ' in Linked folders on All projects'}
-                  data-feature="F121"
-                  onClick={() => {
-                    setView('all');
-                    setShowLink(r.id);
-                  }}
+                  data-does={'Opens ' + r.name}
+                  data-feature="F626"
+                  onClick={() => openLink(r.id)}
                 >
                   <i className={'dot ' + r.tone} />
                   <span>{r.name}</span>
@@ -528,7 +528,7 @@ export function LiveProjectsHome({
                   )}
                 </div>
                 {showDeleted && !shown.length ? <p className="ap-live-hint">Nothing was deleted.</p> : null}
-                {showDeleted ? null : <LinkedStrip folders={linked} />}
+                {showDeleted ? null : <LinkedStrip folders={linked} onOpen={openLink} />}
                 {showDeleted ? null : demoStrip}
               </div>
             )}
@@ -542,8 +542,7 @@ export function LiveProjectsHome({
             onLinked={() => void readLinks()}
             onOpen={(id) => {
               setLinkDialog(false);
-              setView('all');
-              setShowLink(id);
+              openLink(id);
             }}
           />
         ) : null}

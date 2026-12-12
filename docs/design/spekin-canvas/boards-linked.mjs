@@ -21,21 +21,25 @@ export function boards(K) {
     ['planning', 'Planning'], ['spec', 'Specification'], ['design', 'Design'], ['frontend', 'Frontend'],
     ['backend', 'Backend'], ['integration', 'Integration'], ['testing', 'Testing'], ['deploy', 'Deployment'],
   ];
+  // One sample, read by the board and the app (sample/parts/linked.mjs). The words below follow the app's rules in
+  // apps/web/src/data/linked-project.ts (view model) and apps/web/src/linked/LinkedProjectScreen.tsx.
+  const LK = K.S.LINKED;
+  const src = LK.links[0];
+  const day = (sec) => new Date(sec * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const L = {
-    id: 'meranti-site', name: 'Meranti site', path: '/Users/you/Developer/meranti-site', branch: 'main', ahead: 2, dirty: 3,
-    files: {
-      planning: ['README.md', 'docs/plan.md', 'docs/roadmap.md'],
-      spec: ['docs/spec/variance-alerts.md', 'docs/spec/packages.md'],
-      design: ['design/tokens.json', 'design/variance-table.png'],
-      frontend: ['src/app.ts', 'src/pages/variance.tsx', 'src/pages/packages.tsx', 'src/ui/table.tsx'],
-      backend: ['api/server.ts', 'api/routes/variance.ts'],
-      integration: ['.github/workflows/ci.yml'],
-      testing: ['tests/variance.test.ts', 'tests/packages.test.ts'],
-      deploy: ['vercel.json', 'CNAME'],
-    },
-    tasks: [['Alert when a package passes 90% of budget', true], ['Export the variance table to CSV', true], ['Weekly digest e-mail', false], ['Tonnage per crane', false]],
-    releases: [['v1.4.0', '2 Dec 2026', 'a41c9e2', 'Variance alerts per package'], ['v1.3.1', '21 Nov 2026', '7be0d13', 'Fix: rounding in the tonnage column'], ['v1.3.0', '14 Nov 2026', '3f2a8c4', 'Packages page']],
+    id: src.id, name: src.name, path: src.path, branch: src.git.branch, upstream: src.git.upstream, ahead: src.git.ahead, dirty: src.git.files.length,
+    files: src.stages,
+    tasks: src.tasks[0].items.map((t) => [t.text, t.done]),
+    taskPath: src.tasks[0].path,
+    releases: src.releases.map((r) => [r.tag, day(r.date), r.commit.slice(0, 7), r.notes]),
+    site: src.site, lastPush: day(src.last_push), outgoing: src.outgoing, content: src.contents['src/app.ts'],
   };
+  const gone = LK.links[1];
+  // Recent: links by when they changed, your projects by when they were made, newest first (LiveProjectsHome).
+  const recent = [
+    ...LK.links.map((l) => ({ name: l.name, at: l.updated_at * 1000, tone: l.present && l.current_stage === 'deploy' && l.site.status === 'up' ? 'ok' : 'half' })),
+    ...LK.projects.map((p) => ({ name: p.name, at: p.createdAt, tone: 'ring' })),
+  ].sort((a, b) => b.at - a.at).slice(0, 5);
   // Released (current stage Deployment) and the site is up: all eight ready, as stageTones in apps/web/src/data/links.ts.
   const tone = () => 'ok';
   const TXT = { ok: 'ready', half: 'in progress', ring: 'not started' };
@@ -45,10 +49,9 @@ export function boards(K) {
 <div class="int-rtop">${btn('New project', { cls: 'ink', icon: 'plus', does: 'Opens the Create project dialog', f: 'F130' })}</div>
 <div class="int-rtop">${btn('Link a folder', { does: 'Opens the Link a folder dialog: link a folder that already exists on this computer, in place', f: 'F121' })}</div>
 <button type="button" class="int-nav" data-does="Opens Home: the composer and your recent projects" data-feature="F121">${ic('home', 16)}Home</button>
-<button type="button" class="int-nav" aria-current="page" data-does="Opens All projects" data-feature="F121">${ic('folder', 16)}Projects<span class="n">1</span></button>
+<button type="button" class="int-nav" aria-current="page" data-does="Opens All projects" data-feature="F121">${ic('folder', 16)}Projects<span class="n">${LK.projects.length}</span></button>
 <div class="int-rl">Recent<span>newest first</span></div>
-<button type="button" class="int-rp" data-does="Opens ${gone ? 'Old site' : L.name}" data-feature="F626"><i class="dot ${gone ? 'half' : 'ok'}"></i><span>${gone ? 'Old site' : L.name}</span></button>
-<button type="button" class="int-rp" data-does="Opens Meranti Yard" data-feature="F121"><i class="dot ring"></i><span>Meranti Yard</span></button>
+${recent.map((r) => `<button type="button" class="int-rp" data-does="Opens ${r.name}" data-feature="${r.tone === 'ring' ? 'F121' : 'F626'}"><i class="dot ${r.tone}"></i><span>${r.name}</span></button>`).join('\n')}
 <div class="int-rfoot"><button type="button" class="int-nav" data-does="Opens projects deleted in the last 30 days, each with Restore" data-feature="F134">${ic('trash', 16)}Recently deleted</button><div class="int-user">${ic('lock', 16)}<span><b>This computer</b>Your projects are kept here</span></div></div>
 </nav>`;
   const top = (crumb) => `<header class="sp-top"><span class="sp-mark" aria-hidden="true">S</span><span class="int-crumb">${crumb}</span><span class="sp-fill"></span></header>`;
@@ -73,7 +76,7 @@ export function boards(K) {
   // ---------- a stage: files on the left, the stage's words and the task lists on the right ----------
   const fileList = (stage, sel) => `<div class="lp-files isnew" data-feature="F628">${NT}<div class="lp-sh"><b>Files</b><span>${L.files[stage].length} in ${STAGES.find((s) => s[0] === stage)[1]}, read in place</span></div>
 <ul role="list">${L.files[stage].map((f) => `<li><button type="button" class="lp-file${f === sel ? ' on' : ''}" aria-current="${f === sel}" data-does="Opens ${f} read-only, from the folder itself" data-feature="F628">${ic('doc', 14)}<span>${f}</span></button></li>`).join('')}</ul></div>`;
-  const tasks = `<div class="lp-card isnew" data-feature="F629">${NT}<div class="lp-sh"><b>Task list</b><span>TODO.md · 2 of 4 done</span></div>
+  const tasks = `<div class="lp-card isnew" data-feature="F629">${NT}<div class="lp-sh"><b>Task list</b><span>${L.taskPath} · ${L.tasks.filter((t) => t[1]).length} of ${L.tasks.length} done</span></div>
 <ul role="list" class="lp-tasks">${L.tasks.map(([t, d]) => `<li class="${d ? 'done' : ''}"><i aria-hidden="true">${d ? ic('check', 12, 2.5) : ''}</i>${t}</li>`).join('')}</ul></div>`;
   const words = `<div class="lp-card isnew" data-feature="F630">${NT}<div class="lp-sh"><b>About this stage</b><span>your words, kept with the link</span></div>
 <p class="lp-empty">Nothing written yet. Say what Frontend holds in this folder; the files stay as they are.</p>
@@ -85,8 +88,8 @@ ${btn('Write a summary', { sm: true, does: 'Opens a text box for the stage summa
     + note('<b>Read in place.</b> Files are the folder’s own, sorted by path keywords into the eight stages; nothing is copied. A stage with no files still shows, empty.', 'left:700px;top:640px;width:340px');
 
   // ---------- a file, read-only ----------
-  const code = ['import { createRoot } from \'react-dom/client\';', 'import { VariancePage } from \'./pages/variance\';', '', 'const root = createRoot(document.getElementById(\'root\')!);', 'root.render(<VariancePage />);'];
-  const viewer = `<div class="lp-view isnew" data-feature="F631">${NT}<div class="lp-sh"><b>src/app.ts</b><span>read-only · 5 lines · from the folder</span><span class="sp-fill"></span>${ib('x', 'Close src/app.ts', { sm: true, does: 'Closes the file; the stage list stays', f: 'F631' })}</div>
+  const code = L.content.replace(/\n$/, '').split('\n');
+  const viewer = `<div class="lp-view isnew" data-feature="F631">${NT}<div class="lp-sh"><b>src/app.ts</b><span>read-only · ${code.length} lines · from the folder</span><span class="sp-fill"></span>${ib('x', 'Close src/app.ts', { sm: true, does: 'Closes the file; the stage list stays', f: 'F631' })}</div>
 <pre class="lp-code">${code.map((l, i) => `<span><em>${i + 1}</em>${l.replace(/</g, '&lt;') || ' '}</span>`).join('')}</pre></div>`;
   const vFile = win(`<section class="int-main" aria-label="${L.name}"><div class="lp">${head()}${stageBar('frontend')}
 <div class="lp-grid">${fileList('frontend', 'src/app.ts')}${viewer}</div></div></section>`, 'Projects · ' + L.name)
@@ -96,10 +99,10 @@ ${btn('Write a summary', { sm: true, does: 'Opens a text box for the stage summa
   // ---------- Deployment: status summary, then releases newest first (D-6) ----------
   const sum = (k, v, sub = '') => `<div class="lp-kv"><span>${k}</span><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
   const summary = `<div class="lp-sum isnew" data-feature="F632">${NT}
-${sum('Live site', '<span class="pill ok">Up</span> 182 ms', '<a href="#" data-does="Opens the live site in a new tab" data-feature="F632">meranti-site.example</a> · checked 12:40')}
-${sum('Latest release', 'v1.4.0', '2 Dec 2026 · a41c9e2')}
-${sum('Last push', '10 Dec 2026', 'newest commit on origin/main')}
-${sum('Uncommitted', '3 files', 'main · 2 commits not pushed')}
+${sum('Live site', `<span class="pill ok">Up</span> ${L.site.response_ms} ms`, `<a href="${L.site.url}" target="_blank" rel="noreferrer" data-does="Opens the live site in a new tab" data-feature="F632">${L.site.url.replace(/^https?:\/\//, '')}</a> · checked ${day(L.site.checked)}`)}
+${sum('Latest release', L.releases[0][0], L.releases[0][1] + ' · ' + L.releases[0][2])}
+${sum('Last push', L.lastPush, 'newest commit on ' + L.upstream)}
+${sum('Uncommitted', L.dirty + ' files', L.branch + ' · ' + L.ahead + ' commits not pushed')}
 <div class="lp-sumacts">${btn('Check now', { sm: true, icon: 'globe', does: 'Checks the live site once (POST live/check, 10 s): up, slow or down', f: 'F632' })}${btn('Set status…', { sm: true, does: 'Sets the site status by hand; it shows as an override until cleared (PUT live/override)', f: 'F632' })}${btn('Commit…', { sm: true, does: 'Commits every change in the folder with your message (git add -A, git commit)', f: 'F634' })}${btn('Push', { sm: true, cls: 'ink', does: 'Asks you first, then pushes main to its own upstream; never forced', f: 'F634' })}</div>
 </div>`;
   const rel = `<div class="lp-card isnew" data-feature="F633">${NT}<div class="lp-sh"><b>Releases</b><span>version tags, newest first; a release moves the project into Deployment</span></div>
@@ -112,18 +115,18 @@ ${sum('Uncommitted', '3 files', 'main · 2 commits not pushed')}
   // ---------- Push confirm ----------
   const pushDlg = `<div class="int-scrim isnew" data-feature="F634">${NT}</div><div class="int-mod lp-push" role="dialog" aria-label="Push to origin">
 <div class="int-mh"><b>Push to origin?</b><span class="sp-fill"></span>${ib('x', 'Close', { sm: true, does: 'Closes without pushing', f: 'F634' })}</div>
-<div class="int-mb"><p>Pushes <b>main</b> to <b>origin/main</b>: 2 commits. Never forced; a branch without an upstream is not pushed.</p>
-<ul role="list" class="lp-commits"><li><code>9c1d2e0</code>Weekly digest: draft template</li><li><code>5aa7b31</code>Tonnage per crane: first query</li></ul>
-<p class="lp-note">3 uncommitted files stay on this computer. Commit them first if they should go too.</p></div>
-<div class="int-mf"><span class="sp-fill"></span>${btn('Cancel', { cls: 'plain', does: 'Closes without pushing', f: 'F634' })}${btn('Push 2 commits', { cls: 'ink', does: 'Pushes main to origin/main (POST git/push with the branch and count shown here)', f: 'F634' })}</div></div>`;
+<div class="int-mb"><p>Pushes <b>${L.branch}</b> to <b>${L.upstream}</b>: ${L.ahead} commits. Never forced; a branch without an upstream is not pushed.</p>
+<ul role="list" class="lp-commits">${L.outgoing.map((c) => `<li><code>${c.hash}</code>${c.subject}</li>`).join('')}</ul>
+<p class="lp-hint">${L.dirty} uncommitted files stay on this computer. Commit them first if they should go too.</p></div>
+<div class="int-mf"><span class="sp-fill"></span>${btn('Cancel', { cls: 'plain', does: 'Closes without pushing', f: 'F634' })}${btn('Push ' + L.ahead + ' commits', { cls: 'ink', does: 'Pushes main to origin/main (POST git/push with the branch and count shown here)', f: 'F634' })}</div></div>`;
   const vPush = win(`<section class="int-main" aria-label="${L.name}"><div class="lp">${head()}${stageBar('deploy')}
 <div class="lp-dep">${summary}${rel}</div></div></section>${pushDlg}`, 'Projects · ' + L.name)
     + note('<b>The server checks the count again.</b> If the branch moved since this dialog opened, nothing is pushed and the dialog says what changed.', 'left:300px;top:640px;width:360px')
     + note('<b>Esc</b> or Cancel closes; nothing was sent.', 'left:700px;top:640px;width:280px');
 
   // ---------- the folder is gone (section 4): banner with Relink and Unlink; folder actions off ----------
-  const banner = `<div class="sp-banner bad lp-gone isnew" role="alert" data-feature="F635">${NT}<span class="ib">${ic('alert', 16)}</span><p><b>Folder not found.</b> <code>/Users/you/Developer/old-site</code> is not there any more. Relink points this project at the folder where it is now; its stages, words and history stay.</p>${btn('Relink…', { sm: true, cls: 'ink', does: 'Asks for the folder where the project is now (Choose in Finder or a path) and relinks it; only the same repository is accepted', f: 'F635' })}${btn('Unlink', { sm: true, does: 'Removes the link record; the folder, wherever it is, is not touched', f: 'F635' })}</div>`;
-  const vGone = win(`<section class="int-main" aria-label="Old site"><div class="lp">${head({ name: 'Old site', path: '/Users/you/Developer/old-site', gone: true })}${banner}${stageBar('planning', { gone: true })}
+  const banner = `<div class="sp-banner bad lp-gone isnew" role="alert" data-feature="F635">${NT}<span class="ib">${ic('alert', 16)}</span><p><b>Folder not found.</b> <code>${gone.path}</code> is not there any more. Relink points this project at the folder where it is now; its stages, words and history stay.</p>${btn('Relink…', { sm: true, cls: 'ink', does: 'Asks for the folder where the project is now (Choose in Finder or a path) and relinks it; only the same repository is accepted', f: 'F635' })}${btn('Unlink', { sm: true, does: 'Removes the link record; the folder, wherever it is, is not touched', f: 'F635' })}</div>`;
+  const vGone = win(`<section class="int-main" aria-label="Old site"><div class="lp">${head({ name: gone.name, path: gone.path, gone: true })}${banner}${stageBar('planning', { gone: true })}
 <p class="lp-empty">The stages, files and Deployment view come back once the folder is found.</p></div></section>`, 'Projects · Old site', true)
     + note('<b>No automatic search</b> (ruling D-3): Spekin never looks for the folder by itself. Relink takes a new path; the record keeps its id.', 'left:300px;top:420px;width:360px')
     + note('<b>Folder actions are off</b> (Refresh, stages, files, git) and say why on hover.', 'left:700px;top:420px;width:320px');

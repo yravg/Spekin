@@ -20,13 +20,13 @@ use spekin_core::{
     AuditLog, FileContentView, FilesResponse, FolderPick, FolderPicker, GitAction,
     GitCommitRequest, GitFile, GitPushRequest, GitStatus, LINKED_STAGE_ORDER, LinkCreateRequest,
     LinkDetail, LinkSummary, LinkUpdateRequest, LinkedEntry, LinkedHosting, LinkedProject,
-    LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse, NameSuggestion, PushUpstream,
-    ReleasesResponse, RelinkRequest, SITE_DOWN, SiteOverrideRequest, SiteStatusView,
+    LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse, NameSuggestion, OutgoingResponse,
+    PushUpstream, ReleasesResponse, RelinkRequest, SITE_DOWN, SiteOverrideRequest, SiteStatusView,
     UnlinkResponse, assign_stages, classify_site, clear_site_override, default_current_stage,
     detect_hosting, effective_site_status, is_task_file, link_id, link_summary,
-    move_to_deploy_on_release, name_candidates, owner_sets_hosting, parse_task_items, plan_push,
-    refresh_hosting, releases_from_tags, roots_after_relink, same_repository, set_site_override,
-    site_status_without_check,
+    move_to_deploy_on_release, name_candidates, owner_sets_hosting, parse_outgoing,
+    parse_task_items, plan_push, refresh_hosting, releases_from_tags, roots_after_relink,
+    same_repository, set_site_override, site_status_without_check,
 };
 use spekin_store_fs::DocStore;
 use tokio::process::Command;
@@ -509,6 +509,23 @@ async fn git_line(folder: &Path, args: &[&str]) -> String {
         Ok(out) if out.success() => out.text.trim().to_string(),
         _ => String::new(),
     }
+}
+
+/// The commits Push would send (the push confirm lists them): `@{upstream}..HEAD`, newest first.
+/// Without an upstream, or outside a repository, the list is empty.
+pub(crate) async fn outgoing(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<OutgoingResponse>, ServerError> {
+    let folder = folder_of(&s, &params.id)?;
+    let text = git_line(
+        &folder,
+        &["log", "--format=%h%x09%s", "@{upstream}..HEAD", "--"],
+    )
+    .await;
+    Ok(Json(OutgoingResponse {
+        commits: parse_outgoing(&text),
+    }))
 }
 
 /// Every release of the linked folder, newest version first: its `vX.Y` and `vX.Y.Z` tags, read

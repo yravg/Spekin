@@ -50,7 +50,9 @@
 .lp-push p{margin:0;font:400 13px/1.5 var(--font);color:var(--ink)}
 .lp-commits li{display:flex;gap:10px;align-items:baseline;font:400 13px/1.4 var(--font)}
 .lp-commits code{font:500 12px/1 var(--mono);color:var(--ink-dim)}
-.lp-push p.lp-note{color:var(--ink-dim);font-size:12.5px}
+.lp-push p.lp-hint{color:var(--ink-dim);font-size:12.5px}
 .lp-gone{align-items:center;gap:10px}
 .lp-gone p{flex:1;margin:0;overflow-wrap:anywhere}
-.board .ap-root[data-screen="S59"] .int-app{height:880px}
+.lp-commit{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.lp-commit .ap-live-idea{flex:1;min-width:0}
+.ap-root[data-screen="S59"]{height:100%}

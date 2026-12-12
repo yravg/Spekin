@@ -93,6 +93,7 @@ async function draw(projects: LiveProjects, view: 'home' | 'all' | 'first' = 'ho
         <Routes>
           <Route path="/" element={<LiveProjectsHome initialView={view} projects={projects} links={links} />} />
           <Route path="/p/:project/:stage" element={<Where />} />
+          <Route path="/l/:link" element={<Where />} />
         </Routes>
       </MemoryRouter>,
     ),
@@ -292,7 +293,7 @@ describe('Link a folder (wireframe link-existing-folder.html, owner approved 12 
     expect(linkDialog()).toBeNull();
   });
 
-  it('links: Linking… while the server reads, then Linked with the counts, then Open project shows the card', async () => {
+  it('links: Linking… while the server reads, then Linked with the counts, then Open project opens it (S59)', async () => {
     let finish!: (o: LinkOutcome) => void;
     const links = fakeLinks(() => new Promise((r) => (finish = r)));
     await draw(fake({ live: [project('p-9', 'Yard', 1)], deleted: [] }), 'home', links);
@@ -308,11 +309,7 @@ describe('Link a folder (wireframe link-existing-folder.html, owner approved 12 
     expect(msg()?.textContent).toBe('Linked. Milestonium: 214 files sorted into the eight stages, 2 task lists, hosting: not set.');
     expect(linkBtn().textContent).toBe('Open project');
     await click(linkBtn());
-    expect(linkDialog()).toBeNull();
-    const card = container.querySelector('[data-linked] [data-link="milestonium"]');
-    expect(card?.textContent).toContain(MILE);
-    expect(card?.textContent).toContain('main · 0 uncommitted');
-    expect(document.activeElement).toBe(card);
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/l/milestonium');
   });
 
   it.each([
@@ -350,7 +347,7 @@ describe('Link a folder (wireframe link-existing-folder.html, owner approved 12 
 });
 
 describe('Linked cards, Recent and the folder dialog (owner feedback, 12 Dec)', () => {
-  it('draws a linked card like a project card: stage dots, n of 8 ready, time and owner; Open waits for S59', async () => {
+  it('draws a linked card like a project card: stage dots, n of 8 ready, time and owner; thumb and name open S59', async () => {
     await draw(fake({ live: [], deleted: [] }), 'all', fakeLinks(async () => ({ at: 'nodata' }), [mile]));
     const card = container.querySelector('[data-linked] [data-link="milestonium"]')!;
     expect(card.getAttribute('data-stage')).toBe('frontend');
@@ -360,12 +357,12 @@ describe('Linked cards, Recent and the folder dialog (owner feedback, 12 Dec)', 
     expect(card.querySelector('.int-cm em')?.textContent).toBe('3 of 8 ready');
     expect(card.querySelector('.int-mk')?.getAttribute('aria-label')).toContain('Frontend in progress');
     expect(card.querySelector('.int-cf')?.textContent).toBe('Pushed 10 Dec 2026YYou');
-    const open = card.querySelector<HTMLButtonElement>('.int-th')!;
-    expect(open.disabled).toBe(true);
-    expect(open.getAttribute('data-later')).toContain('board S59');
+    expect(card.querySelector('.int-th')?.getAttribute('data-later')).toBeNull();
+    await click(card.querySelector('.int-cn') ?? undefined);
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/l/milestonium');
   });
 
-  it('lists linked folders in Recent with your projects, newest first; a linked one shows its card', async () => {
+  it('lists linked folders in Recent with your projects, newest first; a linked one opens S59', async () => {
     const older = linkedAt('notes', 'Notes', '/x/Notes', 'planning', 1_000);
     const links = fakeLinks(async () => ({ at: 'nodata' }), [mile, older]);
     await draw(fake({ live: [project('p-9', 'Yard', Date.UTC(2026, 11, 11))], deleted: [] }), 'home', links);
@@ -373,10 +370,7 @@ describe('Linked cards, Recent and the folder dialog (owner feedback, 12 Dec)', 
     const rec = container.querySelector<HTMLButtonElement>('[data-link-recent="milestonium"]')!;
     expect(rec.querySelector('.dot')?.className).toBe('dot half');
     await click(rec);
-    await settle();
-    const card = container.querySelector('[data-linked] [data-link="milestonium"]');
-    expect(card).not.toBeNull();
-    expect(document.activeElement).toBe(card);
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/l/milestonium');
   });
 
   it('chooses the folder in Finder and suggests the name from the project', async () => {

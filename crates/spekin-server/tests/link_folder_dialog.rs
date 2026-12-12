@@ -240,3 +240,75 @@ async fn the_folder_dialog_answers_the_chosen_path_or_cancelled() {
     assert_eq!(body["cancelled"], json!(true));
     assert_eq!(body["path"], json!(""));
 }
+
+#[tokio::test]
+async fn outgoing_lists_the_commits_push_would_send() {
+    let data = tempfile::TempDir::new().expect("data");
+    let root = tempfile::TempDir::new().expect("root");
+    let remote = root.path().join("remote.git");
+    let work = root.path().join("site");
+    git(
+        root.path(),
+        &[
+            "init",
+            "-q",
+            "--bare",
+            "-b",
+            "main",
+            remote.to_str().unwrap(),
+        ],
+    );
+    std::fs::create_dir(&work).expect("mkdir");
+    let id = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+    git(&work, &["init", "-q", "-b", "main"]);
+    git(
+        &work,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    std::fs::write(work.join("README.md"), "a\n").expect("write");
+    git(&work, &["add", "-A"]);
+    git(
+        &work,
+        &[id[0], id[1], id[2], id[3], "commit", "-q", "-m", "first"],
+    );
+    git(&work, &["push", "-q", "-u", "origin", "main"]);
+    for n in ["second", "third"] {
+        std::fs::write(work.join(n), n).expect("write");
+        git(&work, &["add", "-A"]);
+        git(
+            &work,
+            &[id[0], id[1], id[2], id[3], "commit", "-q", "-m", n],
+        );
+    }
+    let (_guard, client, base) = start_server(data.path(), "off").await;
+    let (status, body) = json_of(
+        client
+            .post(format!("{base}/api/links"))
+            .json(&json!({ "path": work.to_string_lossy() }))
+            .send()
+            .await
+            .expect("link"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let link = body["entry"]["link"]["id"]
+        .as_str()
+        .expect("id")
+        .to_string();
+    let (status, body) = json_of(
+        client
+            .get(format!("{base}/api/links/{link}/git/outgoing"))
+            .send()
+            .await
+            .expect("send"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let subjects: Vec<&str> = body["commits"]
+        .as_array()
+        .expect("commits")
+        .iter()
+        .map(|c| c["subject"].as_str().unwrap_or(""))
+        .collect();
+    assert_eq!(subjects, vec!["third", "second"]);
+}
