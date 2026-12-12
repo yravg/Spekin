@@ -32,6 +32,9 @@
 //   [mock:posttool]    (OD-B19) call a tool (Glob), then stall (the inactivity watchdog ends the attempt;
 //                      (the daemon continues the native session with its continuation prompt, which
 //                      carries no marker, so the continued attempt writes index.html v1)
+//   [mock:mem]         (OD-B22) when called in `--output-format text` mode by memory-llm.ts / Rust
+//                      memory_extract.rs, return a deterministic JSON memory entry (Meranti Yard);
+//                      `[mock:memfail]` exits 1 to exercise failed background extraction.
 // A Spekin planning prompt (card OD-A7, apps/web/src/planning/live-prompts.ts) newer than any marker
 // writes the four planning files; changed interview answers are written into them.
 // A Spekin style prompt (card OD-A5, apps/web/src/style/style-prompts.ts) newer than any marker reads
@@ -56,6 +59,57 @@ if (argv[0] === 'auth') {
 }
 if (argv.includes('--help')) {
   console.log('Usage: claude -p [options]\n  --input-format\n  --output-format\n  --include-partial-messages\n  --forward-subagent-text\n  --add-dir\n  --permission-mode');
+  process.exit(0);
+}
+
+// OD-B22: background memory extraction (`memory-llm.ts` / Rust `memory_extract.rs`) invokes claude
+// with `--input-format text --output-format text` and closes stdin after writing the full prompt.
+// Never write `.mock/prompt-*.txt` here (cwd is the daemon repo root or tmpdir).
+const outFmtIdx = argv.indexOf('--output-format');
+if (outFmtIdx !== -1 && argv[outFmtIdx + 1] === 'text') {
+  let stdinText = '';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin) stdinText += chunk;
+  const userSection = stdinText.split('\n## User message\n')[1]?.split('\n## Assistant reply\n')[0] ?? stdinText;
+  if (userSection.includes('[mock:memfail]')) {
+    console.error('mock memory extractor failed');
+    process.exit(1);
+  }
+  if (stdinText.includes('You are a memory distiller')) {
+    const entries = (userSection.includes('wider') || userSection.includes('[mock:mem]'))
+      ? [
+          {
+            type: 'feedback',
+            name: 'Wide crane tables',
+            description: 'Keep crane tables wide enough for full berth columns',
+            body: 'Always keep crane tables wide enough so berth columns never clip.',
+          },
+          {
+            type: 'project',
+            name: 'Ignored project noise',
+            description: 'Must be filtered out by the annotation distiller',
+            body: 'Annotation distiller only keeps feedback and rule entries.',
+          },
+        ]
+      : [];
+    process.stdout.write(JSON.stringify({ entries }) + '\n');
+    process.exit(0);
+  }
+  if (stdinText.includes('You are a memory extractor')) {
+    const entries = userSection.includes('[mock:mem]')
+      ? [
+          {
+            type: 'project',
+            name: 'Meranti Berth 4 Totals',
+            description: 'Show Berth 4 crane totals in metric tonnes',
+            body: 'All Meranti Yard Berth 4 tables display crane totals in metric tonnes.',
+          },
+        ]
+      : [];
+    process.stdout.write(JSON.stringify({ entries }) + '\n');
+    process.exit(0);
+  }
+  process.stdout.write('{"entries":[]}\n');
   process.exit(0);
 }
 

@@ -2,7 +2,8 @@
 // its engine answers with `x-spekin-engine: rust`; anything else came from OpenDesign's daemon (or
 // from the OD-C12 guard in front of it). The mode is SPEKIN_ENGINE_ROUTES, as `npm run app` reads
 // it, and report() fails the proof when the answers do not match it.
-import { DEFAULT_ENGINE_ROUTES } from '../../app/lib.mjs';
+// ADR 0010: the Rust server is the only engine, so its routes are the default.
+const DEFAULT_ENGINE_ROUTES = 'rust';
 import { guardLocal } from '../local-only.mjs';
 
 export const engineMode = process.env.SPEKIN_ENGINE_ROUTES || DEFAULT_ENGINE_ROUTES;

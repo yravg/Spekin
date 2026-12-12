@@ -21,6 +21,9 @@ mod journal;
 pub(crate) mod js;
 mod ledger;
 pub(crate) mod live;
+pub(crate) mod memory_extract;
+#[cfg(test)]
+mod memory_extract_tests;
 pub(crate) mod od_next_create;
 #[cfg(test)]
 mod od_next_create_tests;

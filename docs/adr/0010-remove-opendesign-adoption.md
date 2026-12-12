@@ -33,3 +33,15 @@ The vite proxy now routes both `/api` and `/od` to the Rust server (port 8787). 
 - The web app builds and serves without needing to fetch or build the OpenDesign daemon.
 - Future work on the engine happens in Spekin's own Rust crates, not in a vendored dependency.
 - Sample mode and CI remain unchanged: they never depended on the daemon in the first place.
+
+## Amendment (12 Dec 2026)
+
+Commit `d58d1ab` removed more than this decision says: Spekin's own live screens and data layer
+(`apps/web/src/**/Live*.tsx`, `data/od.ts`, `od-run.ts`, `od-types.ts`) and the `/od` proxy. With them gone,
+live mode showed only the sample. They are restored, and `/od` reaches the Rust server's own `/od/api/*` routes
+with the path unchanged (not rewritten to `/api`).
+
+Runs now start in Rust with no daemon: `npm run app` sets `SPEKIN_ENGINE_RUNS=rust`, `SPEKIN_OD_URL` to the
+server's own `/od`, and `SPEKIN_OD_ROOT` to `engine-assets/opendesign`. That folder is a copy of only the prompt
+assets the engine reads (OpenDesign's strategy plugin and `craft`, 416 KB, Apache-2.0, listed in NOTICE). No
+OpenDesign code runs. Status and next steps: docs/handoff/own-engine.md.
