@@ -458,3 +458,69 @@ async fn the_owners_address_wins_over_a_detected_one() {
         "{body}"
     );
 }
+
+/// Ticket 04: the owner's override survives a re-check and a restart, and clearing it shows the
+/// last measured result again.
+#[tokio::test]
+async fn an_override_survives_a_recheck_and_a_restart_until_cleared() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    make_repo(project.path());
+    let (site, _hits) = test_site().await;
+    let (server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, project.path()).await;
+    set_url(&client, &base, &id, &format!("{site}/error")).await;
+    let (_, hosting) = check(&client, &base, &id).await;
+    assert_eq!(hosting["status"], "down", "{hosting}");
+
+    let override_url = format!("{base}/api/links/{id}/live/override");
+    let resp = client
+        .put(&override_url)
+        .json(&json!({ "status": "up" }))
+        .send()
+        .await
+        .expect("override request");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let view: Value = resp.json().await.expect("override body");
+    assert_eq!(
+        view,
+        json!({ "status": "up", "overridden": true, "measured": "down" })
+    );
+
+    // A value the owner cannot choose is refused.
+    let resp = client
+        .put(&override_url)
+        .json(&json!({ "status": "not_set" }))
+        .send()
+        .await
+        .expect("bad override request");
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body: Value = resp.json().await.expect("refusal body");
+    assert_eq!(body["code"], "invalid_site_status", "{body}");
+
+    // A re-check measures again but never touches the override.
+    let (_, hosting) = check(&client, &base, &id).await;
+    assert_eq!(hosting["status"], "down", "{hosting}");
+    assert_eq!(hosting["override_status"], "up", "{hosting}");
+
+    // A restart: the override is on the record, not in memory.
+    drop(server);
+    let (_server, client, base) = start_server(data.path()).await;
+    let (_, body) = get_json(&client, &format!("{base}/api/links/{id}")).await;
+    assert_eq!(
+        body["entry"]["link"]["hosting"]["override_status"], "up",
+        "{body}"
+    );
+
+    let resp = client
+        .delete(format!("{base}/api/links/{id}/live/override"))
+        .send()
+        .await
+        .expect("clear request");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let view: Value = resp.json().await.expect("clear body");
+    assert_eq!(
+        view,
+        json!({ "status": "down", "overridden": false, "measured": "down" })
+    );
+}

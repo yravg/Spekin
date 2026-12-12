@@ -19,9 +19,10 @@ use spekin_core::{
     AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
     LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
     LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse,
-    ReleasesResponse, SITE_DOWN, UnlinkResponse, assign_stages, classify_site,
-    default_current_stage, detect_hosting, is_task_file, link_id, move_to_deploy_on_release,
-    owner_sets_hosting, parse_task_items, refresh_hosting, releases_from_tags,
+    ReleasesResponse, SITE_DOWN, SiteOverrideRequest, SiteStatusView, UnlinkResponse,
+    assign_stages, classify_site, clear_site_override, default_current_stage, detect_hosting,
+    effective_site_status, is_task_file, link_id, move_to_deploy_on_release, owner_sets_hosting,
+    parse_task_items, refresh_hosting, releases_from_tags, set_site_override,
     site_status_without_check,
 };
 use spekin_store_fs::DocStore;
@@ -484,6 +485,34 @@ pub(crate) async fn live_check(
     link.updated_at = unix_now();
     save(&store, &link)?;
     Ok(Json(link.hosting))
+}
+
+/// The owner overrides the site status by hand; it stays, marked as an override, until cleared.
+pub(crate) async fn set_override(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    body: Json<SiteOverrideRequest>,
+) -> Result<Json<SiteStatusView>, ServerError> {
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    set_site_override(&mut link.hosting, body.0.status.trim())
+        .map_err(|reason| ServerError::bad_request("invalid_site_status", reason))?;
+    link.updated_at = unix_now();
+    save(&store, &link)?;
+    Ok(Json(effective_site_status(&link.hosting)))
+}
+
+/// The owner clears the override; the last measured status shows again.
+pub(crate) async fn clear_override(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<SiteStatusView>, ServerError> {
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    clear_site_override(&mut link.hosting);
+    link.updated_at = unix_now();
+    save(&store, &link)?;
+    Ok(Json(effective_site_status(&link.hosting)))
 }
 
 /// One request to the site; the status it means and how long the answer took (0 for none).

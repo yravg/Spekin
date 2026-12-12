@@ -155,6 +155,11 @@ pub struct LinkedHosting {
     /// How long the last check took to answer, in milliseconds; 0 when it got no answer.
     #[serde(default)]
     pub response_ms: i64,
+    /// The status the owner chose by hand ([`SITE_UP`], [`SITE_SLOW`] or [`SITE_DOWN`]); blank
+    /// when there is none. While set it is what shows, marked as an override; checks never change
+    /// it, and it stays until the owner clears it.
+    #[serde(default)]
+    pub override_status: String,
 }
 
 /// A check status: the site answered 2xx or 3xx within [`SLOW_AFTER_MS`].
@@ -182,6 +187,63 @@ pub fn classify_site(code: Option<u16>, elapsed_ms: u64) -> &'static str {
 /// address never reads as an outage. `None` means there is an address to check.
 pub fn site_status_without_check(url: &str) -> Option<&'static str> {
     url.trim().is_empty().then_some(SITE_NOT_SET)
+}
+
+/// The site status as the summary and the Live tab show it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SiteStatusView {
+    /// What shows: the owner's override when there is one, else the last measured status, else
+    /// [`SITE_NOT_SET`] when there is no address; blank when there is an address not yet checked.
+    pub status: String,
+    /// True when `status` is the owner's override, not a measurement (the view shows a badge).
+    pub overridden: bool,
+    /// The last measured status, kept while an override shows; blank until the first check.
+    pub measured: String,
+}
+
+/// Body of `PUT /api/links/{id}/live/override`: the status the owner chose.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SiteOverrideRequest {
+    pub status: String,
+}
+
+/// Which status shows, and whether it is the owner's override.
+pub fn effective_site_status(hosting: &LinkedHosting) -> SiteStatusView {
+    let measured = hosting.status.clone();
+    if !hosting.override_status.is_empty() {
+        return SiteStatusView {
+            status: hosting.override_status.clone(),
+            overridden: true,
+            measured,
+        };
+    }
+    let status = site_status_without_check(&hosting.url)
+        .map(str::to_string)
+        .unwrap_or_else(|| measured.clone());
+    SiteStatusView {
+        status,
+        overridden: false,
+        measured,
+    }
+}
+
+/// Set the owner's override. Only up, slow or down can be chosen; anything else is refused and
+/// changes nothing.
+pub fn set_site_override(hosting: &mut LinkedHosting, status: &str) -> Result<(), String> {
+    if ![SITE_UP, SITE_SLOW, SITE_DOWN].contains(&status) {
+        return Err(format!(
+            "`{status}` is not a status the owner can choose: up, slow or down"
+        ));
+    }
+    hosting.override_status = status.to_string();
+    Ok(())
+}
+
+/// Clear the owner's override: the last measured status shows again.
+pub fn clear_site_override(hosting: &mut LinkedHosting) {
+    hosting.override_status.clear();
 }
 
 /// Hosting after a refresh (linking the same folder again): the repository's facts are read
@@ -1004,5 +1066,58 @@ mod tests {
         assert_eq!(site_status_without_check(""), Some(SITE_NOT_SET));
         assert_eq!(site_status_without_check("   "), Some(SITE_NOT_SET));
         assert_eq!(site_status_without_check("https://x.example"), None);
+    }
+
+    #[test]
+    fn an_override_is_what_shows_until_it_is_cleared_and_the_measurement_is_kept() {
+        let mut h = hosting("https://x.example", true);
+        h.status = SITE_DOWN.into();
+        assert_eq!(
+            effective_site_status(&h),
+            SiteStatusView {
+                status: SITE_DOWN.into(),
+                overridden: false,
+                measured: SITE_DOWN.into(),
+            }
+        );
+
+        set_site_override(&mut h, "up").expect("up is allowed");
+        assert_eq!(h.override_status, "up");
+        let view = effective_site_status(&h);
+        assert_eq!(view.status, "up");
+        assert!(view.overridden);
+        assert_eq!(view.measured, SITE_DOWN, "the measured result is kept");
+
+        // A later check changes the measurement, never the override.
+        h.status = SITE_SLOW.into();
+        assert_eq!(effective_site_status(&h).status, "up");
+
+        clear_site_override(&mut h);
+        let view = effective_site_status(&h);
+        assert_eq!(view.status, SITE_SLOW);
+        assert!(!view.overridden);
+    }
+
+    #[test]
+    fn only_up_slow_or_down_can_be_chosen_as_an_override() {
+        let mut h = LinkedHosting::default();
+        for ok in [SITE_UP, SITE_SLOW, SITE_DOWN] {
+            assert!(set_site_override(&mut h, ok).is_ok(), "{ok}");
+        }
+        for bad in ["", "not_set", "UP", "broken"] {
+            assert!(set_site_override(&mut h, bad).is_err(), "{bad}");
+        }
+        assert_eq!(
+            h.override_status, SITE_DOWN,
+            "a refused value changes nothing"
+        );
+    }
+
+    #[test]
+    fn with_no_address_and_no_override_the_status_is_not_set() {
+        let view = effective_site_status(&LinkedHosting::default());
+        assert_eq!(view.status, SITE_NOT_SET);
+        assert!(!view.overridden);
+        assert_eq!(view.measured, "");
     }
 }
