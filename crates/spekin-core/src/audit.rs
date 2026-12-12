@@ -28,6 +28,8 @@ pub enum AuditAction {
     Settle,
     SkillUpdateApplied,
     SkillUpdateHeld,
+    /// A linked project moved stage by itself: into `deploy` when its first release tag appeared.
+    StageMove,
     /// A manifest left the project: a zip download or a copied agent prompt (OD-A6).
     Export,
 }

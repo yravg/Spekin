@@ -9,6 +9,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::audit::{AuditAction, AuditEvent, AuditLog};
+
 /// The eight canonical stage ids, in header order (the same list [`crate::StageId`] carries). A
 /// linked folder gets the same eight stages an imported project would; the detector only decides
 /// which of the folder's files each stage shows.
@@ -156,12 +158,20 @@ pub struct LinkedProject {
     pub description: String,
     /// Absolute path to the folder on this computer.
     pub path: String,
+    /// The stage the project as a whole is in, one of [`LINKED_STAGE_ORDER`]. Records written
+    /// before this field existed load in `planning`. Only a release moves it, into `deploy`, and
+    /// never back ([`move_to_deploy_on_release`]).
+    #[serde(default = "default_current_stage")]
+    pub current_stage: String,
     /// The eight stages in canonical order, each with its detected files.
     pub stages: Vec<LinkedStage>,
     /// Facts the repository confirms for itself; blank where it confirms none.
     pub hosting: LinkedHosting,
     /// Task lists detected in the folder, with their items parsed out.
     pub tasks: Vec<LinkedTaskFile>,
+    /// What happened to the link by itself, append-only (for now: the move into `deploy`).
+    #[serde(default)]
+    pub audit: AuditLog,
     /// UTC Unix seconds, stamped by the writer on create and on every change.
     pub created_at: i64,
     pub updated_at: i64,
@@ -557,6 +567,49 @@ pub fn releases_from_tags(tags: Vec<LinkedRelease>) -> Vec<LinkedRelease> {
     releases.into_iter().map(|(_, r)| r).collect()
 }
 
+/// The stage every link record starts in, and the one records written before `current_stage`
+/// existed load in.
+pub fn default_current_stage() -> String {
+    LINKED_STAGE_ORDER[0].to_string()
+}
+
+/// The stage a linked project reaches when it is released: `deploy`, the last stage.
+pub const DEPLOY_STAGE: &str = "deploy";
+
+/// The automatic, forward-only move into `deploy` (owner, 11 Dec 2026). Run whenever a linked
+/// project is opened or refreshed, with its newest release, if any. When there is a release and
+/// the project is still before `deploy`, the stage becomes `deploy` and exactly one audit entry
+/// is appended. Nothing else changes, and no call ever moves the stage back: a deleted tag
+/// (`newest` is `None`) or a project already in `deploy` leaves the record as it is.
+/// Returns whether the record changed (so the caller writes it). `now` is UTC Unix seconds.
+pub fn move_to_deploy_on_release(
+    link: &mut LinkedProject,
+    newest: Option<&LinkedRelease>,
+    now: u64,
+) -> bool {
+    let Some(release) = newest else {
+        return false;
+    };
+    if link.current_stage == DEPLOY_STAGE {
+        return false;
+    }
+    let from = std::mem::replace(&mut link.current_stage, DEPLOY_STAGE.to_string());
+    link.audit.append(
+        AuditEvent {
+            actor: "spekin".into(),
+            action: AuditAction::StageMove,
+            target_id: link.id.clone(),
+            revision: Some(release.tag.clone()),
+            reason: format!(
+                "release {} found: moved from {from} to {DEPLOY_STAGE}",
+                release.tag
+            ),
+        },
+        now,
+    );
+    true
+}
+
 /// Pull one top-level string field out of a JSON object, for the `homepage` read above. Tolerant
 /// on purpose: a broken manifest simply confirms nothing.
 fn json_string_field(content: &str, field: &str) -> Option<String> {
@@ -718,5 +771,76 @@ mod tests {
         ]);
         let names: Vec<&str> = releases.iter().map(|r| r.tag.as_str()).collect();
         assert_eq!(names, ["v2.0.0", "v2.0"]);
+    }
+
+    fn project(stage: &str) -> LinkedProject {
+        LinkedProject {
+            id: "demo".into(),
+            name: "Demo".into(),
+            description: String::new(),
+            path: "/tmp/demo".into(),
+            current_stage: stage.into(),
+            stages: Vec::new(),
+            hosting: LinkedHosting::default(),
+            tasks: Vec::new(),
+            audit: AuditLog::new(),
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn a_record_written_before_current_stage_existed_loads_in_planning() {
+        let old = r#"{"id":"demo","name":"Demo","description":"","path":"/tmp/demo",
+            "stages":[],"hosting":{"provider":"","url":"","status":"","last_checked":""},
+            "tasks":[],"created_at":1,"updated_at":1}"#;
+        let link: LinkedProject = serde_json::from_str(old).expect("old record loads");
+        assert_eq!(link.current_stage, "planning");
+        assert!(link.audit.is_empty());
+    }
+
+    #[test]
+    fn no_release_leaves_the_stage_where_it_is() {
+        let mut link = project("design");
+        assert!(!move_to_deploy_on_release(&mut link, None, 10));
+        assert_eq!(link.current_stage, "design");
+        assert!(link.audit.is_empty());
+    }
+
+    #[test]
+    fn the_first_release_moves_the_project_into_deploy_once_with_one_audit_entry() {
+        let mut link = project("planning");
+        let release = tag("v1.0.0", "abc", 5, "");
+        assert!(move_to_deploy_on_release(&mut link, Some(&release), 10));
+        assert_eq!(link.current_stage, "deploy");
+        assert_eq!(link.audit.len(), 1);
+        let entry = &link.audit.entries()[0];
+        assert_eq!(entry.action, AuditAction::StageMove);
+        assert_eq!(entry.target_id, "demo");
+        assert_eq!(entry.revision.as_deref(), Some("v1.0.0"));
+        assert_eq!(entry.at, 10);
+        assert!(entry.reason.contains("planning"), "{}", entry.reason);
+        assert!(link.audit.verify().is_ok());
+
+        // A second refresh with the same (or a newer) release writes nothing more.
+        let newer = tag("v1.1.0", "def", 6, "");
+        assert!(!move_to_deploy_on_release(&mut link, Some(&newer), 11));
+        assert_eq!(link.audit.len(), 1);
+    }
+
+    #[test]
+    fn the_move_is_forward_only() {
+        // Deleting the tag afterwards (no release any more) never moves the project back.
+        let mut link = project("deploy");
+        assert!(!move_to_deploy_on_release(&mut link, None, 10));
+        assert_eq!(link.current_stage, "deploy");
+        assert!(link.audit.is_empty());
+        // Every stage before deploy moves forward on a release; none moves back.
+        for stage in LINKED_STAGE_ORDER {
+            let mut link = project(stage);
+            let moved = move_to_deploy_on_release(&mut link, Some(&tag("v0.1", "a", 1, "")), 2);
+            assert_eq!(moved, stage != "deploy", "{stage}");
+            assert_eq!(link.current_stage, "deploy", "{stage}");
+        }
     }
 }

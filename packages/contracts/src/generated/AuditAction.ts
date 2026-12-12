@@ -3,4 +3,4 @@
 /**
  * What happened. Serialized in snake_case so its canonical JSON is stable.
  */
-export type AuditAction = "accept" | "reject" | "revert" | "delete" | "restore" | "reserve" | "settle" | "skill_update_applied" | "skill_update_held" | "export";
+export type AuditAction = "accept" | "reject" | "revert" | "delete" | "restore" | "reserve" | "settle" | "skill_update_applied" | "skill_update_held" | "stage_move" | "export";
