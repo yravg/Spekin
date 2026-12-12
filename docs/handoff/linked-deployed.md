@@ -7,10 +7,9 @@ Repo yravg/Spekin. Continue "linked projects reaching Deployed" (cards IMP-76 to
 Read first: AGENTS.md, docs/handoff/linked-deployed.md (this file), the card in docs/handoff/lanes/core.md,
 and the spec docs/handoff/incoming/2026-12-11-claude-linked-projects-deployed.md on branch
 claude/linked-projects-deployed-spec (PR #168). ADR docs/adr/0011-linked-repository-writeback.md (PR #174).
-Tickets 01 to 07 are built: PRs #169 to #175, stacked in that order, every PR based on
-feat/import-existing-project. Check out lnk-07-relink to have all of them.
-Next step: the lead merges #176 (drops the CI parity step) into feat/import-existing-project, then reviews and
-merges #169 → #175 in order (merge commits); then ticket 08 (screens) once its boards exist.
+Tickets 01 to 07 are built and merged into feat/import-existing-project: PRs #169 to #175, in order,
+merge commits (#176, which drops the CI parity step, merged first). Check out feat/import-existing-project.
+Next step: ticket 08 (screens) once its boards exist.
 Checks that must pass: cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings;
 cargo test --workspace; npm run check:contracts (commit packages/contracts/src/generated after cargo test);
 npm run gate. Never push to main, never force push, do not merge without the lead.
@@ -21,16 +20,16 @@ npm run gate. Never push to main, never force push, do not merge without the lea
 | Ticket | Card | Branch | PR | State | Evidence |
 |---|---|---|---|---|---|
 | fmt | – | `feat/import-existing-project` | – | done | `f326ef9` "style: cargo fmt" (24 diffs, 4 files), pushed fast-forward on `4ab9ae7` |
-| 01 Release list | IMP-76 | `lnk-01-releases` | #169 | done, part open | head `05185ba`; gate exit 0; CI web + state-gate pass, rust fails only the inherited parity step |
-| 02 Stage move | IMP-77 | `lnk-02-stage` | #170 | done, part open | head `05ec05a`; gate exit 0; same CI picture |
-| 03 Live check | IMP-78 | `lnk-03-live` | #171 | done, part open | head `9cbd3a6`; gate exit 0; same CI picture |
-| 04 Override | IMP-79 | `lnk-04-override` | #172 | done, part open | head `83da12a`; gate exit 0; same CI picture |
-| 05 Summary | IMP-80 | `lnk-05-summary` | #173 | done, part open | head `46520b1`; gate exit 0; same CI picture |
-| 06 Safe push + ADR 0011 | IMP-81 | `lnk-06-push` | #174 | done, part open | head `7026e89`; gate exit 0; same CI picture; ADR 0011 `proposed`, the lead accepts on merge |
-| 07 Relink | IMP-82 | `lnk-07-relink` | #175 | done | owner rulings of 12 Dec built (plain folders and old links accepted); see PR #175 for the head and checks |
+| 01 Release list | IMP-76 | `lnk-01-releases` | #169 | merged | merge `d227dbe`; gate exit 0; CI green |
+| 02 Stage move | IMP-77 | `lnk-02-stage` | #170 | merged | merge `e9a943f`; gate exit 0; CI green |
+| 03 Live check | IMP-78 | `lnk-03-live` | #171 | merged | merge `c561680`; gate exit 0; CI green |
+| 04 Override | IMP-79 | `lnk-04-override` | #172 | merged | merge `424a209`; gate exit 0; CI green |
+| 05 Summary | IMP-80 | `lnk-05-summary` | #173 | merged | merge `d58f35d`; gate exit 0; CI green |
+| 06 Safe push + ADR 0011 | IMP-81 | `lnk-06-push` | #174 | merged | merge `4f30c41`; gate exit 0; CI green; ADR 0011 `accepted` |
+| 07 Relink | IMP-82 | `lnk-07-relink` | #175 | merged | merge commit of PR #175 (merge, not squash); gate exit 0; CI green; owner rulings of 12 Dec built (plain folders and old links accepted) |
 | 08 Screens | IMP-83 | – | – | blocked | needs boards: Deployed view (summary, Released, Live), folder banner, push prompt |
 
-"Part open" for #169 to #174 means only this: the CI `rust` job's step "Parity gate (ported API groups)" fails on the base branch itself (`tools/parity/*.mjs` import `daemonEnv`, which the ADR 0010 revert `d58d1ab` removed). Owner decision (12 Dec 2026): drop the step, because ADR 0010 removed the engine it compares against. That is PR #176, based on `feat/import-existing-project`; the `rust` job goes green on #169 to #175 once #176 merges. Every other CI step passes.
+All seven merged on 12 Dec 2026 with the owner's approval, each once green. The CI parity step was dropped first by PR #176 (`186e5d9`), because ADR 0010 removed the engine it compared against.
 
 ## API added (all under `/api/links/{id}`, Rust only)
 
@@ -58,11 +57,10 @@ npm run gate. Never push to main, never force push, do not merge without the lea
 
 ## Open decisions (recommendation first)
 
-1. **ADR 0011:** `proposed`. The lead marks it accepted when #174 merges.
+None for tickets 01 to 07. ADR 0011 is `accepted` (merged with #174).
 
 ## Known failures and not checked
 
-- The CI parity step, until #176 merges (above).
 - Not tried: real SSH/HTTPS remotes and credentials, a real public site or HTTPS certificate, shallow clones for Relink, git versions other than macOS's and the CI runner's.
 - The web runtime list `AUDIT_ACTIONS` in `apps/web/src/data/api.ts` lacks `stage_move` (and `export`). That is left for ticket 08.
 
