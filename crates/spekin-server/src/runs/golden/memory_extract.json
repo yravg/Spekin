@@ -1,0 +1,345 @@
+{
+  "deriveId": [
+    {
+      "type": "feedback",
+      "name": "Berth 4 crane clearance",
+      "id": "feedback_berth_4_crane_clearance"
+    },
+    {
+      "type": "user",
+      "name": "Meranti Yard Lead Planner!",
+      "id": "user_meranti_yard_lead_planner"
+    },
+    {
+      "type": "project",
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa tail",
+      "id": "project_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "type": "user",
+      "name": "新加坡海事码头",
+      "id": "user_n1bgt7ar"
+    },
+    {
+      "type": "feedback",
+      "name": "始终保留紧凑表格",
+      "id": "feedback_nf4k0js"
+    },
+    {
+      "type": "rule",
+      "name": "🚢⚓",
+      "id": "rule_n14wunpz"
+    },
+    {
+      "type": "bogus",
+      "name": "Fallback Type",
+      "id": "user_fallback_type"
+    },
+    {
+      "type": "reference",
+      "name": "   ---   ",
+      "id": "reference_n135zxp0"
+    }
+  ],
+  "heuristic": [
+    {
+      "name": "disabled memory skips",
+      "config": {
+        "enabled": false,
+        "chatExtractionEnabled": true
+      },
+      "initialFiles": {},
+      "message": "Remember: always show Berth 4 totals",
+      "writtenIds": [],
+      "files": {}
+    },
+    {
+      "name": "chatExtractionEnabled false skips",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": false
+      },
+      "initialFiles": {},
+      "message": "Remember: always show Berth 4 totals",
+      "writtenIds": [],
+      "files": {}
+    },
+    {
+      "name": "chatExtractionEnabled string skips",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": "yes"
+      },
+      "initialFiles": {},
+      "message": "Remember: always show Berth 4 totals",
+      "writtenIds": [],
+      "files": {}
+    },
+    {
+      "name": "english multi-pattern remember + role + preference + location + goal",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "initialFiles": {},
+      "message": "Please remember that Berth 4 runs two cranes on night shift.\nNote to self: check crane 2 sling log before noon.\nI'm a senior yard planner. I prefer compact tables with metric tonnes.\nI'm based in Batam, and I live in Nagoya Hill.\nI'd like to finish the Meranti Yard gate dashboard before Friday.",
+      "writtenIds": [
+        "feedback_berth_4_runs_two_cranes_on_night_shift",
+        "feedback_check_crane_2_sling_log_before_noon",
+        "user_senior_yard_planner",
+        "feedback_compact_tables_with_metric_tonnes",
+        "user_batam",
+        "user_nagoya_hill",
+        "project_finish_the_meranti_yard_gate_dashboard_before_fr"
+      ],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n\n- [Remembered note](feedback_berth_4_runs_two_cranes_on_night_shift.md) — User asked to remember: Berth 4 runs two cranes on night shift.\n\n- [Note to self](feedback_check_crane_2_sling_log_before_noon.md) — Note: check crane 2 sling log before noon.\n\n- [User role](user_senior_yard_planner.md) — User is a senior yard planner\n\n- [User preference](feedback_compact_tables_with_metric_tonnes.md) — User prefers compact tables with metric tonnes\n\n- [User location](user_batam.md) — User is based in Batam\n\n- [User location](user_nagoya_hill.md) — User lives in Nagoya Hill\n\n- [User goal](project_finish_the_meranti_yard_gate_dashboard_before_fr.md) — User wants to finish the Meranti Yard gate dashboard before Friday",
+        "feedback_berth_4_runs_two_cranes_on_night_shift.md": "---\nname: Remembered note\ndescription: User asked to remember: Berth 4 runs two cranes on night shift.\ntype: feedback\nsource: heuristic\n---\n\n- Remembered: Berth 4 runs two cranes on night shift.\n\nWhen to apply: keep this in mind for future replies.\n",
+        "feedback_check_crane_2_sling_log_before_noon.md": "---\nname: Note to self\ndescription: Note: check crane 2 sling log before noon.\ntype: feedback\nsource: heuristic\n---\n\n- Note: check crane 2 sling log before noon.\n",
+        "feedback_compact_tables_with_metric_tonnes.md": "---\nname: User preference\ndescription: User prefers compact tables with metric tonnes\ntype: feedback\nsource: heuristic\n---\n\n- Preference: compact tables with metric tonnes\n\nWhen to apply: factor this in whenever a relevant choice comes up.\n",
+        "project_finish_the_meranti_yard_gate_dashboard_before_fr.md": "---\nname: User goal\ndescription: User wants to finish the Meranti Yard gate dashboard before Friday\ntype: project\nsource: heuristic\n---\n\n- Goal: finish the Meranti Yard gate dashboard before Friday\n\nWhen to apply: surface relevance to this goal whenever the conversation drifts close to it.\n",
+        "user_batam.md": "---\nname: User location\ndescription: User is based in Batam\ntype: user\nsource: heuristic\n---\n\n- Location: Batam\n\nWhen to apply: localise time-of-day phrasing, currency, and cultural references.\n",
+        "user_nagoya_hill.md": "---\nname: User location\ndescription: User lives in Nagoya Hill\ntype: user\nsource: heuristic\n---\n\n- Location: Nagoya Hill\n\nWhen to apply: localise time-of-day phrasing, currency, and cultural references.\n",
+        "user_senior_yard_planner.md": "---\nname: User role\ndescription: User is a senior yard planner\ntype: user\nsource: heuristic\n---\n\n- Role / identity: senior yard planner\n\nWhen to apply: any chat — frame examples and recommendations around this background.\n"
+      }
+    },
+    {
+      "name": "english short capture skipped and long truncated with dollar signs",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "initialFiles": {},
+      "message": "I prefer x.\nRemember: keep budget under $$500 and $& markers — meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti ",
+      "writtenIds": [
+        "feedback_keep_budget_under_500_and_markers_meranti_merant"
+      ],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n\n- [Remembered note](feedback_keep_budget_under_500_and_markers_meranti_merant.md) — User asked to remember: keep budget under $500 and $1 markers — meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti…",
+        "feedback_keep_budget_under_500_and_markers_meranti_merant.md": "---\nname: Remembered note\ndescription: User asked to remember: keep budget under $500 and $1 markers — meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti…\ntype: feedback\nsource: heuristic\n---\n\n- Remembered: keep budget under $500 and $1 markers — meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti meranti merant…\n\nWhen to apply: keep this in mind for future replies.\n"
+      }
+    },
+    {
+      "name": "chinese patterns and CJK FNV-1a ids",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "initialFiles": {},
+      "message": "记住：夜班四号泊位必须保留双吊机记录。\n我是海事调度工程师，我喜欢深海蓝高对比表格，我偏好公制单位。\n我再巴淡岛，我住在港湾北区。\n我希望在本周内完成美兰提码头门岗看板。\n备忘：周四早会核对吊索清单",
+      "writtenIds": [
+        "feedback_n1i16lki",
+        "user_n1qgb49u",
+        "feedback_n1kdsz71",
+        "feedback_n8t5fep",
+        "user_nx72s07",
+        "user_nfr3071",
+        "project_ntb95yq",
+        "reference_n1mv8ksu"
+      ],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n\n- [重要备忘](feedback_n1i16lki.md) — 用户要求记住：夜班四号泊位必须保留双吊机记录\n\n- [用户身份](user_n1qgb49u.md) — 用户的身份/职业：海事调度工程师\n\n- [用户偏好](feedback_n1kdsz71.md) — 用户喜欢：深海蓝高对比表格\n\n- [用户偏好](feedback_n8t5fep.md) — 用户偏好：公制单位\n\n- [用户所在地](user_nx72s07.md) — 用户所在地：巴淡岛\n\n- [用户所在地](user_nfr3071.md) — 用户居住在：港湾北区\n\n- [用户目标](project_ntb95yq.md) — 用户希望：在本周内完成美兰提码头门岗看板\n\n- [速记备忘](reference_n1mv8ksu.md) — 周四早会核对吊索清单",
+        "feedback_n1i16lki.md": "---\nname: 重要备忘\ndescription: 用户要求记住：夜班四号泊位必须保留双吊机记录\ntype: feedback\nsource: heuristic\n---\n\n- 备忘：夜班四号泊位必须保留双吊机记录\n\n何时适用：在后续对话里始终保持这一前提。\n",
+        "feedback_n1kdsz71.md": "---\nname: 用户偏好\ndescription: 用户喜欢：深海蓝高对比表格\ntype: feedback\nsource: heuristic\n---\n\n- 偏好：深海蓝高对比表格\n\n何时适用：在涉及该选择时优先采用这一倾向。\n",
+        "feedback_n8t5fep.md": "---\nname: 用户偏好\ndescription: 用户偏好：公制单位\ntype: feedback\nsource: heuristic\n---\n\n- 偏好：公制单位\n\n何时适用：在涉及该选择时优先采用这一倾向。\n",
+        "project_ntb95yq.md": "---\nname: 用户目标\ndescription: 用户希望：在本周内完成美兰提码头门岗看板\ntype: project\nsource: heuristic\n---\n\n- 目标：在本周内完成美兰提码头门岗看板\n\n何时适用：当对话靠近这一目标时主动呼应它，并把建议与目标对齐。\n",
+        "reference_n1mv8ksu.md": "---\nname: 速记备忘\ndescription: 周四早会核对吊索清单\ntype: reference\nsource: heuristic\n---\n\n- 周四早会核对吊索清单\n",
+        "user_n1qgb49u.md": "---\nname: 用户身份\ndescription: 用户的身份/职业：海事调度工程师\ntype: user\nsource: heuristic\n---\n\n- 身份 / 角色：海事调度工程师\n\n何时适用：在所有对话里把用户的背景纳入考虑（举例、措辞、深度）。\n",
+        "user_nfr3071.md": "---\nname: 用户所在地\ndescription: 用户居住在：港湾北区\ntype: user\nsource: heuristic\n---\n\n- 所在地：港湾北区\n\n何时适用：在时区、货币、文化语境相关的回答里把这一点纳入考虑。\n",
+        "user_nx72s07.md": "---\nname: 用户所在地\ndescription: 用户所在地：巴淡岛\ntype: user\nsource: heuristic\n---\n\n- 所在地：巴淡岛\n\n何时适用：在时区、货币、文化语境相关的回答里把这一点纳入考虑。\n"
+      }
+    },
+    {
+      "name": "discovery form answers seed profile and merge canonical labels",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true,
+        "profileEnabled": true
+      },
+      "initialFiles": {
+        "user_profile.md": "---\nname: Work profile\ndescription: Role, audience, domain, and delivery defaults captured at onboarding.\ntype: profile\nsource: heuristic\n---\n\n- Role: Dock engineer\n- Domain: Offshore yard\n",
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index.\n\n- [Work profile](user_profile.md) — Role, audience, domain, and delivery defaults captured at onboarding."
+      },
+      "message": "[form answers — discovery-brief]\n- role: Senior yard planner [value: planner]\n- Primary audience: Harbour ops team\n- Aesthetic / taste: (skipped)\n- Custom note: Meranti Berth 4\n\nBuild the berth schedule board.",
+      "writtenIds": [
+        "user_profile"
+      ],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index.\n\n- [Work profile](user_profile.md) — Role, audience, domain, and delivery defaults captured at onboarding.",
+        "user_profile.md": "---\nname: Work profile\ndescription: Role, audience, domain, and delivery defaults captured at onboarding.\ntype: profile\nsource: heuristic\n---\n\n- Role: Senior yard planner\n- Domain: Offshore yard\n- Primary audience: Harbour ops team\n- Custom note: Meranti Berth 4\n"
+      }
+    },
+    {
+      "name": "bare form answers header qualifies, non-profile form id ignored",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "initialFiles": {},
+      "message": "[form answers]\n- Domain: Meranti Yard logistics\n",
+      "writtenIds": [
+        "user_profile"
+      ],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n\n- [Work profile](user_profile.md) — Role, audience, domain, and delivery defaults captured at onboarding.",
+        "user_profile.md": "---\nname: Work profile\ndescription: Role, audience, domain, and delivery defaults captured at onboarding.\ntype: profile\nsource: heuristic\n---\n\n- Domain: Meranti Yard logistics\n"
+      }
+    },
+    {
+      "name": "non-profile form id skipped for profile",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "initialFiles": {},
+      "message": "[form answers — survey-only]\n- Domain: Meranti Yard logistics\n",
+      "writtenIds": [],
+      "files": {}
+    },
+    {
+      "name": "profileEnabled false skips profile but runs regexes",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true,
+        "profileEnabled": false
+      },
+      "initialFiles": {},
+      "message": "[form answers — discovery]\n- Role: Planner\n\nI prefer metric tonnes.",
+      "writtenIds": [
+        "feedback_metric_tonnes"
+      ],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n\n- [User preference](feedback_metric_tonnes.md) — User prefers metric tonnes",
+        "feedback_metric_tonnes.md": "---\nname: User preference\ndescription: User prefers metric tonnes\ntype: feedback\nsource: heuristic\n---\n\n- Preference: metric tonnes\n\nWhen to apply: factor this in whenever a relevant choice comes up.\n"
+      }
+    }
+  ],
+  "llm": [
+    {
+      "name": "fenced JSON with 7 entries caps at 6 and skips invalid/existing",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "initialFiles": {
+        "feedback_existing_pref.md": "---\nname: Existing Pref\ndescription: Already known\ntype: feedback\nsource: manual\n---\n\nKeep compact."
+      },
+      "conversationId": "conv-meranti-1",
+      "userMessage": "Always format Berth 4 logs in metric tonnes.",
+      "assistantMessage": "Updated the gate log table to use metric tonnes.",
+      "rawReply": "```json\n{\"entries\":[{\"type\":\"feedback\",\"name\":\"  existing pref  \",\"description\":\"dup\",\"body\":\"Duplicate should be skipped\"},{\"type\":\"invalid\",\"name\":\"Bad type\",\"description\":\"x\",\"body\":\"Ignored\"},{\"type\":\"project\",\"name\":\"Berth 4 Metric Log\",\"description\":\"Use metric tonnes on Berth 4\",\"body\":\"All Meranti Yard Berth 4 crane logs use metric tonnes.\"},{\"type\":\"rule\",\"name\":\"Two-line Rule\",\"description\":\"Checkable rule\",\"body\":\"Assertion: Every crane weight shows t.\\nCheck: Inspect table cells.\"},{\"type\":\"reference\",\"name\":\"Shift Board\",\"description\":\"Harbour board #14\",\"body\":\"Night shift handoffs track on harbour board #14.\"},{\"type\":\"user\",\"name\":\"Night Planner\",\"description\":\"Works night shifts\",\"body\":\"User coordinates Meranti night crane shifts.\"},{\"type\":\"feedback\",\"name\":\"Fifth Entry\",\"description\":\"d5\",\"body\":\"Body 5\"},{\"type\":\"feedback\",\"name\":\"Sixth Entry\",\"description\":\"d6\",\"body\":\"Body 6\"},{\"type\":\"feedback\",\"name\":\"Seventh Over Cap\",\"description\":\"d7\",\"body\":\"Body 7 must be dropped by cap 6\"}]}\n```",
+      "calls": [
+        {
+          "system": "You are a memory extractor for a personal AI design assistant.\n\nGiven the user's most recent message (and optionally the assistant's reply), plus a snapshot of the existing memory store, decide whether ANYTHING in this turn is worth remembering across future conversations.\n\nA fact is worth remembering when ALL of these are true:\n- It's about the user, their preferences, their tools, their ongoing work, OR a stable reference (a Linear board id, a Slack channel, a teammate name).\n- It will plausibly still be true in a week.\n- It would change how an assistant responds in a later, unrelated chat.\n\nA fact is NOT worth remembering when ANY of these is true:\n- It's a transient state (current task, what file they're editing right now).\n- It's already captured in the existing memory.\n- It's just the user asking a question or describing a one-off bug.\n- It's something the assistant said about itself.\n- It's a code snippet, an output, or a paste.\n\nOutput STRICT JSON in this exact shape — nothing else, no prose, no markdown fences:\n{\n  \"entries\": [\n    { \"type\": \"user|feedback|project|reference\", \"name\": \"short title (≤ 60 chars)\", \"description\": \"one-line summary (≤ 140 chars)\", \"body\": \"the actual remembered fact, 1-3 sentences\" }\n  ]\n}\n\nIf there's nothing worth remembering, return: {\"entries\": []}\n\nType rules:\n- user: who they are, role, expertise, long-term goals\n- feedback: corrections / preferences about how to work (\"don't add comments unless asked\")\n- project: ongoing initiatives, deadlines, why-decisions; usually time-bounded\n- reference: pointers to external systems (Linear projects, Slack channels, dashboards)",
+          "user": "## Existing memory\n(empty)\n\n## User message\nAlways format Berth 4 logs in metric tonnes.\n\n## Assistant reply\nUpdated the gate log table to use metric tonnes.\n\nReturn ONLY the JSON object described in the system prompt — no prose, no fences."
+        }
+      ],
+      "writtenIds": [
+        "project_berth_4_metric_log",
+        "rule_two_line_rule",
+        "reference_shift_board",
+        "user_night_planner",
+        "feedback_fifth_entry"
+      ],
+      "secondWrittenIds": [],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n\n- [Berth 4 Metric Log](project_berth_4_metric_log.md) — Use metric tonnes on Berth 4\n\n- [Two-line Rule](rule_two_line_rule.md) — Checkable rule\n\n- [Shift Board](reference_shift_board.md) — Harbour board #14\n\n- [Night Planner](user_night_planner.md) — Works night shifts\n\n- [Fifth Entry](feedback_fifth_entry.md) — d5",
+        "feedback_existing_pref.md": "---\nname: Existing Pref\ndescription: Already known\ntype: feedback\nsource: manual\n---\n\nKeep compact.",
+        "feedback_fifth_entry.md": "---\nname: Fifth Entry\ndescription: d5\ntype: feedback\nsource: llm\n---\n\nBody 5\n",
+        "project_berth_4_metric_log.md": "---\nname: Berth 4 Metric Log\ndescription: Use metric tonnes on Berth 4\ntype: project\nsource: llm\n---\n\nAll Meranti Yard Berth 4 crane logs use metric tonnes.\n",
+        "reference_shift_board.md": "---\nname: Shift Board\ndescription: Harbour board #14\ntype: reference\nsource: llm\n---\n\nNight shift handoffs track on harbour board #14.\n",
+        "rule_two_line_rule.md": "---\nname: Two-line Rule\ndescription: Checkable rule\ntype: rule\nsource: llm\n---\n\nAssertion: Every crane weight shows t.\nCheck: Inspect table cells.\n",
+        "user_night_planner.md": "---\nname: Night Planner\ndescription: Works night shifts\ntype: user\nsource: llm\n---\n\nUser coordinates Meranti night crane shifts.\n"
+      }
+    },
+    {
+      "name": "prose wrapped JSON fallback",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "initialFiles": {},
+      "conversationId": "conv-meranti-2",
+      "userMessage": "We refer to the east pier as Pier B.",
+      "assistantMessage": "",
+      "rawReply": "Sure, here is the JSON:\n{\"entries\":[{\"type\":\"reference\",\"name\":\"East Pier Alias\",\"description\":\"East pier is Pier B\",\"body\":\"Meranti east pier is called Pier B.\"}]}\nDone.",
+      "calls": [
+        {
+          "system": "You are a memory extractor for a personal AI design assistant.\n\nGiven the user's most recent message (and optionally the assistant's reply), plus a snapshot of the existing memory store, decide whether ANYTHING in this turn is worth remembering across future conversations.\n\nA fact is worth remembering when ALL of these are true:\n- It's about the user, their preferences, their tools, their ongoing work, OR a stable reference (a Linear board id, a Slack channel, a teammate name).\n- It will plausibly still be true in a week.\n- It would change how an assistant responds in a later, unrelated chat.\n\nA fact is NOT worth remembering when ANY of these is true:\n- It's a transient state (current task, what file they're editing right now).\n- It's already captured in the existing memory.\n- It's just the user asking a question or describing a one-off bug.\n- It's something the assistant said about itself.\n- It's a code snippet, an output, or a paste.\n\nOutput STRICT JSON in this exact shape — nothing else, no prose, no markdown fences:\n{\n  \"entries\": [\n    { \"type\": \"user|feedback|project|reference\", \"name\": \"short title (≤ 60 chars)\", \"description\": \"one-line summary (≤ 140 chars)\", \"body\": \"the actual remembered fact, 1-3 sentences\" }\n  ]\n}\n\nIf there's nothing worth remembering, return: {\"entries\": []}\n\nType rules:\n- user: who they are, role, expertise, long-term goals\n- feedback: corrections / preferences about how to work (\"don't add comments unless asked\")\n- project: ongoing initiatives, deadlines, why-decisions; usually time-bounded\n- reference: pointers to external systems (Linear projects, Slack channels, dashboards)",
+          "user": "## Existing memory\n(empty)\n\n## User message\nWe refer to the east pier as Pier B.\n\nReturn ONLY the JSON object described in the system prompt — no prose, no fences."
+        }
+      ],
+      "writtenIds": [
+        "reference_east_pier_alias"
+      ],
+      "secondWrittenIds": [],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n\n- [East Pier Alias](reference_east_pier_alias.md) — East pier is Pier B",
+        "reference_east_pier_alias.md": "---\nname: East Pier Alias\ndescription: East pier is Pier B\ntype: reference\nsource: llm\n---\n\nMeranti east pier is called Pier B.\n"
+      }
+    }
+  ],
+  "annotation": [
+    {
+      "name": "element annotation keeps feedback and rule, drops project/user",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "annotations": [
+        {
+          "id": "c-1",
+          "comment": "Always keep crane table columns wide enough for timestamps",
+          "label": "Crane table",
+          "currentText": "Berth 4 crane log",
+          "selectionKind": "element",
+          "intent": "critique",
+          "markKind": "box"
+        },
+        {
+          "id": "c-2",
+          "comment": "   ",
+          "label": "Empty highlight ignored"
+        }
+      ],
+      "userMessage": "Adjust the crane table layout.",
+      "assistantMessage": "Widened the crane table columns.",
+      "rawReply": "{\"entries\":[{\"type\":\"feedback\",\"name\":\"Wide Timestamp Columns\",\"description\":\"Keep timestamp columns wide\",\"body\":\"Always leave enough width for full timestamps in crane tables.\"},{\"type\":\"project\",\"name\":\"Dropped Project Noise\",\"description\":\"nope\",\"body\":\"Must be filtered out by annotation distiller.\"},{\"type\":\"rule\",\"name\":\"No Clipped Timestamps\",\"description\":\"Timestamps never wrap\",\"body\":\"Assertion: Timestamps render on one line.\\nCheck: Measure table cell height.\"}]}",
+      "calls": [
+        {
+          "system": "You are a memory distiller for a personal AI design assistant.\n\nThe user just reviewed a generated design artifact and left inline annotations — comments, highlights, or drawn marks — each attached to a specific element. Your job is to distill any STANDING design preference or constraint the user is expressing, so future generations honor it without the user repeating themselves.\n\nOnly extract a fact when the annotation expresses a durable preference that should apply to FUTURE work — never a one-off tweak to this single element.\n- \"make THIS button green\" → one-off, do NOT remember.\n- \"always use the brand green for primary actions\" / a complaint they clearly keep making → durable, remember.\n- \"too busy\" / \"太花了\" as a recurring critique → remember as feedback about visual density / decoration.\n\nGeneralize the wording so it is not tied to this one element, page, or run.\n\nOutput STRICT JSON in this exact shape — nothing else, no prose, no markdown fences:\n{\n  \"entries\": [\n    { \"type\": \"feedback|rule\", \"name\": \"short title (≤ 60 chars)\", \"description\": \"one-line summary (≤ 140 chars)\", \"body\": \"the remembered preference/rule\" }\n  ]\n}\n\nIf nothing is durable, return: {\"entries\": []}\n\nType rules:\n- feedback: a preference about how to work or what the user likes/dislikes (\"keep decoration minimal — at most two accent colors\").\n- rule: an enforceable, checkable constraint. The body MUST be exactly two lines:\n  Assertion: <what must always hold in the output>\n  Check: <how to verify it on a rendered artifact>",
+          "user": "## Existing memory\n(empty)\n\n## User message\nThe user reviewed a generated design artifact and left these inline annotations:\n\nAnnotation 1:\n- comment: Always keep crane table columns wide enough for timestamps\n- target element: Crane table\n- target current text: Berth 4 crane log\n- selection kind: element\n- mark intent: critique\n- mark kind: box\n\nThe message the user sent alongside the annotations:\nAdjust the crane table layout.\n\nReturn ONLY the JSON object described in the system prompt — no prose, no fences.\n\n## Assistant reply\nWidened the crane table columns.\n\nReturn ONLY the JSON object described in the system prompt — no prose, no fences."
+        }
+      ],
+      "writtenIds": [
+        "feedback_wide_timestamp_columns",
+        "rule_no_clipped_timestamps"
+      ],
+      "files": {
+        "MEMORY.md": "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n\n- [Wide Timestamp Columns](feedback_wide_timestamp_columns.md) — Keep timestamp columns wide\n\n- [No Clipped Timestamps](rule_no_clipped_timestamps.md) — Timestamps never wrap",
+        "feedback_wide_timestamp_columns.md": "---\nname: Wide Timestamp Columns\ndescription: Keep timestamp columns wide\ntype: feedback\nsource: annotation\n---\n\nAlways leave enough width for full timestamps in crane tables.\n",
+        "rule_no_clipped_timestamps.md": "---\nname: No Clipped Timestamps\ndescription: Timestamps never wrap\ntype: rule\nsource: annotation\n---\n\nAssertion: Timestamps render on one line.\nCheck: Measure table cell height.\n"
+      }
+    },
+    {
+      "name": "bare highlight without comment skips runner",
+      "config": {
+        "enabled": true,
+        "chatExtractionEnabled": true
+      },
+      "annotations": [
+        {
+          "id": "c-bare",
+          "comment": "",
+          "label": "Header"
+        }
+      ],
+      "userMessage": "Check this",
+      "assistantMessage": "Checked",
+      "rawReply": "{\"entries\":[{\"type\":\"feedback\",\"name\":\"Should Not Run\",\"description\":\"\",\"body\":\"x\"}]}",
+      "calls": [],
+      "writtenIds": [],
+      "files": {}
+    }
+  ]
+}

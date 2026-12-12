@@ -10,7 +10,7 @@ import { Pill } from '../ui/Pill';
 import { MiniDashboard } from '../shell/MiniDashboard';
 import { IntakeIcon, type IntakeIconName } from './IntakeIcon';
 
-const TXT: Record<StageTone, string> = {
+export const TXT: Record<StageTone, string> = {
   ok: 'ready',
   half: 'in progress',
   ring: 'not started',
@@ -22,7 +22,7 @@ function dotOf(p: SampleIntakeProject): StageTone {
   return p.stages.find((s) => s === 'bad') ?? p.stages.find((s) => s === 'warn') ?? p.stages.find((s) => s === 'half') ?? 'ok';
 }
 
-function IntakeBtn(props: {
+export function IntakeBtn(props: {
   label: string;
   icon?: IntakeIconName;
   cls?: 'ink' | 'ghost' | 'plain';
@@ -52,7 +52,7 @@ function IntakeBtn(props: {
   );
 }
 
-function IntakeIconBtn(props: { icon: IntakeIconName; label: string; does: string; feature: string; size?: number; onClick: () => void }) {
+export function IntakeIconBtn(props: { icon: IntakeIconName; label: string; does: string; feature: string; size?: number; onClick: () => void }) {
   const { icon, label, does, feature, size = 15, onClick } = props;
   return (
     <button type="button" className="sp-ibtn sm" aria-label={label} data-does={does} data-feature={feature} onClick={onClick}>
@@ -61,7 +61,7 @@ function IntakeIconBtn(props: { icon: IntakeIconName; label: string; does: strin
   );
 }
 
-function ProjectThumb({ thumb }: { thumb: IntakeThumb }) {
+export function ProjectThumb({ thumb }: { thumb: IntakeThumb }) {
   switch (thumb) {
     case 'dash':
       return <MiniDashboard title="Variance" kpi table rows={3} />;
@@ -341,7 +341,7 @@ export function SwitchPalette(props: {
 export type CreateDomain = 'dashboard' | 'engineering' | 'control' | 'finance';
 
 // The four domain choices (R-ONB-1, C-01), as DOMAINS in boards-intake.mjs: create dialog, first-run cards and Home chips.
-const DOMAINS: { id: CreateDomain; icon: 'grid' | 'layers' | 'flag' | 'db'; name: string; sub: string; go: string }[] = [
+export const DOMAINS: { id: CreateDomain; icon: 'grid' | 'layers' | 'flag' | 'db'; name: string; sub: string; go: string }[] = [
   { id: 'dashboard', icon: 'grid', name: 'Dashboard', sub: 'Reports and KPIs from your own data', go: 'Start a dashboard' },
   { id: 'engineering', icon: 'layers', name: 'Engineering', sub: 'Drawings, models and IFC (CAD/BIM)', go: 'Start in Engineering' },
   { id: 'control', icon: 'flag', name: 'Project control', sub: 'Schedule, cost, progress and EAC', go: 'Start in Project control' },

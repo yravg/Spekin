@@ -14,7 +14,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { daemonEnv, serverEnv } from '../app/lib.mjs';
+import { serverEnv } from '../app/lib.mjs';
+import { daemonEnv } from './daemon-env.mjs';
 import { createAgentsFixture, fixtureEnv, linkNodeTools } from './fixture.mjs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -193,6 +194,20 @@ const SCENARIOS = [
     { message: 'Match the gate photo', body: { attachments: ['references/gate-photo.png'] } },
     { message: 'Widen the crane table [mock:v2]', body: { commentAttachments: [MERANTI_COMMENT] } },
   ] },
+  // OD-B22: chat memory extraction (`chatExtractionEnabled`): pre-prompt heuristic + onboarding
+  // form profile capture, plus post-run background LLM extraction and annotation distillation via
+  // the local claude CLI (`--output-format text`). A custom extraction provider override stays the
+  // daemon's. Applied via PATCH /api/memory/config after daemon boot (the daemon's one-time boot
+  // cleanup forces chatExtractionEnabled off on a brand-new folder until the user opts in).
+  { name: 'memory extraction legacy', memoryConfig: { enabled: true, chatExtractionEnabled: true }, message: 'Remember: always show Berth 4 totals [mock:mem]', expectMemory: ['feedback_always_show_berth_4_totals_mock_mem.md', 'project_meranti_berth_4_totals.md'] },
+  { name: 'memory extraction od-next', rollout: 'active', memoryConfig: { enabled: true, chatExtractionEnabled: true }, turns: [
+    { message: 'Remember: always show Berth 4 totals [mock:mem]', expectMemory: ['feedback_always_show_berth_4_totals_mock_mem.md', 'project_meranti_berth_4_totals.md'] },
+    { message: 'Change it [mock:v2]' },
+  ], expectMemory: ['feedback_always_show_berth_4_totals_mock_mem.md', 'project_meranti_berth_4_totals.md'] },
+  { name: 'memory extraction form profile', memoryConfig: { enabled: true, chatExtractionEnabled: true }, message: '[form answers — discovery]\n- role: Senior yard planner [value: planner]\n- Primary audience: Harbour ops', expectMemory: ['user_profile.md'] },
+  { name: 'memory extraction annotation distill', files: REF_FILES, memoryConfig: { enabled: true, chatExtractionEnabled: true }, message: 'Change the crane table in gate-log.html: make it wider', body: { commentAttachments: [MERANTI_COMMENT] }, expectMemory: ['feedback_wide_crane_tables.md'] },
+  { name: 'memory extraction disabled', memoryConfig: { enabled: false, chatExtractionEnabled: true }, message: 'Remember: always show Berth 4 totals [mock:mem]', expectMemory: [] },
+  { name: 'memory extraction custom provider', memoryConfig: { enabled: true, chatExtractionEnabled: true, extraction: { provider: 'openai', apiKey: 'test-meranti', baseUrl: 'http://127.0.0.1:9' } }, message: 'Show the gate log [mock:md]', refuses: 'custom memory extraction provider' },
 ];
 
 /** What each side is allowed to differ in, and why. Ids and times only. */
@@ -289,6 +304,10 @@ async function scenario(engine, sc, server, ports) {
   const children = [startDaemon()];
   try {
     await waitFor(OD + '/api/health', children[0], 90_000);
+    if (sc.memoryConfig) {
+      const r = await fetch(OD + '/api/memory/config', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sc.memoryConfig) });
+      if (!r.ok) throw new Error('memory config patch: ' + r.status + ' ' + await r.text());
+    }
     if (engine === 'rust') {
       children.push(startServer());
       await waitFor(API + '/api/health', children[1], 30_000);
@@ -389,6 +408,8 @@ async function scenario(engine, sc, server, ports) {
       odDataCopy: odNextOf(sc) && !sc.refuses ? copyEngineData(join(data, 'od')) : null,
       // OD-B21 (card A4): the bundle's two fact slots, from this side's frozen manifest.
       taskFacts: odNextOf(sc) ? taskFacts(join(data, 'od'), rows('SELECT task_execution_id FROM strategy_task_executions')) : null,
+      // OD-B22: `<data>/memory/*.md` and `MEMORY.md` after background extraction settles.
+      memoryFiles: sc.expectMemory ? await waitMemory(join(data, 'od'), sc.expectMemory) : undefined,
     };
     db.close();
     return out;
@@ -621,6 +642,7 @@ async function turnsScenario({ engine, sc, data, id, call, OD, API }) {
     }
     const sse = await call(at + '/runs/' + runId + '/events');
     await sleep(1500);
+    if (t.expectMemory) await waitMemory(join(data, 'od'), t.expectMemory);
     // OD-B15 (run card 3f-1): a reply with the production-ready marker hands the task on to a
     // production run the same server starts; its end event names it (strategyTask.nextRunId).
     const nextRunId = frames(sse.text).find((f) => f.event === 'end')?.data?.strategyTask?.nextRunId;
@@ -679,10 +701,41 @@ async function turnsScenario({ engine, sc, data, id, call, OD, API }) {
     projectFiles: Object.entries(projectTree(project)),
     // OD-B14: the OD Next tasks of the conversation, at the end.
     strategyRows: sc.rollout ? strategyRows(db) : undefined,
+    // OD-B22: `<data>/memory/*.md` and `MEMORY.md` after background extraction settles.
+    memoryFiles: sc.expectMemory ? await waitMemory(join(data, 'od'), sc.expectMemory) : undefined,
     data,
   });
   db.close();
   return out;
+}
+
+/** OD-B22: wait for background post-run memory extraction files to settle, then snapshot every `.md`. */
+async function waitMemory(odData, expected) {
+  const dir = join(odData, 'memory');
+  const readAll = () => {
+    let names;
+    try { names = readdirSync(dir).filter((n) => n.endsWith('.md')).sort(); } catch { return {}; }
+    return Object.fromEntries(names.map((n) => [n, readFileSync(join(dir, n), 'utf8')]));
+  };
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    const snap = readAll();
+    if (expected.length === 0) {
+      await sleep(600);
+      const after = readAll();
+      if (Object.keys(after).length > 0) throw new Error('expected no memory files, found: ' + Object.keys(after).join(', '));
+      return after;
+    }
+    if (expected.every((f) => f in snap) && 'MEMORY.md' in snap) {
+      // Wait briefly for any concurrent second pass (e.g. annotation + general) to finish MEMORY.md.
+      await sleep(300);
+      return readAll();
+    }
+    await sleep(100);
+  }
+  const finalSnap = readAll();
+  const missing = expected.filter((f) => !(f in finalSnap));
+  throw new Error('timed out waiting for memory files (' + missing.join(', ') + '); found: ' + Object.keys(finalSnap).join(', '));
 }
 
 /**
