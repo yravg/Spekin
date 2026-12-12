@@ -27,4 +27,10 @@ url_by_owner: boolean,
 /**
  * How long the last check took to answer, in milliseconds; 0 when it got no answer.
  */
-response_ms: bigint, };
+response_ms: bigint, 
+/**
+ * The status the owner chose by hand ([`SITE_UP`], [`SITE_SLOW`] or [`SITE_DOWN`]); blank
+ * when there is none. While set it is what shows, marked as an override; checks never change
+ * it, and it stays until the owner clears it.
+ */
+override_status: string, };
