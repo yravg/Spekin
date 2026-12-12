@@ -1,6 +1,6 @@
 # 0011. Writing to a linked project's own git: commit freely, push only the confirmed current branch
 
-Status: proposed. The owner approved the git behaviour on 11 Dec 2026 (rulings D-2 in `docs/handoff/incoming/linked-projects-deployment.md`, refined in the spec of 11 Dec, `2026-12-11-claude-linked-projects-deployed.md`, PR #168) and accepted that spec on 12 Dec 2026. The lead marks this ADR accepted when it merges with IMP-81 (PR for ticket 06).
+Status: accepted, 12 Dec 2026. The owner approved the git behaviour on 11 Dec 2026 (rulings D-2 in `docs/handoff/incoming/linked-projects-deployment.md`, refined in the spec of 11 Dec, `2026-12-11-claude-linked-projects-deployed.md`, PR #168) and accepted that spec on 12 Dec 2026. The owner approved merging IMP-81 (PR #174, ticket 06) on 12 Dec 2026.
 
 ## Context
 
