@@ -7,7 +7,7 @@ Repo yravg/Spekin. Continue "linked projects reaching Deployed" (cards IMP-76 to
 Read first: AGENTS.md, docs/handoff/linked-deployed.md (this file), the card in docs/handoff/lanes/core.md,
 and the spec docs/handoff/incoming/2026-12-11-claude-linked-projects-deployed.md on branch
 claude/linked-projects-deployed-spec (PR #168). ADR docs/adr/0011-linked-repository-writeback.md (PR #174).
-Tickets 01 to 07 are built and merged into feat/import-existing-project: PRs #169 to #175, in order,
+Tickets 01 to 07 are built and merged into feat/import-existing-project, and that branch is merged into main (cdf888c, 12 Dec): PRs #169 to #175, in order,
 merge commits (#176, which drops the CI parity step, merged first). Check out feat/import-existing-project.
 Next step: ticket 08 (screens) once its boards exist.
 Checks that must pass: cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings;
@@ -27,7 +27,7 @@ npm run gate. Never push to main, never force push, do not merge without the lea
 | 05 Summary | IMP-80 | `lnk-05-summary` | #173 | merged | merge `d58f35d`; gate exit 0; CI green |
 | 06 Safe push + ADR 0011 | IMP-81 | `lnk-06-push` | #174 | merged | merge `4f30c41`; gate exit 0; CI green; ADR 0011 `accepted` |
 | 07 Relink | IMP-82 | `lnk-07-relink` | #175 | merged | merge commit of PR #175 (merge, not squash); gate exit 0; CI green; owner rulings of 12 Dec built (plain folders and old links accepted) |
-| 08 Screens | IMP-83 | – | – | blocked | needs boards: Deployed view (summary, Released, Live), folder banner, push prompt |
+| 08 Screens | IMP-83 | `s59-linked-project` | – | blocked | board S59 drawn 12 Dec (stages, a file, Deployment summary and releases, push confirm, folder not found; F626 to F635), waiting for the owner's approval; home-page cards, Recent and the link dialog are built (see `live-demos-link.md`) |
 
 All seven merged on 12 Dec 2026 with the owner's approval, each once green. The CI parity step was dropped first by PR #176 (`186e5d9`), because ADR 0010 removed the engine it compared against.
 
