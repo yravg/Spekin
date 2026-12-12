@@ -16,7 +16,6 @@ import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { daemonEnv } from '../app/lib.mjs';
 import { COMPUTERS, COMPUTER_CONFIG, computerFiles } from './computers.mjs';
 
 /** OD-B8: the group replayed on its own data folder (runs-data.mjs), not on a made-up computer. */
@@ -190,6 +189,22 @@ async function send(url) {
   const answer = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   await answer.arrayBuffer();
   if (!answer.ok) throw new Error(url + ' answered ' + answer.status);
+}
+
+
+// Only `record` uses this: it re-records answers from an OpenDesign daemon checked out by hand at
+// vendor/open-design (ADR 0010 removed it from npm run app). `gate` replays the recorded answers.
+function daemonEnv(base, cfg) {
+  const env = Object.fromEntries(Object.entries(base).filter(([k]) => !/TELEMETRY/i.test(k)));
+  return {
+    ...env,
+    OD_DATA_DIR: cfg.odDataDir,
+    OD_PORT: String(cfg.odPort),
+    OD_BIND_HOST: '127.0.0.1',
+    OD_WEB_PORT: String(cfg.webPort),
+    OPEN_DESIGN_VELA_TELEMETRY: '0',
+    OD_NEXT_TASK_OBSERVABILITY_MODE: 'off',
+  };
 }
 
 /**
