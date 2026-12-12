@@ -358,6 +358,43 @@ pub fn plan_push(
     ])
 }
 
+/// Body of `POST /api/links/{id}/relink`: the folder's new location, chosen by the owner. Spekin
+/// never searches the disk for a missing folder (D-3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RelinkRequest {
+    pub path: String,
+}
+
+/// Whether a folder whose repository has the root commits `found` is the repository a link
+/// recorded (`stored`). They are the same when they share a root commit, so a moved folder or a
+/// fresh clone is accepted and another repository is not. A record that never learned its
+/// repository (`stored` empty) is refused rather than guessed. Refusals carry a code and a reason.
+pub fn same_repository(stored: &[String], found: &[String]) -> Result<(), (&'static str, String)> {
+    if stored.is_empty() {
+        return Err((
+            "repo_unknown",
+            "this link has not recorded which repository it is, so a new folder cannot be checked \
+             against it"
+                .into(),
+        ));
+    }
+    if found.is_empty() {
+        return Err((
+            "not_same_repo",
+            "the new folder is not a git repository with commits".into(),
+        ));
+    }
+    if stored.iter().any(|root| found.contains(root)) {
+        Ok(())
+    } else {
+        Err((
+            "not_same_repo",
+            "the new folder holds a different repository (no root commit in common)".into(),
+        ))
+    }
+}
+
 /// Body of `GET /api/links/{id}/summary`: the status summary on top of the Deployed view. Every
 /// field is always sent; one that is not known is `null` (or blank), never left out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -463,6 +500,11 @@ pub struct LinkedProject {
     /// What happened to the link by itself, append-only (for now: the move into `deploy`).
     #[serde(default)]
     pub audit: AuditLog,
+    /// Which git repository this is: the ids of its root commits, learned when it is linked,
+    /// refreshed or opened. Relink accepts only a folder that shares one ([`same_repository`]).
+    /// Empty for a folder that is not a repository, or a record not opened since this existed.
+    #[serde(default)]
+    pub repo_roots: Vec<String>,
     /// UTC Unix seconds, stamped by the writer on create and on every change.
     pub created_at: i64,
     pub updated_at: i64,
@@ -1075,6 +1117,7 @@ mod tests {
             hosting: LinkedHosting::default(),
             tasks: Vec::new(),
             audit: AuditLog::new(),
+            repo_roots: Vec::new(),
             created_at: 0,
             updated_at: 0,
         }
@@ -1460,5 +1503,35 @@ mod tests {
         )
         .expect_err("nothing to push");
         assert_eq!(none.code, "nothing_to_push");
+    }
+
+    fn roots(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn relink_accepts_a_folder_of_the_same_repository_only() {
+        // Same root commit: the same repository, moved or cloned again.
+        assert!(same_repository(&roots(&["aaa"]), &roots(&["aaa"])).is_ok());
+        // A history that gained a second root still shares the first.
+        assert!(same_repository(&roots(&["aaa"]), &roots(&["bbb", "aaa"])).is_ok());
+        // Another repository.
+        let other = same_repository(&roots(&["aaa"]), &roots(&["ccc"])).expect_err("refused");
+        assert_eq!(other.0, "not_same_repo");
+        // The new folder is not a git repository at all.
+        let plain = same_repository(&roots(&["aaa"]), &[]).expect_err("refused");
+        assert_eq!(plain.0, "not_same_repo");
+        // The record never learned which repository it was: refused, never guessed.
+        let unknown = same_repository(&[], &roots(&["aaa"])).expect_err("refused");
+        assert_eq!(unknown.0, "repo_unknown");
+    }
+
+    #[test]
+    fn a_record_written_before_repo_roots_existed_loads_with_none() {
+        let old = r#"{"id":"demo","name":"Demo","description":"","path":"/tmp/demo",
+            "stages":[],"hosting":{"provider":"","url":"","status":"","last_checked":""},
+            "tasks":[],"created_at":1,"updated_at":1}"#;
+        let link: LinkedProject = serde_json::from_str(old).expect("old record loads");
+        assert!(link.repo_roots.is_empty());
     }
 }

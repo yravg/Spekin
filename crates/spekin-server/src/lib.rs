@@ -744,6 +744,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/links/{id}/git", get(linked::git))
         .route("/api/links/{id}/git/commit", post(linked::commit))
         .route("/api/links/{id}/git/push", post(linked::push))
+        .route("/api/links/{id}/relink", post(linked::relink))
         .route("/api/links/{id}/releases", get(linked::releases))
         .route("/api/links/{id}/summary", get(linked::summary))
         .route("/api/links/{id}/live/check", post(linked::live_check))
