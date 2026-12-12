@@ -1,7 +1,6 @@
-//! OD-B19 (run card 3c): the user's personal memory, as the daemon folds it into the system prompt
-//! (memory.ts `readMemoryConfig`, `composeMemoryBody`; design-systems/frontmatter.ts
-//! `parseFrontmatter` for the entry files). Reads `<data>/memory` only; the chat auto-extraction that
-//! writes there (`extractFromMessage`, on only when `chatExtractionEnabled` is `true`) is not ported.
+//! OD-B19 (run card 3c) & OD-B22 (chat memory extraction): the user's personal memory, as the
+//! daemon reads and writes `<data>/memory` (memory.ts `readMemoryConfig`, `composeMemoryBody`,
+//! `deriveMemoryId`, `upsertMemoryEntry`; design-systems/frontmatter.ts `parseFrontmatter`).
 //!
 //! Ported from the OpenDesign daemon (Apache-2.0, copyright the OpenDesign authors; see NOTICE).
 
@@ -18,13 +17,19 @@ use super::{JS_SPACE, is_js_space, js_trim};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Config {
     pub enabled: bool,
-    /// The chat auto-extraction (`extractFromMessage` before the prompt, the LLM pass after the run):
-    /// it writes memory, which this server does not do.
+    /// OD-B22: chat auto-extraction (`extractFromMessage` before the prompt, LLM + annotation
+    /// extraction after child close).
     pub chat_extraction: bool,
+    /// True when `.config.json` specifies a valid custom `extraction.provider` override
+    /// (`anthropic`, `openai`, `azure`, `google`, `ollama`). Those custom HTTP providers stay the
+    /// daemon's; default ("Same as chat" Claude CLI) is Rust's.
+    pub has_extraction_override: bool,
     pub profile: bool,
     pub rewrite: bool,
     pub verify: bool,
 }
+
+const VALID_EXTRACTION_PROVIDERS: [&str; 5] = ["anthropic", "openai", "azure", "google", "ollama"];
 
 /// `<data>/memory/.config.json`, read as the daemon reads it.
 pub(crate) fn config(data: &Path) -> Config {
@@ -35,16 +40,24 @@ pub(crate) fn config(data: &Path) -> Config {
         return Config {
             enabled: true,
             chat_extraction: false,
+            has_extraction_override: false,
             profile: true,
             rewrite: true,
             verify: true,
         };
     };
     let on = |key: &str| parsed.get(key) != Some(&serde_json::Value::Bool(false));
+    let has_extraction_override = parsed
+        .get("extraction")
+        .and_then(serde_json::Value::as_object)
+        .and_then(|o| o.get("provider"))
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|p| VALID_EXTRACTION_PROVIDERS.contains(&p));
     Config {
         enabled: on("enabled"),
         chat_extraction: parsed.get("chatExtractionEnabled")
             == Some(&serde_json::Value::Bool(true)),
+        has_extraction_override,
         profile: on("profileEnabled"),
         rewrite: on("rewriteEnabled"),
         verify: on("verifyEnabled"),
@@ -81,7 +94,7 @@ pub(crate) fn read(data: &Path) -> Result<Memory, String> {
 }
 
 /// `MEMORY_TYPES`, the prompt's section order.
-const TYPES: [&str; 6] = [
+pub(crate) const TYPES: [&str; 6] = [
     "profile",
     "user",
     "feedback",
@@ -90,13 +103,29 @@ const TYPES: [&str; 6] = [
     "rule",
 ];
 
-struct Entry {
-    id: String,
-    name: String,
-    description: String,
-    kind: &'static str,
+const VALID_SOURCES: [&str; 6] = [
+    "manual",
+    "heuristic",
+    "llm",
+    "connector",
+    "brand",
+    "annotation",
+];
+
+const DEFAULT_INDEX: &str = "# Memory\n\nThis is your auto-memory index. Each line points to a per-fact `.md`\nfile in the same folder. Lines you delete here stop being injected into\nnew chats; the underlying fact file stays on disk so you can paste it\nback if you change your mind.\n\n";
+
+#[derive(Debug, Clone)]
+pub(crate) struct Entry {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub kind: &'static str,
     updated: f64,
-    body: String,
+    pub body: String,
+}
+
+pub(crate) fn is_valid_type(t: &str) -> Option<&'static str> {
+    TYPES.iter().find(|k| **k == t).copied()
 }
 
 fn id_ok(id: &str) -> bool {
@@ -104,6 +133,217 @@ fn id_ok(id: &str) -> bool {
         && id
             .bytes()
             .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_'))
+}
+
+fn to_radix_36(mut n: u32) -> String {
+    if n == 0 {
+        return "0".to_owned();
+    }
+    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    let mut out = Vec::new();
+    while n > 0 {
+        out.push(DIGITS[(n % 36) as usize]);
+        n /= 36;
+    }
+    out.reverse();
+    String::from_utf8(out).expect("ascii")
+}
+
+/// `deriveMemoryId(type, name)` (memory.ts 129-148): ASCII slug (up to 48 chars), or FNV-1a
+/// 32-bit over UTF-16 code units in base-36 for purely non-ASCII names.
+pub(crate) fn derive_memory_id(kind: &str, name: &str) -> String {
+    let safe_type = is_valid_type(kind).unwrap_or("user");
+    let lower = name.to_lowercase();
+    let mut cleaned = String::new();
+    let mut in_sep = false;
+    for ch in lower.chars() {
+        if ch.is_ascii_lowercase() || ch.is_ascii_digit() {
+            if in_sep && !cleaned.is_empty() {
+                cleaned.push('_');
+            }
+            cleaned.push(ch);
+            in_sep = false;
+        } else {
+            in_sep = true;
+        }
+    }
+    if !cleaned.is_empty() {
+        cleaned.truncate(48);
+        return format!("{safe_type}_{cleaned}");
+    }
+    let mut h: u32 = 0x811c_9dc5;
+    for unit in name.encode_utf16() {
+        h ^= u32::from(unit);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    format!("{safe_type}_n{}", to_radix_36(h))
+}
+
+fn replace_newlines_with_space(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\r' {
+            if chars.peek() == Some(&'\n') {
+                chars.next();
+            }
+            out.push(' ');
+        } else if c == '\n' {
+            out.push(' ');
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `renderEntryFile` (memory.ts 477-484).
+pub(crate) fn render_entry_file(
+    name: &str,
+    description: &str,
+    kind: &str,
+    body: &str,
+    source: &str,
+) -> String {
+    let raw_name = if name.is_empty() { "Untitled" } else { name };
+    let safe_name = js_trim(&replace_newlines_with_space(raw_name)).to_owned();
+    let safe_desc = js_trim(&replace_newlines_with_space(description)).to_owned();
+    let safe_type = is_valid_type(kind).unwrap_or("user");
+    let safe_source = if VALID_SOURCES.contains(&source) {
+        source
+    } else {
+        "manual"
+    };
+    let trimmed_body = body.trim_start_matches(is_js_space);
+    format!(
+        "---\nname: {safe_name}\ndescription: {safe_desc}\ntype: {safe_type}\nsource: {safe_source}\n---\n\n{trimmed_body}\n"
+    )
+}
+
+/// `readMemoryEntry(dataDir, id)`.
+pub(crate) fn read_entry(data: &Path, id: &str) -> Option<Entry> {
+    if !id_ok(id) || id.len() > 96 {
+        return None;
+    }
+    let path = data.join("memory").join(format!("{id}.md"));
+    let (Ok(bytes), Ok(meta)) = (std::fs::read(&path), std::fs::metadata(&path)) else {
+        return None;
+    };
+    let (data_map, body) = front_matter(&String::from_utf8_lossy(&bytes)).ok()?;
+    let text = |key: &str| match data_map.get(key) {
+        Some(Value::Str(s)) => Some(s.clone()),
+        _ => None,
+    };
+    let kind = text("type")
+        .and_then(|t| is_valid_type(&t))
+        .unwrap_or("user");
+    Some(Entry {
+        id: id.to_owned(),
+        name: text("name")
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| id.to_owned()),
+        description: text("description").unwrap_or_default(),
+        kind,
+        updated: mtime_ms(&meta),
+        body: body.trim_start_matches(is_js_space).to_owned(),
+    })
+}
+
+/// `listMemoryEntries(dataDir)`.
+pub(crate) fn list_entries(data: &Path) -> Result<Vec<Entry>, String> {
+    entries(&data.join("memory"))
+}
+
+/// `composeMemoryBody(dataDir)`.
+pub(crate) fn compose_body(data: &Path) -> Result<String, String> {
+    let cfg = config(data);
+    body(data, &cfg)
+}
+
+fn index_link_re() -> &'static Regex {
+    static LINK: OnceLock<Regex> = OnceLock::new();
+    LINK.get_or_init(|| {
+        let s = format!("[{JS_SPACE}]");
+        Regex::new(&format!(
+            r"^{s}*-{s}+\[([^\]]+)\]\(([^)]+)\)({s}+—{s}+([^\n\r\x{{2028}}\x{{2029}}]*))?$"
+        ))
+        .expect("the index link pattern")
+    })
+}
+
+fn ensure_index_has_entry(
+    data: &Path,
+    id: &str,
+    name: &str,
+    description: &str,
+) -> Result<(), String> {
+    let dir = data.join("memory");
+    let index_path = dir.join("MEMORY.md");
+    let current = std::fs::read(&index_path)
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_else(|_| DEFAULT_INDEX.to_owned());
+    let mut lines_vec: Vec<String> = current
+        .split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l).to_owned())
+        .collect();
+    let link = format!("{id}.md");
+    let desc = js_trim(&replace_newlines_with_space(description)).to_owned();
+    let new_line = if desc.is_empty() {
+        format!("- [{name}]({link})")
+    } else {
+        format!("- [{name}]({link}) — {desc}")
+    };
+    let re = index_link_re();
+    let mut replaced = false;
+    for line in &mut lines_vec {
+        if let Some(cap) = re.captures(line)
+            && cap.get(2).map(|m| m.as_str()) == Some(link.as_str())
+        {
+            line.clone_from(&new_line);
+            replaced = true;
+            break;
+        }
+    }
+    if !replaced {
+        if lines_vec.last().is_some_and(|l| !l.is_empty()) {
+            lines_vec.push(String::new());
+        }
+        lines_vec.push(new_line);
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| format!("memory dir: {e}"))?;
+    std::fs::write(&index_path, lines_vec.join("\n")).map_err(|e| format!("write MEMORY.md: {e}"))
+}
+
+/// `upsertMemoryEntry(dataDir, input, { source })` (memory.ts 508-535).
+pub(crate) fn upsert_entry(
+    data: &Path,
+    explicit_id: Option<&str>,
+    kind: &str,
+    name: &str,
+    description: &str,
+    body_text: &str,
+    source: &str,
+) -> Result<Entry, String> {
+    let Some(safe_type) = is_valid_type(kind) else {
+        return Err("memory entry requires `name` and a valid `type`".into());
+    };
+    if name.is_empty() {
+        return Err("memory entry requires `name` and a valid `type`".into());
+    }
+    let id = match explicit_id {
+        Some(id) if id_ok(id) => id.to_owned(),
+        _ => derive_memory_id(safe_type, name),
+    };
+    if !id_ok(&id) || id.len() > 96 {
+        return Err("invalid memory id".into());
+    }
+    let dir = data.join("memory");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("memory dir: {e}"))?;
+    let content = render_entry_file(name, description, safe_type, body_text, source);
+    std::fs::write(dir.join(format!("{id}.md")), content)
+        .map_err(|e| format!("write memory entry: {e}"))?;
+    ensure_index_has_entry(data, &id, name, description)?;
+    read_entry(data, &id).ok_or_else(|| "failed to read memory entry after write".into())
 }
 
 /// A front-matter value: only strings matter here.
@@ -259,14 +499,7 @@ fn entries(dir: &Path) -> Result<Vec<Entry>, String> {
 
 /// `parseIndexLinkIds`: the entries `MEMORY.md` links (the ones the user keeps on).
 fn linked(index: &str) -> Vec<String> {
-    static LINK: OnceLock<Regex> = OnceLock::new();
-    let link = LINK.get_or_init(|| {
-        let s = format!("[{JS_SPACE}]");
-        Regex::new(&format!(
-            r"^{s}*-{s}+\[([^\]]+)\]\(([^)]+)\)({s}+—{s}+([^\n\r\x{{2028}}\x{{2029}}]*))?$"
-        ))
-        .expect("the index link pattern")
-    });
+    let link = index_link_re();
     index
         .split('\n')
         .map(|l| l.strip_suffix('\r').unwrap_or(l))

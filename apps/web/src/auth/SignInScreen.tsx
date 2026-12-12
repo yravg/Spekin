@@ -1,3 +1,4 @@
+import { SPEKIN_HOME } from '../home-path';
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { sampleData } from '../data/source';
@@ -139,7 +140,7 @@ export function SignInScreen({ page }: { page: SignInPage }) {
   function handleVerifyCode() {
     const joined = digits.join('');
     if (joined === VALID_SAMPLE_CODE) {
-      navigate('/');
+      navigate(SPEKIN_HOME);
       return;
     }
     const nextTries = Math.max(0, triesLeft - 1);
