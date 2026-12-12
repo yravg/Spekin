@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe: link an existing folder (proposal, not approved)</title>
+<style>
+  :root { --ink:#1d1d1f; --dim:#6b6b70; --line:#d6d6db; --bg:#f6f6f7; --card:#fff; --ok:#1f7a3f; --bad:#b3261e; --warn:#8a5a00; --acc:#2f5bd3; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header.note { padding:12px 20px; background:#fff8e1; border-bottom:1px solid #e8d9a8; }
+  header.note b { display:block; }
+  .states { position:relative; z-index:20; display:flex; flex-wrap:wrap; gap:6px; padding:10px 20px; border-bottom:1px solid var(--line); background:#fff; }
+  .states span { color:var(--dim); margin-right:6px; align-self:center; }
+  .states button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 10px; cursor:pointer; font:inherit; }
+  .states button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .app { display:grid; grid-template-columns:220px 1fr; min-height:calc(100vh - 110px); }
+  nav { border-right:1px solid var(--line); background:#fff; padding:16px 12px; display:flex; flex-direction:column; gap:8px; }
+  nav .brand { font-weight:700; margin-bottom:8px; }
+  .btn { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
+  .btn.ink { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .btn.new-mark { outline:2px dashed var(--acc); outline-offset:2px; }
+  .btn[disabled] { opacity:.45; cursor:not-allowed; }
+  main { padding:24px 32px; }
+  .ph { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .ph h1 { margin:0; font-size:20px; }
+  .fill { flex:1; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; min-height:96px; }
+  .card.linked { border-style:dashed; }
+  .card small { color:var(--dim); display:block; }
+  .tag { display:inline-block; font-size:11px; border:1px solid var(--line); border-radius:999px; padding:0 8px; color:var(--dim); }
+  h2 { font-size:14px; margin:24px 0 8px; }
+  .scrim { position:fixed; inset:0; z-index:10; background:rgba(0,0,0,.28); display:none; align-items:flex-start; justify-content:center; padding-top:140px; }
+  .scrim.open { display:flex; }
+  .dlg { width:520px; max-width:calc(100vw - 32px); background:#fff; border-radius:12px; border:1px solid var(--line); box-shadow:0 12px 40px rgba(0,0,0,.18); }
+  .dlg .hd { display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .dlg .hd b { flex:1; }
+  .dlg .bd { padding:16px; display:grid; gap:12px; }
+  .dlg .ft { padding:12px 16px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; }
+  label { display:grid; gap:4px; font-weight:600; }
+  label em { font-weight:400; color:var(--dim); font-style:normal; }
+  input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; width:100%; }
+  input.err { border-color:var(--bad); }
+  .row { display:flex; gap:8px; }
+  .row input { flex:1; }
+  .msg { border-radius:8px; padding:10px 12px; border:1px solid; }
+  .msg.bad { color:var(--bad); border-color:#efc2bf; background:#fdf1f0; }
+  .msg.warn { color:var(--warn); border-color:#ecd8a6; background:#fff8e6; }
+  .msg.ok { color:var(--ok); border-color:#bfe0c9; background:#f0faf3; }
+  .msg code { color:var(--ink); }
+  .hint { color:var(--dim); font-size:12px; }
+  .ann { font-size:12px; color:var(--acc); border-left:3px solid var(--acc); padding-left:8px; }
+  ul.facts { margin:4px 0 0; padding-left:18px; }
+</style>
+</head>
+<body>
+<header class="note">
+  <b>Wireframe, proposal for the owner to approve. Not a board and not built.</b>
+  Spekin has no drawn board for linking a folder (ticket 08 / IMP-83 is blocked on boards). The Rust route already
+  exists: <code>POST /api/links {path, name?, description?}</code>. Blue notes are wireframe notes, not product text.
+</header>
+
+<div class="states" role="toolbar" aria-label="States">
+  <span>State:</span>
+  <button data-state="closed">1 Home (button)</button>
+  <button data-state="empty">2 Dialog, empty</button>
+  <button data-state="filled">3 Path typed</button>
+  <button data-state="linking">4 Linking</button>
+  <button data-state="notfound">5 Folder not found (422)</button>
+  <button data-state="taken">6 Name already linked (409)</button>
+  <button data-state="nogit">7 Not a git repository</button>
+  <button data-state="nodata">8 No data folder (503)</button>
+  <button data-state="done">9 Linked</button>
+</div>
+
+<div class="app">
+  <nav>
+    <div class="brand">Spekin</div>
+    <button class="btn ink" type="button">+ New project</button>
+    <button class="btn new-mark" type="button" id="open-link">Link a folder</button>
+    <p class="ann">New: beside New project, in the rail and the All projects header.</p>
+  </nav>
+  <main>
+    <div class="ph">
+      <h1>All projects</h1><span class="fill"></span>
+      <button class="btn new-mark" type="button" id="open-link-2">Link a folder</button>
+      <button class="btn ink" type="button">+ New project</button>
+    </div>
+    <div class="grid">
+      <div class="card"><b>Your project</b><small>Not started · 0 of 8 ready</small></div>
+    </div>
+    <h2>Linked folders</h2>
+    <p class="ann">New strip. Cards come from <code>GET /api/links</code>; a folder that moved shows "Folder not found" with Relink (ruling D-3).</p>
+    <div class="grid" id="linked-grid">
+      <div class="card linked" id="linked-empty"><small>No linked folders yet. Link a folder to work on a project that already exists on this computer, in place.</small></div>
+    </div>
+    <h2>Demo projects</h2>
+    <div class="grid">
+      <div class="card"><b>Meranti Yard</b><small>Cost variance dashboard</small></div>
+      <div class="card"><b>Kenari Fleet</b><small>Vessel schedule board</small></div>
+    </div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim">
+  <div class="dlg" role="dialog" aria-modal="true" aria-label="Link a folder">
+    <div class="hd"><b>Link a folder</b><button class="btn" type="button" id="close" aria-label="Close">✕</button></div>
+    <div class="bd">
+      <p class="hint" style="margin:0">Spekin works on the folder where it is. Nothing is copied, cloned or moved.</p>
+      <label>Folder on this computer
+        <div class="row">
+          <input id="path" placeholder="/Users/you/Developer/your-project" autocomplete="off" spellcheck="false">
+        </div>
+        <em>Paste the full path. Mac Finder: right-click the folder, hold Option, Copy "…" as Pathname.</em>
+      </label>
+      <label>Name <em>optional, the folder's name if empty</em>
+        <input id="name" placeholder="Milestonium">
+      </label>
+      <div id="msg"></div>
+      <p class="ann">Errors are the server's own codes; the dialog shows its message and keeps what was typed.</p>
+    </div>
+    <div class="ft">
+      <button class="btn" type="button" id="cancel">Cancel</button>
+      <button class="btn ink" type="button" id="link">Link</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const P = '/Users/you/Developer/Milestonium';
+  const MSG = {
+    linking: '<div class="msg warn">Reading the folder… (files, task lists, hosting)</div>',
+    notfound: '<div class="msg bad"><b>Folder not found.</b> <code>' + P + 'x</code> is not a folder on this computer. Check the path and try again.</div>',
+    taken: '<div class="msg bad"><b>Already linked.</b> The name <code>milestonium</code> already links to <code>/Users/you/Old/Milestonium</code>. Open that link, or Relink it to this folder.</div>',
+    nogit: '<div class="msg warn"><b>Linked, without git.</b> This folder is not a git repository, so Releases, Commit and Push stay off. Everything else works.</div><p class="ann">The server links a plain folder (owner, 12 Dec); this is a note on success, not an error. Owner to confirm.</p>',
+    nodata: '<div class="msg bad"><b>Linking is off.</b> Spekin has no data folder (SPEKIN_DATA). Start it with npm run app.</div>',
+    done: '<div class="msg ok"><b>Linked.</b> Milestonium: 214 files sorted into the eight stages, 2 task lists, hosting: not set.</div>',
+  };
+  function show(state) {
+    document.querySelectorAll('.states button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.state === state)));
+    $('scrim').classList.toggle('open', state !== 'closed');
+    $('path').value = state === 'empty' ? '' : state === 'notfound' ? P + 'x' : P;
+    $('name').value = '';
+    $('path').classList.toggle('err', state === 'notfound');
+    $('msg').innerHTML = MSG[state] || '';
+    $('link').disabled = state === 'empty' || state === 'linking';
+    $('link').textContent = state === 'linking' ? 'Linking…' : state === 'done' || state === 'nogit' ? 'Open project' : 'Link';
+    const grid = $('linked-grid');
+    grid.querySelectorAll('.new').forEach((n) => n.remove());
+    $('linked-empty').hidden = state === 'done' || state === 'nogit';
+    if (state === 'done' || state === 'nogit') {
+      const c = document.createElement('div');
+      c.className = 'card linked new';
+      c.innerHTML = '<b>Milestonium</b> <span class="tag">linked</span><small>' + P + '</small><small>' + (state === 'nogit' ? 'No git' : 'main · 0 uncommitted') + '</small>';
+      grid.appendChild(c);
+    }
+  }
+  document.querySelectorAll('.states button').forEach((b) => b.addEventListener('click', () => show(b.dataset.state)));
+  ['open-link', 'open-link-2'].forEach((id) => $(id).addEventListener('click', () => show('empty')));
+  ['close', 'cancel'].forEach((id) => $(id).addEventListener('click', () => show('closed')));
+  $('path').addEventListener('input', () => { $('link').disabled = !$('path').value.trim(); });
+  $('link').addEventListener('click', () => show($('path').value.trim().endsWith('x') ? 'notfound' : 'done'));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') show('closed'); });
+  show('closed');
+</script>
+</body>
+</html>
