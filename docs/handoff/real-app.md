@@ -491,6 +491,8 @@ Folder pickers, "Open in …" and a CLI's own sign-in act on the Mac, as they sa
 
 **Lock it:** `npm run app -- --new-tailnet-token` (every device is out at once; open the new link again) · `tailscale serve --https=8447 off` (no way in from the tailnet) · Ctrl+C.
 
+**Update (10 Dec 2026, PR #165).** The owner chose Funnel for Spekin on its own userspace node: `https://spekin.tail314bf8.ts.net/` is public but locked like Clausarium's — per-person **e-mail + passcode** sign-in (`npm run people`, gate in `apps/web/od-app/tailnet-gate.ts`, people file `$SPEKIN_DATA/people.json` 0600). The `?spk=` token link above still works beside it as the owner's backup. "Do not enable Funnel" is superseded for this address; the rest of this section still describes the token gate. Details and the live measurements: [tailscale-preview.md](tailscale-preview.md).
+
 **Risks that remain.**
 
 - The link is the key. It is in the terminal's scrollback, and in any file `npm run app`'s output is redirected to.
