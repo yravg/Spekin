@@ -19,8 +19,10 @@ use spekin_core::{
     AuditLog, FileContentView, FilesResponse, GitAction, GitCommitRequest, GitFile, GitStatus,
     LINKED_STAGE_ORDER, LinkCreateRequest, LinkDetail, LinkUpdateRequest, LinkedEntry,
     LinkedHosting, LinkedProject, LinkedRelease, LinkedStage, LinkedTaskFile, LinksResponse,
-    ReleasesResponse, UnlinkResponse, assign_stages, default_current_stage, detect_hosting,
-    is_task_file, link_id, move_to_deploy_on_release, parse_task_items, releases_from_tags,
+    ReleasesResponse, SITE_DOWN, UnlinkResponse, assign_stages, classify_site,
+    default_current_stage, detect_hosting, is_task_file, link_id, move_to_deploy_on_release,
+    owner_sets_hosting, parse_task_items, refresh_hosting, releases_from_tags,
+    site_status_without_check,
 };
 use spekin_store_fs::DocStore;
 use tokio::process::Command;
@@ -36,6 +38,9 @@ const SCAN_MAX_FILES: usize = 20_000;
 const READ_MAX_BYTES: u64 = 256 * 1024;
 /// A git command that runs longer than this is killed.
 const GIT_TIMEOUT: Duration = Duration::from_secs(60);
+/// A live site check that has no answer after this long is down. Anything slower than
+/// `SLOW_AFTER_MS` (3 s) but within this is slow.
+const LIVE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Folders never walked into: a walk that enters `node_modules` would bury the real files under
 /// tens of thousands of others.
@@ -174,7 +179,7 @@ pub(crate) async fn create(
             existing.description = chosen(description, &existing.description);
             existing.stages = merge_summaries(stages, &existing.stages);
             existing.tasks = tasks;
-            existing.hosting = hosting;
+            existing.hosting = refresh_hosting(hosting, &existing.hosting);
             existing.updated_at = unix_now();
             existing
         }
@@ -254,7 +259,7 @@ pub(crate) async fn update(
         link.stages = stages;
     }
     if let Some(hosting) = hosting {
-        link.hosting = hosting;
+        link.hosting = owner_sets_hosting(&link.hosting, hosting);
     }
     link.name = chosen(name, &link.name);
     link.description = chosen(description, &link.description);
@@ -449,6 +454,59 @@ pub(crate) async fn releases(
     Ok(Json(ReleasesResponse {
         releases: git_releases(&folder).await,
     }))
+}
+
+/// Check the live site once, now, because the owner asked (the Live tab opened, or a re-check):
+/// one request to the stored address, no redirect followed, no background timer anywhere. The
+/// result is stored on the record and returned. A blank address is `not_set` and requests nothing.
+pub(crate) async fn live_check(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+) -> Result<Json<LinkedHosting>, ServerError> {
+    let store = registry(&s)?;
+    let mut link = load(&store, &params.id)?;
+    let url = link.hosting.url.trim().to_string();
+    let (status, response_ms) = match site_status_without_check(&url) {
+        Some(status) => (status, 0),
+        None => {
+            if !(url.starts_with("http://") || url.starts_with("https://")) {
+                return Err(ServerError::bad_request(
+                    "invalid_site_address",
+                    format!("`{url}` is not an http or https address"),
+                ));
+            }
+            probe_site(&url).await
+        }
+    };
+    link.hosting.status = status.to_string();
+    link.hosting.response_ms = response_ms;
+    link.hosting.last_checked = httpdate::fmt_http_date(SystemTime::now());
+    link.updated_at = unix_now();
+    save(&store, &link)?;
+    Ok(Json(link.hosting))
+}
+
+/// One request to the site; the status it means and how long the answer took (0 for none).
+async fn probe_site(url: &str) -> (&'static str, i64) {
+    let client = match reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(LIVE_TIMEOUT)
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => return (SITE_DOWN, 0),
+    };
+    let started = std::time::Instant::now();
+    match client.get(url).send().await {
+        Ok(resp) => {
+            let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            (
+                classify_site(Some(resp.status().as_u16()), elapsed),
+                i64::try_from(elapsed).unwrap_or(i64::MAX),
+            )
+        }
+        Err(_) => (classify_site(None, 0), 0),
+    }
 }
 
 /// One NUL-separated line per tag: name, object type, peeled commit (annotated tags), own object
