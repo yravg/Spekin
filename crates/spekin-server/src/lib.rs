@@ -15,6 +15,7 @@ mod design;
 mod files;
 pub mod hardening;
 mod health;
+mod linked;
 mod live;
 mod live_bundle;
 mod live_frames;
@@ -728,6 +729,21 @@ pub fn router(state: AppState) -> Router {
             "/api/projects/{id}/handoff/manifest",
             post(project_handoff_manifest),
         )
+        // Link-in-place (owner rule, 11 Dec 2026): records point at folders that already exist on
+        // this computer; Spekin reads them in place and never copies. Registered beside the
+        // real-project routes, the same way `live` is.
+        .route("/api/links", get(linked::list).post(linked::create))
+        .route(
+            "/api/links/{id}",
+            get(linked::detail)
+                .patch(linked::update)
+                .delete(linked::remove),
+        )
+        .route("/api/links/{id}/files", get(linked::files))
+        .route("/api/links/{id}/content", get(linked::content))
+        .route("/api/links/{id}/git", get(linked::git))
+        .route("/api/links/{id}/git/commit", post(linked::commit))
+        .route("/api/links/{id}/git/push", post(linked::push))
         .with_state(state);
     apply_hardening(app, hardening)
 }

@@ -516,8 +516,10 @@ fn spekin_project(metadata: Option<&str>, snapshot: Option<&str>) -> bool {
         }
         _ => false,
     });
-    ok && entries.iter().any(|(k, _)| k == "kind")
-        && entries.iter().any(|(k, _)| k == "scenarioBinding")
+    // ADR 0010: with no daemon, this server makes the project and binds no plugin, so a project
+    // without a binding is Spekin's own too, as long as no plugin snapshot is pinned to it.
+    let bound = entries.iter().any(|(k, _)| k == "scenarioBinding");
+    ok && entries.iter().any(|(k, _)| k == "kind") && (bound || snapshot.is_none())
 }
 
 /// OD-B19: a project's metadata as the OD Next bundle states it (`server.ts` 10556); `None` for a
@@ -5492,5 +5494,41 @@ impl Job {
         if let (Some(total), Ok(db)) = (total, self.projects.chat()) {
             let _ = od_next_run::devloop_tokens(&db, &self.run_id(), total);
         }
+    }
+}
+
+#[cfg(test)]
+mod spekin_project_tests {
+    use super::spekin_project;
+
+    const BOUND: &str = r#"{"kind":"prototype","skipDiscoveryBrief":true,"scenarioBinding":{"schemaVersion":1,"boundAt":1,"provenance":"automatic_default","pluginId":"example-web-prototype","taskProfile":"prototype","snapshotId":"s1"}}"#;
+
+    #[test]
+    fn a_project_the_daemon_made_and_bound_still_counts() {
+        assert!(spekin_project(Some(BOUND), Some("s1")));
+        assert!(!spekin_project(Some(BOUND), Some("other")));
+    }
+
+    /// ADR 0010: with no daemon, this server makes the project itself and binds no plugin.
+    #[test]
+    fn a_project_this_server_made_without_a_binding_counts() {
+        let own = r#"{"kind":"prototype","skipDiscoveryBrief":true}"#;
+        assert!(spekin_project(Some(own), None));
+        // A pinned plugin snapshot without the binding that explains it is not Spekin's own.
+        assert!(!spekin_project(Some(own), Some("s1")));
+    }
+
+    #[test]
+    fn other_metadata_does_not_count() {
+        assert!(!spekin_project(Some(r#"{"kind":"deck"}"#), None));
+        assert!(!spekin_project(
+            Some(r#"{"kind":"prototype","extra":1}"#),
+            None
+        ));
+        assert!(!spekin_project(
+            Some(r#"{"skipDiscoveryBrief":true}"#),
+            None
+        ));
+        assert!(!spekin_project(None, None));
     }
 }

@@ -30,7 +30,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { daemonEnv } from '../app/lib.mjs';
+import { daemonEnv } from './daemon-env.mjs';
 import { createAgentsFixture, fixtureEnv, linkNodeTools } from './fixture.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
