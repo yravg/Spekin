@@ -410,3 +410,15 @@ button.mod-agr.mod-live:disabled { cursor: default; }
 }
 @keyframes ap-t01-rise { from { transform: translateY(100%); } }
 @keyframes ap-t01-fade { from { opacity: 0; } }
+/* Link a folder (wireframe link-existing-folder.html, owner approved 12 Dec 2026). */
+.ap-link-mod { width: 560px; margin-left: -280px; }
+.ap-link-hint { margin: 0; color: var(--ink-dim); font-size: var(--t12); }
+.ap-link-mod .int-fl { margin: 0; }
+.ap-link-mod .int-fi.ap-link-err { box-shadow: inset 0 0 0 1px var(--danger); }
+.ap-link-msg { border: 0; border-radius: 8px; }
+.ap-link-msg p { margin: 0; overflow-wrap: anywhere; }
+.ap-link-msg.ok { background: var(--ok-soft); color: var(--ink); }
+.ap-link-msg code { overflow-wrap: anywhere; }
+.ap-link-card .int-cp { overflow-wrap: anywhere; }
+.ap-link-card .int-cn { display: flex; align-items: center; gap: 6px; }
+.ap-link-card:focus { outline: 2px solid var(--accent); outline-offset: 2px; }

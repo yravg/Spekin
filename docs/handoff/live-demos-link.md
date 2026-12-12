@@ -22,7 +22,9 @@ Checks that must pass: npm run gate (exit 0); the browser proof below (7 demo ca
 | Live redeploy | done | live checkout detached at `779bc6f`, `launchctl kickstart -k gui/$(id -u)/com.yravg.spekin.app`, web 200, api 200 |
 | Browser proof at 1440x900, 127.0.0.1:5173 | done | 1 own card + 7 demo cards; Meranti Yard opens at `/p/meranti-yard/design` (S35); a click on the Planning stage moves to `/p/meranti-yard/planning`; 0 page errors, 0 console errors, 0 px sideways overflow |
 | Link an existing folder: find UI or board | done | none exists: no `/api/links` caller in `apps/web` on any branch, no canvas board; IMP-83 is blocked on boards (`docs/handoff/linked-deployed.md` on `lnk-07-relink`) |
-| Link a folder: wireframe | open (owner approval) | PR #179, `docs/design/wireframes/link-existing-folder.html`: 9 states, 0 page errors at 1440x900 |
+| Link a folder: wireframe | done | approved by the owner 12 Dec; `docs/design/wireframes/link-existing-folder.html` (came in from #179) |
+| Live checkout back on main | done | `219448f` after #178 merged; proof again: 1 own + 7 demo cards, Meranti opens, 0 page errors |
+| Link a folder: panel built and wired to `/api/links` | done, part open | branch `feat/link-folder-panel`: `apps/web/src/projects/LinkFolder.tsx`, `apps/web/src/data/links.ts`, `fetchLinks`/`createLink`/`fetchLinkGit` in `apps/web/src/data/api.ts`. Plain non-git folders link (owner, 12 Dec). Gate exit 0 (vitest 600, cargo 781/0). Browser at 1440x900 on a throwaway instance: empty, typed, linking, folder not found, already linked, without git, linked, Open project focuses the card; 0 page errors, 0 overflow. "Open project" shows the card on All projects: no linked-project screen exists yet |
 
 ## Put the live checkout back on main after #178 merges
 
@@ -45,11 +47,12 @@ and `[data-demos] .int-card[data-demo]`, click the first demo name, expect `/p/m
 - **Draw the demo strip on S27.** Recommendation: add a "Demo projects" state to the S27 board so the harness covers it.
 - **Demo edits are shared and not kept.** The sample lives in the Rust server's memory: anyone signed in sees
   the same demo, and a restart resets it. Recommendation: keep it that way (it is a demo).
-- **Link a folder when it is not a git repository.** The server links it with Releases, Commit and Push off;
-  the wireframe shows that as a note. Owner to confirm, or say it should be refused.
+- **Linked project screen.** "Open project" can only show the card in Linked folders today; the linked
+  project's own screen (files by stage, tasks, git) needs a board (IMP-83).
+- **Relink.** The already-linked message names Relink, which lives in PR #175 (not merged); no button yet.
 
 ## Not checked
 
 The tailnet address after sign-in (no sign-in available to the agent; without it the address answers 401 as it
-should); phone and tablet widths of the demo strip (`LiveMobileHome` does not show it); the other demo cards open
+should); phone and tablet widths of the demo strip and of Link a folder (`LiveMobileHome` shows neither); state 8 (no data folder) only in unit tests, because the live app always has SPEKIN_DATA; the other demo cards open
 Meranti Yard, as in sample mode, because the sample draws only Meranti Yard's screens.
