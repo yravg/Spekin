@@ -51,3 +51,23 @@ again to the canvas and update the id.
 
 - Component slugs on S15, S16 and S21 (blocks/data-table, components/side-drawer, blocks/kpi-row) are sample values, not checked against the yravg UI register.
 - Sample ticket ids (T-231 to T-233) on S18 are placeholders.
+
+## Shared canvas check (12 Dec 2026, branch gap-shared-check-fixes, stacked on gap-canvas-check / PR #184)
+
+Shared check: yravg/yravg-extensions `js/canvas/check.mjs` at 4fa0285, run from a sibling checkout, with the boards on
+5180 (`PORT=5180 node tools/canvas/serve.mjs`) and the sample app on 5181 (`SPK_WEB_PORT=5181 npm run dev`):
+`BOARDS_URL=http://127.0.0.1:5180/ PLAYWRIGHT_MODULE=node_modules/playwright/index.mjs node ../yravg-extensions/js/canvas/check.mjs http://127.0.0.1:5181/ --config canvas-check.config.mjs`
+
+| Run | board-diff | Notes |
+|---|---|---|
+| before (config 830e38e) | 146 PASS / 17 FAIL | 9 deep-link-only states, S31 x6 word order, S37 matrix/fail 1.04%/1.01% pixels |
+| after this branch | 163 PASS / 0 FAIL, lock PASS | 83 live-only states skipped; own state gate 163/163 |
+
+Fixes: click paths in tools/harness/paths (S02 S04 S16 S21 S27 T01) start from one link and then click, backed by app
+changes so those clicks really navigate (Start and Create go to /new/interview, a sample sign-in goes to /welcome,
+both S21 buttons on the ticket board open the canvas step); tests in apps/web/src/click-paths.test.tsx.
+S31: the frames world comes before the rail and zoom, the takes viewer and kept toast after them, and the compare
+panes both carry the region numbers (board order). S37: suggestion chips sit after the answer, not inside it.
+Known shared-tool behaviour, not a Spekin bug: the check hides board `.latertag` with visibility:hidden, so a "later"
+button on a board keeps the tag's width (S37 Share); it stays under the 1% pixel bar.
+Not built: S58 (board only, PR #185, waits for the owner).

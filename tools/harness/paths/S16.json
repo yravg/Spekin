@@ -4,7 +4,9 @@
     "detail": {
       "status": "checked",
       "steps": [
-        { "goto": "/p/meranti-yard/planning?artifact=ticket-T-05" },
+        { "goto": "/p/meranti-yard/planning?artifact=tickets" },
+        { "hover": ".gpc-tr:has(.id:text-is(\"T-05\")) .tt button" },
+        { "click": ".gpc-tr:has(.id:text-is(\"T-05\")) .tt button" },
         { "wait": "[data-screen=\"S16\"]" }
       ]
     },
@@ -29,7 +31,12 @@
     "nocomp": {
       "status": "checked",
       "steps": [
-        { "goto": "/p/meranti-yard/planning?artifact=ticket-T-08" },
+        { "goto": "/p/meranti-yard/planning?artifact=tickets" },
+        { "hover": ".gpc-tr:has(.id:text-is(\"T-05\")) .tt button" },
+        { "click": ".gpc-tr:has(.id:text-is(\"T-05\")) .tt button" },
+        { "wait": "[data-screen=\"S16\"]" },
+        { "click": "button[aria-label=\"Open an artifact\"]" },
+        { "click": ".ap-menu-it:has-text(\"T-08\")" },
         { "wait": ".gpc-cc.bad" }
       ]
     },

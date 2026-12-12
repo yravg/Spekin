@@ -4,7 +4,9 @@
     "grid": {
       "status": "checked",
       "steps": [
-        { "goto": "/p/meranti-yard/design?artifact=canvas-step" },
+        { "goto": "/p/meranti-yard/planning?artifact=tickets" },
+        { "hover": ".gpc-tr:has(.id:text-is(\"T-05\")) .tt button" },
+        { "click": ".sp-banner button:has-text(\"Open S21\")" },
         { "wait": "[data-screen=\"S21\"] .gpc-fg" }
       ]
     },

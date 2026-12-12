@@ -870,7 +870,7 @@ export function ProjectsHome({ initialView = 'home' }: { initialView?: 'home' | 
                       aria-label="Start"
                       data-does="Creates the project from this idea and starts the first interview question; enabled from 20 characters"
                       data-feature="F122"
-                      onClick={() => openProject('meranti-yard')}
+                      onClick={() => navigate('/new/interview')}
                     >
                       <Icon name="up" size={15} stroke={2} />
                     </button>
@@ -1097,7 +1097,8 @@ export function ProjectsHome({ initialView = 'home' }: { initialView?: 'home' | 
             onClose={() => setOverlay('none')}
             onCreate={() => {
               setOverlay('none');
-              openProject('meranti-yard');
+              // F130: creates the project and asks the first question (S04 ask), as the board says.
+              navigate('/new/interview');
             }}
           />
         ) : null}

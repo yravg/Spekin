@@ -5,6 +5,8 @@
       "status": "checked",
       "steps": [
         { "goto": "/" },
+        { "click": "button.int-nav:has-text(\"Projects\")" },
+        { "click": "button.int-nav:has-text(\"Home\")" },
         { "wait": "[data-screen=\"S27\"]" }
       ]
     },
@@ -37,7 +39,12 @@
     "first": {
       "status": "checked",
       "steps": [
-        { "goto": "/welcome" },
+        { "goto": "/masuk" },
+        { "click": "button:has-text(\"Send me a code\")" },
+        { "type": [".gpa-otp input[aria-label=\"Digit 4\"]", "0"] },
+        { "type": [".gpa-otp input[aria-label=\"Digit 5\"]", "0"] },
+        { "type": [".gpa-otp input[aria-label=\"Digit 6\"]", "0"] },
+        { "click": "button:has-text(\"Sign in\")" },
         { "wait": "h1:has-text(\"Start your first project\")" }
       ]
     },

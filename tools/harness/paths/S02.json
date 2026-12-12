@@ -4,8 +4,9 @@
     "signin": {
       "status": "checked",
       "steps": [
-        { "goto": "/masuk" },
-        { "wait": "[data-screen=\"S02\"] [data-feature=\"F401\"]" }
+        { "goto": "/syarat" },
+        { "click": "button:has-text(\"Kembali ke masuk\")" },
+        { "wait": "[data-screen=\"S02\"] button:has-text(\"Send me a code\")" }
       ]
     },
     "code": {

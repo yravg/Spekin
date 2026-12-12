@@ -276,23 +276,23 @@ export function DeliveryWorkArea(props: {
               <span className="av">S</span>Spekin<em>Sonnet 5.5 · 17 s · 8 cr</em>
             </div>
             <p>{chat.ai}</p>
-            <div className="sp-sugg">
-              {chat.sugg.map((text) => (
-                <button
-                  key={text}
-                  type="button"
-                  data-does="Puts this prompt in the composer; nothing runs until Send"
-                  data-feature="F316"
-                  onClick={() => {
-                    setView(stage, { draft: text });
-                    onIntent('F316:suggest:' + text);
-                  }}
-                >
-                  <Icon name="spark" size={13} />
-                  {text}
-                </button>
-              ))}
-            </div>
+          </div>
+          <div className="sp-sugg">
+            {chat.sugg.map((text) => (
+              <button
+                key={text}
+                type="button"
+                data-does="Puts this prompt in the composer; nothing runs until Send"
+                data-feature="F316"
+                onClick={() => {
+                  setView(stage, { draft: text });
+                  onIntent('F316:suggest:' + text);
+                }}
+              >
+                <Icon name="spark" size={13} />
+                {text}
+              </button>
+            ))}
           </div>
         </ChatPanel>
       ) : null}

@@ -592,7 +592,10 @@ export function ProjectShell({
               onIntent={recordIntent}
             />
           ) : planningArtifact === 'tickets' ? (
-            <TicketBoardWorkArea onOpenTicket={(id) => navigate('/p/' + projectId + '/planning?artifact=ticket-' + id)} />
+            <TicketBoardWorkArea
+              onOpenTicket={(id) => navigate('/p/' + projectId + '/planning?artifact=ticket-' + id)}
+              onOpenCanvasStep={() => navigate('/p/' + projectId + '/design?artifact=canvas-step')}
+            />
           ) : planningArtifact === 'pitch' ? (
             <PitchWorkArea onShellOverride={setPitchOverride} />
           ) : planningArtifact === 'decisions' ? (
