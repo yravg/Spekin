@@ -159,18 +159,19 @@ export function ProjectThumb({ thumb }: { thumb: IntakeThumb }) {
   }
 }
 
-function ProjectCard(props: {
+/** One S27 card. `onMenu` left out draws no card menu: live mode's demo cards (owner, 12 Dec 2026). */
+export function ProjectCard(props: {
   project: SampleIntakeProject;
   gone?: boolean;
   onOpen: (id: string) => void;
   onRestore: (id: string) => void;
-  onMenu: (id: string) => void;
+  onMenu?: (id: string) => void;
 }) {
   const { project: p, gone, onOpen, onRestore, onMenu } = props;
   const readyCount = p.stages.filter((s) => s === 'ok').length;
   const ariaMarks = 'Stages: ' + STAGES.map((s, i) => s.name + ' ' + TXT[p.stages[i] ?? 'ring']).join(', ');
   return (
-    <article className={'int-card' + (gone ? ' gone' : '')}>
+    <article className={'int-card' + (gone ? ' gone' : '')} data-demo={onMenu ? undefined : p.id}>
       <div className="int-thw">
         <button
           type="button"
@@ -194,7 +195,7 @@ function ProjectCard(props: {
               onClick={() => onRestore(p.id)}
             />
           </div>
-        ) : (
+        ) : onMenu ? (
           <IntakeIconBtn
             icon="more"
             label={'Actions for ' + p.name}
@@ -206,7 +207,7 @@ function ProjectCard(props: {
             feature="F135"
             onClick={() => onMenu(p.id)}
           />
-        )}
+        ) : null}
       </div>
       <div className="int-cb">
         <button

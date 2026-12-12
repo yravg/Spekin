@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// S27 in live mode (card OD-A2): the engine's projects, never the sample.
+// S27 in live mode (card OD-A2): the engine's projects; the demo projects sit beside them (owner, 12 Dec 2026).
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -92,7 +92,15 @@ const type = async (value: string) => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
 };
-const cards = () => all('.int-card .int-cn').map((c) => c.textContent);
+const cards = () => all('.int-card:not([data-demo]) .int-cn').map((c) => c.textContent);
+// The name only: a Viewer card adds its pill after the name.
+const demos = () => all('[data-demos] .int-card[data-demo] .int-cn').map((c) => c.firstChild?.textContent);
+const ownText = () => {
+  const copy = container.cloneNode(true) as HTMLElement;
+  copy.querySelector('[data-demos]')?.remove();
+  return copy.textContent ?? '';
+};
+const DEMO_NAMES = ['Meranti Yard', 'Kenari Fleet', 'Bakau Permits', 'Pelita Clinic', 'Rawa Warehouse', 'Tembaga Quote', 'Sagu Field Notes'];
 const NO_SAMPLE = /Meranti|Kenari|Bakau|Rina|Saved 12|of 5,000 cr/;
 
 describe('S27 Projects home, live (OD-A2)', () => {
@@ -105,12 +113,12 @@ describe('S27 Projects home, live (OD-A2)', () => {
     expect(marks[0]!.getAttribute('aria-label')).toBe('Stages: ' + NAMES.map((n) => n + ' not started').join(', '));
     expect(marks[0]!.querySelectorAll('.dot.ring')).toHaveLength(8);
     expect(all('.int-card .int-cm em')[0]!.textContent).toBe('0 of 8 ready');
-    expect(text()).not.toMatch(NO_SAMPLE);
+    expect(ownText()).not.toMatch(NO_SAMPLE);
   });
 
   it('draws eight not-started dots for a project with no stages saved yet', async () => {
     await draw(fake({ live: [project('c', 'From the CLI', 1, { stages: [], domain: null, idea: '' })], deleted: [] }), 'all');
-    expect(all('.int-card .int-mk .dot.ring')).toHaveLength(8);
+    expect(all('.int-card:not([data-demo]) .int-mk .dot.ring')).toHaveLength(8);
     expect(text()).toContain('0 of 8 ready');
   });
 
@@ -119,7 +127,8 @@ describe('S27 Projects home, live (OD-A2)', () => {
     await draw(projects);
     expect(text()).toContain('Start your first project');
     expect(all('.int-sc b').map((b) => b.textContent)).toEqual(['Dashboard', 'Engineering', 'Project control', 'Finance and stock']);
-    expect(text()).not.toMatch(NO_SAMPLE);
+    expect(ownText()).not.toMatch(NO_SAMPLE);
+    expect(demos()).toEqual(DEMO_NAMES);
 
     await click(all('.int-sc')[0]);
     expect(container.querySelector('[role="dialog"][aria-label="New project"]')).not.toBeNull();
@@ -159,6 +168,17 @@ describe('S27 Projects home, live (OD-A2)', () => {
     await click(button('Start'));
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('the engine is not answering');
     expect(container.querySelector('textarea')?.value).toBe(IDEA);
+  });
+
+  it.each(['home', 'all'] as const)('keeps every demo project beside your own on %s, and a demo opens the sample (owner, 12 Dec)', async (view) => {
+    await draw(fake({ live: [project('p-9', 'Yard', 1)], deleted: [] }), view);
+    expect(cards()).toEqual(['Yard']);
+    expect(container.querySelector('[data-demos] .int-sh b')?.textContent).toBe('Demo projects');
+    expect(demos()).toEqual(DEMO_NAMES);
+    expect(all('[data-demos] .int-card .int-cm em')).toHaveLength(7);
+    expect(container.querySelector('[data-demos] .int-card [aria-label^="Actions for"]')).toBeNull();
+    await click(all('[data-demos] .int-card .int-cn')[1]!);
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/meranti-yard/design');
   });
 
   it('opens a project at its planning stage', async () => {

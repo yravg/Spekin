@@ -6,11 +6,14 @@ import { useLayoutTier } from '../mobile/layoutTier';
 import { LiveMobileHome } from '../mobile/LiveMobileHome';
 import { Icon } from '../ui/Icon';
 import { IntakeIcon } from './IntakeIcon';
-import { DOMAINS, IntakeBtn, IntakeIconBtn, ProjectThumb, TXT, type CreateDomain } from './ProjectsHome';
+import { sampleData, SAMPLE_PROJECT_ID } from '../data/source';
+import { DOMAINS, IntakeBtn, IntakeIconBtn, ProjectCard, ProjectThumb, TXT, type CreateDomain } from './ProjectsHome';
 
 // S27 Projects home in live mode (card OD-A2): the boards' markup and classes, with the engine's
-// projects and Spekin's stages. Nothing here comes from the sample. Controls the boards draw that
-// have no live behaviour yet (switch palette, filters, usage, settings, references) are left out.
+// projects and Spekin's stages. Controls the boards draw that have no live behaviour yet (switch
+// palette, filters, usage, settings, references) are left out. The demo projects stay beside your own
+// (owner rule, 12 Dec 2026): the sample's S27 cards, without a card menu; each opens Meranti Yard's
+// sample screens, read from the Rust server's seeded sample, the same as in sample mode.
 
 export type LiveHomeView = 'home' | 'all' | 'first' | 'restore';
 
@@ -207,6 +210,18 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
       onKeyDown={ideaKeys(run)}
     />
   );
+  const demoStrip = (
+    <div className="int-strip" data-demos="" data-feature="F124">
+      <div className="int-sh">
+        <b>Demo projects</b>
+      </div>
+      <div className="int-grid">
+        {sampleData.INTAKE_PROJECTS.map((p) => (
+          <ProjectCard key={p.id} project={p} onOpen={() => navigate('/p/' + SAMPLE_PROJECT_ID + '/design')} onRestore={() => undefined} />
+        ))}
+      </div>
+    </div>
+  );
   const card = (p: LiveProject) => (
     <LiveCard
       key={p.id}
@@ -389,6 +404,7 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
                   <IntakeIcon name="lock" size={13} />
                   Everything you add stays on this computer.
                 </p>
+                {demoStrip}
               </div>
             ) : view === 'home' || view === 'first' ? (
               <div className="ap-live-scroll">
@@ -421,6 +437,7 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
                   </div>
                   <div className="int-grid">{live.slice(0, 4).map(card)}</div>
                 </div>
+                {demoStrip}
               </div>
             ) : (
               <div className="ap-live-scroll">
@@ -447,6 +464,7 @@ export function LiveProjectsHome({ initialView = 'home', projects = liveProjects
                   )}
                 </div>
                 {showDeleted && !shown.length ? <p className="ap-live-hint">Nothing was deleted.</p> : null}
+                {showDeleted ? null : demoStrip}
               </div>
             )}
           </section>
