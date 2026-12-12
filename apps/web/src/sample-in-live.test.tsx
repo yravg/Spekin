@@ -67,6 +67,14 @@ describe('a demo project in live mode (owner, 12 Dec 2026)', () => {
     },
   );
 
+  // S04 (gaps canvas parity, 12 Dec 2026): the add-a-project interview is a demo screen too, so its states
+  // (ask, skip, why, cukup, twelve) are reachable on the live site.
+  it.each(['/new/interview', '/new/interview?q=4', '/new/interview?q=12'])('%s opens the S04 sample interview', async (path) => {
+    await open(path);
+    expect(at).toBe('/new/interview');
+    expect(container.querySelector('[data-screen="S04"] .gpa-q')).not.toBeNull();
+  });
+
   it('keeps the unknown-page answer for a real project id with no such page', async () => {
     await open('/p/6f1c2d34-0000-4000-8000-000000000000');
     expect(container.querySelector('h1')?.textContent).toBe('This page does not exist');
