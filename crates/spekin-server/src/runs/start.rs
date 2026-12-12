@@ -741,15 +741,16 @@ fn legacy_deck(projects: &EngineProjects, ask: &Ask, od_root: Option<&Path>) -> 
     Ok(())
 }
 
-/// OD-B19 (card 3c): the engine's settings a legacy prompt reads: the user-level custom instructions,
-/// or why the start is the daemon's: chat memory extraction (it writes memory before the prompt and
-/// after the run), a memory entry this port does not read as the daemon does, an MCP configuration it
-/// may read differently or whose token the daemon would refresh over the network, instructions over
-/// 5,000 UTF-16 units. Enabled external MCP servers go to the project `.mcp.json` at spawn.
+/// OD-B19 (card 3c) & OD-B22: the engine's settings a legacy prompt reads: the user-level custom
+/// instructions, or why the start is the daemon's: a custom memory extraction provider override,
+/// a memory entry this port does not read as the daemon does, an MCP configuration it may read
+/// differently or whose token the daemon would refresh over the network, instructions over 5,000
+/// UTF-16 units. Enabled external MCP servers go to the project `.mcp.json` at spawn.
 pub(crate) fn legacy_settings(runs: &Path) -> Result<String, String> {
     let data = runs.parent().unwrap_or(runs);
-    if prompt::memory::config(data).chat_extraction {
-        return Err("a computer that extracts personal memory from chat".into());
+    let mem_cfg = prompt::memory::config(data);
+    if mem_cfg.chat_extraction && mem_cfg.has_extraction_override {
+        return Err("a computer with a custom memory extraction provider".into());
     }
     prompt::memory::read(data).map_err(|why| {
         format!("personal memory this server does not read as the engine does ({why})")
@@ -1815,6 +1816,27 @@ impl Job {
         } else {
             data
         };
+        // OD-B22: capture streamed visible reply text up to 32 KiB for post-run memory extraction
+        // (server.ts 13494-13504).
+        let reply_piece =
+            if event == "agent" && data.get("type").and_then(Js::as_str) == Some("text_delta") {
+                data.get("delta").and_then(Js::as_str)
+            } else if event == "stdout" {
+                data.get("chunk").and_then(Js::as_str)
+            } else {
+                None
+            };
+        if let Some(piece) = reply_piece
+            && !piece.is_empty()
+        {
+            let mut inner = self.run.lock();
+            let inner_ref = &mut *inner;
+            super::memory_extract::append_memory_reply(
+                &mut inner_ref.memory_reply,
+                &mut inner_ref.memory_reply_utf16,
+                piece,
+            );
+        }
         let mut flush_now = false;
         if let Some(stored) = persist::persisted(event, data) {
             flush_now = pending.push(stored);
@@ -2119,10 +2141,24 @@ impl Job {
 
     /// One attempt (`startChatRun`): the session, the start, the prompt, the agent, its close.
     async fn attempt(&self) -> Step {
-        {
+        let first_attempt = {
             let mut inner = self.run.lock();
             inner.stderr_window.clear();
+            inner.memory_reply.clear();
+            inner.memory_reply_utf16 = 0;
             inner.attempts.started += 1;
+            inner.attempts.started == 1
+        };
+        // OD-B22: pre-prompt heuristic + form profile extraction (`extractFromMessage`,
+        // server.ts 11843-11855). Awaited on the first attempt so legacy prompt composition reads
+        // any facts extracted from this message; best-effort (never blocks the run).
+        if first_attempt && !prompt::js_trim(&self.ask.message).is_empty() {
+            let data = self.engine_data();
+            let msg = self.ask.message.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                super::memory_extract::extract_from_message(&data, &msg);
+            })
+            .await;
         }
         let cwd = self.projects.folder(&self.ask.project);
         let _ = std::fs::create_dir_all(&cwd);
@@ -2830,6 +2866,21 @@ impl Job {
         }
     }
 
+    /// OD-B22: fire-and-forget post-run memory extraction (`child.on('close')`, server.ts 15538).
+    fn trigger_post_run_memory(&self) {
+        let assistant_message = self.run.lock().memory_reply.clone();
+        super::memory_extract::spawn_post_run(super::memory_extract::PostRunInput {
+            data: self.engine_data(),
+            bin: self.bin.clone(),
+            od_root: self.od_root.clone(),
+            chat_model: self.ask.model.clone(),
+            conversation_id: self.ask.conversation.clone(),
+            user_message: self.ask.message.clone(),
+            assistant_message,
+            comments: self.ask.comments.clone(),
+        });
+    }
+
     /// The child closed, or the watchdog gave up on it: the close handler (server.ts 16979-17420)
     /// up to its verdict, the end of the run on disk, then `finishWithRetryDecision` (13787-14101).
     async fn finish(
@@ -2859,7 +2910,10 @@ impl Job {
             Close::new("failed", Some(1.0), None).without_sidecars()
         } else if let Some(step) = self.reseed(pending, seen, canceled, code, signal.as_deref()) {
             match step {
-                Reseed::Again => return Step::Again(0),
+                Reseed::Again => {
+                    self.trigger_post_run_memory();
+                    return Step::Again(0);
+                }
                 Reseed::Fail(close) => close,
             }
         } else if seen.stream_error.is_some() {
@@ -2900,6 +2954,9 @@ impl Job {
         let mut reply = None;
         if status == "succeeded" {
             reply = self.release_reply(pending, seen);
+        }
+        if !spawn_failed {
+            self.trigger_post_run_memory();
         }
         // OD-B13: the end of the run on disk: sidecars, the artifact outcome, and on success the
         // produced files, chat artifact rows and AI versions (`end_of_run`).
