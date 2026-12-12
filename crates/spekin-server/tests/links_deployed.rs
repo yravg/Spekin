@@ -280,3 +280,181 @@ async fn refreshing_a_released_project_moves_it_into_deploy() {
         "{body}"
     );
 }
+
+/// A local test site: `/ok` answers 200 at once, `/slow` answers 200 after 3.2 s, `/error` 500,
+/// `/moved` 301. It counts every request, so a test can prove no check ran unasked.
+async fn test_site() -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind test site");
+    let addr = listener.local_addr().expect("site addr");
+    let hits = Arc::new(AtomicUsize::new(0));
+    let counter = hits.clone();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            counter.fetch_add(1, Ordering::SeqCst);
+            tokio::spawn(async move {
+                let mut buf = [0u8; 2048];
+                let n = socket.read(&mut buf).await.unwrap_or(0);
+                let request = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let path = request.split_whitespace().nth(1).unwrap_or("/").to_string();
+                let head = match path.as_str() {
+                    "/ok" => "200 OK",
+                    "/slow" => {
+                        tokio::time::sleep(Duration::from_millis(3_200)).await;
+                        "200 OK"
+                    }
+                    "/moved" => "301 Moved Permanently\r\nLocation: /error",
+                    _ => "500 Internal Server Error",
+                };
+                let reply =
+                    format!("HTTP/1.1 {head}\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+                let _ = socket.write_all(reply.as_bytes()).await;
+                let _ = socket.shutdown().await;
+            });
+        }
+    });
+    (format!("http://{addr}"), hits)
+}
+
+async fn set_url(client: &reqwest::Client, base: &str, id: &str, url: &str) -> Value {
+    let resp = client
+        .patch(format!("{base}/api/links/{id}"))
+        .json(
+            &json!({ "hosting": { "provider": "", "url": url, "status": "", "last_checked": "" } }),
+        )
+        .send()
+        .await
+        .expect("patch request");
+    assert_eq!(resp.status(), StatusCode::OK, "patch failed");
+    resp.json().await.expect("patch body")
+}
+
+async fn check(client: &reqwest::Client, base: &str, id: &str) -> (StatusCode, Value) {
+    let resp = client
+        .post(format!("{base}/api/links/{id}/live/check"))
+        .send()
+        .await
+        .expect("check request");
+    let status = resp.status();
+    (status, resp.json().await.expect("check body"))
+}
+
+/// Ticket 03: the owner's address, a check only when asked, and up, slow, down or not set.
+#[tokio::test]
+async fn the_live_site_is_checked_only_when_asked_and_reads_up_slow_down_or_not_set() {
+    use std::sync::atomic::Ordering;
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    make_repo(project.path());
+    let (site, hits) = test_site().await;
+    let (_server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, project.path()).await;
+
+    // No address: "not set", never down, and nothing is requested.
+    let (status, hosting) = check(&client, &base, &id).await;
+    assert_eq!(status, StatusCode::OK, "{hosting}");
+    assert_eq!(hosting["status"], "not_set", "{hosting}");
+
+    // Setting the address, opening the project and listing links never run a check.
+    let body = set_url(&client, &base, &id, &format!("{site}/ok")).await;
+    assert_eq!(
+        body["entry"]["link"]["hosting"]["url_by_owner"], true,
+        "{body}"
+    );
+    get_json(&client, &format!("{base}/api/links/{id}")).await;
+    get_json(&client, &format!("{base}/api/links")).await;
+    assert_eq!(hits.load(Ordering::SeqCst), 0, "a check ran unasked");
+
+    let (_, hosting) = check(&client, &base, &id).await;
+    assert_eq!(hosting["status"], "up", "{hosting}");
+    assert!(
+        hosting["response_ms"].as_i64().unwrap_or(-1) >= 0,
+        "{hosting}"
+    );
+    assert!(
+        hosting["last_checked"]
+            .as_str()
+            .is_some_and(|s| s.ends_with(" GMT")),
+        "{hosting}"
+    );
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+    // The result is stored on the record.
+    let (_, body) = get_json(&client, &format!("{base}/api/links/{id}")).await;
+    assert_eq!(body["entry"]["link"]["hosting"]["status"], "up", "{body}");
+
+    // A 3xx answer counts as up; the redirect is not followed (one request only).
+    set_url(&client, &base, &id, &format!("{site}/moved")).await;
+    let (_, hosting) = check(&client, &base, &id).await;
+    assert_eq!(hosting["status"], "up", "{hosting}");
+    assert_eq!(hits.load(Ordering::SeqCst), 2);
+
+    set_url(&client, &base, &id, &format!("{site}/error")).await;
+    let (_, hosting) = check(&client, &base, &id).await;
+    assert_eq!(hosting["status"], "down", "{hosting}");
+
+    set_url(&client, &base, &id, &format!("{site}/slow")).await;
+    let (_, hosting) = check(&client, &base, &id).await;
+    assert_eq!(hosting["status"], "slow", "{hosting}");
+    assert!(
+        hosting["response_ms"].as_i64().unwrap_or(0) > 3_000,
+        "{hosting}"
+    );
+
+    // Nothing listens on this port: down.
+    let closed = format!("http://127.0.0.1:{}/", free_port());
+    set_url(&client, &base, &id, &closed).await;
+    let (_, hosting) = check(&client, &base, &id).await;
+    assert_eq!(hosting["status"], "down", "{hosting}");
+    assert_eq!(hosting["response_ms"], 0, "{hosting}");
+
+    // Not a web address: refused, nothing stored as down.
+    set_url(&client, &base, &id, "ftp://example.invalid/").await;
+    let (status, body) = check(&client, &base, &id).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["code"], "invalid_site_address", "{body}");
+}
+
+/// Ticket 03: an address the owner set is never replaced by a detected one; a detected one fills
+/// the field only while the owner has set none.
+#[tokio::test]
+async fn the_owners_address_wins_over_a_detected_one() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    make_repo(project.path());
+    std::fs::write(project.path().join("CNAME"), "detected.example\n").expect("write cname");
+    let (_server, client, base) = start_server(data.path()).await;
+    let id = link(&client, &base, project.path()).await;
+    let (_, body) = get_json(&client, &format!("{base}/api/links/{id}")).await;
+    assert_eq!(
+        body["entry"]["link"]["hosting"]["url"], "https://detected.example",
+        "{body}"
+    );
+
+    set_url(&client, &base, &id, "https://mine.example").await;
+    link(&client, &base, project.path()).await; // refresh: the CNAME is read again
+    let (_, body) = get_json(&client, &format!("{base}/api/links/{id}")).await;
+    assert_eq!(
+        body["entry"]["link"]["hosting"]["url"], "https://mine.example",
+        "{body}"
+    );
+    assert_eq!(
+        body["entry"]["link"]["hosting"]["url_by_owner"], true,
+        "{body}"
+    );
+
+    // Clearing the owner's address hands the field back to detection on the next refresh.
+    set_url(&client, &base, &id, "").await;
+    link(&client, &base, project.path()).await;
+    let (_, body) = get_json(&client, &format!("{base}/api/links/{id}")).await;
+    assert_eq!(
+        body["entry"]["link"]["hosting"]["url"], "https://detected.example",
+        "{body}"
+    );
+}

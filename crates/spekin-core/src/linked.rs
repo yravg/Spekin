@@ -134,15 +134,90 @@ pub struct LinkedStage {
     pub files: Vec<String>,
 }
 
-/// Hosting facts confirmed by the repository itself. Every field stays blank where the repo does
-/// not confirm it; the linker never guesses a provider or invents a URL.
+/// Hosting facts confirmed by the repository itself, plus the one live site address and its last
+/// check. Every detected field stays blank where the repo does not confirm it; the linker never
+/// guesses a provider or invents a URL.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct LinkedHosting {
     pub provider: String,
+    /// The live site address: the owner's, or (only while the owner has set none) the one the
+    /// repository wrote down (`package.json` `homepage`, `CNAME`).
     pub url: String,
+    /// The last measured status: [`SITE_UP`], [`SITE_SLOW`], [`SITE_DOWN`] or
+    /// [`SITE_NOT_SET`]; blank until the first check.
     pub status: String,
+    /// When the last check ran, as an HTTP date (`Sat, 12 Dec 2026 05:00:00 GMT`); blank until then.
     pub last_checked: String,
+    /// True when the owner set `url`; a detected address never replaces it.
+    #[serde(default)]
+    pub url_by_owner: bool,
+    /// How long the last check took to answer, in milliseconds; 0 when it got no answer.
+    #[serde(default)]
+    pub response_ms: i64,
+}
+
+/// A check status: the site answered 2xx or 3xx within [`SLOW_AFTER_MS`].
+pub const SITE_UP: &str = "up";
+/// A check status: the site answered 2xx or 3xx, but after more than [`SLOW_AFTER_MS`].
+pub const SITE_SLOW: &str = "slow";
+/// A check status: an error, no answer in time, or a 4xx/5xx (or any other) answer.
+pub const SITE_DOWN: &str = "down";
+/// A check status: there is no site address, which is never read as down.
+pub const SITE_NOT_SET: &str = "not_set";
+/// Slower than this is slow (owner, 11 Dec 2026: "slow means over 3 seconds").
+pub const SLOW_AFTER_MS: u64 = 3_000;
+
+/// What one check means: `code` is the HTTP status the address answered with (no redirect is
+/// followed), or `None` when it gave no answer; `elapsed_ms` is how long the answer took.
+pub fn classify_site(code: Option<u16>, elapsed_ms: u64) -> &'static str {
+    match code {
+        Some(200..=399) if elapsed_ms <= SLOW_AFTER_MS => SITE_UP,
+        Some(200..=399) => SITE_SLOW,
+        _ => SITE_DOWN,
+    }
+}
+
+/// The status a check gives without any request: `not_set` for a blank address, so an unset
+/// address never reads as an outage. `None` means there is an address to check.
+pub fn site_status_without_check(url: &str) -> Option<&'static str> {
+    url.trim().is_empty().then_some(SITE_NOT_SET)
+}
+
+/// Hosting after a refresh (linking the same folder again): the repository's facts are read
+/// fresh, but the owner's address always wins over a detected one (owner, 12 Dec 2026), and the
+/// last check (and anything else Spekin measured or the owner chose) is kept.
+pub fn refresh_hosting(detected: LinkedHosting, existing: &LinkedHosting) -> LinkedHosting {
+    let mut next = existing.clone();
+    next.provider = detected.provider;
+    if !existing.url_by_owner {
+        if next.url != detected.url {
+            // A different detected address: the old measurement was of another site.
+            next.status.clear();
+            next.last_checked.clear();
+            next.response_ms = 0;
+        }
+        next.url = detected.url;
+    }
+    next
+}
+
+/// Hosting after the owner sends it through `PATCH /api/links/{id}`: the provider and the address
+/// are the owner's; a non-blank address is marked as the owner's, a blank one hands the field back
+/// to detection. Measured facts are never taken from a request: they are kept when the address
+/// is unchanged and cleared when it changed.
+pub fn owner_sets_hosting(current: &LinkedHosting, incoming: LinkedHosting) -> LinkedHosting {
+    let url = incoming.url.trim().to_string();
+    let mut next = current.clone();
+    next.provider = incoming.provider.trim().to_string();
+    if url != current.url {
+        next.status.clear();
+        next.last_checked.clear();
+        next.response_ms = 0;
+    }
+    next.url_by_owner = !url.is_empty();
+    next.url = url;
+    next
 }
 
 /// One linked folder: the path plus the small metadata recorded beside it. The record is the only
@@ -842,5 +917,92 @@ mod tests {
             assert_eq!(moved, stage != "deploy", "{stage}");
             assert_eq!(link.current_stage, "deploy", "{stage}");
         }
+    }
+
+    fn hosting(url: &str, by_owner: bool) -> LinkedHosting {
+        LinkedHosting {
+            url: url.into(),
+            url_by_owner: by_owner,
+            ..LinkedHosting::default()
+        }
+    }
+
+    #[test]
+    fn a_detected_address_fills_the_url_only_while_the_owner_has_set_none() {
+        let detected = LinkedHosting {
+            provider: "Vercel".into(),
+            url: "https://detected.example".into(),
+            ..LinkedHosting::default()
+        };
+        // Nothing set yet: the detected address fills it.
+        let merged = refresh_hosting(detected.clone(), &LinkedHosting::default());
+        assert_eq!(merged.url, "https://detected.example");
+        assert!(!merged.url_by_owner);
+        assert_eq!(merged.provider, "Vercel");
+
+        // The owner's address always wins, and measured facts survive a refresh.
+        let mut owner = hosting("https://mine.example", true);
+        owner.status = "up".into();
+        owner.response_ms = 120;
+        owner.last_checked = "Sat, 12 Dec 2026 05:00:00 GMT".into();
+        let merged = refresh_hosting(detected.clone(), &owner);
+        assert_eq!(merged.url, "https://mine.example");
+        assert!(merged.url_by_owner);
+        assert_eq!(merged.status, "up");
+        assert_eq!(merged.response_ms, 120);
+        assert_eq!(merged.last_checked, "Sat, 12 Dec 2026 05:00:00 GMT");
+
+        // A detected address that changed replaces an older detected one.
+        let merged = refresh_hosting(detected, &hosting("https://old.example", false));
+        assert_eq!(merged.url, "https://detected.example");
+    }
+
+    #[test]
+    fn the_owner_sets_the_address_and_clearing_it_lets_detection_fill_it_again() {
+        let mut current = hosting("https://detected.example", false);
+        current.status = "down".into();
+        let incoming = LinkedHosting {
+            url: " https://mine.example ".into(),
+            status: "up".into(),
+            ..LinkedHosting::default()
+        };
+        let set = owner_sets_hosting(&current, incoming);
+        assert_eq!(set.url, "https://mine.example");
+        assert!(set.url_by_owner);
+        // A new address has not been measured; a status sent by the client is never taken.
+        assert_eq!(set.status, "");
+        assert_eq!(set.response_ms, 0);
+
+        let cleared = owner_sets_hosting(&set, LinkedHosting::default());
+        assert_eq!(cleared.url, "");
+        assert!(!cleared.url_by_owner);
+
+        // Sending the same address keeps the last measurement.
+        let mut measured = set.clone();
+        measured.status = "slow".into();
+        let same = owner_sets_hosting(&measured, hosting("https://mine.example", false));
+        assert_eq!(same.status, "slow");
+        assert!(same.url_by_owner);
+    }
+
+    #[test]
+    fn a_check_is_up_slow_or_down_with_three_seconds_as_the_line() {
+        assert_eq!(classify_site(Some(200), 10), SITE_UP);
+        assert_eq!(classify_site(Some(301), 2_999), SITE_UP);
+        assert_eq!(classify_site(Some(204), 3_000), SITE_UP);
+        assert_eq!(classify_site(Some(200), 3_001), SITE_SLOW);
+        assert_eq!(classify_site(Some(399), 9_000), SITE_SLOW);
+        assert_eq!(classify_site(Some(404), 10), SITE_DOWN);
+        assert_eq!(classify_site(Some(500), 10), SITE_DOWN);
+        assert_eq!(classify_site(Some(101), 10), SITE_DOWN);
+        // No answer at all (refused, timed out, bad TLS): down.
+        assert_eq!(classify_site(None, 10), SITE_DOWN);
+    }
+
+    #[test]
+    fn a_missing_address_is_not_set_and_never_down() {
+        assert_eq!(site_status_without_check(""), Some(SITE_NOT_SET));
+        assert_eq!(site_status_without_check("   "), Some(SITE_NOT_SET));
+        assert_eq!(site_status_without_check("https://x.example"), None);
     }
 }
