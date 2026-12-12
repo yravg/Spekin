@@ -51,9 +51,11 @@ export function appConfig(env = {}, home = process.env.HOME, root = process.cwd(
 
 // Environment for the Rust server. It binds loopback, keeps its data under the
 // data root, and knows where the web front lives. It takes no engine URL and no
-// rollout knobs: there is no external engine to hand work to.
+// rollout knobs: there is no external engine to hand work to. The inherited shell
+// environment (PATH above all) is preserved so the child can find its tools.
 export function serverEnv(env = {}, cfg) {
   return {
+    ...env,
     SPEKIN_BIND: `${LOOPBACK}:${cfg.apiPort}`,
     SPEKIN_DATA: cfg.dataRoot,
     SPEKIN_WEB_ORIGIN: `http://${LOOPBACK}:${cfg.webPort}`,
@@ -61,12 +63,16 @@ export function serverEnv(env = {}, cfg) {
 }
 
 // Environment for the web front. It runs in api mode (real data through the
-// proxy) and is told where this install's tailnet token lives, and only there.
+// proxy) and is told where this install's tailnet token and people file live,
+// so the gate can offer the e-mail and passcode sign-in to other devices.
+// The inherited shell environment is preserved the same way as for the server.
 export function webEnv(env = {}, cfg) {
   return {
+    ...env,
     VITE_SPK_DATA: 'api',
     SPK_WEB_PORT: String(cfg.webPort),
     SPK_API_PORT: String(cfg.apiPort),
     SPEKIN_TAILNET_TOKEN_FILE: join(cfg.dataRoot, 'tailnet-token'),
+    SPEKIN_PEOPLE_FILE: join(cfg.dataRoot, 'people.json'),
   };
 }

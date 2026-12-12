@@ -36,4 +36,16 @@ test('the server and the web app get the same ports, and the web app runs in api
   assert.equal(web.VITE_SPK_DATA, 'api');
   assert.deepEqual([web.SPK_WEB_PORT, web.SPK_API_PORT], ['5179', '9179']);
   assert.equal(web.SPEKIN_TAILNET_TOKEN_FILE, join('/h', '.spekin', 'tailnet-token'));
+  assert.equal(web.SPEKIN_PEOPLE_FILE, join('/h', '.spekin', 'people.json'));
+});
+
+test('the helpers keep everything they were handed, including PATH, so the children find their tools', () => {
+  const c = appConfig({}, '/h', '/r');
+  const shell = { PATH: '/bin', HOME: '/home/u' };
+  const server = serverEnv(shell, c);
+  assert.equal(server.PATH, '/bin');
+  assert.equal(server.HOME, '/home/u');
+  const web = webEnv(shell, c);
+  assert.equal(web.PATH, '/bin');
+  assert.equal(web.HOME, '/home/u');
 });
