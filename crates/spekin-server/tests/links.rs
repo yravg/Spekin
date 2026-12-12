@@ -34,8 +34,7 @@ fn free_port() -> u16 {
 async fn start_server(data: &Path) -> (ServerGuard, reqwest::Client, String) {
     let port = free_port();
     let bind = format!("127.0.0.1:{port}");
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/meranti-yard.json");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/meranti-yard.json");
     let child = Command::new(env!("CARGO_BIN_EXE_spekin-server"))
         .env("SPEKIN_DATA", data)
         .env("SPEKIN_FIXTURE", &fixture)
@@ -118,7 +117,11 @@ async fn link_a_folder_in_place_read_it_back_and_refuse_a_missing_one() {
         .expect("detail request");
     assert_eq!(resp.status(), StatusCode::OK, "detail failed");
     let detail: Value = resp.json().await.expect("detail body");
-    assert_eq!(detail["entry"]["link"]["id"], id.as_str(), "detail body: {detail}");
+    assert_eq!(
+        detail["entry"]["link"]["id"],
+        id.as_str(),
+        "detail body: {detail}"
+    );
 
     let resp = client
         .get(format!("{base}/api/links"))
@@ -166,10 +169,7 @@ async fn link_a_folder_in_place_read_it_back_and_refuse_a_missing_one() {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     assert_eq!(records.len(), 1, "link records: {records:?}");
-    assert!(
-        records[0].ends_with(".json"),
-        "link records: {records:?}"
-    );
+    assert!(records[0].ends_with(".json"), "link records: {records:?}");
 
     // Unlinking removes the record and never the folder.
     let resp = client
