@@ -190,7 +190,7 @@ export function LinkFolderDialog(props: { links: LinkedFolders; onClose: () => v
                   onClick={() => void choose()}
                 />
               ) : (
-                <button type="button" className="sp-btn ghost sm" disabled data-picker="off" title={picker ? 'Not available: ' + picker.reason : 'Checking…'}>
+                <button type="button" className="sp-btn ghost sm" disabled data-picker="off" data-feature="LINK" data-does="Opens the folder dialog on the Mac that runs Spekin; off here, the note beside it says why" title={picker ? 'Not available: ' + picker.reason : 'Checking…'}>
                   Choose in Finder…
                 </button>
               )}
