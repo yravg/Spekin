@@ -20,6 +20,8 @@ export interface Screen {
   open: string | null;
   live?: true;
   sample?: true;
+  /** In live mode, outside the demo project, this screen opens as that live screen instead (S36 -> S52). */
+  liveAs?: string;
   after?: true;
 }
 
@@ -48,7 +50,7 @@ export const SCREENS: Screen[] = [
   { n: 'S33', name: 'Review and accept: nitpick pins, stale items and the S08 exact diff', kw: 'review accept pins diff nitpick', open: M + '/design' },
   { n: 'S34', name: 'Coding hand-off', kw: 'hand-off handoff coding zip agent', open: M + '/design' },
   { n: 'S35', name: 'Project shell: eight stages, artifacts, chat and canvas', kw: 'project shell stages chat design', open: M + '/design' },
-  { n: 'S36', name: 'Models and usage: source, local CLI, API key, estimate, ledger and caps', kw: 'models usage credits api key cli ledger caps settings', open: M + '/usage?section=models' },
+  { n: 'S36', name: 'Models and usage: source, local CLI, API key, estimate, ledger and caps', kw: 'models usage credits api key cli ledger caps settings', open: M + '/usage?section=models', liveAs: 'S52' },
   { n: 'S37', name: 'Build contracts and release readiness', kw: 'build contracts release readiness backend evidence', open: M + '/backend?view=contracts' },
   { n: 'S38', name: 'Contextual GenUI panel in chat', kw: 'genui panel chat cards', open: M + '/design' },
   { n: 'S40', name: 'Skills library: free templates, your own copies, GitHub sources that update', kw: 'skills library templates github', open: M + '/spec' },
@@ -88,12 +90,20 @@ export function screenNumber(q: string): string | null {
 export const screenByNumber = (n: string | null | undefined): Screen | undefined => SCREENS.find((s) => s.n === n);
 
 /** The app path that opens a screen, or null when it cannot open here (retired, or live-only without a project). */
-export function screenPath(s: Screen, ctx: { live: boolean; project: string | null }): string | null {
+export function screenPath(s: Screen, ctx: { live: boolean; project: string | null; demo?: boolean }): string | null {
+  const as = liveTarget(s, ctx);
+  if (as !== s) return screenPath(as, ctx);
   if (!s.open) return null;
   if (s.live && !ctx.live) return null;
   if (s.sample && ctx.live) return null;
   if (!s.open.includes('{project}')) return s.open;
   return ctx.project ? s.open.replace('{project}', encodeURIComponent(ctx.project)) : null;
+}
+
+/** The screen that really opens: in live mode, away from the demo project, S36 is the live usage page S52. */
+export function liveTarget(s: Screen, ctx: { live: boolean; demo?: boolean }): Screen {
+  if (!ctx.live || ctx.demo || !s.liveAs) return s;
+  return screenByNumber(s.liveAs) ?? s;
 }
 
 /** The path with `r=<number>` set, so a reload (or a shared link) reopens the screen. */

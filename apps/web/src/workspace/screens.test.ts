@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import lock from './screens.lock.json';
-import { SCREEN_RE, SCREENS, screenNumber, screenPath, withScreenParam } from './screens';
+import { liveTarget, SCREEN_RE, SCREENS, screenNumber, screenPath, withScreenParam } from './screens';
 import { groupPalette, isPaletteKey, pushRecent, rankEntries, rankPalette, toggleFav, type PaletteEntry } from './palette-order';
 
 const canvas = JSON.parse(readFileSync(new URL('../../../../docs/design/spekin-canvas/canvas-states.json', import.meta.url), 'utf8')) as { screen: string }[];
@@ -38,6 +38,16 @@ describe('screen lookup', () => {
     expect(screenNumber(' T1 ')).toBe('T01');
     expect(screenNumber('S99')).toBeNull();
     expect(screenNumber('decision')).toBeNull();
+  });
+  it('S36 opens the live usage page (S52) in live mode, away from the demo project', () => {
+    const s36 = SCREENS.find((x) => x.n === 'S36')!;
+    const demoPath = s36.open;
+    expect(screenPath(s36, { live: true, project: 'hatchpos' })).toBe('/p/hatchpos/usage');
+    expect(liveTarget(s36, { live: true }).n).toBe('S52');
+    expect(screenPath(s36, { live: true, project: 'hatchpos', demo: true })).toBe(demoPath);
+    expect(liveTarget(s36, { live: true, demo: true }).n).toBe('S36');
+    expect(screenPath(s36, { live: false, project: null })).toBe(demoPath);
+    expect(screenPath(s36, { live: true, project: null })).toBeNull();
   });
   it('opens retired and live-only screens only where they exist', () => {
     const s = (n: string) => SCREENS.find((x) => x.n === n)!;

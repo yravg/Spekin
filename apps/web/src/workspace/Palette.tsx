@@ -13,7 +13,7 @@ import { Icon } from '../ui/Icon';
 import { GROUP_LABEL, groupPalette, isPaletteKey, pushRecent, rankPalette, type PaletteEntry } from './palette-order';
 import { useWins, wins } from './win-store';
 import { FloatingWindows } from './FloatingWindows';
-import { SCREENS, screenByNumber, screenNumber, screenPath, withScreenParam } from './screens';
+import { liveTarget, SCREENS, screenByNumber, screenNumber, screenPath, withScreenParam } from './screens';
 
 const RECENT_KEY = 'spk.palette.recent';
 const readList = (key: string): string[] => {
@@ -65,12 +65,14 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
 
   const here = projectInPath(current);
   const project = here && here !== SAMPLE_PROJECT_ID ? decodeURIComponent(here) : (mine[0]?.id ?? null);
+  const demo = here === SAMPLE_PROJECT_ID;
 
   const targets = useMemo(() => {
     const t: Target[] = [];
     for (const s of SCREENS) {
-      const to = screenPath(s, { live, project });
-      if (to) t.push({ entry: { id: 'scr:' + s.n, kind: 'screen', n: s.n, label: s.name, kw: s.kw, fav: favs.includes(s.n), sub: s.live ? 'your project' : undefined }, to: withScreenParam(to, s.n) });
+      const to = screenPath(s, { live, project, demo });
+      const as = liveTarget(s, { live, demo });
+      if (to) t.push({ entry: { id: 'scr:' + s.n, kind: 'screen', n: s.n, label: s.name, kw: s.kw, fav: favs.includes(s.n), sub: s.live || as !== s ? 'your project' : undefined }, to: withScreenParam(to, as.n) });
     }
     t.push({ entry: { id: 'cmd:home', kind: 'command', label: 'Go to Projects home', kw: 'start home' }, to: SPEKIN_HOME });
     t.push({ entry: { id: 'cmd:all', kind: 'command', label: 'Show all projects', kw: 'list projects' }, to: SPEKIN_ALL_PROJECTS });
@@ -80,7 +82,7 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
     const usageAt = live && project ? '/p/' + encodeURIComponent(project) + '/usage' : '/p/' + SAMPLE_PROJECT_ID + '/usage?section=models';
     t.push({ entry: { id: 'set:usage', kind: 'setting', label: 'Models and usage', kw: 'settings models agents credits api key' }, to: usageAt });
     return t;
-  }, [favs, live, mine, project]);
+  }, [demo, favs, live, mine, project]);
 
   const exact = screenNumber(q);
   const exactId = exact && targets.some((t) => t.entry.id === 'scr:' + exact) ? 'scr:' + exact : null;
