@@ -30965,6 +30965,1315 @@
     "later": []
   },
   {
+    "board": "S58-screen-chip-windows.dc.html",
+    "hash": "19b31b7b6cf392c9",
+    "screen": "S58",
+    "features": [
+      "F619",
+      "F620",
+      "F621",
+      "F622",
+      "F623",
+      "F624",
+      "F625",
+      "F101",
+      "F102",
+      "F103",
+      "F104",
+      "F106",
+      "F107",
+      "F108",
+      "F109",
+      "F111",
+      "F112",
+      "F114",
+      "F115",
+      "F421",
+      "F423",
+      "F424",
+      "F425"
+    ],
+    "states": [
+      {
+        "state": "chip",
+        "entry": "Cmd/Ctrl+K › type S05 › Enter.",
+        "data": "apps/web/src/workspace/screens.ts → SCREENS (S05); fixtures/meranti-yard.json → decision log."
+      },
+      {
+        "state": "star",
+        "entry": "Screen chip › click the star.",
+        "data": "Favourites kept on this computer (spk.palette.favourites)."
+      },
+      {
+        "state": "palette",
+        "entry": "Any screen › Cmd/Ctrl+K.",
+        "data": "SCREENS; Recent and Favourites on this computer."
+      },
+      {
+        "state": "number",
+        "entry": "Cmd/Ctrl+K › type S36.",
+        "data": "SCREENS (S36)."
+      },
+      {
+        "state": "window",
+        "entry": "Cmd/Ctrl+K › type S36 › Shift+Enter.",
+        "data": "sample usage (S.USAGE); SCREENS (S36)."
+      },
+      {
+        "state": "min",
+        "entry": "Floating window › Minimise.",
+        "data": "Open windows kept with the link (r=)."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Decision log from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Pitch from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Selects D-003 in the log and opens its detail",
+        "feature": "F424"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Decision log in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Pitch r1 in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Spec · open questions in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "Filters the log to all entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to interview entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to plan entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to kit entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to open questions entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Selects D-001 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-002 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-003 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Opens frame actions: duplicate, compare, hand off",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Summary of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Sources of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Open of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Filters the log to open questions",
+        "feature": "F425"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Unstars this screen: it leaves Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Decision log from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Pitch from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Selects D-003 in the log and opens its detail",
+        "feature": "F424"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Decision log in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Pitch r1 in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Spec · open questions in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "Filters the log to all entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to interview entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to plan entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to kit entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to open questions entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Selects D-001 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-002 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-003 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Opens frame actions: duplicate, compare, hand off",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Summary of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Sources of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Open of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Filters the log to open questions",
+        "feature": "F425"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Unstars this screen: it leaves Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Decision log from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Pitch from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Selects D-003 in the log and opens its detail",
+        "feature": "F424"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Decision log in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Pitch r1 in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Spec · open questions in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "Filters the log to all entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to interview entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to plan entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to kit entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to open questions entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Selects D-001 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-002 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-003 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Opens frame actions: duplicate, compare, hand off",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Summary of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Sources of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Open of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Filters the log to open questions",
+        "feature": "F425"
+      },
+      {
+        "does": "Opens S15 Ticket board: trust-ladder order, slices and locks; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S06 Pitch (Simple); Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S05 Decision log; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S02 Sign-in and legal pages; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S04 Interview; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S07 Spec document at every depth; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens Go to Projects home; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Opens New project; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Unstars this screen: it leaves Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Decision log from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Pitch from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Selects D-003 in the log and opens its detail",
+        "feature": "F424"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Decision log in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Pitch r1 in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Spec · open questions in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "Filters the log to all entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to interview entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to plan entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to kit entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to open questions entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Selects D-001 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-002 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-003 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Opens frame actions: duplicate, compare, hand off",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Summary of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Sources of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Open of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Filters the log to open questions",
+        "feature": "F425"
+      },
+      {
+        "does": "Opens S36 Models and usage: source, local CLI, API key, estimate, ledger and caps; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Unstars this screen: it leaves Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Decision log from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Pitch from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Selects D-003 in the log and opens its detail",
+        "feature": "F424"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Decision log in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Pitch r1 in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Spec · open questions in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "Filters the log to all entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to interview entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to plan entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to kit entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to open questions entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Selects D-001 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-002 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-003 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Opens frame actions: duplicate, compare, hand off",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Summary of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Sources of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Open of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Filters the log to open questions",
+        "feature": "F425"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Minimises the window to the dock at the bottom; the screen keeps its state",
+        "feature": "F623"
+      },
+      {
+        "does": "Fills the work area; press again to restore the size and place",
+        "feature": "F623"
+      },
+      {
+        "does": "Docks the window as a panel on the right of the work area; undock floats it again",
+        "feature": "F623"
+      },
+      {
+        "does": "Closes the window; the screen under it is unchanged",
+        "feature": "F623"
+      },
+      {
+        "does": "Opens S36 as a page in this tab (r=S36); the window closes",
+        "feature": "F622"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S05; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Unstars this screen: it leaves Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload; restores that stage's tabs, viewport, selection and drafts",
+        "feature": "F102"
+      },
+      {
+        "does": "Opens the stage inspector: required artifacts, blockers, evidence and next proposed action for the current stage",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Decision log from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Pitch from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Selects D-003 in the log and opens its detail",
+        "feature": "F424"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Shows Decision log in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Pitch r1 in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows Spec · open questions in the work area; tabs are artifacts, not stages",
+        "feature": "F104"
+      },
+      {
+        "does": "Opens another artifact of this project in a new tab",
+        "feature": "F104"
+      },
+      {
+        "does": "Filters the log to all entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to interview entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to plan entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to kit entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Filters the log to open questions entries; the count stays on the chip",
+        "feature": "F423"
+      },
+      {
+        "does": "Selects D-001 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-002 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Selects D-003 and opens its detail in the inspector",
+        "feature": "F424"
+      },
+      {
+        "does": "Opens frame actions: duplicate, compare, hand off",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Summary of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Sources of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Shows the Open of the selection",
+        "feature": "F108"
+      },
+      {
+        "does": "Filters the log to open questions",
+        "feature": "F425"
+      },
+      {
+        "does": "Restores the window to its last size and place",
+        "feature": "F625"
+      }
+    ],
+    "later": []
+  },
+  {
     "board": "T01-tablet-phone.dc.html",
     "hash": "837a8ffebe3843ff",
     "screen": "T01",

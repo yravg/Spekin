@@ -316,13 +316,21 @@
    "x": 0,
    "y": 96009,
    "w": 1900,
-   "h": 2552,
+   "h": 2208,
    "title": "S48 · OpenDesign at 1024: the rail open",
+   "is_interactive": true
+  },
+  "S58-screen-chip-windows.dc.html": {
+   "x": 0,
+   "y": 98637,
+   "w": 1900,
+   "h": 2115,
+   "title": "S58 · Screen chip, favourite star and floating window",
    "is_interactive": true
   },
   "S49-live-projects.dc.html": {
    "x": 0,
-   "y": 98981,
+   "y": 101172,
    "w": 1900,
    "h": 1903,
    "title": "S49 · Live: Projects home states",
@@ -330,7 +338,7 @@
   },
   "S50-live-project.dc.html": {
    "x": 2020,
-   "y": 98981,
+   "y": 101172,
    "w": 1900,
    "h": 1827,
    "title": "S50 · Live: a project's empty, missing and failed states",
@@ -338,7 +346,7 @@
   },
   "S51-live-design-chat.dc.html": {
    "x": 0,
-   "y": 101004,
+   "y": 103195,
    "w": 1900,
    "h": 1902,
    "title": "S51 · Live: design chat, frame and run states",
@@ -346,7 +354,7 @@
   },
   "S52-live-models.dc.html": {
    "x": 2020,
-   "y": 101004,
+   "y": 103195,
    "w": 1900,
    "h": 1803,
    "title": "S52 · Live: Models and usage states",
@@ -354,7 +362,7 @@
   },
   "S53-live-planning.dc.html": {
    "x": 0,
-   "y": 103026,
+   "y": 105217,
    "w": 1900,
    "h": 1809,
    "title": "S53 · Live: planning run and drafts",
@@ -362,7 +370,7 @@
   },
   "S54-live-element-edit.dc.html": {
    "x": 2020,
-   "y": 103026,
+   "y": 105217,
    "w": 1900,
    "h": 1678,
    "title": "S54 · Live: element edit, takes and review",
@@ -370,7 +378,7 @@
   },
   "S55-live-style.dc.html": {
    "x": 0,
-   "y": 104955,
+   "y": 107146,
    "w": 1900,
    "h": 1858,
    "title": "S55 · Live: references and style",
@@ -378,7 +386,7 @@
   },
   "S56-live-handoff.dc.html": {
    "x": 2020,
-   "y": 104955,
+   "y": 107146,
    "w": 1900,
    "h": 1715,
    "title": "S56 · Live: hand-off and export",
@@ -386,7 +394,7 @@
   },
   "S57-live-devices.dc.html": {
    "x": 0,
-   "y": 106933,
+   "y": 109124,
    "w": 1900,
    "h": 1599,
    "title": "S57 · Live: tablet and phone",
@@ -433,6 +441,7 @@
   "S46-settings-b.dc.html",
   "S47-community-search.dc.html",
   "S48-od-1024.dc.html",
+  "S58-screen-chip-windows.dc.html",
   "S49-live-projects.dc.html",
   "S50-live-project.dc.html",
   "S51-live-design-chat.dc.html",
@@ -544,7 +553,14 @@
   },
   "t14": {
    "x": 0,
-   "y": 98681,
+   "y": 98337,
+   "text": "Workspace",
+   "kind": "title1",
+   "maxW": 1600
+  },
+  "t15": {
+   "x": 0,
+   "y": 100872,
    "text": "Spekin live mode (captured)",
    "kind": "title1",
    "maxW": 1600
