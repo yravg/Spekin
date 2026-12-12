@@ -105,7 +105,7 @@ process.on('exit', () => {
 
 const inUse = (port) =>
   new Promise((resolve) => {
-    const socket = require('node:net').connect({ port, host: LOOPBACK });
+    const socket = connect({ port, host: LOOPBACK });
     socket.once('connect', () => (socket.destroy(), resolve(true)));
     socket.once('error', () => resolve(false));
   });
