@@ -4,7 +4,7 @@ Only this lane edits this file. Write here before you stop working.
 
 ## IMP-76 to IMP-83 · Linked projects reaching Deployed (core lane, Claude Opus 5.5 worker) — 12 Dec 2026
 
-**Status:** `open` (being built; see the handoff for each ticket's state). **Spec:** PR #168, `docs/handoff/incoming/2026-12-11-claude-linked-projects-deployed.md` on branch `claude/linked-projects-deployed-spec` (the owner accepted it on 12 Dec). **Handoff:** [docs/handoff/linked-deployed.md](../linked-deployed.md).
+**Status:** tickets 01 to 07 `done, part open` (PRs #169 to #175; only the inherited CI parity step fails); IMP-83 (ticket 08) `blocked` on boards. State per ticket: the handoff. **Spec:** PR #168, `docs/handoff/incoming/2026-12-11-claude-linked-projects-deployed.md` on branch `claude/linked-projects-deployed-spec` (the owner accepted it on 12 Dec). **Handoff:** [docs/handoff/linked-deployed.md](../linked-deployed.md).
 **Base:** `feat/import-existing-project` (fmt commit `f326ef9` on top of `4ab9ae7`). There is one PR per ticket. They are stacked in ticket order and every PR's base is `feat/import-existing-project`, so merge them in order, with merge commits.
 
 | Card | Ticket | What | Branch |

@@ -6,27 +6,43 @@
 Repo yravg/Spekin. Continue "linked projects reaching Deployed" (cards IMP-76 to IMP-83).
 Read first: AGENTS.md, docs/handoff/linked-deployed.md (this file), the card in docs/handoff/lanes/core.md,
 and the spec docs/handoff/incoming/2026-12-11-claude-linked-projects-deployed.md on branch
-claude/linked-projects-deployed-spec (PR #168).
-The base branch is feat/import-existing-project. There is one PR per ticket, stacked in ticket order
-(lnk-01-releases ... lnk-07-relink), and every PR's base is feat/import-existing-project.
-Next step: the first row below that is not done.
-Checks that must pass for each PR: cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings;
-cargo test --workspace; npm run check:contracts (after cargo test, commit packages/contracts/src/generated);
-npm run typecheck. Never push to main, never force push, do not merge.
+claude/linked-projects-deployed-spec (PR #168). ADR docs/adr/0011-linked-repository-writeback.md (PR #174).
+Tickets 01 to 07 are built: PRs #169 to #175, stacked in that order, every PR based on
+feat/import-existing-project. Check out lnk-07-relink to have all of them.
+Next step: the lead reviews and merges #169 → #175 in order (merge commits) once the parity-gate question
+(below) is settled; then ticket 08 (screens) once its boards exist.
+Checks that must pass: cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings;
+cargo test --workspace; npm run check:contracts (commit packages/contracts/src/generated after cargo test);
+npm run gate. Never push to main, never force push, do not merge without the lead.
 ```
 
-## Status
+## Status (12 Dec 2026)
 
 | Ticket | Card | Branch | PR | State | Evidence |
 |---|---|---|---|---|---|
-| 01 Release list | IMP-76 | `lnk-01-releases` | – | open | – |
-| 02 Stage move | IMP-77 | `lnk-02-stage` | – | open | – |
-| 03 Live check | IMP-78 | `lnk-03-live` | – | open | – |
-| 04 Override | IMP-79 | `lnk-04-override` | – | open | – |
-| 05 Summary | IMP-80 | `lnk-05-summary` | – | open | – |
-| 06 Safe push + ADR 0011 | IMP-81 | `lnk-06-push` | – | open | – |
-| 07 Relink | IMP-82 | `lnk-07-relink` | – | open | – |
-| 08 Screens | IMP-83 | – | – | blocked (needs boards) | – |
+| fmt | – | `feat/import-existing-project` | – | done | `f326ef9` "style: cargo fmt" (24 diffs, 4 files), pushed fast-forward on `4ab9ae7` |
+| 01 Release list | IMP-76 | `lnk-01-releases` | #169 | done, part open | head `05185ba`; gate exit 0; CI web + state-gate pass, rust fails only the inherited parity step |
+| 02 Stage move | IMP-77 | `lnk-02-stage` | #170 | done, part open | head `05ec05a`; gate exit 0; same CI picture |
+| 03 Live check | IMP-78 | `lnk-03-live` | #171 | done, part open | head `9cbd3a6`; gate exit 0; same CI picture |
+| 04 Override | IMP-79 | `lnk-04-override` | #172 | done, part open | head `83da12a`; gate exit 0; same CI picture |
+| 05 Summary | IMP-80 | `lnk-05-summary` | #173 | done, part open | head `46520b1`; gate exit 0; same CI picture |
+| 06 Safe push + ADR 0011 | IMP-81 | `lnk-06-push` | #174 | done, part open | head `7026e89`; gate exit 0; same CI picture; ADR 0011 `proposed`, the lead accepts on merge |
+| 07 Relink | IMP-82 | `lnk-07-relink` | #175 | done, part open | see PR #175; two owner questions below |
+| 08 Screens | IMP-83 | – | – | blocked | needs boards: Deployed view (summary, Released, Live), folder banner, push prompt |
+
+"Part open" for every PR: the CI `rust` job's last step, "Parity gate (ported API groups)", fails on the base branch itself. `tools/parity/*.mjs` import `daemonEnv` from `tools/app/lib.mjs`, and the revert `d58d1ab` (ADR 0010) removed it. The lead chose to leave it for now (12 Dec) and has asked the owner whether to drop the CI step or restore the export. Every other CI step passes.
+
+## API added (all under `/api/links/{id}`, Rust only)
+
+| Route | Ticket | What |
+|---|---|---|
+| `GET releases` | 01 | `vX.Y` / `vX.Y.Z` tags, newest version first, with commit, date, notes |
+| `GET` (detail) and `POST /api/links` (refresh) | 02 | Run the forward-only move into `deploy` (one `stage_move` audit entry) |
+| `POST live/check` | 03 | One request, no redirect, 10 s timeout: up (≤ 3 s), slow, down, not_set |
+| `PUT` / `DELETE live/override` | 04 | Owner's status, kept until cleared |
+| `GET summary` | 05 | Site status (with the override flag), latest release, last push, uncommitted changes |
+| `POST git/push` | 06 | Takes `{branch, ahead}`, pushes the current branch to its own upstream only, never forced |
+| `POST relink` | 07 | New folder, same repository (shared root commit), keeps the id and history |
 
 ## Owner rulings used
 
@@ -35,6 +51,27 @@ npm run typecheck. Never push to main, never force push, do not merge.
 - Open question 4: "last push" is the commit time of the newest commit on the upstream (remote-tracking) branch. Spekin records no push time of its own.
 - Open question 2 (which lane owns linked-project files) is not settled. This work is filed in the core lane because every ticket is Rust only.
 
+## Open decisions (recommendation first)
+
+1. **Parity gate step on `feat/import-existing-project`:** (A) leave it as is (the lead's choice for now), (B) drop the CI step, because ADR 0010 removed the engine it compares against, or (C) restore `daemonEnv`. Asked of the owner by the lead.
+2. **Relink of a plain folder (not git):** refused today (`not_same_repo`). Recommendation: keep it refused.
+3. **Relink of a link that never learned its repository (`repo_unknown`):** refused. Recommendation: keep it refused; unlink and link again as the fallback.
+4. **Live check timeout:** 10 s (`LIVE_TIMEOUT`). The spec gives no number.
+5. **ADR 0011:** `proposed`. The lead marks it accepted when #174 merges.
+
+## Known failures and not checked
+
+- The CI parity step (above).
+- Not tried: real SSH/HTTPS remotes and credentials, a real public site or HTTPS certificate, shallow clones for Relink, git versions other than macOS's and the CI runner's.
+- The web runtime list `AUDIT_ACTIONS` in `apps/web/src/data/api.ts` lacks `stage_move` (and `export`). That is left for ticket 08.
+
 ## Not built here
 
 Any screen (ticket 08, waiting for boards), background site checks, more than one site, deploying, and creating remote branches or setting upstreams.
+
+## How to run the tests for this work
+
+```sh
+cargo test -p spekin-core --lib linked
+cargo test -p spekin-server --test links_deployed   # needs git on PATH; makes its own repos in temp dirs
+```
