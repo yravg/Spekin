@@ -503,6 +503,60 @@ fn parse_json_tasks(content: &str) -> Vec<LinkedTaskItem> {
     items
 }
 
+/// One release of a linked project: a git tag shaped `vX.Y` or `vX.Y.Z` (owner, 11 Dec 2026).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LinkedRelease {
+    /// The tag name exactly as git has it, for example `v1.2.0`.
+    pub tag: String,
+    /// The full id of the commit the tag points at.
+    pub commit: String,
+    /// UTC Unix seconds: the tagger date of an annotated tag, the commit date of a lightweight one.
+    pub date: i64,
+    /// An annotated tag's message; empty for a lightweight tag.
+    pub notes: String,
+}
+
+/// Body of `GET /api/links/{id}/releases`: every release, newest version first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReleasesResponse {
+    pub releases: Vec<LinkedRelease>,
+}
+
+/// The version a tag names, when the whole name is `v<int>.<int>` or `v<int>.<int>.<int>`.
+/// `vX.Y` reads as `vX.Y.0`. Anything else (`v1.2-beta`, `release-1`, `1.2.3`) is not a release.
+pub fn release_version(tag: &str) -> Option<(u64, u64, u64)> {
+    let rest = tag.strip_prefix('v')?;
+    let parts: Vec<&str> = rest.split('.').collect();
+    if !(2..=3).contains(&parts.len()) {
+        return None;
+    }
+    let mut numbers = [0u64; 3];
+    for (slot, part) in numbers.iter_mut().zip(&parts) {
+        if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        *slot = part.parse().ok()?;
+    }
+    Some((numbers[0], numbers[1], numbers[2]))
+}
+
+/// Keep only the tags that are releases, newest version first; equal versions (`v2.0` and
+/// `v2.0.0`) are ordered by tag date, newest first, then by name so the order is stable.
+pub fn releases_from_tags(tags: Vec<LinkedRelease>) -> Vec<LinkedRelease> {
+    let mut releases: Vec<((u64, u64, u64), LinkedRelease)> = tags
+        .into_iter()
+        .filter_map(|t| release_version(&t.tag).map(|v| (v, t)))
+        .collect();
+    releases.sort_by(|(va, a), (vb, b)| {
+        vb.cmp(va)
+            .then_with(|| b.date.cmp(&a.date))
+            .then_with(|| b.tag.cmp(&a.tag))
+    });
+    releases.into_iter().map(|(_, r)| r).collect()
+}
+
 /// Pull one top-level string field out of a JSON object, for the `homepage` read above. Tolerant
 /// on purpose: a broken manifest simply confirms nothing.
 fn json_string_field(content: &str, field: &str) -> Option<String> {
@@ -603,5 +657,66 @@ mod tests {
         assert!(is_task_file("TODO.MD"));
         assert!(!is_task_file("README.md"));
         assert!(is_task_file("docs/tasks.md"));
+    }
+
+    fn tag(name: &str, commit: &str, date: i64, notes: &str) -> LinkedRelease {
+        LinkedRelease {
+            tag: name.to_string(),
+            commit: commit.to_string(),
+            date,
+            notes: notes.to_string(),
+        }
+    }
+
+    #[test]
+    fn only_vx_y_and_vx_y_z_tags_are_releases() {
+        assert_eq!(release_version("v1.2"), Some((1, 2, 0)));
+        assert_eq!(release_version("v1.2.3"), Some((1, 2, 3)));
+        assert_eq!(release_version("v10.0.12"), Some((10, 0, 12)));
+        for not_a_release in [
+            "v1.2-beta",
+            "release-1",
+            "1.2.3",
+            "v1",
+            "v1.2.3.4",
+            "V1.2",
+            "v1..2",
+            "v1.2.",
+            "v.1.2",
+            "v1.+2",
+            "v1.2 ",
+            "",
+        ] {
+            assert_eq!(release_version(not_a_release), None, "{not_a_release}");
+        }
+    }
+
+    #[test]
+    fn releases_are_filtered_and_ordered_newest_version_first() {
+        let tags = vec![
+            tag("v1.2", "aaa", 100, ""),
+            tag("v1.10.0", "bbb", 50, "big one"),
+            tag("v1.2-beta", "ccc", 300, ""),
+            tag("release-1", "ddd", 400, ""),
+            tag("1.2.3", "eee", 500, ""),
+            tag("v1.9.9", "fff", 200, ""),
+            tag("v0.1", "ggg", 10, ""),
+        ];
+        let releases = releases_from_tags(tags);
+        let names: Vec<&str> = releases.iter().map(|r| r.tag.as_str()).collect();
+        // Semantic order, not string order: 1.10.0 is newer than 1.9.9.
+        assert_eq!(names, ["v1.10.0", "v1.9.9", "v1.2", "v0.1"]);
+        assert_eq!(releases[0].notes, "big one");
+        assert_eq!(releases[0].commit, "bbb");
+    }
+
+    #[test]
+    fn equal_versions_are_ordered_by_tag_date_newest_first() {
+        let releases = releases_from_tags(vec![
+            tag("v2.0", "old", 100, ""),
+            tag("v2.0.0", "new", 200, ""),
+        ]);
+        let names: Vec<&str> = releases.iter().map(|r| r.tag.as_str()).collect();
+        assert_eq!(names, ["v2.0.0", "v2.0"]);
     }
 }

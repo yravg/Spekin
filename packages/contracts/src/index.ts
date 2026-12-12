@@ -184,4 +184,6 @@ export type { LinkedStage } from './generated/LinkedStage';
 export type { LinkedTaskFile } from './generated/LinkedTaskFile';
 export type { LinkedTaskItem } from './generated/LinkedTaskItem';
 export type { LinksResponse } from './generated/LinksResponse';
+export type { ReleasesResponse } from './generated/ReleasesResponse';
+export type { LinkedRelease } from './generated/LinkedRelease';
 export type { UnlinkResponse } from './generated/UnlinkResponse';
