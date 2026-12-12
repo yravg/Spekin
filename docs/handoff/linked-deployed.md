@@ -27,7 +27,7 @@ npm run gate. Never push to main, never force push, do not merge without the lea
 | 05 Summary | IMP-80 | `lnk-05-summary` | #173 | merged | merge `d58f35d`; gate exit 0; CI green |
 | 06 Safe push + ADR 0011 | IMP-81 | `lnk-06-push` | #174 | merged | merge `4f30c41`; gate exit 0; CI green; ADR 0011 `accepted` |
 | 07 Relink | IMP-82 | `lnk-07-relink` | #175 | merged | merge commit of PR #175 (merge, not squash); gate exit 0; CI green; owner rulings of 12 Dec built (plain folders and old links accepted) |
-| 08 Screens | IMP-83 | `s59-linked-project` | – | blocked | board S59 drawn 12 Dec (stages, a file, Deployment summary and releases, push confirm, folder not found; F626 to F635), waiting for the owner's approval; home-page cards, Recent and the link dialog are built (see `live-demos-link.md`) |
+| 08 Screens | IMP-83 | main | – | done | board S59 (approved 12 Dec) built 13 Dec: `/l/:link` with stages, files, tasks, Deployment (summary, releases, live check, override), Commit, Push confirm and Folder not found (Relink, Unlink); see `live-demos-link.md` |
 
 All seven merged on 12 Dec 2026 with the owner's approval, each once green. The CI parity step was dropped first by PR #176 (`186e5d9`), because ADR 0010 removed the engine it compared against.
 

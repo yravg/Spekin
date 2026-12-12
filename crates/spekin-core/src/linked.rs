@@ -951,6 +951,38 @@ fn json_string_field(content: &str, field: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// One commit the push would send: on the current branch, not yet on its upstream.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OutgoingCommit {
+    /// Short hash, as git abbreviates it.
+    pub hash: String,
+    /// The commit's first line.
+    pub subject: String,
+}
+
+/// Body of `GET /api/links/{id}/git/outgoing`: the commits Push would send, newest first. Empty
+/// when the branch has no upstream, is level with it, or the folder is not a repository.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct OutgoingResponse {
+    pub commits: Vec<OutgoingCommit>,
+}
+
+/// Read `git log --format=%h%x09%s` output into commits; lines without a tab are skipped.
+pub fn parse_outgoing(text: &str) -> Vec<OutgoingCommit> {
+    text.lines()
+        .filter_map(|line| {
+            let (hash, subject) = line.split_once('\t')?;
+            let hash = hash.trim();
+            (!hash.is_empty()).then(|| OutgoingCommit {
+                hash: hash.to_string(),
+                subject: subject.trim().to_string(),
+            })
+        })
+        .collect()
+}
+
 /// One name a folder could be linked under, and where it was read (`GET /api/links/suggest`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -1714,5 +1746,16 @@ mod tests {
         );
         assert_eq!(remote_repo_name("/srv/git/tools").as_deref(), Some("tools"));
         assert_eq!(remote_repo_name("").as_deref(), None);
+    }
+
+    #[test]
+    fn parse_outgoing_reads_hash_and_subject() {
+        let got = parse_outgoing(
+            "9c1d2e0\tWeekly digest: draft template\n5aa7b31\tTonnage per crane\n\nnoise\n",
+        );
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].hash, "9c1d2e0");
+        assert_eq!(got[1].subject, "Tonnage per crane");
+        assert!(parse_outgoing("").is_empty());
     }
 }

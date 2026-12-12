@@ -192,6 +192,8 @@ export type { NameCandidate } from './generated/NameCandidate';
 export type { NameSuggestion } from './generated/NameSuggestion';
 export type { FolderPick } from './generated/FolderPick';
 export type { FolderPicker } from './generated/FolderPicker';
+export type { OutgoingCommit } from './generated/OutgoingCommit';
+export type { OutgoingResponse } from './generated/OutgoingResponse';
 export type { SiteOverrideRequest } from './generated/SiteOverrideRequest';
 export type { SiteStatusView } from './generated/SiteStatusView';
 export type { ReleasesResponse } from './generated/ReleasesResponse';

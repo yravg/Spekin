@@ -10,6 +10,7 @@ import { LiveProjectsHome, type LiveHomeView } from './projects/LiveProjectsHome
 import { odOwnsHome, SPEKIN_HOME } from './home-path';
 import { isLiveProject, LiveProjectShell, type LiveView } from './shell/LiveProjectShell';
 import { AppFrame } from './workspace/Palette';
+import { LinkedProjectScreen } from './linked/LinkedProjectScreen';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -74,6 +75,8 @@ export const routes: RouteObject[] = [
   { path: '/privasi', element: <SignInScreen page="privacy" /> },
   // S04 is a demo screen in live mode too (gaps canvas parity, 12 Dec 2026): its states read the sample only.
   { path: '/new/interview', element: <InterviewScreen mode="new" /> },
+  // S59 Linked project (approved 12 Dec 2026): a folder linked in place; ?stage= and ?file= pick the view.
+  { path: '/l/:link', element: <LinkedProjectScreen /> },
   { path: '/p/:project/planning', element: project(<PlanningRoute />, { stage: 'planning' }) },
   { path: '/skills', element: sampleOnly(<Navigate to={'/p/' + SAMPLE_PROJECT_ID + '/spec'} replace />) },
   { path: '/p/:project/testing/report', element: project(<ProjectShell reportView />, { stage: 'testing' }) },

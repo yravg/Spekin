@@ -5,13 +5,11 @@
 ```
 Repo yravg/Spekin, branch main (owner rule 12 Dec: push to main, never force; npm run gate before each push;
 then put the live checkout on main and restart it, commands below). Read AGENTS.md, then this file.
-Done on main: linked cards with stage dots and "n of 8 ready", linked folders in Recent, Choose in Finder and
-suggested names in Link a folder (0e2fb85, 1d92218); feat/import-existing-project merged (cdf888c).
-Waiting: board S59 (linked project screen) on branch s59-linked-project, drawn on top of gap-s58-board (#185).
-Next step: when #185 is on main, rebase s59-linked-project onto main (only unpushed commits), rerun
-npm run canvas:build, single.mjs S59, canvas:states, sync:design and the gate, push to main. When Enrico approves
-S59, build it test first (route /l/:link, F626 to F635), make the linked card's thumb and name and its Recent
-entry open it, flip S59 to openable in apps/web/src/workspace/screens.ts.
+Done on main: linked cards with stage dots, linked folders in Recent, Choose in Finder and suggested names
+(0e2fb85, 1d92218); feat/import-existing-project merged (cdf888c); board S59 and the S59 screen (route
+/l/:link, apps/web/src/linked/LinkedProjectScreen.tsx, F626 to F635), opened from the card, Recent and Open project.
+Next step: none required. Open choices: Set status and Commit are small inline controls the board did not draw;
+the sample-mode rail's Link a folder lands on sample All projects (the sample home has no Link dialog).
 Checks: npm run gate (exit 0); the browser proof below at 1440x900 and 2040x936 (0 page errors, 0 overflow).
 ```
 
@@ -32,7 +30,8 @@ Checks: npm run gate (exit 0); the browser proof below at 1440x900 and 2040x936 
 | Linked card shows stage status | done | `0e2fb85`: `LinkedCard` in `apps/web/src/projects/LinkFolder.tsx` draws the eight dots from `GET /api/links/{id}/summary` `current_stage` (earlier stages ready, current in progress, Deployment with the site up ready: `stageTones` in `apps/web/src/data/links.ts`), "n of 8 ready", "Pushed <date>" (or "Updated") and "You" |
 | Linked folders in Recent | done | `0e2fb85`: rail Recent mixes your projects (created) and linked folders (record updated), newest first, five at most; a linked entry shows its card on All projects (it opens S59 once built) |
 | Choose in Finder and name suggestion | done | Rust: `GET/POST /api/folders/pick` (osascript choose folder, 5 min limit, one at a time, `SPEKIN_FOLDER_PICKER=off` or a stub program), `GET /api/folders/suggest-name` (`name_candidates` in spekin-core: package.json, Cargo.toml, git remote, folder). Tests `crates/spekin-server/tests/link_folder_dialog.rs` (3), core 3, web 6 new. When the dialog is off the UI says so and keeps paste-a-path. Gate exit 0 (vitest 609, cargo 833/0) |
-| Open a linked project | done, part open | no existing screen fits (`LiveProjectShell` opens engine projects via `projects.open`); board S59 drawn, 5 states, F626-F635: `docs/design/spekin-canvas/project/S59-linked-project.dc.html`, offline `docs/design/spekin-canvas/offline/S59-linked-project.html`, branch `s59-linked-project` (`97ad5ff`). Not built: waits for Enrico. Until then the card's thumb is `data-later` |
+| Open a linked project | done | board S59 approved 12 Dec and built 13 Dec as drawn: `/l/:link`, `apps/web/src/linked/LinkedProjectScreen.tsx`, view model and sources `apps/web/src/data/linked-project.ts`, Rust `GET /api/links/{id}/git/outgoing`. Shared sample `docs/design/spekin-canvas/sample/parts/linked.mjs` (board and app). State gate S59 5/5 (max pixel diff 0.01 %), checked gate 168/168; vitest 8 new S59 tests |
+| S59 live proof (13 Dec, live checkout `b1962bd`) | done | `node tools/e2e/live/linked-project-proof.cjs milestonium <out>` at 1440x900 and 2040x936: start page > Projects > Milestonium card opens `/l/milestonium` (its Recent entry marked current); Stages (Testing), A file (read-only, 7 lines), Deployment (site Up, checked, no release, last push, 15 uncommitted), Push confirm (filled by two answered reads, confirm never pressed, 0 push requests, dialog inside the window), Folder not found on a throwaway link, then Unlink removed it; 0 page errors, 0 console errors, 0 HTTP errors, 0 px overflow in every state. Local Qwen4 (127.0.0.1:8089) checked the result JSON against the criteria independently: OVERALL PASS |
 | Live checkout on `1d92218` | done | `launchctl kickstart -k gui/$(id -u)/com.yravg.spekin.app`; web 200; `GET /api/folders/pick` → available; suggest-name for Milestonium → yravgMilestone (git remote), Milestonium (folder) |
 | Browser proof (linked work) at 1440x900 and 2040x936, live app | done | Milestonium in Recent (first, newest), click shows its card focused; 8 dots, "0 of 8 ready" (its current stage is Planning: no release tag yet), "Pushed 12 Dec 2026", "You"; Choose in Finder fills the path (the OS dialog answered by the test, never opened on screen); name suggested "yravgMilestone", chip "Milestonium" sets it; fallback text when the dialog is off; 0 page errors, 0 console errors, 0 px overflow on home, All projects and the dialog |
 
@@ -57,7 +56,9 @@ live app; it prints one JSON result per viewport (1440x900, 2040x936) and writes
 
 ## Open decisions
 
-- **S59 linked project screen.** Approve the board (recommendation: approve as drawn; build Stages, A file and Folder not found first, then Deployment and Push).
+- **Scanner reads nested agent worktrees.** Milestonium's link counts files under `.claude/worktrees/…` (5,310 in Testing, about 30 duplicate task lists), because `IGNORE_DIRS` in `crates/spekin-server/src/linked.rs` does not skip `.claude`. Recommendation: add `.claude` (and `.worktrees`) to `IGNORE_DIRS`, then Refresh the link.
+- **Undrawn small controls on S59.** Set status (a menu of Up, Slow, Down, Clear), Commit (an inline message box), Write a summary (a text box) and Relink (a path dialog) use existing classes; the board drew only their buttons. Recommendation: keep; draw them on S59 if they should look different.
+
 - **Which suggested name comes first.** The rule asked for is package.json, Cargo.toml, git remote, then folder; for Milestonium that puts "yravgMilestone" (the remote) before "Milestonium" (the folder). Recommendation: keep the order; the folder name is one click away as a chip.
 
 - **Draw the demo strip on S27.** Recommendation: add a "Demo projects" state to the S27 board so the harness covers it.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { sampleData, type IntakeThumb, type RecentlyDeleted, type SampleIntakeProject, type StageTone } from '../data/source';
 import { useData, useDataRead } from '../data/provider';
 const { INTAKE_COMPOSER, INTAKE_DELETED, INTAKE_NEW, INTAKE_PROJECTS, INTAKE_SWITCH_ORDER, MODEL, PROJECT, STAGES, USAGE } = sampleData;
@@ -453,8 +453,10 @@ export function ProjectsHome({ initialView = 'home' }: { initialView?: 'home' | 
       [],
     ).value ?? { ids: [], daysLeft: {} };
 
-  const [view, setView] = useState<'home' | 'all' | 'first' | 'restore'>(initialView);
-  const [overlay, setOverlay] = useState<'none' | 'switch' | 'create'>('none');
+  // S59 (Linked project) sends people here with what to open: the create dialog or Recently deleted.
+  const asked = (useLocation().state ?? {}) as { dialog?: 'new' | 'link'; view?: 'restore' };
+  const [view, setView] = useState<'home' | 'all' | 'first' | 'restore'>(asked.view ?? initialView);
+  const [overlay, setOverlay] = useState<'none' | 'switch' | 'create'>(asked.dialog === 'new' ? 'create' : 'none');
   const [deletedView, setDeletedView] = useState<RecentlyDeleted | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const deletedNow = deletedView ?? deleted;

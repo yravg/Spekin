@@ -836,3 +836,27 @@ export declare const ENH_SHORTCUT: string;
 export declare const ENH_BLOCKED: SampleEnhanceBlockedVariant[];
 
 // Everything else the boards use is exported too; declare it here before use.
+
+// S59 Linked project sample (parts/linked.mjs).
+export interface SampleLinkedFolder {
+  id: string;
+  name: string;
+  path: string;
+  present: boolean;
+  current_stage: string;
+  updated_at: number;
+  git: { branch: string; upstream: string; ahead: number; files: string[] } | null;
+  outgoing: { hash: string; subject: string }[];
+  site: { status: string; overridden: boolean; response_ms: number; url: string; checked: number };
+  last_push: number | null;
+  releases: { tag: string; commit: string; date: number; notes: string }[];
+  stages: Record<string, string[]>;
+  summaries: Record<string, string>;
+  tasks: { path: string; items: { text: string; done: boolean }[] }[];
+  contents: Record<string, string>;
+}
+export interface SampleLinked {
+  projects: { id: string; name: string; createdAt: number }[];
+  links: SampleLinkedFolder[];
+}
+export declare const LINKED: SampleLinked;
