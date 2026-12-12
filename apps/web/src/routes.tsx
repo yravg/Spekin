@@ -72,7 +72,8 @@ export const routes: RouteObject[] = [
   { path: '/masuk', element: <SignInScreen page="signin" /> },
   { path: '/syarat', element: <SignInScreen page="terms" /> },
   { path: '/privasi', element: <SignInScreen page="privacy" /> },
-  { path: '/new/interview', element: sampleOnly(<InterviewScreen mode="new" />) },
+  // S04 is a demo screen in live mode too (gaps canvas parity, 12 Dec 2026): its states read the sample only.
+  { path: '/new/interview', element: <InterviewScreen mode="new" /> },
   { path: '/p/:project/planning', element: project(<PlanningRoute />, { stage: 'planning' }) },
   { path: '/skills', element: sampleOnly(<Navigate to={'/p/' + SAMPLE_PROJECT_ID + '/spec'} replace />) },
   { path: '/p/:project/testing/report', element: project(<ProjectShell reportView />, { stage: 'testing' }) },
