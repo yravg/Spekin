@@ -453,7 +453,8 @@ async fn every_other_start_is_left_to_the_daemon() {
         "---\nname: gate crew\n---\n",
     )
     .expect("entry");
-    // OD-B19 (card 3c): personal memory is composed; chat memory extraction stays the daemon's.
+    // OD-B19 (card 3c) & OD-B22: personal memory and default ("Same as chat") chat memory
+    // extraction are Rust's; a custom extraction provider override stays the daemon's.
     assert_eq!(served(&on, &body).await["served"], json!(true), "memory");
     std::fs::write(
         od.join("memory/.config.json"),
@@ -462,8 +463,18 @@ async fn every_other_start_is_left_to_the_daemon() {
     .expect("config");
     assert_eq!(
         served(&on, &body).await["served"],
+        json!(true),
+        "default chat memory extraction is Rust's (OD-B22)"
+    );
+    std::fs::write(
+        od.join("memory/.config.json"),
+        r#"{"chatExtractionEnabled":true,"extraction":{"provider":"openai","apiKey":"test-meranti"}}"#,
+    )
+    .expect("custom extraction config");
+    assert_eq!(
+        served(&on, &body).await["served"],
         json!(false),
-        "memory extraction"
+        "custom memory extraction provider override stays the daemon's"
     );
     std::fs::remove_file(od.join("memory/.config.json")).expect("config gone");
     std::fs::remove_file(od.join("memory/gate_crew.md")).expect("entry gone");

@@ -101,10 +101,14 @@ echo -n '<passcode of 12+ chars>' | npm run -s people -- set <e-mail>   # choose
 npm run people -- list | disable <e-mail> | enable <e-mail> | remove <e-mail>
 ```
 
-**Going live:** the running app (`com.yravg.spekin.app`) runs the main checkout. After #165 is merged:
+**Going live (done, 10 Dec 2026):** #165 merged as `276c174`; the main checkout was pulled and the app restarted:
 `git -C ~/Developer/github/yravg/Spekin pull --ff-only && launchctl kickstart -k gui/$(id -u)/com.yravg.spekin.app`
-(the restart gives the web server `SPEKIN_PEOPLE_FILE`). Until then the live address is locked by the `?spk=` token
-link only (401 for everything else, measured below).
+(the restart gives the web server `SPEKIN_PEOPLE_FILE`). Enrico was added the same day with
+`npm run people -- add <his e-mail>` (his e-mail taken from Clausarium's people list); the passcode was printed once,
+handed to him privately, and reset once more before delivery — it is written down nowhere in this repo.
+The app itself starts at login via LaunchAgent `com.yravg.spekin.app` (`tools/app/install-mac.sh`); to run it by
+hand whenever needed: `cd ~/Developer/github/yravg/Spekin && npm run app` (from any other directory it fails
+with ENOENT — that is what happened on 10 Dec).
 
 Token link, for the owner: `echo "https://spekin.tail314bf8.ts.net/?spk=$(cat ~/.spekin/tailnet-token)"` (keep private;
 `npm run app -- --new-tailnet-token` locks every old link and cookie).
@@ -131,8 +135,8 @@ for Spekin too, behind the same kind of sign-in. Clausarium was not changed.
 | Funnel :443 -> 5173 | done | `serve status`: "Funnel on"; public DNS 103.84.155.153 |
 | Live lock from the internet (main's token gate) | done | via the public ingress: 20 paths (`/`, `/src/main.tsx`, `/@fs/etc/hosts`, `/node_modules/.vite/...`, `/api/*`, `/od/api/*`, `/od-web`, `/od-media`, `/.env`, ...) and POST `/api/projects` all 401; wrong `?spk=` 401; forged cookie 401; right `?spk=` 302 then 200 |
 | Live browser | done | headless Chromium 1440x900 with the token link: `/onboarding`, 0 page/console errors, 0 px overflow |
-| Per-person sign-in (PR #165) | done, part open | 35 gate tests + 3 CLI tests; full `npm run gate` exit 0; browser on the branch build: form 401, wrong passcode 401 "Wrong e-mail or passcode.", right passcode in (cookie HttpOnly/Secure/Strict), 0 app errors, sign-out back to the form. **Open:** live only after merge + restart (above), and Enrico adds himself with `npm run people -- add` |
-| Hub card | done | served HTML `href='https://spekin.tail314bf8.ts.net/'`, `Cache-Control: no-cache` |
+| Per-person sign-in (PR #165) | done | 35 gate tests + 3 CLI tests; full `npm run gate` exit 0. **Live from the public ingress, 10 Dec after merge + restart:** `/` 401 with the "Sign in to Spekin" form; wrong passcode 401 "Wrong e-mail or passcode."; right passcode 303 → `spk_user` cookie (HttpOnly/Secure/Strict) → 200, app renders at `/onboarding`; bare `/api/projects`, `/api/health`, `/od/api/health`, `/od/api/agents` all 401; sign-out clears the cookie and the address locks again (401); real Chromium through the whole flow: 0 page/console errors. Enrico is in the people file (added 10 Dec, e-mail from Clausarium's list; passcode delivered privately, never written here) |
+| Hub card | done | served HTML `href='https://spekin.tail314bf8.ts.net/'`, `Cache-Control: no-cache`; subtitle updated 10 Dec from "tailnet only" to "e-mail + passcode sign-in" (`~/.hermes/scripts/hub_build.py`, outside git) |
 
-Not checked: a sign-in from a real outside network (China) on the live address (needs the merge); Tailscale ACLs for
+Not checked: a sign-in from a real outside network (China) on the live address; Tailscale ACLs for
 other users; `edm_ensure.sh on` matches a hand-started hub by `http.server 5541`, which no longer matches.
