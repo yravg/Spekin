@@ -8,9 +8,8 @@ docs/design/gaps-canvas/README.md. The boards are in docs/design/gaps-canvas/v17
 docs/design/spekin-canvas/project (the build the state gate compares against).
 State (12 Dec, evening): audit done; PRs open, all CI green, none merged: #180 (this audit), #182 (S04 live),
 #183 (Cmd/Ctrl+K palette, registry, lock, r=; contains #182), #184 (shared canvas-check config; stacked on #183).
-Merge order: #182, #183, #184. Waiting on: the owner's choice for the screen chip / star / floating windows (see
-"Status of the work"), and the yravg-extensions fix of the shared check (Milestonium is fixing it; do not patch it here).
-Next step: after the owner answers, PR D2 (chip, star, windows); when the shared check fix lands, rerun it with
+Merge order: #182, #183, then #184 and #185 (both stacked on #183). Waiting on: the owner's approval of board S58 (#185; view offline/S58-screen-chip-windows.html), and the yravg-extensions fix of the shared check (Milestonium is fixing it; do not patch it here).
+Next step: after the owner approves S58, build it (PR D2b); when the shared check fix lands, rerun it with
 PLAYWRIGHT_MODULE=node_modules/playwright/index.mjs node ../yravg-extensions/js/canvas/check.mjs http://127.0.0.1:5181/
 Checks that must pass: npm run gate; APP_URL=<app> npm run harness -- S04 (6/6); the browser run in "How to check".
 ```
@@ -83,7 +82,8 @@ Windows, Items, Commands, Projects, Settings), `app/src/ui/Palette.jsx`, `app/sr
 | #182 | gap-s04-live | S04 `/new/interview` in live mode | done, CI green | unit 3 new tests; gate exit 0; harness S04 6/6 against a live-mode app (was 1/6); 0 page errors |
 | #183 | gap-cmdk-palette | Command palette (Cmd/Ctrl+K), screen registry `apps/web/src/workspace/screens.ts`, lock + lock test, `r=<number>` | done, CI green | gate exit 0 (vitest 605); harness all boards 163/163; `tools/e2e/palette.mjs` sample 29/29 at 1440 and 390, live 38/38 at both, 0 page errors |
 | #184 | gap-canvas-check | `canvas-check.config.mjs`, scenes from the harness paths | done, part open | shared check as merged (`b793d56`): 0/163 (tool issues, reported); with the 2 tool fixes tried locally: 150/163 |
-| D2 | not started | screen chip, favourite star in the title, floating windows | open, waiting on the owner | no board draws them: options (a) new board S58 first (recommended), (b) redraw 45 boards, (c) keep tab title + palette star |
+| #185 | gap-s58-board | board S58 "Screen chip, favourite star and floating window" (owner chose (a): draw first), 6 states, F619 to F625; registry and lock take S58 (after: true, not openable) | done, CI green; **waiting for owner approval before any build** | gate exit 0; render ok; state gate 163/163; single file `docs/design/spekin-canvas/offline/S58-screen-chip-windows.html` (0 errors, 0 requests) |
+| D2b | not started | build S58 in the app (chip, star, floating windows, dock), on the shared wins.js / link.js rules | open, blocked on approval | |
 
 Known, not from this work: S02 sign-in is 568 px wide at 390 px (main `219448f`, live site too); `tools/e2e/palette.mjs` lists it as known.
 
