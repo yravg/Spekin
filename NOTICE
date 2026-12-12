@@ -9,18 +9,15 @@ Spekin's design studied the products and code below. Only code whose licence all
 reused unit must be listed here with its source, version and licence before it is merged (docs/adr/0004).
 
 - OpenDesign (Apache-2.0, https://github.com/nexu-io/open-design, copyright the OpenDesign authors): primary
-  reference for the app shell and the model-source flows, and the engine of Spekin's live mode (docs/adr/0009).
-  Included in two ways, both at commit 556ccc524a803e5d914883d888ee7e15c46b42ce:
-  * the whole repository, unmodified, as the git submodule vendor/open-design, with its own LICENSE file; its
-    bundled skills, design systems, fonts and other third-party material keep their own terms. `npm run app`
-    builds and runs its daemon on the user's computer.
+  reference for the app shell and the model-source flows, and the engine Spekin's Rust engine was ported from
+  (docs/adr/0009, 0010).
+  Included in these ways, all at commit 556ccc524a803e5d914883d888ee7e15c46b42ce:
+  * engine-assets/opendesign: the run prompt assets, unmodified: plugins/_official/scenarios/od-next-strategy
+    and craft, with OpenDesign's LICENSE file. The Rust engine reads them to compose a run's prompt; no
+    OpenDesign code runs (docs/adr/0010; the git submodule and the compiled OpenDesign screens were removed).
   * apps/web/src/data/od-types.ts: daemon API types copied from packages/contracts/src/api/registry.ts and
     version.ts and projects.ts, changed by Spekin (trimmed; comments rewritten), with the licence header kept in
     the file.
-  * OpenDesign's web screens (vendor/open-design/apps/web/src) are compiled unmodified into Spekin's live-mode
-    workspace page (apps/web/od.html, apps/web/vite-od.ts). At build time Spekin changes them only by rewriting
-    daemon paths to /od, replacing the OpenDesign name and logos in the interface with Spekin's, and pointing
-    the GitHub badge at Spekin's repository (apps/web/od-app/rules.ts lists every rewrite).
   * crates/spekin-server/src/agents: the daemon's agent detection ported to Rust (apps/daemon/src/runtimes/
     detection, executables, launch, env, auth, diagnostics, metadata, mmd-routes and qwen-settings.ts,
     app-config.ts, routes/static-resource.ts and daemon.ts, and packages/platform/src/toolchain.ts), and the
