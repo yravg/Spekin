@@ -10,6 +10,7 @@
 //! qwen-settings}.ts, app-config.ts and routes/{static-resource,daemon}.ts.
 
 mod acp;
+mod app_config;
 mod classify;
 mod defs;
 mod detect;
@@ -128,6 +129,11 @@ pub(crate) fn routes(state: &AppState) -> Router<AppState> {
         // OD-B5: the engine's own paths, which the web app's proxy sends here.
         .route("/od/api/health", get(crate::health::health))
         .route("/od/api/agents", get(list))
+        // ADR 0010: the app settings Planning reads and writes (the chosen agent).
+        .route(
+            "/od/api/app-config",
+            get(app_config::get_config).put(app_config::put_config),
+        )
         .route("/api/agents", get(list))
         .route("/api/agents/{id}/oauth-launch", post(oauth_launch))
         .route(
