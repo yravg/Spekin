@@ -1,3 +1,4 @@
+import { StageHost } from '../stage-layout/StageHost';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { InterviewState } from '@spekin/contracts';
@@ -125,7 +126,7 @@ export function LivePrdInterviewScreen({
         }}
         onResend={(text) => void chat.send(text)}
       />
-      <section className="sp-main" aria-label="Planning" data-screen="S63">
+      <StageHost label="Planning" primary={{ label: 'Interview', icon: 'comment', feature: 'F724' }}>
         {banner}
         <div className="rea rea-iv">
           <div className="rea-ivmain">
@@ -203,7 +204,7 @@ export function LivePrdInterviewScreen({
               ) : (
                 <HandOffFlowCard
                   revision={iv.accepted_revision ?? iv.prd?.revision ?? 1}
-                  onReviewSpec={() => navigate(base + 'spec')}
+                  onReviewSpec={() => navigate(base + 'spec?artifact=spec')}
                   onOpenPrd={() => setViewingPrdReadOnly(true)}
                 />
               )
@@ -219,7 +220,7 @@ export function LivePrdInterviewScreen({
             />
           ) : null}
         </div>
-      </section>
+      </StageHost>
     </>
   );
 }

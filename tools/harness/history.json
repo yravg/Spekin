@@ -1,0 +1,4 @@
+{
+  "reason": "Item 91 (14 Dec 2026, ADR 0003): the shared stage layout (S65 to S72) replaced these screens. S59 (linked project) and S60 (native live stages 04 to 08) keep their numbers as history; their boards draw the layout before Item 91. The same functions are checked on S65 to S72 (linked and native states). A board listed here is skipped, not passed: the report names every skipped state.",
+  "boards": ["S59-linked-project.dc.html", "S60-live-stages.dc.html"]
+}

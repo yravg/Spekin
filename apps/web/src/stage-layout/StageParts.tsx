@@ -1,9 +1,9 @@
 // Structured stage views for S59 Linked project (Item 71): Planning, Specification (PRD reader),
 // Design (boards & assets), 04-07 Build stages (grouped modules), grouped searchable Files tab,
-// and read-only File viewer. All backed by the linked folder's real files via LinkedProjectSource.
+// and read-only File viewer. All backed by the linked folder's real files via StageReader.
 import { useEffect, useMemo, useState } from 'react';
 import type { FileContentView } from '@spekin/contracts';
-import type { LinkedProjectSource, LinkedProjectView } from '../data/linked-project';
+import type { StageReader, StageView } from './stage-data';
 import { Markdown } from '../planning/Markdown';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
@@ -22,12 +22,12 @@ import {
   STAGES_META,
   stageNumber,
   type FolderNode,
-} from './linked-helpers';
+} from '../linked/linked-helpers';
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Hook that loads one file from the linked folder on demand. */
-function useLinkedDoc(source: LinkedProjectSource, linkId: string, path: string | null) {
+function useStageDoc(source: StageReader, linkId: string, path: string | null) {
   const [doc, setDoc] = useState<{ path: string; data: FileContentView } | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -62,12 +62,22 @@ function useLinkedDoc(source: LinkedProjectSource, linkId: string, path: string 
   return { doc: doc?.path === path ? doc.data : null, loading };
 }
 
-export function LinkedTasksCards({ view }: { view: LinkedProjectView }) {
-  if (!view.tasks.length) return null;
+export function TasksCard({ view }: { view: StageView }) {
+  // F719 is the same card on every project; with no task list it says so instead of disappearing.
+  if (!view.tasks.length)
+    return (
+      <div className="lp-card" data-feature="F719">
+        <div className="lp-sh">
+          <b>Tasks</b>
+          <span>none yet</span>
+        </div>
+        <p className="lp-empty">No task list yet: tasks.json in a linked folder, ledger tickets in a native project.</p>
+      </div>
+    );
   return (
     <>
       {view.tasks.map((t) => (
-        <div key={t.path} className="lp-card" data-feature="F629">
+        <div key={t.path} className="lp-card" data-feature="F719">
           <div className="lp-sh">
             <b>Task list</b>
             <span>
@@ -89,16 +99,16 @@ export function LinkedTasksCards({ view }: { view: LinkedProjectView }) {
 }
 
 /** 01 Planning: structured overview with highlighted plan/roadmap markdown, task lists, and doc cards. */
-export function LinkedPlanningView({
+export function PlansPart({
   view,
   files,
   source,
   onOpenFile,
   onShowFiles,
 }: {
-  view: LinkedProjectView;
+  view: StageView;
   files: string[];
-  source: LinkedProjectSource;
+  source: StageReader;
   onOpenFile: (path: string) => void;
   onShowFiles: (filter?: string) => void;
 }) {
@@ -110,7 +120,7 @@ export function LinkedPlanningView({
   }, [primary, view.id]);
 
   const activePath = selectedDoc && mdFiles.includes(selectedDoc) ? selectedDoc : primary;
-  const { doc, loading } = useLinkedDoc(source, view.id, activePath);
+  const { doc, loading } = useStageDoc(source, view.id, activePath);
   const groups = useMemo(() => groupByDir(files), [files]);
 
   return (
@@ -121,15 +131,14 @@ export function LinkedPlanningView({
             <h1>01 Planning</h1>
             <Pill tone={files.length ? 'ok' : 'mute'} label={plural(files.length, 'file')} />
           </div>
-          <p>Project goals, roadmaps, planning notes and task lists read in place from the linked folder.</p>
+          <p>Project goals, roadmaps, planning notes and task lists read in place from the project files.</p>
         </div>
       </div>
 
-      <LinkedTasksCards view={view} />
 
       {mdFiles.length > 0 ? (
         <>
-          <div className="lp-docbar" role="group" aria-label="Planning documents" data-feature="F628">
+          <div className="lp-docbar" role="group" aria-label="Planning documents" data-feature="F723">
             <span className="lp-docbar-lbl">Docs</span>
             {mdFiles.slice(0, 8).map((p) => (
               <button
@@ -138,7 +147,7 @@ export function LinkedPlanningView({
                 className="lp-docbtn"
                 aria-pressed={p === activePath}
                 data-does={'Reads ' + p + ' in the Planning view'}
-                data-feature="F628"
+                data-feature="F723"
                 onClick={() => setSelectedDoc(p)}
               >
                 <Icon name="doc" size={12} />
@@ -150,7 +159,7 @@ export function LinkedPlanningView({
                 type="button"
                 className="sp-btn plain sm"
                 data-does="Opens the grouped Files tab to browse all planning documents"
-                data-feature="F628"
+                data-feature="F723"
                 onClick={() => onShowFiles()}
               >
                 +{mdFiles.length - 8} more
@@ -236,16 +245,16 @@ export function LinkedPlanningView({
 }
 
 /** 02 Specification: rich PRD / spec markdown reader with compact doc switcher. */
-export function LinkedSpecView({
+export function SpecPart({
   view,
   files,
   source,
   onOpenFile,
   onShowFiles,
 }: {
-  view: LinkedProjectView;
+  view: StageView;
   files: string[];
-  source: LinkedProjectSource;
+  source: StageReader;
   onOpenFile: (path: string) => void;
   onShowFiles: () => void;
 }) {
@@ -260,7 +269,7 @@ export function LinkedSpecView({
   }, [primary, view.id]);
 
   const activePath = selectedDoc && mdFiles.includes(selectedDoc) ? selectedDoc : primary;
-  const { doc, loading } = useLinkedDoc(source, view.id, activePath);
+  const { doc, loading } = useStageDoc(source, view.id, activePath);
 
   return (
     <>
@@ -270,7 +279,7 @@ export function LinkedSpecView({
             <h1>02 Specification</h1>
             <Pill tone={mdFiles.length ? 'ok' : 'mute'} label={mdFiles.length ? plural(mdFiles.length, 'spec doc') : 'No spec docs'} />
           </div>
-          <p>Living PRD and specification documents rendered in place from the linked folder.</p>
+          <p>Living PRD and specification documents rendered in place from the project files.</p>
         </div>
         {activePath ? (
           <div className="lp-shd-acts">
@@ -291,7 +300,7 @@ export function LinkedSpecView({
 
       {mdFiles.length > 0 ? (
         <>
-          <div className="lp-docbar" role="group" aria-label="Specification documents" data-feature="F628">
+          <div className="lp-docbar" role="group" aria-label="Specification documents" data-feature="F725">
             <span className="lp-docbar-lbl">Spec docs</span>
             {mdFiles.slice(0, 8).map((p) => (
               <button
@@ -300,7 +309,7 @@ export function LinkedSpecView({
                 className="lp-docbtn"
                 aria-pressed={p === activePath}
                 data-does={'Shows ' + p + ' in the Specification reader'}
-                data-feature="F628"
+                data-feature="F725"
                 onClick={() => setSelectedDoc(p)}
               >
                 <Icon name="req" size={12} />
@@ -312,7 +321,7 @@ export function LinkedSpecView({
                 type="button"
                 className="sp-btn plain sm"
                 data-does="Opens the grouped Files tab to browse all specification files"
-                data-feature="F628"
+                data-feature="F725"
                 onClick={onShowFiles}
               >
                 +{mdFiles.length - 8} more
@@ -372,7 +381,7 @@ export function LinkedSpecView({
 }
 
 /** 03 Design: detected design boards, HTML canvases/wireframes, tokens and visual assets. */
-export function LinkedDesignView({
+export function BoardsPart({
   files,
   allFiles,
   onOpenFile,
@@ -412,7 +421,7 @@ export function LinkedDesignView({
       ) : (
         <>
           {buckets.boards.length > 0 ? (
-            <div className="lp-card" data-feature="F628">
+            <div className="lp-card" data-feature="F726">
               <div className="lp-sh">
                 <b>Design boards &amp; HTML canvases</b>
                 <span>{plural(buckets.boards.length, 'board')}</span>
@@ -441,7 +450,7 @@ export function LinkedDesignView({
           ) : null}
 
           {buckets.tokens.length > 0 ? (
-            <div className="lp-card" data-feature="F628">
+            <div className="lp-card" data-feature="F726">
               <div className="lp-sh">
                 <b>Design system &amp; tokens</b>
                 <span>{plural(buckets.tokens.length, 'file')}</span>
@@ -466,7 +475,7 @@ export function LinkedDesignView({
           ) : null}
 
           {buckets.assets.length > 0 ? (
-            <div className="lp-card" data-feature="F628">
+            <div className="lp-card" data-feature="F726">
               <div className="lp-sh">
                 <b>Visual assets</b>
                 <span>{plural(buckets.assets.length, 'asset')}</span>
@@ -499,16 +508,18 @@ export function LinkedDesignView({
   );
 }
 
+const MODULE_FEATURE: Record<string, string> = { frontend: 'F728', backend: 'F730', integration: 'F731', testing: 'F733' };
+
 /** 04 Frontend, 05 Backend, 06 Integration, 07 Testing: S60-aligned grouped module workspace. */
-export function LinkedBuildStageView({
-  view,
+export function ModulesPart({
+  view: _view,
   stageId,
   stageName,
   files,
   onOpenFile,
   onShowFiles,
 }: {
-  view: LinkedProjectView;
+  view: StageView;
   stageId: string;
   stageName: string;
   files: string[];
@@ -517,6 +528,8 @@ export function LinkedBuildStageView({
 }) {
   const num = stageNumber(stageId);
   const groups = useMemo(() => groupByDir(files), [files]);
+  // F728 Frontend, F730 Backend, F731 Integration, F733 Testing (test files): one part, the stage picks the id.
+  const feature = MODULE_FEATURE[stageId] ?? 'F728';
 
   return (
     <>
@@ -528,12 +541,12 @@ export function LinkedBuildStageView({
             </h1>
             <Pill tone={files.length ? 'ok' : 'mute'} label={plural(files.length, 'file')} />
           </div>
-          <p>Grouped modules and entrypoints read in place from the linked folder.</p>
+          <p>Grouped modules and entrypoints read in place from the project files.</p>
         </div>
       </div>
 
       {groups.length > 0 ? (
-        <div className="lp-mgrid" data-feature="F628">
+        <div className="lp-mgrid" data-feature={feature}>
           {groups.slice(0, 12).map(([dir, list]) => (
             <div key={dir} className="lp-mcard">
               <div className="lp-sh">
@@ -588,14 +601,13 @@ export function LinkedBuildStageView({
         </button>
       ) : null}
 
-      <LinkedTasksCards view={view} />
     </>
   );
 }
 
 /** Clausarium-style subfolder Explorer (cl-fz): scope pills (All + stages), breadcrumb /,
  *  collapsible subfolder tree, Refresh, Find/search box, and N folders · M files counts. */
-export function LinkedFilesExplorer({
+export function FilesExplorer({
   view,
   stageId,
   initialFolder = '',
@@ -604,7 +616,7 @@ export function LinkedFilesExplorer({
   onRefresh,
   onOpenFile,
 }: {
-  view: LinkedProjectView;
+  view: StageView;
   stageId: string;
   initialFolder?: string;
   selectedFile: string | null;
@@ -709,7 +721,7 @@ export function LinkedFilesExplorer({
           aria-current={isOn ? 'true' : undefined}
           data-fz-node={node.path || '/'}
           data-does={'Opens folder ' + (node.path || '/')}
-          data-feature="F628"
+          data-feature="F715"
           onClick={() => {
             selectFolder(node.path);
             if (hasKids && isOn) toggleNode(node.path);
@@ -735,7 +747,7 @@ export function LinkedFilesExplorer({
   };
 
   return (
-    <section className="lp-fz" data-testid="linked-folder-explorer" aria-label="Project folders and files" data-feature="F628">
+    <section className="lp-fz" data-testid="linked-folder-explorer" aria-label="Project folders and files" data-feature="F715">
       <div className="lp-fz-ctx">
         <span className="lp-fz-lbl">Scope:</span>
         <button
@@ -743,7 +755,7 @@ export function LinkedFilesExplorer({
           className="lp-fz-scope"
           aria-pressed={scope === 'all'}
           data-does="Shows all folders and files from the project root"
-          data-feature="F628"
+          data-feature="F715"
           onClick={() => {
             setScope('all');
             setActiveFolder('');
@@ -758,7 +770,7 @@ export function LinkedFilesExplorer({
             className="lp-fz-scope"
             aria-pressed={scope === id}
             data-does={'Filters the folder explorer to ' + name}
-            data-feature="F628"
+            data-feature="F715"
             onClick={() => {
               setScope(id);
               setActiveFolder('');
@@ -771,7 +783,7 @@ export function LinkedFilesExplorer({
           <button
             type="button"
             data-does="Jumps to the root of the selected scope"
-            data-feature="F628"
+            data-feature="F715"
             onClick={() => selectFolder('')}
           >
             /
@@ -784,7 +796,7 @@ export function LinkedFilesExplorer({
                 <button
                   type="button"
                   data-does={'Opens folder /' + target}
-                  data-feature="F628"
+                  data-feature="F715"
                   onClick={() => selectFolder(target)}
                 >
                   {seg}
@@ -797,8 +809,8 @@ export function LinkedFilesExplorer({
           type="button"
           className="sp-btn ghost sm"
           disabled={busy}
-          data-does="Re-scans the linked folder from disk"
-          data-feature="F626"
+          data-does="Reads the project files again"
+          data-feature="F715"
           onClick={onRefresh}
         >
           <Icon name="history" size={13} />
@@ -813,7 +825,7 @@ export function LinkedFilesExplorer({
           className="lp-fz-vtab"
           aria-selected={viewMode === 'explorer'}
           data-does="Shows the collapsible subfolder tree and folder contents"
-          data-feature="F628"
+          data-feature="F715"
           onClick={() => setViewMode('explorer')}
         >
           Explorer
@@ -824,7 +836,7 @@ export function LinkedFilesExplorer({
           className="lp-fz-vtab"
           aria-selected={viewMode === 'find'}
           data-does="Searches across all files in the selected scope"
-          data-feature="F628"
+          data-feature="F715"
           onClick={() => setViewMode('find')}
         >
           Find Files ({scopeFiles.length})
@@ -843,7 +855,7 @@ export function LinkedFilesExplorer({
               type="button"
               className="sp-btn plain sm"
               data-does={allCollapsed ? 'Expands all subfolders in the tree' : 'Collapses all subfolders in the tree'}
-              data-feature="F628"
+              data-feature="F715"
               onClick={toggleExpandAll}
             >
               {allCollapsed ? 'Expand' : 'Collapse'}
@@ -880,7 +892,7 @@ export function LinkedFilesExplorer({
                         className={'lp-file' + (f === selectedFile ? ' on' : '')}
                         aria-current={f === selectedFile}
                         data-does={'Opens ' + f + ' read-only, from the folder itself'}
-                        data-feature="F628"
+                        data-feature="F715"
                         onClick={() => onOpenFile(f)}
                       >
                         <Icon name="doc" size={14} />
@@ -900,7 +912,7 @@ export function LinkedFilesExplorer({
                       type="button"
                       className="lp-file"
                       data-does={'Opens subfolder /' + d.path}
-                      data-feature="F628"
+                      data-feature="F715"
                       onClick={() => selectFolder(d.path)}
                     >
                       <Icon name="layers" size={14} />
@@ -917,7 +929,7 @@ export function LinkedFilesExplorer({
                       className={'lp-file' + (f === selectedFile ? ' on' : '')}
                       aria-current={f === selectedFile}
                       data-does={'Opens ' + f + ' read-only, from the folder itself'}
-                      data-feature="F628"
+                      data-feature="F715"
                       onClick={() => onOpenFile(f)}
                     >
                       <Icon name="doc" size={14} />
@@ -944,7 +956,7 @@ export function LinkedFilesExplorer({
 }
 
 /** Read-only file viewer (F631) supporting both rendered Markdown and numbered code lines. */
-export function LinkedFileViewer({
+export function DocViewer({
   filePath,
   file,
   onClose,
@@ -962,7 +974,7 @@ export function LinkedFileViewer({
   const lines = file && !file.binary ? file.content.replace(/\n$/, '').split('\n') : [];
 
   return (
-    <div className="lp-view" data-feature="F631">
+    <div className="lp-view" data-feature="F716">
       <div className="lp-sh">
         <b>{filePath}</b>
         <span>
@@ -979,7 +991,7 @@ export function LinkedFileViewer({
             className="sp-btn ghost sm"
             aria-pressed={asMarkdown}
             data-does="Switches between rendered Markdown and numbered source lines"
-            data-feature="F631"
+            data-feature="F716"
             onClick={() => setAsMarkdown((v) => !v)}
           >
             {asMarkdown ? 'Source' : 'Rendered'}
@@ -990,7 +1002,7 @@ export function LinkedFileViewer({
           className="sp-ibtn sm"
           aria-label={'Close ' + filePath}
           data-does="Closes the file; the stage view stays"
-          data-feature="F631"
+          data-feature="F716"
           onClick={onClose}
         >
           <Icon name="x" size={16} />
@@ -1017,6 +1029,6 @@ export function LinkedFileViewer({
 }
 
 /** Collect all cleaned files across all stages of a linked project. */
-export function allLinkedFiles(view: LinkedProjectView): string[] {
+export function allStageFiles(view: StageView): string[] {
   return view.stages.flatMap((s) => cleanFiles(s.files));
 }

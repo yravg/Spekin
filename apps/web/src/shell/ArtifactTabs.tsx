@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../ui/Icon';
 import { IconBtn } from '../ui/Button';
+import { FilesTab } from '../stage-layout/FilesTab';
 
 export interface ArtifactTabItem {
   icon: IconName;
@@ -61,6 +62,7 @@ export function ArtifactTabs(props: {
           </span>
         </button>
       ))}
+      <FilesTab />
       <span
         className="ap-open-wrap"
         onKeyDown={(e) => {

@@ -1,4 +1,12 @@
 import { useState } from 'react';
+import { SPEKIN_HOME } from '../home-path';
+import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
+import { StageWorkspace } from '../stage-layout/StageWorkspace';
+import { STAGE_SCREEN, type StageSourceInfo } from '../stage-layout/stage-data';
+import { demoReader, demoStageView } from '../stage-layout/demo-stage';
+
+/** The native sample's files in the one shape: the sample files, no folder linked, no git. */
+const nativeSampleView = { ...demoStageView('meranti-live', 'Meranti Live'), git: null, currentStage: 'frontend' };
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   isStageId,
@@ -228,7 +236,7 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
   const renderS60Main = () => {
     if (stage === 'backend') {
       return (
-        <section className="sp-main" aria-label="Backend">
+        <section className="spk-primary" aria-label="Backend">
           <div className="rea">
             <StageHead
               title="05 Backend"
@@ -268,7 +276,7 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
 
     if (isDeploy && isSite) {
       return (
-        <section className="sp-main" aria-label="Deployment">
+        <section className="spk-primary" aria-label="Deployment">
           <div className="rea">
             <StageHead
               title="08 Deployment"
@@ -298,7 +306,7 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
 
     if (isDeploy) {
       return (
-        <section className="sp-main" aria-label="Deployment">
+        <section className="spk-primary" aria-label="Deployment">
           <div className="rea">
             {isGone ? (
               <FolderNotFoundBanner path="~/Sites/meranti-yard" onRelink={() => setSearch({})} onUnlink={() => setSearch({})} />
@@ -339,7 +347,7 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
 
     // Default: 04 Frontend (or integration/testing in sample)
     return (
-      <section className="sp-main" aria-label="Frontend">
+      <section className="spk-primary" aria-label="Frontend">
         <div className="rea">
           <StageHead
             title="04 Frontend"
@@ -391,10 +399,29 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
     );
   };
 
+  // Item 91: the native sample is a thin adapter of the shared stage layout; 04-08 open as S68-S72.
+  // StageLayout puts the board id on the root as data-screen= (S63 for Planning, S66-S72 for the others).
+  const screen = isPlanning ? 'S63' : STAGE_SCREEN[stage];
+  const NATIVE_SAMPLE_SOURCE: StageSourceInfo = { kind: 'native', path: null, branch: 'No git', onLink: () => navigate(SPEKIN_HOME, { state: { dialog: 'link' } }) };
+  const layoutContext: StageLayoutContext = {
+    kind: 'native',
+    source: NATIVE_SAMPLE_SOURCE,
+    stage,
+    stageName: stages.find((s) => s.id === stage)?.name ?? stage,
+    view: nativeSampleView,
+    reader: demoReader,
+    openFiles: (folder = '') => navigate(base + stage + '?tab=files' + (folder ? '&folder=' + encodeURIComponent(folder) : '')),
+    openFile: (path) => navigate(base + stage + '?file=' + encodeURIComponent(path)),
+  };
+
   return (
-    <div className="sp-app" data-screen={isPlanning ? 'S63' : 'S60'}>
+    <StageLayout
+      screen={screen}
+      context={layoutContext}
+      top={
       <TopBar
-        screen={isPlanning ? 'S63' : 'S60'}
+        screen={screen}
+        source={NATIVE_SAMPLE_SOURCE}
         project={displayProject}
         usage={USAGE}
         save={{ status: 'saved', tone: 'ok', text: 'Saved 10:12' }}
@@ -407,6 +434,8 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
         onOpenUsage={() => navigate('/p/meranti-yard/usage')}
         onOpenInbox={() => navigate('/p/meranti-yard/spec?inbox=1')}
       />
+      }
+      stageBar={
       <StageBar
         stages={stages}
         current={stage}
@@ -417,7 +446,8 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
         }}
         onReadiness={() => undefined}
       />
-      <div className="sp-body">
+      }
+    >
         {isPlanning ? (
           <>
             <ChatPanel
@@ -584,7 +614,15 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
             </section>
           </>
         ) : (
-          <>
+          <StageWorkspace
+            summary={'Contracts from the accepted spec and the evidence of each check, on demand.'}
+            tab={search.get('tab') ?? 'primary'}
+            file={search.get('file')}
+            folder={search.get('folder') ?? ''}
+            onTab={(id) => navigate(base + stage + (id === 'primary' ? '' : '?tab=' + id))}
+            onCloseFile={() => navigate(base + stage)}
+            primary={{ label: isDeploy ? 'Deployment' : 'Contracts', icon: isDeploy ? 'globe' : 'check', feature: isDeploy ? 'F734' : 'F729', body: renderS60Main() }}
+            chat={(about) => (
             <ChatPanel
               title={`${stageLabel} chat`}
               sub="this stage only"
@@ -600,6 +638,7 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
               onOpenModel={() => navigate('/p/meranti-yard/usage')}
               onSend={() => setDraft('')}
             >
+              {about}
               {isDeploy ? (
                 <p className="rea-chatempty">No messages in Deployment yet. Ask what changed since v1.2, or for release notes.</p>
               ) : stage === 'backend' ? (
@@ -616,10 +655,9 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
                 </>
               )}
             </ChatPanel>
-            {renderS60Main()}
-          </>
+            )}
+          />
         )}
-      </div>
-    </div>
+    </StageLayout>
   );
 }

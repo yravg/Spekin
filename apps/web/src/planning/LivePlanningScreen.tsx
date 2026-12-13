@@ -1,3 +1,4 @@
+import { FilesTab, StagePartTab } from '../stage-layout/FilesTab';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { PlanningArtifact } from '@spekin/contracts';
@@ -125,11 +126,13 @@ export function LivePlanningScreen({
               aria-selected={a.id === artifact}
               data-does={'Shows ' + a.name + ' in the work area'}
               data-feature="F104"
-              onClick={() => navigate(base + (a.id === 'spec' ? 'spec' : a.id === 'interview' ? 'planning' : 'planning?artifact=' + a.id))}
+              onClick={() => navigate(base + (a.id === 'spec' ? 'spec?artifact=spec' : a.id === 'interview' ? 'planning' : 'planning?artifact=' + a.id))}
             >
               {a.name}
             </button>
           ))}
+          <FilesTab />
+          <StagePartTab onClick={() => navigate(base + (artifact === 'spec' ? 'spec' : 'planning') + '?tab=part')} />
           <span className="sp-fill" />
           <Btn label="Export" sm icon="download" does="Opens the export: the accepted planning files and DESIGN.md as a zip of Markdown" feature="F521" onClick={() => navigate(base + 'spec/export')} />
         </div>

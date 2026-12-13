@@ -63,15 +63,21 @@ const text = (sel: string) => $(sel)?.textContent ?? '';
 describe('S59 Linked project (full 8-stage workspace)', () => {
   it('opens in the full 8-stage workspace shell with TopBar, ScreenChip, FavStar, StageBar and Inspector', async () => {
     await draw('/l/meranti-site');
-    expect($('[data-screen="S59"]')?.getAttribute('data-linked-project')).toBe('ready');
-    expect($('.sp-app[data-screen="S59"]')).not.toBeNull();
+    // Item 91: the linked folder opens in the shared stage layout; its current stage (08 Deployment) is S72.
+    expect($('[data-screen="S72"][data-source="linked"]')?.getAttribute('data-linked-project')).toBe('ready');
+    expect($('.sp-app[data-screen="S72"]')).not.toBeNull();
     expect(text('.sp-proj')).toContain('Meranti site');
-    expect(text('[data-screen-chip="S59"]')).toBe('S59');
+    expect(text('[data-screen-chip="S72"]')).toBe('S72');
+    expect(text('[data-feature="F721"]')).toBe('Linked · folder');
     expect($('.sp-star')).not.toBeNull();
-    expect(text('.lp-path-chip')).toBe('/Users/you/Developer/meranti-site');
+    expect(text('.spk-path')).toBe('/Users/you/Developer/meranti-site');
     expect($$('.sp-stage')).toHaveLength(8);
     expect($$('.sp-stage .dot').map((d) => d.className)).toEqual(Array(8).fill('dot ok'));
-    expect($$('.lp-rail .int-rp').map((b) => b.textContent)).toEqual(['Meranti site', 'Old site', 'Meranti Yard']);
+    // Aside review (14 Dec): the same left column as demo and native, About then a disabled chat slot.
+    expect($('.sp-chat .spk-about')).not.toBeNull();
+    expect(($('.sp-chat textarea') as HTMLTextAreaElement | null)?.disabled).toBe(true);
+    expect(text('.sp-chat')).toContain('Chat comes when linked folders can run agents');
+    expect($('.int-rp')).toBeNull();
     expect($('.sp-insp')).not.toBeNull();
     expect($('.lp-sum')).not.toBeNull();
   });
@@ -80,8 +86,8 @@ describe('S59 Linked project (full 8-stage workspace)', () => {
     await draw('/l/meranti-site?stage=planning');
     expect(text('.lp-shd h1')).toBe('01 Planning');
     expect(text('.lp-md')).toContain('Meranti site · Planning');
-    expect(text('[data-feature="F629"] .lp-sh')).toBe('Task listTODO.md · 2 of 4 done');
-    expect($$('.lp-tasks li.done')).toHaveLength(2);
+    expect(text('[data-feature="F719"] .lp-sh')).toBe('Task listTODO.md · 2 of 4 done');
+    expect($$('.spk-ready .lp-tasks li.done')).toHaveLength(2);
   });
 
   it('02 Specification renders real spec markdown with doc switcher and Source toggle', async () => {
@@ -111,7 +117,7 @@ describe('S59 Linked project (full 8-stage workspace)', () => {
     expect(text('[data-where]')).toBe('/l/meranti-site?stage=frontend');
     expect(text('.lp-shd h1')).toBe('04 Frontend');
     expect($$('.lp-mcard .lp-sh b').map((b) => b.textContent)).toEqual(['src', 'src/pages', 'src/ui']);
-    expect(text('[data-feature="F630"] p')).toBe('Nothing written yet. Say what Frontend holds in this folder; the files stay as they are.');
+    expect(text('[data-feature="F720"] p')).toBe('Nothing written yet. Say what Frontend holds in this folder; the files stay as they are.');
     // Switch to Files tab (Clausarium-style subfolder Explorer)
     await click($$('.sp-tab').find((b) => b.textContent?.startsWith('Files')));
     expect($('[data-testid="linked-folder-explorer"]')).not.toBeNull();
@@ -168,8 +174,7 @@ describe('S59 Linked project (full 8-stage workspace)', () => {
   });
 
   it('Folder not found: banner with Relink and Unlink, stages disabled, no automatic search', async () => {
-    await draw('/l/meranti-site');
-    await click($('.lp-rail [data-link-recent="old-site"]'));
+    await draw('/l/old-site');
     expect(text('[data-where]')).toBe('/l/old-site');
     expect(text('.lp-gone')).toContain('Folder not found.');
     expect(text('.lp-gone')).toContain('/Users/you/Developer/old-site');

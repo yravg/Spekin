@@ -31,7 +31,15 @@ import { LiveDesignStage } from './LiveDesignStage';
 import { NavMark } from './NavMark';
 import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
-import { Inspector, InspectorRow } from './Inspector';
+import { InspectorRow } from './Inspector';
+import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
+import { StageColumn, AboutStage, ReadinessInspector } from '../stage-layout/StageMain';
+import { StageHost, type OlderView } from '../stage-layout/StageHost';
+import { LiveRunChat } from './LiveChatParts';
+import { designPath } from './designPath';
+import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
+import { STAGE_SCREEN } from '../stage-layout/stage-data';
+import { useNativeStageData } from '../stage-layout/native-stage';
 import { keepLang, readLang, WORDS, type Lang, type LiveWords } from './live-words';
 import { openPalette } from '../workspace/Palette';
 import { Icon } from '../ui/Icon';
@@ -82,14 +90,12 @@ function Message({ screen, title, children }: { screen: string; title: string; c
 
 function Stage({
   stage,
-  stages,
   gap,
   w,
   go,
   onAgents,
 }: {
   stage: SampleStage;
-  stages: SampleStage[];
   gap: StageGap;
   w: LiveWords;
   go: (to: 'planning' | 'spec' | 'design' | 'handoff' | 'link') => void;
@@ -97,11 +103,7 @@ function Stage({
 }) {
   const words = w.stages[stage.id];
   const missing = gap === 'nothing' ? w.nothingSaved : gap === 'spec' ? w.needSpec : gap === 'frame' ? w.needFrame : w.results(words.missing);
-  const tone = (st: SampleStage['st']) => (st === 'ring' || st === 'half' ? 'mute' : st);
-  // S35's inspector (F108): the stages this one builds on, each a way back to it.
-  const upstream = stages.filter((s) => s.n < stage.n);
   return (
-    <div className="sp-work ap-live-work">
       <div className="sp-doc ap-live-doc" data-gap={gap}>
         <div className="meta">
           <Pill tone="mute" label={stage.text} />
@@ -131,8 +133,17 @@ function Stage({
           <Btn label={w.seeAgents} cls="ghost" does="Opens Models and usage: the agents the engine found and the credits of this project" feature="F111" onClick={onAgents} />
         </div>
       </div>
-      <Inspector title={w.stageNames[stage.id]} pill={[tone(stage.st), stage.text]} sub={w.inspectorSub} tabs={[w.upstream]} activeTab={w.upstream} onSelectTab={() => undefined}>
-        {upstream.map((s) => (
+  );
+}
+
+/** S35's upstream list (F108), now the checklist of the shared Readiness inspector: each stage before this one, a way back to it. */
+function Upstream({ stage, stages, w, go }: { stage: SampleStage; stages: SampleStage[]; w: LiveWords; go: (to: 'planning' | 'spec' | 'design') => void }) {
+  const tone = (st: SampleStage['st']) => (st === 'ring' || st === 'half' ? 'mute' : st);
+  return (
+    <div className="spk-upstream" aria-label={w.upstream}>
+      {stages
+        .filter((s) => s.n < stage.n)
+        .map((s) => (
           <InspectorRow
             key={s.id}
             id={String(s.n).padStart(2, '0')}
@@ -142,7 +153,6 @@ function Stage({
             onClick={() => go(s.id === 'planning' ? 'planning' : s.id === 'spec' ? 'spec' : 'design')}
           />
         ))}
-      </Inspector>
     </div>
   );
 }
@@ -208,6 +218,16 @@ export function LiveProjectShell({
   const planning = planningStore(id);
   const plan = useSyncExternalStore(planning.subscribe, planning.state);
   const openedId = state.at === 'opened' && state.opened.state === 'ready' ? state.opened.project.id : null;
+  const openedProject = state.at === 'opened' && state.opened.state === 'ready' ? state.opened.project : null;
+  // Item 91: the native project's files, tasks and folder for the shared stage layout (S65-S72).
+  const nativeStage = useNativeStageData(
+    id,
+    openedProject?.name ?? '',
+    openedProject?.linkId,
+    // S60 Link (Aside review, 14 Dec): the chip opens the attach dialog of 08 Deployment, not Home's Link a folder.
+    () => navigate('/p/' + encodeURIComponent(id) + '/deploy?link=1'),
+    () => void read(),
+  );
   useEffect(() => {
     if (openedId === id) void planning.load();
   }, [planning, openedId, id]);
@@ -314,7 +334,6 @@ export function LiveProjectShell({
   const empty = (
     <Stage
       stage={stage}
-      stages={stages}
       w={w}
       gap={gap}
       go={(to) =>
@@ -326,9 +345,21 @@ export function LiveProjectShell({
     />
   );
   const exporting = stage.id === 'spec' && pathname.endsWith('/spec/export');
+  // Item 91 (Aside review, 14 Dec): the stage bar opens Specification and Design in the shared stage view, as on
+  // demo and linked projects; their older views (the spec document, design frames, references, style, design
+  // system) are tabs inside it and keep their own addresses (?artifact=, /design/system).
+  const sharedFirst =
+    view !== 'usage' &&
+    !asked &&
+    ((stage.id === 'spec' && !exporting) || (stage.id === 'design' && !pathname.endsWith('/design/system')));
 
   // Below 1024 px: T01's layouts, over the same stores (card OD-A9).
-  if (tier !== 'desktop') {
+  // Item 91: below 1024 px the stages without a phone drawing of their own (04-08) open in the shared stage layout,
+  // as on the desktop; Planning and Specification (S61 phone tabs, the interview) and Design (T01) keep theirs.
+  // Specification opens the shared layout on a phone too (Aside review, 14 Dec); its older phone tabs stay
+  // behind an explicit ?artifact=. Planning (S61, the interview) and Design (T01) keep their phone screens.
+  const sharedOnPhone = view !== 'usage' && (!['planning', 'spec', 'design'].includes(stage.id) || (sharedFirst && stage.id === 'spec'));
+  if (tier !== 'desktop' && !sharedOnPhone) {
     const tab: MobileTab | null =
       view === 'usage' || stage.id !== 'design'
         ? null
@@ -418,9 +449,44 @@ export function LiveProjectShell({
     );
   }
 
+  const screenNo = STAGE_SCREEN[stage.id];
+  const filesAsked = sharedFirst || search.get('tab') === 'files' || search.get('tab') === 'part' || Boolean(search.get('file'));
+  const olderViews: OlderView[] =
+    stage.id === 'spec'
+      ? [{ label: w.spec, icon: 'doc', go: () => navigate(base + 'spec?artifact=spec') }]
+      : stage.id === 'design'
+        ? [
+            { label: 'Design frames', icon: 'frame', go: () => navigate(designPath(project.id, 'frames')) },
+            { label: 'References', icon: 'image', go: () => navigate(designPath(project.id, 'references')) },
+            { label: 'Style', icon: 'spark', go: () => navigate(designPath(project.id, 'style')) },
+            { label: 'Design system', icon: 'grid', go: () => navigate(designPath(project.id, 'system')) },
+          ]
+        : [];
+  const layoutContext: StageLayoutContext = {
+    kind: 'native',
+    source: nativeStage.source,
+    stage: stage.id,
+    stageName: w.stageNames[stage.id],
+    view: nativeStage.view,
+    reader: nativeStage.reader,
+    openFiles: (folder = '') => navigate(base + stage.id + '?tab=files' + (folder ? '&folder=' + encodeURIComponent(folder) : '')),
+    openFile: (path) => navigate(base + stage.id + '?file=' + encodeURIComponent(path)),
+  };
+  const about = <AboutStage name={w.stageNames[stage.id]} summary={w.stages[stage.id].what} />;
+  const upstream = (
+    <Upstream
+      stage={stage}
+      stages={stages}
+      w={w}
+      go={(to) => navigate(base + to)}
+    />
+  );
+
   return (
-    <div className="ap-root" data-screen={view === 'usage' ? 'S36' : 'S35'}>
-      <div className="sp-app">
+    <StageLayout
+      screen={view === 'usage' ? 'S36' : screenNo}
+      context={layoutContext}
+      top={
         <header className="sp-top">
           <NavMark feature="F103" />
           <div className="ap-grp" data-feature="F103">
@@ -436,7 +502,8 @@ export function LiveProjectShell({
               <span>{domain}</span>
               <kbd className="sp-kbd">⌘K</kbd>
             </button>
-            <ScreenChip n={view === 'usage' ? 'S52' : stage.id === 'design' ? 'S51' : stage.id === 'planning' ? 'S53' : 'S50'} />
+            <ScreenChip n={screenNo} />
+            <SourceParts source={nativeStage.source} />
             <span className="sp-sep" />
             <button
               type="button"
@@ -454,7 +521,7 @@ export function LiveProjectShell({
               className="sp-chip"
               data-does="Opens the Specification stage: the accepted spec revision, or the draft waiting for review"
               data-feature="F103"
-              onClick={() => navigate(base + 'spec')}
+              onClick={() => navigate(base + 'spec?artifact=spec')}
             >
               <Icon name="lock" size={12} />
               <span className="k">{w.spec}</span>
@@ -469,6 +536,7 @@ export function LiveProjectShell({
             </button>
           </div>
           <span className="sp-fill" />
+          <FolderActions source={nativeStage.source} />
           <span className="sp-save" data-save="saved" data-feature="F112" role="status">
             <span className="dot ok" />
             {w.saved}
@@ -522,39 +590,64 @@ export function LiveProjectShell({
             ))}
           </div>
         </header>
+      }
+      stageBar={
         <StageBar
           stages={stages.map((s) => ({ ...s, name: w.stageNames[s.id] }))}
           current={stage.id}
           onSwitch={(next) => navigate(base + next)}
           onReadiness={() => setReadiness((open) => !open)}
         />
-        <div className="sp-body">
+      }
+    >
           {view === 'usage' ? (
             <section className="sp-main" aria-label="Models and usage">
               {usageView}
             </section>
+          ) : filesAsked ? (
+            <>
+              {/* The same left column as every stage: About this stage, then the stage chat (Aside review, 14 Dec). */}
+              <LiveRunChat
+                scope="planning"
+                chat={chat}
+                projectId={project.id}
+                title={w.stageNames[stage.id] + ' chat'}
+                sub="this stage only"
+                placeholder={'Ask about ' + w.stageNames[stage.id] + '…'}
+                intro={'No messages in ' + w.stageNames[stage.id] + ' yet. Ask about this stage or one of its files.'}
+                onSubmit={(text) => chat.send(text)}
+                onResend={(text) => void chat.send(text)}
+              />
+              <StageHost label={w.stageNames[stage.id]} banner={banner} checklist={upstream} views={olderViews} />
+            </>
           ) : stage.id === 'design' && asked === 'handoff' ? (
             <LiveHandoffScreen key={project.id} projectId={project.id} banner={banner} />
           ) : exporting ? (
             <LiveExportScreen key={project.id} projectId={project.id} banner={banner} />
           ) : stage.id === 'design' ? (
-            <LiveDesignStage key={project.id} project={project} chat={chat} banner={banner} />
+            <>
+              <LiveDesignStage key={project.id} project={project} chat={chat} banner={banner} />
+              <ReadinessInspector checklist={upstream} />
+            </>
           ) : stage.id === 'planning' && artifact === 'interview' && !legacyPlanning ? (
             <LivePrdInterviewScreen key={project.id} project={project} chat={chat} banner={banner} onStagesChanged={() => void read()} />
           ) : planned ? (
-            <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />
+            <>
+              <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />
+              <ReadinessInspector checklist={upstream} />
+            </>
           ) : stage.id === 'deploy' ? (
             <LiveDeploymentStage key={project.id} project={project} chat={chat} banner={banner} onProjectUpdated={() => void read()} />
           ) : stage.id === 'frontend' || stage.id === 'backend' || stage.id === 'integration' || stage.id === 'testing' ? (
             <LiveContractsStage key={project.id + ':' + stage.id} project={project} stage={stage.id} chat={chat} banner={banner} onStagesChanged={() => void read()} />
           ) : (
-            <section className="sp-main" aria-label="Work area">
-              {banner}
-              {empty}
-            </section>
+            <>
+              <StageColumn>{about}</StageColumn>
+              <StageHost label={w.stageNames[stage.id]} banner={banner} checklist={upstream} primary={{ label: 'Overview', icon: 'doc', feature: 'F102' }}>
+                {empty}
+              </StageHost>
+            </>
           )}
-        </div>
-      </div>
-    </div>
+    </StageLayout>
   );
 }

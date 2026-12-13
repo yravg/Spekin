@@ -3,7 +3,8 @@ import { Btn } from '../ui/Button';
 
 // S35 stage header (F101, F102). Mirrors kit.mjs stagebar(). The current stage is shown by position, weight and underline
 // (aria-current), not by colour alone (R-WF-6). A click switches the work area in place, never approves (R-WF-2).
-export function StageBar(props: { stages: SampleStage[]; current: StageId; onSwitch: (id: StageId) => void; onReadiness: () => void }) {
+export function StageBar(props: { stages: SampleStage[]; current: StageId; onSwitch: (id: StageId) => void; onReadiness: () => void; disabled?: string }) {
+  // disabled: the reason every stage is off (a linked folder that is not at its path).
   function onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, idx: number) {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
@@ -21,7 +22,9 @@ export function StageBar(props: { stages: SampleStage[]; current: StageId; onSwi
             <button
               type="button"
               className="sp-stage"
-              aria-current={s.id === props.current ? 'page' : undefined}
+              disabled={props.disabled ? true : undefined}
+              title={props.disabled}
+              aria-current={!props.disabled && s.id === props.current ? 'page' : undefined}
               data-stage={s.id}
               data-does={'Switches the main workspace to ' + s.name + " in place, no reload; restores that stage's tabs, viewport, selection and drafts"}
               data-feature="F102"

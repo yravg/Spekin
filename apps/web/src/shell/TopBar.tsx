@@ -4,6 +4,11 @@ import { Icon } from '../ui/Icon';
 import { IconBtn } from '../ui/Button';
 import { NavMark } from './NavMark';
 import { ScreenChip } from '../workspace/ScreenChip';
+import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
+import type { StageSourceInfo } from '../stage-layout/stage-data';
+
+/** Item 91: the demo shows the same source parts as every project (F721 badge, F717 branch chip). */
+export const DEMO_SOURCE: StageSourceInfo = { kind: 'demo', path: null, branch: 'sample · main' };
 
 // S35 top bar. Markup mirrors docs/design/spekin-canvas/kit.mjs top(): same classes, labels, order and data-feature ids.
 // Board-only marks (isnew, newtag) are left out; they are canvas language, not app UI.
@@ -27,6 +32,8 @@ export function TopBar(props: {
   screen?: string;
   /** Spec badge suffix after `project.spec` (default `'accepted'`; S63 uses `'yet'` or `'draft'`). */
   specStatus?: string;
+  /** Item 91 F721 / F717 / F722: where the data comes from (default: the demo sample). */
+  source?: StageSourceInfo;
 }) {
   const { project, usage, save, busy } = props;
   const pct = props.usagePct ?? Math.round((usage.used / usage.cap) * 100);
@@ -42,6 +49,7 @@ export function TopBar(props: {
           {props.plain ? null : <kbd className="sp-kbd">⌘K</kbd>}
         </button>
         {props.screen ? <ScreenChip n={props.screen} /> : null}
+        <SourceParts source={props.source ?? DEMO_SOURCE} />
         <span className="sp-sep" />
         <button type="button" className="sp-chip" data-does="Opens the increment picker: which feature increment the stages describe" data-feature="F103" onClick={props.onOpenIncrement}>
           <span className="k">Increment</span>
@@ -56,6 +64,7 @@ export function TopBar(props: {
         </button>
       </div>
       <span className="sp-fill" />
+      <FolderActions source={props.source ?? DEMO_SOURCE} />
       {props.busyNode ? (
         props.busyNode
       ) : busy ? (

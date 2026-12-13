@@ -220,7 +220,7 @@ describe('S64 OrganiseView', () => {
   });
 });
 
-describe('S59 shell hosts the Organise tab (S64)', () => {
+describe('the shared stage layout hosts the Organise tab (S64)', () => {
   it('?tab=organise shows S64, the organiser rules rail box and the organiser inspector', async () => {
     await act(async () =>
       root.render(
@@ -236,13 +236,13 @@ describe('S59 shell hosts the Organise tab (S64)', () => {
     expect($('.sp-app')?.getAttribute('data-screen')).toBe('S64');
     const tab = $$('.sp-tab').find((t) => t.textContent?.includes('Organise'))!;
     expect(tab.getAttribute('aria-selected')).toBe('true');
-    expect($('.lp-rail .lp-rhead b')?.textContent).toBe('Organiser rules');
+    expect($('.sp-chat .lp-rhead b')?.textContent).toBe('Organiser rules');
     expect($('.sp-insp .sp-ih b')?.textContent).toBe('Organiser audit');
-    expect($('.lp-git-chip')?.textContent).toBe('main · clean · 0 ahead');
+    expect($('.spk-branch')?.textContent).toBe('main · clean · 0 ahead');
     expect($('.sp-tabs .pill')?.textContent).toBe('Plan ready · read-only');
-    // Overview switches back to S59.
+    // The stage tab switches back to the stage screen of the shared layout (04 Frontend = S68).
     await act(async () => $$('.sp-tab')[0]!.click());
     await settle();
-    expect($('.sp-app')?.getAttribute('data-screen')).toBe('S59');
+    expect($('.sp-app')?.getAttribute('data-screen')).toBe('S68');
   });
 });

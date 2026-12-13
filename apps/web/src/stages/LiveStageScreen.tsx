@@ -1,5 +1,6 @@
+import { StageHost } from '../stage-layout/StageHost';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import type { Contract, ContractsResponse, Evidence, LinkDetail, LinkSummary, OutgoingResponse, ReleasesResponse } from '@spekin/contracts';
 import {
   checkLinkLive,
@@ -250,8 +251,7 @@ export function LiveContractsStage({
         onSubmit={(text) => chat.send(text)}
         onResend={(text) => void chat.send(text)}
       />
-      <section className="sp-main" aria-label={meta.label} data-screen="S60">
-        {banner}
+      <StageHost label={meta.label} banner={banner} primary={{ label: 'Contracts', icon: 'check', feature: 'F729' }}>
         <div className="rea">
           <StageHead
             title={meta.title}
@@ -338,7 +338,7 @@ export function LiveContractsStage({
                   cls="ink"
                   does="Opens Specification to review and accept the spec"
                   feature="F642"
-                  onClick={() => navigate(base + '/spec')}
+                  onClick={() => navigate(base + '/spec?artifact=spec')}
                 />
                 <Btn
                   label="Open Planning"
@@ -390,7 +390,7 @@ export function LiveContractsStage({
             </>
           )}
         </div>
-      </section>
+      </StageHost>
     </>
   );
 }
@@ -468,7 +468,7 @@ export function LiveDeploymentStage({
         }
       } else {
         setSiteState('down');
-        setSiteDetail('no URL set');
+        setSiteDetail('No site address set');
         setSiteSub('set a live URL in the linked folder settings');
       }
     } catch {
@@ -490,6 +490,18 @@ export function LiveDeploymentStage({
       setExistingLinks([]);
     }
   };
+
+  // S60 Link from the top bar's "No folder linked" chip (Aside review, 14 Dec): ?link=1 opens this attach dialog once.
+  const [search, setSearch] = useSearchParams();
+  const linkAsked = search.get('link') === '1';
+  useEffect(() => {
+    if (!linkAsked) return;
+    const next = new URLSearchParams(search);
+    next.delete('link');
+    setSearch(next, { replace: true });
+    if (!linkId) void openLinker();
+    // openLinker only reads the links list; it runs once per ?link=1.
+  }, [linkAsked]);
 
   const attachExisting = async (lid: string) => {
     setLinkErr(null);
@@ -623,7 +635,8 @@ export function LiveDeploymentStage({
         onSubmit={(text) => chat.send(text)}
         onResend={(text) => void chat.send(text)}
       />
-      <section className="sp-main" aria-label="Deployment" data-screen="S60">
+      {/* Its own tab is Releases (status, releases, push); the shared part beside it is Deployment (Aside re-test, 14 Dec). */}
+      <StageHost label="Deployment" primary={{ label: 'Releases', icon: 'flag', feature: 'F734' }}>
         {banner}
         <div className="rea">
           {folderMissing && detail ? (
@@ -855,7 +868,7 @@ export function LiveDeploymentStage({
             />
           ) : null}
         </div>
-      </section>
+      </StageHost>
     </>
   );
 }

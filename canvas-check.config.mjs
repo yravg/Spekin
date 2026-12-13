@@ -9,6 +9,8 @@ import fs from 'node:fs';
 const read = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
 const manifest = read('./docs/design/spekin-canvas/canvas-states.json');
 const live = read('./tools/harness/live-only.json');
+// Boards kept as history after Item 91 (S59, S60): the shared stage layout S65-S72 replaced their screens.
+const history = read('./tools/harness/history.json');
 // Drawn, not built yet (open: null in the registry, e.g. S60 to S63 while they wait for the owner): no app screen to
 // compare, so their states are skipped until the build gives them an open route and a scene.
 const notBuilt = [...fs.readFileSync(new URL('./apps/web/src/workspace/screens.ts', import.meta.url), 'utf8').matchAll(/\{ n: '(S\d+)'[^\n]*open: null/g)].map((m) => m[1]);
@@ -43,7 +45,8 @@ export default {
   startUrls: true, // the click paths (tools/harness/paths) start with one deep link, then input only
   scenes: 'tools/canvas-check/scenes',
   out: 'tools/canvas-check/out',
-  // Live-only boards (OpenDesign's S42-S48 and the live captures S49-S57) are not in a sample-mode run; nor are boards
+  // Live-only boards (OpenDesign's S42-S48 and the live captures S49-S57) are not in a sample-mode run; nor are the
+  // history boards (S59, S60, tools/harness/history.json) or boards
   // drawn but not built (notBuilt above).
-  skip: manifest.filter((b) => live.boards.includes(b.board) || notBuilt.includes(b.screen)).flatMap((b) => b.states.map((s) => b.screen + ':' + s.state)),
+  skip: manifest.filter((b) => live.boards.includes(b.board) || history.boards.includes(b.board) || notBuilt.includes(b.screen)).flatMap((b) => b.states.map((s) => b.screen + ':' + s.state)),
 };

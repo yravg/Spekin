@@ -32,6 +32,9 @@ fs.mkdirSync(OUT, { recursive: true });
 const manifest = JSON.parse(fs.readFileSync(ROOT + 'docs/design/spekin-canvas/canvas-states.json', 'utf8'));
 // Boards that exist only in live mode (OpenDesign's mounted screens, OD-C9): skipped with a reason, never counted as passed.
 const LIVE_ONLY = JSON.parse(fs.readFileSync(ROOT + 'tools/harness/live-only.json', 'utf8'));
+// Boards kept as history after a newer board replaced their screens (Item 91: S59, S60 -> S65-S72): skipped with the reason.
+const HISTORY = JSON.parse(fs.readFileSync(ROOT + 'tools/harness/history.json', 'utf8'));
+const historic = [];
 const skipped = [];
 // One file per board in tools/harness/paths (owned by that board's task card).
 const paths = {};
@@ -72,6 +75,7 @@ const ctx = await newContext({ width: 1440, height: 900 });
 const STEP_MS = Number(process.env.HARNESS_STEP_MS || 15000);
 const results = [];
 for (const b of manifest) {
+  if (HISTORY.boards.includes(b.board)) { if (!ONLY || b.screen === ONLY || b.board.startsWith(ONLY)) for (const st of b.states) historic.push(b.screen + ':' + st.state); continue; }
   if (LIVE_ONLY.boards.includes(b.board)) { if (!ONLY || b.screen === ONLY || b.board.startsWith(ONLY)) for (const st of b.states) skipped.push(b.screen + ':' + st.state); continue; }
   for (const st of b.states) {
     const id = b.screen + ':' + st.state;
@@ -189,10 +193,11 @@ results.forEach((r, i) => {
 });
 const pass = results.filter((r) => r.verdict === 'PASS').length;
 fs.writeFileSync(OUT + '/report.json', JSON.stringify({ app: APP, at: new Date().toISOString(), pass, total: results.length, results }, null, 2));
-const md = ['# State gate', '', pass + ' / ' + results.length + ' states pass. App: ' + APP, '', ...(skipped.length ? ['Skipped, live-only (' + skipped.length + '): ' + skipped.join(', ') + '. ' + LIVE_ONLY.reason, ''] : []), '| State | Path | Verdict | Pixels % | Why |', '|---|---|---|---|---|',
+const md = ['# State gate', '', pass + ' / ' + results.length + ' states pass. App: ' + APP, '', ...(skipped.length ? ['Skipped, live-only (' + skipped.length + '): ' + skipped.join(', ') + '. ' + LIVE_ONLY.reason, ''] : []), ...(historic.length ? ['Skipped, history (' + historic.length + '): ' + historic.join(', ') + '. ' + HISTORY.reason, ''] : []), '| State | Path | Verdict | Pixels % | Why |', '|---|---|---|---|---|',
   ...results.map((r) => '| ' + r.screen + ':' + r.state + ' | ' + r.status + ' | ' + r.verdict + ' | ' + (r.pixels ?? '–') + ' | ' + r.reasons.join('; ').replace(/\|/g, '/') + ' |')];
 fs.writeFileSync(OUT + '/report.md', md.join('\n') + '\n');
 for (const r of results) console.log(r.verdict.padEnd(4), (r.screen + ':' + r.state).padEnd(22), r.reasons.join('; '));
+if (historic.length) console.log('SKIP', historic.length + ' history states (' + [...new Set(historic.map((x) => x.split(':')[0]))].join(', ') + '): ' + HISTORY.reason.split('. ')[0] + '.');
 if (skipped.length) console.log('SKIP', skipped.length + ' live-only states (' + [...new Set(skipped.map((x) => x.split(':')[0]))].join(', ') + '): ' + LIVE_ONLY.reason.split('. ')[0] + '.');
 console.log(pass + '/' + results.length + ' states pass. Report: tools/harness/out/report.md');
 process.exit(pass === results.length ? 0 : 1);

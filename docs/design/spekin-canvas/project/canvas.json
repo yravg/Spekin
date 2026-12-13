@@ -463,6 +463,70 @@
    "h": 2199,
    "title": "S63 · Planning for real projects: the PRD interview",
    "is_interactive": true
+  },
+  "S65-stage-planning.dc.html": {
+   "x": 0,
+   "y": 122578,
+   "w": 1900,
+   "h": 1500,
+   "title": "S65 · Shared stage layout: 01 Planning",
+   "is_interactive": true
+  },
+  "S66-stage-spec.dc.html": {
+   "x": 2020,
+   "y": 122578,
+   "w": 1900,
+   "h": 1500,
+   "title": "S66 · Shared stage layout: 02 Specification",
+   "is_interactive": true
+  },
+  "S67-stage-design.dc.html": {
+   "x": 0,
+   "y": 124198,
+   "w": 1900,
+   "h": 1500,
+   "title": "S67 · Shared stage layout: 03 Design",
+   "is_interactive": true
+  },
+  "S68-stage-frontend.dc.html": {
+   "x": 2020,
+   "y": 124198,
+   "w": 1900,
+   "h": 1500,
+   "title": "S68 · Shared stage layout: 04 Frontend",
+   "is_interactive": true
+  },
+  "S69-stage-backend.dc.html": {
+   "x": 0,
+   "y": 125818,
+   "w": 1900,
+   "h": 1500,
+   "title": "S69 · Shared stage layout: 05 Backend",
+   "is_interactive": true
+  },
+  "S70-stage-integration.dc.html": {
+   "x": 2020,
+   "y": 125818,
+   "w": 1900,
+   "h": 1500,
+   "title": "S70 · Shared stage layout: 06 Integration",
+   "is_interactive": true
+  },
+  "S71-stage-testing.dc.html": {
+   "x": 0,
+   "y": 127438,
+   "w": 1900,
+   "h": 1500,
+   "title": "S71 · Shared stage layout: 07 Testing",
+   "is_interactive": true
+  },
+  "S72-stage-deploy.dc.html": {
+   "x": 2020,
+   "y": 127438,
+   "w": 1900,
+   "h": 1500,
+   "title": "S72 · Shared stage layout: 08 Deployment",
+   "is_interactive": true
   }
  },
  "order": [
@@ -522,7 +586,15 @@
   "S61-phone-tabs.dc.html",
   "S62-sign-in-gate.dc.html",
   "S76-test-sign-in.dc.html",
-  "S63-planning-interview.dc.html"
+  "S63-planning-interview.dc.html",
+  "S65-stage-planning.dc.html",
+  "S66-stage-spec.dc.html",
+  "S67-stage-design.dc.html",
+  "S68-stage-frontend.dc.html",
+  "S69-stage-backend.dc.html",
+  "S70-stage-integration.dc.html",
+  "S71-stage-testing.dc.html",
+  "S72-stage-deploy.dc.html"
  ],
  "notes": {
   "t0": {
@@ -648,6 +720,13 @@
    "x": 0,
    "y": 115081,
    "text": "Real projects: stages, phone tabs, sign-in and the PRD interview",
+   "kind": "title1",
+   "maxW": 1600
+  },
+  "t18": {
+   "x": 0,
+   "y": 122278,
+   "text": "Shared stage layout",
    "kind": "title1",
    "maxW": 1600
   }

@@ -126,7 +126,8 @@ describe('S35 live project (OD-A2)', () => {
     const projects = fake([ready]);
     await draw('/p/p-1/planning', projects);
     expect(projects.open).toHaveBeenCalledWith('p-1');
-    expect(container.querySelector('[data-screen="S35"]')).not.toBeNull();
+    // Item 91: the native project opens in the shared stage layout, Planning is S65.
+    expect(container.querySelector('[data-screen="S65"][data-source="native"]')).not.toBeNull();
     expect(container.querySelector('.sp-proj b')?.textContent).toBe('Steel tonnage');
     expect(stageButtons().map((b) => b.querySelector('.nm')?.textContent)).toEqual(NAMES.map((n, i) => '0' + (i + 1) + n));
     expect(stageButtons().map((b) => b.querySelector('.ss')?.textContent)).toEqual(Array(8).fill('Not started'));
@@ -163,8 +164,9 @@ describe('S35 live project (OD-A2)', () => {
     const top = container.querySelector('.sp-top')!;
     expect(top.querySelector('.sp-proj kbd')?.textContent).toBe('⌘K');
     const chips = [...top.querySelectorAll('.sp-chip')].map((c) => c.textContent);
-    expect(chips).toEqual(['IncrementFirst version', 'Specnot accepted']);
-    await click([...top.querySelectorAll('.sp-chip')][1]);
+    // Item 91 F721 / F717: the source badge, the folder chip and the branch chip come first, as on every project.
+    expect(chips).toEqual(['Native · live', 'No folder linked', 'No git', 'IncrementFirst version', 'Specnot accepted']);
+    await click([...top.querySelectorAll('.sp-chip')][4]);
     expect(at).toBe('/p/p-1/spec');
     await click(stageButtons()[3]);
     await click([...top.querySelectorAll('.sp-lang button')].find((b) => b.textContent === 'ID'));
@@ -176,7 +178,8 @@ describe('S35 live project (OD-A2)', () => {
 
   it('draws the chat and the frames on Design, and the meter follows the credits of each run', async () => {
     const chat = fakeChat();
-    await draw('/p/p-1/design', fake([ready]), () => chat.chat);
+    // Aside review (14 Dec): the frames are Design's older view at ?artifact=frames; the stage bar opens the shared view.
+    await draw('/p/p-1/design?artifact=frames', fake([ready]), () => chat.chat);
     expect(container.querySelector('aside.sp-chat textarea')).not.toBeNull();
     expect(container.querySelector('.sp-cv')?.textContent).toContain('No frames yet');
     // Audit F-20: no credit bar until hosted credits apply.
@@ -185,6 +188,12 @@ describe('S35 live project (OD-A2)', () => {
     await chat.change({ usage: { used: 15, reserved: 0, pending: 0, committed: 15, cap: 5000, left: 4985, severity: 'calm' } });
     expect(container.querySelector('.sp-meter')?.textContent).toContain('15 of 5,000');
     expect(text()).not.toMatch(NO_SAMPLE);
+  });
+
+  it('opens Design from the stage bar in the shared stage view, with the older views as tabs', async () => {
+    await draw('/p/p-1/design', fake([ready]));
+    expect(container.querySelector('[data-source="native"]')?.getAttribute('data-screen')).toBe('S67');
+    expect([...container.querySelectorAll('.spk-older-tab')].map((t) => t.textContent)).toEqual(['Design frames', 'References', 'Style', 'Design system']);
   });
 
   it("shows the tokens of the agent's runs in the meter and on usage, billed by the agent's plan (OD-A3b)", async () => {

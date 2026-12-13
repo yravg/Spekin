@@ -1,0 +1,64 @@
+// Item 91 (ADR 0003, boards S65-S72): the one stage layout of every Spekin project, extracted from the
+// demo's S35 shell (shell/ProjectShell.tsx). Top bar, StageBar 01-08, then the body: chat column on the
+// left, artifact tabs with Files and the document viewer in the centre, the Readiness inspector on the
+// right. The demo, a native live project and a linked folder are thin adapters that fill it.
+import { createContext, useContext, type ReactNode } from 'react';
+import type { StageId } from '../data/source';
+import type { StageKind, StageReader, StageSourceInfo, StageView } from './stage-data';
+
+/** What the shared parts (Files tab, viewer, Readiness, Tasks, About) read from the layout. */
+export interface StageLayoutContext {
+  kind: StageKind;
+  source: StageSourceInfo;
+  stage: StageId;
+  stageName: string;
+  /** The project's files and tasks in the one shape (null while loading or when there is none). */
+  view: StageView | null;
+  reader: StageReader | null;
+  /** Opens the Files tab (F715) of the current stage. */
+  openFiles: (folder?: string) => void;
+  /** Opens a file in the document viewer (F716). */
+  openFile: (path: string) => void;
+}
+
+const Ctx = createContext<StageLayoutContext | null>(null);
+
+/** The layout's context, or null outside a stage layout (stand-alone tests of a work area). */
+export function useStageLayout(): StageLayoutContext | null {
+  return useContext(Ctx);
+}
+
+export function StageLayout({
+  screen,
+  panel,
+  context,
+  top,
+  stageBar,
+  status,
+  children,
+  rootAttrs,
+}: {
+  /** The screen number on the root (S65-S72 for stage screens; artifact screens keep theirs). */
+  screen: string;
+  panel?: string | null;
+  context: StageLayoutContext;
+  top: ReactNode;
+  stageBar: ReactNode;
+  /** The status bar naming the data source (null to leave it out, e.g. while loading). */
+  status?: ReactNode;
+  children: ReactNode;
+  rootAttrs?: Record<string, string | undefined>;
+}) {
+  return (
+    <Ctx.Provider value={context}>
+      <div className="ap-root" data-screen={screen} data-panel={panel ?? undefined} data-source={context.kind} {...rootAttrs}>
+        <div className="sp-app" data-screen={screen}>
+          {top}
+          {stageBar}
+          <div className="sp-body">{children}</div>
+          {status ?? null}
+        </div>
+      </div>
+    </Ctx.Provider>
+  );
+}

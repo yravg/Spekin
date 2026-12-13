@@ -30,7 +30,7 @@
         { "click": "button:has-text(\"Hand off\")" },
         { "wait": "[data-screen=\"S34\"]" },
         { "click": "button.del-it:has-text(\"Variance table · 1440\")" },
-        { "click": "button[role=\"tab\"]:has-text(\"Files\")" },
+        { "click": "button[role=\"tab\"]:not(.spk-files-tab):has-text(\"Files\")" },
         { "wait": ".del-tree" }
       ]
     },
