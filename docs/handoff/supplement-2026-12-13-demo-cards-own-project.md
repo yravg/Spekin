@@ -3,12 +3,26 @@
 ## Continue prompt
 
 ```
-Repo yravg/Spekin, branch yravg/fix-demo-cards-open (draft PR, do not merge without the owner).
-Read AGENTS.md, then this file. Next step: owner review of the draft PR; then the lead merges.
-Checks that must pass: npm run gate; APP_URL=<dev url> node tools/harness/state-gate.mjs <ID> for
-S35 S05 S06 S07 S14 S15 S16 S18 S19 S20 S21 S25 S27 S28 S29 S30 S32 S33 S34 S36 S37 S38 S40 S41 S58 S77 (all pass);
-node tools/e2e/live/demo-subviews-proof.mjs <app url> (406/406 at 1440x900, locally and as a samples person).
+Repo yravg/Spekin, branch main. Shipped: PR #187 (merge 4d24ec1) and PR #194 (merge d8b9364), live at d8b9364.
+Read AGENTS.md, then this file. Nothing is open in this work. Next step only if asked: give a full person's phone
+Home (LiveMobileHome) the demo strip. Draw it on a canvas first; today it has none.
+Checks that must pass: npm run gate; APP_URL=<dev url> node tools/harness/state-gate.mjs T01 S61 T02 S35 S40 S77;
+node tools/e2e/live/ship-demos-proof.mjs <live url> (with PROOF_EMAIL and PROOF_CODE_FILE for a temporary samples person).
 ```
+
+## Shipped (14 Dec 2026)
+
+| Step | Evidence |
+|---|---|
+| A samples person's write actions (skill Copy and edit, Save, Roll back; review Accept, Reject) send nothing. They show "Sample projects are read-only" instead of the 403 and "Failed (kept on this device)" | `apps/web/src/skills/SkillsWorkArea.tsx`, `apps/web/src/review/ReviewAcceptWorkArea.tsx`, `SAMPLES_READ_ONLY` in `apps/web/src/auth/scope.ts`; tests in `samples-home.test.tsx` fail with the guard removed |
+| PR #187 merged with a merge commit | 4d24ec1, CI rust, web and state-gate pass, gate passed (1499 tests) |
+| The live proof at 390x844 found the S61 phone tabs and the T01 tablet and phone shell drawing Meranti data in every demo. Fixed in PR #194 | merge d8b9364; `apps/web/src/mobile/ResponsiveProjectShell.tsx`, `SamplePhoneTabs.tsx`; 102 phone and tablet tests in `demo-stages.test.tsx` fail on the old code; Meranti state gates T01 5/5, S61 4/4, T02 3/3 |
+| Deployed with `tools/app/deploy-live.sh` | live at d8b9364, bundle `index-Bu-wK-ti.js`, HTTP 200 locally and on the tailnet |
+| Live proof, `tools/e2e/live/ship-demos-proof.mjs` | full person on this computer: 120/120 pass. Temporary samples person on the tailnet: 130/130 pass. Both cover 1440x900 and 390x844, the 7 Home cards each opening their own `/p/<id>/design`, and 7 demos x 8 stages, with 0 errors and 0 overflow. S77 read-only Home shown at both sizes. Copy and edit shows the note, with no `/api/skills` request and 0 errors. The temporary person was removed |
+
+Not checked or not done: a full person's phone Home (LiveMobileHome) has no demo strip. That is its existing design, so
+on a phone the cards were checked as the samples person. `od-a2.mjs` (e2e:live) still fails at `.ap-live-quote`; this
+work did not touch it. Proof on 13 Dec at 28fa7b0 (still true): pages 406/406, states replay 864/864.
 
 ## The bug
 
