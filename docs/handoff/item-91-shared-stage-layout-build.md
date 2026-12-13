@@ -1,11 +1,11 @@
 # Item 91 build: one shared stage layout for every Spekin project (S65-S72), draft PR
 
-Enrico approved the 8 boards S65-S72 and every recommendation of [the drawing supplement](supplement-2026-12-13-shared-stage-layout.md) on 14 Dec 2026. This is the build. Branch `yravg/item-91-shared-stage`, draft PR (see AGENTS.md for its number), **not merged, not deployed**.
+Enrico approved the 8 boards S65-S72 and every recommendation of [the drawing supplement](supplement-2026-12-13-shared-stage-layout.md) on 14 Dec 2026. This is the build. Branch `yravg/item-91-shared-stage`, draft PR #192, **not merged, not deployed**.
 
 ## Continue prompt
 
 ```text
-Repo yravg/Spekin, branch yravg/item-91-shared-stage (draft PR, Item 91). Read AGENTS.md, then
+Repo yravg/Spekin, branch yravg/item-91-shared-stage (draft PR #192, Item 91). Read AGENTS.md, then
 docs/handoff/item-91-shared-stage-layout-build.md. Next step: wait for Enrico's review of the draft PR; fix
 what he or CI asks; do not merge or deploy without him. Rebase on main before every push. Checks that must pass:
 npm run gate; cargo test --release; cargo clippy --release --all-targets -- -D warnings;
