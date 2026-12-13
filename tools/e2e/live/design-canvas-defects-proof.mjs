@@ -475,6 +475,34 @@ const noSideways = (p) =>
       "), no chip row: " +
       ((await p.locator(".ap-live-pick").count()) === 0),
   );
+  // 14 @390: the uploaded images are listed under the frames too, with the same viewer.
+  const phoneTiles = p.locator('.ap-live-images.in-list .ap-live-image[data-image^="before/"]');
+  await phoneTiles.first().scrollIntoViewIfNeeded();
+  await p.waitForFunction(() => [...document.querySelectorAll('.ap-live-images.in-list .ap-live-image[data-image^="before/"] img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 10000 }).catch(() => {});
+  const phoneList = await p.$$eval('.ap-live-images.in-list .ap-live-image[data-image^="before/"]', (els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { path: e.getAttribute('data-image'), folder: e.querySelector('.fd')?.textContent, img: e.querySelector('img')?.naturalWidth, inside: r.left >= 0 && r.right <= innerWidth };
+    }),
+  );
+  ok(phoneList.length === 2 && phoneList.every((t) => t.folder === 'before/' && t.img === 320 && t.inside), '14 @390: before/ images listed under the frames, inside the screen: ' + JSON.stringify(phoneList));
+  let [psw, piw] = await noSideways(p);
+  ok(psw <= piw + 2, '14 @390: list with images has no sideways scroll (' + psw + ' <= ' + piw + ')');
+  await phoneTiles.first().click();
+  const phoneDialog = p.locator('[role="dialog"][aria-label="Image before/review-board.png"]');
+  await phoneDialog.waitFor();
+  const phoneView = await phoneDialog.evaluate((d) => {
+    const r = d.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { path: d.querySelector('code')?.textContent, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, onTop: d.contains(top), img: d.querySelector('.bd img')?.naturalWidth };
+  });
+  ok(phoneView.path === 'before/review-board.png' && phoneView.inside && phoneView.onTop && phoneView.img === 320, '14 @390: the image opens whole with its path: ' + JSON.stringify(phoneView));
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: process.env.PROOF_OUT ? process.env.PROOF_OUT + '/image-390.png' : '/dev/null' });
+  [psw, piw] = await noSideways(p);
+  ok(psw <= piw + 2, '14 @390: viewer has no sideways scroll (' + psw + ' <= ' + piw + ')');
+  await phoneDialog.getByRole('button', { name: 'Close' }).click();
+  await p.evaluate(() => scrollTo(0, 0));
   const row = p.locator('[data-frame="01-planning.html"] button.go').first();
   await row.waitFor({ timeout: 15000 });
   const rowText = await row.textContent();

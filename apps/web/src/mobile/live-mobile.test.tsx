@@ -335,6 +335,19 @@ describe('the other review controls on a phone', () => {
     expect(f.work.apply).toHaveBeenCalledWith('index.html');
   });
 
+  it('lists the uploaded images under the frames, and opens one with its path (finding 14)', async () => {
+    const f = fakes();
+    f.chats.set({ images: [{ path: 'before/review-board.png', name: 'review-board.png', folder: 'before', size: 2048, mtime: 3 }] });
+    await draw('/p/p-1/design', f);
+    const tile = q('.mod-pb .ap-live-images.in-list .ap-live-image')!;
+    expect(tile.getAttribute('data-image')).toBe('before/review-board.png');
+    expect(tile.querySelector('.fd')?.textContent).toBe('before/');
+    await click(tile);
+    const view = document.body.querySelector('[role="dialog"][aria-label="Image before/review-board.png"]');
+    expect(view?.querySelector('code')?.textContent).toBe('before/review-board.png');
+    expect(unexplained()).toEqual([]);
+  });
+
   it('searches and filters the frame list', async () => {
     await draw('/p/p-1/design', fakes([frame, { ...frame, path: 'about.html', title: 'About', src: '/od/preview/about.html' }]));
     await click(named('Filter by status'));

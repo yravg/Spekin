@@ -1,3 +1,4 @@
+import { ProjectImages } from '../shell/ProjectImages';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { ChatFrame, LiveChat } from '../data/chat';
 import { diffLines } from '../data/diff';
@@ -658,6 +659,7 @@ export function LiveMobileDesign({
                 </div>
                 {frameTools}
                 {listed.map((f) => row(f, true))}
+                {state.images?.length ? <ProjectImages images={state.images} projectId={project.id} inList /> : null}
                 <button type="button" className="mod-add" data-does="Opens the Design chat in place of the list: describe a screen or a change" data-feature="F114" onClick={openChat}>
                   <DeviceIcon name="up" size={18} />
                   Open chat
@@ -833,6 +835,7 @@ export function LiveMobileDesign({
           ) : (
             none
           )}
+          {tab === 'frames' && state.images?.length ? <ProjectImages images={state.images} projectId={project.id} inList /> : null}
         </div>
         <div className="mod-bar2">
           <button type="button" className="mod-b ink grow" data-does="Opens the Design chat as a sheet: describe a screen or a change" data-feature="F114" onClick={openChat}>
