@@ -361,7 +361,7 @@ pub(crate) async fn files(
     PathParam(params): PathParam<IdPath>,
 ) -> Result<Json<FilesResponse>, ServerError> {
     let folder = folder_of(&s, &params.id)?;
-    let (paths, truncated) = scan(&folder);
+    let (paths, truncated) = scan_cached(&folder);
     Ok(Json(FilesResponse {
         files: paths,
         truncated,
@@ -971,43 +971,94 @@ fn load(store: &DocStore, id: &str) -> Result<LinkedProject, ServerError> {
     }
 }
 
-/// Walk the folder, skipping built directories, with a hard cap so a huge folder cannot hang the
-/// page. Paths are always relative to the folder, sorted, and never escape it.
-fn scan(folder: &Path) -> (Vec<String>, bool) {
+/// Folders a scan never enters besides [`IGNORE_DIRS`]: agent worktree copies and tool caches,
+/// which hold full copies of the project (audit F-09: Milestonium's `.claude/worktrees`).
+const AGENT_DIRS: [&str; 3] = [".claude", ".crafts-src", ".worktrees"];
+/// A walk never enters more than this many folders.
+const SCAN_MAX_DIRS: usize = 5_000;
+/// How long a scanned file list is reused before the folder is walked again.
+const SCAN_TTL: Duration = Duration::from_secs(30);
+
+type Scanned = (Vec<String>, bool);
+
+fn scan_cache()
+-> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, (std::time::Instant, Scanned)>> {
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<PathBuf, (std::time::Instant, Scanned)>>,
+    > = std::sync::OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+/// The folder's file list, reused for [`SCAN_TTL`] (audit F-09: the list was walked on every request).
+fn scan_cached(folder: &Path) -> Scanned {
+    if let Ok(cache) = scan_cache().lock()
+        && let Some((at, scanned)) = cache.get(folder)
+        && at.elapsed() < SCAN_TTL
+    {
+        return scanned.clone();
+    }
+    scan(folder)
+}
+
+/// A folder inside the linked one that is its own checkout: a git worktree or submodule keeps a
+/// `.git` file, not a folder.
+fn is_nested_checkout(dir: &Path) -> bool {
+    dir.join(".git").is_file()
+}
+
+/// Walk the folder as git sees it: `.gitignore` (and `.git/info/exclude`) honoured, built folders,
+/// agent worktree copies and nested checkouts skipped, with hard caps so a huge folder cannot hang
+/// the page. Paths are always relative to the folder, sorted, and never escape it. The answer
+/// refreshes the cache.
+fn scan(folder: &Path) -> Scanned {
+    let root = folder.to_path_buf();
+    let walker = ignore::WalkBuilder::new(folder)
+        .hidden(false)
+        .parents(false)
+        .git_global(false)
+        .require_git(false)
+        .follow_links(false)
+        .sort_by_file_name(std::cmp::Ord::cmp)
+        .filter_entry(move |entry| {
+            if !entry.file_type().is_some_and(|t| t.is_dir()) || entry.path() == root {
+                return true;
+            }
+            let name = entry.file_name().to_string_lossy();
+            !IGNORE_DIRS.contains(&name.as_ref())
+                && !AGENT_DIRS.contains(&name.as_ref())
+                && !is_nested_checkout(entry.path())
+        })
+        .build();
     let mut paths = Vec::new();
-    let mut queue = std::collections::VecDeque::new();
     let mut truncated = false;
-    let mut seen_dirs = 0usize;
-    queue.push_back(folder.to_path_buf());
-    while let Some(dir) = queue.pop_front() {
-        seen_dirs += 1;
-        if seen_dirs > 1_000 || paths.len() >= SCAN_MAX_FILES {
-            truncated = true;
-            break;
-        }
-        let Ok(entries) = std::fs::read_dir(&dir) else {
+    let mut dirs = 0usize;
+    for entry in walker.flatten() {
+        if entry.file_type().is_some_and(|t| t.is_dir()) {
+            dirs += 1;
+            if dirs > SCAN_MAX_DIRS {
+                truncated = true;
+                break;
+            }
             continue;
-        };
-        let mut entries: Vec<_> = entries.filter_map(|e| e.ok()).collect();
-        entries.sort_by_key(|e| e.file_name());
-        for entry in entries {
-            let path = entry.path();
-            if path.is_dir() {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if !IGNORE_DIRS.contains(&name.as_str()) {
-                    queue.push_back(path);
-                }
-            } else if let Ok(rel) = path.strip_prefix(folder) {
-                paths.push(rel.to_string_lossy().replace('\\', "/"));
-                if paths.len() >= SCAN_MAX_FILES {
-                    truncated = true;
-                    break;
-                }
+        }
+        if let Ok(rel) = entry.path().strip_prefix(folder) {
+            paths.push(rel.to_string_lossy().replace('\\', "/"));
+            if paths.len() >= SCAN_MAX_FILES {
+                truncated = true;
+                break;
             }
         }
     }
     paths.sort();
-    (paths, truncated)
+    let scanned = (paths, truncated);
+    if let Ok(mut cache) = scan_cache().lock() {
+        cache.retain(|_, (at, _)| at.elapsed() < SCAN_TTL);
+        cache.insert(
+            folder.to_path_buf(),
+            (std::time::Instant::now(), scanned.clone()),
+        );
+    }
+    scanned
 }
 
 /// Read at most [`READ_MAX_BYTES`], flagging longer files and binary containers.

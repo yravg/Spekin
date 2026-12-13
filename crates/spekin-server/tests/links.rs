@@ -206,3 +206,61 @@ async fn link_a_folder_in_place_read_it_back_and_refuse_a_missing_one() {
     let body: Value = resp.json().await.expect("refusal body");
     assert_eq!(body["code"], "folder_not_found", "refusal body: {body}");
 }
+
+/// Audit F-09: the scan sees the folder as git does. `.gitignore` is honoured, agent worktree copies
+/// (`.claude/`) and nested checkouts (a `.git` file) are skipped, and the files list comes from it.
+#[tokio::test]
+async fn the_scan_honours_gitignore_and_skips_agent_worktrees_and_nested_checkouts() {
+    let data = tempfile::TempDir::new().expect("data temp dir");
+    let project = tempfile::TempDir::new().expect("project temp dir");
+    let root = project.path();
+    let write = |rel: &str, body: &str| {
+        let path = root.join(rel);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(path, body).expect("write");
+    };
+    write(".gitignore", "secret/\n*.log\n");
+    write("README.md", "# Demo\n");
+    write("src/app.ts", "export {};\n");
+    write("secret/keys.txt", "no\n");
+    write("run.log", "no\n");
+    write(".claude/worktrees/feature/src/app.ts", "copy\n");
+    write(".claude/settings.json", "{}\n");
+    write("wt/.git", "gitdir: /elsewhere\n");
+    write("wt/src/app.ts", "copy\n");
+    write("node_modules/x/index.js", "dep\n");
+
+    let (_server, client, base) = start_server(data.path()).await;
+    let resp = client
+        .post(format!("{base}/api/links"))
+        .json(&json!({ "path": root.to_string_lossy() }))
+        .send()
+        .await
+        .expect("create request");
+    assert_eq!(resp.status(), StatusCode::OK, "create failed");
+    let detail: Value = resp.json().await.expect("create body");
+    let id = detail["entry"]["link"]["id"]
+        .as_str()
+        .expect("link id")
+        .to_string();
+    let files: Value = client
+        .get(format!("{base}/api/links/{id}/files"))
+        .send()
+        .await
+        .expect("files request")
+        .json()
+        .await
+        .expect("files body");
+    let listed: Vec<&str> = files["files"]
+        .as_array()
+        .expect("files array")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert_eq!(
+        listed,
+        vec![".gitignore", "README.md", "src/app.ts"],
+        "files body: {files}"
+    );
+    assert_eq!(files["truncated"], false);
+}

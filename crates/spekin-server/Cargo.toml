@@ -39,6 +39,8 @@ getrandom = "0.4"
 rusqlite = { version = "0.37", features = ["bundled"] }
 # Buffer the request body under a hard byte cap, including chunked bodies. Licence: MIT.
 http-body-util = "0.1"
+# Linked-folder scan honours .gitignore (audit F-09), as ripgrep does. Licence: Unlicense OR MIT.
+ignore = "0.4"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
