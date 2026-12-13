@@ -29,6 +29,25 @@ const bare =
 // finding 7 defect (a page that scrolls inside its frame loses width to its scrollbar).
 const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
 const errs = [];
+// On an address behind the S62 sign-in (the live site), sign each context in through the gate with a
+// person the owner added for this run: PROOF_EMAIL and PROOF_CODE (never printed). Local builds need none.
+async function signedIn(options) {
+  const ctx = await browser.newContext(options);
+  if (!process.env.PROOF_EMAIL) return ctx;
+  const p = await ctx.newPage();
+  await p.goto(BASE + "/", { waitUntil: "networkidle" });
+  await p.getByLabel("E-mail").fill(process.env.PROOF_EMAIL);
+  await p.getByLabel("Code").fill(process.env.PROOF_CODE || "");
+  await p.getByRole("button", { name: "Sign in", exact: true }).click();
+  let me = null;
+  for (let i = 0; i < 20 && !me?.signedIn; i++) {
+    await p.waitForTimeout(500);
+    me = await p.evaluate(async () => (await fetch("/__spekin/me")).json()).catch(() => null);
+  }
+  if (!me?.signedIn) throw new Error("sign-in to " + BASE + " failed");
+  await p.close();
+  return ctx;
+}
 // The seed page sends two uploads that must be refused: the browser logs each 400, and only those.
 const watch = (p, refusals = 0) => {
   let expected = refusals;
@@ -41,7 +60,7 @@ const watch = (p, refusals = 0) => {
 };
 
 // ── Seed: one project, two pages (through the app's own routes, from the page) ──
-const seedCtx = await browser.newContext({
+const seedCtx = await signedIn({
   viewport: { width: 1440, height: 900 },
 });
 const seed = await seedCtx.newPage();
@@ -182,7 +201,7 @@ const noSideways = (p) =>
 
 // ── 1440x900: titles, thumbnails, Preview ──
 {
-  const ctx = await browser.newContext({
+  const ctx = await signedIn({
     viewport: { width: 1440, height: 900 },
   });
   // A click grants the clipboard in a real browser; headless needs it granted.
@@ -462,7 +481,7 @@ const noSideways = (p) =>
 
 // ── 390x844: the single-frame viewer ──
 {
-  const ctx = await browser.newContext({
+  const ctx = await signedIn({
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
@@ -546,4 +565,5 @@ ok(
     (errs.length ? ": " + errs.slice(0, 5).join(" | ") : ""),
 );
 console.log(fails ? fails + " FAILED" : "ALL PASS");
+console.log("seeded project " + id + " (delete it after a run on a shared server)");
 process.exit(fails ? 1 : 0);
