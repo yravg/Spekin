@@ -466,7 +466,7 @@
   },
   "S65-stage-planning.dc.html": {
    "x": 0,
-   "y": 120958,
+   "y": 122578,
    "w": 1900,
    "h": 1500,
    "title": "S65 · Shared stage layout: 01 Planning",
@@ -474,7 +474,7 @@
   },
   "S66-stage-spec.dc.html": {
    "x": 2020,
-   "y": 120958,
+   "y": 122578,
    "w": 1900,
    "h": 1500,
    "title": "S66 · Shared stage layout: 02 Specification",
@@ -482,7 +482,7 @@
   },
   "S67-stage-design.dc.html": {
    "x": 0,
-   "y": 122578,
+   "y": 124198,
    "w": 1900,
    "h": 1500,
    "title": "S67 · Shared stage layout: 03 Design",
@@ -490,7 +490,7 @@
   },
   "S68-stage-frontend.dc.html": {
    "x": 2020,
-   "y": 122578,
+   "y": 124198,
    "w": 1900,
    "h": 1500,
    "title": "S68 · Shared stage layout: 04 Frontend",
@@ -498,7 +498,7 @@
   },
   "S69-stage-backend.dc.html": {
    "x": 0,
-   "y": 124198,
+   "y": 125818,
    "w": 1900,
    "h": 1500,
    "title": "S69 · Shared stage layout: 05 Backend",
@@ -506,7 +506,7 @@
   },
   "S70-stage-integration.dc.html": {
    "x": 2020,
-   "y": 124198,
+   "y": 125818,
    "w": 1900,
    "h": 1500,
    "title": "S70 · Shared stage layout: 06 Integration",
@@ -514,7 +514,7 @@
   },
   "S71-stage-testing.dc.html": {
    "x": 0,
-   "y": 125818,
+   "y": 127438,
    "w": 1900,
    "h": 1500,
    "title": "S71 · Shared stage layout: 07 Testing",
@@ -522,7 +522,7 @@
   },
   "S72-stage-deploy.dc.html": {
    "x": 2020,
-   "y": 125818,
+   "y": 127438,
    "w": 1900,
    "h": 1500,
    "title": "S72 · Shared stage layout: 08 Deployment",
@@ -725,7 +725,7 @@
   },
   "t18": {
    "x": 0,
-   "y": 120658,
+   "y": 122278,
    "text": "Shared stage layout",
    "kind": "title1",
    "maxW": 1600
