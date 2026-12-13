@@ -46,6 +46,8 @@ const SCOPE_MS = 60 * 60 * 1000;
 const SCOPES_KEPT = 2000;
 
 type Headers = Record<string, unknown>;
+/** The signed-in person's e-mail, set by the gate on what it passes on (Item 94); the Rust server reads it. */
+export const PERSON_HEADER = 'x-spekin-person';
 const PASSED_ON = /^(forwarded$|x-forwarded-|tailscale-|x-real-ip$)/;
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
 const LOOPBACK_PEER = /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)$/;
@@ -249,8 +251,11 @@ function gate(o: TailnetOptions) {
   const given = (s: Scope) => (scopes.get(key(s)) ?? 0) > now();
 
   /** Make a signed-in device's request read as one from this computer. The secret stops here. */
-  function asLocal(req: IncomingMessage, self: string) {
+  function asLocal(req: IncomingMessage, self: string, person: string | null = null) {
     const h = req.headers;
+    // Who wrote a comment, mark or pair (Item 94): only the gate names the person; a client's own copy never passes.
+    delete h[PERSON_HEADER];
+    if (person) h[PERSON_HEADER] = person;
     const local = '127.0.0.1:' + o.webPort;
     if (h.origin === self) h.origin = 'http://' + local;
     if (h.referer?.startsWith(self + '/')) h.referer = 'http://' + local + h.referer.slice(self.length);
@@ -325,7 +330,7 @@ function gate(o: TailnetOptions) {
     }
     if (preview) give(preview);
     const project = req.method === 'GET' && res ? givesScope(url) : null;
-    asLocal(req, self);
+    asLocal(req, self, byFront ? frontUser(req.headers, req.socket.remoteAddress, o.front) : who.email);
     if (project !== null) {
       // The whole answer, as text.
       for (const name of ['accept-encoding', 'if-none-match', 'if-modified-since']) delete req.headers[name];

@@ -14,6 +14,7 @@ pub mod context;
 pub mod contracts;
 pub mod design_system;
 pub mod frames;
+pub mod frames_review;
 pub mod genui;
 pub mod github_source;
 pub mod handoff;
@@ -71,6 +72,12 @@ pub use frames::{
     AcceptFrameRequest, FRAME_MAX_BYTES, FRAME_PATH_MAX, FrameError, FrameRevisions, FramesView,
     RejectFrameRequest, RevertFrameRequest, accept_frame, frame_key, frame_path, is_take_path,
     reject_frame, revert_frame,
+};
+pub use frames_review::{
+    AGENT, Anchor, CarryMarksRequest, Comment, CommentKind, FrameFacts, FramePair, Mark, MarkKind,
+    MarkPatch, NewMarkRequest, NewPairRequest, NewThreadRequest, PairLabels, PairSide,
+    PairSideKind, PairSuggestion, REVIEW_ITEMS_MAX, REVIEW_LABEL_MAX, REVIEW_TEXT_MAX,
+    ReplyRequest, ReviewError, ReviewView, Thread, ThreadStatus,
 };
 pub use genui::{
     AllowedActionKind, ChecklistItem, ChecklistStatus, ComparisonOption, GenUiAction, GenUiCard,

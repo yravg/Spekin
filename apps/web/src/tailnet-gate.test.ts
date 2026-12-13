@@ -313,6 +313,17 @@ describe('with the cookie', () => {
     expect(seen[1]!.headers.origin).toBeUndefined();
   });
 
+  it('names the signed-in person to the server for a comment or mark, and never passes on a client copy (Item 94)', async () => {
+    const cookie = await signIn();
+    const comment = { cookie, origin: SELF, 'sec-fetch-site': 'same-origin', 'x-spekin-person': 'boss@elsewhere.example' };
+    const answer = await ask('/api/projects/p1/frames/threads', away(comment), 'POST');
+    expect(answer.status).toBe(200);
+    expect(seen[0]!.headers['x-spekin-person']).toBe('rina@meranti.example');
+    // Signed out, the app page still loads, but it names nobody.
+    await ask('/', away({ 'x-spekin-person': 'boss@elsewhere.example' }));
+    expect(seen[1]!.headers['x-spekin-person']).toBeUndefined();
+  });
+
 
   it('refuses a change that does not come from this app at this name (403)', async () => {
     const cookie = await signIn();
