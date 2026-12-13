@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ChatFrame } from "../data/chat";
 import { readTarget, type PickedElement } from "../data/frame-edit";
 import { Btn } from "../ui/Button";
@@ -19,18 +19,35 @@ import {
 
 const ASK = { w: 360, h: 156 };
 
+/** Where a pin lands (Item 94): the element and its place as a share of the page, 0 to 100. */
+export interface PinPlace {
+  element: PickedElement;
+  xPct: number;
+  yPct: number;
+}
+
 export function LivePreview({
   frame,
   picking,
   pickable,
   onSend,
+  pinning = false,
+  onPin,
+  overlay,
 }: {
   frame: ChatFrame;
   picking: boolean;
   /** The page with the engine's selection bridge. */
   pickable: (path: string) => Promise<string>;
   onSend: (element: PickedElement, instruction: string) => void;
+  /** Item 94: a click on the page places a comment or a mark there instead of asking for a change. */
+  pinning?: boolean;
+  onPin?: (at: PinPlace) => void;
+  /** Item 94: comment and mark pins, drawn over the page in its own scaled box. */
+  overlay?: (box: { w: number; h: number }) => ReactNode;
 }) {
+  // Edit element and pin placing share the engine's selection bridge; only one is on at a time.
+  const bridging = picking || pinning;
   const page = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<{
@@ -49,7 +66,7 @@ export function LivePreview({
   const loading = useRef(pickable);
   loading.current = pickable;
   useEffect(() => {
-    if (!picking) return;
+    if (!bridging) return;
     let live = true;
     loading.current(frame.path).then(
       (html) => live && setBridged({ of: src, html, error: null }),
@@ -64,8 +81,8 @@ export function LivePreview({
     return () => {
       live = false;
     };
-  }, [picking, src, frame.path]);
-  const mine = picking && bridged.of === src ? bridged : null;
+  }, [bridging, src, frame.path]);
+  const mine = bridging && bridged.of === src ? bridged : null;
 
   // Fit to width (finding 7): a frame is drawn 1280 wide. By default the page keeps its 1280 px
   // layout and is scaled to the work area's width; "100 %" shows it at its own size and scrolls
@@ -117,8 +134,13 @@ export function LivePreview({
       { type: "od:comment-mode", enabled: true, mode: "picker" },
       "*",
     );
+  // A pin's place is a share of the page as drawn (its own pixels), so it lands the same at any zoom.
+  const basis = useRef({ w: frameW, h: frameH });
+  basis.current = { w: frameW, h: frameH };
+  const pinTo = useRef(onPin);
+  pinTo.current = onPin;
   useEffect(() => {
-    if (!picking) return;
+    if (!bridging) return;
     setPicked(null);
     setWords("");
     const heard = (e: MessageEvent) => {
@@ -129,11 +151,21 @@ export function LivePreview({
       )
         ask();
       const target = readTarget(e.data);
-      if (target) setPicked({ of: src, element: target });
+      if (!target) return;
+      if (pinning) {
+        const share = (v: number, of: number) =>
+          Math.max(0, Math.min(100, Math.round((v / Math.max(1, of)) * 1000) / 10));
+        const p = target.position;
+        pinTo.current?.({
+          element: target,
+          xPct: share(p.x + p.width / 2, basis.current.w),
+          yPct: share(p.y + Math.min(p.height / 2, 12), basis.current.h),
+        });
+      } else setPicked({ of: src, element: target });
     };
     window.addEventListener("message", heard);
     return () => window.removeEventListener("message", heard);
-  }, [picking, src]);
+  }, [bridging, pinning, src]);
 
   // The bridge measures in the page's own pixels; the outline and the ask box are drawn in ours.
   const shown = (at: PickedElement["position"]) => ({
@@ -180,6 +212,7 @@ export function LivePreview({
       data-page-height={told?.height ?? ""}
       data-page-width={told?.width ?? ""}
       data-page-view={told?.view ?? ""}
+      data-pinning={pinning ? "true" : undefined}
     >
       <div className="ap-live-scroll" ref={scroller}>
         <div className="ap-live-sizer" style={sizer}>
@@ -205,6 +238,7 @@ export function LivePreview({
               src={sizedSrc(src)}
             />
           )}
+          {overlay ? overlay({ w: Math.round(frameW * scale), h: Math.round(frameH * scale) }) : null}
           {element ? (
             <>
               <div

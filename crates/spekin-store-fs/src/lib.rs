@@ -7,6 +7,8 @@
 //! projects/<id>/entry.json     the delete/restore entry
 //! projects/<id>/references.json  the reference images the engine keeps (OD-A5)
 //! projects/<id>/design-draft.json  a person's choices in the style draft (OD-A10)
+//! projects/<id>/design-threads.json, design-marks.json, design-pairs.json
+//!                              what people left on the design frames (Item 94)
 //! library.json                 the skills library (written only by a seed or a save)
 //! skills-audit.json            the skills audit chain and its head (the same)
 //! ```
@@ -54,6 +56,24 @@ const SKILLS_AUDIT_FILE: &str = "skills-audit.json";
 const REFERENCES_FILE: &str = "references.json";
 const DESIGN_DRAFT_FILE: &str = "design-draft.json";
 const CONTRACTS_FILE: &str = "contracts.json";
+
+/// One of the lists people leave on a project's design frames (Item 94, S73-S75).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReviewList {
+    Threads,
+    Marks,
+    Pairs,
+}
+
+impl ReviewList {
+    fn file(self) -> &'static str {
+        match self {
+            Self::Threads => "design-threads.json",
+            Self::Marks => "design-marks.json",
+            Self::Pairs => "design-pairs.json",
+        }
+    }
+}
 const INTERVIEW_FILE: &str = "interview.json";
 
 /// `state.json`: one file, so a revision and the state commit together.
@@ -225,6 +245,42 @@ impl FsStore {
             return Err(StoreError::NotFound(format!("project: {id}")));
         }
         self.write(&path, &marks.to_vec())
+    }
+
+    /// One review list of a stored project (threads, marks or pairs); empty when none was kept.
+    pub fn review_list<T: DeserializeOwned>(
+        &self,
+        id: &str,
+        list: ReviewList,
+    ) -> Result<Vec<T>, StoreError> {
+        let _guard = self.guard();
+        Ok(self.read_in(id, list.file())?.unwrap_or_default())
+    }
+
+    /// Read, change and write one review list under the lock, so two changes never lose one.
+    /// When `change` refuses, nothing is written and its refusal comes back as `Ok(Err(..))`.
+    pub fn update_review_list<T, R, E>(
+        &self,
+        id: &str,
+        list: ReviewList,
+        change: impl FnOnce(&mut Vec<T>) -> Result<R, E>,
+    ) -> Result<Result<R, E>, StoreError>
+    where
+        T: DeserializeOwned + Serialize,
+    {
+        let _guard = self.guard();
+        if self.read_record(id)?.is_none() {
+            return Err(StoreError::NotFound(format!("project: {id}")));
+        }
+        let path = self.writable_dir(id)?.join(list.file());
+        let mut items: Vec<T> = self.read(&path)?.unwrap_or_default();
+        match change(&mut items) {
+            Ok(done) => {
+                self.write(&path, &items)?;
+                Ok(Ok(done))
+            }
+            Err(refused) => Ok(Err(refused)),
+        }
     }
 
     /// The accepted revisions of every artifact of a project, oldest first.

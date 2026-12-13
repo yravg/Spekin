@@ -14,6 +14,8 @@ import { DeviceIcon } from './DeviceIcon';
 import { LiveThumb, LiveViewer, type PageSource } from './LiveFramePage';
 import { MobilePage, type MobileChrome, type MobileTier } from './LiveMobileShell';
 import { Sheet } from './T01Parts';
+import { usePhoneNotes } from './LivePhoneNotes';
+import { frameNotes, writeAccess, type FrameNotes } from '../data/frame-notes';
 
 // T01's Frames and Review tabs for a real project (card OD-A9): the list and one sandboxed frame,
 // the Design chat in a sheet (phone) or in place of the list (tablet), and the review queue with
@@ -87,7 +89,10 @@ export function LiveMobileDesign({
   review: givenReview,
   work: givenWork,
   readSource,
+  notes: givenNotes,
 }: MobileDesignDeps & {
+  /** Item 94: threads, marks and pairs; the app's own unless a test gives them. */
+  notes?: FrameNotes;
   tier: MobileTier;
   /** The live shell around a body, given how many pages wait for a decision. */
   shell: (waiting: number, body: (chrome: MobileChrome) => ReactNode) => ReactNode;
@@ -158,6 +163,26 @@ export function LiveMobileDesign({
   const queue = [...waiting, ...state.frames.filter((f) => !waiting.includes(f))];
   const newest = [...state.frames].sort((a, b) => b.mtime - a.mtime)[0];
   const frame = state.frames.find((f) => f.path === picked) ?? (tab === 'review' ? queue[0] : newest) ?? null;
+  // Item 94 (rule 5): threads to read, reply and resolve; marks and pairs read-only.
+  const noteStore = givenNotes ?? frameNotes(project.id);
+  const [canWrite, setCanWrite] = useState(true);
+  useEffect(() => {
+    void noteStore.load();
+    const unwatch = noteStore.watch();
+    let live = true;
+    void writeAccess().then((ok) => live && setCanWrite(ok));
+    return () => {
+      live = false;
+      unwatch();
+    };
+  }, [noteStore]);
+  const phoneNotes = usePhoneNotes({
+    notes: noteStore,
+    projectId: project.id,
+    path: frame?.path ?? '',
+    current: frame ? (reviewed.view.frames.find((f) => f.path === frame.path)?.revisions.at(-1)?.n ?? 0) : 0,
+    canWrite,
+  });
   const index = frame ? queue.findIndex((f) => f.path === frame.path) : -1;
 
   // The review of the page that is picked.
@@ -551,7 +576,7 @@ export function LiveMobileDesign({
   );
   const row = (f: ChatFrame, rail: boolean) => (
     <div key={f.path} className={(rail ? 'mod-fr' : 'mod-pr') + (rail && f.path === frame?.path ? ' sel' : '')} data-frame={f.path}>
-      <LiveThumb source={{ src: f.src }} title={f.title} />
+      {phoneNotes.rowThumb(f.path) ?? <LiveThumb source={{ src: f.src }} title={f.title} />}
       <button
         type="button"
         className="go"
@@ -567,6 +592,7 @@ export function LiveMobileDesign({
           </small>
         </span>
       </button>
+      {rail ? null : phoneNotes.rowSwitch(f.path)}
       {rail ? null : (
         <button
           type="button"
@@ -673,7 +699,8 @@ export function LiveMobileDesign({
                   <Pill tone={status(frame)[0]} label={status(frame)[1]} />
                 </div>
                 {tab === 'review' ? versions : null}
-                <LiveViewer source={source} title={'Preview of ' + frame.title} />
+                <LiveViewer source={source} title={'Preview of ' + frame.title} overlay={phoneNotes.overlay} />
+                {phoneNotes.bar}
                 {tab === 'review' ? (
                   <>
                     {finding}
@@ -794,8 +821,9 @@ export function LiveMobileDesign({
             <Pill tone={status(frame)[0]} label={status(frame)[1]} />
           </div>
           <div className="mod-r" data-feature="F342">
-            <LiveViewer source={source} title={'Preview of ' + frame.title} />
+            <LiveViewer source={source} title={'Preview of ' + frame.title} overlay={phoneNotes.overlay} />
           </div>
+          {phoneNotes.bar}
           {meta(frame)}
           {revisionRows(frame)}
           {desktopNote}

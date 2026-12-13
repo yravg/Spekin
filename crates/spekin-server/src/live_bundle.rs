@@ -179,7 +179,10 @@ async fn handoff_of(
 ) -> Result<Bundle, ServerError> {
     let mut held = source(store, id)?;
     read_linked(s, id, req, &mut held).await?;
-    handoff_bundle(&held, req).map_err(map_bundle_error)
+    let mut bundle = handoff_bundle(&held, req).map_err(map_bundle_error)?;
+    // Item 94, rule 4: marks and open threads as text beside the pages, never in them.
+    crate::live_frames_review::with_notes(s, store, id, &mut bundle)?;
+    Ok(bundle)
 }
 
 fn export_of(store: &FsStore, id: &str, req: &ExportRequest) -> Result<Bundle, ServerError> {

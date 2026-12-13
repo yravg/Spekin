@@ -19,6 +19,7 @@ mod linked;
 mod live;
 mod live_bundle;
 mod live_frames;
+mod live_frames_review;
 mod local;
 mod organise;
 mod people;
@@ -710,6 +711,60 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/frames/revert",
             post(live_frames::revert),
+        )
+        // Item 94 (S73-S75): threads, marks and pairs on the design frames.
+        .route(
+            "/api/projects/{id}/frames/review",
+            get(live_frames_review::review),
+        )
+        .route(
+            "/api/projects/{id}/frames/threads",
+            get(live_frames_review::threads).post(live_frames_review::new_thread),
+        )
+        .route(
+            "/api/projects/{id}/frames/threads/{t}/replies",
+            post(live_frames_review::reply),
+        )
+        .route(
+            "/api/projects/{id}/frames/threads/{t}/resolve",
+            post(live_frames_review::resolve),
+        )
+        .route(
+            "/api/projects/{id}/frames/threads/{t}/reopen",
+            post(live_frames_review::reopen),
+        )
+        .route(
+            "/api/projects/{id}/frames/threads/{t}/place",
+            post(live_frames_review::place),
+        )
+        .route(
+            "/api/projects/{id}/frames/threads/{t}/ask",
+            post(live_frames_review::ask),
+        )
+        .route(
+            "/api/projects/{id}/frames/threads/{t}/answer",
+            post(live_frames_review::answer),
+        )
+        .route(
+            "/api/projects/{id}/frames/marks",
+            get(live_frames_review::marks).post(live_frames_review::new_mark),
+        )
+        .route(
+            "/api/projects/{id}/frames/marks/carry",
+            post(live_frames_review::carry),
+        )
+        .route(
+            "/api/projects/{id}/frames/marks/{m}",
+            axum::routing::patch(live_frames_review::patch_mark)
+                .delete(live_frames_review::delete_mark),
+        )
+        .route(
+            "/api/projects/{id}/frames/pairs",
+            post(live_frames_review::new_pair),
+        )
+        .route(
+            "/api/projects/{id}/frames/pairs/{p}",
+            axum::routing::delete(live_frames_review::delete_pair),
         )
         .route("/api/projects/{id}/handoff", post(live_bundle::handoff))
         .route(
