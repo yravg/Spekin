@@ -4638,35 +4638,40 @@
    "owner",
    "This computer · now",
    "ok",
-   "Owner"
+   "Owner",
+   "full"
   ],
   [
    "rina@meranti.example",
    "member",
    "iPhone · 12 Dec, 21:04",
    "ok",
-   "Active"
+   "Active",
+   "full"
   ],
   [
    "budi@meranti.example",
    "member",
    "never signed in",
    "mute",
-   "Code not used yet"
+   "Code not used yet",
+   "full"
   ],
   [
    "tono@meranti.example",
    "member",
    "locked 15 min · 5 wrong codes",
    "warn",
-   "Locked"
+   "Locked",
+   "full"
   ],
   [
    "sari@meranti.example",
    "member",
    "paused by you, 10 Dec",
    "mute",
-   "Paused"
+   "Paused",
+   "full"
   ]
  ],
  "REAL_PRD": [
@@ -4713,6 +4718,7 @@
    "First release: variance list and filters"
   ]
  ],
+ "REAL_SAMPLES_PERSON": "review@meranti.example",
  "REAL_SPEC": [
   [
    "1",
