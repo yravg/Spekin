@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { sampleData } from '../data/source';
-
-const { GAPA_ANSWERED, GAPA_PITCH, GAPB_ADRS, REAL_EXPORT, REAL_EXPORT_READY, REAL_SPEC, REAL_TICKET_DETAILS, REAL_TICKETS } = sampleData;
+import { useSample } from '../shell/demo-design';
 import type { StageId } from '../data/source';
 import { Btn } from '../ui/Button';
 import { PhoneDoc, PhoneExport, PhoneLoading, PhoneShell, PhoneState, PhoneTickets, type PhoneStage, type PhoneStageRow, type PhoneTab } from './PhoneStageTabs';
@@ -28,6 +26,8 @@ export function rememberPhoneTab(projectId: string, stage: PhoneStage, path: str
 
 export function SamplePhoneTabs(props: { projectId: string; projectName: string; stage: PhoneStage; tab: PhoneTab; stages: PhoneStageRow[] }) {
   const { projectId, projectName, stage, tab, stages } = props;
+  // A demo card's project draws its own data on the phone too (item 92); Meranti Yard's is unchanged.
+  const { GAPA_ANSWERED, GAPA_PITCH, GAPB_ADRS, REAL_EXPORT, REAL_EXPORT_READY, REAL_SPEC, REAL_TICKET_DETAILS, REAL_TICKETS } = useSample();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   const sim = search.get('sim');
