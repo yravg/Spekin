@@ -500,7 +500,7 @@ describe('a person added as "Samples only" (item 92)', () => {
     const cookie = await signInBot();
     const home = await ask('/', page(cookie));
     expect(home.status).toBe(302);
-    expect(home.headers.location).toBe('/p/meranti-yard');
+    expect(home.headers.location).toBe('/p/meranti-yard/planning');
   });
 
   it('gets 403 on a write, /l/milestonium, a real project, every list and /api/people, and nothing reaches the app', async () => {
