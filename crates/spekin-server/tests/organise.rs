@@ -409,7 +409,18 @@ async fn a_dirty_tree_a_stale_base_and_unplanned_moves_are_refused() {
     );
     assert!(project.path().join("tests/table.test.mjs").exists());
 
-    // No run yet for an unknown link; 404s.
+    // No run yet: null, not an error.
+    let none: Value = client
+        .get(format!("{base}/api/links/{id}/organise/apply"))
+        .send()
+        .await
+        .expect("status")
+        .json()
+        .await
+        .expect("null");
+    assert!(none.is_null());
+
+    // An unknown link: 404s.
     let resp = client
         .get(format!("{base}/api/links/nope/organise/apply"))
         .send()

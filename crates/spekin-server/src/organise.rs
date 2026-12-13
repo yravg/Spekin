@@ -6,7 +6,7 @@
 //! - `POST /api/links/{id}/organise/apply`: only with an approved subset of the current plan, on
 //!   a clean tree at the plan's base commit. Starts one run: `git mv`, import rewrite, the detected
 //!   gate, one local commit. Any failure, or Cancel, resets the folder to the base commit.
-//! - `GET  /api/links/{id}/organise/apply`: the latest run (polled by the screen).
+//! - `GET  /api/links/{id}/organise/apply`: the latest run, or `null` (polled by the screen).
 //! - `POST /api/links/{id}/organise/cancel`: stop the run and roll back.
 //! - `GET  /api/links/{id}/organise/diff?commit=`: `git show` of the organiser's commit.
 //! - `POST /api/links/{id}/organise/revert`: `git revert` of that commit, on a clean tree only.
@@ -459,20 +459,15 @@ pub(crate) async fn apply(
 pub(crate) async fn status(
     State(s): State<AppState>,
     PathParam(params): PathParam<IdPath>,
-) -> Result<Json<OrganiseJob>, ServerError> {
+) -> Result<Json<Option<OrganiseJob>>, ServerError> {
     crate::linked::ensure_link_exists(&s, &params.id)?;
     let cell = jobs()
         .lock()
         .expect("organise jobs")
         .get(&params.id)
         .cloned();
-    match cell {
-        Some(cell) => Ok(Json(snapshot(&cell))),
-        None => Err(ServerError::not_found(
-            "no_organise_run",
-            "no organise run for this folder since the server started",
-        )),
-    }
+    // No run since the server started answers `null`, not 404: the screen asks on every open.
+    Ok(Json(cell.map(|c| snapshot(&c))))
 }
 
 pub(crate) async fn cancel(

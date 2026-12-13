@@ -32,7 +32,7 @@ export function testCounts(text: string): TestCounts | null {
     const total = Number(m[3] ?? m[4] ?? passed + failed);
     return { passed, failed, total };
   }
-  m = /# pass (\d+)[\s\S]*?# fail (\d+)/.exec(text);
+  m = /[#ℹ] pass (\d+)[\s\S]*?[#ℹ] fail (\d+)/.exec(text);
   if (m)
     return {
       passed: Number(m[1]),
@@ -53,7 +53,7 @@ export function runnerName(output: string, command: string): string {
   if (/vitest/i.test(output)) return 'vitest';
   if (/\bjest\b/i.test(output)) return 'jest';
   if (/test result:/.test(output)) return 'cargo test';
-  if (/# pass \d+/.test(output)) return 'node --test';
+  if (/[#ℹ] pass \d+/.test(output)) return 'node --test';
   return command;
 }
 

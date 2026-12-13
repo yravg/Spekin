@@ -84,6 +84,7 @@ describe('organiser text rules', () => {
     expect(testCounts('Tests: 1 failed, 41 passed (42 total)')).toEqual({ passed: 41, failed: 1, total: 42 });
     expect(testCounts('Tests:       2 failed, 8 passed, 10 total')).toEqual({ passed: 8, failed: 2, total: 10 });
     expect(testCounts('# tests 3\n# pass 3\n# fail 0')).toEqual({ passed: 3, failed: 0, total: 3 });
+    expect(testCounts('ℹ tests 2\nℹ pass 1\nℹ fail 1')).toEqual({ passed: 1, failed: 1, total: 2 });
     expect(testCounts('test result: ok. 23 passed; 0 failed\ntest result: ok. 5 passed; 1 failed')).toEqual({ passed: 28, failed: 1, total: 29 });
     expect(testCounts('nothing here')).toBeNull();
   });
