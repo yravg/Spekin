@@ -152,20 +152,29 @@ async function main() {
       throw new Error('port ' + port + ' is already in use; stop what is on it or set ' + variable);
     }
   }
-  say('building the Rust server');
-  await step('server build', 'cargo', ['build', '-p', 'spekin-server']);
-
-  const url = (port) => 'http://' + LOOPBACK + ':' + port;
-  await service('api', 'cargo', ['run', '-p', 'spekin-server'], url(cfg.apiPort) + '/api/health', { env: serverEnv(process.env, cfg) });
-  // Ready means the app answers and its proxy reaches the server.
+  // --prod (the live address, audit F-05): a release server and a built web bundle served by vite preview, so the
+  // page is exactly the checked-out commit and nothing changes until the next deploy (tools/app/deploy-live.sh).
+  const prod = process.argv.includes('--prod');
+  const release = prod ? ['--release'] : [];
+  say('building the Rust server' + (prod ? ' (release)' : ''));
+  await step('server build', 'cargo', ['build', ...release, '-p', 'spekin-server']);
   // vite itself, not `npm run dev`: npm reports a stop on purpose as a failed script.
   const vite = join(dirname(createRequire(join(root, 'apps/web/package.json')).resolve('vite/package.json')), 'bin', 'vite.js');
-  await service('web', process.execPath, [vite], url(cfg.webPort) + '/', { cwd: join(root, 'apps/web'), env: webEnv(process.env, cfg) });
+  const web = { cwd: join(root, 'apps/web'), env: webEnv(process.env, cfg) };
+  if (prod) {
+    say('building the web app');
+    await step('web build', process.execPath, [vite, 'build'], web);
+  }
+
+  const url = (port) => 'http://' + LOOPBACK + ':' + port;
+  await service('api', 'cargo', ['run', ...release, '-p', 'spekin-server'], url(cfg.apiPort) + '/api/health', { env: serverEnv(process.env, cfg) });
+  // Ready means the app answers and its proxy reaches the server.
+  await service('web', process.execPath, prod ? [vite, 'preview'] : [vite], url(cfg.webPort) + '/', web);
 
   console.log(
     [
       '',
-      'Spekin is running in live mode. Ctrl+C stops it.',
+      'Spekin is running in live mode' + (prod ? ' (built, pinned to this checkout)' : '') + '. Ctrl+C stops it.',
       '  App     ' + url(cfg.webPort),
       '  API     ' + url(cfg.apiPort) + '   (Rust server, projects in ' + join(cfg.dataRoot, 'projects') + ')',
       ...tailnetSays(),

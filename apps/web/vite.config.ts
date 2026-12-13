@@ -27,5 +27,6 @@ export default defineConfig({
   // Tailnet (owner): tailscale serve proxies *.ts.net to this loopback-only server. Sample mode shows
   // the sample app there; /api and /od answer this computer only. Live mode asks for the token first.
   server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, fs: { allow: [repoRoot], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'tailnet-token*'] }, proxy: { '/api': { target: api, bypass: local }, '^/od/': { target: api, bypass: local } } },
-  preview: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts },
+  // `npm run app -- --prod` (the live address, audit F-05) serves the built bundle here with the same proxy.
+  preview: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, proxy: { '/api': { target: api, bypass: local }, '^/od/': { target: api, bypass: local } } },
 });
