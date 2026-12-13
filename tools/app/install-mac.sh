@@ -19,6 +19,8 @@ WPLIST="$HOME/Library/LaunchAgents/$WATCH.plist"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootout "gui/$(id -u)/$WATCH" 2>/dev/null || true
 if [ "${1:-}" = "--remove" ]; then rm -f "$PLIST" "$WPLIST"; echo removed; exit 0; fi
+# bootout returns before launchd has let go; bootstrapping too soon fails with "5: Input/output error".
+boot() { for _ in $(seq 1 20); do launchctl bootstrap "gui/$(id -u)" "$1" 2>/dev/null && return 0; sleep 1; done; launchctl bootstrap "gui/$(id -u)" "$1"; }
 # The sample-data preview (tools/preview/install-mac.sh) uses the same port; the live app replaces it.
 launchctl bootout "gui/$(id -u)/com.yravg.spekin-preview" 2>/dev/null || true
 NPM="$(command -v npm)"
@@ -42,7 +44,7 @@ cat > "$PLIST" <<EOF
 <key>StandardErrorPath</key><string>$LOGDIR/app.log</string>
 </dict></plist>
 EOF
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+boot "$PLIST"
 cat > "$WPLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -58,7 +60,7 @@ cat > "$WPLIST" <<EOF
 <key>StandardErrorPath</key><string>$LOGDIR/deploy.log</string>
 </dict></plist>
 EOF
-launchctl bootstrap "gui/$(id -u)" "$WPLIST"
+boot "$WPLIST"
 "$TS" serve --bg --https=8447 http://127.0.0.1:5173 >/dev/null
 echo "started; first start may build for several minutes. Waiting for the app..."
 for i in $(seq 1 900); do grep -q 'tailnet\|ts.net' "$LOGDIR/app.log" 2>/dev/null && curl -s -o /dev/null http://127.0.0.1:5173/ && break; sleep 2; done
