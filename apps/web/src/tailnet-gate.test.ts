@@ -519,6 +519,20 @@ describe('a person added as "Samples only" (item 92)', () => {
     expect(me).toMatchObject({ signedIn: true, email: 'bot@meranti.example', scope: 'samples' });
   });
 
+  // Every demo card opens its own project since 13 Dec 2026: a samples person reads each of the 7 demos.
+  it.each(['meranti-yard', 'kenari-fleet', 'bakau-permits', 'pelita-clinic', 'rawa-warehouse', 'tembaga-quote', 'sagu-field'])(
+    'reads demo %s, its pages and its API (200), and still not a write (403)',
+    async (id) => {
+      const cookie = await signInBot();
+      for (const path of ['/p/' + id, '/p/' + id + '/design', '/api/projects/' + id, '/api/projects/' + id + '/stages']) {
+        const r = await ask(path, path.startsWith('/api') ? read(cookie) : page(cookie));
+        expect([path, r.status]).toEqual([path, 200]);
+      }
+      const write = await ask('/api/projects/' + id + '/stages', read(cookie), 'POST', '{}');
+      expect(write.status).toBe(403);
+    },
+  );
+
   it('a refused project link opened in the browser shows a Spekin page with a way Home, not JSON', async () => {
     const cookie = await signInBot();
     const uuid = '0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b';
@@ -532,11 +546,13 @@ describe('a person added as "Samples only" (item 92)', () => {
     expect(JSON.parse(api.body).error).toBe('samples_only');
   });
 
-  it('opens the first sample from /', async () => {
+  // S77 (13 Dec 2026): a samples person's Home is the demo projects strip, so the click path Enrico hit can be tested.
+  it('opens the samples Home at / and /spekin (200), while its real-project reads stay 403', async () => {
     const cookie = await signInBot();
-    const home = await ask('/', page(cookie));
-    expect(home.status).toBe(302);
-    expect(home.headers.location).toBe('/p/meranti-yard/planning');
+    for (const path of ['/', '/spekin']) expect([path, (await ask(path, page(cookie))).status]).toEqual([path, 200]);
+    for (const path of ['/api/projects', '/api/links', '/od/api/projects', '/api/projects/0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b', '/api/usage', '/api/skills']) {
+      expect([path, (await ask(path, read(cookie))).status]).toEqual([path, 403]);
+    }
   });
 
   it('gets 403 on a write, /l/milestonium, a real project, every list and /api/people, and nothing reaches the app', async () => {
@@ -559,7 +575,6 @@ describe('a person added as "Samples only" (item 92)', () => {
       ['/od/api/projects', 'GET'],
       ['/api/projects/meranti-yard-x', 'GET'],
       ['/api/skills', 'GET'],
-      ['/spekin', 'GET'],
       ['/settings/people', 'GET'],
       ['/api/people', 'GET'],
       ['/api/people', 'POST'],

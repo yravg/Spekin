@@ -12,19 +12,9 @@ import { Pill } from '../ui/Pill';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { MiniDashboard } from '../shell/MiniDashboard';
+import { useLocalize, useSample } from '../shell/demo-design';
 
-const {
-  GAPB_GAPS,
-  GAPC_BLOCKED,
-  GAPC_CTX_S21,
-  GAPC_FRAMES,
-  GAPC_LOCKED_TICKETS,
-  GAPC_PINS,
-  GAPC_POLICY,
-  GAPC_TOOLS,
-  GAPC_UNTRUSTED,
-  MODEL,
-} = sampleData;
+const { MODEL } = sampleData;
 
 export type CanvasStepState = 'grid' | 'detail' | 'sandbox' | 'untrusted' | 'approve' | 'approved';
 
@@ -114,6 +104,8 @@ export function CanvasStepWorkArea(
     onOpenHandoff?: () => void;
   } = {},
 ) {
+  const L = useLocalize();
+  const { GAPB_GAPS, GAPC_BLOCKED, GAPC_CTX_S21, GAPC_FRAMES, GAPC_LOCKED_TICKETS, GAPC_PINS, GAPC_POLICY, GAPC_TOOLS, GAPC_UNTRUSTED } = useSample();
   const {
     initialState = 'grid',
     frames = GAPC_FRAMES,
@@ -485,7 +477,7 @@ export function CanvasStepWorkArea(
 
                 <div className="gpc-fc" style={{ flex: 1, minHeight: 0 }}>
                   <div className="th" style={{ height: '100%', padding: '14px 16px', position: 'relative' }}>
-                    <MiniDashboard title="Alert drawer" kpi table rows={4} drawer h={300} />
+                    <MiniDashboard title={L("Alert drawer")} kpi table rows={4} drawer h={300} />
                     <span className="gpc-pin" style={{ left: '610px', top: '78px' }}>
                       1
                     </span>
@@ -573,8 +565,8 @@ export function CanvasStepWorkArea(
                     }}
                   >
                     {viewMode === 'untrusted'
-                      ? 'Reference REF-03 · imported skill'
-                      : 'F-03 Variance table · prototype'}
+                      ? L('Reference REF-03 · imported skill')
+                      : L('F-03 Variance table · prototype')}
                   </b>
                   <Pill tone="ok" label="Sandboxed" />
                 </div>
@@ -622,7 +614,7 @@ export function CanvasStepWorkArea(
                         <span>fixture.json</span>
                       </div>
                       <div className="pg">
-                        <MiniDashboard title="Variance" kpi table rows={4} h={360} />
+                        <MiniDashboard title={L("Variance")} kpi table rows={4} h={360} />
                         <iframe
                           title="Sandboxed prototype frame"
                           sandbox=""

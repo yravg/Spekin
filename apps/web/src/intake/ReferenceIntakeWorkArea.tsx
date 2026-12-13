@@ -1,6 +1,6 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { sampleData, type ContextItem, type PillTuple, type SampleIntakeLimits, type SampleIntakeRef } from '../data/source';
-const { INTAKE_LIMITS, INTAKE_PII, INTAKE_REFS, MODEL } = sampleData;
+const { INTAKE_LIMITS, INTAKE_REFS, MODEL } = sampleData;
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -10,6 +10,7 @@ import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { ViewSwitch } from '../shell/ViewSwitch';
 import { MiniDashboard } from '../shell/MiniDashboard';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type IntakeMode = 'empty' | 'drop' | 'imported' | 'rejected' | 'pii' | 'pasted';
 
@@ -245,6 +246,8 @@ export function ReferenceIntakeWorkArea(props: {
   onOpenShell?: () => void;
   onOpenStyle?: () => void;
 } = {}) {
+  const L = useLocalize();
+  const { INTAKE_LIMITS, INTAKE_PII, INTAKE_REFS } = useSample();
   const { initialMode = 'empty', onShellOverride, onOpenShell, onOpenStyle } = props;
   const [mode, setMode] = useState<IntakeMode>(initialMode);
   const [consent, setConsent] = useState(true);
@@ -281,10 +284,10 @@ export function ReferenceIntakeWorkArea(props: {
     mode === 'empty' || mode === 'drop'
       ? []
       : mode === 'imported'
-        ? CTX_3
+        ? L(CTX_3)
         : mode === 'pii'
-          ? CTX_3.slice(0, 1)
-          : CTX_3.slice(0, 2);
+          ? L(CTX_3).slice(0, 1)
+          : L(CTX_3).slice(0, 2);
   const ctxItems = baseCtx.filter(([, name]) => !view.removedCtx.includes(name));
   const ctxFoot = mode === 'empty' || mode === 'drop' ? 'Nothing is sent until you add a reference' : CTX_FOOT;
   const placeholder =
@@ -342,7 +345,7 @@ export function ReferenceIntakeWorkArea(props: {
               No references on this board yet. Add screenshots of an app you like and I will learn its look before I draw. I read only the images you add.
             </p>
           </div>
-          {renderSuggestions(['What can I add here?', 'Draw alert ideas without references'])}
+          {renderSuggestions(['What can I add here?', L('Draw alert ideas without references')])}
         </>
       );
     }
@@ -399,7 +402,7 @@ export function ReferenceIntakeWorkArea(props: {
               </div>
             </div>
           </div>
-          {renderSuggestions(['Draw an alert drawer in this style'])}
+          {renderSuggestions([L('Draw an alert drawer in this style')])}
         </>
       );
     }
@@ -414,7 +417,7 @@ export function ReferenceIntakeWorkArea(props: {
               2 of 4 images were added. payroll-export.png is over the size limit and status-board.png stopped at 48 percent.
             </p>
           </div>
-          {renderSuggestions(['Retry status-board.png', 'Draw alert ideas from the 2 references'])}
+          {renderSuggestions(['Retry status-board.png', L('Draw alert ideas from the 2 references')])}
         </>
       );
     }
@@ -429,7 +432,7 @@ export function ReferenceIntakeWorkArea(props: {
               REF-04 shows email addresses, so I have not read it. Blur them or remove the image, and I will carry on with the style.
             </p>
           </div>
-          {renderSuggestions(['Blur all 3', 'Use only REF-03 for now'])}
+          {renderSuggestions(['Blur all 3', L('Use only REF-03 for now')])}
         </>
       );
     }
@@ -865,7 +868,7 @@ export function ReferenceIntakeWorkArea(props: {
                     Weekly tracker<span>Week 47</span>
                   </div>
                   <div className="tb h">
-                    <span>Package</span>
+                    <span>{L("Package")}</span>
                     <span>Owner</span>
                     <span>Status</span>
                   </div>
@@ -885,7 +888,7 @@ export function ReferenceIntakeWorkArea(props: {
                       <span>{i === 2 ? 'Over' : 'On track'}</span>
                     </div>
                   ))}
-                  <div className="int-sbar">4 packages · updated 12:20</div>
+                  <div className="int-sbar">{L("4 packages · updated 12:20")}</div>
                 </div>
               </RefFrame>
               <div className="int-pop" data-feature="F151" style={{ left: '480px', top: '92px' }}>
@@ -897,7 +900,7 @@ export function ReferenceIntakeWorkArea(props: {
                 <ul>
                   {[1, 2, 3].map((n) => (
                     <li key={n}>
-                      <i>{n}</i>Owner column, row P-0{n}
+                      <i>{n}</i>{L('Owner column, row P-0' + n)}
                       <span>email</span>
                     </li>
                   ))}
@@ -976,7 +979,7 @@ export function ReferenceIntakeWorkArea(props: {
       {!chatCollapsed ? (
         <ChatPanel
           title="Design chat"
-          sub="Alert ideas"
+          sub={L("Alert ideas")}
           ctxItems={ctxItems}
           ctxFoot={ctxFoot}
           placeholder={placeholder}
@@ -1001,10 +1004,10 @@ export function ReferenceIntakeWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={S28_TABS}
-          activeTab="Alert ideas"
+          tabs={L(S28_TABS)}
+          activeTab={L("Alert ideas")}
           onSelect={(tab) => {
-            if (tab === 'Variance flows' && onOpenShell) onOpenShell();
+            if (tab === L('Variance flows') && onOpenShell) onOpenShell();
             else if (tab === 'DESIGN.md' && onOpenStyle) onOpenStyle();
             else setView('design', { tab });
           }}
@@ -1027,7 +1030,7 @@ export function ReferenceIntakeWorkArea(props: {
           <span className="sp-crumb">
             Design
             <Icon name="chevR" size={12} />
-            <b>Alert ideas</b>
+            <b>{L("Alert ideas")}</b>
           </span>
           <span className="sp-fill" />
           <span className="sp-crumb">{toolStatus}</span>
@@ -1036,7 +1039,7 @@ export function ReferenceIntakeWorkArea(props: {
           <div
             className="sp-cv int-cv"
             data-feature="F145"
-            aria-label="Board: Alert ideas"
+            aria-label={L("Board: Alert ideas")}
             tabIndex={0}
             onKeyDown={handleBoardKeyDown}
             onPaste={(e) => {
@@ -1045,7 +1048,7 @@ export function ReferenceIntakeWorkArea(props: {
             }}
           >
             <div className="sp-cvt">
-              Alert ideas<span>{boardSub}</span>
+              {L('Alert ideas')}<span>{boardSub}</span>
             </div>
             {renderBoardInner()}
           </div>

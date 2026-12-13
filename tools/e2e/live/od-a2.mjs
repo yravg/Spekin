@@ -160,7 +160,13 @@ try {
     await home.waitFor();
   };
   const noSample = async (where) => {
-    const text = (await page.locator('body').innerText()) ?? '';
+    // The Demo projects strip is the owner's rule (12 Dec 2026): demos stay beside your own. Everything else on the
+    // page must still be free of sample data.
+    const text = (await page.evaluate(() => {
+      const body = document.body.cloneNode(true);
+      body.querySelectorAll('[data-demos]').forEach((n) => n.remove());
+      return body.innerText ?? body.textContent ?? '';
+    })) ?? '';
     const found = SAMPLE.exec(text);
     check(!found, where + ' shows no sample data' + (found ? ' (found "' + found[0] + '")' : ''));
   };
@@ -350,8 +356,8 @@ try {
   await page.getByRole('heading', { name: 'This page does not exist' }).waitFor();
   check(calls.at(-1)[1] === '/od/api/projects/no-such-project' && calls.at(-1)[2] === 404, 'an unknown project link fails safely (engine 404)');
   check(!existsSync(join(data, 'projects', 'no-such-project')), 'and writes nothing');
-  // Owner rule 12 Dec 2026 (replaces OD-A8): a demo link opens the sample; other demo ids open Meranti Yard.
-  for (const [path, lands] of [['/p/meranti-yard/design', '/p/meranti-yard/design'], ['/p/kenari-fleet/spec/export', '/p/meranti-yard/design']]) {
+  // Owner rule 12 Dec 2026 (replaces OD-A8): a demo link opens the sample; since 13 Dec every demo id opens its own project.
+  for (const [path, lands] of [['/p/meranti-yard/design', '/p/meranti-yard/design'], ['/p/kenari-fleet/design', '/p/kenari-fleet/design']]) {
     await page.goto(WEB + path, { waitUntil: 'networkidle' });
     await page.waitForURL(WEB + lands);
     check((await page.locator('[data-screen="NOTHERE"], [data-screen="NOTFOUND"]').count()) === 0, path + ': opens the demo at ' + lands);

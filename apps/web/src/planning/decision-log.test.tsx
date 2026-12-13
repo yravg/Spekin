@@ -91,6 +91,7 @@ describe('S05 Decision log (IMP-56)', () => {
         <OpenQuestionsTable rows={GAPA_OPEN} onOpenId={noop} onAnswerNow={noop} />
         <OpenQuestionsInspector
           noBasis={GAPA_NOBASIS}
+          openQuestion={['Actual costs source', 'Skipped at Q-04']}
           activeTab="Open"
           onSelectTab={noop}
           onConfirmNoBasis={noop}

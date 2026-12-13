@@ -1,0 +1,12 @@
+{
+  "board": "S77-samples-home.dc.html",
+  "states": {
+    "home": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/?as=samples" },
+        { "wait": "[data-screen=\"S77\"] [data-demos] .int-card" }
+      ]
+    }
+  }
+}

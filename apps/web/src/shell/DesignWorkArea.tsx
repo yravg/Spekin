@@ -1,6 +1,7 @@
 import { sampleData } from '../data/source';
 import { keyClick } from '../ui/keyClick';
-const { CTX_DESIGN, FRAMES, MODEL, REQS } = sampleData;
+import { useDemoDesign, useLocalize } from './demo-design';
+const { MODEL } = sampleData;
 import type { PillTuple, SampleConflict, SampleFrame } from '../data/source';
 import { useConnection } from '../data/provider';
 import { useWorkspace } from '../state/workspace';
@@ -15,13 +16,13 @@ import { MiniDashboard } from './MiniDashboard';
 import { OfflineBanner } from './OfflineBanner';
 import { routeGenUiPrompt, type GenUiMode } from '../genui/GenUiWorkArea';
 
-const DESIGN_TABS: ArtifactTabItem[] = [
-  { icon: 'grid', name: 'Variance flows' },
-  { icon: 'frame', name: 'F-03 Variance table' },
-  { icon: 'frame', name: 'F-04 Alert drawer' },
-  { icon: 'doc', name: 'DESIGN.md' },
-  { icon: 'req', name: 'Spec §3' },
-];
+// The workspace store keeps Meranti Yard's tab names as keys (view.tab, dirtyTabs); a demo card shows
+// its own names in the same five places (owner, 13 Dec 2026).
+const TAB_KEYS = ['Variance flows', 'F-03 Variance table', 'F-04 Alert drawer', 'DESIGN.md', 'Spec §3'] as const;
+const TAB_ICONS: ArtifactTabItem['icon'][] = ['grid', 'frame', 'frame', 'doc', 'req'];
+function designTabs(board: string, f03: SampleFrame, f04: SampleFrame): string[] {
+  return [board, f03.id + ' ' + f03.name, f04.id + ' ' + f04.name, 'DESIGN.md', 'Spec §3'];
+}
 
 function CanvasFrame(props: {
   frame: SampleFrame;
@@ -66,7 +67,9 @@ export function ConflictBanner(props: {
   onKeepProposal: () => void;
   onDiscard: () => void;
 }) {
-  const { conflict, onCompare, onKeepProposal, onDiscard } = props;
+  const { onCompare, onKeepProposal, onDiscard } = props;
+  // The conflicting frame in the demo's own words (Meranti Yard's passes through unchanged).
+  const conflict = useLocalize()(props.conflict);
   return (
     <div className="sp-banner bad" role="alert" data-feature="F112">
       <Icon name="alert" size={16} />
@@ -128,10 +131,19 @@ export function DesignWorkArea(
   const triggerConflict = useWorkspace((s) => s.triggerConflict);
   const resolveConflict = useWorkspace((s) => s.resolveConflict);
 
-  const ctxItems = CTX_DESIGN.filter(([, name]) => !view.removedCtx.includes(name));
+  const demo = useDemoDesign();
+  const FRAMES = demo.frames;
+  const ctxItems = demo.ctx.filter(([, name]) => !view.removedCtx.includes(name));
   const selectedFrame = view.selection[0] ?? 'F-03';
-  const activeTab = view.tab ?? 'Variance flows';
-  const tabsWithDirty = DESIGN_TABS.map((t) => ({ ...t, dirty: dirtyTabs.includes(t.name) }));
+  const tabNames = designTabs(demo.board, FRAMES.f03, FRAMES.f04);
+  const keyIndex = TAB_KEYS.indexOf((view.tab ?? TAB_KEYS[0]) as (typeof TAB_KEYS)[number]);
+  const activeTab = tabNames[keyIndex] ?? view.tab ?? demo.board;
+  const tabKey = (name: string) => TAB_KEYS[tabNames.indexOf(name)] ?? name;
+  const tabsWithDirty: ArtifactTabItem[] = tabNames.map((name, i) => ({
+    icon: TAB_ICONS[i]!,
+    name,
+    dirty: dirtyTabs.includes(TAB_KEYS[i]!),
+  }));
 
   const right = (
     <>
@@ -188,13 +200,15 @@ export function DesignWorkArea(
             }
           }}
         >
-          <div className="sp-ub">Add an alert drawer to the variance table for packages over 3%.</div>
+          <div className="sp-ub">{demo.chat.ask}</div>
           <div className="sp-ai">
             <div className="h">
               <span className="av">S</span>Spekin<em>Sonnet 5.5 · 34 s · 22 cr</em>
             </div>
             <p>
-              Drew <b>F-04 Alert drawer</b> as a draft. F-03 stays accepted at r6. One gap found.
+              {demo.chat.reply[0]}
+              <b>{demo.chat.reply[1]}</b>
+              {demo.chat.reply[2]}
             </p>
             <div className="sp-gg" data-feature="F110">
               <div className="gh">
@@ -213,13 +227,13 @@ export function DesignWorkArea(
                   <Icon name="req" size={12} />
                   Requirement
                   <span className="tag">
-                    <Pill tone="ok" label="Accepted r14" />
+                    <Pill tone={demo.chat.card.rev.startsWith('Accepted') ? 'ok' : 'acc'} label={demo.chat.card.rev} />
                   </span>
                 </div>
-                <div className="tt">R-DASH-014 · Variance threshold per package</div>
-                <div className="bd">Flag a package when forecast exceeds budget by more than 3%.</div>
+                <div className="tt">{demo.chat.card.id + ' · ' + demo.chat.card.t}</div>
+                <div className="bd">{demo.chat.card.bd}</div>
                 <div className="ft">
-                  <span className="s">Source: brief §2 · REF-02</span>
+                  <span className="s">{demo.chat.card.src}</span>
                   <Btn
                     label="Details"
                     sm
@@ -237,8 +251,8 @@ export function DesignWorkArea(
                     <Pill tone="acc" label="Proposal" />
                   </span>
                 </div>
-                <div className="tt">No empty state when no package is over</div>
-                <div className="bd">Proposed: show “No package over 3% this period”.</div>
+                <div className="tt">{demo.chat.gap.t}</div>
+                <div className="bd">{demo.chat.gap.bd}</div>
                 <div className="ft">
                   <span className="s">Not in spec · needs review</span>
                   <Btn
@@ -278,14 +292,15 @@ export function DesignWorkArea(
         <ArtifactTabs
           tabs={tabsWithDirty}
           activeTab={activeTab}
-          onSelect={(tab) => {
+          onSelect={(label) => {
+            const tab = tabKey(label);
             if (tab === 'F-04 Alert drawer') {
               triggerConflict();
             } else if (tab === 'F-03 Variance table' && props.onOpenEnhance) {
               props.onOpenEnhance();
             } else if (tab === 'DESIGN.md' && props.onOpenStyle) {
               props.onOpenStyle();
-            } else if (tab === 'Variance flows' && activeTab === 'Variance flows' && props.onOpenCanvas) {
+            } else if (tab === 'Variance flows' && activeTab === tabNames[0] && props.onOpenCanvas) {
               props.onOpenCanvas();
             } else {
               setView('design', { tab });
@@ -312,7 +327,7 @@ export function DesignWorkArea(
           <span className="sp-crumb">
             Design
             <Icon name="chevR" size={12} />
-            <b>Variance flows</b>
+            <b>{demo.board}</b>
           </span>
           <span className="sp-fill" />
           <IconBtn
@@ -341,9 +356,10 @@ export function DesignWorkArea(
           />
         </div>
         <div className="sp-work">
-          <div className="sp-cv" aria-label="Board: Variance flows">
+          <div className="sp-cv" aria-label={'Board: ' + demo.board}>
             <div className="sp-cvt">
-              Variance flows<span>5 frames · 1 reference</span>
+              {demo.board}
+              <span>{demo.boardSub}</span>
             </div>
             <svg className="sp-arrows" width={782} height={694} aria-hidden="true">
               <defs>
@@ -377,7 +393,7 @@ export function DesignWorkArea(
               pill={['ok', 'Accepted']}
               onSelect={() => setView('design', { selection: ['F-01'] })}
             >
-              <MiniDashboard title="Portfolio overview" chart table={false} h={150} />
+              <MiniDashboard title={FRAMES.f01.name} chart table={false} h={150} />
             </CanvasFrame>
             <CanvasFrame
               frame={FRAMES.f03}
@@ -389,7 +405,7 @@ export function DesignWorkArea(
               pill={['ok', 'Accepted']}
               onSelect={() => setView('design', { selection: ['F-03'] })}
             >
-              <MiniDashboard title="Variance table" rows={4} h={176} />
+              <MiniDashboard title={FRAMES.f03.name} rows={4} h={176} />
             </CanvasFrame>
             <CanvasFrame
               frame={FRAMES.f04}
@@ -402,7 +418,7 @@ export function DesignWorkArea(
               pill={['warn', 'Draft · not accepted']}
               onSelect={() => setView('design', { selection: ['F-04'] })}
             >
-              <MiniDashboard title="Variance table" rows={4} drawer h={176} />
+              <MiniDashboard title={FRAMES.f03.name} rows={4} drawer h={176} />
             </CanvasFrame>
             <div className="sp-fr" style={{ left: '600px', top: '60px', width: '160px' }}>
               <div className="sp-frl">
@@ -547,8 +563,8 @@ export function DesignWorkArea(
 
           <Inspector
             title={FRAMES.f03.id + ' ' + FRAMES.f03.name}
-            pill={['ok', 'Accepted r6']}
-            sub="Frame · Design stage · edited 12:41 by Rina (sample)"
+            pill={[demo.inspector.pill.startsWith('Accepted') ? 'ok' : 'acc', demo.inspector.pill]}
+            sub={demo.inspector.edited}
             tabs={['Links', 'Contract', 'Revisions', 'Evidence']}
             activeTab={view.inspTab}
             onSelectTab={(inspTab) => setView('design', { inspTab })}
@@ -558,7 +574,7 @@ export function DesignWorkArea(
               <h4>
                 Requirements<span>3</span>
               </h4>
-              {REQS.map((r) => (
+              {demo.reqs.map((r) => (
                 <InspectorRow key={r.id} id={r.id} name={r.t} sub={r.sub} pill={r.pill} />
               ))}
             </div>
@@ -578,10 +594,10 @@ export function DesignWorkArea(
               <h4>
                 Task and test<span>2</span>
               </h4>
-              <InspectorRow id="T-212" name="Build variance table" sub="Frontend · not started" pill={['mute', 'Open']} />
+              <InspectorRow id={demo.inspector.task[0]} name={demo.inspector.task[1]} sub={demo.inspector.task[2]} pill={demo.inspector.task[3]} />
               <InspectorRow
-                id="AC-014.2"
-                name="Over-threshold rows flagged"
+                id={demo.inspector.ac[0]}
+                name={demo.inspector.ac[1]}
                 sub="No evidence on a pinned build"
                 pill={['mute', 'Untested']}
               />
@@ -589,9 +605,9 @@ export function DesignWorkArea(
             <div className="sp-ready">
               <div className="t">
                 Design stage
-                <Pill tone="warn" label="3 to review" />
+                <Pill tone={demo.ready.tone} label={demo.ready.label} />
               </div>
-              <p>F-04 draft, 1 gap card and 1 proposal wait for review. Nothing is accepted until you review it.</p>
+              <p>{demo.ready.text}</p>
               <Btn
                 label="Open review"
                 cls="ink"

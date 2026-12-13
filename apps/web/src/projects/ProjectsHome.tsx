@@ -498,13 +498,10 @@ export function ProjectsHome({ initialView = 'home' }: { initialView?: 'home' | 
   const pct = Math.round((USAGE.used / USAGE.cap) * 100);
   const sev = pct >= 90 ? ' crit' : pct >= 70 ? ' warn' : '';
 
+  // Every demo card opens its own project (owner, 13 Dec 2026), in the same S35 layout.
   function openProject(id: string) {
-    if (id === 'meranti-yard') {
-      navigate('/p/meranti-yard/design');
-    } else {
-      recordIntent('F126:open:' + id);
-      navigate('/p/meranti-yard/design');
-    }
+    if (id !== 'meranti-yard') recordIntent('F126:open:' + id);
+    navigate('/p/' + encodeURIComponent(id) + '/design');
   }
 
   function openRestore() {

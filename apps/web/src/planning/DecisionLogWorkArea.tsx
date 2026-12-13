@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { sampleData, type ContextItem, type SampleDecisionLogEntry } from '../data/source';
+import { sampleData, type ContextItem, type SampleDecisionLogEntry, type SampleDemoStageText } from '../data/source';
+import { useDemo, useSample, useStageText } from '../shell/demo-design';
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
@@ -20,7 +21,15 @@ import {
   type DecisionFilter,
 } from './DecisionLogViews';
 
-const { GAPA_KIT, GAPA_LOG, GAPA_NOBASIS, GAPA_OPEN, MODEL } = sampleData;
+const { MODEL } = sampleData;
+
+/** Meranti Yard's planning words, as the S05 board writes them; a demo card has its own (demos.mjs). */
+const MERANTI_PLANNING: SampleDemoStageText['planning'] = {
+  ask: 'Why did we pick 3%?',
+  reply: 'D-003 (24 Nov 12:06): you accepted 3% from four answers offered. It answers Q-03 and feeds the pitch Solution.',
+  card: 'Forecast over budget by more than 3%',
+  oq: ['Actual costs source', 'Skipped at Q-04'],
+};
 
 export interface PlanningShellOverride {
   screen?: 'S05' | 'S06';
@@ -44,13 +53,17 @@ const COUNTS_BASE: DecisionCounts = { all: 3, int: 3, plan: 0, kit: 0, open: 1 }
 const COUNTS_DETAILED: DecisionCounts = { all: 4, int: 3, plan: 1, kit: 1, open: 1 };
 const COUNTS_EMPTY: DecisionCounts = { all: 0, int: 0, plan: 0, kit: 0, open: 0 };
 
-const KIT_ROW: SampleDecisionLogEntry = { ...GAPA_KIT, field: 'Design kit' };
 
 // S05 Decision log work area inside the Planning stage (boards-gap-a.mjs).
 export function DecisionLogWorkArea(props: { onShellOverride?: (o: PlanningShellOverride) => void }) {
   const navigate = useNavigate();
   const { project: projectId } = useParams();
   const { onShellOverride } = props;
+  // The active project's log: Meranti Yard's, or a demo card's own (owner, 13 Dec 2026).
+  const { GAPA_KIT, GAPA_LOG, GAPA_NOBASIS, GAPA_OPEN } = useSample();
+  const KIT_ROW: SampleDecisionLogEntry = { ...GAPA_KIT, field: 'Design kit' };
+  const T = useStageText('planning', MERANTI_PLANNING);
+  const projectName = useDemo()?.PROJECT.name ?? 'Meranti Yard';
   const [search, setSearch] = useSearchParams();
   const view = useWorkspace((s) => s.view('planning'));
   const setView = useWorkspace((s) => s.setView);
@@ -193,12 +206,12 @@ export function DecisionLogWorkArea(props: { onShellOverride?: (o: PlanningShell
     </>
   ) : (
     <>
-      <div className="sp-ub">Why did we pick 3%?</div>
+      <div className="sp-ub">{T.ask}</div>
       <div className="sp-ai">
         <div className="h">
           <span className="av">S</span>Spekin<em>read from the log · 0 cr</em>
         </div>
-        <p>D-003 (24 Nov 12:06): you accepted 3% from four answers offered. It answers Q-03 and feeds the pitch Solution.</p>
+        <p>{T.reply}</p>
         <div className="sp-gc">
           <div className="k">
             <Icon name="list" size={12} />
@@ -207,7 +220,7 @@ export function DecisionLogWorkArea(props: { onShellOverride?: (o: PlanningShell
               <Pill tone="ok" label="D-003" />
             </span>
           </div>
-          <div className="tt">Forecast over budget by more than 3%</div>
+          <div className="tt">{T.card}</div>
           <div className="ft">
             <span className="s">Interview · Q-03</span>
             <Btn
@@ -268,7 +281,7 @@ export function DecisionLogWorkArea(props: { onShellOverride?: (o: PlanningShell
           onOpenArtifact={() => recordIntent('F104:open')}
           openItems={
             emptyMode
-              ? [{ icon: 'list', name: 'Meranti Yard log', onSelect: leaveEmpty }]
+              ? [{ icon: 'list', name: projectName + ' log', onSelect: leaveEmpty }]
               : [{ icon: 'list', name: 'New project (empty log)', onSelect: enterEmpty }]
           }
           right={null}
@@ -311,6 +324,7 @@ export function DecisionLogWorkArea(props: { onShellOverride?: (o: PlanningShell
             {isOpen ? (
               <OpenQuestionsInspector
                 noBasis={GAPA_NOBASIS}
+                openQuestion={T.oq}
                 activeTab={inspTab ?? 'Open'}
                 onSelectTab={setInspTab}
                 onConfirmNoBasis={() => recordIntent('F429:confirm')}

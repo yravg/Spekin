@@ -4,6 +4,7 @@ import { Inspector } from '../shell/Inspector';
 import { Btn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { useLocalize } from '../shell/demo-design';
 
 export type PitchState = 'proposal' | 'accepted' | 'guard' | 'breakdown' | 'made';
 export type SpecDepth = 'Simple' | 'Detailed' | 'Expert';
@@ -261,6 +262,7 @@ export function PitchDocView(props: {
   onConfirmNoBasis: () => void;
   onBackToInterview: () => void;
 }) {
+  const L = useLocalize();
   const { state, pitch, slices, onOpenSource, onConfirmNoBasis, onBackToInterview } = props;
   if (state === 'breakdown') {
     return (
@@ -302,7 +304,7 @@ export function PitchDocView(props: {
           Simple depth · decide layer · {isProposal ? 'every line is new in this diff' : 'accepted 24 Nov 14:12'}
         </span>
       </div>
-      <h2>Pitch: variance alerts for Meranti Yard</h2>
+      <h2>{L("Pitch: variance alerts for Meranti Yard")}</h2>
       {pitch.map(([name, body, sources, flag]) => {
         const displaySources = flag === 'nobasis' && !isProposal ? ['D-005'] : sources;
         return (

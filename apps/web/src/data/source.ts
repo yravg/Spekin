@@ -57,6 +57,7 @@ import type {
   ContextItem,
   PillTone,
   SampleDeliveryContract,
+  SampleDemoProject,
   SampleGenUiVerdict,
   SampleModelRegistryRow,
   SampleProject,
@@ -74,6 +75,18 @@ export const REAL_SAMPLE_PROJECT_ID = 'meranti-live';
 /** One of the sample's made-up projects. A live project's id is a UUID, so none of these is real. */
 export const isSampleProjectId = (id: string): boolean =>
   id === SAMPLE_PROJECT_ID || id === REAL_SAMPLE_PROJECT_ID || id === sampleModule.INTAKE_NEW.slug || sampleModule.INTAKE_PROJECTS.some((p) => p.id === id);
+
+/** A demo card other than Meranti Yard with its own sample data (owner, 13 Dec 2026): it opens its own
+ *  project in the same S35 layout, in sample and live mode alike. Its data never comes from the server. */
+export function demoProject(id: string): SampleDemoProject | null {
+  return Object.hasOwn(sampleModule.DEMO_PROJECTS, id) ? sampleModule.DEMO_PROJECTS[id]! : null;
+}
+export const isDemoProjectId = (id: string): boolean => demoProject(id) !== null;
+/** Project, stages and usage of a demo other than Meranti Yard; null for any other id. */
+export function demoSnapshot(id: string): ProjectSnapshot | null {
+  const demo = demoProject(id);
+  return demo ? { project: demo.PROJECT, stages: demo.STAGES, usage: demo.USAGE } : null;
+}
 
 /** Everything the boards draw that has no API yet. Identical in both modes. */
 export type SampleSurface = typeof sampleModule;
@@ -342,7 +355,7 @@ function reasonText(reason: unknown): string {
 }
 
 function sampleSnapshot(id: string): ProjectSnapshot | null {
-  if (id !== SAMPLE_PROJECT_ID) return null;
+  if (id !== SAMPLE_PROJECT_ID) return demoSnapshot(id);
   return { project: sampleModule.PROJECT, stages: sampleModule.STAGES, usage: sampleModule.USAGE };
 }
 
@@ -664,7 +677,7 @@ export const sampleSource: DataSource = {
   usage: async (id) =>
     id === SAMPLE_PROJECT_ID
       ? { ...sampleModule.USAGE, used: sampleWrites.usage.used }
-      : null,
+      : (demoSnapshot(id)?.usage ?? null),
   models: async () => sampleModule.MODELS_REGISTRY,
   skills: async () => [
     ...sampleModule.SKL_SKILLS,
@@ -696,7 +709,8 @@ export const sampleSource: DataSource = {
 export const apiSource: DataSource = {
   mode: 'api',
   sample: sampleModule,
-  snapshot: () => null,
+  // The demos other than Meranti Yard are bundled sample data; Meranti Yard reads the Rust server's seed.
+  snapshot: demoSnapshot,
   project: (id, options) => fetchProject(id, options),
   stages: (id, options) => fetchStages(id, options).then((stages) => stages ?? []),
   usage: async (id, options) => {
@@ -810,15 +824,15 @@ export function getDataSource(): DataSource {
 
 // Synchronous sample reads kept for callers that already held them (tests, the workspace store).
 export function getProject(id: string): SampleProject | null {
-  return id === SAMPLE_PROJECT_ID ? sampleModule.PROJECT : null;
+  return id === SAMPLE_PROJECT_ID ? sampleModule.PROJECT : (demoSnapshot(id)?.project ?? null);
 }
 
 export function getStages(id: string): SampleStage[] {
-  return id === SAMPLE_PROJECT_ID ? sampleModule.STAGES : [];
+  return id === SAMPLE_PROJECT_ID ? sampleModule.STAGES : (demoSnapshot(id)?.stages ?? []);
 }
 
 export function getUsage(id: string): SampleUsage | null {
-  return id === SAMPLE_PROJECT_ID ? sampleModule.USAGE : null;
+  return id === SAMPLE_PROJECT_ID ? sampleModule.USAGE : (demoSnapshot(id)?.usage ?? null);
 }
 
 export function isStageId(stages: SampleStage[], s: string | undefined): s is StageId {

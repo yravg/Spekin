@@ -9,6 +9,7 @@ import {
 } from '../data/source';
 import { useWorkspace } from '../state/workspace';
 import { ChatPanel } from '../shell/ChatPanel';
+import { useLocalize } from '../shell/demo-design';
 import { ArtifactTabs } from '../shell/ArtifactTabs';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -205,6 +206,7 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
     onWriteByHand,
     onClosePopover,
   } = props;
+  const L = useLocalize();
 
   if (mode === 'empty') {
     return (
@@ -306,7 +308,7 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
             <li>
               <Icon name="alert" size={14} />
               <span>
-                T-05 and T-06 both own <code>{checks.conflicts[0]?.file ?? 'src/variance/state.ts'}</code>
+                T-05 and T-06 both own <code>{L(checks.conflicts[0]?.file ?? 'src/variance/state.ts')}</code>
               </span>
               <Pill tone="bad" label="Conflict" />
             </li>
@@ -323,7 +325,7 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
           </ul>
         </div>
         <div className="gpc-pop" data-feature="F475" style={{ left: 470, top: 410, width: 572 }}>
-          <h5>T-07 touches the alerts table: expand, migrate, contract</h5>
+          <h5>{L('T-07 touches the alerts table: expand, migrate, contract')}</h5>
           <p>
             A wide migration is split so every step can be verified and rolled back on its own, or it names a reviewed
             integration sequence.
@@ -630,7 +632,9 @@ export function TicketBoardWorkArea({
 }: { onOpenTicket?: (ticketId: string) => void; onOpenCanvasStep?: () => void } = {}) {
   // F477: both S21 buttons open the canvas step (the board's data-does); without a router they record the intent.
   const openCanvasStep = onOpenCanvasStep ?? (() => recordIntent('F477:open-canvas-step'));
-  const gapC = gapCSample();
+  // A demo's tickets in its own words (13 Dec 2026); Meranti Yard's pass through unchanged.
+  const L = useLocalize();
+  const gapC = L(gapCSample());
   const view = useWorkspace((s) => s.view('planning'));
   const setView = useWorkspace((s) => s.setView);
   const chatWidth = useWorkspace((s) => s.chatWidth);

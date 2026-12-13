@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { sampleData, type ContextItem, type PillTuple, type SampleDeliveryItem } from '../data/source';
-const { DELIVERY_BLOCKED, DELIVERY_FILES, DELIVERY_FRAMEWORKS, DELIVERY_ITEMS, DELIVERY_MANIFEST, DELIVERY_PROMPT, DELIVERY_STALE, MODEL } = sampleData;
+const { DELIVERY_ITEMS, MODEL } = sampleData;
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -8,6 +8,7 @@ import { Pill } from '../ui/Pill';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { MiniDashboard } from '../shell/MiniDashboard';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type HandoffMode = 'select' | 'manifest' | 'ready' | 'copied' | 'blocked' | 'stale';
 export type HandoffFilter = 'All' | 'Accepted' | 'Not ready';
@@ -214,7 +215,9 @@ function ItemRow(props: {
   reason?: string;
   onToggle?: () => void;
 }) {
-  const { item, on = false, bad = false, onToggle } = props;
+  const L = useLocalize();
+  const { on = false, bad = false, onToggle } = props;
+  const item = L(props.item);
   const dis = props.dis ?? Boolean(item.reason);
   const rev = props.rev ?? item.rev;
   const why = props.reason ?? item.reason;
@@ -285,6 +288,8 @@ function ManifestRow(props: {
   png?: string;
   onSelect: () => void;
 }) {
+  const L = useLocalize();
+  props = { ...props, item: L(props.item) };
   const { item, cls = '', onSelect } = props;
   const isDesign = item.kind === 'design';
   const rev = props.rev ?? item.rev;
@@ -504,6 +509,8 @@ export function CodingHandoffWorkArea(props: {
   onOpenShell?: () => void;
   onOpenReview?: () => void;
 }) {
+  const L = useLocalize();
+  const { DELIVERY_BLOCKED, DELIVERY_FILES, DELIVERY_FRAMEWORKS, DELIVERY_MANIFEST, DELIVERY_PROMPT, DELIVERY_STALE } = useSample();
   const initialMode = props.initialMode ?? 'select';
   const [mode, setMode] = useState<HandoffMode>(initialMode);
   const [selectedKeys, setSelectedKeys] = useState<string[]>(() =>
@@ -569,8 +576,8 @@ export function CodingHandoffWorkArea(props: {
             ? 2
             : acceptedTickedCount;
 
-  const ctxItems = HANDOFF_CTX.filter(([, name]) => !removedCtx.includes(name));
-  const chat = CHAT_CONTENT[mode];
+  const ctxItems = L(HANDOFF_CTX).filter(([, name]) => !removedCtx.includes(name));
+  const chat = L(CHAT_CONTENT[mode]);
 
   const f03Stale: SampleDeliveryItem = {
     ...F03,
@@ -736,10 +743,10 @@ export function CodingHandoffWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={HANDOFF_TABS}
+          tabs={L(HANDOFF_TABS)}
           activeTab="Hand off"
           onSelect={(tab) => {
-            if (tab === 'Variance flows' && props.onOpenShell) props.onOpenShell();
+            if (tab === L('Variance flows') && props.onOpenShell) props.onOpenShell();
             else recordIntent('F104:tab:' + tab);
           }}
           onClose={(name) => recordIntent('F104:close:' + name)}
@@ -1070,7 +1077,7 @@ export function CodingHandoffWorkArea(props: {
                     {hasDsg ? <ManifestRow item={DSG} onSelect={() => setMode('manifest')} /> : null}
                     {!hasF03 ? (
                       <tr className="gone">
-                        <td colSpan={7}>F-03 Variance table r6 · not ticked yet</td>
+                        <td colSpan={7}>{L("F-03 Variance table r6 · not ticked yet")}</td>
                       </tr>
                     ) : null}
                   </ManifestTable>
@@ -1089,7 +1096,7 @@ export function CodingHandoffWorkArea(props: {
                   <div className="del-chips">
                     <span className="del-chip warn">F-04 draft</span>
                     <span className="del-chip">F-03 pending takes</span>
-                    <span className="del-chip">REF-02 reference image</span>
+                    <span className="del-chip">{L("REF-02 reference image")}</span>
                   </div>
                 </>
               ) : null}
@@ -1104,7 +1111,7 @@ export function CodingHandoffWorkArea(props: {
                     {hasDsg ? <ManifestRow item={DSG} onSelect={() => recordIntent('F264:inspect:DESIGN.md')} /> : null}
                   </ManifestTable>
                   <SubHead title="manifest.json" right="F-03 r6 selected" />
-                  <CodeBlock label="manifest.json" lines={MANIFEST_JSON_LINES} />
+                  <CodeBlock label="manifest.json" lines={L(MANIFEST_JSON_LINES)} />
                 </>
               ) : null}
 

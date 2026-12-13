@@ -9,8 +9,8 @@ import { DemoBadge, isDemoPath } from './DemoBadge';
 
 describe('Demo badge (audit F-04)', () => {
   it('marks the sample-only paths and nothing of your own', () => {
-    for (const p of ['/p/meranti-yard/design', '/p/meranti-yard/planning?artifact=feature'.split('?')[0]!, '/new/interview', '/masuk', '/syarat', '/privasi']) expect(isDemoPath(p)).toBe(true);
-    for (const p of ['/', '/projects', '/p/hatchpos/planning', '/p/meranti-yardx/design', '/l/milestonium']) expect(isDemoPath(p)).toBe(false);
+    for (const p of ['/p/meranti-yard/design', '/p/meranti-yard/planning?artifact=feature'.split('?')[0]!, '/new/interview', '/masuk', '/syarat', '/privasi', '/p/kenari-fleet/design', '/p/sagu-field']) expect(isDemoPath(p)).toBe(true);
+    for (const p of ['/', '/projects', '/p/hatchpos/planning', '/p/meranti-yardx/design', '/p/kenari-fleetx/design', '/l/milestonium']) expect(isDemoPath(p)).toBe(false);
   });
   it('is a note with a visible "Demo" label that never takes clicks', async () => {
     const el = document.createElement('div');

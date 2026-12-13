@@ -1,0 +1,945 @@
+{
+ "id": "pelita-clinic",
+ "PROJECT": {
+  "name": "Pelita Clinic",
+  "product": "Booking portal",
+  "increment": "Inc. 1 · Slots and reminders",
+  "spec": "r4",
+  "user": "Ayu (sample)",
+  "initials": "AY"
+ },
+ "STAGES": [
+  {
+   "id": "planning",
+   "n": "01",
+   "name": "Planning",
+   "st": "ok",
+   "text": "Ready · 4 of 4"
+  },
+  {
+   "id": "spec",
+   "n": "02",
+   "name": "Specification",
+   "st": "ok",
+   "text": "Ready · r4"
+  },
+  {
+   "id": "design",
+   "n": "03",
+   "name": "Design",
+   "st": "half",
+   "text": "In progress · 2 to review"
+  },
+  {
+   "id": "frontend",
+   "n": "04",
+   "name": "Frontend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "backend",
+   "n": "05",
+   "name": "Backend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "integration",
+   "n": "06",
+   "name": "Integration",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "testing",
+   "n": "07",
+   "name": "Testing",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "deploy",
+   "n": "08",
+   "name": "Deployment",
+   "st": "ring",
+   "text": "Not started"
+  }
+ ],
+ "USAGE": {
+  "source": "Hosted",
+  "used": 410,
+  "cap": 5000
+ },
+ "design": {
+  "board": "Booking flows",
+  "boardSub": "5 frames · 1 reference",
+  "frames": {
+   "f01": {
+    "id": "F-01",
+    "name": "Clinic week",
+    "rev": "r2",
+    "st": "accepted"
+   },
+   "f03": {
+    "id": "F-03",
+    "name": "Slot picker",
+    "rev": "r3",
+    "st": "accepted"
+   },
+   "f04": {
+    "id": "F-04",
+    "name": "Reminder drawer",
+    "rev": "r1",
+    "st": "draft"
+   },
+   "alt": {
+    "id": "F-03",
+    "name": "alternatives",
+    "takes": 3
+   },
+   "ref": {
+    "id": "REF-01",
+    "name": "Paper booking book",
+    "kind": "JPEG · imported"
+   }
+  },
+  "mini": {
+   "unit": "slots · sample",
+   "cols": [
+    "Doctor",
+    "Open",
+    "Booked",
+    "Fill"
+   ],
+   "kpis": [
+    [
+     "Slots",
+     "120"
+    ],
+    [
+     "Booked",
+     "94"
+    ],
+    [
+     "No-shows",
+     "7",
+     "neg"
+    ],
+    [
+     "Reminders",
+     "38"
+    ]
+   ],
+   "rows": [
+    [
+     "dr. Sari · General",
+     "32",
+     "30",
+     "94%",
+     "bad"
+    ],
+    [
+     "dr. Budi · Dental",
+     "24",
+     "17",
+     "71%",
+     "ok"
+    ],
+    [
+     "dr. Wulan · Child",
+     "28",
+     "27",
+     "96%",
+     "bad"
+    ],
+    [
+     "Nurse · Vaccines",
+     "36",
+     "20",
+     "56%",
+     "ok"
+    ]
+   ],
+   "drawer": {
+    "title": "Reminders · 2",
+    "items": [
+     [
+      "Tomorrow 08:00",
+      "14 patients · SMS"
+     ],
+     [
+      "Tomorrow 13:00",
+      "9 patients · WhatsApp"
+     ]
+    ]
+   }
+  },
+  "reqs": [
+   {
+    "id": "R-BKG-002",
+    "t": "Patients pick a free slot per doctor",
+    "sub": "Accepted in spec r4",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-BKG-005",
+    "t": "Send a reminder the day before",
+    "sub": "Accepted in spec r4",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-BKG-008",
+    "t": "Offer the next free slot after a no-show",
+    "sub": "Proposal from chat, not in spec",
+    "pill": [
+     "acc",
+     "Proposal"
+    ]
+   }
+  ],
+  "ctx": [
+   [
+    "frame",
+    "F-03 Slot picker",
+    "r3"
+   ],
+   [
+    "doc",
+    "DESIGN.md",
+    "r1"
+   ],
+   [
+    "req",
+    "R-BKG-005",
+    "r4"
+   ],
+   [
+    "image",
+    "REF-01 Paper booking book",
+    "r1"
+   ]
+  ],
+  "chat": {
+   "ask": "Add a reminder drawer to the slot picker for tomorrow’s bookings.",
+   "reply": [
+    "Drew ",
+    "F-04 Reminder drawer",
+    " as a draft. F-03 stays accepted at r3. One gap found."
+   ],
+   "card": {
+    "id": "R-BKG-005",
+    "t": "Send a reminder the day before",
+    "bd": "Remind each booked patient by SMS or WhatsApp the day before the visit.",
+    "rev": "Accepted r4",
+    "src": "Source: brief §2 · REF-01"
+   },
+   "gap": {
+    "t": "No empty state when a day has no bookings",
+    "bd": "Proposed: show “No bookings for tomorrow yet”."
+   }
+  },
+  "inspector": {
+   "pill": "Accepted r3",
+   "edited": "Frame · Design stage · edited 19 Nov by Ayu (sample)",
+   "task": [
+    "T-021",
+    "Build slot picker",
+    "Frontend · not started",
+    [
+     "mute",
+     "Open"
+    ]
+   ],
+   "ac": [
+    "AC-005.1",
+    "Reminder sent the day before"
+   ]
+  },
+  "ready": {
+   "tone": "warn",
+   "label": "2 to review",
+   "text": "F-04 draft and 1 gap card wait for review. Nothing is accepted until you review it."
+  }
+ },
+ "sample": {
+  "GAPA_LOG": [
+   {
+    "id": "D-001",
+    "q": "Q-01",
+    "qt": "Who reads it first?",
+    "dec": "Front desk",
+    "alts": [
+     "Doctor",
+     "Clinic owner",
+     "Patient"
+    ],
+    "by": "Ayu (sample)",
+    "at": "19 Nov 09:01",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Problem"
+   },
+   {
+    "id": "D-002",
+    "q": "Q-02",
+    "qt": "How long should this take?",
+    "dec": "2 weeks, one small team",
+    "alts": [
+     "1 week",
+     "4 weeks"
+    ],
+    "by": "Ayu (sample)",
+    "at": "19 Nov 09:03",
+    "how": "Edited recommendation",
+    "kind": "Interview",
+    "field": "Appetite"
+   },
+   {
+    "id": "D-003",
+    "q": "Q-03",
+    "qt": "When does a patient get a reminder?",
+    "dec": "The day before the visit",
+    "alts": [
+     "2 hours before",
+     "2 days before",
+     "Patient chooses"
+    ],
+    "by": "Ayu (sample)",
+    "at": "19 Nov 09:06",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Solution"
+   }
+  ],
+  "GAPA_OPEN": [
+   {
+    "id": "OQ-01",
+    "q": "Q-04",
+    "qt": "Which channel do patients prefer?",
+    "at": "19 Nov 09:08",
+    "where": "Spec section 2, open questions"
+   }
+  ],
+  "GAPA_KIT": {
+   "id": "D-004",
+   "q": "PLAN-01",
+   "qt": "Which design kit does the plan use?",
+   "dec": "yravg UI (default)",
+   "alts": [
+    "shadcn/ui as shipped",
+    "A custom kit"
+   ],
+   "by": "Ayu (sample)",
+   "at": "19 Nov 11:20",
+   "how": "Accepted default",
+   "kind": "Kit"
+  },
+  "GAPA_NOBASIS": {
+   "text": "Doctors see the no-show count per patient",
+   "where": "Spec section 3, Detailed layer",
+   "note": "No decision-log entry and no pack source. Confirm or remove."
+  },
+  "CTX_BACKEND": [
+   [
+    "server",
+    "API contract · booking reminders",
+    "r2"
+   ],
+   [
+    "db",
+    "Entity BookingReminder",
+    "r1"
+   ],
+   [
+    "req",
+    "R-BKG-005",
+    "r4"
+   ]
+  ],
+  "BACKEND": {
+   "contract": {
+    "name": "API contract: booking reminders",
+    "rev": "r2"
+   },
+   "endpoints": [
+    [
+     "GET",
+     "/clinics/{id}/reminders",
+     "R-BKG-005",
+     "Viewer",
+     [
+      "warn",
+      "Needs review"
+     ]
+    ],
+    [
+     "POST",
+     "/bookings/{id}/rebook",
+     "R-BKG-008",
+     "Editor",
+     [
+      "acc",
+      "Proposal"
+     ]
+    ],
+    [
+     "GET",
+     "/doctors/{id}/slots",
+     "R-BKG-002",
+     "Viewer",
+     [
+      "ok",
+      "Accepted"
+     ]
+    ]
+   ],
+   "entity": [
+    [
+     "id",
+     "uuid"
+    ],
+    [
+     "booking_id",
+     "BK-0001 …"
+    ],
+    [
+     "send_at",
+     "datetime, clinic local"
+    ],
+    [
+     "channel",
+     "SMS or WhatsApp"
+    ],
+    [
+     "rule_rev",
+     "spec revision, e.g. r4"
+    ],
+    [
+     "sent_by",
+     "system or user id"
+    ]
+   ],
+   "ready": [
+    [
+     "ok",
+     "Entities",
+     "Accepted r1"
+    ],
+    [
+     "warn",
+     "API contract",
+     "Needs review"
+    ],
+    [
+     "bad",
+     "Auth and permissions",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Migration proposal 0007",
+     "Draft"
+    ],
+    [
+     "bad",
+     "Rollback notes",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Evidence for pinned build",
+     "None yet"
+    ]
+   ],
+   "checks": [
+    [
+     "off",
+     "Reminder sent the day before at 08:00",
+     [
+      "mute",
+      "Untested"
+     ]
+    ],
+    [
+     "on",
+     "Timing read from accepted spec r4",
+     [
+      "ok",
+      "Passed · fixture"
+     ]
+    ],
+    [
+     "off",
+     "No reminder for a cancelled booking",
+     [
+      "bad",
+      "No evidence"
+     ]
+    ]
+   ]
+  },
+  "GAPD_REVIEW": {
+   "rev": "r4",
+   "build": "build 0041 · branch inc-1-slots",
+   "at": "19 Nov 10:52",
+   "reviewer": "Independent review run RUN-0418",
+   "evidence": [
+    [
+     "repo",
+     "Repository snapshot",
+     "inc-1-slots @ 7c2e4a9",
+     "ok",
+     "Read"
+    ],
+    [
+     "server",
+     "Pinned build",
+     "build 0041",
+     "ok",
+     "Read"
+    ],
+    [
+     "check",
+     "Test run",
+     "27 passed · 2 failed · 3 not run",
+     "warn",
+     "Partial"
+    ],
+    [
+     "doc",
+     "Standards set",
+     "SD-01 to SD-09 (accepted)",
+     "ok",
+     "Read"
+    ]
+   ],
+   "missing": [
+    [
+     "E2E run on build 0041",
+     "Not uploaded. R-BKG-008 cannot be shown met."
+    ],
+    [
+     "Security scan report",
+     "Not connected. Authorization risk stays open."
+    ]
+   ],
+   "spec": [
+    [
+     "R-BKG-005",
+     "Send a reminder the day before",
+     "met",
+     "T-212 · AC passed on build 0041"
+    ],
+    [
+     "R-BKG-002",
+     "Patients pick a free slot per doctor",
+     "met",
+     "Both criteria passed"
+    ],
+    [
+     "R-BKG-006",
+     "Print the day list",
+     "unmet",
+     "AC-006.1 failed: print drops the phone column"
+    ],
+    [
+     "R-BKG-008",
+     "Offer the next free slot after a no-show",
+     "missing",
+     "No run on build 0041"
+    ],
+    [
+     "R-BKG-010",
+     "Empty state when a day has no bookings",
+     "untested",
+     "No test defined"
+    ]
+   ],
+   "specCounts": {
+    "met": 2,
+    "unmet": 1,
+    "untested": 1,
+    "missing": 1
+   },
+   "std": [
+    [
+     "SD-03",
+     "Accessible names on icon buttons",
+     "passed",
+     "Checked on 12 controls"
+    ],
+    [
+     "SD-05",
+     "Times shown in 24-hour clock",
+     "failed",
+     "Slot list shows am/pm"
+    ],
+    [
+     "SD-07",
+     "Contrast of status text",
+     "passed",
+     "Checked on 6 states"
+    ],
+    [
+     "SD-08",
+     "Secrets by name only",
+     "untested",
+     "No scan connected"
+    ]
+   ],
+   "stdCounts": {
+    "passed": 2,
+    "failed": 1,
+    "untested": 1,
+    "missing": 0
+   },
+   "findings": [
+    [
+     "FND-01",
+     "R-BKG-006",
+     "print drops the phone column",
+     "High",
+     "Slot picker",
+     "Unmet",
+     "bad"
+    ],
+    [
+     "FND-02",
+     "SD-05",
+     "Slot times in am/pm",
+     "Medium",
+     "Slot picker",
+     "Failed",
+     "bad"
+    ],
+    [
+     "FND-03",
+     "R-BKG-008",
+     "No evidence on build 0041",
+     "High",
+     "No-show rebooking",
+     "Evidence missing",
+     "mute"
+    ],
+    [
+     "FND-04",
+     "R-BKG-010",
+     "No test for the empty state",
+     "Low",
+     "Slot picker",
+     "Untested",
+     "warn"
+    ]
+   ],
+   "risk": [
+    [
+     "Authorization and security",
+     "warn",
+     "Rebook route has no role check in the contract.",
+     "Decide: who may rebook a patient?"
+    ],
+    [
+     "Reversibility",
+     "ok",
+     "Reminders are read-only; a rebook can be undone.",
+     "No decision needed"
+    ],
+    [
+     "Data and tenant exposure",
+     "ok",
+     "Rules read from spec r4, per project.",
+     "No decision needed"
+    ],
+    [
+     "External effects",
+     "warn",
+     "An SMS or WhatsApp message goes to the patient.",
+     "No decision needed"
+    ],
+    [
+     "Migration",
+     "warn",
+     "Migration 0007 adds a table; no rollback script yet.",
+     "Decide: rollback plan"
+    ],
+    [
+     "Monetary impact",
+     "bad",
+     "A wrong reminder day could leave 14 slots empty.",
+     "Decide: block release?"
+    ]
+   ],
+   "proposals": [
+    [
+     "T-231",
+     "Keep the phone column in the day list",
+     "R-BKG-006",
+     "FND-01"
+    ],
+    [
+     "T-232",
+     "Show slot times in 24-hour clock",
+     "SD-05",
+     "FND-02"
+    ],
+    [
+     "T-233",
+     "Add a test for the empty state",
+     "R-BKG-010",
+     "FND-04"
+    ]
+   ]
+  },
+  "GAPD_CTX": [
+   [
+    "doc",
+    "Spec r4",
+    "r4"
+   ],
+   [
+    "req",
+    "R-BKG-005",
+    "r4"
+   ],
+   [
+    "server",
+    "build 0041",
+    "pinned"
+   ]
+  ],
+  "SKL_GLOSS": [
+   [
+    "Slot",
+    "jadwal",
+    "One bookable time with one doctor.",
+    "proposed"
+   ],
+   [
+    "No-show",
+    "tidak hadir",
+    "A booked patient who did not come.",
+    "proposed"
+   ],
+   [
+    "Visit",
+    "kunjungan",
+    "One patient seen in one slot.",
+    "accepted"
+   ],
+   [
+    "Reminder",
+    "pengingat",
+    "A message sent before the visit.",
+    "accepted"
+   ]
+  ]
+ },
+ "text": {
+  "planning": {
+   "ask": "Why did we pick the day before?",
+   "reply": "D-003 (19 Nov 09:06): you accepted the day before from four answers offered. It answers Q-03 and feeds the pitch Solution.",
+   "card": "The day before the visit",
+   "oq": [
+    "Reminder channel",
+    "Skipped at Q-04"
+   ]
+  },
+  "spec": {
+   "ask": "Which skills should I use to write the spec for booking reminders?",
+   "grill": "/grill Reminder drawer for tomorrow’s bookings",
+   "terms": [
+    [
+     "Slot",
+     "jadwal"
+    ],
+    [
+     "No-show",
+     "tidak hadir"
+    ]
+   ],
+   "adr": "Reminder time is set per clinic",
+   "own": {
+    "title": "Pelita clinic words",
+    "desc": "Our own wording for bookings: slot, visit, no-show, in English and Bahasa."
+   }
+  },
+  "backend": {
+   "ask": "Check this contract against the new rule: the day before the visit.",
+   "reply": "The GET endpoint reads the rule from spec r4, so it follows it. Two criteria lack evidence.",
+   "tabs": [
+    "API contract · booking reminders",
+    "Entity BookingReminder"
+   ],
+   "banner": "Spec r4 changed R-BKG-005 (2 days → the day before). 2 endpoints and 1 test are linked.",
+   "desc": "Read-only endpoints for the slot picker and reminder drawer, plus one rebook action. Timing comes from the accepted spec revision, never from the client.",
+   "entity": "Entity BookingReminder · r1 accepted",
+   "change": "Spec r4 changed R-BKG-005 (2 days → the day before). The contract and 1 test were marked for review; the earlier revision and its evidence are kept."
+  },
+  "testing": {
+   "build": "build 0041",
+   "ask": "Review build 0041 against spec r4.",
+   "reply": [
+    "Read 3 of 4 inputs. ",
+    "1 requirement unmet, 1 untested, 1 without evidence.",
+    " I could not read an end-to-end run, so R-BKG-008 is not shown as met."
+   ],
+   "fnd": {
+    "scope": "Standards finding · Medium · Slot picker",
+    "ev": [
+     [
+      "E-114",
+      "Screenshot of slot list",
+      "build 0041 · 19 Nov 11:20"
+     ],
+     [
+      "E-115",
+      "Rendered DOM of slot picker",
+      "am/pm in 4 of 4 rows"
+     ]
+    ],
+    "follow": "Show slot times in 24-hour clock"
+   },
+   "decisions": [
+    [
+     "Who may rebook a patient?",
+     "Authorization · owner: Ayu (sample)"
+    ],
+    [
+     "Rollback plan for migration 0007",
+     "Migration · owner: Ayu (sample)"
+    ],
+    [
+     "Block release over the wrong-day reminder?",
+     "Monetary impact · owner: Ayu (sample)"
+    ]
+   ]
+  }
+ },
+ "vocab": {
+  "id": "pelita-clinic",
+  "name": "Pelita Clinic",
+  "prefix": "R-BKG",
+  "build": "build 0041",
+  "branch": "inc-1-slots",
+  "entity": "BookingReminder",
+  "page": "SlotPicker",
+  "units": [
+   [
+    "DR-01",
+    "dr. Sari"
+   ],
+   [
+    "DR-02",
+    "dr. Budi"
+   ],
+   [
+    "DR-03",
+    "dr. Wulan"
+   ],
+   [
+    "NS-01",
+    "Vaccines"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "clinic booking board"
+   ],
+   [
+    "variance table",
+    "slot picker"
+   ],
+   [
+    "cost lines",
+    "slots"
+   ],
+   [
+    "cost line",
+    "slot"
+   ],
+   [
+    "variances",
+    "fill rates"
+   ],
+   [
+    "variance",
+    "fill rate"
+   ],
+   [
+    "budgets",
+    "capacities"
+   ],
+   [
+    "budget",
+    "capacity"
+   ],
+   [
+    "forecasts",
+    "bookings"
+   ],
+   [
+    "forecasting",
+    "booking"
+   ],
+   [
+    "forecast",
+    "booking"
+   ],
+   [
+    "packages",
+    "doctors"
+   ],
+   [
+    "package",
+    "doctor"
+   ],
+   [
+    "alerts",
+    "reminders"
+   ],
+   [
+    "alert",
+    "reminder"
+   ],
+   [
+    "overruns",
+    "no-shows"
+   ],
+   [
+    "overrun",
+    "no-show"
+   ],
+   [
+    "EAC",
+    "fill rate"
+   ],
+   [
+    "spend",
+    "visits"
+   ],
+   [
+    "yard",
+    "clinic"
+   ],
+   [
+    "cost words",
+    "clinic words"
+   ]
+  ],
+  "board": "Booking flows",
+  "frames": [
+   "Clinic week",
+   "Slot picker",
+   "Reminder drawer"
+  ],
+  "ref": "REF-01 Paper booking book"
+ }
+}

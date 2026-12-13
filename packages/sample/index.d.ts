@@ -891,3 +891,81 @@ export declare const REAL_ANSWERS: [string, string, string, string][];
 export declare const REAL_IDEA: string;
 /** [n, heading, text] */
 export declare const REAL_PRD: [string, string, string][];
+// The demo projects other than Meranti Yard (13 Dec 2026): sample/parts/demos.mjs. Same S35 layout, own data.
+export interface SampleDemoDesign {
+  board: string;
+  boardSub: string;
+  frames: SampleFrames;
+  mini: {
+    unit: string;
+    cols: [string, string, string, string];
+    kpis: SampleKpi[];
+    rows: SamplePackage[];
+    drawer: { title: string; items: [string, string][] };
+  };
+  reqs: SampleReq[];
+  ctx: ContextItem[];
+  chat: {
+    ask: string;
+    reply: [string, string, string];
+    card: { id: string; t: string; bd: string; rev: string; src: string };
+    gap: { t: string; bd: string };
+  };
+  inspector: { pill: string; edited: string; task: [string, string, string, PillTuple]; ac: [string, string] };
+  ready: { tone: PillTone; label: string; text: string };
+}
+/** The words a stage's board writes in place (chat, banners, inspector), for one demo. Meranti Yard's live in the work areas. */
+export interface SampleDemoStageText {
+  planning: { ask: string; reply: string; card: string; oq: [string, string] };
+  spec: { ask: string; grill: string; terms: [string, string][]; adr: string; own: { title: string; desc: string } };
+  backend: { ask: string; reply: string; tabs: [string, string]; banner: string; desc: string; entity: string; change: string };
+  testing: {
+    build: string;
+    ask: string;
+    reply: [string, string, string];
+    fnd: { scope: string; ev: [string, string, string][]; follow: string };
+    decisions: [string, string][];
+  };
+}
+/** A demo's own exports, in the shapes of Meranti Yard's (they replace those exports inside the demo's project). */
+export interface SampleDemoSample {
+  GAPA_LOG: SampleDecisionLogEntry[];
+  GAPA_OPEN: SampleOpenQuestion[];
+  GAPA_KIT: SampleDecisionLogEntry;
+  GAPA_NOBASIS: SampleNoBasis;
+  CTX_BACKEND: ContextItem[];
+  BACKEND: SampleBackend;
+  GAPD_REVIEW: unknown;
+  GAPD_CTX: ContextItem[];
+  SKL_GLOSS: SampleSkillGlossRow[];
+}
+export interface SampleDemoProject {
+  PROJECT: SampleProject;
+  STAGES: SampleStage[];
+  USAGE: SampleUsage;
+  design: SampleDemoDesign;
+  sample: SampleDemoSample;
+  text: SampleDemoStageText;
+  /** The demo's own word for each Meranti word, for every sub-view (apps/web/src/shell/demo-words.ts). */
+  vocab: SampleDemoVocab;
+}
+/** A demo's words in place of Meranti Yard's: its id, name, requirement prefix, build, branch, entity, page, the four
+ * rows that stand in for packages P-01 to P-04 ([code, name]), and [meranti word, demo word] pairs in lower case. */
+export interface SampleDemoVocab {
+  id: string;
+  name: string;
+  prefix: string;
+  build: string;
+  branch: string;
+  entity: string;
+  page: string;
+  units: [[string, string], [string, string], [string, string], [string, string]];
+  /** The Design stage's board, frames F-01, F-03 and F-04, and reference (id and name), for the Design panels' tabs. */
+  board: string;
+  frames: [string, string, string];
+  ref: string;
+  words: [string, string][];
+}
+export declare const DEMO_PROJECTS: Record<string, SampleDemoProject>;
+/** Every fictional project id: meranti-yard first, meranti-live, then each demo card (item 92 samples-only scope). */
+export declare const SAMPLE_PROJECT_IDS: string[];

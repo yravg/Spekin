@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { sampleData, type ContextItem, type PillTone, type PillTuple } from '../data/source';
+import { sampleData, type ContextItem, type PillTone, type PillTuple, type SampleDemoStageText } from '../data/source';
+import { useDemo, useSample, useStageText } from '../shell/demo-design';
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs } from '../shell/ArtifactTabs';
@@ -48,8 +49,33 @@ const gapd = sampleData as unknown as {
   GAPD_REVIEW: SampleGapdReview;
   GAPD_CTX: ContextItem[];
 };
-const R = gapd.GAPD_REVIEW;
-const CTX = gapd.GAPD_CTX;
+const MERANTI_R = gapd.GAPD_REVIEW;
+
+/** The active project's review: Meranti Yard's, or a demo card's own in the same shape (owner, 13 Dec 2026). */
+function useReview(): { R: SampleGapdReview; CTX: ContextItem[] } {
+  const s = useSample() as unknown as { GAPD_REVIEW: SampleGapdReview; GAPD_CTX: ContextItem[] };
+  return { R: s.GAPD_REVIEW, CTX: s.GAPD_CTX };
+}
+
+/** Meranti Yard's Testing words, as the S18 board writes them; a demo card has its own (demos.mjs). */
+const MERANTI_TESTING: SampleDemoStageText['testing'] = {
+  build: 'build 0412',
+  ask: 'Review build 0412 against spec r14.',
+  reply: ['Read 3 of 4 inputs. ', '1 requirement unmet, 1 untested, 1 without evidence.', ' I could not read an end-to-end run, so R-DASH-019 is not shown as met.'],
+  fnd: {
+    scope: 'Standards finding · Medium · Variance table',
+    ev: [
+      ['E-114', 'Screenshot of Forecast column', 'build 0419 · 24 Nov 13:20'],
+      ['E-115', 'Rendered DOM of table', '1 decimal in 4 of 4 rows'],
+    ],
+    follow: 'Show forecast with two decimals',
+  },
+  decisions: [
+    ['Who may acknowledge an alert?', 'Authorization · owner: Rina (sample)'],
+    ['Rollback plan for migration 0007', 'Migration · owner: Rina (sample)'],
+    ['Block release over the P-03 threshold bug?', 'Monetary impact · owner: Rina (sample)'],
+  ],
+};
 
 const OUT: Record<string, PillTuple> = {
   met: ['ok', 'Met'],
@@ -83,7 +109,7 @@ const SPEC_RE_REVIEW: AxisRow[] = [
 ];
 
 /** Builds a Markdown continuation packet for F508/F509 with secret values redacted while keeping variable names. */
-export function buildReportMarkdown(extraText = ''): string {
+export function buildReportMarkdown(extraText = '', R: SampleGapdReview = MERANTI_R): string {
   const redact = (text: string) =>
     text.replace(/\b([A-Z][A-Z0-9_]{2,})=([^\s]+)/g, '$1=[REDACTED]');
   const lines = [
@@ -176,6 +202,7 @@ function AxesOverview({
   onOpenSpec: () => void;
   onOpenStd: () => void;
 }) {
+  const { R } = useReview();
   const sc = R.specCounts;
   const tc = R.stdCounts;
   return (
@@ -346,8 +373,13 @@ export function ReviewReportWorkArea(props: {
   onOpenReview?: () => void;
 }) {
   const { initialView = 'report', onShellOverride, onOpenReview } = props;
+  const { R, CTX } = useReview();
+  const T = useStageText('testing', MERANTI_TESTING);
+  const demo = useDemo();
+  // A demo's re-review shows its own requirements, all met; Meranti Yard keeps the board's rows.
+  const reReview: AxisRow[] = demo ? R.spec.map(([id, t]) => [id, t, 'met', 'Passed on the re-review']) : SPEC_RE_REVIEW;
   const [view, setView] = useState<ReportView>(initialView);
-  const [activeTab, setActiveTab] = useState('Review report · build 0412');
+  const [activeTab, setActiveTab] = useState('Review report · ' + T.build);
   const [selectedProposals, setSelectedProposals] = useState<Record<string, boolean>>({
     'T-231': true,
     'T-232': true,
@@ -399,22 +431,23 @@ export function ReviewReportWorkArea(props: {
   };
 
   const handleExport = () => {
-    buildReportMarkdown();
+    buildReportMarkdown('', R);
     recordIntent('F508:export-report');
   };
 
   const chatMessages: Record<ReportView, { msg: string; reply: ReactNode }> = {
     report: {
-      msg: 'Review build 0412 against spec r14.',
+      msg: T.ask,
       reply: (
         <p>
-          Read 3 of 4 inputs. <b>1 requirement unmet, 1 untested, 1 without evidence.</b> I could not read an end-to-end
-          run, so R-DASH-019 is not shown as met.
+          {T.reply[0]}
+          <b>{T.reply[1]}</b>
+          {T.reply[2]}
         </p>
       ),
     },
     none: {
-      msg: 'Review the build against r14.',
+      msg: 'Review the build against ' + R.rev + '.',
       reply: (
         <p>
           No repository or build is connected. I cannot assess anything yet, so I am <b>not</b> saying “no gaps found”.
@@ -455,7 +488,9 @@ export function ReviewReportWorkArea(props: {
   const head = (sub: string, extra?: ReactNode) => (
     <div className="gpd-head" data-feature="F509">
       <div className="t">
-        <h2>Review of build 0412 against spec {R.rev}</h2>
+        <h2>
+          Review of {T.build} against spec {R.rev}
+        </h2>
         <p>{sub}</p>
       </div>
       {extra}
@@ -581,7 +616,7 @@ export function ReviewReportWorkArea(props: {
           </p>
         </div>
         <div className="gpd-eq">
-          <AxisListCard title="Spec coverage" rows={SPEC_RE_REVIEW} feature="F503" />
+          <AxisListCard title="Spec coverage" rows={reReview} feature="F503" />
           <AxisListCard title="Standards conformance" rows={R.std} feature="F504" sel={1} />
         </div>
       </>
@@ -602,21 +637,22 @@ export function ReviewReportWorkArea(props: {
               onClick={() => recordIntent('F505:more')}
             />
           </div>
-          <div className="s">Standards finding · Medium · Variance table</div>
+          <div className="s">{T.fnd.scope}</div>
         </div>
         <div className="sp-ib">
           <div className="sp-sec">
             <h4>
               Evidence<span>2</span>
             </h4>
-            <InspectorRow id="E-114" name="Screenshot of Forecast column" sub="build 0419 · 24 Nov 13:20" pill={['ok', 'Read']} />
-            <InspectorRow id="E-115" name="Rendered DOM of table" sub="1 decimal in 4 of 4 rows" pill={['ok', 'Read']} />
+            {T.fnd.ev.map(([id, name, sub]) => (
+              <InspectorRow key={id} id={id} name={name} sub={sub} pill={['ok', 'Read']} />
+            ))}
           </div>
           <div className="sp-sec">
             <h4>
               Follow-up<span>1</span>
             </h4>
-            <InspectorRow id="T-232" name="Show forecast with two decimals" sub="Proposed ticket · not in S15" pill={['acc', 'Proposal']} />
+            <InspectorRow id="T-232" name={T.fnd.follow} sub="Proposed ticket · not in S15" pill={['acc', 'Proposal']} />
           </div>
           <div className="sp-ready">
             <div className="t">
@@ -693,18 +729,12 @@ export function ReviewReportWorkArea(props: {
             <h4>
               Open<span>3</span>
             </h4>
-            <div className="gpd-dec">
-              <b>Who may acknowledge an alert?</b>
-              <small>Authorization · owner: Rina (sample)</small>
-            </div>
-            <div className="gpd-dec">
-              <b>Rollback plan for migration 0007</b>
-              <small>Migration · owner: Rina (sample)</small>
-            </div>
-            <div className="gpd-dec">
-              <b>Block release over the P-03 threshold bug?</b>
-              <small>Monetary impact · owner: Rina (sample)</small>
-            </div>
+            {T.decisions.map(([q, sub]) => (
+              <div className="gpd-dec" key={q}>
+                <b>{q}</b>
+                <small>{sub}</small>
+              </div>
+            ))}
           </div>
           <div className="sp-sec">
             <h4>
@@ -779,7 +809,7 @@ export function ReviewReportWorkArea(props: {
       {!chatCollapsed ? (
         <ChatPanel
           title="Review chat"
-          sub="build 0412 vs r14"
+          sub={T.build + ' vs ' + R.rev}
           ctxItems={CTX}
           ctxFoot="≈ 3.2k tokens · secrets by name only"
           placeholder="Ask about this report, or @ a requirement…"
@@ -810,8 +840,8 @@ export function ReviewReportWorkArea(props: {
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
           tabs={[
-            { icon: 'check', name: 'Review report · build 0412' },
-            { icon: 'doc', name: 'Spec r14' },
+            { icon: 'check', name: 'Review report · ' + T.build },
+            { icon: 'doc', name: 'Spec ' + R.rev },
             { icon: 'list', name: 'Tests' },
           ]}
           activeTab={activeTab}

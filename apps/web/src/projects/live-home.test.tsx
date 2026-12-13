@@ -217,7 +217,7 @@ describe('S27 Projects home, live (OD-A2)', () => {
     expect(container.querySelector('textarea')?.value).toBe(IDEA);
   });
 
-  it.each(['home', 'all'] as const)('keeps every demo project beside your own on %s, and a demo opens the sample (owner, 12 Dec)', async (view) => {
+  it.each(['home', 'all'] as const)('keeps every demo project beside your own on %s, and a demo opens its own project (owner, 13 Dec)', async (view) => {
     await draw(fake({ live: [project('p-9', 'Yard', 1)], deleted: [] }), view);
     expect(cards()).toEqual(['Yard']);
     expect(container.querySelector('[data-demos] .int-sh b')?.textContent).toBe('Demo projects');
@@ -225,7 +225,22 @@ describe('S27 Projects home, live (OD-A2)', () => {
     expect(all('[data-demos] .int-card .int-cm em')).toHaveLength(7);
     expect(container.querySelector('[data-demos] .int-card [aria-label^="Actions for"]')).toBeNull();
     await click(all('[data-demos] .int-card .int-cn')[1]!);
-    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/meranti-yard/design');
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/kenari-fleet/design');
+  });
+
+  // Bug 13 Dec 2026: every demo card opened Meranti Yard. Each card now opens its own id.
+  it.each([
+    [0, 'meranti-yard'],
+    [1, 'kenari-fleet'],
+    [2, 'bakau-permits'],
+    [3, 'pelita-clinic'],
+    [4, 'rawa-warehouse'],
+    [5, 'tembaga-quote'],
+    [6, 'sagu-field'],
+  ] as const)('demo card %i opens /p/%s/design, not Meranti Yard', async (i, id) => {
+    await draw(fake({ live: [], deleted: [] }), 'all');
+    await click(all('[data-demos] .int-card .int-cn')[i]!);
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/' + id + '/design');
   });
 
   it('renames a project from its card menu, and refuses an empty name (audit F-15)', async () => {

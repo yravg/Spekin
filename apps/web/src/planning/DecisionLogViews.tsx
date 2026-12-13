@@ -366,13 +366,15 @@ export function DecisionEntryInspector(props: {
 
 export function OpenQuestionsInspector(props: {
   noBasis: SampleNoBasis;
+  /** The skipped question's short name and where it was skipped. */
+  openQuestion: [string, string];
   activeTab: string;
   onSelectTab: (tab: string) => void;
   onConfirmNoBasis: () => void;
   onRemoveNoBasis: () => void;
   onMore: () => void;
 }) {
-  const { noBasis, activeTab, onSelectTab, onConfirmNoBasis, onRemoveNoBasis, onMore } = props;
+  const { noBasis, openQuestion, activeTab, onSelectTab, onConfirmNoBasis, onRemoveNoBasis, onMore } = props;
   return (
     <Inspector
       title="Open and unbased"
@@ -423,7 +425,7 @@ export function OpenQuestionsInspector(props: {
         <h4>
           Open questions<span>1</span>
         </h4>
-        <InspectorRow id="OQ-01" name="Actual costs source" sub="Skipped at Q-04" pill={['warn', 'Open']} />
+        <InspectorRow id="OQ-01" name={openQuestion[0]} sub={openQuestion[1]} pill={['warn', 'Open']} />
       </div>
     </Inspector>
   );

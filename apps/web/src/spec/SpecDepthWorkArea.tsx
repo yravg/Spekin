@@ -11,19 +11,9 @@ import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { useLocalize, useSample } from '../shell/demo-design';
 
-const {
-  PROJECT,
-  MODEL,
-  GAPB_HASH,
-  GAPB_PRINCIPLES,
-  GAPB_SIMPLE,
-  GAPB_BLOCKS,
-  GAPB_EXPERT,
-  GAPB_MISSING,
-  GAPB_IMPACT,
-  GAPB_KIT,
-} = sampleData;
+const { MODEL } = sampleData;
 
 export type SpecDepthView = 'simple' | 'detailed' | 'expert' | 'deeper' | 'principles' | 'impact';
 
@@ -56,6 +46,8 @@ export function SpecDepthWorkArea(props: {
   initialView?: SpecDepthView;
   onDepthChange?: (next: SpecDepthView) => void;
 }) {
+  const L = useLocalize();
+  const { PROJECT, GAPB_HASH, GAPB_PRINCIPLES, GAPB_SIMPLE, GAPB_BLOCKS, GAPB_EXPERT, GAPB_MISSING, GAPB_IMPACT, GAPB_KIT } = useSample();
   const { initialView = 'detailed', onDepthChange } = props;
   const [mode, setMode] = useState<SpecDepthView>(initialView);
   const view = useWorkspace((s) => s.view('spec'));
@@ -94,20 +86,20 @@ export function SpecDepthWorkArea(props: {
   const activeDepth: 'Simple' | 'Detailed' | 'Expert' =
     mode === 'simple' ? 'Simple' : mode === 'expert' ? 'Expert' : 'Detailed';
 
-  const baseCtx = isImpact ? CTX_IMPACT : CTX_SPEC;
+  const baseCtx = L(isImpact ? CTX_IMPACT : CTX_SPEC);
   const ctxItems = baseCtx.filter(([, name]) => !view.removedCtx.includes(name));
 
   const tabs: ArtifactTabItem[] = isImpact
     ? [
         { icon: 'doc', name: 'Spec' },
         { icon: 'layers', name: 'Inc. 3 · CSV export', dirty: true },
-        { icon: 'frame', name: 'F-03 Variance table' },
+        { icon: 'frame', name: L('F-03 Variance table') },
       ]
     : [
         { icon: 'doc', name: 'Spec', dirty: isDirty },
         { icon: 'req', name: 'Decision log' },
         { icon: 'doc', name: 'Pitch' },
-        { icon: 'frame', name: 'F-03 Variance table' },
+        { icon: 'frame', name: L('F-03 Variance table') },
       ];
 
   const activeTab = isImpact ? 'Inc. 3 · CSV export' : 'Spec';
@@ -339,7 +331,7 @@ export function SpecDepthWorkArea(props: {
                         <Pill tone="acc" label="Proposal" />
                       </span>
                     </div>
-                    <div className="tt">R-DASH-016, R-DASH-017, PLAN-05</div>
+                    <div className="tt">{L("R-DASH-016, R-DASH-017, PLAN-05")}</div>
                     <div className="bd">Each block cites the pitch line it comes from.</div>
                     <div className="ft">
                       <span className="s">Base r14 · not in spec</span>
@@ -358,7 +350,7 @@ export function SpecDepthWorkArea(props: {
             </>
           ) : mode === 'impact' ? (
             <>
-              <div className="sp-ub">Add a CSV export of the variance table as a new increment.</div>
+              <div className="sp-ub">{L("Add a CSV export of the variance table as a new increment.")}</div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 41 s · 26 cr</em>
@@ -405,11 +397,11 @@ export function SpecDepthWorkArea(props: {
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 9 s · 4 cr</em>
                 </div>
                 <p>
-                  <b>R-DASH-021</b> (Monday email) and <b>R-DASH-023</b> (24 months of history) have no decision behind them. Confirm
+                  <b>{L("R-DASH-021")}</b> (Monday email) and <b>{L("R-DASH-023")}</b> (24 months of history) have no decision behind them. Confirm
                   each one, or propose its removal.
                 </p>
               </div>
-              {renderSuggestion('Link R-DASH-021 to a decision')}
+              {renderSuggestion(L('Link R-DASH-021 to a decision'))}
             </>
           )}
         </ChatPanel>
@@ -602,7 +594,7 @@ export function SpecDepthWorkArea(props: {
                         />
                       </div>
                       <div className="gpb-list">
-                        {PITCH_DECISIONS.map(([id, name, sub]) => (
+                        {L(PITCH_DECISIONS).map(([id, name, sub]) => (
                           <div key={id} className="sp-row">
                             <span className="id">{id}</span>
                             <span className="nm">
@@ -652,13 +644,13 @@ export function SpecDepthWorkArea(props: {
                     <div className="gpb-card">
                       <div className="h">
                         <Icon name="link" size={14} />
-                        Trace of R-DASH-014
+                        {L("Trace of R-DASH-014")}
                         <span>requirement &gt; ticket &gt; criterion &gt; test &gt; commit</span>
                         <span className="sp-fill" />
                         <Btn
                           label="Open S17"
                           sm
-                          does="Opens the traceability matrix for R-DASH-014"
+                          does={L("Opens the traceability matrix for R-DASH-014")}
                           feature="F441"
                           onClick={() => recordIntent('F441:open-s17')}
                         />

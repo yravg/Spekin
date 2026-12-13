@@ -4,19 +4,7 @@ import {
   type SampleEnhanceSeg,
   type SampleUsage,
 } from '../data/source';
-const {
-  CTX_DESIGN,
-  ENH_BLOCKED,
-  ENH_COST,
-  ENH_CTX,
-  ENH_NOT_SENT,
-  ENH_ORIG_SEGS,
-  ENH_ORIGINAL,
-  ENH_SEGS,
-  ENH_SHORTCUT,
-  MODEL,
-  USAGE,
-} = sampleData;
+const { MODEL } = sampleData;
 import { useWorkspace } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -24,6 +12,7 @@ import { Pill } from '../ui/Pill';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { MiniDashboard } from '../shell/MiniDashboard';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type EnhancePhase = 'empty' | 'ready' | 'busy' | 'review' | 'applied' | 'blocked';
 
@@ -129,6 +118,8 @@ export function EnhancePromptWorkArea(
     onSend?: (text: string) => void;
   } = {},
 ) {
+  const L = useLocalize();
+  const { CTX_DESIGN, ENH_BLOCKED, ENH_COST, ENH_CTX, ENH_NOT_SENT, ENH_ORIG_SEGS, ENH_ORIGINAL, ENH_SEGS, ENH_SHORTCUT, USAGE } = useSample();
   const { capped = false, onShellOverride, onOpenShell, onOpenStyle, onOpenUsage, onSend } = props;
   const chatWidth = useWorkspace((s) => s.chatWidth);
   const chatCollapsed = useWorkspace((s) => s.chatCollapsed);
@@ -592,22 +583,22 @@ export function EnhancePromptWorkArea(
           }}
           onSend={handleSend}
         >
-          <div className="sp-ub">Show the variance table with the three packages that are over budget.</div>
+          <div className="sp-ub">{L("Show the variance table with the three packages that are over budget.")}</div>
           <div className="sp-ai">
             <div className="h">
               <span className="av">S</span>Spekin<em>Sonnet 5.5 · 21 s · 17 cr</em>
             </div>
-            <p>F-03 stays accepted at r6. Three packages are over budget this period.</p>
+            <p>{L("F-03 stays accepted at r6. Three packages are over budget this period.")}</p>
           </div>
         </ChatPanel>
       ) : null}
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={ENHANCE_TABS}
-          activeTab="F-03 Variance table"
+          tabs={L(ENHANCE_TABS)}
+          activeTab={L("F-03 Variance table")}
           onSelect={(tab) => {
-            if (tab === 'Variance flows' && onOpenShell) onOpenShell();
+            if (tab === L('Variance flows') && onOpenShell) onOpenShell();
             else if (tab === 'DESIGN.md' && onOpenStyle) onOpenStyle();
             else recordIntent('F104:tab:' + tab);
           }}
@@ -618,7 +609,7 @@ export function EnhancePromptWorkArea(
         <div className="enh-crumb">
           Design
           <Icon name="chevR" size={12} />
-          <b>F-03 Variance table</b>
+          <b>{L("F-03 Variance table")}</b>
           <span className="sp-fill" />
           <Pill tone="ok" label="Accepted r6" />
         </div>
@@ -626,9 +617,9 @@ export function EnhancePromptWorkArea(
           <div className="enh-fr">
             <div className="lab">
               <Icon name="frame" size={13} />
-              F-03 Variance table
+              {L("F-03 Variance table")}
             </div>
-            <MiniDashboard title="Variance" kpi chart={false} table rows={4} h={300} />
+            <MiniDashboard title={L("Variance")} kpi chart={false} table rows={4} h={300} />
           </div>
 
           {phase === 'review' && sheetOpen ? (

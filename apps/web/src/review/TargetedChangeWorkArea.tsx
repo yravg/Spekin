@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sampleData, type SampleReviewVariant } from '../data/source';
-const { MODEL, REVIEW_ALSO, REVIEW_OUTSIDE, REVIEW_PART, REVIEW_VARIANTS } = sampleData;
+const { MODEL, REVIEW_ALSO, REVIEW_PART } = sampleData;
 import { useWorkspace } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -10,6 +10,7 @@ import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { ViewSwitch } from '../shell/ViewSwitch';
 import { Inspector, InspectorRow } from '../shell/Inspector';
 import { F03_AFTER, F03_ALSO_KEYS, F03Table, FrameAbs, RevBtn, ReviewCanvasPalette } from './F03Table';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type TargetedState = 'select' | 'working' | 'applied' | 'compare' | 'variations' | 'clip';
 
@@ -223,6 +224,8 @@ function ChangePopover(props: {
 
 // S32 Targeted change (boards-review.mjs). States: select, working, applied, compare, variations, clip.
 export function TargetedChangeWorkArea(props: { initialState?: TargetedState; onLeaveTargeted?: () => void }) {
+  const L = useLocalize();
+  const { REVIEW_ALSO, REVIEW_OUTSIDE, REVIEW_PART, REVIEW_VARIANTS } = useSample();
   const { initialState = 'select', onLeaveTargeted } = props;
   const recordIntent = useWorkspace((s) => s.recordIntent);
 
@@ -272,25 +275,25 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
   );
 
   const partChip =
-    state === 'variations' || state === 'clip' ? 'F-03 · Variance pill P-03' : 'F-03 · Forecast cell P-03';
+    state === 'variations' || state === 'clip' ? L('F-03 · Variance pill P-03') : L('F-03 · Forecast cell P-03');
   const ctxFoot =
     state === 'select'
       ? 'Selecting sends nothing and does not open chat'
       : state === 'working'
         ? '8 cr reserved · selection kept on the canvas'
         : state === 'variations' || state === 'clip'
-          ? 'Only the Variance pill is sent'
+          ? L('Only the Variance pill is sent')
           : '9.4k tokens · only F-03 and the items listed';
 
   const renderChatMsgs = () => (
     <>
-      <div className="sp-ub">Add an alert drawer to the variance table for packages over 3%.</div>
+      <div className="sp-ub">{L("Add an alert drawer to the variance table for packages over 3%.")}</div>
       <div className="sp-ai">
         <div className="h">
           <span className="av">S</span>Spekin<em>Sonnet 5.5 · 34 s · 22 cr</em>
         </div>
         <p>
-          Drew <b>F-04 Alert drawer</b> as a draft. F-03 stays accepted at r6.
+          Drew <b>{L("F-04 Alert drawer")}</b> as a draft. F-03 stays accepted at r6.
         </p>
       </div>
       {state === 'select' ? (
@@ -299,10 +302,10 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
             type="button"
             data-does="Puts this prompt in the composer; nothing runs until Send"
             data-feature="F114"
-            onClick={() => setChatDraft('Round every forecast to 2 decimals')}
+            onClick={() => setChatDraft(L('Round every forecast to 2 decimals'))}
           >
             <Icon name="spark" size={13} />
-            Round every forecast to 2 decimals
+            {L("Round every forecast to 2 decimals")}
           </button>
           <button
             type="button"
@@ -324,7 +327,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
               <Pill tone="acc" label="Working · 6 s" />
             </span>
           </div>
-          <div className="tt">Forecast cell, P-03 in F-03</div>
+          <div className="tt">{L("Forecast cell, P-03 in F-03")}</div>
           <div className="bd">“{C.ask}”</div>
           <div className="sp-ck">
             <div>
@@ -364,7 +367,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
               <span className="av">S</span>Spekin<em>Sonnet 5.5 · 22 s · 7 cr</em>
             </div>
             <p>
-              Changed the P-03 forecast from <b>6.28 to 5.95</b>. <b>4 related values</b> changed with it, so this edit is not
+              {L('Changed the P-03 forecast from')} <b>6.28 to 5.95</b>. <b>4 related values</b> changed with it, so this edit is not
               isolated.
             </p>
           </div>
@@ -407,7 +410,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
               <span className="av">S</span>Spekin<em>Sonnet 5.5 · 18 s · 12 cr</em>
             </div>
             <p>
-              Drew <b>3 variations</b> of the Variance pill. Nothing applies until you press Apply.
+              Drew <b>3 variations</b> {L('of the Variance pill.')} Nothing applies until you press Apply.
             </p>
           </div>
           <div className="sp-sugg">
@@ -429,10 +432,10 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
             type="button"
             data-does="Puts this prompt in the composer; nothing runs until Send"
             data-feature="F114"
-            onClick={() => setChatDraft('Round every forecast to 2 decimals')}
+            onClick={() => setChatDraft(L('Round every forecast to 2 decimals'))}
           >
             <Icon name="spark" size={13} />
-            Round every forecast to 2 decimals
+            {L("Round every forecast to 2 decimals")}
           </button>
         </div>
       ) : null}
@@ -445,9 +448,9 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
       sub="F-03 selected"
       ctxItems={[
         ['frame', partChip, 'part'],
-        ['frame', 'F-03 Variance table', 'r6'],
+        ['frame', L('F-03 Variance table'), 'r6'],
         ['doc', 'DESIGN.md', 'r3'],
-        ['req', 'R-DASH-014', 'r14'],
+        ['req', L('R-DASH-014'), 'r14'],
       ]}
       ctxFoot={ctxFoot}
       placeholder="Ask for a change to F-03, or @ another frame…"
@@ -472,7 +475,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
   // ---- Whole-frame Compare state
   if (state === 'compare') {
     const rowsCmp: [boolean, string, string, string, string][] = [
-      [true, 'Forecast cell · P-03', C.before, C.after, 'Selected region'],
+      [true, L('Forecast cell · P-03'), C.before, C.after, 'Selected region'],
       ...REVIEW_ALSO.map((a): [boolean, string, string, string, string] => [false, a.el, a.from, a.to, 'Outside the region']),
     ];
     return (
@@ -480,8 +483,8 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
         {chat}
         <section className="sp-main" aria-label="Work area">
           <ArtifactTabs
-            tabs={makeTabs(true)}
-            activeTab="Variance flows"
+            tabs={L(makeTabs(true))}
+            activeTab={L("Variance flows")}
             onSelect={(n) => recordIntent('F104:tab:' + n)}
             onClose={(n) => recordIntent('F104:close:' + n)}
             onOpenArtifact={() => recordIntent('F104:open')}
@@ -492,7 +495,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
             <span className="sp-crumb">
               Design
               <Icon name="chevR" size={12} />
-              <b>F-03 Variance table</b>
+              <b>{L("F-03 Variance table")}</b>
             </span>
             <span className="sp-fill" />
             <IconBtn icon="undo" label="Undo" does="Undoes the last draft edit on this board" sm feature="F116" onClick={() => setState('select')} />
@@ -587,7 +590,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
             />
           </FrameAbs>
           <div className="rev-bar" style={{ left: '64px', top: '468px' }}>
-            <span className="rev-spin in" role="status" aria-label="Working on the Forecast cell">
+            <span className="rev-spin in" role="status" aria-label={L("Working on the Forecast cell")}>
               <i />
             </span>
             <div className="tx" onClick={() => setState('applied')}>
@@ -810,7 +813,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
         <Inspector
           title={C.name}
           pill={['acc', 'Working']}
-          sub="P-03 row in F-03 · locked until the change applies"
+          sub={L("P-03 row in F-03 · locked until the change applies")}
           tabs={['Changes', 'Part', 'Links']}
           activeTab="Changes"
           onSelectTab={(t) => recordIntent('F108:tab:' + t)}
@@ -821,7 +824,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
               This change<span>1 job</span>
             </h4>
             <InspectorRow id="Ask" name={C.ask} sub="Sent 12:47 · Sonnet 5.5" pill={['acc', 'Working']} />
-            <InspectorRow id="Part" name="Forecast cell, P-03" sub="6.28 stays until the change applies" pill={['mute', 'Locked']} />
+            <InspectorRow id="Part" name={L("Forecast cell, P-03")} sub="6.28 stays until the change applies" pill={['mute', 'Locked']} />
             <InspectorRow id="Cost" name="Reserved 8 cr" sub="Estimate 4 to 8 cr · released if stopped" pill={['mute', 'Hosted']} />
           </div>
           <p className="ap-callout">
@@ -900,7 +903,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
         <Inspector
           title={PL.name}
           pill={['acc', 'Variation ' + activeVar + ' of 3']}
-          sub={'P-03 row · “' + PL.ask + '”'}
+          sub={L('P-03 row · “') + PL.ask + '”'}
           tabs={['Variations', 'Part', 'Links']}
           activeTab="Variations"
           onSelectTab={(t) => recordIntent('F108:tab:' + t)}
@@ -951,7 +954,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
         <Inspector
           title={PL.name}
           pill={['ink', 'Clip on']}
-          sub="P-03 row in F-03 Variance table r6"
+          sub={L("P-03 row in F-03 Variance table r6")}
           tabs={['Part', 'Changes', 'Links']}
           activeTab="Part"
           onSelectTab={(t) => recordIntent('F108:tab:' + t)}
@@ -988,7 +991,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
       <Inspector
         title={C.name}
         pill={['mute', 'Part']}
-        sub="P-03 row in F-03 Variance table r6"
+        sub={L("P-03 row in F-03 Variance table r6")}
         tabs={['Part', 'Changes', 'Links']}
         activeTab="Part"
         onSelectTab={(t) => recordIntent('F108:tab:' + t)}
@@ -1011,12 +1014,12 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
           <h4>
             Parts in this frame<span>6</span>
           </h4>
-          <PartListRow id="Title" name="Page title" sub="Variance by package" onSelect={() => recordIntent('F234:pick:Title')} />
+          <PartListRow id="Title" name="Page title" sub={L("Variance by package")} onSelect={() => recordIntent('F234:pick:Title')} />
           <PartListRow id="Chip" name="Threshold chip" sub="Threshold 3% · r14" onSelect={() => recordIntent('F234:pick:Chip')} />
           <PartListRow id="KPI" name="KPI cards" sub="4 cards" onSelect={() => recordIntent('F234:pick:KPI')} />
           <PartListRow id="Head" name="Table header" sub="5 labels" onSelect={() => recordIntent('F234:pick:Head')} />
-          <PartListRow id="Cell" name="Forecast cell" sub="P-03 · 6.28" sel onSelect={() => recordIntent('F234:pick:Cell')} />
-          <PartListRow id="Pill" name="Variance pill" sub="P-03 · +6.4%" onSelect={() => recordIntent('F234:pick:Pill')} />
+          <PartListRow id="Cell" name={L("Forecast cell")} sub={L("P-03 · 6.28")} sel onSelect={() => recordIntent('F234:pick:Cell')} />
+          <PartListRow id="Pill" name={L('Variance pill')} sub={L("P-03 · +6.4%")} onSelect={() => recordIntent('F234:pick:Pill')} />
         </div>
         <p className="ap-callout">
           <b>No pointer?</b> Tab into the frame, arrow keys move through the parts and Enter selects. This list does the same.
@@ -1030,8 +1033,8 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
       {chat}
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={makeTabs(isDirty)}
-          activeTab="Variance flows"
+          tabs={L(makeTabs(isDirty))}
+          activeTab={L("Variance flows")}
           onSelect={(n) => recordIntent('F104:tab:' + n)}
           onClose={(n) => recordIntent('F104:close:' + n)}
           onOpenArtifact={() => recordIntent('F104:open')}
@@ -1042,7 +1045,7 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
           <span className="sp-crumb">
             Design
             <Icon name="chevR" size={12} />
-            <b>F-03 Variance table</b>
+            <b>{L("F-03 Variance table")}</b>
           </span>
           <span className="sp-fill" />
           <IconBtn icon="undo" label="Undo" does="Undoes the last draft edit on this board" sm feature="F116" onClick={() => setState('select')} />
@@ -1050,9 +1053,9 @@ export function TargetedChangeWorkArea(props: { initialState?: TargetedState; on
           <IconBtn icon="history" label="Revisions" does="Opens the revision list of the selected artifact" sm feature="F108" onClick={() => recordIntent('F108:revisions')} />
         </div>
         <div className="sp-work">
-          <div className="sp-cv" aria-label="Board: Variance flows">
+          <div className="sp-cv" aria-label={L("Board: Variance flows")}>
             <div className="sp-cvt">
-              Variance flows<span>F-03 at 100%</span>
+              {L('Variance flows')}<span>F-03 at 100%</span>
             </div>
             {renderCanvasContent()}
             <ReviewCanvasPalette

@@ -3,11 +3,12 @@ import { Icon } from '../ui/Icon';
 import { Btn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
 import { keyClick } from '../ui/keyClick';
+import { useLocalize } from '../shell/demo-design';
 
 export type DesignSystemState = 'kit' | 'tokens' | 'gap' | 'register' | 'reuse' | 'policy';
 export type GapStatusFilter = 'all' | 'open' | 'proposal' | 'closed';
 
-const { GAPB_KIT, GAPB_PICKS, GAPB_TOKENS, GAPB_GAPS, GAPB_PROV } = gapBDesignSystem;
+const { GAPB_GAPS } = gapBDesignSystem;
 
 export function filterGapRegister(filter: GapStatusFilter, gaps: SampleGapBGap[] = GAPB_GAPS): SampleGapBGap[] {
   if (filter === 'all') return gaps;
@@ -27,6 +28,8 @@ export function routeDesignSystemPrompt(text: string): DesignSystemState {
 }
 
 export function KitView(props: { onChangeKit: () => void; onOpenGap: () => void }) {
+  const L = useLocalize();
+  const { GAPB_KIT, GAPB_PICKS } = L(gapBDesignSystem);
   const { onChangeKit, onOpenGap } = props;
   return (
     <div className="gpb-page">
@@ -96,6 +99,8 @@ export function KitView(props: { onChangeKit: () => void; onOpenGap: () => void 
 }
 
 export function TokensView(props: { onEditToken: () => void }) {
+  const L = useLocalize();
+  const { GAPB_TOKENS } = L(gapBDesignSystem);
   const { onEditToken } = props;
   return (
     <div className="gpb-page">
@@ -152,11 +157,13 @@ export function GapDetailView(props: {
   onOpenInKit: () => void;
   onUseClosest: () => void;
 }) {
+  const L = useLocalize();
+  const { GAPB_KIT } = L(gapBDesignSystem);
   const { onDraftKitProposal, onOpenFrame, onOpenInKit, onUseClosest } = props;
   return (
     <div className="gpb-page">
       <div className="gpb-head">
-        <h2>GAP-01 Variance bridge chart</h2>
+        <h2>{L("GAP-01 Variance bridge chart")}</h2>
         <Pill tone="warn" label="Open" />
         <span className="gpb-meta">Created from F-05 · 12:44</span>
       </div>
@@ -169,7 +176,7 @@ export function GapDetailView(props: {
               <span>R-DS-4</span>
             </div>
             <p>
-              F-05 needs a waterfall that starts at budget, adds each package variance and ends at forecast. The kit has no
+              {L("F-05 needs a waterfall that starts at budget, adds each package variance and ends at forecast. The kit has no ")}
               such component.
             </p>
             <div className="gpb-act">
@@ -225,7 +232,7 @@ export function GapDetailView(props: {
             </div>
             <dl className="gpb-kvs">
               <dt>T-218</dt>
-              <dd>Build variance bridge</dd>
+              <dd>{L("Build variance bridge")}</dd>
               <dt>component_ref</dt>
               <dd>
                 <span className="gpb-chip">GAP-01</span>
@@ -250,8 +257,10 @@ export function GapRegisterView(props: {
   statusFilter: GapStatusFilter;
   onFilterChange: (next: GapStatusFilter) => void;
 }) {
+  const L = useLocalize();
+  const { GAPB_KIT } = L(gapBDesignSystem);
   const { statusFilter, onFilterChange } = props;
-  const rows = filterGapRegister(statusFilter);
+  const rows = L(filterGapRegister(statusFilter));
   return (
     <div className="gpb-page">
       <div className="gpb-head">
@@ -313,6 +322,8 @@ export function GapRegisterView(props: {
 }
 
 export function ReuseReviewView(props: { onUseDateRange: () => void; onReviewSource: () => void }) {
+  const L = useLocalize();
+  const { GAPB_PROV } = L(gapBDesignSystem);
   const { onUseDateRange, onReviewSource } = props;
   return (
     <div className="gpb-page">

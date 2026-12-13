@@ -1,8 +1,22 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { SkillHistoryEntry, StageId } from '@spekin/contracts';
-import { sampleData, type ContextItem, type SampleSkillRow } from '../data/source';
+import { sampleData, type ContextItem, type SampleDemoStageText, type SampleSkillRow } from '../data/source';
+import { useDemo, useSample, useStageText } from '../shell/demo-design';
+import { SAMPLES_READ_ONLY, useScope } from '../auth/scope';
 import { useData, useDataRead } from '../data/provider';
-const { MODEL, SKL_DETAIL, SKL_DIFF, SKL_EDIT, SKL_GH, SKL_GLOSS, SKL_UPDATES } = sampleData;
+const { MODEL } = sampleData;
+
+/** Meranti Yard's Specification chat, as the S40 board writes it; a demo card has its own (demos.mjs). */
+const MERANTI_SPEC: SampleDemoStageText['spec'] = {
+  ask: 'Which skills should I use to write the spec for variance alerts?',
+  grill: '/grill Alert drawer for packages over 3%',
+  terms: [
+    ['Data date', 'tanggal data'],
+    ['EAC', 'perkiraan biaya akhir'],
+  ],
+  adr: 'Variance threshold is set per package',
+  own: { title: 'Meranti cost words', desc: 'Our own wording for cost reports: EAC, variance, data date, in English and Bahasa.' },
+};
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
@@ -51,10 +65,15 @@ export function SkillsWorkArea(props: {
   onOpenExport?: () => void;
   onOpenRecords?: () => void;
 }) {
+  const { SKL_DETAIL, SKL_DIFF, SKL_EDIT, SKL_GH, SKL_UPDATES } = useSample();
   // IMP-37: the library and one skill's history come through the data door.
   const data = useData();
-  const skills = useDataRead('skills', data.sample.SKL_SKILLS, (s) => s.skills(), []).value ?? [];
-  const history = useDataRead<SkillHistoryEntry[]>('skills:history:grill', [], (s) => s.skillHistory('grill'), []).value ?? [];
+  // A samples-only person (item 92) may not read the owner's library: they see the sample library, and nothing is fetched.
+  const samplesOnly = useScope() === 'samples';
+  const skills =
+    useDataRead('skills', data.sample.SKL_SKILLS, (s) => (samplesOnly ? Promise.resolve(s.sample.SKL_SKILLS) : s.skills()), [samplesOnly]).value ?? [];
+  const history =
+    useDataRead<SkillHistoryEntry[]>('skills:history:grill', [], (s) => (samplesOnly ? Promise.resolve([]) : s.skillHistory('grill')), [samplesOnly]).value ?? [];
   const view = useWorkspace((s) => s.view('spec'));
   const setView = useWorkspace((s) => s.setView);
   const chatWidth = useWorkspace((s) => s.chatWidth);
@@ -87,13 +106,21 @@ export function SkillsWorkArea(props: {
   const [historyRows, setHistoryRows] = useState<SkillHistoryEntry[] | null>(null);
   const [copyId, setCopyId] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
+  // Item 92: a samples-only person may look but not write; a write action shows a plain note and sends nothing.
+  const [readOnlyNote, setReadOnlyNote] = useState(false);
 
-  const shownSkills = skillRows ?? skills;
+  // A demo card's project shows its own workspace skill and words (owner, 13 Dec 2026); Meranti Yard's are unchanged.
+  const T = useStageText('spec', MERANTI_SPEC);
+  const demo = useDemo();
+  const { SKL_GLOSS } = useSample();
+  const shownSkills = (skillRows ?? skills).map((row): SampleSkillRow =>
+    demo && row[0] === 'words' ? [row[0], T.own.title, T.own.desc, ...row.slice(3)] as SampleSkillRow : row,
+  );
   const shownHistory = historyRows ?? history;
 
   const activeTab = view.tab ?? 'Skills';
   const isUseMode = activeTab === 'GLOSSARY.md';
-  const ctxItems = CTX_SPEC.filter(([, name]) => !view.removedCtx.includes(name));
+  const ctxItems = (demo ? CTX_SPEC.map(([k, n, r]): ContextItem => [k, n, n === 'Spec §3' ? demo.PROJECT.spec : r]) : CTX_SPEC).filter(([, name]) => !view.removedCtx.includes(name));
   const specSlashSkills: SampleSkillRow[] = skills.filter(
     (s) => s[3].includes('Specification') && (enabledMap[s[0]] ?? s[7]),
   ).slice(0, 4);
@@ -153,6 +180,10 @@ export function SkillsWorkArea(props: {
   // from the source's answer; a 409 stays on the drawn state and shows the failure, never "saved".
   async function copyAndEdit() {
     setWriteError(null);
+    if (samplesOnly) {
+      setReadOnlyNote(true);
+      return;
+    }
     const out = await data.copySkill('grill', { new_id: COPY_ID, new_title: SKL_EDIT.title });
     if (out.ok) {
       setCopyId(out.value.manifest.id);
@@ -175,6 +206,10 @@ export function SkillsWorkArea(props: {
       return;
     }
     setWriteError(null);
+    if (samplesOnly) {
+      setReadOnlyNote(true);
+      return;
+    }
     props.onShellOverride?.({ save: { status: 'saving', tone: 'warn', text: 'Saving…' } });
     const out = await data.editSkill(copyId, {
       title: editTitle,
@@ -196,6 +231,10 @@ export function SkillsWorkArea(props: {
   }
 
   async function rollback(from: string) {
+    if (samplesOnly) {
+      setReadOnlyNote(true);
+      return;
+    }
     const target = copyId ?? 'grill';
     const out = await data.rollbackSkill(target, from);
     if (out.ok) {
@@ -261,26 +300,23 @@ export function SkillsWorkArea(props: {
         >
           {isUseMode ? (
             <>
-              <div className="sp-ub">/grill Alert drawer for packages over 3%</div>
+              <div className="sp-ub">{T.grill}</div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Grill the idea<em>Sonnet 5.5 · 41 s · 6 cr</em>
                 </div>
                 <p>Question 4 of 12 settled two terms and one decision. Proposed; nothing changes until you accept.</p>
                 <div className="skl-prop" data-feature="F375">
-                  <div className="skl-pr">
-                    <span className="pill mute">Glossary</span>
-                    <b>Data date</b>
-                    <span>tanggal data</span>
-                  </div>
-                  <div className="skl-pr">
-                    <span className="pill mute">Glossary</span>
-                    <b>EAC</b>
-                    <span>perkiraan biaya akhir</span>
-                  </div>
+                  {T.terms.map(([en, id]) => (
+                    <div className="skl-pr" key={en}>
+                      <span className="pill mute">Glossary</span>
+                      <b>{en}</b>
+                      <span>{id}</span>
+                    </div>
+                  ))}
                   <div className="skl-pr">
                     <span className="pill acc">ADR</span>
-                    <b>Variance threshold is set per package</b>
+                    <b>{T.adr}</b>
                   </div>
                   <div className="skl-pa">
                     <Btn
@@ -304,7 +340,7 @@ export function SkillsWorkArea(props: {
             </>
           ) : (
             <>
-              <div className="sp-ub">Which skills should I use to write the spec for variance alerts?</div>
+              <div className="sp-ub">{T.ask}</div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 6 s · 2 cr</em>
@@ -341,6 +377,11 @@ export function SkillsWorkArea(props: {
         {writeError ? (
           <div className="sp-banner bad" role="alert" data-feature="F368">
             <p>{writeError}</p>
+          </div>
+        ) : null}
+        {readOnlyNote ? (
+          <div className="sp-banner warn" role="status" data-read-only="samples">
+            <p>{SAMPLES_READ_ONLY}</p>
           </div>
         ) : null}
 

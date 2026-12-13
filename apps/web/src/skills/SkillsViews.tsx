@@ -4,6 +4,7 @@ const { SKL_SOURCES, SKL_STAGES } = sampleData;
 import type { SampleSkillDetail, SampleSkillDiffRow, SampleSkillEdit, SampleSkillGithub, SampleSkillGlossRow, SampleSkillRow, SampleSkillSource, SampleSkillUpdate } from '../data/source';
 import { Icon } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
+import { useLocalize } from '../shell/demo-design';
 
 const SRC_MAP: Record<string, SampleSkillSource> = Object.fromEntries(SKL_SOURCES.map((s) => [s.id, s]));
 
@@ -329,6 +330,7 @@ export function SkillDetailView(props: {
   onPolicyChange: (p: 'Auto' | 'Notify me' | 'Pinned') => void;
   onToggleEnabled: () => void;
 }) {
+  const L = useLocalize();
   const { detail, policy, enabled, onBack, onCopyEdit, onUseInChat, onOpenGithub, onPolicyChange, onToggleEnabled } = props;
   const ghSrc = SRC_MAP['gh-mp'];
   return (
@@ -452,7 +454,7 @@ export function SkillDetailView(props: {
             ))}
             <div className="skl-ch2">
               <SkillSwitch on={enabled} label="Turn off Grill the idea in this project" onToggle={onToggleEnabled} />
-              <span>On in Meranti Yard</span>
+              <span>{L("On in Meranti Yard")}</span>
             </div>
           </div>
         </aside>
@@ -474,6 +476,7 @@ export function SkillEditView(props: {
   onSave: () => void;
   onTryAgain: () => void;
 }) {
+  const L = useLocalize();
   const { edit, title, desc, stages, onTitleChange, onDescChange, onToggleStage, onDiscard, onSave, onTryAgain } = props;
   return (
     <div className="skl-page">
@@ -564,7 +567,7 @@ export function SkillEditView(props: {
 
           <div className="skl-box" data-feature="F369">
             <span className="skl-rl">Try on the sample</span>
-            <p className="skl-small">Runs on Meranti Yard&apos;s context. Results are shown here only; nothing is saved or proposed.</p>
+            <p className="skl-small">{L("Runs on Meranti Yard's context. Results are shown here only; nothing is saved or proposed.")}</p>
             {edit.dry.map(([k, t, id, m]) => (
               <div key={t} className="skl-dry">
                 <span className={'pill ' + (k === 'ADR' ? 'acc' : 'mute')}>{k}</span>

@@ -1,0 +1,945 @@
+{
+ "id": "sagu-field",
+ "PROJECT": {
+  "name": "Sagu Field Notes",
+  "product": "Inspection forms",
+  "increment": "Inc. 1 · Offline forms",
+  "spec": "r1",
+  "user": "Ayu (sample)",
+  "initials": "AY"
+ },
+ "STAGES": [
+  {
+   "id": "planning",
+   "n": "01",
+   "name": "Planning",
+   "st": "half",
+   "text": "In progress · 3 of 6"
+  },
+  {
+   "id": "spec",
+   "n": "02",
+   "name": "Specification",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "design",
+   "n": "03",
+   "name": "Design",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "frontend",
+   "n": "04",
+   "name": "Frontend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "backend",
+   "n": "05",
+   "name": "Backend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "integration",
+   "n": "06",
+   "name": "Integration",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "testing",
+   "n": "07",
+   "name": "Testing",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "deploy",
+   "n": "08",
+   "name": "Deployment",
+   "st": "ring",
+   "text": "Not started"
+  }
+ ],
+ "USAGE": {
+  "source": "Hosted",
+  "used": 60,
+  "cap": 5000
+ },
+ "design": {
+  "board": "Inspection flows",
+  "boardSub": "5 frames · 1 reference",
+  "frames": {
+   "f01": {
+    "id": "F-01",
+    "name": "Site list",
+    "rev": "r1",
+    "st": "accepted"
+   },
+   "f03": {
+    "id": "F-03",
+    "name": "Checklist form",
+    "rev": "r1",
+    "st": "accepted"
+   },
+   "f04": {
+    "id": "F-04",
+    "name": "Sync drawer",
+    "rev": "r1",
+    "st": "draft"
+   },
+   "alt": {
+    "id": "F-03",
+    "name": "alternatives",
+    "takes": 3
+   },
+   "ref": {
+    "id": "REF-01",
+    "name": "Paper checklist scan",
+    "kind": "PNG · imported"
+   }
+  },
+  "mini": {
+   "unit": "checks · sample",
+   "cols": [
+    "Site",
+    "Items",
+    "Done",
+    "Open"
+   ],
+   "kpis": [
+    [
+     "Sites",
+     "12"
+    ],
+    [
+     "Forms",
+     "31"
+    ],
+    [
+     "Not synced",
+     "4",
+     "neg"
+    ],
+    [
+     "Photos",
+     "86"
+    ]
+   ],
+   "rows": [
+    [
+     "Sagu Utara · Tank 2",
+     "24",
+     "19",
+     "5",
+     "bad"
+    ],
+    [
+     "Sagu Utara · Pump 1",
+     "18",
+     "18",
+     "0",
+     "ok"
+    ],
+    [
+     "Sagu Selatan · Jetty",
+     "30",
+     "22",
+     "8",
+     "bad"
+    ],
+    [
+     "Sagu Selatan · Gate",
+     "12",
+     "12",
+     "0",
+     "ok"
+    ]
+   ],
+   "drawer": {
+    "title": "Not synced · 2",
+    "items": [
+     [
+      "Tank 2 checklist",
+      "Saved offline · 09:40"
+     ],
+     [
+      "Jetty checklist",
+      "Saved offline · 11:05"
+     ]
+    ]
+   }
+  },
+  "reqs": [
+   {
+    "id": "R-FLD-001",
+    "t": "Fill a checklist with no signal",
+    "sub": "Draft in planning",
+    "pill": [
+     "acc",
+     "Draft"
+    ]
+   },
+   {
+    "id": "R-FLD-002",
+    "t": "Sync when the phone is back online",
+    "sub": "Draft in planning",
+    "pill": [
+     "acc",
+     "Draft"
+    ]
+   },
+   {
+    "id": "R-FLD-004",
+    "t": "One photo per failed item",
+    "sub": "Proposal from chat, not in spec",
+    "pill": [
+     "acc",
+     "Proposal"
+    ]
+   }
+  ],
+  "ctx": [
+   [
+    "frame",
+    "F-03 Checklist form",
+    "r1"
+   ],
+   [
+    "doc",
+    "DESIGN.md",
+    "r1"
+   ],
+   [
+    "req",
+    "R-FLD-002",
+    "r1"
+   ],
+   [
+    "image",
+    "REF-01 Paper checklist scan",
+    "r1"
+   ]
+  ],
+  "chat": {
+   "ask": "Add a sync drawer to the checklist form for forms saved offline.",
+   "reply": [
+    "Drew ",
+    "F-04 Sync drawer",
+    " as a draft. F-03 stays at r1. One gap found."
+   ],
+   "card": {
+    "id": "R-FLD-002",
+    "t": "Sync when the phone is back online",
+    "bd": "Keep each finished form on the phone and send it when a signal returns.",
+    "rev": "Draft r1",
+    "src": "Source: brief §1 · REF-01"
+   },
+   "gap": {
+    "t": "No empty state when everything is synced",
+    "bd": "Proposed: show “Every form is synced”."
+   }
+  },
+  "inspector": {
+   "pill": "Draft r1",
+   "edited": "Frame · Design stage · edited 11 Nov by Ayu (sample)",
+   "task": [
+    "T-003",
+    "Build checklist form",
+    "Frontend · not started",
+    [
+     "mute",
+     "Open"
+    ]
+   ],
+   "ac": [
+    "AC-002.1",
+    "Offline form syncs later"
+   ]
+  },
+  "ready": {
+   "tone": "warn",
+   "label": "Waits for planning",
+   "text": "Design waits for Planning and the spec. These frames are early sketches; nothing is accepted yet."
+  }
+ },
+ "sample": {
+  "GAPA_LOG": [
+   {
+    "id": "D-001",
+    "q": "Q-01",
+    "qt": "Who reads it first?",
+    "dec": "Field inspector",
+    "alts": [
+     "Site supervisor",
+     "HSE lead",
+     "Client"
+    ],
+    "by": "Ayu (sample)",
+    "at": "11 Nov 09:01",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Problem"
+   },
+   {
+    "id": "D-002",
+    "q": "Q-02",
+    "qt": "How long should this take?",
+    "dec": "3 weeks, one small team",
+    "alts": [
+     "2 weeks",
+     "6 weeks"
+    ],
+    "by": "Ayu (sample)",
+    "at": "11 Nov 09:03",
+    "how": "Edited recommendation",
+    "kind": "Interview",
+    "field": "Appetite"
+   },
+   {
+    "id": "D-003",
+    "q": "Q-03",
+    "qt": "When does a saved form sync?",
+    "dec": "As soon as the phone has a signal",
+    "alts": [
+     "Every hour",
+     "At the end of the shift",
+     "Only on Wi-Fi"
+    ],
+    "by": "Ayu (sample)",
+    "at": "11 Nov 09:06",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Solution"
+   }
+  ],
+  "GAPA_OPEN": [
+   {
+    "id": "OQ-01",
+    "q": "Q-04",
+    "qt": "How long may a form stay unsynced?",
+    "at": "11 Nov 09:08",
+    "where": "Spec section 2, open questions"
+   }
+  ],
+  "GAPA_KIT": {
+   "id": "D-004",
+   "q": "PLAN-01",
+   "qt": "Which design kit does the plan use?",
+   "dec": "yravg UI (default)",
+   "alts": [
+    "shadcn/ui as shipped",
+    "A custom kit"
+   ],
+   "by": "Ayu (sample)",
+   "at": "11 Nov 11:20",
+   "how": "Accepted default",
+   "kind": "Kit"
+  },
+  "GAPA_NOBASIS": {
+   "text": "Failed items notify the site supervisor",
+   "where": "Spec section 3, Detailed layer",
+   "note": "No decision-log entry and no pack source. Confirm or remove."
+  },
+  "CTX_BACKEND": [
+   [
+    "server",
+    "API contract · form sync",
+    "r2"
+   ],
+   [
+    "db",
+    "Entity FormSync",
+    "r1"
+   ],
+   [
+    "req",
+    "R-FLD-002",
+    "r1"
+   ]
+  ],
+  "BACKEND": {
+   "contract": {
+    "name": "API contract: form sync",
+    "rev": "r2"
+   },
+   "endpoints": [
+    [
+     "GET",
+     "/sites/{id}/forms",
+     "R-FLD-002",
+     "Viewer",
+     [
+      "warn",
+      "Needs review"
+     ]
+    ],
+    [
+     "POST",
+     "/forms/{id}/sync",
+     "R-FLD-004",
+     "Editor",
+     [
+      "acc",
+      "Proposal"
+     ]
+    ],
+    [
+     "GET",
+     "/checklists/{id}/items",
+     "R-FLD-001",
+     "Viewer",
+     [
+      "ok",
+      "Accepted"
+     ]
+    ]
+   ],
+   "entity": [
+    [
+     "id",
+     "uuid"
+    ],
+    [
+     "form_id",
+     "FM-0001 …"
+    ],
+    [
+     "saved_at",
+     "datetime, phone local"
+    ],
+    [
+     "synced_at",
+     "datetime, nullable"
+    ],
+    [
+     "rule_rev",
+     "spec revision, e.g. r1"
+    ],
+    [
+     "device",
+     "phone id"
+    ]
+   ],
+   "ready": [
+    [
+     "ok",
+     "Entities",
+     "Accepted r1"
+    ],
+    [
+     "warn",
+     "API contract",
+     "Needs review"
+    ],
+    [
+     "bad",
+     "Auth and permissions",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Migration proposal 0007",
+     "Draft"
+    ],
+    [
+     "bad",
+     "Rollback notes",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Evidence for pinned build",
+     "None yet"
+    ]
+   ],
+   "checks": [
+    [
+     "off",
+     "Form syncs within a minute of signal",
+     [
+      "mute",
+      "Untested"
+     ]
+    ],
+    [
+     "on",
+     "Sync rule read from spec r1",
+     [
+      "ok",
+      "Passed · fixture"
+     ]
+    ],
+    [
+     "off",
+     "No sync for a form still in draft",
+     [
+      "bad",
+      "No evidence"
+     ]
+    ]
+   ]
+  },
+  "GAPD_REVIEW": {
+   "rev": "r1",
+   "build": "build 0003 · branch inc-1-offline-forms",
+   "at": "11 Nov 10:52",
+   "reviewer": "Independent review run RUN-0418",
+   "evidence": [
+    [
+     "repo",
+     "Repository snapshot",
+     "inc-1-offline-forms @ 7c2e4a9",
+     "ok",
+     "Read"
+    ],
+    [
+     "server",
+     "Pinned build",
+     "build 0003",
+     "ok",
+     "Read"
+    ],
+    [
+     "check",
+     "Test run",
+     "27 passed · 2 failed · 3 not run",
+     "warn",
+     "Partial"
+    ],
+    [
+     "doc",
+     "Standards set",
+     "SD-01 to SD-09 (accepted)",
+     "ok",
+     "Read"
+    ]
+   ],
+   "missing": [
+    [
+     "E2E run on build 0003",
+     "Not uploaded. R-FLD-004 cannot be shown met."
+    ],
+    [
+     "Security scan report",
+     "Not connected. Authorization risk stays open."
+    ]
+   ],
+   "spec": [
+    [
+     "R-FLD-002",
+     "Sync when the phone is back online",
+     "met",
+     "T-212 · AC passed on build 0003"
+    ],
+    [
+     "R-FLD-001",
+     "Fill a checklist with no signal",
+     "met",
+     "Both criteria passed"
+    ],
+    [
+     "R-FLD-003",
+     "Export a finished form as PDF",
+     "unmet",
+     "AC-003.1 failed: PDF drops the photo links"
+    ],
+    [
+     "R-FLD-004",
+     "One photo per failed item",
+     "missing",
+     "No run on build 0003"
+    ],
+    [
+     "R-FLD-006",
+     "Empty state when everything is synced",
+     "untested",
+     "No test defined"
+    ]
+   ],
+   "specCounts": {
+    "met": 2,
+    "unmet": 1,
+    "untested": 1,
+    "missing": 1
+   },
+   "std": [
+    [
+     "SD-03",
+     "Accessible names on icon buttons",
+     "passed",
+     "Checked on 12 controls"
+    ],
+    [
+     "SD-05",
+     "Large touch targets on the phone",
+     "failed",
+     "Checkbox is 28 px"
+    ],
+    [
+     "SD-07",
+     "Contrast of status text",
+     "passed",
+     "Checked on 6 states"
+    ],
+    [
+     "SD-08",
+     "Secrets by name only",
+     "untested",
+     "No scan connected"
+    ]
+   ],
+   "stdCounts": {
+    "passed": 2,
+    "failed": 1,
+    "untested": 1,
+    "missing": 0
+   },
+   "findings": [
+    [
+     "FND-01",
+     "R-FLD-003",
+     "PDF drops the photo links",
+     "High",
+     "Checklist form",
+     "Unmet",
+     "bad"
+    ],
+    [
+     "FND-02",
+     "SD-05",
+     "Checkboxes smaller than 44 px",
+     "Medium",
+     "Checklist form",
+     "Failed",
+     "bad"
+    ],
+    [
+     "FND-03",
+     "R-FLD-004",
+     "No evidence on build 0003",
+     "High",
+     "Photo per failed item",
+     "Evidence missing",
+     "mute"
+    ],
+    [
+     "FND-04",
+     "R-FLD-006",
+     "No test for the empty state",
+     "Low",
+     "Checklist form",
+     "Untested",
+     "warn"
+    ]
+   ],
+   "risk": [
+    [
+     "Authorization and security",
+     "warn",
+     "Sync route has no device check in the contract.",
+     "Decide: which devices may sync forms?"
+    ],
+    [
+     "Reversibility",
+     "ok",
+     "A synced form can be reopened as a draft.",
+     "No decision needed"
+    ],
+    [
+     "Data and tenant exposure",
+     "ok",
+     "Rules read from spec r1, per project.",
+     "No decision needed"
+    ],
+    [
+     "External effects",
+     "ok",
+     "Nothing is sent to the client.",
+     "No decision needed"
+    ],
+    [
+     "Migration",
+     "warn",
+     "Migration 0007 adds a table; no rollback script yet.",
+     "Decide: rollback plan"
+    ],
+    [
+     "Monetary impact",
+     "bad",
+     "A lost Tank 2 form could repeat a day of inspection.",
+     "Decide: block release?"
+    ]
+   ],
+   "proposals": [
+    [
+     "T-231",
+     "Keep photo links in the PDF",
+     "R-FLD-003",
+     "FND-01"
+    ],
+    [
+     "T-232",
+     "Make checkboxes 44 px",
+     "SD-05",
+     "FND-02"
+    ],
+    [
+     "T-233",
+     "Add a test for the empty state",
+     "R-FLD-006",
+     "FND-04"
+    ]
+   ]
+  },
+  "GAPD_CTX": [
+   [
+    "doc",
+    "Spec r1",
+    "r1"
+   ],
+   [
+    "req",
+    "R-FLD-002",
+    "r1"
+   ],
+   [
+    "server",
+    "build 0003",
+    "pinned"
+   ]
+  ],
+  "SKL_GLOSS": [
+   [
+    "Checklist",
+    "daftar periksa",
+    "The items an inspector checks at one place.",
+    "proposed"
+   ],
+   [
+    "Sync",
+    "sinkron",
+    "Sending a saved form when there is a signal.",
+    "proposed"
+   ],
+   [
+    "Finding",
+    "temuan",
+    "A failed item with its photo.",
+    "accepted"
+   ],
+   [
+    "Site",
+    "lokasi",
+    "One place inspectors visit.",
+    "accepted"
+   ]
+  ]
+ },
+ "text": {
+  "planning": {
+   "ask": "Why did we pick sync on signal?",
+   "reply": "D-003 (11 Nov 09:06): you accepted sync on signal from four answers offered. It answers Q-03 and feeds the pitch Solution.",
+   "card": "As soon as the phone has a signal",
+   "oq": [
+    "Unsynced limit",
+    "Skipped at Q-04"
+   ]
+  },
+  "spec": {
+   "ask": "Which skills should I use to write the spec for form sync?",
+   "grill": "/grill Sync drawer for forms saved offline",
+   "terms": [
+    [
+     "Checklist",
+     "daftar periksa"
+    ],
+    [
+     "Sync",
+     "sinkron"
+    ]
+   ],
+   "adr": "Sync rule is set per site",
+   "own": {
+    "title": "Sagu field words",
+    "desc": "Our own wording for inspections: checklist, finding, sync, in English and Bahasa."
+   }
+  },
+  "backend": {
+   "ask": "Check this contract against the new rule: as soon as the phone has a signal.",
+   "reply": "The GET endpoint reads the rule from spec r1, so it follows it. Two criteria lack evidence.",
+   "tabs": [
+    "API contract · form sync",
+    "Entity FormSync"
+   ],
+   "banner": "Spec r1 changed R-FLD-002 (end of shift → on signal). 2 endpoints and 1 test are linked.",
+   "desc": "Read-only endpoints for the checklist form and sync drawer, plus one sync action. The sync rule comes from the spec revision, never from the client.",
+   "entity": "Entity FormSync · r1 accepted",
+   "change": "Spec r1 changed R-FLD-002 (end of shift → on signal). The contract and 1 test were marked for review; the earlier revision and its evidence are kept."
+  },
+  "testing": {
+   "build": "build 0003",
+   "ask": "Review build 0003 against spec r1.",
+   "reply": [
+    "Read 3 of 4 inputs. ",
+    "1 requirement unmet, 1 untested, 1 without evidence.",
+    " I could not read an end-to-end run, so R-FLD-004 is not shown as met."
+   ],
+   "fnd": {
+    "scope": "Standards finding · Medium · Checklist form",
+    "ev": [
+     [
+      "E-114",
+      "Screenshot of checklist on a phone",
+      "build 0003 · 11 Nov 11:20"
+     ],
+     [
+      "E-115",
+      "Rendered DOM of checklist",
+      "28 px in 24 of 24 items"
+     ]
+    ],
+    "follow": "Make checkboxes 44 px"
+   },
+   "decisions": [
+    [
+     "Which devices may sync forms?",
+     "Authorization · owner: Ayu (sample)"
+    ],
+    [
+     "Rollback plan for migration 0007",
+     "Migration · owner: Ayu (sample)"
+    ],
+    [
+     "Block release over the lost Tank 2 form?",
+     "Monetary impact · owner: Ayu (sample)"
+    ]
+   ]
+  }
+ },
+ "vocab": {
+  "id": "sagu-field",
+  "name": "Sagu Field Notes",
+  "prefix": "R-FLD",
+  "build": "build 0003",
+  "branch": "inc-1-offline-forms",
+  "entity": "FormSync",
+  "page": "ChecklistForm",
+  "units": [
+   [
+    "SU-02",
+    "Tank 2"
+   ],
+   [
+    "SU-01",
+    "Pump 1"
+   ],
+   [
+    "SS-01",
+    "Jetty"
+   ],
+   [
+    "SS-02",
+    "Gate"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "field inspection board"
+   ],
+   [
+    "variance table",
+    "checklist form"
+   ],
+   [
+    "cost lines",
+    "check items"
+   ],
+   [
+    "cost line",
+    "check item"
+   ],
+   [
+    "variances",
+    "open items"
+   ],
+   [
+    "variance",
+    "open item"
+   ],
+   [
+    "budgets",
+    "checklists"
+   ],
+   [
+    "budget",
+    "checklist"
+   ],
+   [
+    "forecasts",
+    "findings"
+   ],
+   [
+    "forecasting",
+    "checking"
+   ],
+   [
+    "forecast",
+    "finding"
+   ],
+   [
+    "packages",
+    "sites"
+   ],
+   [
+    "package",
+    "site"
+   ],
+   [
+    "alerts",
+    "flags"
+   ],
+   [
+    "alert",
+    "flag"
+   ],
+   [
+    "overruns",
+    "misses"
+   ],
+   [
+    "overrun",
+    "miss"
+   ],
+   [
+    "EAC",
+    "completion"
+   ],
+   [
+    "spend",
+    "time on site"
+   ],
+   [
+    "yard",
+    "field"
+   ],
+   [
+    "cost words",
+    "field words"
+   ]
+  ],
+  "board": "Inspection flows",
+  "frames": [
+   "Site list",
+   "Checklist form",
+   "Sync drawer"
+  ],
+  "ref": "REF-01 Paper checklist scan"
+ }
+}

@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { sampleData, SAMPLE_PROJECT_ID, type ModelsLedgerKind, type ModelsSourceId, type ModelsUsageMoment, type PillTuple, type SampleModelsCaps, type SampleModelsUsage } from '../data/source';
 import { useData, useDataRead } from '../data/provider';
-const { CTX_DESIGN, MODELS_AGENT_RUN, MODELS_AGENTS, MODELS_API, MODELS_CAPS, MODELS_CONNECTOR, MODELS_EFFORT, MODELS_KEY, MODELS_LEDGER, MODELS_LEDGER_DETAIL, MODELS_PERIOD, MODELS_PROVIDERS, MODELS_RUN, MODELS_SOURCES, MODELS_TASKS, MODELS_USAGE } = sampleData;
+const { MODELS_LEDGER } = sampleData;
 import { Icon, type IconName } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
 import { LiveAgentsCard, LiveCliUsageCard } from './LiveAgents';
+import { useScope } from '../auth/scope';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 // S36 Models and usage. Board: docs/design/spekin-canvas/project/S36-models-usage.dc.html (data-screen="S36").
 // Each card mirrors boards-models.mjs: same classes, text, order and data-feature ids. Credits are fixture units.
@@ -86,11 +88,16 @@ export function ModelsUsageWorkArea(props: {
   onExit: (tab: string) => void;
   onIntent?: (intent: string) => void;
 }) {
+  const L = useLocalize();
+  const { CTX_DESIGN, MODELS_AGENT_RUN, MODELS_AGENTS, MODELS_API, MODELS_CAPS, MODELS_CONNECTOR, MODELS_EFFORT, MODELS_KEY, MODELS_LEDGER, MODELS_LEDGER_DETAIL, MODELS_PERIOD, MODELS_PROVIDERS, MODELS_RUN, MODELS_SOURCES, MODELS_TASKS, MODELS_USAGE } = useSample();
   const { section, moment, initialSource = 'hosted', initialFilter = 'all', onSection, onExit } = props;
   const intent = props.onIntent ?? (() => {});
   // IMP-37: the registry comes through the data door; sample mode is the drawn row.
   const data = useData();
-  const registry = useDataRead('models', data.sample.MODELS_REGISTRY, (s) => s.models(), []).value ?? [];
+  // A samples-only person (item 92) may not read the owner's model registry: they see the sample one, nothing is fetched.
+  const samplesOnly = useScope() === 'samples';
+  const registry =
+    useDataRead('models', data.sample.MODELS_REGISTRY, (s) => (samplesOnly ? Promise.resolve(s.sample.MODELS_REGISTRY) : s.models()), [samplesOnly]).value ?? [];
   const [source, setSource] = useState<ModelsSourceId>(initialSource);
   const [filter, setFilter] = useState<LedgerFilter>(initialFilter);
   const [caps, setCaps] = useState<SampleModelsCaps>({ ...MODELS_CAPS });
@@ -184,7 +191,7 @@ export function ModelsUsageWorkArea(props: {
         : section === 'ledger'
           ? { ...hosted, text: 'Ask for a different take of F-03.' }
           : source === 'cli'
-            ? { text: 'Summarise the variance rules in F-03 as a short list.', resv: 'cli' as const, est: '', src: 'CLI', mdl: 'Claude Code', eff: 'Medium', send: true }
+            ? { text: L('Summarise the variance rules in F-03 as a short list.'), resv: 'cli' as const, est: '', src: 'CLI', mdl: 'Claude Code', eff: 'Medium', send: true }
             : source === 'api'
               ? { text: 'Check the new key with a short style summary.', resv: 'api' as const, est: '≈ 9.8k tok', src: 'API', mdl: 'Sonnet 5.5', eff: 'High', send: true }
               : hosted;
@@ -324,7 +331,7 @@ export function ModelsUsageWorkArea(props: {
         <div className="f">The whole board is never sent</div>
       </div>
       <div className="sp-msgs">
-        <div className="sp-ub">Add an alert drawer to the variance table for packages over 3%.</div>
+        <div className="sp-ub">{L("Add an alert drawer to the variance table for packages over 3%.")}</div>
         <div className="sp-ai">
           <div className="h">
             <span className="av">S</span>
@@ -332,7 +339,7 @@ export function ModelsUsageWorkArea(props: {
             <em>Sonnet 5.5 · 34 s · 24 cr</em>
           </div>
           <p>
-            Drew <b>F-04 Alert drawer</b> as a draft. F-03 stays accepted at r6.
+            Drew <b>{L("F-04 Alert drawer")}</b> as a draft. F-03 stays accepted at r6.
           </p>
           <div className="mod-run mod-r" data-feature="F288">
             <div className="rh">
@@ -376,9 +383,9 @@ export function ModelsUsageWorkArea(props: {
     <div className="sp-tabs" role="tablist" aria-label="Open artifacts">
       {(
         [
-          ['grid', 'Variance flows'],
-          ['frame', 'F-03 Variance table'],
-          ['frame', 'F-04 Alert drawer'],
+          ['grid', L('Variance flows')],
+          ['frame', L('F-03 Variance table')],
+          ['frame', L('F-04 Alert drawer')],
           ['sliders', 'Models and usage'],
         ] as [IconName, string][]
       ).map(([icon, name]) => (
@@ -428,7 +435,7 @@ export function ModelsUsageWorkArea(props: {
         <div className="mod-ph">
           <div className="mod-ttl">
             <h2>Models and usage</h2>
-            <span>Meranti Yard · every run in this project</span>
+            <span>{L("Meranti Yard · every run in this project")}</span>
           </div>
           <span className="sp-fill" />
           <div className="sp-seg" role="group" aria-label="Models and usage sections">

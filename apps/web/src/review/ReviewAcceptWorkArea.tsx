@@ -1,7 +1,8 @@
 import { useLayoutEffect, useState } from 'react';
 import { SAMPLE_PROJECT_ID, sampleData, type DiffSegment, type PillTuple, type SampleReviewProposal, type StageId } from '../data/source';
-const { MODEL, REVIEW_NITS, REVIEW_PROPOSAL } = sampleData;
+const { MODEL, REVIEW_NITS } = sampleData;
 import { useData } from '../data/provider';
+import { SAMPLES_READ_ONLY, useScope } from '../auth/scope';
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -11,6 +12,7 @@ import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { ViewSwitch } from '../shell/ViewSwitch';
 import { Inspector, InspectorRow } from '../shell/Inspector';
 import { F03_AFTER, F03Table, FrameAbs, RevBtn, ReviewCanvasPalette } from './F03Table';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type ReviewState = 'pins' | 'hover' | 'stale' | 'diff' | 'accepted' | 'rejected';
 
@@ -127,6 +129,8 @@ export function ReviewAcceptWorkArea(props: {
   showApplyOther?: boolean;
   currentSpecRev?: string;
 }) {
+  const L = useLocalize();
+  const { REVIEW_NITS, REVIEW_PROPOSAL } = useSample();
   const {
     initialState = 'pins',
     onShellOverride,
@@ -145,6 +149,8 @@ export function ReviewAcceptWorkArea(props: {
   const [draft, setDraft] = useState('');
   const [writing, setWriting] = useState<'accept' | 'reject' | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
+  // Item 92: a samples-only person may look but not write; Accept and Reject show a plain note and send nothing.
+  const samplesOnly = useScope() === 'samples';
   // The save chip the write answered with; the state effect must not overwrite it with "saved".
   const [saveOverride, setSaveOverride] = useState<SaveState | null>(null);
   // F248: the separate reviewed change set for other frames, opened by the "Apply" suggestion.
@@ -155,6 +161,10 @@ export function ReviewAcceptWorkArea(props: {
   async function writeAccept() {
     // F253: a stale proposal is blocked in the screen as well as in the core (R-EDT-4).
     if (proposalStale || writing || includedHunks.length === 0) return;
+    if (samplesOnly) {
+      setWriteError(SAMPLES_READ_ONLY);
+      return;
+    }
     setWriting('accept');
     setWriteError(null);
     onShellOverride?.({ save: { status: 'saving', tone: 'warn', text: 'Saving…' } });
@@ -174,6 +184,10 @@ export function ReviewAcceptWorkArea(props: {
 
   async function writeReject() {
     if (writing) return;
+    if (samplesOnly) {
+      setWriteError(SAMPLES_READ_ONLY);
+      return;
+    }
     setWriting('reject');
     setWriteError(null);
     onShellOverride?.({ save: { status: 'saving', tone: 'warn', text: 'Saving…' } });
@@ -249,8 +263,8 @@ export function ReviewAcceptWorkArea(props: {
           title="Specification chat"
           sub="proposal P-07"
           ctxItems={[
-            ['req', 'R-DASH-019', 'proposal'],
-            ['req', 'R-DASH-014', 'r14'],
+            ['req', L('R-DASH-019'), 'proposal'],
+            ['req', L('R-DASH-014'), 'r14'],
             ['frame', 'F-03 review', '7 changes'],
           ]}
           ctxFoot="3.2k tokens · requirements and the review only"
@@ -710,9 +724,9 @@ export function ReviewAcceptWorkArea(props: {
         title="Design chat"
         sub="F-03 draft r7"
         ctxItems={[
-          ['frame', 'F-03 Variance table', 'r7 draft'],
+          ['frame', L('F-03 Variance table'), 'r7 draft'],
           ['doc', 'DESIGN.md', 'r3'],
-          ['req', 'R-DASH-014', 'r14'],
+          ['req', L('R-DASH-014'), 'r14'],
         ]}
         ctxFoot="F-03 draft r7 and the items listed"
         placeholder="Ask for a change to F-03, or @ another frame…"
@@ -740,7 +754,7 @@ export function ReviewAcceptWorkArea(props: {
           <div className="rev-rc" data-feature="F242">
             <div className="rev-rh">
               <Icon name="comment" size={12} />
-              Review · F-03 Variance table
+              {L("Review · F-03 Variance table")}
               <Pill tone="warn" label="Draft r7" />
             </div>
             {REVIEW_NITS.map((n) => (
@@ -869,7 +883,7 @@ export function ReviewAcceptWorkArea(props: {
                   {otherCS.source} → {otherCS.targets.length} target frame
                 </div>
                 <div className="bd">
-                  {APPLY_OTHER_TARGETS.map((t) => (
+                  {L(APPLY_OTHER_TARGETS).map((t) => (
                     <div className="sp-row" key={t.id}>
                       <span className="id">{t.id}</span>
                       <span className="nm">
@@ -890,8 +904,8 @@ export function ReviewAcceptWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={DESIGN_TABS}
-          activeTab="Variance flows"
+          tabs={L(DESIGN_TABS)}
+          activeTab={L("Variance flows")}
           onSelect={(n) => recordIntent('F104:tab:' + n)}
           onClose={(n) => recordIntent('F104:close:' + n)}
           onOpenArtifact={() => recordIntent('F104:open')}
@@ -902,7 +916,7 @@ export function ReviewAcceptWorkArea(props: {
           <span className="sp-crumb">
             Design
             <Icon name="chevR" size={12} />
-            <b>F-03 Variance table</b>
+            <b>{L("F-03 Variance table")}</b>
           </span>
           <span className="sp-fill" />
           <IconBtn icon="undo" label="Undo" does="Undoes the last draft edit on this board" sm feature="F116" onClick={() => recordIntent('F116:undo')} />
@@ -910,9 +924,9 @@ export function ReviewAcceptWorkArea(props: {
           <IconBtn icon="history" label="Revisions" does="Opens the revision list of the selected artifact" sm feature="F108" onClick={() => recordIntent('F108:revisions')} />
         </div>
         <div className="sp-work">
-          <div className="sp-cv" aria-label="Board: Variance flows">
+          <div className="sp-cv" aria-label={L("Board: Variance flows")}>
             <div className="sp-cvt">
-              Variance flows<span>F-03 at 100%</span>
+              {L('Variance flows')}<span>F-03 at 100%</span>
             </div>
             <FrameAbs rev="r7" st={['warn', 'Draft · not accepted']}>
               <F03Table
@@ -933,7 +947,7 @@ export function ReviewAcceptWorkArea(props: {
             />
           </div>
           <Inspector
-            title="F-03 Variance table"
+            title={L("F-03 Variance table")}
             pill={['warn', 'Draft r7']}
             sub="Review of 7 changes · base r6 accepted"
             tabs={['Review', 'Revisions', 'Links']}

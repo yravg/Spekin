@@ -1,6 +1,7 @@
 import { sampleData } from '../data/source';
 const { KPIS, PACKAGES } = sampleData;
 import { Icon } from '../ui/Icon';
+import { useLocalize } from '../shell/demo-design';
 
 interface PkgRow {
   id: string;
@@ -32,9 +33,10 @@ const DRILL_LINES: [string, string, string][] = [
 const PORTFOLIO_BARS = [38, 52, 46, 60, 72, 58, 80, 66, 90, 74, 62, 84];
 
 function BarsChart() {
+  const L = useLocalize();
   return (
     <div className="ch">
-      <span>Forecast against budget, USD m</span>
+      <span>{L("Forecast against budget, USD m")}</span>
       <div className="bars">
         {PK.map((p) => (
           <div key={p.id}>
@@ -61,11 +63,12 @@ function KpiRow({ items }: { items: ([string, string] | [string, string, string]
 }
 
 function UiTop({ title, extra }: { title: string; extra?: React.ReactNode }) {
+  const L = useLocalize();
   return (
     <div className="ut">
       <i />
       <b>{title}</b>
-      <span>Meranti Yard · USD m · sample</span>
+      <span>{L("Meranti Yard · USD m · sample")}</span>
       {extra}
       <em>Period 06</em>
     </div>
@@ -74,8 +77,9 @@ function UiTop({ title, extra }: { title: string; extra?: React.ReactNode }) {
 
 // Mirrors boards-canvas.mjs tui(k).
 export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
+  const L = useLocalize();
   const copy = kind === 'copy';
-  const head = copy ? ['Package', 'Planned', 'Expected', 'Over plan', 'What to do'] : ['Package', 'Budget', 'Forecast', 'Variance', 'Status'];
+  const head = copy ? [L('Package'), 'Planned', 'Expected', 'Over plan', 'What to do'] : [L('Package'), L('Budget'), L('Forecast'), L('Variance'), 'Status'];
   const kpis: ([string, string] | [string, string, string])[] = copy
     ? [
         ['Planned', '30.65'],
@@ -83,7 +87,7 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
         ['Over plan', '+3.3%', 'neg'],
         ['Needs a look', '2'],
       ]
-    : KPIS;
+    : L(KPIS);
 
   const renderStat = (over: boolean) => {
     if (kind === 'contrast') {
@@ -99,7 +103,7 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
     if (copy) {
       return over ? <span className="pl wn">Needs a look</span> : <span className="pl ok">On plan</span>;
     }
-    return over ? <span className="pl wn">Alert</span> : <span className="pl ok">OK</span>;
+    return over ? <span className="pl wn">{L("Alert")}</span> : <span className="pl ok">OK</span>;
   };
 
   const renderTable = (rows: PkgRow[], withTotal = false) => (
@@ -109,7 +113,7 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
           <span key={h}>{h}</span>
         ))}
       </div>
-      {rows.map((p) => (
+      {L(rows).map((p) => (
         <div key={p.id} className={'tr' + (p.over ? ' o' : '')}>
           <span className="nm">
             {p.id} {p.name}
@@ -137,7 +141,7 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
     body = (
       <>
         <UiTop title="Portfolio overview" />
-        <KpiRow items={KPIS} />
+        <KpiRow items={L(KPIS)} />
         <div className="big">
           {PORTFOLIO_BARS.map((v, i) => (
             <u key={i} className={i === 8 ? 'hi' : ''} style={{ height: v + '%' }} />
@@ -148,20 +152,20 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
   } else if (kind === 'drill') {
     body = (
       <>
-        <UiTop title="P-01 Jacket fabrication · cost lines" />
+        <UiTop title={L("P-01 Jacket fabrication · cost lines")} />
         <KpiRow
           items={[
-            ['Budget', '12.40'],
-            ['Forecast', '13.10'],
-            ['Variance', '+5.6%', 'neg'],
+            [L('Budget'), '12.40'],
+            [L('Forecast'), '13.10'],
+            [L('Variance'), '+5.6%', 'neg'],
             ['Lines', '5'],
           ]}
         />
         <div className="tb">
           <div className="tr th">
             <span>Line</span>
-            <span>Budget</span>
-            <span>Forecast</span>
+            <span>{L("Budget")}</span>
+            <span>{L("Forecast")}</span>
             <span>Change</span>
             <span>Share</span>
           </div>
@@ -186,11 +190,11 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
   } else if (kind === 'empty') {
     body = (
       <>
-        <UiTop title="Variance table" />
-        <KpiRow items={KPIS} />
+        <UiTop title={L("Variance table")} />
+        <KpiRow items={L(KPIS)} />
         <div className="em">
           <Icon name="check" size={22} />
-          <b>No package is over 3% this period</b>
+          <b>{L("No package is over 3% this period")}</b>
           <span>Next review: period 07</span>
         </div>
       </>
@@ -199,17 +203,17 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
     body = (
       <>
         <UiTop
-          title="Variance table"
+          title={L("Variance table")}
           extra={
             <span className="kp">
-              <span>Variance +3.3%</span>
-              <span>Alerts 2</span>
+              <span>{L("Variance +3.3%")}</span>
+              <span>{L("Alerts 2")}</span>
             </span>
           }
         />
         <div className="uf">
           <span className="on">Period 06</span>
-          <span>All packages</span>
+          <span>{L("All packages")}</span>
           <span>Over 3% only</span>
         </div>
         {renderTable(PK, true)}
@@ -219,12 +223,12 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
   } else if (kind === 'hierarchy') {
     body = (
       <>
-        <UiTop title="Variance table" />
+        <UiTop title={L("Variance table")} />
         <KpiRow
           items={[
-            ['Variance', '+3.3%', 'neg'],
-            ['Forecast', '31.65'],
-            ['Alerts', '2'],
+            [L('Variance'), '+3.3%', 'neg'],
+            [L('Forecast'), '31.65'],
+            [L('Alerts'), '2'],
           ]}
         />
         {renderTable(PK)}
@@ -234,27 +238,27 @@ export function CanvasMiniUi({ kind = 'base' }: { kind?: string }) {
   } else if (kind === 'density') {
     body = (
       <>
-        <UiTop title="Variance table" />
-        <KpiRow items={KPIS} />
+        <UiTop title={L("Variance table")} />
+        <KpiRow items={L(KPIS)} />
         {renderTable(PK.concat(PK2))}
       </>
     );
   } else {
     body = (
       <>
-        <UiTop title="Variance table" />
+        <UiTop title={L("Variance table")} />
         <KpiRow items={kpis} />
         {renderTable(PK)}
         <BarsChart />
         {kind === 'drawer' ? (
           <div className="dr">
-            <b className="h">Alerts · 2</b>
+            <b className="h">{L("Alerts · 2")}</b>
             <div className="it">
-              <b>P-03 Hook-up</b>
+              <b>{L("P-03 Hook-up")}</b>
               <span>+6.4% · 2 periods over</span>
             </div>
             <div className="it">
-              <b>P-01 Jacket</b>
+              <b>{L("P-01 Jacket")}</b>
               <span>+5.6% · 3 periods over</span>
             </div>
           </div>

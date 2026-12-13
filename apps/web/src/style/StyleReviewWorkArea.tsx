@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { sampleData, type PillTuple, type SampleStyleHunk, type SampleStyleRef, type SampleStyleToken, type StyleTokenState } from '../data/source';
-const { MODEL, STYLE_CTX, STYLE_HUNKS, STYLE_NEWREF, STYLE_NEWTOKEN, STYLE_REFS, STYLE_STEPS, STYLE_TOKENS, STYLE_contrast } = sampleData;
+const { MODEL, STYLE_TOKENS } = sampleData;
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon, type IconName } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -8,6 +8,7 @@ import { Pill } from '../ui/Pill';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { Inspector } from '../shell/Inspector';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type StyleMode = 'learning' | 'review' | 'conflict' | 'markdown' | 'promote' | 'accepted';
 
@@ -250,14 +251,16 @@ function renderDiffText(txt: string): ReactNode {
 }
 
 function RefCard(props: { r: SampleStyleRef; mode: StyleMode; onOpenRef: (id: string) => void }) {
+  const L = useLocalize();
+  const { STYLE_STEPS, STYLE_TOKENS } = useSample();
   const { r, mode, onOpenRef } = props;
-  const done = mode !== 'learning' || r.id === 'REF-02';
+  const done = mode !== 'learning' || r.id === L('REF-02');
   const count = STYLE_TOKENS.filter((t) => t.refs.includes(r.id)).length;
   const stepIdx = r.at_step ?? 5;
   return (
     <div className="sty-ref">
       <span className="sty-th" aria-hidden="true">
-        <u className={r.id === 'REF-02' ? 'g' : 'a'} />
+        <u className={r.id === L('REF-02') ? 'g' : 'a'} />
         <u className="s" />
         <u className="s" />
         <u />
@@ -305,6 +308,8 @@ export function StyleReviewWorkArea(props: {
   initialMode?: StyleMode;
   onShellOverride?: (o: StyleShellOverride) => void;
 } = {}) {
+  const L = useLocalize();
+  const { STYLE_CTX, STYLE_HUNKS, STYLE_NEWREF, STYLE_NEWTOKEN, STYLE_REFS, STYLE_TOKENS, STYLE_contrast } = useSample();
   const { initialMode = 'review', onShellOverride } = props;
   const view = useWorkspace((s) => s.view('design'));
   const setView = useWorkspace((s) => s.setView);
@@ -345,12 +350,12 @@ export function StyleReviewWorkArea(props: {
     setCollapsedMods((prev) => ({ ...prev, [title]: !prev[title] }));
   };
 
-  const reviewTokens = buildStyleTokens('review');
-  const acceptedTokens = buildStyleTokens('accepted');
+  const reviewTokens = L(buildStyleTokens('review'));
+  const acceptedTokens = L(buildStyleTokens('accepted'));
   const C0 = countStyleTokens(reviewTokens);
   const C4 = countStyleTokens(acceptedTokens);
   const palOnly = countStyleTokens(reviewTokens.filter((t) => t.g === 'color'));
-  const currentTokens = buildStyleTokens(mode);
+  const currentTokens = L(buildStyleTokens(mode));
   const showActions = mode !== 'learning';
   const accentToken = STYLE_TOKENS.find((t) => t.id === 'color.accent')!;
   const includedHunkCount = hunks.filter((h) => h.inc).length;
@@ -485,11 +490,11 @@ export function StyleReviewWorkArea(props: {
             </>
           ) : (
             <>
-              <b>Meranti Yard style</b>
+              <b>{L("Meranti Yard style")}</b>
               <small>
                 {mode === 'accepted'
                   ? 'DESIGN.md r4 · accepted 12:58 by Rina (sample)'
-                  : 'Learned from REF-02 and REF-03 · draft on DESIGN.md r3'}
+                  : L('Learned from REF-02 and REF-03 · draft on DESIGN.md r3')}
               </small>
             </>
           )}
@@ -587,7 +592,7 @@ export function StyleReviewWorkArea(props: {
           <span className="sp-btn ink sm">Save</span> <span className="sp-btn ghost sm">Cancel</span>
         </>,
       ],
-      [getToken('cmp.input'), 'Input', <span className="sty-in">Search packages</span>],
+      [getToken('cmp.input'), 'Input', <span className="sty-in">{L("Search packages")}</span>],
       [
         getToken('cmp.pill'),
         'Status',
@@ -601,10 +606,10 @@ export function StyleReviewWorkArea(props: {
         'Table',
         <span className="sty-tb">
           <span>
-            P-01 <b>+5.6%</b>
+            {L('P-01')} <b>+5.6%</b>
           </span>
           <span>
-            P-02 <b>+0.7%</b>
+            {L('P-02')} <b>+0.7%</b>
           </span>
         </span>,
       ],
@@ -675,7 +680,8 @@ export function StyleReviewWorkArea(props: {
   };
 
   const renderMarkdownEditor = () => {
-    const mdLines = buildDesignMarkdownLines(reviewTokens).slice(0, 26);
+    // DESIGN.md's Markdown source in the demo's own words (title, references); Meranti Yard's passes through unchanged.
+    const mdLines = L(buildDesignMarkdownLines(reviewTokens)).slice(0, 26);
     return (
       <div className="sty-ed" data-feature="F188">
         <div className="sty-edb">
@@ -737,9 +743,9 @@ export function StyleReviewWorkArea(props: {
       <div className="sty-ph" data-feature="F189">
         <Icon name="diff" size={18} />
         <div>
-          <b>Proposal P-021 · DESIGN.md r3 to r4</b>
+          <b>{L("Proposal P-021 · DESIGN.md r3 to r4")}</b>
           <br />
-          <small>From the style draft (REF-02, REF-03) · base is DESIGN.md r3, the current revision</small>
+          <small>{L("From the style draft (REF-02, REF-03) · base is DESIGN.md r3, the current revision")}</small>
         </div>
         <span className="sp-fill" />
         <Pill tone="ok" label="Base is current" />
@@ -943,7 +949,7 @@ export function StyleReviewWorkArea(props: {
               </div>
               <div className="sty-pk">
                 <div className="lb">
-                  Inferred<span>REF-03</span>
+                  Inferred<span>{L("REF-03")}</span>
                 </div>
                 <span className="big" style={{ '--c': accentToken.alt?.css } as CSSProperties} />
                 <div className="vv">
@@ -990,7 +996,7 @@ export function StyleReviewWorkArea(props: {
             </h4>
             <div className="sp-row">
               <span className="nm">
-                Confirmed 10 · inferred 16<small>REF-03 · 5 cards</small>
+                Confirmed 10 · inferred 16<small>{L("REF-03 · 5 cards")}</small>
               </span>
               <StatePill state="cf" />
               <span />
@@ -1139,7 +1145,7 @@ export function StyleReviewWorkArea(props: {
         <>
           <div className="sp-ub">Learn the style from my two references.</div>
           <AiMessage
-            text="Reading REF-02 and REF-03. Design requests wait until the style is ready, so every new frame uses it."
+            text={L("Reading REF-02 and REF-03. Design requests wait until the style is ready, so every new frame uses it.")}
             meta="Sonnet 5.5 · 41 s so far"
           >
             <div className="sp-gc" aria-busy="true">
@@ -1155,12 +1161,12 @@ export function StyleReviewWorkArea(props: {
                   <span className="bx on">
                     <Icon name="check" size={10} stroke={3} />
                   </span>
-                  <span>REF-02 · all 5 steps</span>
+                  <span>{L("REF-02 · all 5 steps")}</span>
                   <Pill tone="ok" label="Done" />
                 </div>
                 <div>
                   <span className="bx" />
-                  <span>REF-03 · Find type, step 3 of 5</span>
+                  <span>{L("REF-03 · Find type, step 3 of 5")}</span>
                   <Pill tone="mute" label="Reading" />
                 </div>
                 <div>
@@ -1199,7 +1205,7 @@ export function StyleReviewWorkArea(props: {
         <>
           <div className="sp-ub">Why is Accent a conflict?</div>
           <AiMessage
-            text={`The accent in REF-03 is forest (${altHex}). DESIGN.md r3 says clay (${accentHex}), so r3 stays in force and I changed nothing. Card radius differs too: 10 confirmed, 16 inferred.`}
+            text={L(`The accent in REF-03 is forest (${altHex}). DESIGN.md r3 says clay (${accentHex}), so r3 stays in force and I changed nothing. Card radius differs too: 10 confirmed, 16 inferred.`)}
             meta="Sonnet 5.5 · 6 s · 3 cr"
           >
             <div className="sp-gc">
@@ -1214,7 +1220,7 @@ export function StyleReviewWorkArea(props: {
                 <div className="r">
                   <span className="sty-c split sm" style={{ '--a': accentToken.v?.css, '--b': accentToken.alt?.css } as CSSProperties} />
                   <span>
-                    Accent<small>Confirmed r3 against REF-03</small>
+                    Accent<small>{L("Confirmed r3 against REF-03")}</small>
                   </span>
                   <Btn
                     label="Open"
@@ -1305,7 +1311,7 @@ export function StyleReviewWorkArea(props: {
         <>
           <div className="sp-ub">Promote this style to the spec.</div>
           <AiMessage
-            text="Prepared proposal P-021. It adds 6 tokens and changes Card radius. Nothing is written to the spec; S08 shows the exact diff first."
+            text={L("Prepared proposal P-021. It adds 6 tokens and changes Card radius. Nothing is written to the spec; S08 shows the exact diff first.")}
             meta="Sonnet 5.5 · 5 s · 3 cr"
           >
             <div className="sp-gc prop">
@@ -1316,7 +1322,7 @@ export function StyleReviewWorkArea(props: {
                   <Pill tone="acc" label="Draft" />
                 </span>
               </div>
-              <div className="tt">P-021 · DESIGN.md r3 to r4</div>
+              <div className="tt">{L("P-021 · DESIGN.md r3 to r4")}</div>
               <div className="bd">
                 {includedHunkCount} of {hunks.length} hunks included · 1 conflict kept confirmed
               </div>
@@ -1415,7 +1421,7 @@ export function StyleReviewWorkArea(props: {
               </span>
             </div>
             <div className="ft">
-              <span className="s">Source: REF-02, REF-03</span>
+              <span className="s">{L("Source: REF-02, REF-03")}</span>
               <Btn
                 label="Review new"
                 sm
@@ -1585,7 +1591,7 @@ export function StyleReviewWorkArea(props: {
     );
   })();
 
-  const tabsWithDirty = S30_TABS.map((t) => ({
+  const tabsWithDirty = L(S30_TABS).map((t) => ({
     ...t,
     dirty: mode === 'markdown' && t.name === 'Style · learned',
   }));

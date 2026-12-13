@@ -5,7 +5,7 @@ import { useLayoutTier } from '../mobile/layoutTier';
 import { LiveMobileHome } from '../mobile/LiveMobileHome';
 import { Icon } from '../ui/Icon';
 import { IntakeIcon } from './IntakeIcon';
-import { sampleData, SAMPLE_PROJECT_ID } from '../data/source';
+import { sampleData } from '../data/source';
 import { liveLinks, type LinkedFolder, type LinkedFolders } from '../data/links';
 import { LinkedStrip, LinkFolderDialog } from './LinkFolder';
 import type { StageTone } from '@spekin/contracts';
@@ -277,7 +277,7 @@ export function LiveProjectsHome({
       </div>
       <div className="int-grid">
         {sampleData.INTAKE_PROJECTS.map((p) => (
-          <ProjectCard key={p.id} project={p} onOpen={() => navigate('/p/' + SAMPLE_PROJECT_ID + '/design')} onRestore={() => undefined} />
+          <ProjectCard key={p.id} project={p} onOpen={() => navigate('/p/' + encodeURIComponent(p.id) + '/design')} onRestore={() => undefined} />
         ))}
       </div>
     </div>

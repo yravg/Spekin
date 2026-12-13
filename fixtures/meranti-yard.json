@@ -5381,6 +5381,16 @@
    "badge": "2"
   }
  ],
+ "SAMPLE_PROJECT_IDS": [
+  "meranti-yard",
+  "meranti-live",
+  "kenari-fleet",
+  "bakau-permits",
+  "pelita-clinic",
+  "rawa-warehouse",
+  "tembaga-quote",
+  "sagu-field"
+ ],
  "SKL_DETAIL": {
   "id": "grill",
   "title": "Grill the idea",

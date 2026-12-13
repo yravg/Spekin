@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "584b07899d0ca4ea",
+    "hash": "d0fe251d2d264bf6",
     "screen": "S58",
     "features": [
       "F619",
@@ -33044,6 +33044,14 @@
       },
       {
         "does": "Opens S76 Test sign-in: password link and set-password page; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S77 Samples-only Home: the demo projects, read only; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -37474,6 +37482,86 @@
       {
         "does": "Sets the password on the server and spends the link; the password then signs in from any browser, sample projects only",
         "feature": "F684"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S77-samples-home.dc.html",
+    "hash": "d6980c7cf67e7e5c",
+    "screen": "S77",
+    "features": [
+      "F713",
+      "F714",
+      "F126"
+    ],
+    "states": [
+      {
+        "state": "home",
+        "entry": "Sign in as a samples-only person (People and access > Samples only) > /. Sample mode: /?as=samples.",
+        "data": "sample/parts/intake.mjs → INTAKE_PROJECTS (all seven demos); sample/parts/demos.mjs → SAMPLE_PROJECT_IDS."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Opens Home: the demo projects",
+        "feature": "F713"
+      },
+      {
+        "does": "Opens Meranti Yard at Design · 3 to review; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Meranti Yard at Design · 3 to review",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Kenari Fleet at Frontend · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Kenari Fleet at Frontend · in progress",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Bakau Permits at Integration · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Bakau Permits at Integration · in progress",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Pelita Clinic at Design · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Pelita Clinic at Design · in progress",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Rawa Warehouse at Backend · needs review; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Rawa Warehouse at Backend · needs review",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Tembaga Quote at Specification · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Tembaga Quote at Specification · in progress",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Sagu Field Notes at Planning · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Sagu Field Notes at Planning · in progress",
+        "feature": "F126"
       }
     ],
     "later": []

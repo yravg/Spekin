@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { sampleData, type CardVerdict, type ContextItem, type PillTuple, type SampleFrame } from '../data/source';
-const { FRAMES, MODEL, PACKAGES, USAGE } = sampleData;
+const { MODEL } = sampleData;
 import { useData } from '../data/provider';
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
@@ -10,6 +10,7 @@ import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { ViewSwitch } from '../shell/ViewSwitch';
 import { MiniDashboard } from '../shell/MiniDashboard';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type GenUiMode = 'stream' | 'cards' | 'question' | 'fallback' | 'confirm' | 'pinned';
 
@@ -193,6 +194,8 @@ export function GenUiWorkArea(props: {
   onOpenHandoff?: () => void;
   onExecuteConfirm?: () => void;
 } = {}) {
+  const L = useLocalize();
+  const { FRAMES, PACKAGES, USAGE } = useSample();
   const {
     initialMode = 'stream',
     customPayload,
@@ -253,7 +256,7 @@ export function GenUiWorkArea(props: {
     });
   }, [activeMode, onShellOverride]);
 
-  const ctxItems = GENUI_CTX.filter(([, name]) => !removedCtx.includes(name));
+  const ctxItems = L(GENUI_CTX).filter(([, name]) => !removedCtx.includes(name));
   const ctxFoot =
     activeMode === 'stream'
       ? '≈ 6.4k tokens · 3 items listed'
@@ -268,7 +271,7 @@ export function GenUiWorkArea(props: {
   };
 
   const reqCard = (
-    <div className="sty-gx" data-id="R-DASH-014">
+    <div className="sty-gx" data-id={L("R-DASH-014")}>
       <div className="k">
         <Icon name="req" size={12} />
         Requirement
@@ -276,23 +279,23 @@ export function GenUiWorkArea(props: {
           <ProvenanceAcc label="Accepted artifact · r14" />
         </span>
       </div>
-      <div className="tt">R-DASH-014 · Variance threshold per package</div>
-      <div className="bd">Flag a package when forecast exceeds budget by more than 3%.</div>
+      <div className="tt">{L("R-DASH-014 · Variance threshold per package")}</div>
+      <div className="bd">{L("Flag a package when forecast exceeds budget by more than 3%.")}</div>
       <div className="ft">
-        <span className="s">Source: brief §2 · REF-02</span>
+        <span className="s">{L("Source: brief §2 · REF-02")}</span>
         <Btn
           label="Details"
           sm
           does="Expands the card in place: criteria, sources and linked frames; focus and edits stay"
           feature="F325"
-          onClick={() => recordIntent('F325:details:R-DASH-014')}
+          onClick={() => recordIntent(L('F325:details:R-DASH-014'))}
         />
         <Btn
           label="Pin"
           sm
           does="Pins this reference to the board; an accepted artifact keeps its ID and revision"
           feature="F331"
-          onClick={() => recordIntent('F331:pin:R-DASH-014')}
+          onClick={() => recordIntent(L('F331:pin:R-DASH-014'))}
         />
       </div>
     </div>
@@ -307,13 +310,13 @@ export function GenUiWorkArea(props: {
           <ProvenanceProp />
         </span>
       </div>
-      <div className="tt">No empty state when no package is over</div>
-      <div className="bd">Proposed: show “No package over 3% this period”.</div>
+      <div className="tt">{L("No empty state when no package is over")}</div>
+      <div className="bd">{L("Proposed: show “No package over 3% this period”.")}</div>
       <div className="ft">
         <span className="s">
           {pinned ? (
             <>
-              <b>Pinned</b> to Variance flows · still a proposal
+              <b>Pinned</b> {L('to Variance flows · still a proposal')}
             </>
           ) : (
             'Not in the spec · needs review'
@@ -413,11 +416,11 @@ export function GenUiWorkArea(props: {
           <Pill tone="mute" label="Writing block 3 of 3" />
         </span>
       </div>
-      <div className="tt">AC-DASH-019 · Alert after 2 periods over 3%</div>
+      <div className="tt">{L("AC-DASH-019 · Alert after 2 periods over 3%")}</div>
       <div className="sp-ck">
         <div>
           <span className="bx" />
-          <span>Alert raised after 2 periods over 3%</span>
+          <span>{L("Alert raised after 2 periods over 3%")}</span>
           <span className="sty-sk pl58" />
         </div>
         <div>
@@ -458,11 +461,11 @@ export function GenUiWorkArea(props: {
           <ProvenanceObs label="Fixture run · not a pinned build" />
         </span>
       </div>
-      <div className="tt">AC-DASH-019 · Alert after 2 periods over 3%</div>
+      <div className="tt">{L("AC-DASH-019 · Alert after 2 periods over 3%")}</div>
       <div className="sp-ck">
         <div>
           <span className="bx" />
-          <span>Alert raised after 2 periods over 3%</span>
+          <span>{L("Alert raised after 2 periods over 3%")}</span>
           <Pill tone="mute" label="Untested" />
         </div>
         <div>
@@ -474,7 +477,7 @@ export function GenUiWorkArea(props: {
         </div>
         <div>
           <span className="bx" />
-          <span>No alert for P-04 at −3.4%</span>
+          <span>{L("No alert for P-04 at −3.4%")}</span>
           <Pill tone="bad" label="No evidence" />
         </div>
       </div>
@@ -615,16 +618,16 @@ export function GenUiWorkArea(props: {
           <div className="sty-qb">
             <div className="sty-ans">
               <span>Q1</span>
-              <span>Which packages raise alerts?</span>
-              <span className="a">All four packages</span>
+              <span>{L("Which packages raise alerts?")}</span>
+              <span className="a">{L("All four packages")}</span>
             </div>
-            <div className="q">When should a package raise an alert?</div>
+            <div className="q">{L("When should a package raise an alert?")}</div>
             <div className="why">
-              R-DASH-014 sets the 3% threshold. The period rule is still open, so this answer becomes a proposal, not a
+              {L("R-DASH-014 sets the 3% threshold. The period rule is still open, so this answer becomes a proposal, not a ")}
               requirement.
             </div>
-            <div role="radiogroup" aria-label="When to raise an alert" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              {QUESTION_OPTIONS.map((o) => {
+            <div role="radiogroup" aria-label={L("When to raise an alert")} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {L(QUESTION_OPTIONS).map((o) => {
                 const isOn = selectedAnswer === o.n;
                 return (
                   <button
@@ -694,7 +697,7 @@ export function GenUiWorkArea(props: {
   } else if (activeMode === 'fallback') {
     chatMessages = (
       <>
-        <div className="sp-ub">Show cost variance by package as a card.</div>
+        <div className="sp-ub">{L("Show cost variance by package as a card.")}</div>
         <div className="sp-ai">
           <div className="h">
             <span className="av">S</span>Spekin<em>Sonnet 5.5 · 14 s · 8 cr</em>
@@ -705,23 +708,23 @@ export function GenUiWorkArea(props: {
               <Icon name="doc" size={12} />
               Plain table · fallback
               <span className="tag">
-                <ProvenanceObs label="REF-02 · imported" />
+                <ProvenanceObs label={L("REF-02 · imported")} />
               </span>
             </div>
             <div className="sty-why" role="status" data-feature="F322">
               <Icon name="alert" size={15} />
               <span>
-                <b>Shown as a table.</b> The card did not pass validation: <code>forecast</code> is missing for P-04. I
+                <b>Shown as a table.</b> The card did not pass validation: <code>{L('forecast')}</code> {L('is missing for P-04.')} I
                 left it empty instead of guessing, and no action on this block is active.
               </span>
             </div>
-            <table className="sty-ft" aria-label="Variance by package, plain table" data-feature="F329">
+            <table className="sty-ft" aria-label={L("Variance by package, plain table")} data-feature="F329">
               <thead>
                 <tr>
-                  <th>Package</th>
-                  <th>Budget</th>
-                  <th>Forecast</th>
-                  <th>Variance</th>
+                  <th>{L("Package")}</th>
+                  <th>{L("Budget")}</th>
+                  <th>{L("Forecast")}</th>
+                  <th>{L("Variance")}</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -729,7 +732,7 @@ export function GenUiWorkArea(props: {
                 {PACKAGES.map(([n, b, f, v, s], i) =>
                   i === 3 ? (
                     <tr key={n}>
-                      <td>P-04 Marine spread</td>
+                      <td>{L("P-04 Marine spread")}</td>
                       <td>
                         <code>{b}</code>
                       </td>
@@ -889,7 +892,7 @@ export function GenUiWorkArea(props: {
                 label="Confirm · reserve 90 cr"
                 sm
                 cls="ink"
-                does="Re-checks actor, permission, revision and budget, reserves 90 cr, then starts 3 runs; a stale or denied check shows an error, never success"
+                does={L("Re-checks actor, permission, revision and budget, reserves 90 cr, then starts 3 runs; a stale or denied check shows an error, never success")}
                 feature="F330"
                 onClick={handleConfirm}
               />
@@ -907,7 +910,7 @@ export function GenUiWorkArea(props: {
             <span className="av">S</span>Spekin<em>Sonnet 5.5 · 2 s · 1 cr</em>
           </div>
           <p>
-            Pinned to Variance flows next to F-04. It is still a proposal: S08 shows the exact diff before it can become
+            {L("Pinned to Variance flows next to F-04. It is still a proposal: S08 shows the exact diff before it can become ")}
             a requirement.
           </p>
           {renderGapCard(true)}
@@ -993,8 +996,8 @@ export function GenUiWorkArea(props: {
       ) : null}
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={GENUI_TABS}
-          activeTab="Variance flows"
+          tabs={L(GENUI_TABS)}
+          activeTab={L("Variance flows")}
           onSelect={(tab) => setView('design', { tab })}
           onClose={(name) => recordIntent('F104:close:' + name)}
           onOpenArtifact={() => recordIntent('F104:open')}
@@ -1005,7 +1008,7 @@ export function GenUiWorkArea(props: {
           <span className="sp-crumb">
             Design
             <Icon name="chevR" size={12} />
-            <b>Variance flows</b>
+            <b>{L("Variance flows")}</b>
           </span>
           <span className="sp-fill" />
           {activeMode === 'stream' ? (
@@ -1016,15 +1019,15 @@ export function GenUiWorkArea(props: {
           ) : null}
         </div>
         <div className="sp-work">
-          <div className="sty-cvx" aria-label="Board: Variance flows">
+          <div className="sty-cvx" aria-label={L("Board: Variance flows")}>
             <div className="sp-cvt">
-              Variance flows<span>5 frames · 1 reference</span>
+              {L('Variance flows')}<span>5 frames · 1 reference</span>
             </div>
             <GenUiFrame frame={FRAMES.f01} x={30} y={56} w={230} h={150} pill={['ok', 'Accepted']}>
               <MiniDashboard title="Portfolio overview" chart table={false} h={150} />
             </GenUiFrame>
             <GenUiFrame frame={FRAMES.f03} x={292} y={56} w={262} h={176} pill={['ok', 'Accepted']}>
-              <MiniDashboard title="Variance table" rows={4} h={176} />
+              <MiniDashboard title={L("Variance table")} rows={4} h={176} />
             </GenUiFrame>
             <GenUiFrame
               frame={FRAMES.f04}
@@ -1035,7 +1038,7 @@ export function GenUiWorkArea(props: {
               cls="sel"
               pill={['warn', 'Draft · not accepted']}
             >
-              <MiniDashboard title="Variance table" rows={4} drawer h={176} />
+              <MiniDashboard title={L("Variance table")} rows={4} drawer h={176} />
             </GenUiFrame>
             {activeMode === 'pinned' ? (
               <>
@@ -1058,8 +1061,8 @@ export function GenUiWorkArea(props: {
                       <ProvenanceProp />
                     </span>
                   </div>
-                  <div className="tt">No empty state when no package is over</div>
-                  <div className="bd">Proposed: show “No package over 3% this period”.</div>
+                  <div className="tt">{L("No empty state when no package is over")}</div>
+                  <div className="bd">{L("Proposed: show “No package over 3% this period”.")}</div>
                   <div className="ft">
                     <span className="s">Not accepted · F-04</span>
                     <IconBtn

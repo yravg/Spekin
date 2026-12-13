@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { sampleData, type SampleCanvasFrame } from '../data/source';
-const { CANVAS_BASELINE, CANVAS_CHATS, CANVAS_FRAMES, CANVAS_REGIONS, CANVAS_STACK, CANVAS_TAKES, CANVAS_VIEWMENU, MODEL, REQS } = sampleData;
+const { MODEL } = sampleData;
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon, type IconName } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -8,6 +8,7 @@ import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { ViewSwitch } from '../shell/ViewSwitch';
 import { ChatPanel } from '../shell/ChatPanel';
 import { CanvasMiniUi, ReferenceImageStub, ScaledCanvasUi } from './CanvasMiniUi';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type CanvasBoardState = 'board' | 'multi' | 'chat' | 'jobs' | 'over' | 'empty';
 
@@ -300,6 +301,7 @@ function StackCard({
   open?: boolean;
   onOpenStack: () => void;
 }) {
+  const { CANVAS_TAKES } = useSample();
   const w = Math.round(1280 * z);
   const h = Math.round(900 * z);
   return (
@@ -341,6 +343,8 @@ export function FramesCanvasWorkArea(props: {
   initialState?: CanvasBoardState;
   onShellOverride?: (o: CanvasShellOverride) => void;
 }) {
+  const L = useLocalize();
+  const { CANVAS_BASELINE, CANVAS_CHATS, CANVAS_FRAMES, CANVAS_REGIONS, CANVAS_STACK, CANVAS_TAKES, CANVAS_VIEWMENU, REQS } = useSample();
   const { initialState = 'board', onShellOverride } = props;
   const recordIntent = useWorkspace((s) => s.recordIntent);
 
@@ -450,7 +454,7 @@ export function FramesCanvasWorkArea(props: {
   const boardChips: CanvasContextChip[] =
     mode === 'board'
       ? [
-          { icon: 'frame', name: 'F-03 Variance table', rev: 'r6', tokens: 6000 },
+          { icon: 'frame', name: L('F-03 Variance table'), rev: 'r6', tokens: 6000 },
           { icon: 'doc', name: 'DESIGN.md', rev: 'r3', tokens: 3000 },
         ]
       : mode === 'multi'
@@ -465,11 +469,11 @@ export function FramesCanvasWorkArea(props: {
 
   const promptPh =
     mode === 'board'
-      ? 'Ask about F-03 Variance table'
+      ? L('Ask about F-03 Variance table')
       : mode === 'multi'
         ? 'Ask about these 3 frames'
         : mode === 'empty'
-          ? 'Describe the first screen, for example a variance table with alerts'
+          ? L('Describe the first screen, for example a variance table with alerts')
           : 'Ask about this board';
   const promptHint =
     mode === 'board'
@@ -504,7 +508,7 @@ export function FramesCanvasWorkArea(props: {
   const o5 = [120, 280, 440, 600] as const;
   const take = CANVAS_TAKES[Math.min(Math.max(takeIdx, 0), CANVAS_TAKES.length - 1)]!;
   const F03bFrame: SampleCanvasFrame = { ...CANVAS_FRAMES.f03, rev: 'r8' };
-  const F06Frame: SampleCanvasFrame = { id: 'F-06', name: 'Variance table, contrast', rev: 'r1', st: 'draft', ui: 'contrast', size: '1280 × 900' };
+  const F06Frame: SampleCanvasFrame = { id: 'F-06', name: L('Variance table, contrast'), rev: 'r1', st: 'draft', ui: 'contrast', size: '1280 × 900' };
 
   const segSG = (cur: 'single' | 'grid') => (
     <div className="sp-seg" role="group" aria-label="Layout">
@@ -632,12 +636,12 @@ export function FramesCanvasWorkArea(props: {
     <>
       {mode === 'chat' ? (
         <ChatPanel
-          title="F-04 Alert drawer"
+          title={L("F-04 Alert drawer")}
           sub="frame chat"
           ctxItems={[
-            ['frame', 'F-04 Alert drawer', 'r1'],
+            ['frame', L('F-04 Alert drawer'), 'r1'],
             ['doc', 'DESIGN.md', 'r3'],
-            ['req', 'R-DASH-014', 'r14'],
+            ['req', L('R-DASH-014'), 'r14'],
           ]}
           ctxFoot="≈ 6.2k tokens · only these items, not the whole board"
           placeholder="Ask about F-04, or @ another frame…"
@@ -676,7 +680,7 @@ export function FramesCanvasWorkArea(props: {
               onClick={() => recordIntent('F169:undo')}
             />
           </div>
-          <div className="sp-ub">Add an alert drawer for packages over 3%.</div>
+          <div className="sp-ub">{L("Add an alert drawer for packages over 3%.")}</div>
           <div className="sp-ai">
             <div className="h">
               <span className="av">S</span>Spekin<em>Sonnet 5.5 · 34 s · 22 cr</em>
@@ -684,7 +688,7 @@ export function FramesCanvasWorkArea(props: {
             <p>Drew the drawer as F-04 r1, a draft. F-03 stays accepted at r6.</p>
             <span className="can-chatchip">
               <Icon name="frame" size={12} />
-              F-04 Alert drawer · r1 draft
+              {L("F-04 Alert drawer · r1 draft")}
             </span>
           </div>
           <div className="sp-sugg">
@@ -723,10 +727,10 @@ export function FramesCanvasWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={CANVAS_TABS}
-          activeTab="Variance flows"
+          tabs={L(CANVAS_TABS)}
+          activeTab={L("Variance flows")}
           onSelect={(t) => {
-            if (t === 'Variance flows') {
+            if (t === L('Variance flows')) {
               setMode('board');
               setViewMenuOpen(false);
               setChatsFanned(false);
@@ -749,7 +753,7 @@ export function FramesCanvasWorkArea(props: {
           <span className="sp-crumb">
             Design
             <Icon name="chevR" size={12} />
-            <b>Variance flows</b>
+            <b>{L("Variance flows")}</b>
           </span>
           <span className="sp-fill" />
           {mode !== 'chat' ? (
@@ -792,9 +796,9 @@ export function FramesCanvasWorkArea(props: {
           />
         </div>
         <div className="sp-work">
-          <div className="sp-cv" aria-label="Board: Variance flows">
+          <div className="sp-cv" aria-label={L("Board: Variance flows")}>
             <div className="sp-cvt">
-              Variance flows<span>{subtitle}</span>
+              {L('Variance flows')}<span>{subtitle}</span>
             </div>
 
             {mode === 'board' && !viewerOpen && !kept ? (
@@ -977,7 +981,7 @@ export function FramesCanvasWorkArea(props: {
             {mode === 'over' ? (
               <div className="can-world" data-feature="F173">
                 <div className="can-section" data-feature="F173" style={{ left: '100px', top: '70px', width: '648px', height: '320px' }}>
-                  <span>Variance flows · 7 items</span>
+                  <span>{L("Variance flows · 7 items")}</span>
                 </div>
                 <BoardFrame frame={CANVAS_FRAMES.f01} x={o5[0]} y={98} z={0.1} />
                 <BoardFrame frame={CANVAS_FRAMES.f02} x={o5[1]} y={98} z={0.1} />
@@ -1264,7 +1268,7 @@ export function FramesCanvasWorkArea(props: {
             {viewerOpen ? (
               <>
                 <div className="can-scrim" />
-                <section className="can-vw" role="dialog" aria-label="Takes of F-03 Variance table" data-feature="F201">
+                <section className="can-vw" role="dialog" aria-label={L("Takes of F-03 Variance table")} data-feature="F201">
                   {viewer === 'stack' ? (
                     <>
                       <div className="can-vh" data-feature="F214">
@@ -1277,7 +1281,7 @@ export function FramesCanvasWorkArea(props: {
                           onClick={() => setViewer('closed')}
                         />
                         <div className="ti">
-                          <b>5 takes on F-03 Variance table</b>
+                          <b>{L("5 takes on F-03 Variance table")}</b>
                           <span>Baseline r8 stays accepted</span>
                         </div>
                         <span className="step">
@@ -1381,7 +1385,7 @@ export function FramesCanvasWorkArea(props: {
                           onClick={() => setViewer('closed')}
                         />
                         <div className="ti">
-                          <b>5 takes on F-03 Variance table</b>
+                          <b>{L("5 takes on F-03 Variance table")}</b>
                           <span>Baseline r8 stays accepted</span>
                         </div>
                         <span className="ang">Take 3 selected</span>
@@ -1496,7 +1500,7 @@ export function FramesCanvasWorkArea(props: {
                           </div>
                           <div className="can-gen">
                             <Icon name="spark" size={13} />
-                            Generated comparison against R-DASH-014. It describes differences; it is not test evidence.
+                            {L('Generated comparison against R-DASH-014.')} It describes differences; it is not test evidence.
                           </div>
                         </div>
                       </div>
@@ -1513,7 +1517,7 @@ export function FramesCanvasWorkArea(props: {
                           onClick={() => setViewer('closed')}
                         />
                         <div className="ti">
-                          <b>5 takes on F-03 Variance table</b>
+                          <b>{L("5 takes on F-03 Variance table")}</b>
                           <span>Baseline r8 stays accepted</span>
                         </div>
                         <span className="step">
@@ -1639,7 +1643,7 @@ export function FramesCanvasWorkArea(props: {
                           onClick={() => setViewer('closed')}
                         />
                         <div className="ti">
-                          <b>5 takes on F-03 Variance table</b>
+                          <b>{L("5 takes on F-03 Variance table")}</b>
                           <span>Baseline r8 stays accepted</span>
                         </div>
                         <span className="step">

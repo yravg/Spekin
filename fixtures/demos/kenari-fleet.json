@@ -1,0 +1,945 @@
+{
+ "id": "kenari-fleet",
+ "PROJECT": {
+  "name": "Kenari Fleet",
+  "product": "Vessel schedule board",
+  "increment": "Inc. 1 · First release",
+  "spec": "r6",
+  "user": "Dimas (sample)",
+  "initials": "DM"
+ },
+ "STAGES": [
+  {
+   "id": "planning",
+   "n": "01",
+   "name": "Planning",
+   "st": "ok",
+   "text": "Ready · 5 of 5"
+  },
+  {
+   "id": "spec",
+   "n": "02",
+   "name": "Specification",
+   "st": "ok",
+   "text": "Ready · r6"
+  },
+  {
+   "id": "design",
+   "n": "03",
+   "name": "Design",
+   "st": "ok",
+   "text": "Ready · 4 accepted"
+  },
+  {
+   "id": "frontend",
+   "n": "04",
+   "name": "Frontend",
+   "st": "half",
+   "text": "In progress · 2 of 6"
+  },
+  {
+   "id": "backend",
+   "n": "05",
+   "name": "Backend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "integration",
+   "n": "06",
+   "name": "Integration",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "testing",
+   "n": "07",
+   "name": "Testing",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "deploy",
+   "n": "08",
+   "name": "Deployment",
+   "st": "ring",
+   "text": "Not started"
+  }
+ ],
+ "USAGE": {
+  "source": "Hosted",
+  "used": 860,
+  "cap": 5000
+ },
+ "design": {
+  "board": "Schedule flows",
+  "boardSub": "5 frames · 1 reference",
+  "frames": {
+   "f01": {
+    "id": "F-01",
+    "name": "Fleet overview",
+    "rev": "r3",
+    "st": "accepted"
+   },
+   "f03": {
+    "id": "F-03",
+    "name": "Voyage timeline",
+    "rev": "r5",
+    "st": "accepted"
+   },
+   "f04": {
+    "id": "F-04",
+    "name": "Clash drawer",
+    "rev": "r1",
+    "st": "draft"
+   },
+   "alt": {
+    "id": "F-03",
+    "name": "alternatives",
+    "takes": 3
+   },
+   "ref": {
+    "id": "REF-01",
+    "name": "Port call sheet",
+    "kind": "PNG · imported"
+   }
+  },
+  "mini": {
+   "unit": "days · sample",
+   "cols": [
+    "Vessel",
+    "Planned",
+    "Actual",
+    "Slip"
+   ],
+   "kpis": [
+    [
+     "Vessels",
+     "9"
+    ],
+    [
+     "Voyages",
+     "23"
+    ],
+    [
+     "Slip",
+     "+1.4 d",
+     "neg"
+    ],
+    [
+     "Clashes",
+     "2"
+    ]
+   ],
+   "rows": [
+    [
+     "KF-01 Kenari Satu",
+     "12",
+     "13",
+     "+1 d",
+     "bad"
+    ],
+    [
+     "KF-02 Kenari Dua",
+     "9",
+     "9",
+     "0 d",
+     "ok"
+    ],
+    [
+     "KF-03 Supply Lima",
+     "6",
+     "8",
+     "+2 d",
+     "bad"
+    ],
+    [
+     "KF-04 Tug Tiga",
+     "4",
+     "4",
+     "0 d",
+     "ok"
+    ]
+   ],
+   "drawer": {
+    "title": "Clashes · 2",
+    "items": [
+     [
+      "KF-03 Supply Lima",
+      "Berth 2 · 14 Dec"
+     ],
+     [
+      "KF-01 Kenari Satu",
+      "Berth 1 · 16 Dec"
+     ]
+    ]
+   }
+  },
+  "reqs": [
+   {
+    "id": "R-FLT-004",
+    "t": "One row per vessel, voyages on a timeline",
+    "sub": "Accepted in spec r6",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-FLT-006",
+    "t": "Flag two vessels on one berth",
+    "sub": "Accepted in spec r6",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-FLT-009",
+    "t": "Warn when a voyage slips more than 1 day",
+    "sub": "Proposal from chat, not in spec",
+    "pill": [
+     "acc",
+     "Proposal"
+    ]
+   }
+  ],
+  "ctx": [
+   [
+    "frame",
+    "F-03 Voyage timeline",
+    "r5"
+   ],
+   [
+    "doc",
+    "DESIGN.md",
+    "r2"
+   ],
+   [
+    "req",
+    "R-FLT-006",
+    "r6"
+   ],
+   [
+    "image",
+    "REF-01 Port call sheet",
+    "r1"
+   ]
+  ],
+  "chat": {
+   "ask": "Add a clash drawer to the voyage timeline for berths booked twice.",
+   "reply": [
+    "Drew ",
+    "F-04 Clash drawer",
+    " as a draft. F-03 stays accepted at r5. One gap found."
+   ],
+   "card": {
+    "id": "R-FLT-006",
+    "t": "Flag two vessels on one berth",
+    "bd": "Mark both voyages when two vessels hold the same berth on the same day.",
+    "rev": "Accepted r6",
+    "src": "Source: brief §1 · REF-01"
+   },
+   "gap": {
+    "t": "No empty state when no berth clashes",
+    "bd": "Proposed: show “No berth clashes this week”."
+   }
+  },
+  "inspector": {
+   "pill": "Accepted r5",
+   "edited": "Frame · Design stage · edited 09:15 by Dimas (sample)",
+   "task": [
+    "T-104",
+    "Build voyage timeline",
+    "Frontend · in progress",
+    [
+     "acc",
+     "Active"
+    ]
+   ],
+   "ac": [
+    "AC-006.1",
+    "Berth clashes flagged"
+   ]
+  },
+  "ready": {
+   "tone": "ok",
+   "label": "Ready",
+   "text": "F-04 draft waits for review. F-01 and F-03 are accepted; Frontend is building from them."
+  }
+ },
+ "sample": {
+  "GAPA_LOG": [
+   {
+    "id": "D-001",
+    "q": "Q-01",
+    "qt": "Who reads it first?",
+    "dec": "Fleet planner",
+    "alts": [
+     "Harbour master",
+     "Ship manager",
+     "Charterer"
+    ],
+    "by": "Dimas (sample)",
+    "at": "2 Dec 09:01",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Problem"
+   },
+   {
+    "id": "D-002",
+    "q": "Q-02",
+    "qt": "How long should this take?",
+    "dec": "3 weeks, one small team",
+    "alts": [
+     "2 weeks",
+     "8 weeks"
+    ],
+    "by": "Dimas (sample)",
+    "at": "2 Dec 09:03",
+    "how": "Edited recommendation",
+    "kind": "Interview",
+    "field": "Appetite"
+   },
+   {
+    "id": "D-003",
+    "q": "Q-03",
+    "qt": "When do two voyages clash?",
+    "dec": "Two vessels on one berth on the same day",
+    "alts": [
+     "Within 6 hours",
+     "Same tide window",
+     "Set per berth"
+    ],
+    "by": "Dimas (sample)",
+    "at": "2 Dec 09:06",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Solution"
+   }
+  ],
+  "GAPA_OPEN": [
+   {
+    "id": "OQ-01",
+    "q": "Q-04",
+    "qt": "Where do actual arrival times come from?",
+    "at": "2 Dec 09:08",
+    "where": "Spec section 2, open questions"
+   }
+  ],
+  "GAPA_KIT": {
+   "id": "D-004",
+   "q": "PLAN-01",
+   "qt": "Which design kit does the plan use?",
+   "dec": "yravg UI (default)",
+   "alts": [
+    "shadcn/ui as shipped",
+    "A custom kit"
+   ],
+   "by": "Dimas (sample)",
+   "at": "2 Dec 11:20",
+   "how": "Accepted default",
+   "kind": "Kit"
+  },
+  "GAPA_NOBASIS": {
+   "text": "Clash emails go to the harbour master",
+   "where": "Spec section 3, Detailed layer",
+   "note": "No decision-log entry and no pack source. Confirm or remove."
+  },
+  "CTX_BACKEND": [
+   [
+    "server",
+    "API contract · berth clashes",
+    "r2"
+   ],
+   [
+    "db",
+    "Entity BerthClash",
+    "r1"
+   ],
+   [
+    "req",
+    "R-FLT-006",
+    "r6"
+   ]
+  ],
+  "BACKEND": {
+   "contract": {
+    "name": "API contract: berth clashes",
+    "rev": "r2"
+   },
+   "endpoints": [
+    [
+     "GET",
+     "/fleets/{id}/berth-clashes",
+     "R-FLT-006",
+     "Viewer",
+     [
+      "warn",
+      "Needs review"
+     ]
+    ],
+    [
+     "POST",
+     "/berth-clashes/{id}/resolve",
+     "R-FLT-009",
+     "Editor",
+     [
+      "acc",
+      "Proposal"
+     ]
+    ],
+    [
+     "GET",
+     "/vessels/{id}/voyages",
+     "R-FLT-004",
+     "Viewer",
+     [
+      "ok",
+      "Accepted"
+     ]
+    ]
+   ],
+   "entity": [
+    [
+     "id",
+     "uuid"
+    ],
+    [
+     "berth",
+     "Berth 1 … Berth 4"
+    ],
+    [
+     "vessel_a",
+     "KF-01 … KF-09"
+    ],
+    [
+     "vessel_b",
+     "KF-01 … KF-09"
+    ],
+    [
+     "day",
+     "date, port local"
+    ],
+    [
+     "resolved_by",
+     "user id, nullable"
+    ]
+   ],
+   "ready": [
+    [
+     "ok",
+     "Entities",
+     "Accepted r1"
+    ],
+    [
+     "warn",
+     "API contract",
+     "Needs review"
+    ],
+    [
+     "bad",
+     "Auth and permissions",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Migration proposal 0007",
+     "Draft"
+    ],
+    [
+     "bad",
+     "Rollback notes",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Evidence for pinned build",
+     "None yet"
+    ]
+   ],
+   "checks": [
+    [
+     "off",
+     "Clash raised for two vessels on Berth 2",
+     [
+      "mute",
+      "Untested"
+     ]
+    ],
+    [
+     "on",
+     "Clash rule read from accepted spec r6",
+     [
+      "ok",
+      "Passed · fixture"
+     ]
+    ],
+    [
+     "off",
+     "No clash for KF-04 alone on Berth 3",
+     [
+      "bad",
+      "No evidence"
+     ]
+    ]
+   ]
+  },
+  "GAPD_REVIEW": {
+   "rev": "r6",
+   "build": "build 0108 · branch inc-1-timeline",
+   "at": "2 Dec 10:52",
+   "reviewer": "Independent review run RUN-0418",
+   "evidence": [
+    [
+     "repo",
+     "Repository snapshot",
+     "inc-1-timeline @ 7c2e4a9",
+     "ok",
+     "Read"
+    ],
+    [
+     "server",
+     "Pinned build",
+     "build 0108",
+     "ok",
+     "Read"
+    ],
+    [
+     "check",
+     "Test run",
+     "27 passed · 2 failed · 3 not run",
+     "warn",
+     "Partial"
+    ],
+    [
+     "doc",
+     "Standards set",
+     "SD-01 to SD-09 (accepted)",
+     "ok",
+     "Read"
+    ]
+   ],
+   "missing": [
+    [
+     "E2E run on build 0108",
+     "Not uploaded. R-FLT-009 cannot be shown met."
+    ],
+    [
+     "Security scan report",
+     "Not connected. Authorization risk stays open."
+    ]
+   ],
+   "spec": [
+    [
+     "R-FLT-006",
+     "Flag two vessels on one berth",
+     "met",
+     "T-212 · AC passed on build 0108"
+    ],
+    [
+     "R-FLT-004",
+     "One row per vessel, voyages on a timeline",
+     "met",
+     "Both criteria passed"
+    ],
+    [
+     "R-FLT-007",
+     "Export the week plan",
+     "unmet",
+     "AC-007.2 failed: PDF drops the berth column"
+    ],
+    [
+     "R-FLT-009",
+     "Warn when a voyage slips more than 1 day",
+     "missing",
+     "No run on build 0108"
+    ],
+    [
+     "R-FLT-011",
+     "Empty state when no berth clashes",
+     "untested",
+     "No test defined"
+    ]
+   ],
+   "specCounts": {
+    "met": 2,
+    "unmet": 1,
+    "untested": 1,
+    "missing": 1
+   },
+   "std": [
+    [
+     "SD-03",
+     "Accessible names on icon buttons",
+     "passed",
+     "Checked on 12 controls"
+    ],
+    [
+     "SD-05",
+     "Times shown in port local time",
+     "failed",
+     "ETA column shows UTC"
+    ],
+    [
+     "SD-07",
+     "Contrast of status text",
+     "passed",
+     "Checked on 6 states"
+    ],
+    [
+     "SD-08",
+     "Secrets by name only",
+     "untested",
+     "No scan connected"
+    ]
+   ],
+   "stdCounts": {
+    "passed": 2,
+    "failed": 1,
+    "untested": 1,
+    "missing": 0
+   },
+   "findings": [
+    [
+     "FND-01",
+     "R-FLT-007",
+     "PDF drops the berth column",
+     "High",
+     "Voyage timeline",
+     "Unmet",
+     "bad"
+    ],
+    [
+     "FND-02",
+     "SD-05",
+     "ETA shown in UTC, not port time",
+     "Medium",
+     "Voyage timeline",
+     "Failed",
+     "bad"
+    ],
+    [
+     "FND-03",
+     "R-FLT-009",
+     "No evidence on build 0108",
+     "High",
+     "Slip warning",
+     "Evidence missing",
+     "mute"
+    ],
+    [
+     "FND-04",
+     "R-FLT-011",
+     "No test for the empty state",
+     "Low",
+     "Voyage timeline",
+     "Untested",
+     "warn"
+    ]
+   ],
+   "risk": [
+    [
+     "Authorization and security",
+     "warn",
+     "Resolve route has no role check in the contract.",
+     "Decide: who may resolve a clash?"
+    ],
+    [
+     "Reversibility",
+     "ok",
+     "Clashes are read-only; resolve can be undone.",
+     "No decision needed"
+    ],
+    [
+     "Data and tenant exposure",
+     "ok",
+     "Rules read from spec r6, per project.",
+     "No decision needed"
+    ],
+    [
+     "External effects",
+     "ok",
+     "No message is sent to the port.",
+     "No decision needed"
+    ],
+    [
+     "Migration",
+     "warn",
+     "Migration 0007 adds a table; no rollback script yet.",
+     "Decide: rollback plan"
+    ],
+    [
+     "Monetary impact",
+     "bad",
+     "A missed clash could hold KF-03 at anchor for 2 days.",
+     "Decide: block release?"
+    ]
+   ],
+   "proposals": [
+    [
+     "T-231",
+     "Keep the berth column in the PDF",
+     "R-FLT-007",
+     "FND-01"
+    ],
+    [
+     "T-232",
+     "Show ETA in port local time",
+     "SD-05",
+     "FND-02"
+    ],
+    [
+     "T-233",
+     "Add a test for the empty state",
+     "R-FLT-011",
+     "FND-04"
+    ]
+   ]
+  },
+  "GAPD_CTX": [
+   [
+    "doc",
+    "Spec r6",
+    "r6"
+   ],
+   [
+    "req",
+    "R-FLT-006",
+    "r6"
+   ],
+   [
+    "server",
+    "build 0108",
+    "pinned"
+   ]
+  ],
+  "SKL_GLOSS": [
+   [
+    "ETA",
+    "perkiraan tiba",
+    "When a vessel is expected at the berth.",
+    "proposed"
+   ],
+   [
+    "Berth",
+    "tambatan",
+    "One place at the quay a vessel ties up.",
+    "proposed"
+   ],
+   [
+    "Voyage",
+    "pelayaran",
+    "One trip from port to port.",
+    "accepted"
+   ],
+   [
+    "Slip",
+    "keterlambatan",
+    "Actual arrival minus planned arrival.",
+    "accepted"
+   ]
+  ]
+ },
+ "text": {
+  "planning": {
+   "ask": "Why did we pick same-day clashes?",
+   "reply": "D-003 (2 Dec 09:06): you accepted same-day berth clashes from four answers offered. It answers Q-03 and feeds the pitch Solution.",
+   "card": "Two vessels on one berth on the same day",
+   "oq": [
+    "Actual arrival source",
+    "Skipped at Q-04"
+   ]
+  },
+  "spec": {
+   "ask": "Which skills should I use to write the spec for berth clashes?",
+   "grill": "/grill Clash drawer for berths booked twice",
+   "terms": [
+    [
+     "ETA",
+     "perkiraan tiba"
+    ],
+    [
+     "Berth",
+     "tambatan"
+    ]
+   ],
+   "adr": "Clash rule is set per berth",
+   "own": {
+    "title": "Kenari fleet words",
+    "desc": "Our own wording for vessel plans: ETA, berth, voyage, in English and Bahasa."
+   }
+  },
+  "backend": {
+   "ask": "Check this contract against the new rule: two vessels on one berth on the same day.",
+   "reply": "The GET endpoint reads the rule from spec r6, so it follows it. Two criteria lack evidence.",
+   "tabs": [
+    "API contract · berth clashes",
+    "Entity BerthClash"
+   ],
+   "banner": "Spec r6 changed R-FLT-006 (same tide window → same day). 2 endpoints and 1 test are linked.",
+   "desc": "Read-only endpoints for the voyage timeline and clash drawer, plus one resolve action. The clash rule comes from the accepted spec revision, never from the client.",
+   "entity": "Entity BerthClash · r1 accepted",
+   "change": "Spec r6 changed R-FLT-006 (same tide window → same day). The contract and 1 test were marked for review; the earlier revision and its evidence are kept."
+  },
+  "testing": {
+   "build": "build 0108",
+   "ask": "Review build 0108 against spec r6.",
+   "reply": [
+    "Read 3 of 4 inputs. ",
+    "1 requirement unmet, 1 untested, 1 without evidence.",
+    " I could not read an end-to-end run, so R-FLT-009 is not shown as met."
+   ],
+   "fnd": {
+    "scope": "Standards finding · Medium · Voyage timeline",
+    "ev": [
+     [
+      "E-114",
+      "Screenshot of ETA column",
+      "build 0108 · 2 Dec 11:20"
+     ],
+     [
+      "E-115",
+      "Rendered DOM of timeline",
+      "UTC in 4 of 4 rows"
+     ]
+    ],
+    "follow": "Show ETA in port local time"
+   },
+   "decisions": [
+    [
+     "Who may resolve a clash?",
+     "Authorization · owner: Dimas (sample)"
+    ],
+    [
+     "Rollback plan for migration 0007",
+     "Migration · owner: Dimas (sample)"
+    ],
+    [
+     "Block release over the missed Berth 2 clash?",
+     "Monetary impact · owner: Dimas (sample)"
+    ]
+   ]
+  }
+ },
+ "vocab": {
+  "id": "kenari-fleet",
+  "name": "Kenari Fleet",
+  "prefix": "R-FLT",
+  "build": "build 0108",
+  "branch": "inc-1-timeline",
+  "entity": "BerthClash",
+  "page": "VoyageTimeline",
+  "units": [
+   [
+    "KF-01",
+    "Kenari Satu"
+   ],
+   [
+    "KF-02",
+    "Kenari Dua"
+   ],
+   [
+    "KF-03",
+    "Supply Lima"
+   ],
+   [
+    "KF-04",
+    "Tug Tiga"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "voyage slip board"
+   ],
+   [
+    "variance table",
+    "voyage timeline"
+   ],
+   [
+    "cost lines",
+    "voyages"
+   ],
+   [
+    "cost line",
+    "voyage"
+   ],
+   [
+    "variances",
+    "slips"
+   ],
+   [
+    "variance",
+    "slip"
+   ],
+   [
+    "budgets",
+    "plans"
+   ],
+   [
+    "budget",
+    "plan"
+   ],
+   [
+    "forecasts",
+    "ETAs"
+   ],
+   [
+    "forecasting",
+    "tracking"
+   ],
+   [
+    "forecast",
+    "ETA"
+   ],
+   [
+    "packages",
+    "vessels"
+   ],
+   [
+    "package",
+    "vessel"
+   ],
+   [
+    "alerts",
+    "clashes"
+   ],
+   [
+    "alert",
+    "clash"
+   ],
+   [
+    "overruns",
+    "delays"
+   ],
+   [
+    "overrun",
+    "delay"
+   ],
+   [
+    "EAC",
+    "ETA"
+   ],
+   [
+    "spend",
+    "sailing days"
+   ],
+   [
+    "yard",
+    "fleet"
+   ],
+   [
+    "cost words",
+    "fleet words"
+   ]
+  ],
+  "board": "Schedule flows",
+  "frames": [
+   "Fleet overview",
+   "Voyage timeline",
+   "Clash drawer"
+  ],
+  "ref": "REF-01 Port call sheet"
+ }
+}
