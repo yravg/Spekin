@@ -1,0 +1,45 @@
+{
+  "board": "S63-planning-interview.dc.html",
+  "states": {
+    "start": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/frontend" },
+        { "click": "[data-stage=\"planning\"]" },
+        { "wait": "[data-screen=\"S63\"] .rea-start" }
+      ]
+    },
+    "ask": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/planning" },
+        { "click": "button:has-text(\"Start the interview\")" },
+        { "wait": "[data-screen=\"S63\"] .gpa-q" }
+      ]
+    },
+    "wait": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/planning?step=ask" },
+        { "click": "button:has-text(\"Accept\")" },
+        { "wait": "[data-screen=\"S63\"] .rea-cols2" }
+      ]
+    },
+    "prd": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/planning?step=ask" },
+        { "click": "button:has-text(\"Enough, write the PRD\")" },
+        { "wait": "[data-screen=\"S63\"] .rea-prd" }
+      ]
+    },
+    "hand": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/planning?step=prd" },
+        { "click": "button:has-text(\"Accept PRD r1\")" },
+        { "wait": "[data-screen=\"S63\"] .rea-flow" }
+      ]
+    }
+  }
+}

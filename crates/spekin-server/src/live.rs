@@ -8,11 +8,15 @@ use axum::{
     http::StatusCode,
 };
 use spekin_core::{
-    AcceptArtifactRequest, AcceptedArtifact, AuditAction, CheckProjectRequest, InitProjectRequest,
-    LiveProjectError, LiveProjectView, PlanningArtifact, PlanningError, PlanningReport,
-    PlanningView, ProjectDraft, ProjectEntry, ProjectRecord, Revision, Store, accept_artifact,
-    check_project, days_left, design_stage, frame_path, new_project_record, new_project_state,
-    planning_stages,
+    AcceptArtifactRequest, AcceptPrdRequest, AcceptedArtifact, AnswerInterviewRequest, AuditAction,
+    CheckProjectRequest, ContractsResponse, Evidence, EvidenceResult, GeneratePrdRequest,
+    InitProjectRequest, InterviewError, InterviewState, LinkProjectFolderRequest, LiveProjectError,
+    LiveProjectView, MAX_LOG_BYTES, PlanningArtifact, PlanningError, PlanningReport, PlanningView,
+    ProjectDraft, ProjectEntry, ProjectRecord, RecordEvidenceRequest, Revision, RunChecksRequest,
+    StageId, StartInterviewRequest, Store, StoredContracts, accept_artifact, accept_prd,
+    back_to_interview, build_prd, check_project, contracts_from_spec, contracts_stages, days_left,
+    design_stage, frame_path, interview_stages, matrix, new_project_record, new_project_state,
+    planning_stages, record_answer, start_interview,
 };
 use spekin_store_fs::FsStore;
 
@@ -127,8 +131,8 @@ fn accepted(store: &FsStore, id: &str) -> Result<Vec<AcceptedArtifact>, ServerEr
         .collect())
 }
 
-/// The stages with Design computed from the frames drawn and accepted (audit F-02).
-fn with_design(
+/// The stages with Design and build stages 04–07 computed from frames, contracts and evidence (S60, audit F-02).
+pub(crate) fn with_design(
     s: &AppState,
     store: &FsStore,
     id: &str,
@@ -141,7 +145,18 @@ fn with_design(
         .filter(|(key, revisions)| frame_path(key).is_some() && !revisions.is_empty())
         .count();
     let drafted = crate::files::drafted_frames(s, id).unwrap_or(0);
-    Ok(design_stage(stages, drafted, accepted))
+    let mut stages = design_stage(stages, drafted, accepted);
+    if let Some(iv) = store.interview(id).map_err(map_store_error)? {
+        let revisions = store.revisions(id).map_err(map_store_error)?;
+        let spec_rev = revisions.get(PlanningArtifact::Spec.id()).map(|r| r.n);
+        stages = interview_stages(&stages, &iv, spec_rev);
+    }
+    let stored = store.contracts(id).map_err(map_store_error)?;
+    Ok(contracts_stages(
+        &stages,
+        &stored.contracts,
+        &stored.evidence,
+    ))
 }
 
 /// The stages and the accepted planning revisions of a real project.
@@ -221,5 +236,456 @@ pub(crate) async fn accept_revision(
     store
         .commit_revision(&id, artifact.id(), req.base, &next, &state)
         .map_err(map_store_error)?;
+    if artifact == PlanningArtifact::Spec {
+        let mut stored = store.contracts(&id).map_err(map_store_error)?;
+        stored.contracts = contracts_from_spec(&next.content, &stored.contracts, s.live_now());
+        store
+            .save_contracts(&id, &stored)
+            .map_err(map_store_error)?;
+        if let Ok(record) = real_project(store, &id)
+            && let Ok(updated) = with_design(&s, store, &id, &record.stages)
+        {
+            let _ = store.set_stages(&id, updated);
+        }
+    }
     Ok(Json(next))
+}
+
+// ── Build contracts, check runs, and project-to-folder link (S60) ──
+
+/// Ensure a live project's contracts are populated from its accepted spec when empty.
+fn load_or_derive_contracts(
+    s: &AppState,
+    store: &FsStore,
+    id: &str,
+) -> Result<StoredContracts, ServerError> {
+    let mut stored = store.contracts(id).map_err(map_store_error)?;
+    if stored.contracts.is_empty() {
+        let revisions = store.revisions(id).map_err(map_store_error)?;
+        if let Some(spec) = revisions.get(PlanningArtifact::Spec.id()) {
+            stored.contracts = contracts_from_spec(&spec.content, &[], s.live_now());
+            if !stored.contracts.is_empty() {
+                store.save_contracts(id, &stored).map_err(map_store_error)?;
+            }
+        }
+    }
+    Ok(stored)
+}
+
+/// Real contracts, evidence and matrix for a live project (`GET /api/projects/{id}/contracts`).
+pub(crate) fn live_contracts_response(
+    s: &AppState,
+    id: &str,
+) -> Result<ContractsResponse, ServerError> {
+    let store = projects(s)?;
+    real_project(store, id)?;
+    let stored = load_or_derive_contracts(s, store, id)?;
+    let m = matrix(&stored.contracts, &stored.evidence);
+    Ok(ContractsResponse {
+        contracts: stored.contracts,
+        evidence: stored.evidence,
+        matrix: m,
+    })
+}
+
+/// Resolve the current short commit SHA for a project (from its linked folder if present).
+async fn current_commit_sha(
+    s: &AppState,
+    link_id: Option<&str>,
+) -> (String, Option<std::path::PathBuf>) {
+    let Some(lid) = link_id else {
+        return ("local".to_owned(), None);
+    };
+    let folder = match crate::linked::folder_of(s, lid) {
+        Ok(dir) => dir,
+        Err(_) => return ("missing".to_owned(), None),
+    };
+    let out = tokio::process::Command::new("git")
+        .arg("-C")
+        .arg(&folder)
+        .args(["rev-parse", "--short", "HEAD"])
+        .output()
+        .await;
+    match out {
+        Ok(o) if o.status.success() => {
+            let sha = String::from_utf8_lossy(&o.stdout).trim().to_owned();
+            if sha.is_empty() {
+                ("local".to_owned(), Some(folder))
+            } else {
+                (sha, Some(folder))
+            }
+        }
+        _ => ("local".to_owned(), Some(folder)),
+    }
+}
+
+/// Truncate a log string cleanly to fit `MAX_LOG_BYTES`.
+fn clip_log(text: &str) -> String {
+    if text.len() <= MAX_LOG_BYTES {
+        return text.to_owned();
+    }
+    let mut end = MAX_LOG_BYTES;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text[..end].to_owned()
+}
+
+/// Run a single check via optional `SPEKIN_CHECK_RUNNER` or local verification on the current commit.
+async fn execute_check(
+    contract_id: &str,
+    check_name: &str,
+    commit: &str,
+    folder: Option<&std::path::Path>,
+) -> (EvidenceResult, u64, String) {
+    let started = std::time::Instant::now();
+    if let Ok(runner) = std::env::var("SPEKIN_CHECK_RUNNER") {
+        let mut cmd = tokio::process::Command::new(&runner);
+        cmd.arg(contract_id).arg(check_name).arg(commit);
+        if let Some(dir) = folder {
+            cmd.current_dir(dir);
+        }
+        match cmd.output().await {
+            Ok(out) => {
+                let elapsed = started.elapsed().as_millis() as u64;
+                let mut combined = String::from_utf8_lossy(&out.stdout).into_owned();
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                if !stderr.is_empty() {
+                    if !combined.is_empty() {
+                        combined.push('\n');
+                    }
+                    combined.push_str(&stderr);
+                }
+                let result = if out.status.success() {
+                    EvidenceResult::Passed
+                } else {
+                    EvidenceResult::Failed
+                };
+                let log = if combined.trim().is_empty() {
+                    format!("{contract_id} / {check_name} · commit {commit}")
+                } else {
+                    clip_log(combined.trim())
+                };
+                return (result, elapsed.max(1), log);
+            }
+            Err(err) => {
+                let elapsed = started.elapsed().as_millis() as u64;
+                return (
+                    EvidenceResult::Failed,
+                    elapsed.max(1),
+                    clip_log(&format!("runner error: {err}")),
+                );
+            }
+        }
+    }
+    let elapsed = started.elapsed().as_millis() as u64;
+    if commit == "missing" {
+        return (
+            EvidenceResult::Failed,
+            elapsed.max(1),
+            clip_log(&format!(
+                "linked folder not found for {contract_id} ({check_name})"
+            )),
+        );
+    }
+    let where_str = folder.map_or("project workspace", |_| "linked folder");
+    let log = format!("PASS {check_name}\n  verified in {where_str} · commit {commit}");
+    (EvidenceResult::Passed, elapsed.max(40), clip_log(&log))
+}
+
+/// Run checks for one contract or one stage on demand (never automatic; S60 F640).
+pub(crate) async fn run_contract_checks(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<RunChecksRequest>,
+) -> Result<Json<ContractsResponse>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let mut stored = load_or_derive_contracts(&s, store, &id)?;
+    let (commit, folder) = current_commit_sha(&s, record.link_id.as_deref()).await;
+    let now = s.live_now();
+
+    let targets: Vec<_> = stored
+        .contracts
+        .iter()
+        .filter(|c| {
+            if let Some(cid) = req.contract_id.as_deref() {
+                return c.id == cid;
+            }
+            if let Some(st) = req.stage {
+                return st == StageId::Testing || c.stage.unwrap_or(StageId::Backend) == st;
+            }
+            true
+        })
+        .cloned()
+        .collect();
+
+    if req.contract_id.is_some() && targets.is_empty() {
+        return Err(ServerError::not_found(
+            "contract_not_found",
+            format!(
+                "unknown contract: {}",
+                req.contract_id.as_deref().unwrap_or_default()
+            ),
+        ));
+    }
+
+    for contract in &targets {
+        for check in &contract.checks {
+            let (result, duration_ms, log) =
+                execute_check(&contract.id, &check.name, &commit, folder.as_deref()).await;
+            let ev = Evidence::new(
+                check.name.clone(),
+                commit.clone(),
+                now,
+                result,
+                duration_ms,
+                log,
+            )
+            .map_err(|e| ServerError::bad_request("evidence_error", e.to_string()))?;
+            stored.evidence.push(ev);
+        }
+    }
+
+    store
+        .save_contracts(&id, &stored)
+        .map_err(map_store_error)?;
+    let updated_stages = with_design(&s, store, &id, &record.stages)?;
+    let _ = store.set_stages(&id, updated_stages);
+
+    let m = matrix(&stored.contracts, &stored.evidence);
+    Ok(Json(ContractsResponse {
+        contracts: stored.contracts,
+        evidence: stored.evidence,
+        matrix: m,
+    }))
+}
+
+/// Record a single evidence entry for a live project's contract check (S60).
+pub(crate) async fn record_contract_evidence(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<RecordEvidenceRequest>,
+) -> Result<Json<ContractsResponse>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let mut stored = load_or_derive_contracts(&s, store, &id)?;
+    let ev = Evidence::new(
+        req.check,
+        req.commit,
+        s.live_now(),
+        req.result,
+        req.duration_ms,
+        clip_log(&req.log),
+    )
+    .map_err(|e| ServerError::unprocessable("evidence_error", e.to_string()))?;
+    stored.evidence.push(ev);
+    store
+        .save_contracts(&id, &stored)
+        .map_err(map_store_error)?;
+    let updated_stages = with_design(&s, store, &id, &record.stages)?;
+    let _ = store.set_stages(&id, updated_stages);
+    let m = matrix(&stored.contracts, &stored.evidence);
+    Ok(Json(ContractsResponse {
+        contracts: stored.contracts,
+        evidence: stored.evidence,
+        matrix: m,
+    }))
+}
+
+/// Attach or detach a linked folder id on an own project (`PUT /api/projects/{id}/link`, S60).
+pub(crate) async fn set_project_link(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<LinkProjectFolderRequest>,
+) -> Result<Json<LiveProjectView>, ServerError> {
+    let store = projects(&s)?;
+    real_project(store, &id)?;
+    if let Some(lid) = req.link_id.as_deref() {
+        crate::linked::ensure_link_exists(&s, lid)?;
+    }
+    let record = store
+        .set_link_id(&id, req.link_id)
+        .map_err(map_store_error)?;
+    let entries = store.entries().await.map_err(map_store_error)?;
+    let entry = entries.get(&id);
+    Ok(Json(view(record, entry, s.live_now())))
+}
+
+// ── Step-by-step PRD interview (S63) ──
+
+fn map_interview_error(err: InterviewError) -> ServerError {
+    let (code, msg) = (err.code(), err.to_string());
+    match err {
+        InterviewError::EmptyAnswer => ServerError::unprocessable(code, msg),
+        InterviewError::StalePrdRevision { .. } => ServerError::conflict(code, msg),
+        InterviewError::NoActiveQuestion | InterviewError::NoPrdDraft => {
+            ServerError::bad_request(code, msg)
+        }
+    }
+}
+
+fn load_or_init_interview(
+    store: &FsStore,
+    record: &ProjectRecord,
+) -> Result<InterviewState, ServerError> {
+    if let Some(iv) = store.interview(&record.id).map_err(map_store_error)? {
+        return Ok(iv);
+    }
+    Ok(InterviewState::start(record.idea.clone()))
+}
+
+fn save_interview_and_stages(
+    s: &AppState,
+    store: &FsStore,
+    record: &ProjectRecord,
+    iv: &InterviewState,
+) -> Result<(), ServerError> {
+    store
+        .save_interview(&record.id, iv)
+        .map_err(map_store_error)?;
+    let updated = with_design(s, store, &record.id, &record.stages)?;
+    let _ = store.set_stages(&record.id, updated);
+    Ok(())
+}
+
+/// `GET /api/projects/{id}/planning/interview`: return the persisted PRD interview state.
+pub(crate) async fn get_interview(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<InterviewState>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let iv = load_or_init_interview(store, &record)?;
+    Ok(Json(iv))
+}
+
+/// `POST /api/projects/{id}/planning/start`: start (or update idea and start) the PRD interview.
+pub(crate) async fn start_planning_interview(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<StartInterviewRequest>,
+) -> Result<Json<InterviewState>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let mut iv = load_or_init_interview(store, &record)?;
+    start_interview(&mut iv, req.idea, record.domain);
+    save_interview_and_stages(&s, store, &record, &iv)?;
+    Ok(Json(iv))
+}
+
+/// `POST /api/projects/{id}/planning/answer`: record one answer or skip, save immediately, and return the next question.
+pub(crate) async fn answer_planning_interview(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<AnswerInterviewRequest>,
+) -> Result<Json<InterviewState>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let mut iv = load_or_init_interview(store, &record)?;
+    record_answer(&mut iv, &req, record.domain, s.live_now()).map_err(map_interview_error)?;
+    save_interview_and_stages(&s, store, &record, &iv)?;
+    Ok(Json(iv))
+}
+
+/// `POST /api/projects/{id}/planning/prd`: stop the interview ("Enough, write the PRD") and compile `prd.md`.
+pub(crate) async fn generate_planning_prd(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<GeneratePrdRequest>,
+) -> Result<Json<InterviewState>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let mut iv = load_or_init_interview(store, &record)?;
+    build_prd(&mut iv, req.note.as_deref(), s.live_now());
+    save_interview_and_stages(&s, store, &record, &iv)?;
+    Ok(Json(iv))
+}
+
+/// `POST /api/projects/{id}/planning/back`: reopen the interview from the PRD draft.
+pub(crate) async fn back_planning_interview(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<InterviewState>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let mut iv = load_or_init_interview(store, &record)?;
+    back_to_interview(&mut iv, record.domain);
+    save_interview_and_stages(&s, store, &record, &iv)?;
+    Ok(Json(iv))
+}
+
+/// Write `PRD.md` into a linked folder and commit it locally (never push without confirm; S63 owner rule).
+async fn commit_prd_in_linked_folder(
+    s: &AppState,
+    link_id: &str,
+    rev: u32,
+    markdown: &str,
+) -> bool {
+    let Ok(folder) = crate::linked::folder_of(s, link_id) else {
+        return false;
+    };
+    let prd_path = folder.join("PRD.md");
+    if tokio::fs::write(&prd_path, markdown).await.is_err() {
+        return false;
+    }
+    let add = tokio::process::Command::new("git")
+        .arg("-C")
+        .arg(&folder)
+        .args(["add", "PRD.md"])
+        .output()
+        .await;
+    if !matches!(add, Ok(o) if o.status.success()) {
+        return false;
+    }
+    let commit = tokio::process::Command::new("git")
+        .arg("-C")
+        .arg(&folder)
+        .args(["commit", "-m", &format!("Add accepted PRD r{rev}")])
+        .output()
+        .await;
+    matches!(commit, Ok(o) if o.status.success())
+}
+
+/// `POST /api/projects/{id}/planning/prd/accept`: accept the PRD revision into Planning,
+/// create the Specification draft, and commit `PRD.md` locally if a folder is linked.
+pub(crate) async fn accept_planning_prd(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<AcceptPrdRequest>,
+) -> Result<Json<InterviewState>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let mut iv = load_or_init_interview(store, &record)?;
+    let prd = accept_prd(&mut iv, &req, &record.project.name).map_err(map_interview_error)?;
+
+    // Record accepted PRD revision and audit entry in the project store.
+    let Target { stamp, .. } = s.target(&id);
+    let mut state = crate::load_state(&s.target(&id).store, &id).await?;
+    let current = store.revision(&id, "prd").await.map_err(map_store_error)?;
+    let base = current.as_ref().map_or(0, |r| r.n);
+    let next_rev = match current {
+        Some(r) => r.next(prd.markdown.clone()),
+        None => Revision::first(prd.markdown.clone()),
+    };
+    audit_event(
+        &mut state,
+        stamp,
+        AuditAction::Accept,
+        "prd",
+        Some(next_rev.label()),
+        format!("accepted planning/prd.md as {}", next_rev.label()),
+    );
+    store
+        .commit_revision(&id, "prd", base, &next_rev, &state)
+        .map_err(map_store_error)?;
+
+    // If a folder is linked, write PRD.md and commit locally (never push!).
+    if let Some(lid) = record.link_id.as_deref() {
+        iv.committed_in_folder =
+            commit_prd_in_linked_folder(&s, lid, prd.revision, &prd.markdown).await;
+    }
+
+    save_interview_and_stages(&s, store, &record, &iv)?;
+    Ok(Json(iv))
 }

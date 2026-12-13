@@ -1,0 +1,53 @@
+{
+  "board": "S60-live-stages.dc.html",
+  "states": {
+    "front": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/backend" },
+        { "click": "[data-stage=\"frontend\"]" },
+        { "wait": "[data-screen=\"S60\"] .rea-checks" }
+      ]
+    },
+    "states": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/frontend" },
+        { "click": "[data-stage=\"backend\"]" },
+        { "wait": "[data-screen=\"S60\"] .rea-cols3" }
+      ]
+    },
+    "deploy": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/frontend" },
+        { "click": "[data-stage=\"deploy\"]" },
+        { "wait": "[data-screen=\"S60\"] .rea-tl" }
+      ]
+    },
+    "site": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/deploy" },
+        { "click": "button:has-text(\"Set status…\")" },
+        { "wait": "[data-screen=\"S60\"] .rea-states" }
+      ]
+    },
+    "push": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/deploy" },
+        { "click": "button:has-text(\"Push…\")" },
+        { "wait": "[data-screen=\"S60\"] .rea-dlg" }
+      ]
+    },
+    "gone": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/p/meranti-live/deploy?sim=gone" },
+        { "press": "Escape" },
+        { "wait": "[data-screen=\"S60\"] .rea-banner" }
+      ]
+    }
+  }
+}

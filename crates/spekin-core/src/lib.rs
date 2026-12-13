@@ -17,6 +17,7 @@ pub mod frames;
 pub mod genui;
 pub mod github_source;
 pub mod handoff;
+pub mod interview;
 pub mod ledger;
 pub mod linked;
 pub mod live;
@@ -56,8 +57,9 @@ pub use context::{
 };
 pub use contracts::{
     Check, CheckKind, Contract, ContractStatus, Evidence, EvidenceError, EvidenceResult,
-    GateResult, MAX_LOG_BYTES, MatrixRow, OwnerLane, check_status, gate, matrix, sample_contracts,
-    sample_evidence, sample_matrix, status,
+    GateResult, MAX_LOG_BYTES, MatrixRow, OwnerLane, RecordEvidenceRequest, RunChecksRequest,
+    StoredContracts, check_status, contracts_for_stage, contracts_from_spec, contracts_stages,
+    gate, matrix, sample_contracts, sample_evidence, sample_matrix, status,
 };
 pub use design_system::{
     AcceptDesignRequest, AcceptedDesign, ChooseTokenRequest, DESIGN_ARTIFACT, DESIGN_FILE,
@@ -86,6 +88,12 @@ pub use handoff::{
     ManifestLinkReason, ManifestSelection, ManifestSelectionItem, RequiredInput, build_manifest,
     sha256_hex,
 };
+pub use interview::{
+    AcceptPrdRequest, AnswerInterviewRequest, GeneratePrdRequest, InterviewAnswer, InterviewError,
+    InterviewPhase, InterviewQuestion, InterviewState, MAX_INTERVIEW_QUESTIONS, PrdDraft,
+    PrdSection, StartInterviewRequest, accept_prd, back_to_interview, build_prd,
+    build_spec_draft_from_prd, interview_stages, next_question_for, record_answer, start_interview,
+};
 pub use ledger::{
     CRIT_THRESHOLD_PCT, Ledger, LedgerCaps, LedgerEntry, LedgerEntryKind, LedgerError,
     OutsideUsage, Reservation, ReservationStatus, RunEstimate, RunTokens, Settlement,
@@ -107,9 +115,10 @@ pub use linked::{
     site_status_without_check, stage_of_path,
 };
 pub use live::{
-    CheckProjectRequest, IDEA_MAX_CHARS, IDEA_MIN_CHARS, InitProjectRequest, LiveProjectError,
-    LiveProjectView, NAME_MAX_CHARS, ProjectDomain, ProjectDraft, ProjectRecord, check_project,
-    is_project_id, new_project_record, new_project_state,
+    CheckProjectRequest, IDEA_MAX_CHARS, IDEA_MIN_CHARS, InitProjectRequest,
+    LinkProjectFolderRequest, LiveProjectError, LiveProjectView, NAME_MAX_CHARS, ProjectDomain,
+    ProjectDraft, ProjectRecord, check_project, is_project_id, new_project_record,
+    new_project_state,
 };
 pub use model_source::{
     ApiKeyStatus, CapabilityCheckResult, CapabilityError, CapabilityRegistry, ConnectorStatus,

@@ -648,6 +648,30 @@ pub fn router(state: AppState) -> Router {
             get(live::planning).post(live::report_planning),
         )
         .route(
+            "/api/projects/{id}/planning/interview",
+            get(live::get_interview),
+        )
+        .route(
+            "/api/projects/{id}/planning/start",
+            post(live::start_planning_interview),
+        )
+        .route(
+            "/api/projects/{id}/planning/answer",
+            post(live::answer_planning_interview),
+        )
+        .route(
+            "/api/projects/{id}/planning/prd",
+            post(live::generate_planning_prd),
+        )
+        .route(
+            "/api/projects/{id}/planning/prd/accept",
+            post(live::accept_planning_prd),
+        )
+        .route(
+            "/api/projects/{id}/planning/back",
+            post(live::back_planning_interview),
+        )
+        .route(
             "/api/projects/{id}/revisions/{artifact}/accept",
             post(live::accept_revision),
         )
@@ -721,6 +745,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/projects/{id}/usage", get(project_usage))
         .route("/api/projects/{id}/audit", get(project_audit))
         .route("/api/projects/{id}/contracts", get(project_contracts))
+        .route(
+            "/api/projects/{id}/contracts/run",
+            post(live::run_contract_checks),
+        )
+        .route(
+            "/api/projects/{id}/contracts/evidence",
+            post(live::record_contract_evidence),
+        )
+        .route("/api/projects/{id}/link", put(live::set_project_link))
         .route("/api/projects/{id}/delete", post(delete_project))
         .route("/api/projects/{id}/restore", post(restore_project))
         .route("/api/projects/deleted", get(deleted_projects))
@@ -804,8 +837,8 @@ async fn stages(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Vec<Stage>>, ServerError> {
-    let stages = s
-        .target(&id)
+    let target = s.target(&id);
+    let stages = target
         .store
         .stages(&id)
         .await
@@ -813,6 +846,11 @@ async fn stages(
         .ok_or_else(|| {
             ServerError::not_found("project_not_found", format!("unknown project: {id}"))
         })?;
+    if target.live
+        && let Some(store) = s.projects.as_ref()
+    {
+        return Ok(Json(live::with_design(&s, store, &id, &stages)?));
+    }
     Ok(Json(stages))
 }
 
@@ -1090,14 +1128,8 @@ async fn project_contracts(
 ) -> Result<Json<ContractsResponse>, ServerError> {
     let Target { store, live, .. } = s.target(&id);
     load_state(&store, &id).await?;
-    // A real project has no build contracts until a later card makes them; never
-    // the sample's.
     if live {
-        return Ok(Json(ContractsResponse {
-            contracts: Vec::new(),
-            evidence: Vec::new(),
-            matrix: Vec::new(),
-        }));
+        return Ok(Json(live::live_contracts_response(&s, &id)?));
     }
     Ok(Json(ContractsResponse {
         contracts: sample_contracts(),

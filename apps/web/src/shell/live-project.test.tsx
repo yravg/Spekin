@@ -136,33 +136,26 @@ describe('S35 live project (OD-A2)', () => {
     expect(text()).not.toMatch(NO_SAMPLE);
   });
 
-  it('switches stages in place, each with an empty state and a next action', async () => {
+  it('switches stages in place, showing S60 contracts and S63 interview', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ contracts: [], evidence: [], matrix: [] }), { status: 200, headers: { 'content-type': 'application/json' } })));
     await draw('/p/p-1/planning', fake([ready]));
     await click(stageButtons()[3]);
     expect(at).toBe('/p/p-1/frontend');
-    expect(container.querySelector('.sp-doc h2')?.textContent).toBe('Frontend');
-    expect(text()).toContain('Nothing saved for this stage');
-    // Audit F-01: never "Planning comes first"; it names what is missing, in the order work happens.
+    expect(container.querySelector('.rea-h h2')?.textContent).toBe('04 Frontend');
+    // Audit F-01: never "Planning comes first".
     expect(text()).not.toContain('Planning comes first');
-    expect(text()).toContain('An accepted specification. Accept spec.md in Specification first.');
-    await click(button('Go to Specification'));
+    expect(text()).toContain('No Frontend contracts yet');
+    await click(button('Open Specification'));
     expect(at).toBe('/p/p-1/spec');
     await click(stageButtons()[0]);
     expect(at).toBe('/p/p-1/planning');
-    await click(button('Go to Design'));
-    expect(at).toBe('/p/p-1/design');
-    await click(stageButtons()[0]);
-    await click(button('See the agents on this computer'));
-    expect(at).toBe('/p/p-1/usage');
   });
 
-  it('says nothing is saved in Spekin for a project with no idea, draft, frame or run (audit F-03)', async () => {
+  it('says nothing is saved in Spekin for a project with no contracts yet (S60 / audit F-03)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ contracts: [], evidence: [], matrix: [] }), { status: 200, headers: { 'content-type': 'application/json' } })));
     const bare: LiveOpened = { ...ready, project: { ...yard, idea: '' } } as LiveOpened;
     await draw('/p/p-1/frontend', fake([bare]));
-    expect(container.querySelector('[data-gap]')?.getAttribute('data-gap')).toBe('nothing');
-    expect(text()).toContain('Nothing saved in Spekin yet: plan it or link its folder.');
-    await click(button('Link its folder'));
-    expect(at).toBe('/');
+    expect(text()).toContain('Nothing saved in Spekin yet: plan it, or link its folder.');
   });
 
   it('draws the S35 header: Cmd+K, increment, spec revision and the EN/ID switch (audit F-19)', async () => {
@@ -174,19 +167,11 @@ describe('S35 live project (OD-A2)', () => {
     await click([...top.querySelectorAll('.sp-chip')][1]);
     expect(at).toBe('/p/p-1/spec');
     await click(stageButtons()[3]);
-    // The inspector lists the earlier stages; a row is a way back, by keyboard too.
-    const rows = [...container.querySelectorAll('.sp-insp .sp-row')];
-    expect(rows.map((r) => r.querySelector('.nm')?.firstChild?.textContent)).toEqual(['Planning', 'Specification', 'Design']);
-    expect(rows[0]!.getAttribute('tabindex')).toBe('0');
-    await act(async () => rows[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-    expect(at).toBe('/p/p-1/design');
-    await click(stageButtons()[3]);
     await click([...top.querySelectorAll('.sp-lang button')].find((b) => b.textContent === 'ID'));
     expect(stageButtons().map((b) => b.querySelector('.nm')?.textContent)[0]).toBe('01Perencanaan');
-    expect(container.querySelector('.sp-doc h3')?.textContent).toBe('Yang belum ada');
     expect(top.querySelector('.sp-save')?.textContent).toBe('Tersimpan di komputer ini');
     await click([...top.querySelectorAll('.sp-lang button')].find((b) => b.textContent === 'EN'));
-    expect(container.querySelector('.sp-doc h3')?.textContent).toBe('What is missing');
+    expect(stageButtons().map((b) => b.querySelector('.nm')?.textContent)[0]).toBe('01Planning');
   });
 
   it('draws the chat and the frames on Design, and the meter follows the credits of each run', async () => {

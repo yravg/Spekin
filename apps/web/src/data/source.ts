@@ -69,9 +69,11 @@ import type {
 export type * from '@spekin/sample';
 
 export const SAMPLE_PROJECT_ID = 'meranti-yard';
+/** Second fictional sample project for S60 (live stages 04-08) and S63 (PRD interview) pixel gates. */
+export const REAL_SAMPLE_PROJECT_ID = 'meranti-live';
 /** One of the sample's made-up projects. A live project's id is a UUID, so none of these is real. */
 export const isSampleProjectId = (id: string): boolean =>
-  id === SAMPLE_PROJECT_ID || id === sampleModule.INTAKE_NEW.slug || sampleModule.INTAKE_PROJECTS.some((p) => p.id === id);
+  id === SAMPLE_PROJECT_ID || id === REAL_SAMPLE_PROJECT_ID || id === sampleModule.INTAKE_NEW.slug || sampleModule.INTAKE_PROJECTS.some((p) => p.id === id);
 
 /** Everything the boards draw that has no API yet. Identical in both modes. */
 export type SampleSurface = typeof sampleModule;

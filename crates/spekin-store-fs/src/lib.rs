@@ -37,8 +37,9 @@ use async_trait::async_trait;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use spekin_core::{
-    AuditLog, DraftMark, GENESIS_HASH, Project, ProjectEntry, ProjectRecord, ProjectState,
-    Reference, Revision, SkillLibrary, Stage, Store, StoreError, StoreSeed, is_project_id,
+    AuditLog, DraftMark, GENESIS_HASH, InterviewState, Project, ProjectEntry, ProjectRecord,
+    ProjectState, Reference, Revision, SkillLibrary, Stage, Store, StoreError, StoreSeed,
+    StoredContracts, is_project_id,
 };
 
 mod docs;
@@ -52,6 +53,8 @@ const LIBRARY_FILE: &str = "library.json";
 const SKILLS_AUDIT_FILE: &str = "skills-audit.json";
 const REFERENCES_FILE: &str = "references.json";
 const DESIGN_DRAFT_FILE: &str = "design-draft.json";
+const CONTRACTS_FILE: &str = "contracts.json";
+const INTERVIEW_FILE: &str = "interview.json";
 
 /// `state.json`: one file, so a revision and the state commit together.
 #[derive(Serialize, Deserialize)]
@@ -255,6 +258,59 @@ impl FsStore {
         Ok(record)
     }
 
+    /// Attach or detach a linked folder id on a stored project record (S60).
+    pub fn set_link_id(
+        &self,
+        id: &str,
+        link_id: Option<String>,
+    ) -> Result<ProjectRecord, StoreError> {
+        let _guard = self.guard();
+        let mut record = self
+            .read_record(id)?
+            .ok_or_else(|| StoreError::NotFound(format!("project: {id}")))?;
+        if record.link_id != link_id {
+            record.link_id = link_id;
+            self.write(&self.writable_dir(id)?.join(PROJECT_FILE), &record)?;
+        }
+        Ok(record)
+    }
+
+    /// Read stored build contracts and check evidence for a real project (S60).
+    pub fn contracts(&self, id: &str) -> Result<StoredContracts, StoreError> {
+        let _guard = self.guard();
+        let Some(dir) = self.project_dir(id) else {
+            return Ok(StoredContracts::default());
+        };
+        Ok(self.read(&dir.join(CONTRACTS_FILE))?.unwrap_or_default())
+    }
+
+    /// Persist build contracts and check evidence for a real project (S60).
+    pub fn save_contracts(&self, id: &str, stored: &StoredContracts) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        if self.read_record(id)?.is_none() {
+            return Err(StoreError::NotFound(format!("project: {id}")));
+        }
+        self.write(&self.writable_dir(id)?.join(CONTRACTS_FILE), stored)
+    }
+
+    /// Read the persisted PRD interview state for a real project (S63).
+    pub fn interview(&self, id: &str) -> Result<Option<InterviewState>, StoreError> {
+        let _guard = self.guard();
+        let Some(dir) = self.project_dir(id) else {
+            return Ok(None);
+        };
+        self.read(&dir.join(INTERVIEW_FILE))
+    }
+
+    /// Persist the PRD interview state for a real project (S63).
+    pub fn save_interview(&self, id: &str, state: &InterviewState) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        if self.read_record(id)?.is_none() {
+            return Err(StoreError::NotFound(format!("project: {id}")));
+        }
+        self.write(&self.writable_dir(id)?.join(INTERVIEW_FILE), state)
+    }
+
     /// Store the next revision of an artifact, its first one included (`base` 0), together
     /// with the state that carries its audit entry. One write: a refusal changes nothing.
     pub fn commit_revision(
@@ -290,6 +346,7 @@ impl FsStore {
             domain: None,
             idea: String::new(),
             created_at: 0,
+            link_id: None,
         };
         self.write(&dir.join(PROJECT_FILE), &record)?;
         self.write(

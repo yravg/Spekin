@@ -25,6 +25,7 @@ fn contract(id: &str, changed_at: i64, checks: Vec<Check>) -> Contract {
         title: format!("{id}: requirement"),
         changed_at,
         checks,
+        stage: None,
     }
 }
 

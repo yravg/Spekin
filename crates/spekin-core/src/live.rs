@@ -93,6 +93,19 @@ pub struct ProjectRecord {
     /// UTC Unix seconds.
     #[ts(type = "number")]
     pub created_at: Timestamp,
+    /// Optional linked folder id (`/api/links/{link_id}`) attached to this own project (S60).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub link_id: Option<String>,
+}
+
+/// Body of `PUT /api/projects/{id}/link`: attach or detach a linked folder on an own project (S60).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LinkProjectFolderRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub link_id: Option<String>,
 }
 
 impl ProjectRecord {
@@ -220,6 +233,7 @@ pub fn new_project_record(
         domain: request.domain,
         idea,
         created_at: now,
+        link_id: None,
     })
 }
 

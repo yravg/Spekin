@@ -43,8 +43,15 @@ import type {
   GenUiValidation,
   HeldUpdate,
   InitProjectRequest,
+  AcceptPrdRequest,
+  AnswerInterviewRequest,
+  GeneratePrdRequest,
+  InterviewState,
+  StartInterviewRequest,
   LibrarySkill,
+  LinkProjectFolderRequest,
   LiveProjectView,
+  RunChecksRequest,
   Manifest,
   MatrixRow,
   ModelCapability,
@@ -1477,4 +1484,62 @@ export async function downloadBundle(kind: BundleKind, projectId: string, req: S
 /** Records that the agent prompt of a hand-off was copied. */
 export function recordHandoffCopy(projectId: string, req: SealHandoffRequest, options: ApiOptions = {}): Promise<BundleView> {
   return bundleView(`${projectUrl(projectId, options)}/handoff/copied`, req, options.signal);
+}
+
+/** S60: Run contract checks on demand for one contract or stage, returning updated contracts and evidence. */
+export async function runContractChecks(projectId: string, req: RunChecksRequest, options: ApiOptions = {}): Promise<ContractsResponse> {
+  const url = `${projectUrl(projectId, options)}/contracts/run`;
+  const value = await postJson(url, req, options.signal);
+  if (!isContractsResponse(value)) throw new ApiError('shape', `API contracts/run body is not a ContractsResponse: ${url}`, { url });
+  return value;
+}
+
+/** S60: Attach or detach a linked folder on an own project. */
+export async function setProjectLink(projectId: string, req: LinkProjectFolderRequest, options: ApiOptions = {}): Promise<LiveProjectView> {
+  const url = `${projectUrl(projectId, options)}/link`;
+  const value = await putJson(url, req, options.signal);
+  return value as LiveProjectView;
+}
+
+/** S63: Fetch persisted PRD interview state for a real project. */
+export async function fetchInterview(projectId: string, options: ApiOptions = {}): Promise<InterviewState> {
+  const url = `${projectUrl(projectId, options)}/planning/interview`;
+  const res = await getJson(url, options.signal);
+  if (!res.found) throw new ApiError('http', `Interview not found: ${url}`, { url, status: 404 });
+  return res.value as InterviewState;
+}
+
+/** S63: Start (or update idea and start) the PRD interview. */
+export async function startInterviewRun(projectId: string, req: StartInterviewRequest = {}, options: ApiOptions = {}): Promise<InterviewState> {
+  const url = `${projectUrl(projectId, options)}/planning/start`;
+  const value = await postJson(url, req, options.signal);
+  return value as InterviewState;
+}
+
+/** S63: Record one answer (or skip) and advance to the next question. */
+export async function answerInterview(projectId: string, req: AnswerInterviewRequest, options: ApiOptions = {}): Promise<InterviewState> {
+  const url = `${projectUrl(projectId, options)}/planning/answer`;
+  const value = await postJson(url, req, options.signal);
+  return value as InterviewState;
+}
+
+/** S63: Stop the interview ("Enough, write the PRD") and compile prd.md. */
+export async function generatePrd(projectId: string, req: GeneratePrdRequest = {}, options: ApiOptions = {}): Promise<InterviewState> {
+  const url = `${projectUrl(projectId, options)}/planning/prd`;
+  const value = await postJson(url, req, options.signal);
+  return value as InterviewState;
+}
+
+/** S63: Accept the PRD draft into Planning and Specification (commits PRD.md locally if linked). */
+export async function acceptPrdDraft(projectId: string, req: AcceptPrdRequest = {}, options: ApiOptions = {}): Promise<InterviewState> {
+  const url = `${projectUrl(projectId, options)}/planning/prd/accept`;
+  const value = await postJson(url, req, options.signal);
+  return value as InterviewState;
+}
+
+/** S63: Reopen the interview from the PRD draft. */
+export async function backToInterview(projectId: string, options: ApiOptions = {}): Promise<InterviewState> {
+  const url = `${projectUrl(projectId, options)}/planning/back`;
+  const value = await postJson(url, {}, options.signal);
+  return value as InterviewState;
 }

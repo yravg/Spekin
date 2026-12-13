@@ -6,7 +6,8 @@ import { liveChat, type LiveChat } from '../data/chat';
 import { liveProjects, type LiveOpened, type LiveProjects } from '../data/live';
 import { odClient, type OdClient } from '../data/od';
 import { odRunClient, type OdRunClient } from '../data/od-run';
-import { isStageId, SAMPLE_PROJECT_ID, type DataMode, type SampleStage, type StageId } from '../data/source';
+import { isStageId, REAL_SAMPLE_PROJECT_ID, SAMPLE_PROJECT_ID, type DataMode, type SampleStage, type StageId } from '../data/source';
+import { LiveContractsStage, LiveDeploymentStage } from '../stages/LiveStageScreen';
 import { LiveHandoffScreen } from '../delivery/LiveHandoffScreen';
 import { LiveExportScreen } from '../export/LiveExportScreen';
 import type { LiveReferences } from '../intake/live-references';
@@ -22,6 +23,7 @@ import type { LiveStyle } from '../style/live-style';
 import { LiveAgentsCard, LiveCliUsageCard } from '../models/LiveAgents';
 import { ARTIFACTS, livePlanning, type LivePlanning } from '../planning/live-planning';
 import { LivePlanningScreen } from '../planning/LivePlanningScreen';
+import { LivePrdInterviewScreen } from '../planning/LivePrdInterviewScreen';
 import { DOMAINS } from '../projects/ProjectsHome';
 import { Btn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
@@ -43,8 +45,9 @@ import { ScreenChip } from '../workspace/ScreenChip';
 
 export type LiveView = 'stage' | 'usage';
 
-/** In live mode every project is a real one, except the sample the Rust server is seeded with. */
-export const isLiveProject = (mode: DataMode, id: string) => mode === 'api' && id !== SAMPLE_PROJECT_ID;
+/** In live mode every project is a real one, except the seeded sample projects. */
+export const isLiveProject = (mode: DataMode, id: string) =>
+  mode === 'api' && id !== SAMPLE_PROJECT_ID && id !== REAL_SAMPLE_PROJECT_ID;
 
 /** The one sentence for a project with nothing saved in Spekin (audit F-03). */
 export const NOTHING_SAVED = WORDS.en.nothingSaved;
@@ -151,7 +154,7 @@ export function LiveProjectShell({
   engine = odClient,
   chats = liveChat,
   choices = odRunClient,
-  plannings = livePlanning,
+  plannings,
   design = {},
 }: {
   view?: LiveView;
@@ -200,7 +203,9 @@ export function LiveProjectShell({
   const chat = chats(id);
   const chatUsage = useSyncExternalStore(chat.subscribe, () => chat.state().usage);
   // The project's planning: it keeps the stage bar true on every screen, also while a run goes on.
-  const planning = plannings(id);
+  const planningStore = plannings ?? livePlanning;
+  const legacyPlanning = plannings !== undefined;
+  const planning = planningStore(id);
   const plan = useSyncExternalStore(planning.subscribe, planning.state);
   const openedId = state.at === 'opened' && state.opened.state === 'ready' ? state.opened.project.id : null;
   useEffect(() => {
@@ -534,8 +539,14 @@ export function LiveProjectShell({
             <LiveExportScreen key={project.id} projectId={project.id} banner={banner} />
           ) : stage.id === 'design' ? (
             <LiveDesignStage key={project.id} project={project} chat={chat} banner={banner} />
+          ) : stage.id === 'planning' && artifact === 'interview' && !legacyPlanning ? (
+            <LivePrdInterviewScreen key={project.id} project={project} chat={chat} banner={banner} onStagesChanged={() => void read()} />
           ) : planned ? (
             <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />
+          ) : stage.id === 'deploy' ? (
+            <LiveDeploymentStage key={project.id} project={project} chat={chat} banner={banner} onProjectUpdated={() => void read()} />
+          ) : stage.id === 'frontend' || stage.id === 'backend' || stage.id === 'integration' || stage.id === 'testing' ? (
+            <LiveContractsStage key={project.id + ':' + stage.id} project={project} stage={stage.id} chat={chat} banner={banner} onStagesChanged={() => void read()} />
           ) : (
             <section className="sp-main" aria-label="Work area">
               {banner}

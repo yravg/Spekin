@@ -22,4 +22,8 @@ domain: ProjectDomain | null, idea: string,
 /**
  * UTC Unix seconds.
  */
-created_at: number, };
+created_at: number, 
+/**
+ * Optional linked folder id (`/api/links/{link_id}`) attached to this own project (S60).
+ */
+link_id?: string, };

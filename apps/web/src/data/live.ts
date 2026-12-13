@@ -18,6 +18,8 @@ export interface LiveProject {
   stages: Stage[];
   /** Whole days left to restore a deleted project; 0 otherwise. */
   daysLeft: number;
+  /** Optional linked folder id (`/api/links/{linkId}`) attached to this own project (S60). */
+  linkId?: string | null;
 }
 
 export interface LiveList {
@@ -75,6 +77,7 @@ function join(p: OdProject, view: LiveProjectView | undefined): LiveProject {
     createdAt: p.createdAt,
     stages: view?.record.stages ?? [],
     daysLeft: view?.days_left ?? 0,
+    linkId: view?.record.link_id ?? null,
   };
 }
 

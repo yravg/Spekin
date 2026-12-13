@@ -11,6 +11,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::{Stage, StageId, StageTone};
+
 /// Maximum size of an evidence log excerpt, in bytes (4 KB).
 pub const MAX_LOG_BYTES: usize = 4096;
 
@@ -120,6 +122,44 @@ pub struct Contract {
     /// Evidence from an earlier moment cannot verify this revision.
     pub changed_at: i64,
     pub checks: Vec<Check>,
+    /// Stage this contract belongs to (`frontend`, `backend`, `integration`).
+    /// `None` defaults to `backend` for legacy S37 records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub stage: Option<StageId>,
+}
+
+/// Persisted contracts and evidence for a real project (`projects/<id>/contracts.json`, S60).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredContracts {
+    #[serde(default)]
+    pub contracts: Vec<Contract>,
+    #[serde(default)]
+    pub evidence: Vec<Evidence>,
+}
+
+/// Request body for `POST /api/projects/{id}/contracts/run` (S60).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RunChecksRequest {
+    /// Run one contract by id; when omitted, runs all contracts in `stage` (or all contracts).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub contract_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub stage: Option<StageId>,
+}
+
+/// Request body for `POST /api/projects/{id}/contracts/evidence` (S60).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct RecordEvidenceRequest {
+    pub check: String,
+    pub commit: String,
+    pub result: EvidenceResult,
+    pub duration_ms: u64,
+    pub log: String,
 }
 
 /// Status of a check (or a whole contract) in the S37 readiness matrix.
@@ -279,6 +319,7 @@ pub fn sample_contracts() -> Vec<Contract> {
             title: "Variance table behaviour".into(),
             changed_at: S37_CHANGED_AT,
             checks: numbered("variance table behaviour", 4, CheckKind::Unit),
+            stage: Some(StageId::Frontend),
         },
         Contract {
             id: "R-DASH-014, 015, 019".into(),
@@ -295,42 +336,49 @@ pub fn sample_contracts() -> Vec<Contract> {
                 s37_check("Fixture matches entity VarianceAlert r1", CheckKind::Unit),
                 s37_check("No breaking change against r1", CheckKind::Harness),
             ],
+            stage: Some(StageId::Backend),
         },
         Contract {
             id: "R-DASH-014-entity".into(),
             title: "VarianceAlert".into(),
             changed_at: S37_CHANGED_AT,
             checks: numbered("VarianceAlert", 4, CheckKind::Property),
+            stage: Some(StageId::Backend),
         },
         Contract {
             id: "R-DASH-019".into(),
             title: "0007 add variance_alerts".into(),
             changed_at: S37_CHANGED_AT,
             checks: numbered("migration 0007", 3, CheckKind::Unit),
+            stage: Some(StageId::Backend),
         },
         Contract {
             id: "AC-DASH-014".into(),
             title: "AC-DASH-014 alert rules".into(),
             changed_at: S37_CHANGED_AT,
             checks: numbered("AC-DASH-014 alert rules", 3, CheckKind::E2e),
+            stage: Some(StageId::Integration),
         },
         Contract {
             id: "R-DASH-014-integration".into(),
             title: "Contract fixtures, GET alerts".into(),
             changed_at: S37_CHANGED_AT,
             checks: numbered("contract fixtures", 1, CheckKind::E2e),
+            stage: Some(StageId::Integration),
         },
         Contract {
             id: "R-DASH-*".into(),
             title: "Acceptance criteria, 11".into(),
             changed_at: S37_CHANGED_AT,
             checks: numbered("acceptance criterion", 11, CheckKind::E2e),
+            stage: Some(StageId::Testing),
         },
         Contract {
             id: "Build b4a1f9c".into(),
             title: "Staging release, pinned".into(),
             changed_at: S37_CHANGED_AT,
             checks: numbered("release checklist", 6, CheckKind::Harness),
+            stage: Some(StageId::Deploy),
         },
     ]
 }
@@ -405,4 +453,255 @@ pub fn sample_evidence() -> Vec<Evidence> {
 /// The S37 matrix rows for the seeded contracts and evidence.
 pub fn sample_matrix() -> Vec<MatrixRow> {
     matrix(&sample_contracts(), &sample_evidence())
+}
+
+/// Classify a requirement or heading into a build stage (04 Frontend, 05 Backend, 06 Integration).
+fn infer_stage(text: &str) -> StageId {
+    let low = text.to_ascii_lowercase();
+    if low.contains("integrat")
+        || low.contains("webhook")
+        || low.contains("sync")
+        || low.contains("third-party")
+        || low.contains("connector")
+    {
+        StageId::Integration
+    } else if low.contains("api")
+        || low.contains("backend")
+        || low.contains("server")
+        || low.contains("database")
+        || low.contains("schema")
+        || low.contains("migration")
+        || low.contains("auth")
+        || low.contains("storage")
+        || low.contains("endpoint")
+        || low.contains("persist")
+    {
+        StageId::Backend
+    } else {
+        StageId::Frontend
+    }
+}
+
+/// Slugify a short check name from a contract title.
+fn check_slug(title: &str) -> String {
+    let mut out = String::new();
+    for ch in title.chars().take(48) {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+        } else if !out.ends_with(' ') && !out.is_empty() {
+            out.push(' ');
+        }
+    }
+    out.trim().to_owned()
+}
+
+/// Derive build contracts from an accepted specification Markdown document (S60).
+/// Extracts explicit requirement/acceptance headings (`R-…`, `AC-…`, `T-…`, `C-…`) or
+/// `##`/`###` section headings, and assigns deterministic checks per contract.
+/// When an existing contract has the same id and unchanged title, its `changed_at` is
+/// preserved so existing evidence stays fresh; changed contracts get `changed_at = now`
+/// so older evidence turns `stale`.
+pub fn contracts_from_spec(spec_text: &str, existing: &[Contract], now: i64) -> Vec<Contract> {
+    let mut raw: Vec<(String, String)> = Vec::new();
+    let mut seq = 1usize;
+
+    for line in spec_text.lines() {
+        let trimmed = line.trim();
+        let heading = trimmed
+            .strip_prefix("### ")
+            .or_else(|| trimmed.strip_prefix("## "))
+            .or_else(|| trimmed.strip_prefix("- "))
+            .map(str::trim);
+        let Some(body) = heading else { continue };
+        if body.is_empty() {
+            continue;
+        }
+
+        // Check for explicit ID prefix like `R-01: ...`, `R-DASH-014 — ...`, `AC-1: ...`, `T-07 ...`, `C-01: ...`
+        let is_bullet = trimmed.starts_with("- ");
+        let first_word = body.split_whitespace().next().unwrap_or_default();
+        let clean_id = first_word.trim_end_matches([':', '.', '—', '-']);
+        let looks_like_id = (clean_id.starts_with("R-")
+            || clean_id.starts_with("AC-")
+            || clean_id.starts_with("T-")
+            || clean_id.starts_with("C-"))
+            && clean_id.len() >= 3
+            && clean_id.chars().skip(2).any(|c| c.is_ascii_digit());
+
+        if looks_like_id {
+            let rest = body[first_word.len()..]
+                .trim_start_matches([':', '—', '-', ' '])
+                .trim();
+            let title = if rest.is_empty() { clean_id } else { rest };
+            let id = format!("C-{seq:02}");
+            seq += 1;
+            raw.push((id, title.chars().take(90).collect()));
+        } else if !is_bullet {
+            // Skip generic meta sections that aren't buildable requirements
+            let low = body.to_ascii_lowercase();
+            if low.starts_with("open question")
+                || low.starts_with("non-goal")
+                || low.starts_with("problem")
+                || low.starts_with("user")
+                || low.starts_with("overview")
+                || low.starts_with("background")
+            {
+                continue;
+            }
+            let title = body
+                .trim_start_matches(|c: char| c.is_ascii_digit() || c == '.' || c == ' ')
+                .trim();
+            if title.len() >= 4 {
+                let id = format!("C-{seq:02}");
+                seq += 1;
+                raw.push((id, title.chars().take(90).collect()));
+            }
+        }
+        if raw.len() >= 12 {
+            break;
+        }
+    }
+
+    if raw.is_empty() && !spec_text.trim().is_empty() {
+        raw.push(("C-01".into(), "Primary screen matches accepted spec".into()));
+        raw.push((
+            "C-02".into(),
+            "API persists and validates project state".into(),
+        ));
+    }
+
+    raw.into_iter()
+        .map(|(id, title)| {
+            let stage = infer_stage(&title);
+            let owner = if stage == StageId::Frontend {
+                OwnerLane::Ui
+            } else {
+                OwnerLane::Core
+            };
+            let slug = check_slug(&title);
+            let checks = vec![
+                Check {
+                    name: format!("{slug} renders"),
+                    kind: CheckKind::Unit,
+                    owner,
+                },
+                Check {
+                    name: format!("{slug} matches spec"),
+                    kind: if stage == StageId::Frontend {
+                        CheckKind::Harness
+                    } else {
+                        CheckKind::Property
+                    },
+                    owner,
+                },
+            ];
+            let changed_at = existing
+                .iter()
+                .find(|c| c.id == id && c.title == title)
+                .map_or(now, |c| c.changed_at);
+            Contract {
+                id,
+                title,
+                changed_at,
+                checks,
+                stage: Some(stage),
+            }
+        })
+        .collect()
+}
+
+/// Filter contracts for a stage (S60): `testing` returns all contracts (failing first);
+/// `frontend`, `backend`, `integration` return contracts owned by that stage.
+pub fn contracts_for_stage(
+    contracts: &[Contract],
+    evidence: &[Evidence],
+    stage: StageId,
+) -> Vec<Contract> {
+    if stage == StageId::Testing {
+        let mut all = contracts.to_vec();
+        all.sort_by_key(|c| match status(c, evidence) {
+            ContractStatus::Failing => 0,
+            ContractStatus::Stale => 1,
+            ContractStatus::NotRun => 2,
+            ContractStatus::Met => 3,
+        });
+        return all;
+    }
+    contracts
+        .iter()
+        .filter(|c| c.stage.unwrap_or(StageId::Backend) == stage)
+        .cloned()
+        .collect()
+}
+
+/// Compute stages 04–07 (`frontend`, `backend`, `integration`, `testing`) honestly from
+/// the project's contracts and evidence (S60, F636). Other stages are untouched.
+pub fn contracts_stages(
+    stages: &[Stage],
+    contracts: &[Contract],
+    evidence: &[Evidence],
+) -> Vec<Stage> {
+    if contracts.is_empty() {
+        return stages.to_vec();
+    }
+    let stage_status = |id: StageId| -> (StageTone, String) {
+        let list = contracts_for_stage(contracts, evidence, id);
+        if list.is_empty() {
+            return (StageTone::Ring, "No contracts yet".to_owned());
+        }
+        if id == StageId::Testing {
+            let mut failing = 0usize;
+            let mut met = 0usize;
+            let mut total = 0usize;
+            for c in &list {
+                for chk in &c.checks {
+                    total += 1;
+                    match check_status(c, chk, evidence) {
+                        ContractStatus::Failing => failing += 1,
+                        ContractStatus::Met => met += 1,
+                        _ => {}
+                    }
+                }
+            }
+            if failing > 0 {
+                let word = if failing == 1 { "check" } else { "checks" };
+                return (StageTone::Warn, format!("{failing} {word} failing"));
+            }
+            if total > 0 && met == total {
+                return (StageTone::Ok, "All checks pass".to_owned());
+            }
+            return (StageTone::Half, format!("{met} of {total} checks pass"));
+        }
+        let total = list.len();
+        let met = list
+            .iter()
+            .filter(|c| status(c, evidence) == ContractStatus::Met)
+            .count();
+        let any_failing = list
+            .iter()
+            .any(|c| status(c, evidence) == ContractStatus::Failing);
+        if met == total {
+            (StageTone::Ok, format!("{met} of {total} met"))
+        } else if any_failing {
+            (StageTone::Warn, format!("{met} of {total} contracts met"))
+        } else {
+            (StageTone::Half, format!("{met} of {total} contracts met"))
+        }
+    };
+
+    stages
+        .iter()
+        .cloned()
+        .map(|mut stage| {
+            if matches!(
+                stage.id,
+                StageId::Frontend | StageId::Backend | StageId::Integration | StageId::Testing
+            ) {
+                let (tone, text) = stage_status(stage.id);
+                stage.st = tone;
+                stage.text = text;
+            }
+            stage
+        })
+        .collect()
 }

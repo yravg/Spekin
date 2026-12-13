@@ -5,7 +5,8 @@ import { ProjectsHome } from './projects/ProjectsHome';
 import { SignInScreen } from './auth/SignInScreen';
 import { InterviewScreen } from './interview/InterviewScreen';
 import { NotFound } from './shell/NotFound';
-import { dataMode, isSampleProjectId, SAMPLE_PROJECT_ID, type StageId } from './data/source';
+import { dataMode, isSampleProjectId, REAL_SAMPLE_PROJECT_ID, SAMPLE_PROJECT_ID, type StageId } from './data/source';
+import { RealSampleShell } from './stages/RealSampleShell';
 import { LiveProjectsHome, type LiveHomeView } from './projects/LiveProjectsHome';
 import { odOwnsHome, SPEKIN_HOME } from './home-path';
 import { isLiveProject, LiveProjectShell, type LiveView } from './shell/LiveProjectShell';
@@ -31,8 +32,8 @@ function PlanningRoute() {
 // computer"): Meranti Yard opens the sample screens over the Rust server's seeded sample, and any other
 // demo id opens Meranti Yard, the same as its card does in sample mode. Sample mode is unchanged.
 const live = dataMode() === 'api';
-/** A demo card other than Meranti Yard: the sample draws only Meranti Yard's screens. */
-const demoElsewhere = (id: string) => live && id !== SAMPLE_PROJECT_ID && isSampleProjectId(id);
+/** A demo card other than Meranti Yard / Meranti Live: the sample draws only those two. */
+const demoElsewhere = (id: string) => live && id !== SAMPLE_PROJECT_ID && id !== REAL_SAMPLE_PROJECT_ID && isSampleProjectId(id);
 const DEMO_HOME = '/p/' + SAMPLE_PROJECT_ID + '/design';
 const home = (view: LiveHomeView & ('home' | 'all' | 'first')) =>
   live ? <LiveProjectsHome key={view} initialView={view} /> : <ProjectsHome initialView={view} />;
@@ -49,6 +50,7 @@ const sampleOnly = (element: ReactElement) => (live ? <Navigate to={SPEKIN_HOME}
 
 function ProjectRoute({ view, stage, children }: { view?: LiveView; stage?: StageId; children: ReactElement }) {
   const { project = '' } = useParams();
+  if (project === REAL_SAMPLE_PROJECT_ID) return <RealSampleShell stage={stage} />;
   if (demoElsewhere(project)) return <Navigate to={DEMO_HOME} replace />;
   return isLiveProject(dataMode(), project) ? <LiveProjectShell view={view} stage={stage} /> : children;
 }

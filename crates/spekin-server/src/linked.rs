@@ -961,7 +961,7 @@ pub(crate) async fn pick() -> Result<Json<FolderPick>, ServerError> {
     }))
 }
 
-fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> {
+pub(crate) fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> {
     let store = registry(s)?;
     let link = load(&store, id)?;
     let folder = PathBuf::from(&link.path);
@@ -973,6 +973,13 @@ fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> {
         ));
     }
     Ok(folder)
+}
+
+/// Check that a linked folder record exists (even if its folder on disk is currently missing).
+pub(crate) fn ensure_link_exists(s: &AppState, id: &str) -> Result<(), ServerError> {
+    let store = registry(s)?;
+    load(&store, id)?;
+    Ok(())
 }
 
 /// One record, or a 404.

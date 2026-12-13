@@ -25,6 +25,8 @@ export function TopBar(props: {
   usagePct?: number;
   /** S58: the screen number shown after the project name (its name in the tooltip and the tab title). */
   screen?: string;
+  /** Spec badge suffix after `project.spec` (default `'accepted'`; S63 uses `'yet'` or `'draft'`). */
+  specStatus?: string;
 }) {
   const { project, usage, save, busy } = props;
   const pct = props.usagePct ?? Math.round((usage.used / usage.cap) * 100);
@@ -49,7 +51,8 @@ export function TopBar(props: {
         <button type="button" className="sp-chip" data-does="Opens the accepted spec revision and its history (S07); never edits it" data-feature="F103" onClick={props.onOpenSpec}>
           <Icon name="lock" size={12} />
           <span className="k">Spec</span>
-          <span className="r">{project.spec}</span>accepted
+          <span className="r">{project.spec}</span>
+          {props.specStatus ?? 'accepted'}
         </button>
       </div>
       <span className="sp-fill" />
