@@ -35,6 +35,7 @@ import { InspectorRow } from './Inspector';
 import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
 import { StageColumn, AboutStage, ReadinessInspector } from '../stage-layout/StageMain';
 import { StageHost, type OlderView } from '../stage-layout/StageHost';
+import { LiveRunChat } from './LiveChatParts';
 import { designPath } from './designPath';
 import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import { STAGE_SCREEN } from '../stage-layout/stage-data';
@@ -605,7 +606,18 @@ export function LiveProjectShell({
             </section>
           ) : filesAsked ? (
             <>
-              <StageColumn>{about}</StageColumn>
+              {/* The same left column as every stage: About this stage, then the stage chat (Aside review, 14 Dec). */}
+              <LiveRunChat
+                scope="planning"
+                chat={chat}
+                projectId={project.id}
+                title={w.stageNames[stage.id] + ' chat'}
+                sub="this stage only"
+                placeholder={'Ask about ' + w.stageNames[stage.id] + '…'}
+                intro={'No messages in ' + w.stageNames[stage.id] + ' yet. Ask about this stage or one of its files.'}
+                onSubmit={(text) => chat.send(text)}
+                onResend={(text) => void chat.send(text)}
+              />
               <StageHost label={w.stageNames[stage.id]} banner={banner} checklist={upstream} views={olderViews} />
             </>
           ) : stage.id === 'design' && asked === 'handoff' ? (

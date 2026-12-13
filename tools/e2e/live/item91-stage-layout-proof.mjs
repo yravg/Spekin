@@ -62,6 +62,13 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
           unlink: [...document.querySelectorAll('[data-feature="F722"] button')].some((b) => b.textContent.trim() === 'Unlink'),
           linked: Boolean(document.querySelector('.spk-path code')),
           shared: Boolean(document.querySelector('[data-source] .spk-stage-main')),
+          // One left column on every type: the stage chat holding About this stage (F720), above the work at 390.
+          column: Boolean(document.querySelector('[data-source] .sp-chat [data-feature="F720"]')),
+          columnFirst: (() => {
+            const a = document.querySelector('[data-source] .sp-chat')?.getBoundingClientRect();
+            const b = document.querySelector('[data-source] .spk-stage-main')?.getBoundingClientRect();
+            return Boolean(a && b && (window.innerWidth >= 1024 ? a.left < b.left : a.top < b.top));
+          })(),
           sw: document.documentElement.scrollWidth,
           iw: window.innerWidth,
         };
@@ -79,6 +86,8 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
       if (!phoneOwn && m.missing.length) fail(`${tag}: missing parts ${m.missing.join(', ')}`);
       if (!phoneOwn && t.kind === 'linked' && !m.refresh) fail(`${tag}: no Refresh / Unlink (F722)`);
       if (!phoneOwn && !m.shared) fail(`${tag}: not the shared stage view (no .spk-stage-main)`);
+      if (!phoneOwn && !m.column) fail(`${tag}: the left column is not the stage chat with About (F720)`);
+      if (!phoneOwn && !m.columnFirst) fail(`${tag}: the left column is not before the work`);
       if (!phoneOwn && t.kind !== 'demo' && m.linked && !m.unlink) fail(`${tag}: a folder is linked but there is no Unlink (F722)`);
       if (m.sw > m.iw + 2) fail(`${tag}: horizontal overflow ${m.sw} > ${m.iw}`);
       if (errors.length) fail(`${tag}: ${errors.length} errors: ${errors.slice(0, 2).join(' | ')}`);
