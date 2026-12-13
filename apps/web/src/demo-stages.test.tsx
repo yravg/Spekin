@@ -71,3 +71,26 @@ describe('every stage of a demo project draws its own data (13 Dec 2026)', () =>
     }
   });
 });
+
+// Live proof, 14 Dec 2026: at 390x844 the phone shells (S61 tabs, T01 tablet and phone) still drew Meranti's frames,
+// findings and requirement ids in every demo. The phone and the tablet draw the demo's own data too.
+describe('a demo project on a phone or tablet draws its own data (14 Dec 2026)', () => {
+  const PHONE_PATHS = [...STAGES, 'planning?artifact=pitch', 'planning?artifact=tickets', 'planning?artifact=decisions', 'spec/records', 'spec/export'];
+  for (const [width, tier] of [[390, 'phone'], [800, 'tablet']] as const) {
+    for (const id of DEMOS) {
+      const demo = sampleData.DEMO_PROJECTS[id]!;
+      it.each(tier === 'phone' ? PHONE_PATHS : STAGES)(tier + ' ' + id + ' %s: own name, no Meranti artifact', async (path) => {
+        const was = window.innerWidth;
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+        try {
+          const { text, screen } = await draw('/p/' + id + '/' + path);
+          expect(screen).not.toBeNull();
+          expect(text).toContain(demo.PROJECT.name);
+          expect(text.match(MERANTI_ARTIFACTS)?.[0] ?? null).toBeNull();
+        } finally {
+          Object.defineProperty(window, 'innerWidth', { configurable: true, value: was });
+        }
+      });
+    }
+  }
+});

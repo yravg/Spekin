@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { sampleData, type SampleDeviceBundlePick, type SampleDeviceFrame, type SampleDeviceThumbKind, type SampleProject, type SampleStage, type SampleUsage, type StageId } from '../data/source';
-const { MODELS_BUNDLE, MODELS_DEVICE_FRAMES, MODELS_FINDING, STYLE_TOKENS } = sampleData;
+const { MODELS_BUNDLE, MODELS_DEVICE_FRAMES, MODELS_FINDING } = sampleData;
+// A demo card's project maps Meranti Yard's words into its own (item 92, demo-words.ts); identity for Meranti.
+type Localize = <T>(value: T) => T;
+const same: Localize = (v) => v;
 import { useWorkspace } from '../state/workspace';
 import { MiniDashboard } from '../shell/MiniDashboard';
 import { NavMark } from '../shell/NavMark';
 import { Pill } from '../ui/Pill';
 import { DeviceIcon } from './DeviceIcon';
+import { useLocalize, useSample } from '../shell/demo-design';
 import { MobileTabs, StageSheet, type MobileTab } from './T01Parts';
 
 export type { MobileTab };
@@ -74,13 +78,13 @@ const REVISIONS: [string, string, ['ok' | 'mute', string]][] = [
   ['r4', 'Accepted · 19 Nov', ['mute', 'Earlier']],
 ];
 
-export function createInitialMobileState(): MobileWorkspaceState {
-  return {
+export function createInitialMobileState(L: Localize = same): MobileWorkspaceState {
+  return L({
     frames: MODELS_DEVICE_FRAMES.map((f) => [f[0], f[1], f[2], [f[3][0], f[3][1]], f[4]]),
     findings: INITIAL_FINDINGS.map((f) => ({ ...f })),
     baselineRev: MODELS_FINDING.base,
     bundlePick: MODELS_BUNDLE.pick.map((r) => [r[0], r[1], r[2], r[3], r[4]]),
-  };
+  });
 }
 
 // Non-drag reorder (F346)
@@ -119,7 +123,7 @@ export function applyFinding(state: MobileWorkspaceState, index: number, confirm
 }
 
 // Hand-off snapshot: accepted revisions only, pinned when Prepare is pressed (F350, F351)
-export function buildMobileHandoffSnapshot(pick: SampleDeviceBundlePick[]): MobileHandoffSnapshot {
+export function buildMobileHandoffSnapshot(pick: SampleDeviceBundlePick[], L: Localize = same): MobileHandoffSnapshot {
   const frames: { id: string; name: string; rev: string }[] = [];
   const excluded: string[] = [];
   for (const row of pick) {
@@ -130,17 +134,16 @@ export function buildMobileHandoffSnapshot(pick: SampleDeviceBundlePick[]): Mobi
       excluded.push(id + ' ' + name);
     }
   }
+  const bundle = L({ id: MODELS_BUNDLE.id, spec: MODELS_BUNDLE.spec, size: MODELS_BUNDLE.size, files: [...MODELS_BUNDLE.files] });
   return {
-    id: MODELS_BUNDLE.id,
-    spec: MODELS_BUNDLE.spec,
-    size: MODELS_BUNDLE.size,
-    files: [...MODELS_BUNDLE.files],
+    ...bundle,
     frames,
     excluded,
   };
 }
 
 function FrameThumb({ kind }: { kind: SampleDeviceThumbKind }) {
+  const L = useLocalize();
   return (
     <span className="mod-th">
       <span className="in" style={{ width: '230px', height: '150px', transform: 'scale(0.296)' }}>
@@ -150,7 +153,7 @@ function FrameThumb({ kind }: { kind: SampleDeviceThumbKind }) {
           </span>
         ) : (
           <MiniDashboard
-            title={kind === 'chart' ? 'Portfolio overview' : 'Variance table'}
+            title={L(kind === 'chart' ? 'Portfolio overview' : 'Variance table')}
             chart={kind === 'chart'}
             table={kind !== 'chart'}
             rows={4}
@@ -172,6 +175,7 @@ function FramePreview(props: {
   showChange?: boolean;
   compactTag?: boolean;
 }) {
+  const L = useLocalize();
   const { width, height, scale, kind = 'table', chart = true, showChange = false, compactTag = false } = props;
   const iw = Math.round(width / scale);
   const ih = Math.round(height / scale);
@@ -184,7 +188,7 @@ function FramePreview(props: {
           </span>
         ) : (
           <MiniDashboard
-            title={kind === 'chart' ? 'Portfolio overview' : 'Variance table'}
+            title={L(kind === 'chart' ? 'Portfolio overview' : 'Variance table')}
             chart={kind === 'chart' ? true : chart}
             table={kind !== 'chart'}
             rows={4}
@@ -205,7 +209,7 @@ function FramePreview(props: {
           />
           <span className="mod-chtag" style={compactTag ? { left: '10px', bottom: '10px' } : { left: '14px', bottom: '14px' }}>
             <DeviceIcon name="diff" size={compactTag ? 13 : 14} />
-            {compactTag ? 'Changed' : 'Changed · ' + MODELS_FINDING.changed}
+            {compactTag ? 'Changed' : L('Changed · ' + MODELS_FINDING.changed)}
           </span>
         </>
       ) : null}
@@ -226,9 +230,11 @@ export function ResponsiveProjectShell(props: {
   initialReviewPanel?: boolean;
 }) {
   const { tier, project, usage, stages, currentStage, onSwitchStage } = props;
+  const L = useLocalize();
+  const { MODELS_FINDING, STYLE_TOKENS } = useSample();
   const recordIntent = useWorkspace((s) => s.recordIntent);
 
-  const [ws, setWs] = useState<MobileWorkspaceState>(createInitialMobileState);
+  const [ws, setWs] = useState<MobileWorkspaceState>(() => createInitialMobileState(L));
   const [tab, setTab] = useState<MobileTab>(props.initialTab ?? 'frames');
   const [selectedFrameIdx, setSelectedFrameIdx] = useState<number>(1);
   const [selectedRev, setSelectedRev] = useState<string>('r6');
@@ -240,11 +246,11 @@ export function ResponsiveProjectShell(props: {
   const [search, setSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [proposalText, setProposalText] = useState<string>('');
-  const [snapshot, setSnapshot] = useState<MobileHandoffSnapshot>(() => buildMobileHandoffSnapshot(MODELS_BUNDLE.pick));
+  const [snapshot, setSnapshot] = useState<MobileHandoffSnapshot>(() => buildMobileHandoffSnapshot(L(MODELS_BUNDLE.pick), L));
 
   const pendingCount = ws.findings.filter((f) => f.status === 'open').length;
-  const fallbackFrame: SampleDeviceFrame = ['F-03', 'Variance table', 'r6', ['ok', 'Accepted'], 'table'];
-  const fallbackFinding: MobileFindingItem = INITIAL_FINDINGS[0]!;
+  const fallbackFrame: SampleDeviceFrame = L(['F-03', 'Variance table', 'r6', ['ok', 'Accepted'], 'table']);
+  const fallbackFinding: MobileFindingItem = L(INITIAL_FINDINGS[0]!);
   const currentFrame: SampleDeviceFrame = ws.frames[selectedFrameIdx] ?? ws.frames[0] ?? fallbackFrame;
   const currentFinding: MobileFindingItem = ws.findings[findingIdx] ?? ws.findings[0] ?? fallbackFinding;
   const actionFrame: SampleDeviceFrame = ws.frames[actionFrameIdx] ?? ws.frames[1] ?? ws.frames[0] ?? fallbackFrame;
@@ -277,7 +283,7 @@ export function ResponsiveProjectShell(props: {
   }
 
   function openPrepareDownload() {
-    setSnapshot(buildMobileHandoffSnapshot(ws.bundlePick));
+    setSnapshot(buildMobileHandoffSnapshot(ws.bundlePick, L));
     setSheet('ready');
   }
 
@@ -502,7 +508,7 @@ export function ResponsiveProjectShell(props: {
               <span>After you confirm</span>
               <b>{MODELS_FINDING.next}</b>
               <span>Requirement</span>
-              <b>R-DASH-014 stays r14</b>
+              <b>{L('R-DASH-014 stays r14')}</b>
               <span>Test</span>
               <b>AC-014.2 needs review</b>
             </div>
@@ -792,7 +798,7 @@ export function ResponsiveProjectShell(props: {
                   </div>
                   <div className="mod-fnd">
                     <span className="k">Linked requirement</span>
-                    <h4>R-DASH-014 · Variance threshold</h4>
+                    <h4>{L('R-DASH-014 · Variance threshold')}</h4>
                     <p>Flag a package when forecast exceeds budget by more than 3%. Spec r14.</p>
                   </div>
                   <div className="ap-mod-callout">
@@ -888,7 +894,7 @@ export function ResponsiveProjectShell(props: {
                     <h4>{currentFinding.title}</h4>
                     <p>{currentFinding.body}</p>
                     <div className="ch">
-                      <span>R-DASH-014</span>
+                      <span>{L('R-DASH-014')}</span>
                       <span>{currentFinding.changed} changed</span>
                       <span>spec {project.spec}</span>
                     </div>
@@ -955,7 +961,7 @@ export function ResponsiveProjectShell(props: {
                       </b>
                     </div>
                     <div>
-                      Requirement<b>R-DASH-014</b>
+                      Requirement<b>{L('R-DASH-014')}</b>
                     </div>
                     <div>
                       Edited<b>12:41 · Rina</b>
