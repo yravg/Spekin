@@ -14,7 +14,7 @@ import { DataSourceProvider } from './data/provider';
 
 // A real project the server would list for a full person; the samples Home must never ask for it or show it.
 const REAL = { id: '0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b', name: 'Hatch POS rollout' };
-const fetched = vi.fn(async (url: string) =>
+const fetched = vi.fn(async (url: string, _init?: RequestInit) =>
   String(url).startsWith('/api/projects')
     ? new Response(JSON.stringify([{ id: REAL.id, project: { name: REAL.name } }]), { status: 200 })
     : new Response('{}', { status: 500 }),
@@ -110,7 +110,7 @@ describe('Skill write actions for a samples-only person', () => {
     expect(hit, sel + ' ' + text).toBeTruthy();
     await act(async () => hit!.click());
   };
-  const writes = () => fetched.mock.calls.filter(([u, init]) => String(u).startsWith('/api/') && (init as RequestInit | undefined)?.method && (init as RequestInit).method !== 'GET');
+  const writes = () => fetched.mock.calls.filter(([u, init]) => String(u).startsWith('/api/') && (init?.method ?? 'GET') !== 'GET');
 
   // Aside, 14 Dec 2026: Copy and edit answered "API answered 403 for /api/skills/grill/copy" and "Failed (kept on this device)".
   it('Copy and edit shows "Sample projects are read-only" and sends no write', async () => {
