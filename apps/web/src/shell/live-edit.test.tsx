@@ -223,7 +223,7 @@ describe('comparing and deciding', () => {
     await compare(w);
     expect(q<HTMLSelectElement>('select[aria-label="Left side"]')!.value).toBe('a:2');
     expect(q<HTMLSelectElement>('select[aria-label="Right side"]')!.value).toBe('d:v-2');
-    const sides = all('.ap-live-side iframe');
+    const sides = all('.ap-live-cmp iframe');
     expect(sides).toHaveLength(2);
     expect(sides.every((f) => f.getAttribute('sandbox') === 'allow-scripts')).toBe(true);
     expect(sides[1]!.getAttribute('srcdoc')).toContain('<base href="/od/preview/s/">');

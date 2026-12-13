@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChatFrame } from '../data/chat';
 import { diffLines, foldDiff } from '../data/diff';
 import type { FrameReview } from '../data/frame-review';
@@ -13,6 +13,31 @@ import { SANDBOX } from './live-frame';
 const attribute = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 /** The folder of a preview address, so a revision's own relative files load. */
 export const folder = (src: string) => src.split('?')[0]!.replace(/[^/]*$/, '');
+
+/** The width a frame page is laid out at before it is scaled into its side (audit F-14). */
+export const PAGE_WIDTH = 1280;
+const PAGE_HEIGHT = 800;
+
+/** A page drawn at desktop width and scaled to fit its side, so nothing is cut (audit F-14). */
+function FitFrame({ title, srcDoc }: { title: string; srcDoc: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.25);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const fit = () => setScale(Math.max(0.1, Math.min(1, el.clientWidth / PAGE_WIDTH)));
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="ap-live-fit" style={{ height: Math.round(PAGE_HEIGHT * scale) }} data-scale={scale.toFixed(3)}>
+      <iframe title={title} sandbox={SANDBOX} srcDoc={srcDoc} style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT, transform: 'scale(' + scale + ')' }} />
+    </div>
+  );
+}
 
 export function withBase(html: string, base: string): string {
   const tag = '<base href="' + attribute(base) + '">';
@@ -144,14 +169,14 @@ export function LiveReview({ frame, review, running }: { frame: ChatFrame; revie
         {[left, right].map((side, i) => {
           const text = i ? b : a;
           return (
-            <figure key={i} className="ap-live-side" data-side={i ? 'right' : 'left'}>
+            <figure key={i} className="ap-live-cmp" data-side={i ? 'right' : 'left'}>
               <figcaption>{label(side)}</figcaption>
               {text === null ? (
                 <p className="ap-live-wait" role="status">
                   Reading the page…
                 </p>
               ) : (
-                <iframe title={(i ? 'Right' : 'Left') + ' side: ' + label(side)} sandbox={SANDBOX} srcDoc={withBase(text, folder(frame.src))} />
+                <FitFrame title={(i ? 'Right' : 'Left') + ' side: ' + label(side)} srcDoc={withBase(text, folder(frame.src))} />
               )}
             </figure>
           );
