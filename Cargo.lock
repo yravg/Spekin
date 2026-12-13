@@ -1675,6 +1675,7 @@ dependencies = [
 name = "spekin-core"
 version = "0.1.0"
 dependencies = [
+ "argon2",
  "async-trait",
  "proptest",
  "serde",

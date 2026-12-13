@@ -103,6 +103,10 @@ export function parseSseFrame(frame: string): OdRunEvent | null {
 
 const segments = (name: string) => name.split('/').map(encodeURIComponent).join('/');
 
+/** Where the app reads a project file as stored, for an <img> of an uploaded image (finding 14). */
+export const odRawUrl = (projectId: string, name: string, mtime: number, base: string = OD_BASE) =>
+  base + '/api/projects/' + encodeURIComponent(projectId) + '/raw/' + segments(name) + '?v=' + Math.round(mtime);
+
 export function createOdRunClient(fetchImpl: Fetch = (url, init) => fetch(url, init), base: string = OD_BASE): OdRunClient {
   const call = createOdCall(fetchImpl, base);
   const project = (id: string) => '/api/projects/' + encodeURIComponent(id);
@@ -219,7 +223,7 @@ export function createOdRunClient(fetchImpl: Fetch = (url, init) => fetch(url, i
     },
     fileText: (id, name) => rawText(project(id) + '/raw/' + segments(name)),
     async pickablePage(id, name) {
-      const html = await rawText(project(id) + '/raw/' + segments(name) + '?odPreviewBridge=selection');
+      const html = await rawText(project(id) + '/raw/' + segments(name) + '?odPreviewBridge=selection&spkPageSize=1');
       if (!html.includes('data-od-url-selection-bridge')) throw new OdError('invalid', name + ' cannot be picked from: the engine added no selection script, as for a very large page');
       // The engine writes its base without our proxy's prefix; "/api" alone is Spekin's own server.
       return html.replace(/(<base href=")(\/api\/projects\/)/, '$1' + base + '$2');

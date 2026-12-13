@@ -17,7 +17,10 @@ import { ScreenChip, copyText } from '../workspace/ScreenChip';
 export type PersonScope = 'full' | 'samples';
 
 /** One drawn row: who, access, last sign-in, status pill, owner or not. */
-export type PersonRow = { email: string; last: string; tone: PillTone; status: string; scope: PersonScope; owner?: boolean; paused?: boolean };
+export type PersonRow = { email: string; last: string; tone: PillTone; status: string; scope: PersonScope; owner?: boolean; paused?: boolean; password?: boolean };
+
+/** A one-time set-password link (S76, item 92 follow-up): the full address when the server knows it, else the path. */
+export type SetupLink = { ok: true; email: string; link: string; full: boolean } | { ok: false; message: string };
 
 export type PeopleSource = {
   list: () => Promise<PersonRow[]>;
@@ -25,6 +28,9 @@ export type PeopleSource = {
   renew: (email: string) => Promise<{ ok: true; code: string; email: string } | { ok: false; message: string }>;
   pause: (email: string, paused: boolean) => Promise<{ ok: true } | { ok: false; message: string }>;
   remove: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Samples only people: a one-time link that sets a password (S76), and removing that password. */
+  setup: (email: string) => Promise<SetupLink>;
+  clearPassword: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
 };
 
 const OWNER: PersonRow = { email: 'You (owner)', last: 'This computer · now', tone: 'ok', status: 'Owner', scope: 'full', owner: true };
@@ -36,7 +42,8 @@ const day = (secs: number) => new Date(secs * 1000).toLocaleDateString('en-GB', 
 /** A server row as S62 draws it. */
 export function rowOf(p: PersonView, now: number): PersonRow {
   // Only "full" is full: anything else is drawn as the narrower access the gate gives it.
-  return { ...statusOf(p, now), scope: p.scope === 'full' ? 'full' : 'samples' };
+  const scope: PersonScope = p.scope === 'full' ? 'full' : 'samples';
+  return { ...statusOf(p, now), scope, password: scope === 'samples' && p.password === true };
 }
 
 function statusOf(p: PersonView, now: number): Omit<PersonRow, 'scope'> {
@@ -89,6 +96,16 @@ export const livePeople: PeopleSource = {
     const r = await call('/api/people/remove', { email });
     return r.ok ? { ok: true } : { ok: false, message: msg(r.data) };
   },
+  setup: async (email) => {
+    const r = await call('/api/people/setup', { email });
+    if (!r.ok) return { ok: false, message: msg(r.data) };
+    const url = typeof r.data.url === 'string' ? r.data.url : null;
+    return { ok: true, email: String(r.data.email), link: url ?? String(r.data.path), full: url !== null };
+  },
+  clearPassword: async (email) => {
+    const r = await call('/api/people/password/clear', { email });
+    return r.ok ? { ok: true } : { ok: false, message: msg(r.data) };
+  },
 };
 
 /** The sample list (sample/parts/real.mjs REAL_PEOPLE); codes come from a fixed list so states repeat. */
@@ -118,6 +135,11 @@ export function samplePeople(): PeopleSource {
       rows = rows.filter((r) => r.email !== email);
       return { ok: true };
     },
+    setup: async (email) => ({ ok: true, email, link: 'https://spekin.example/set-password#t=Qm9vdHN0cmFwLWxpbmstZm9yLXRoZS1zYW1wbGU', full: true }),
+    clearPassword: async (email) => {
+      rows = rows.map((r) => (r.email === email ? { ...r, password: false } : r));
+      return { ok: true };
+    },
   };
 }
 
@@ -127,6 +149,7 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
   const [adding, setAdding] = useState('');
   const [scope, setScope] = useState<PersonScope>('full');
   const [shown, setShown] = useState<{ email: string; code: string; samples: boolean } | null>(null);
+  const [link, setLink] = useState<{ email: string; link: string; full: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(() => {
@@ -141,6 +164,7 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
     if (a.ok) {
       const scopeNow = a.scope ?? (rows ?? []).find((r) => r.email === a.email)?.scope ?? 'full';
       setShown({ email: a.email, code: a.code, samples: scopeNow === 'samples' });
+      setLink(null);
       setCopied(false);
       setError('');
     } else setError(a.message);
@@ -256,6 +280,33 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
                 </div>
               </div>
             ) : null}
+            {link ? (
+              <div className="rea-newcode" data-feature="F683" role="status">
+                <div className="rea-sumh">
+                  <b>Set-password link for {link.email}</b>
+                  <span>{copied ? 'copied · give it to the tester only' : 'works once · 30 minutes · copy it now'}</span>
+                </div>
+                <code className="rea-code">{link.link}</code>
+                <div className="rea-acts">
+                  <Btn
+                    sm
+                    cls="ink"
+                    icon="link"
+                    label="Copy link"
+                    does="Copies the link; give it to the tester only. It sets a password once, then stops working"
+                    feature="F683"
+                    onClick={() => {
+                      copyText(link.link);
+                      setCopied(true);
+                    }}
+                  />
+                  <Btn sm cls="plain" label="Done" does="Closes; the link cannot be shown again, only replaced" feature="F683" onClick={() => setLink(null)} />
+                </div>
+                <p className="rea-fine">
+                  {link.full ? '' : 'Put this Spekin’s tailnet address in front of it (set SPEKIN_PUBLIC_URL to show it here). '}The password it sets opens the sample projects only, from any browser, with the same lockout as a code. Remove it here any time.
+                </p>
+              </div>
+            ) : null}
             <div className="rea-ppl" role="table" aria-label="People" data-feature="F658">
               <div className="rea-thd2" role="row">
                 <span>Person</span>
@@ -284,6 +335,39 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
                     ) : (
                       <>
                         <Btn sm label="New code" does={`Makes a new code for ${p.email}, shown to you once to copy; the old code and every session of ${p.email} stop at once`} feature="F658" onClick={() => void source.renew(p.email).then(show)} />
+                        {p.scope === 'samples' ? (
+                          <>
+                            <Btn
+                              sm
+                              label="Password link"
+                              does={`Makes a one-time link, for 30 minutes, that lets ${p.email} set a password; shown to you once to copy`}
+                              feature="F683"
+                              onClick={() =>
+                                void source.setup(p.email).then((a) => {
+                                  if (a.ok) {
+                                    setShown(null);
+                                    setCopied(false);
+                                    setLink({ email: a.email, link: a.link, full: a.full });
+                                    setError('');
+                                  } else setError(a.message);
+                                  load();
+                                })
+                              }
+                            />
+                            {p.password ? (
+                              <Btn
+                                sm
+                                cls="plain"
+                                label="Remove password"
+                                does={`Removes the password of ${p.email} and signs them out now`}
+                                feature="F683"
+                                onClick={() => {
+                                  if (window.confirm(`Remove the password of ${p.email}? Their sessions stop at once.`)) void source.clearPassword(p.email).then(done);
+                                }}
+                              />
+                            ) : null}
+                          </>
+                        ) : null}
                         <Btn
                           sm
                           cls="plain"

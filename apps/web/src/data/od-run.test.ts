@@ -191,7 +191,7 @@ describe('a page that can be picked from (OD-A4)', () => {
   it("takes the engine's own selection bridge and keeps its base behind the /od proxy", async () => {
     const { client, calls } = fake(() => new Response(bridged));
     expect(await client.pickablePage('p', 'a/index.html')).toContain('<base href="/od/api/projects/p/preview/s/a/"');
-    expect(calls[0]!.url).toBe('/od/api/projects/p/raw/a/index.html?odPreviewBridge=selection');
+    expect(calls[0]!.url).toBe('/od/api/projects/p/raw/a/index.html?odPreviewBridge=selection&spkPageSize=1');
   });
   it('says so when the engine added no bridge, as it does for a very large page', async () => {
     const { client } = fake(() => new Response('<h1>big</h1>'));

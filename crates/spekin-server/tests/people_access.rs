@@ -295,3 +295,116 @@ async fn a_samples_only_person_over_http() {
     let text = std::fs::read_to_string(data.path().join("people.json")).unwrap();
     assert!(text.contains("\"scope\": \"samples\"") || text.contains("\"scope\":\"samples\""));
 }
+
+/// Item 92 follow-up: a samples person sets a password through a one-time link, then signs in with
+/// it from any fresh browser; the link works once; a full person cannot get a link; the owner revokes.
+#[tokio::test]
+async fn a_set_password_link_over_http() {
+    let data = tempfile::tempdir().unwrap();
+    let (_g, c, base) = start(data.path()).await;
+    post(
+        &c,
+        format!("{base}/api/people"),
+        json!({ "email": "full@meranti.example" }),
+    )
+    .await;
+    let (st, no) = post(
+        &c,
+        format!("{base}/api/people/setup"),
+        json!({ "email": "full@meranti.example" }),
+    )
+    .await;
+    assert_eq!(
+        (st, no["error"].clone()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("not_samples"))
+    );
+    post(
+        &c,
+        format!("{base}/api/people"),
+        json!({ "email": "bot@meranti.example", "scope": "samples" }),
+    )
+    .await;
+    let (st, link) = post(
+        &c,
+        format!("{base}/api/people/setup"),
+        json!({ "email": "bot@meranti.example" }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let path = link["path"].as_str().unwrap().to_owned();
+    assert!(path.starts_with("/set-password#t="));
+    let token = path.trim_start_matches("/set-password#t=").to_owned();
+    assert_eq!(token.len(), 43);
+    let text = std::fs::read_to_string(data.path().join("people.json")).unwrap();
+    assert!(!text.contains(&token), "only the link's hash is kept");
+    let redeem = |token: String, password: &str| {
+        post(
+            &c,
+            format!("{base}/api/people/setup/redeem"),
+            json!({ "token": token, "password": password }),
+        )
+    };
+    let (st, weak) = redeem(token.clone(), "short").await;
+    assert_eq!(
+        (st, weak["error"].clone()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("weak_password"))
+    );
+    let (st, unknown) = redeem("x".repeat(43), "a-long-test-passphrase-42").await;
+    assert_eq!(
+        (st, unknown["error"].clone()),
+        (StatusCode::NOT_FOUND, json!("link_unknown"))
+    );
+    let (st, ok) = redeem(token.clone(), "a-long-test-passphrase-42").await;
+    assert_eq!(
+        (st, ok["email"].clone()),
+        (StatusCode::OK, json!("bot@meranti.example"))
+    );
+    let (st, gone) = redeem(token.clone(), "another-long-passphrase-7").await;
+    assert_eq!(
+        (st, gone["error"].clone()),
+        (StatusCode::GONE, json!("link_gone"))
+    );
+    let text = std::fs::read_to_string(data.path().join("people.json")).unwrap();
+    assert!(!text.contains("a-long-test-passphrase-42") && text.contains("$argon2id$"));
+    // Two fresh sign-ins with the password, as two fresh browsers would.
+    for _ in 0..2 {
+        let (st, s) = post(
+            &c,
+            format!("{base}/api/people/sign-in"),
+            json!({ "email": "bot@meranti.example", "code": "a-long-test-passphrase-42", "stay": false }),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        let (_, who) = post(
+            &c,
+            format!("{base}/api/people/session"),
+            json!({ "token": s["token"] }),
+        )
+        .await;
+        assert_eq!(who["scope"], json!("samples"));
+    }
+    let list: Value = c
+        .get(format!("{base}/api/people"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(list["people"][1]["password"], json!(true));
+    assert_eq!(list["people"][0]["password"], json!(false));
+    let (st, _) = post(
+        &c,
+        format!("{base}/api/people/password/clear"),
+        json!({ "email": "bot@meranti.example" }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let (st, _) = post(
+        &c,
+        format!("{base}/api/people/sign-in"),
+        json!({ "email": "bot@meranti.example", "code": "a-long-test-passphrase-42" }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+}

@@ -15,6 +15,7 @@ import { LinkedProjectScreen } from './linked/LinkedProjectScreen';
 import { GATE_SAMPLE, GateScreen, sampleSignIn } from './auth/GateScreen';
 import { livePeople, PeopleScreen, samplePeople } from './auth/PeopleScreen';
 import { SessionGate } from './auth/SessionGate';
+import { liveSetPassword, sampleSetPassword, SetPasswordScreen } from './auth/SetPasswordScreen';
 import { SamplesHome } from './projects/SamplesHome';
 import { useScope } from './auth/scope';
 
@@ -80,6 +81,11 @@ function PeopleRoute() {
   const [source] = useState(() => (live ? livePeople : samplePeople()));
   return <PeopleScreen source={source} />;
 }
+/** S76 Set a password: spends a one-time link (item 92 follow-up); outside the sign-in gate in live mode. */
+function SetPasswordRoute() {
+  const [submit] = useState(() => (live ? liveSetPassword : sampleSetPassword()));
+  return <SetPasswordScreen submit={submit} host={live ? window.location.host : GATE_SAMPLE.host} />;
+}
 const project = (element: ReactElement, options: { view?: LiveView; stage?: StageId } = {}) => <ProjectRoute {...options}>{element}</ProjectRoute>;
 
 export const routes: RouteObject[] = [
@@ -128,5 +134,8 @@ export const routes: RouteObject[] = [
 // AppFrame holds the Cmd/Ctrl+K command palette and the r=<number> screen link on every page.
 // In live mode SessionGate puts the S62 sign-in gate in front of every page for a device that is not signed in.
 export const router = createBrowserRouter(
-  live ? [{ element: <SessionGate />, children: [{ element: <AppFrame />, children: routes }] }] : [{ element: <AppFrame />, children: routes }],
+  [
+    { path: '/set-password', element: <SetPasswordRoute /> },
+    ...(live ? [{ element: <SessionGate />, children: [{ element: <AppFrame />, children: routes }] }] : [{ element: <AppFrame />, children: routes }]),
+  ],
 );

@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import type { ChatFrame } from '../data/chat';
-import { readTarget, type PickedElement } from '../data/frame-edit';
-import { Btn } from '../ui/Button';
-import { SANDBOX } from './live-frame';
+import { useEffect, useRef, useState } from "react";
+import type { ChatFrame } from "../data/chat";
+import { readTarget, type PickedElement } from "../data/frame-edit";
+import { Btn } from "../ui/Button";
+import {
+  MOST_PAGE_H,
+  PAGE,
+  SANDBOX,
+  pageSize,
+  sizedSrc,
+  type PageSize,
+} from "./live-frame";
 
 // The Preview of one page, with S32's element picking (card OD-A4). Picking uses the selection bridge
 // the engine adds to a page on request (`?odPreviewBridge=selection`, as OpenDesign's file viewer asks
@@ -26,12 +33,19 @@ export function LivePreview({
 }) {
   const page = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState<{ of: string; element: PickedElement } | null>(null);
-  const [words, setWords] = useState('');
+  const [picked, setPicked] = useState<{
+    of: string;
+    element: PickedElement;
+  } | null>(null);
+  const [words, setWords] = useState("");
   const src = frame.src;
   // A selection belongs to the page it was made on.
   const element = picking && picked?.of === src ? picked.element : null;
-  const [bridged, setBridged] = useState<{ of: string; html: string | null; error: string | null }>({ of: '', html: null, error: null });
+  const [bridged, setBridged] = useState<{
+    of: string;
+    html: string | null;
+    error: string | null;
+  }>({ of: "", html: null, error: null });
   const loading = useRef(pickable);
   loading.current = pickable;
   useEffect(() => {
@@ -39,7 +53,13 @@ export function LivePreview({
     let live = true;
     loading.current(frame.path).then(
       (html) => live && setBridged({ of: src, html, error: null }),
-      (error: unknown) => live && setBridged({ of: src, html: null, error: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) =>
+        live &&
+        setBridged({
+          of: src,
+          html: null,
+          error: error instanceof Error ? error.message : String(error),
+        }),
     );
     return () => {
       live = false;
@@ -47,24 +67,84 @@ export function LivePreview({
   }, [picking, src, frame.path]);
   const mine = picking && bridged.of === src ? bridged : null;
 
-  const ask = () => page.current?.contentWindow?.postMessage({ type: 'od:comment-mode', enabled: true, mode: 'picker' }, '*');
+  // Fit to width (finding 7): a frame is drawn 1280 wide. By default the page keeps its 1280 px
+  // layout and is scaled to the work area's width; "100 %" shows it at its own size and scrolls
+  // sideways. The frame is always as tall as the page says it is, so the page never scrolls inside
+  // its frame (an inner scrollbar would take width and cut the right edge); the work area scrolls.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () =>
+      el.clientWidth && setRoom({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const [actual, setActual] = useState(false);
+  const [size, setSize] = useState<{ of: string; size: PageSize } | null>(null);
+  useEffect(() => {
+    const heard = (e: MessageEvent) => {
+      if (!page.current || e.source !== page.current.contentWindow) return;
+      const said = pageSize(e.data);
+      if (said) setSize({ of: src, size: said });
+    };
+    window.addEventListener("message", heard);
+    return () => window.removeEventListener("message", heard);
+  }, [src]);
+  const narrow = !!room && room.w < PAGE.w;
+  const scale = narrow && !actual ? room.w / PAGE.w : 1;
+  const frameW = room ? Math.max(PAGE.w, scale < 1 ? PAGE.w : room.w) : PAGE.w;
+  const told = size?.of === src ? size.size : null;
+  const frameH = Math.min(
+    MOST_PAGE_H,
+    Math.max(told?.height ?? 0, room ? Math.ceil(room.h / scale) : PAGE.h),
+  );
+  const fit = {
+    width: frameW + "px",
+    height: frameH + "px",
+    transform: scale < 1 ? "scale(" + scale + ")" : undefined,
+  };
+  const sizer = {
+    width: Math.round(frameW * scale) + "px",
+    height: Math.round(frameH * scale) + "px",
+  };
+
+  const ask = () =>
+    page.current?.contentWindow?.postMessage(
+      { type: "od:comment-mode", enabled: true, mode: "picker" },
+      "*",
+    );
   useEffect(() => {
     if (!picking) return;
     setPicked(null);
-    setWords('');
+    setWords("");
     const heard = (e: MessageEvent) => {
       if (!page.current || e.source !== page.current.contentWindow) return;
-      if ((e.data as { type?: unknown } | null)?.type === 'od:url-selection-bridge-ready') ask();
+      if (
+        (e.data as { type?: unknown } | null)?.type ===
+        "od:url-selection-bridge-ready"
+      )
+        ask();
       const target = readTarget(e.data);
       if (target) setPicked({ of: src, element: target });
     };
-    window.addEventListener('message', heard);
-    return () => window.removeEventListener('message', heard);
+    window.addEventListener("message", heard);
+    return () => window.removeEventListener("message", heard);
   }, [picking, src]);
 
+  // The bridge measures in the page's own pixels; the outline and the ask box are drawn in ours.
+  const shown = (at: PickedElement["position"]) => ({
+    x: at.x * scale,
+    y: at.y * scale,
+    width: at.width * scale,
+    height: at.height * scale,
+  });
   const close = () => {
     setPicked(null);
-    setWords('');
+    setWords("");
   };
   const send = () => {
     if (!element || !words.trim()) return;
@@ -73,69 +153,158 @@ export function LivePreview({
   };
   // Below the element when there is room, else above it, always inside the preview.
   const place = () => {
-    const room = { w: box.current?.clientWidth || 800, h: box.current?.clientHeight || 600 };
-    const at = element!.position;
+    const view = scroller.current;
+    const seen = {
+      x: view?.scrollLeft ?? 0,
+      y: view?.scrollTop ?? 0,
+      w: view?.clientWidth || 800,
+      h: view?.clientHeight || 600,
+    };
+    const at = shown(element!.position);
     const below = at.y + at.height + 8;
-    const top = below + ASK.h <= room.h ? below : at.y - ASK.h - 8;
-    const inside = (v: number, max: number) => Math.max(8, Math.min(v, max));
-    return { left: inside(at.x, room.w - ASK.w - 8) + 'px', top: inside(top, room.h - ASK.h - 8) + 'px', width: ASK.w + 'px' };
+    const top = below + ASK.h <= seen.y + seen.h ? below : at.y - ASK.h - 8;
+    const inside = (v: number, min: number, max: number) =>
+      Math.max(min + 8, Math.min(v, max));
+    return {
+      left: inside(at.x, seen.x, seen.x + seen.w - ASK.w - 8) + "px",
+      top: inside(top, seen.y, seen.y + seen.h - ASK.h - 8) + "px",
+      width: ASK.w + "px",
+    };
   };
 
   return (
-    <div className="ap-live-preview" ref={box}>
-      {mine?.html ? (
-        <iframe key={'pick ' + src} ref={page} title={'Preview of ' + frame.title} sandbox={SANDBOX} srcDoc={mine.html} onLoad={ask} />
-      ) : (
-        <iframe key={src} ref={page} title={'Preview of ' + frame.title} sandbox={SANDBOX} src={src} />
-      )}
+    <div
+      className="ap-live-preview"
+      ref={box}
+      data-scale={scale.toFixed(4)}
+      data-page-height={told?.height ?? ""}
+      data-page-width={told?.width ?? ""}
+      data-page-view={told?.view ?? ""}
+    >
+      <div className="ap-live-scroll" ref={scroller}>
+        <div className="ap-live-sizer" style={sizer}>
+          {mine?.html ? (
+            <iframe
+              key={"pick " + src}
+              ref={page}
+              className="fit"
+              style={fit}
+              title={"Preview of " + frame.title}
+              sandbox={SANDBOX}
+              srcDoc={mine.html}
+              onLoad={ask}
+            />
+          ) : (
+            <iframe
+              key={src}
+              ref={page}
+              className="fit"
+              style={fit}
+              title={"Preview of " + frame.title}
+              sandbox={SANDBOX}
+              src={sizedSrc(src)}
+            />
+          )}
+          {element ? (
+            <>
+              <div
+                className="ap-live-outline"
+                aria-hidden="true"
+                style={{
+                  left: shown(element.position).x + "px",
+                  top: shown(element.position).y + "px",
+                  width: shown(element.position).width + "px",
+                  height: shown(element.position).height + "px",
+                }}
+              />
+              <div
+                className="ap-live-ask"
+                role="dialog"
+                aria-label="Change this element"
+                style={place()}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") close();
+                  else if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+              >
+                <p>
+                  <b>{element.label}</b>
+                  {element.text ? <span> “{element.text}”</span> : null}
+                </p>
+                <textarea
+                  autoFocus
+                  rows={2}
+                  value={words}
+                  aria-label="What should change about this element?"
+                  placeholder="What should change about this element?"
+                  data-does="Holds your instruction for the selected element"
+                  data-feature="F223"
+                  onChange={(e) => setWords(e.target.value)}
+                />
+                <div className="ap-live-actions">
+                  <button
+                    type="button"
+                    className="sp-btn ink sm"
+                    disabled={!words.trim()}
+                    data-does="Runs your agent on the selected element only; the result is a draft you apply or dismiss"
+                    data-feature="F224"
+                    onClick={send}
+                  >
+                    Send change
+                  </button>
+                  <Btn
+                    label="Close"
+                    sm
+                    does="Closes this question without a run"
+                    feature="F234"
+                    onClick={close}
+                  />
+                  <span className="ap-live-wait">
+                    Local CLI: no Spekin credits
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </div>
+      {narrow ? (
+        <div className="ap-live-zoom" role="group" aria-label="Preview size">
+          <button
+            type="button"
+            className="sp-btn ghost sm"
+            aria-pressed={!actual}
+            data-does="Scales the 1280 px page to the width of the work area, so its whole width shows"
+            onClick={() => setActual(false)}
+          >
+            Fit width
+          </button>
+          <button
+            type="button"
+            className="sp-btn ghost sm"
+            aria-pressed={actual}
+            data-does="Shows the page at its own size, 1280 px wide; the work area scrolls sideways"
+            onClick={() => setActual(true)}
+          >
+            100 %
+          </button>
+        </div>
+      ) : null}
       {mine?.error ? (
         <p className="ap-live-pickhint bad" role="alert">
           {mine.error}
         </p>
       ) : picking && !element ? (
         <p className="ap-live-pickhint" role="status">
-          {mine?.html ? 'Click a part of the page.' : 'Getting the page ready…'}
+          {mine?.html ? "Click a part of the page." : "Getting the page ready…"}
         </p>
-      ) : null}
-      {element ? (
-        <>
-          <div className="ap-live-outline" aria-hidden="true" style={{ left: element.position.x + 'px', top: element.position.y + 'px', width: element.position.width + 'px', height: element.position.height + 'px' }} />
-          <div
-            className="ap-live-ask"
-            role="dialog"
-            aria-label="Change this element"
-            style={place()}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') close();
-              else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                send();
-              }
-            }}
-          >
-            <p>
-              <b>{element.label}</b>
-              {element.text ? <span> “{element.text}”</span> : null}
-            </p>
-            <textarea
-              autoFocus
-              rows={2}
-              value={words}
-              aria-label="What should change about this element?"
-              placeholder="What should change about this element?"
-              data-does="Holds your instruction for the selected element"
-              data-feature="F223"
-              onChange={(e) => setWords(e.target.value)}
-            />
-            <div className="ap-live-actions">
-              <button type="button" className="sp-btn ink sm" disabled={!words.trim()} data-does="Runs your agent on the selected element only; the result is a draft you apply or dismiss" data-feature="F224" onClick={send}>
-                Send change
-              </button>
-              <Btn label="Close" sm does="Closes this question without a run" feature="F234" onClick={close} />
-              <span className="ap-live-wait">Local CLI: no Spekin credits</span>
-            </div>
-          </div>
-        </>
       ) : null}
     </div>
   );

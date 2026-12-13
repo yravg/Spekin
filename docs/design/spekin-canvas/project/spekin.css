@@ -2572,7 +2572,7 @@ a.sp-mark{text-decoration:none}
 .rea-pgh{display:flex;align-items:center;gap:6px;height:56px}
 .rea-pgate .rea-gcard{max-width:none;flex:none;padding:20px}
 .rea-solo{padding:0 10px 10px}
-.rea-thd2,.rea-prow2{display:grid;grid-template-columns:minmax(0,1.3fr) 128px minmax(0,1.1fr) 150px 300px;align-items:center;gap:10px;padding:0 14px;min-height:46px}
+.rea-thd2,.rea-prow2{display:grid;grid-template-columns:minmax(0,1.2fr) 128px minmax(0,1fr) 140px 420px;align-items:center;gap:10px;padding:0 14px;min-height:46px}
 .rea-prow2{border-top:1px solid var(--line);font:400 13px/1.3 var(--font);color:var(--ink-dim)}
 .rea-prow2 b{font:500 13px/1.3 var(--font);color:var(--ink)}
 .rea-prow2 .rea-acts{justify-content:flex-end}

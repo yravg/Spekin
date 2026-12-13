@@ -12,6 +12,10 @@
 //! - A person has a scope (item 92, owner 13 Dec 2026): none in the file means full access, as
 //!   before; `samples` means read-only access to the sample projects ([`SAMPLE_PROJECTS`]), which
 //!   the web gate enforces. A scope this version does not know reads as `samples`, never as full.
+//! - A `samples` person may also have a password (item 92 follow-up, for an automated tester whose
+//!   browser forgets cookies): stored as an Argon2id hash, set only through a one-time link the
+//!   owner makes (`start_setup`, 30 minutes, kept as a SHA-256 hash, works once), signs in through
+//!   the same door as a code with the same lockout, and never signs in a person who is not `samples`.
 
 use std::collections::BTreeMap;
 
@@ -29,6 +33,13 @@ pub const SHORT_SECS: i64 = 12 * 3600;
 /// Ended sessions are remembered this long, to tell a person why they were signed out.
 const ENDED_KEEP_SECS: i64 = 30 * 24 * 3600;
 const CODE_ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+/// How long a set-password link works.
+pub const SETUP_SECS: i64 = 30 * 60;
+/// Solvarium's rule (server/passwordRule.mjs): 10 or more with three of lower, upper, digit and
+/// symbol, or a passphrase of 16 or more.
+pub const PASSWORD_MIN: usize = 10;
+pub const PASSPHRASE_MIN: usize = 16;
+const PASSWORD_MAX: usize = 256;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PeopleFile {
@@ -126,6 +137,85 @@ pub struct Person {
     /// Absent in older files, which means full.
     #[serde(default, skip_serializing_if = "Scope::is_full")]
     pub scope: Scope,
+    /// Argon2id hash (PHC string) of the password a `samples` person set; never read for anyone else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_at: Option<i64>,
+    /// The one set-password link that is open, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<Setup>,
+}
+
+/// A set-password link: only the SHA-256 of its token is kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Setup {
+    pub hash: String,
+    pub expires: i64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub used: bool,
+}
+
+/// Why a set-password link did nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SetupRefused {
+    /// No such link (never made, replaced, or its person removed): 404.
+    Unknown,
+    /// Used already or past its 30 minutes: 410.
+    Gone,
+}
+
+/// Why a password is not accepted, or `None`.
+pub fn password_error(pw: &str) -> Option<&'static str> {
+    let n = pw.chars().count();
+    if pw.trim() != pw {
+        return Some("A password cannot start or end with a space.");
+    }
+    if n > PASSWORD_MAX {
+        return Some("A password can be at most 256 characters.");
+    }
+    if n >= PASSPHRASE_MIN {
+        return None;
+    }
+    let classes = [
+        pw.chars().any(|c| c.is_ascii_lowercase()),
+        pw.chars().any(|c| c.is_ascii_uppercase()),
+        pw.chars().any(|c| c.is_ascii_digit()),
+        pw.chars()
+            .any(|c| !c.is_ascii_alphanumeric() && !c.is_whitespace()),
+    ];
+    if n >= PASSWORD_MIN && classes.iter().filter(|c| **c).count() >= 3 {
+        None
+    } else {
+        Some(
+            "Use 16 or more characters, or 10 or more with three of: lower case, upper case, digit, symbol.",
+        )
+    }
+}
+
+/// The stored form of a password: Argon2id with the salt the caller drew.
+pub fn password_hash(pw: &str, salt: &[u8; 16]) -> String {
+    use argon2::password_hash::{PasswordHasher, SaltString};
+    let salt = SaltString::encode_b64(salt).expect("16 bytes make a salt");
+    argon2::Argon2::default()
+        .hash_password(pw.as_bytes(), &salt)
+        .expect("argon2 hashes any password")
+        .to_string()
+}
+
+fn password_ok(pw: &str, stored: &str) -> bool {
+    use argon2::password_hash::{PasswordHash, PasswordVerifier};
+    PasswordHash::new(stored).is_ok_and(|h| {
+        argon2::Argon2::default()
+            .verify_password(pw.as_bytes(), &h)
+            .is_ok()
+    })
+}
+
+/// A hash no password matches in practice, so every sign-in pays for one Argon2 check.
+fn dummy_hash() -> &'static str {
+    static H: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    H.get_or_init(|| password_hash("\0no one has this password", &[7; 16]))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,6 +261,11 @@ pub struct PersonView {
     #[ts(type = "number | null")]
     pub paused_at: Option<i64>,
     pub scope: Scope,
+    /// A samples person has set a password.
+    pub password: bool,
+    /// Until when an unused set-password link works, if one does.
+    #[ts(type = "number | null")]
+    pub setup_until: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -194,6 +289,8 @@ pub enum PeopleError {
     Missing(String),
     #[error("{0} is not a scope (full or samples)")]
     BadScope(String),
+    #[error("{0} has full access; only a Samples only person can have a password")]
+    NotSamples(String),
 }
 
 impl PeopleError {
@@ -203,6 +300,7 @@ impl PeopleError {
             PeopleError::Exists(_) => "person_exists",
             PeopleError::Missing(_) => "person_missing",
             PeopleError::BadScope(_) => "bad_scope",
+            PeopleError::NotSamples(_) => "not_samples",
         }
     }
 }
@@ -369,6 +467,69 @@ impl PeopleFile {
         Ok(())
     }
 
+    /// The owner makes a set-password link for a samples person; an older open link stops working.
+    pub fn start_setup(&mut self, email: &str, token: &str, now: i64) -> Result<i64, PeopleError> {
+        let i = self.index(email)?;
+        let p = &mut self.users[i];
+        if p.scope != Scope::Samples {
+            return Err(PeopleError::NotSamples(p.email.clone()));
+        }
+        let expires = now + SETUP_SECS;
+        p.setup = Some(Setup {
+            hash: token_hash(token),
+            expires,
+            used: false,
+        });
+        Ok(expires)
+    }
+
+    /// Whose open link this is, before the (slow) password hash is made.
+    pub fn setup_for(&self, token: &str, now: i64) -> Result<String, SetupRefused> {
+        let hash = token_hash(token);
+        let p = self
+            .users
+            .iter()
+            .find(|u| u.setup.as_ref().is_some_and(|s| same(&s.hash, &hash)))
+            .ok_or(SetupRefused::Unknown)?;
+        let s = p.setup.as_ref().ok_or(SetupRefused::Unknown)?;
+        if s.used || s.expires <= now || p.scope != Scope::Samples || p.disabled {
+            return Err(SetupRefused::Gone);
+        }
+        Ok(p.email.clone())
+    }
+
+    /// The link's holder sets the password: the link is spent and that person's sessions end.
+    pub fn finish_setup(
+        &mut self,
+        token: &str,
+        password_hash: String,
+        now: i64,
+    ) -> Result<String, SetupRefused> {
+        let email = self.setup_for(token, now)?;
+        let i = self.find(&email).ok_or(SetupRefused::Unknown)?;
+        self.end_all(i, EndReason::Code, now);
+        let p = &mut self.users[i];
+        p.password = Some(password_hash);
+        p.password_at = Some(now);
+        if let Some(s) = p.setup.as_mut() {
+            s.used = true;
+        }
+        self.locks.remove(&email);
+        self.attempts.remove(&email);
+        Ok(email)
+    }
+
+    /// The owner removes a person's password (and any open link); their sessions end.
+    pub fn clear_password(&mut self, email: &str, now: i64) -> Result<(), PeopleError> {
+        let i = self.index(email)?;
+        self.end_all(i, EndReason::Code, now);
+        let p = &mut self.users[i];
+        p.password = None;
+        p.password_at = None;
+        p.setup = None;
+        Ok(())
+    }
+
     fn index(&self, email: &str) -> Result<usize, PeopleError> {
         let email = normal_email(email).ok_or(PeopleError::BadEmail)?;
         self.find(&email).ok_or(PeopleError::Missing(email))
@@ -396,7 +557,19 @@ impl PeopleFile {
             || code_hash(&self.secret, "\0no one"),
             |i| self.users[i].hash.clone(),
         );
-        let right = same(&given, &stored) && found.is_some() && !code.trim().is_empty();
+        let by_code = same(&given, &stored) && found.is_some() && !code.trim().is_empty();
+        // A password signs in a samples person only; everyone else, and every miss, pays one Argon2 check too.
+        let password = found
+            .map(|i| &self.users[i])
+            .filter(|u| u.scope == Scope::Samples)
+            .and_then(|u| u.password.as_deref());
+        let by_password = !by_code
+            && password.is_some_and(|h| password_ok(code.trim(), h))
+            && !code.trim().is_empty();
+        if !by_code && password.is_none() {
+            let _ = password_ok(code.trim(), dummy_hash());
+        }
+        let right = by_code || by_password;
         if !right {
             let tries = self.attempts.entry(email.clone()).or_default();
             tries.push(now);
@@ -484,6 +657,12 @@ impl PeopleFile {
                     locked_until,
                     paused_at: u.paused_at,
                     scope: u.scope,
+                    password: u.scope == Scope::Samples && u.password.is_some(),
+                    setup_until: u
+                        .setup
+                        .as_ref()
+                        .filter(|s| !s.used && s.expires > now)
+                        .map(|s| s.expires),
                 }
             })
             .collect()
@@ -782,5 +961,210 @@ mod tests {
             .collect();
         assert_eq!(SAMPLE_PROJECTS, ids.as_slice());
         assert_eq!(SAMPLE_PROJECTS[0], "meranti-yard");
+    }
+
+    fn samples_file() -> PeopleFile {
+        let mut f = file();
+        f.add(
+            "bot@example.io",
+            "zzzzz-yyyyy-xxxxx-wwwww",
+            "b1".into(),
+            Scope::Samples,
+            NOW,
+        )
+        .unwrap();
+        f
+    }
+
+    #[test]
+    fn the_password_rule_is_solvarium_s() {
+        assert_eq!(
+            password_error("short1A!"),
+            Some(
+                "Use 16 or more characters, or 10 or more with three of: lower case, upper case, digit, symbol."
+            )
+        );
+        assert_eq!(password_error("Longer1abc"), None);
+        assert!(password_error("alllowercaseonly").is_none());
+        assert!(password_error("alllowercase").is_some());
+        assert!(password_error(" padded passphrase here").is_some());
+        assert!(password_error(&"a".repeat(257)).is_some());
+    }
+
+    #[test]
+    fn a_set_password_link_works_once_for_a_samples_person_and_then_the_password_signs_in() {
+        let mut f = samples_file();
+        assert_eq!(
+            f.start_setup("rina@meranti.example", "t-full", NOW),
+            Err(PeopleError::NotSamples("rina@meranti.example".into()))
+        );
+        assert_eq!(
+            f.start_setup("bot@example.io", "link1", NOW),
+            Ok(NOW + SETUP_SECS)
+        );
+        let text = serde_json::to_string(&f).unwrap();
+        assert!(!text.contains("link1"), "only the link's hash is kept");
+        assert_eq!(f.view(NOW)[1].setup_until, Some(NOW + SETUP_SECS));
+        assert_eq!(f.setup_for("nope", NOW), Err(SetupRefused::Unknown));
+        let pw = "a-long-test-passphrase-42";
+        let hash = password_hash(pw, &[1; 16]);
+        assert!(!hash.contains(pw));
+        assert_eq!(
+            f.finish_setup("link1", hash.clone(), NOW + 60),
+            Ok("bot@example.io".into())
+        );
+        // The link is spent.
+        assert_eq!(
+            f.finish_setup("link1", hash, NOW + 61),
+            Err(SetupRefused::Gone)
+        );
+        let v = &f.view(NOW + 62)[1];
+        assert!(v.password);
+        assert_eq!(v.setup_until, None);
+        // The password signs in, from any number of fresh browsers, and the code still does too.
+        assert!(
+            f.sign_in("bot@example.io", pw, "s1", "Mac", false, NOW + 70)
+                .is_ok()
+        );
+        assert!(
+            f.sign_in("bot@example.io", pw, "s2", "Mac", false, NOW + 71)
+                .is_ok()
+        );
+        assert_eq!(f.session("s2", NOW + 72).unwrap().scope, Scope::Samples);
+        assert!(
+            f.sign_in(
+                "bot@example.io",
+                "zzzzz-yyyyy-xxxxx-wwwww",
+                "s3",
+                "Mac",
+                false,
+                NOW + 73
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn a_link_expires_after_30_minutes_and_a_new_one_replaces_the_old() {
+        let mut f = samples_file();
+        f.start_setup("bot@example.io", "old", NOW).unwrap();
+        f.start_setup("bot@example.io", "new", NOW + 1).unwrap();
+        assert_eq!(f.setup_for("old", NOW + 2), Err(SetupRefused::Unknown));
+        assert_eq!(
+            f.setup_for("new", NOW + 1 + SETUP_SECS),
+            Err(SetupRefused::Gone)
+        );
+        assert_eq!(
+            f.setup_for("new", NOW + SETUP_SECS),
+            Ok("bot@example.io".into())
+        );
+    }
+
+    #[test]
+    fn a_password_never_signs_in_a_full_person_and_wrong_passwords_lock_like_codes() {
+        let mut f = samples_file();
+        // A password hash planted on a full person (by hand, in the file) is never used.
+        f.users[0].password = Some(password_hash("planted-passphrase-1", &[2; 16]));
+        assert!(matches!(
+            f.sign_in(
+                "rina@meranti.example",
+                "planted-passphrase-1",
+                "x",
+                "Mac",
+                false,
+                NOW
+            ),
+            Err(SignInRefused::Mismatch { tries_left: 4 })
+        ));
+        assert!(!f.view(NOW)[0].password);
+        f.start_setup("bot@example.io", "l", NOW).unwrap();
+        f.finish_setup("l", password_hash("right-passphrase-99", &[3; 16]), NOW)
+            .unwrap();
+        for _ in 0..4 {
+            assert!(matches!(
+                f.sign_in(
+                    "bot@example.io",
+                    "wrong-passphrase-00",
+                    "y",
+                    "Mac",
+                    false,
+                    NOW + 1
+                ),
+                Err(SignInRefused::Mismatch { .. })
+            ));
+        }
+        assert!(matches!(
+            f.sign_in(
+                "bot@example.io",
+                "wrong-passphrase-00",
+                "y",
+                "Mac",
+                false,
+                NOW + 1
+            ),
+            Err(SignInRefused::Locked { .. })
+        ));
+        // Locked: even the right password waits.
+        assert!(matches!(
+            f.sign_in(
+                "bot@example.io",
+                "right-passphrase-99",
+                "y",
+                "Mac",
+                false,
+                NOW + 2
+            ),
+            Err(SignInRefused::Locked { .. })
+        ));
+        assert!(
+            f.sign_in(
+                "bot@example.io",
+                "right-passphrase-99",
+                "y",
+                "Mac",
+                false,
+                NOW + 2 + LOCK_SECS
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn the_owner_removes_the_password_and_its_sessions_end() {
+        let mut f = samples_file();
+        f.start_setup("bot@example.io", "l", NOW).unwrap();
+        f.finish_setup("l", password_hash("right-passphrase-99", &[3; 16]), NOW)
+            .unwrap();
+        f.sign_in(
+            "bot@example.io",
+            "right-passphrase-99",
+            "s",
+            "Mac",
+            true,
+            NOW,
+        )
+        .unwrap();
+        f.clear_password("bot@example.io", NOW + 5).unwrap();
+        assert_eq!(f.session("s", NOW + 6), Err(EndReason::Code));
+        assert!(
+            f.sign_in(
+                "bot@example.io",
+                "right-passphrase-99",
+                "t",
+                "Mac",
+                true,
+                NOW + 7
+            )
+            .is_err()
+        );
+        assert!(!f.view(NOW + 8)[1].password);
+        // Older files have no password fields and load as before.
+        let old =
+            r#"{"secret":"s","users":[{"id":"a","email":"a@x.io","hash":"h","scope":"samples"}]}"#;
+        let o: PeopleFile = serde_json::from_str(old).unwrap();
+        assert_eq!(
+            (o.users[0].password.clone(), o.users[0].setup.clone()),
+            (None, None)
+        );
     }
 }

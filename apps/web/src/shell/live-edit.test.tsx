@@ -128,7 +128,7 @@ describe('changing one element', () => {
     const w = world();
     await draw(w);
     await click(button('Preview'));
-    expect(q('iframe')!.getAttribute('src')).toBe('/od/preview/s/index.html?v=2');
+    expect(q('iframe')!.getAttribute('src')).toBe('/od/preview/s/index.html?v=2&spkPageSize=1');
     await click(button('Edit element'));
     const page = q<HTMLIFrameElement>('.ap-live-preview iframe')!;
     expect(pickable).toHaveBeenCalledWith('index.html');

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // Imported by a name TypeScript does not follow, so the gate's node imports stay out of the web check
 // (as vite-od.ts). `npm run gate` runs this file.
 const GATE = '../gateway/tailnet-gate';
-const { fromThisComputer, guardServer, frontUser, frontFromEnv, openToAll, deviceOf, SIGN_IN, SIGN_OUT, ME } = await import(/* @vite-ignore */ GATE);
+const { fromThisComputer, guardServer, frontUser, frontFromEnv, openToAll, deviceOf, SIGN_IN, SIGN_OUT, ME, SET_PASSWORD } = await import(/* @vite-ignore */ GATE);
 
 // OD-A11 and S62 (owner approved 13 Dec 2026): a request from another device reaches the live app's data
 // only for a person signed in with e-mail and code. A real HTTP server stands in for vite; its handler is
@@ -26,6 +26,9 @@ function fakeAccounts() {
     code: 'abcde-fghjk-mnpqr-stuvw',
     /** Item 92: a second person, added as "Samples only". */
     botCode: 'zzzzz-yyyyy-xxxxx-wwwww',
+    /** Item 92 follow-up: the password the bot sets through a one-time link (null until then). */
+    botPassword: null as string | null,
+    links: new Map<string, 'open' | 'used'>(),
     tries: 0,
     sessions: new Map<string, { email: string; scope: string }>(),
     ended: new Map<string, string>(),
@@ -37,7 +40,7 @@ function fakeAccounts() {
     },
     async signIn(b: { email: string; code: string; stay: boolean; device: string }) {
       if (a.tries >= 5) return { status: 429, body: { error: 'locked', until: 1 } };
-      const bot = b.email.trim().toLowerCase() === 'bot@meranti.example' && b.code === a.botCode;
+      const bot = b.email.trim().toLowerCase() === 'bot@meranti.example' && (b.code === a.botCode || (a.botPassword !== null && b.code === a.botPassword));
       if (!bot && (b.email.trim().toLowerCase() !== 'rina@meranti.example' || b.code !== a.code)) {
         a.tries++;
         return a.tries >= 5 ? { status: 429, body: { error: 'locked', until: 1 } } : { status: 401, body: { error: 'mismatch', tries_left: 5 - a.tries, message: 'That e-mail and code do not match.' } };
@@ -46,6 +49,15 @@ function fakeAccounts() {
       a.sessions.set(token, bot ? { email: 'bot@meranti.example', scope: 'samples' } : { email: 'rina@meranti.example', scope: 'full' });
       a.device = b.device;
       return { status: 200, body: { token, expires: Math.floor(now / 1000) + 3600 } };
+    },
+    async setPassword(b: { token: string; password: string }) {
+      const link = a.links.get(b.token);
+      if (!link) return { status: 404, body: { error: 'link_unknown', message: 'This link is not valid.' } };
+      if (link === 'used') return { status: 410, body: { error: 'link_gone', message: 'This link was used already.' } };
+      if (b.password.length < 16) return { status: 422, body: { error: 'weak_password', message: 'Too short.' } };
+      a.links.set(b.token, 'used');
+      a.botPassword = b.password;
+      return { status: 200, body: { email: 'bot@meranti.example' } };
     },
     async signOut(token: string) {
       a.sessions.delete(token);
@@ -569,3 +581,76 @@ describe('a person added as "Samples only" (item 92)', () => {
     expect(JSON.parse((await ask(ME, page(cookie))).body).scope).toBe('full');
   });
 });
+
+describe('a set-password link and the password it sets (item 92 follow-up)', () => {
+  const LINK = 'L'.repeat(43);
+  const setPw = (body: unknown, more: Record<string, string> = {}) =>
+    ask(SET_PASSWORD, away({ origin: SELF, 'content-type': 'application/json', ...more }), 'POST', JSON.stringify(body));
+  const page = (cookie: string) => away({ cookie, 'sec-fetch-site': 'same-origin' });
+
+  it('works once, then 410; an unknown link is 404; a weak password is 422 and keeps the link', async () => {
+    accounts.links.set(LINK, 'open');
+    expect((await setPw({ token: 'M'.repeat(43), password: 'a-long-test-passphrase-42' })).status).toBe(404);
+    expect((await setPw({ token: 'not a token', password: 'a-long-test-passphrase-42' })).status).toBe(404);
+    expect((await setPw({ token: LINK, password: 'short' })).status).toBe(422);
+    const ok = await setPw({ token: LINK, password: 'a-long-test-passphrase-42' });
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(ok.body)).toEqual({ ok: true, email: 'bot@meranti.example' });
+    expect(ok.headers['set-cookie']).toBeUndefined();
+    const again = await setPw({ token: LINK, password: 'another-long-passphrase-7' });
+    expect(again.status).toBe(410);
+    expect(JSON.parse(again.body).error).toBe('link_gone');
+    expect(seen).toEqual([]);
+  });
+
+  it('is refused from another site and from a host that is not the tailnet', async () => {
+    accounts.links.set(LINK, 'open');
+    expect((await setPw({ token: LINK, password: 'a-long-test-passphrase-42' }, { origin: 'https://evil.example' })).status).toBe(403);
+    expect((await setPw({ token: LINK, password: 'a-long-test-passphrase-42' }, { host: 'evil.example.io', origin: 'https://evil.example.io' })).status).toBe(401);
+    expect(accounts.links.get(LINK)).toBe('open');
+  });
+
+  it('stops a device after ten bad links (429)', async () => {
+    for (let i = 0; i < 10; i++) expect((await setPw({ token: 'N'.repeat(43), password: 'x' })).status).toBe(404);
+    accounts.links.set(LINK, 'open');
+    expect((await setPw({ token: LINK, password: 'a-long-test-passphrase-42' })).status).toBe(429);
+  });
+
+  it('the password signs in from a fresh browser each time, as samples only; revoking signs it out', async () => {
+    accounts.links.set(LINK, 'open');
+    await setPw({ token: LINK, password: 'a-long-test-passphrase-42' });
+    const cookies: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      // A fresh browser: no cookie of its own until it signs in.
+      const answer = await send({ email: 'bot@meranti.example', code: 'a-long-test-passphrase-42', stay: false });
+      expect(answer.status).toBe(200);
+      cookies.push((answer.headers['set-cookie']?.[0] ?? '').split(';')[0]!);
+    }
+    expect(cookies[0]).not.toBe(cookies[1]);
+    for (const cookie of cookies) {
+      expect((await ask('/p/meranti-yard/planning', page(cookie))).status).toBe(200);
+      expect((await ask('/api/projects/meranti-yard', away({ cookie, origin: SELF }))).status).toBe(200);
+      expect((await ask('/p/0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b', page(cookie))).status).toBe(403);
+      expect((await ask('/l/milestonium', page(cookie))).status).toBe(403);
+      expect((await ask('/api/projects', away({ cookie, origin: SELF }))).status).toBe(403);
+    }
+    // The owner removes the password: the Rust server ends those sessions; the gate follows within its 2 s cache.
+    accounts.end('code');
+    now += 2500;
+    const out = await ask('/api/projects/meranti-yard', away({ cookie: cookies[0]!, origin: SELF }));
+    expect(out.status).toBe(401);
+    expect(JSON.parse(out.body).reason).toBe('code');
+    // A locked e-mail (five wrong passwords, counted by the Rust server) stays locked at the gate too.
+    accounts.tries = 5;
+    expect((await send({ email: 'bot@meranti.example', code: 'a-long-test-passphrase-42' })).status).toBe(429);
+  });
+
+  it('a samples person may open the set-password page, and nothing new else', async () => {
+    const answer = await send({ email: 'bot@meranti.example', code: accounts.botCode, stay: true });
+    const cookie = (answer.headers['set-cookie']?.[0] ?? '').split(';')[0]!;
+    expect((await ask('/set-password', page(cookie))).status).toBe(200);
+    expect((await ask('/set-password/x', page(cookie))).status).toBe(403);
+    expect((await ask('/set-password', away())).status).toBe(200);
+  });
+});
+

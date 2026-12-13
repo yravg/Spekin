@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { GATE_SAMPLE, GateScreen, liveSignIn, sampleSignIn } from './GateScreen';
 import { PeopleScreen, rowOf, samplePeople } from './PeopleScreen';
 import { readMe } from './SessionGate';
+import { SetPasswordScreen } from './SetPasswordScreen';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -83,7 +84,7 @@ describe('S62 sign-in gate', () => {
 
 describe('S62 People and access', () => {
   it('server rows read as drawn', () => {
-    const base = { last_device: null, last_sign_in: null, locked_until: null, paused_at: null, scope: 'full' as const };
+    const base = { last_device: null, last_sign_in: null, locked_until: null, paused_at: null, scope: 'full' as const, password: false, setup_until: null };
     expect(rowOf({ ...base, email: 'b@x.co', status: 'unused' }, 0)).toMatchObject({ last: 'never signed in', tone: 'mute', status: 'Code not used yet' });
     expect(rowOf({ ...base, email: 't@x.co', status: 'locked', locked_until: 900 }, 0)).toMatchObject({ last: 'locked 15 min · 5 wrong codes', tone: 'warn', status: 'Locked' });
     expect(rowOf({ ...base, email: 's@x.co', status: 'paused', paused_at: 0 }, 0)).toMatchObject({ status: 'Paused', paused: true });
@@ -134,3 +135,69 @@ describe('S62 People and access', () => {
     m.done();
   });
 });
+
+describe('S76 password link and set-password page (item 92 follow-up)', () => {
+  it('only a Samples only row has Password link; the link card shows once and the server row reads password', async () => {
+    const m = mount(<PeopleScreen source={samplePeople()} />);
+    await flush();
+    expect(m.host.textContent).not.toContain('Password link');
+    act(() => [...m.host.querySelectorAll<HTMLButtonElement>('[role="radio"]')][1]!.click());
+    fill(m.host.querySelector<HTMLInputElement>('input[aria-label="Add a person"]')!, 'review@meranti.example');
+    act(() => m.host.querySelector<HTMLButtonElement>('button[data-feature="F657"]')!.click());
+    await flush();
+    const rowOfReview = () => [...m.host.querySelectorAll('.rea-prow2')].find((r) => r.textContent?.includes('review@meranti.example'))!;
+    expect([...rowOfReview().querySelectorAll('button')].map((b) => b.textContent)).toContain('Password link');
+    act(() => [...rowOfReview().querySelectorAll('button')].find((b) => b.textContent === 'Password link')!.click());
+    await flush();
+    const card = m.host.querySelector('[data-feature="F683"].rea-newcode');
+    expect(card?.textContent).toContain('Set-password link for review@meranti.example');
+    expect(card?.querySelector('code')?.textContent).toMatch(/\/set-password#t=/);
+    expect(m.host.querySelector('[data-feature="F659"].rea-newcode')).toBeNull();
+    m.done();
+    const base = { last_device: null, last_sign_in: null, locked_until: null, paused_at: null, setup_until: null };
+    expect(rowOf({ ...base, email: 'a@x.co', status: 'unused', scope: 'samples', password: true }, 0).password).toBe(true);
+    expect(rowOf({ ...base, email: 'b@x.co', status: 'unused', scope: 'full', password: true }, 0).password).toBe(false);
+  });
+
+  it('reads the token from #t= once, drops it from the address, and spends the link once', async () => {
+    window.history.replaceState(null, '', '/set-password#t=' + 'T'.repeat(43));
+    const sent: { token: string; password: string }[] = [];
+    let used = false;
+    const submit = async (b: { token: string; password: string }) => {
+      sent.push(b);
+      if (used) return { ok: false as const, message: 'This link was used already or has expired. Ask the owner for a new one.' };
+      used = true;
+      return { ok: true as const, email: 'review@meranti.example' };
+    };
+    const m = mount(<SetPasswordScreen submit={submit} host="spekin.example" />);
+    expect(window.location.hash).toBe('');
+    expect(window.location.pathname).toBe('/set-password');
+    fill(m.host.querySelector<HTMLInputElement>('input[aria-label="New password"]')!, 'a-long-test-passphrase-42');
+    fill(m.host.querySelector<HTMLInputElement>('input[aria-label="Again"]')!, 'a-long-test-passphrase-4');
+    act(() => m.host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+    await flush();
+    expect(m.host.textContent).toContain('The two passwords are not the same.');
+    expect(sent).toEqual([]);
+    fill(m.host.querySelector<HTMLInputElement>('input[aria-label="Again"]')!, 'a-long-test-passphrase-42');
+    act(() => m.host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+    await flush();
+    expect(sent).toEqual([{ token: 'T'.repeat(43), password: 'a-long-test-passphrase-42' }]);
+    expect(m.host.textContent).toContain('Password set');
+    expect(m.host.textContent).toContain('review@meranti.example');
+    expect(m.host.textContent).not.toContain('a-long-test-passphrase-42');
+    m.done();
+  });
+
+  it('a page opened without a token says the link is not valid and sends nothing', async () => {
+    window.history.replaceState(null, '', '/set-password');
+    const submit = vi.fn();
+    const m = mount(<SetPasswordScreen submit={submit} host="spekin.example" />);
+    await flush();
+    expect(m.host.textContent).toContain('This link is not valid.');
+    act(() => m.host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+    await flush();
+    expect(submit).not.toHaveBeenCalled();
+    m.done();
+  });
+});
+

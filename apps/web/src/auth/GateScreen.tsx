@@ -46,7 +46,7 @@ const masked = (code: string) => code.replace(/[^-]/g, '•');
 /** After a wrong try the first two groups show, so a typo can be seen; never the whole code (S62 "wrong"). */
 const half = (code: string) => (code.length > 12 ? code.slice(0, 12) + '…' : masked(code));
 
-function Field(props: { label: string; value: string; placeholder: string; secret?: boolean; error?: string; hint?: string; focus?: boolean; onChange: (v: string) => void; onFocus: () => void; onBlur: () => void; type: string; auto: string }) {
+export function Field(props: { label: string; value: string; placeholder: string; secret?: boolean; error?: string; hint?: string; focus?: boolean; onChange: (v: string) => void; onFocus: () => void; onBlur: () => void; type: string; auto: string }) {
   const { label, value, placeholder, secret, error, hint, focus, onChange, onFocus, onBlur, type, auto } = props;
   const id = 'rea-' + label.toLowerCase().replace(/[^a-z]/g, '');
   return (

@@ -17,7 +17,10 @@ use axum::{Json, Router};
 use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::json;
-use spekin_core::people::{PeopleError, PeopleFile, Scope, SignInRefused, new_code};
+use spekin_core::people::{
+    PeopleError, PeopleFile, Scope, SetupRefused, SignInRefused, new_code, password_error,
+    password_hash,
+};
 
 use crate::AppState;
 
@@ -82,6 +85,9 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/people/sign-in", post(sign_in))
         .route("/api/people/session", post(session))
         .route("/api/people/sign-out", post(sign_out))
+        .route("/api/people/setup", post(setup))
+        .route("/api/people/setup/redeem", post(redeem))
+        .route("/api/people/password/clear", post(clear_password))
 }
 
 fn answer(status: StatusCode, body: serde_json::Value) -> Response {
@@ -104,7 +110,9 @@ fn broken(e: &std::io::Error) -> Response {
 
 fn refused(e: &PeopleError) -> Response {
     let status = match e {
-        PeopleError::BadEmail | PeopleError::BadScope(_) => StatusCode::UNPROCESSABLE_ENTITY,
+        PeopleError::BadEmail | PeopleError::BadScope(_) | PeopleError::NotSamples(_) => {
+            StatusCode::UNPROCESSABLE_ENTITY
+        }
         PeopleError::Exists(_) => StatusCode::CONFLICT,
         PeopleError::Missing(_) => StatusCode::NOT_FOUND,
     };
@@ -286,6 +294,79 @@ async fn sign_out(State(s): State<AppState>, Json(b): Json<Token>) -> Response {
     })
     .await
     {
+        Ok(()) => answer(StatusCode::OK, json!({ "ok": true })),
+        Err(f) => f.answer(),
+    }
+}
+
+/// The owner makes a one-time set-password link for a samples person (item 92 follow-up). The
+/// token is in the link's fragment, so no server ever logs it; only its hash is kept.
+async fn setup(State(s): State<AppState>, Json(b): Json<Email>) -> Response {
+    let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(random::<32>());
+    let path = format!("/set-password#t={token}");
+    match change(&s, |d, now| d.start_setup(&b.email, &token, now)).await {
+        Ok(expires) => {
+            let base = std::env::var("SPEKIN_PUBLIC_URL")
+                .ok()
+                .map(|u| u.trim().trim_end_matches('/').to_owned())
+                .filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+            answer(
+                StatusCode::OK,
+                json!({ "email": b.email.trim().to_lowercase(), "path": path,
+                    "url": base.map(|b| b + &path), "expires": expires }),
+            )
+        }
+        Err(f) => f.answer(),
+    }
+}
+
+#[derive(Deserialize)]
+struct Redeem {
+    token: String,
+    password: String,
+}
+
+/// The link's holder sets the password. 404: no such link; 410: used or expired; 422: too weak.
+/// Called by the web gate only (`/__spekin/set-password`); /api/people is never reached from outside.
+async fn redeem(State(s): State<AppState>, Json(b): Json<Redeem>) -> Response {
+    let Some(people) = s.people.clone() else {
+        return off();
+    };
+    let refused_link = |r: SetupRefused| match r {
+        SetupRefused::Unknown => answer(
+            StatusCode::NOT_FOUND,
+            json!({ "error": "link_unknown", "message": "This link is not valid. Ask the owner for a new one." }),
+        ),
+        SetupRefused::Gone => answer(
+            StatusCode::GONE,
+            json!({ "error": "link_gone", "message": "This link was used already or has expired. Ask the owner for a new one." }),
+        ),
+    };
+    // Check the link before the slow hash, so a wrong link costs nothing.
+    match people.load() {
+        Ok(d) => {
+            if let Err(r) = d.setup_for(&b.token, s.live_now()) {
+                return refused_link(r);
+            }
+        }
+        Err(e) => return broken(&e),
+    }
+    if let Some(why) = password_error(&b.password) {
+        return answer(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!({ "error": "weak_password", "message": why }),
+        );
+    }
+    let hash = password_hash(&b.password, &random::<16>());
+    match change(&s, |d, now| Ok(d.finish_setup(&b.token, hash, now))).await {
+        Ok(Ok(email)) => answer(StatusCode::OK, json!({ "email": email })),
+        Ok(Err(r)) => refused_link(r),
+        Err(f) => f.answer(),
+    }
+}
+
+async fn clear_password(State(s): State<AppState>, Json(b): Json<Email>) -> Response {
+    match change(&s, |d, now| d.clear_password(&b.email, now)).await {
         Ok(()) => answer(StatusCode::OK, json!({ "ok": true })),
         Err(f) => f.answer(),
     }
