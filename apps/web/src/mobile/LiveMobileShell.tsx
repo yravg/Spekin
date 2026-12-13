@@ -114,6 +114,8 @@ export function LiveMobileShell({
   const used = usage?.used ?? 0;
   const cap = usage?.cap ?? 0;
   const pct = cap ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+  // Hosted credits apply only once a run reserved or spent some (audit F-20).
+  const hosted = Boolean(usage && (usage.used || usage.reserved || usage.pending));
   const goTab = (next: MobileTab) => navigate(base + 'design' + (next === 'frames' ? '' : '?artifact=' + next));
 
   const stageChip = (
@@ -132,20 +134,26 @@ export function LiveMobileShell({
     <button
       type="button"
       className="mod-mtr"
-      aria-label={'Models and usage: ' + used.toLocaleString('en-US') + ' of ' + cap.toLocaleString('en-US') + ' credits used'}
+      aria-label={hosted ? 'Models and usage: ' + used.toLocaleString('en-US') + ' of ' + cap.toLocaleString('en-US') + ' credits used' : "Models and usage: no Spekin credits used, runs are billed by your agent's plan"}
       data-does="Opens Models and usage: the credits and agent tokens of this project and the agents on this computer"
       data-feature="F355"
       onClick={() => navigate(base + 'usage')}
     >
-      {tier === 'tablet' ? (
+      {!hosted ? (
+        'Usage'
+      ) : (
         <>
-          Credits
-          <i>
-            <u style={{ width: pct + '%' }} />
-          </i>
+          {tier === 'tablet' ? (
+            <>
+              Credits
+              <i>
+                <u style={{ width: pct + '%' }} />
+              </i>
+            </>
+          ) : null}
+          <b>{used.toLocaleString('en-US')}</b>
         </>
-      ) : null}
-      <b>{used.toLocaleString('en-US')}</b>
+      )}
     </button>
   );
   const appBar =

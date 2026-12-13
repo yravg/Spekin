@@ -202,6 +202,7 @@ body { background: var(--ground); }
 .ap-md :is(th, td) { padding: 4px 8px; border: 1px solid var(--line-strong); text-align: left; vertical-align: top; overflow-wrap: normal; }
 .ap-md th { background: var(--canvas); font-weight: 650; }
 .ap-live-tokens { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid var(--line-strong); white-space: nowrap; }
+.ap-live-tokens.alone { padding-left: 0; border-left: 0; }
 @media (max-width: 1279px) { .ap-live-tokens .by { display: none; } }
 .ap-live-wait { margin: 0; color: var(--ink-dim); }
 .ap-live-state { margin: 0; color: var(--ink-dim); font-weight: 600; }

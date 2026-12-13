@@ -193,7 +193,9 @@ describe('S35 live project (OD-A2)', () => {
     await draw('/p/p-1/design', fake([ready]), () => chat.chat);
     expect(container.querySelector('aside.sp-chat textarea')).not.toBeNull();
     expect(container.querySelector('.sp-cv')?.textContent).toContain('No frames yet');
-    expect(container.querySelector('.sp-meter')?.textContent).toContain('0 of 5,000');
+    // Audit F-20: no credit bar until hosted credits apply.
+    expect(container.querySelector('.sp-meter')?.textContent).toBe('Usage');
+    expect(container.querySelector('.sp-meter i')).toBeNull();
     await chat.change({ usage: { used: 15, reserved: 0, pending: 0, committed: 15, cap: 5000, left: 4985, severity: 'calm' } });
     expect(container.querySelector('.sp-meter')?.textContent).toContain('15 of 5,000');
     expect(text()).not.toMatch(NO_SAMPLE);
@@ -206,7 +208,8 @@ describe('S35 live project (OD-A2)', () => {
     expect(meter()).not.toContain('tokens');
     const usage = { used: 0, reserved: 0, pending: 0, committed: 0, cap: 5000, left: 5000, severity: 'calm' as const, outside: { runs: 2, input_tokens: 32, output_tokens: 17_496 } };
     await chat.change({ usage });
-    expect(meter()).toContain('0 of 5,000 cr');
+    expect(meter()).not.toContain('Credits');
+    expect(meter()).not.toContain('5,000');
     expect(meter()).toContain('17,528 tokens');
     expect(meter()).toContain("billed by your agent's plan");
 
@@ -249,7 +252,7 @@ describe('S35 live project (OD-A2)', () => {
     await draw('/p/p-1/usage', fake([ready]));
     expect(container.querySelector('[data-screen="S36"]')).not.toBeNull();
     expect(container.querySelector('[data-agent="claude"]')).not.toBeNull();
-    expect(text()).toContain('0 of 5,000');
+    expect(text()).toContain("No Spekin credits used: runs here are billed by your own agent's plan.");
     expect(text()).not.toMatch(NO_SAMPLE);
   });
 

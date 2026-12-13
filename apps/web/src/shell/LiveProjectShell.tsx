@@ -256,6 +256,8 @@ export function LiveProjectShell({
   const used = usage?.used ?? 0;
   const cap = usage?.cap ?? 0;
   const pct = cap ? Math.round((used / cap) * 100) : 0;
+  // Hosted credits apply only once a run reserved or spent some (audit F-20); runs on your own agent never do.
+  const hosted = Boolean(usage && (usage.used || usage.reserved || usage.pending));
   // Runs on the user's own agent: measured in tokens, never charged.
   const outside = usage?.outside;
   const tokens = outside ? outside.input_tokens + outside.output_tokens : 0;
@@ -290,9 +292,13 @@ export function LiveProjectShell({
     <div className="ap-live-usage">
       <h2>Models and usage</h2>
       {usage ? (
-        <p>
-          This project has used {used.toLocaleString('en-US')} of {cap.toLocaleString('en-US')} credits.
-        </p>
+        hosted ? (
+          <p>
+            This project has used {used.toLocaleString('en-US')} of {cap.toLocaleString('en-US')} credits.
+          </p>
+        ) : (
+          <p>No Spekin credits used: runs here are billed by your own agent&apos;s plan.</p>
+        )
       ) : null}
       <LiveAgentsCard client={engine} choices={choices} onChosen={() => void chat.checkAgent()} />
       <LiveCliUsageCard usage={outside} />
@@ -461,16 +467,22 @@ export function LiveProjectShell({
               aria-pressed={view === 'usage'}
               data-does="Opens Models and usage: the credits and agent tokens of this project and the agents on this computer"
               data-feature="F111"
-              title={tokens ? "Credits, and the tokens of runs billed by your agent's plan" : undefined}
+              title={tokens ? (hosted ? 'Credits, and t' : 'T') + "he tokens of runs billed by your agent's plan" : undefined}
               onClick={() => navigate(base + 'usage')}
             >
-              Credits
-              <i>
-                <u style={{ width: pct + '%' }} />
-              </i>
-              <b>{used.toLocaleString('en-US')}</b> of {cap.toLocaleString('en-US')} cr
+              {hosted ? (
+                <>
+                  Credits
+                  <i>
+                    <u style={{ width: pct + '%' }} />
+                  </i>
+                  <b>{used.toLocaleString('en-US')}</b> of {cap.toLocaleString('en-US')} cr
+                </>
+              ) : tokens ? null : (
+                'Usage'
+              )}
               {tokens ? (
-                <span className="ap-live-tokens">
+                <span className={'ap-live-tokens' + (hosted ? '' : ' alone')}>
                   <b>{tokens.toLocaleString('en-US')}</b>{' '}
                   <span>
                     tokens<span className="by">, billed by your agent&apos;s plan</span>
