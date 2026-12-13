@@ -23,6 +23,10 @@ import type {
   LinkSummary,
   FileContentView,
   GitAction,
+  OrganiseApplyRequest,
+  OrganiseDiff,
+  OrganiseJob,
+  OrganiseScan,
   LinkUpdateRequest,
   LinkedHosting,
   OutgoingResponse,
@@ -795,6 +799,57 @@ export async function commitLink(id: string, message: string, options: ApiOption
 export async function pushLink(id: string, branch: string, ahead: number, options: ApiOptions = {}): Promise<GitAction> {
   const url = linkUrl(options, id, '/git/push');
   const v = await postJson(url, { branch, ahead }, options.signal);
+  if (!isRecord(v) || typeof v.ok !== 'boolean') throw shape(url, 'GitAction');
+  return v as GitAction;
+}
+
+/** S64 organiser: read-only audit and move plan; nothing on disk changes. */
+export async function scanOrganise(id: string, options: ApiOptions = {}): Promise<OrganiseScan> {
+  const url = linkUrl(options, id, '/organise/scan');
+  const v = await postJson(url, undefined, options.signal);
+  if (!isRecord(v) || typeof v.score !== 'number' || !Array.isArray(v.moves)) throw shape(url, 'OrganiseScan');
+  return v as OrganiseScan;
+}
+
+/** S64 organiser: apply the approved subset of the plan (clean tree, base commit checked again). */
+export async function applyOrganise(id: string, request: OrganiseApplyRequest, options: ApiOptions = {}): Promise<OrganiseJob> {
+  const url = linkUrl(options, id, '/organise/apply');
+  const v = await postJson(url, request, options.signal);
+  if (!isRecord(v) || !isString(v.state) || !Array.isArray(v.steps)) throw shape(url, 'OrganiseJob');
+  return v as OrganiseJob;
+}
+
+/** S64 organiser: the latest apply run, or null when there is none. */
+export async function fetchOrganiseJob(id: string, options: ApiOptions = {}): Promise<OrganiseJob | null> {
+  const url = linkUrl(options, id, '/organise/apply');
+  const result = await getJson(url, options.signal);
+  if (!result.found || result.value === null) return null;
+  const v = result.value;
+  if (!isRecord(v) || !isString(v.state) || !Array.isArray(v.steps)) throw shape(url, 'OrganiseJob');
+  return v as OrganiseJob;
+}
+
+/** S64 organiser: stop the run; the server rolls back to the base commit. */
+export async function cancelOrganise(id: string, options: ApiOptions = {}): Promise<OrganiseJob> {
+  const url = linkUrl(options, id, '/organise/cancel');
+  const v = await postJson(url, undefined, options.signal);
+  if (!isRecord(v) || !isString(v.state)) throw shape(url, 'OrganiseJob');
+  return v as OrganiseJob;
+}
+
+/** S64 organiser: git show of the organiser commit. */
+export async function fetchOrganiseDiff(id: string, commit: string, options: ApiOptions = {}): Promise<OrganiseDiff> {
+  const url = linkUrl(options, id, '/organise/diff?commit=' + encodeURIComponent(commit));
+  const result = await getJson(url, options.signal);
+  const v = result.found ? result.value : null;
+  if (!isRecord(v) || !isString(v.text)) throw shape(url, 'OrganiseDiff');
+  return v as OrganiseDiff;
+}
+
+/** S64 organiser: git revert of the organiser commit (clean tree, newest commit only). */
+export async function revertOrganise(id: string, commit: string, options: ApiOptions = {}): Promise<GitAction> {
+  const url = linkUrl(options, id, '/organise/revert');
+  const v = await postJson(url, { commit }, options.signal);
   if (!isRecord(v) || typeof v.ok !== 'boolean') throw shape(url, 'GitAction');
   return v as GitAction;
 }

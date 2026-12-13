@@ -80,11 +80,32 @@ describe('S62 sign-in gate', () => {
 
 describe('S62 People and access', () => {
   it('server rows read as drawn', () => {
-    const base = { last_device: null, last_sign_in: null, locked_until: null, paused_at: null };
+    const base = { last_device: null, last_sign_in: null, locked_until: null, paused_at: null, scope: 'full' as const };
     expect(rowOf({ ...base, email: 'b@x.co', status: 'unused' }, 0)).toMatchObject({ last: 'never signed in', tone: 'mute', status: 'Code not used yet' });
     expect(rowOf({ ...base, email: 't@x.co', status: 'locked', locked_until: 900 }, 0)).toMatchObject({ last: 'locked 15 min · 5 wrong codes', tone: 'warn', status: 'Locked' });
     expect(rowOf({ ...base, email: 's@x.co', status: 'paused', paused_at: 0 }, 0)).toMatchObject({ status: 'Paused', paused: true });
     expect(rowOf({ ...base, email: 'r@x.co', status: 'active', last_device: 'iPhone', last_sign_in: 0 }, 0).last).toMatch(/^iPhone · /);
+    // Item 92: the access reads through; anything but "full" is drawn as the narrower one.
+    expect(rowOf({ ...base, email: 'r@x.co', status: 'unused' }, 0).scope).toBe('full');
+    expect(rowOf({ ...base, email: 'v@x.co', status: 'unused', scope: 'samples' }, 0).scope).toBe('samples');
+    expect(rowOf({ ...base, email: 'w@x.co', status: 'unused', scope: 'admin' as never }, 0).scope).toBe('samples');
+  });
+
+  it('adds a person as Samples only (read-only) and shows that access in the list and on the code', async () => {
+    const m = mount(<PeopleScreen source={samplePeople()} />);
+    await flush();
+    const radios = () => [...m.host.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(radios().map((r) => [r.textContent, r.getAttribute('aria-checked')])).toEqual([['Full access', 'true'], ['Samples only (read-only)', 'false']]);
+    expect([...m.host.querySelectorAll('.rea-prow2')].map((r) => r.children[1]!.textContent)).toEqual(['Everything', 'Full', 'Full', 'Full', 'Full']);
+    act(() => radios()[1]!.click());
+    expect(radios()[1]!.getAttribute('aria-checked')).toBe('true');
+    fill(m.host.querySelector<HTMLInputElement>('input[aria-label="Add a person"]')!, 'review@meranti.example');
+    act(() => m.host.querySelector<HTMLButtonElement>('button[data-feature="F657"]')!.click());
+    await flush();
+    expect(m.host.querySelector('.rea-newcode')?.textContent).toContain('Samples only · read-only');
+    const row = [...m.host.querySelectorAll('.rea-prow2')].find((r) => r.textContent?.includes('review@meranti.example'))!;
+    expect(row.children[1]!.textContent).toBe('Samples only');
+    m.done();
   });
 
   it('add shows the code once; New code, Pause and Remove change the list', async () => {

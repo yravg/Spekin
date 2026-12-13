@@ -17,6 +17,8 @@ import {
   LinkedSpecView,
 } from './LinkedStageViews';
 import { cleanFiles, plural, STAGES_META, stageShortStatus } from './linked-helpers';
+import { OPill, OrganiseView, type OrganiseStatus } from '../organise/OrganiseView';
+import { organiseSource } from '../organise/organise-source';
 
 // S59 Linked project (Item 71, 13 Dec 2026; board docs/design/spekin-canvas/project/S59-linked-project.dc.html):
 // opens in the full 8-stage Spekin project workspace shell (TopBar with ScreenChip + FavStar + Cmd/Ctrl+K,
@@ -88,6 +90,9 @@ function primaryTabMeta(stageId: string): { label: string; icon: IconName } {
 
 export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectSource }) {
   const source = useMemo(() => given ?? linkedProjectSource(), [given]);
+  // S64 Codebase organiser: its own module and source; the shell only hosts the tab.
+  const organise = useMemo(() => organiseSource(), []);
+  const [orgStatus, setOrgStatus] = useState<OrganiseStatus | null>(null);
   const { link = '' } = useParams();
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
@@ -126,11 +131,12 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   }, [read, source]);
 
   const stage = search.get('stage') ?? view?.currentStage ?? 'planning';
-  const activeTab: 'overview' | 'files' = search.get('tab') === 'files' ? 'files' : 'overview';
+  const tabParam = search.get('tab');
+  const activeTab: 'overview' | 'files' | 'organise' = tabParam === 'files' ? 'files' : tabParam === 'organise' ? 'organise' : 'overview';
   const filePath = search.get('file');
 
   const go = useCallback(
-    (next: { stage?: string; tab?: 'overview' | 'files'; file?: string | null }) => {
+    (next: { stage?: string; tab?: 'overview' | 'files' | 'organise'; file?: string | null }) => {
       const p = new URLSearchParams(search);
       if (next.stage !== undefined) {
         p.set('stage', next.stage);
@@ -294,6 +300,12 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   const [siteTone, siteWord] = SITE[v.site.status] ?? ['mute', v.site.status];
   const headPill = (v.stages.find((s) => s.id === v.currentStage)?.name ?? v.currentStage) + (v.site.status === 'up' ? ' · live' : '');
   const primaryTab = primaryTabMeta(open.id);
+  const organising = activeTab === 'organise' && !filePath && !gone;
+  const screenNo = organising ? 'S64' : 'S59';
+  const openPush = () => {
+    setPushNote(null);
+    void source.outgoing(v.id).then(setPush, (e) => setNote({ tone: 'bad', text: said(e) }));
+  };
   const gitSummary = v.git
     ? v.git.branch + ' · ' + v.git.dirty + ' uncommitted' + (v.git.ahead ? ' · ' + v.git.ahead + ' ahead' : '')
     : 'No git';
@@ -708,8 +720,8 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   }
 
   return (
-    <div className="ap-root" data-screen="S59" data-linked-project="ready">
-      <div className="sp-app" data-screen="S59">
+    <div className="ap-root" data-screen={screenNo} data-linked-project="ready">
+      <div className="sp-app" data-screen={screenNo}>
         <header className="sp-top">
           <NavMark feature="F103" />
           <div className="ap-grp" data-feature="F626">
@@ -725,7 +737,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
               <span>linked</span>
               <kbd className="sp-kbd">⌘K</kbd>
             </button>
-            <ScreenChip n="S59" />
+            <ScreenChip n={screenNo} />
             <span className="sp-sep" />
             <button
               type="button"
@@ -741,7 +753,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
               <Icon name="link" size={12} />
               <code>{v.path}</code>
             </button>
-            {gone ? <Pill tone="bad" label="Folder not found" /> : <span className="sp-chip lp-git-chip">{gitSummary}</span>}
+            {gone ? <Pill tone="bad" label="Folder not found" /> : <span className="sp-chip lp-git-chip">{organising && orgStatus ? orgStatus.git : gitSummary}</span>}
           </div>
           <span className="sp-fill" />
           {gone ? (
@@ -810,6 +822,19 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
 
         <div className="sp-body">
           <aside className="lp-rail" aria-label="Linked project navigation">
+            {organising ? (
+              <div className="lp-rsec">
+                <div className="lp-rhead">
+                  <b>Organiser rules</b>
+                  <span>read-only first</span>
+                </div>
+                <div className="lp-rbox">
+                  <p>
+                    Proposes a deep-module move plan per <code>/mattpo-mode</code>. Applies only after your explicit approval; push always asks separately.
+                  </p>
+                </div>
+              </div>
+            ) : (
             <div className="lp-rsec">
               <div className="lp-rhead">
                 <b>About {open.name}</b>
@@ -857,6 +882,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
                 )}
               </div>
             </div>
+            )}
 
             <div className="lp-rsec">
               <div className="lp-rhead">
@@ -923,6 +949,19 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
                 Files
                 <span className="lp-tab-n">{stageFiles.length}</span>
               </button>
+              <button
+                type="button"
+                role="tab"
+                className="sp-tab"
+                aria-selected={organising}
+                disabled={gone}
+                data-does="Opens the AI codebase organiser for this linked folder"
+                data-feature="F671"
+                onClick={() => go({ tab: 'organise' })}
+              >
+                <Icon name="spark" size={14} />
+                Organise
+              </button>
               {filePath ? (
                 <button
                   type="button"
@@ -938,16 +977,35 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
                 </button>
               ) : null}
               <span className="sp-fill" />
-              <Pill tone={gone ? 'bad' : ready === 8 ? 'ok' : 'mute'} label={gone ? 'Folder not found' : ready + ' of 8 ready'} />
+              {organising && orgStatus ? (
+                <OPill tone={orgStatus.pill[0]} label={orgStatus.pill[1]} />
+              ) : (
+                <Pill tone={gone ? 'bad' : ready === 8 ? 'ok' : 'mute'} label={gone ? 'Folder not found' : ready + ' of 8 ready'} />
+              )}
             </div>
 
             <div className="sp-work">
+              {organising ? (
+                <OrganiseView
+                  linkId={v.id}
+                  name={v.name}
+                  path={v.path}
+                  source={organise}
+                  inspector={readinessOpen}
+                  onOpenFiles={() => showFiles('')}
+                  onPush={openPush}
+                  onReadiness={() => go({ tab: 'overview' })}
+                  onStatus={setOrgStatus}
+                  onChanged={() => void read()}
+                />
+              ) : (
               <div className="lp-work">
                 {banner}
                 {stageBody}
               </div>
+              )}
 
-              {readinessOpen ? (
+              {readinessOpen && !organising ? (
                 <aside className="sp-insp" aria-label="Inspector" data-feature="F108">
                   <div className="sp-ih">
                     <div className="a">

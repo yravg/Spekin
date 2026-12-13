@@ -78,7 +78,7 @@ const DETECT_FILES: [&str; 8] = [
 /// One route path parameter, sent as the `{id}` segment.
 #[derive(Deserialize)]
 pub(crate) struct IdPath {
-    id: String,
+    pub(crate) id: String,
 }
 
 /// The question-mark pair the content route reads.
@@ -89,13 +89,13 @@ pub(crate) struct ContentQuery {
 }
 
 /// What one git command printed, with its exit code, scrubbed of URL credentials.
-struct GitOutput {
-    code: i32,
-    text: String,
+pub(crate) struct GitOutput {
+    pub(crate) code: i32,
+    pub(crate) text: String,
 }
 
 impl GitOutput {
-    fn success(&self) -> bool {
+    pub(crate) fn success(&self) -> bool {
         self.code == 0
     }
 }
@@ -1240,7 +1240,7 @@ fn save(store: &DocStore, link: &LinkedProject) -> Result<(), ServerError> {
 
 /// Run one git command in the folder's own working directory, never interactive: a command that
 /// would ask for credentials fails instead of waiting for a keyboard.
-async fn run(folder: &Path, args: &[&str]) -> Result<GitOutput, ServerError> {
+pub(crate) async fn run(folder: &Path, args: &[&str]) -> Result<GitOutput, ServerError> {
     let mut command = Command::new("git");
     command
         .args(args)
@@ -1278,7 +1278,7 @@ async fn run(folder: &Path, args: &[&str]) -> Result<GitOutput, ServerError> {
 }
 
 /// Remove URL credentials before anything reaches a browser or a log.
-fn scrub(text: &str) -> String {
+pub(crate) fn scrub(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for token in text.split_inclusive(char::is_whitespace) {
         match token.find("://") {

@@ -882,8 +882,10 @@ export declare const REAL_TICKET_DETAILS: Record<string, { what: string; accepta
 /** [file, revision, accepted] */
 export declare const REAL_EXPORT: [string, string, boolean][];
 export declare const REAL_EXPORT_READY: { file: string; files: number; size: string };
-/** [person, role, last sign-in, tone, status] */
-export declare const REAL_PEOPLE: [string, string, string, PillTone, string][];
+/** [person, role, last sign-in, tone, status, access: 'full' or 'samples' (item 92)] */
+export declare const REAL_PEOPLE: [string, string, string, PillTone, string, 'full' | 'samples'][];
+/** Item 92: the e-mail the S62 samples state adds as "Samples only". */
+export declare const REAL_SAMPLES_PERSON: string;
 /** [question id, question, answer, decision id] */
 export declare const REAL_ANSWERS: [string, string, string, string][];
 export declare const REAL_IDEA: string;

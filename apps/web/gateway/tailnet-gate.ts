@@ -17,6 +17,10 @@
 //   and HEAD may read under a preview scope (a random id, checked again by the server that made it)
 //   that a signed-in request has been given in the last hour.
 // There are no unlock links (?spk=) any more: the owner adds people in the app.
+// Item 92 (owner 13 Dec 2026): a person the owner added as "Samples only" reads the two sample
+// projects and the app's code that draws them, and nothing else: every change, every other page
+// (/l/*, /spekin, /settings, a real /p/*), every list, /api/people and every socket get 403, and /
+// opens the first sample's Planning.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -67,9 +71,17 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const tokenOf = (headers: Headers) => cookieOf(headers, PEOPLE_COOKIE).find((v) => TOKEN.test(v)) ?? null;
 const clearCookie = (name: string) => name + '=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict';
 
+/** What a signed-in person may see: everything but People and access, or the sample projects only. */
+export type PersonScope = 'full' | 'samples';
+/** The sample projects a "samples" person may read; the same list as SAMPLE_PROJECTS in crates/spekin-core/src/people.rs. */
+export const SAMPLE_PROJECTS = ['meranti-yard', 'meranti-live'] as const;
+/** Where / takes a "samples" person: the first sample's first stage (a bare /p/{id} has no page of its own). */
+export const SAMPLES_HOME = '/p/' + SAMPLE_PROJECTS[0] + '/planning';
+const isSample = (id: string | null | undefined) => (SAMPLE_PROJECTS as readonly string[]).includes(id ?? '');
+
 /** The Rust server's people routes, as the gate uses them. Injected in tests. */
 export type Accounts = {
-  session(token: string): Promise<{ email: string } | { reason: string }>;
+  session(token: string): Promise<{ email: string; scope: PersonScope } | { reason: string }>;
   signIn(body: { email: string; code: string; stay: boolean; device: string }): Promise<{ status: number; body: Record<string, unknown> }>;
   signOut(token: string): Promise<void>;
 };
@@ -84,7 +96,10 @@ export function rustAccounts(apiPort: number): Accounts {
   return {
     async session(token) {
       const { status, body } = await send('session', { token });
-      return status === 200 && typeof body.email === 'string' ? { email: body.email } : { reason: typeof body.reason === 'string' ? body.reason : 'unknown' };
+      // Only "full" is full: a missing or unknown scope reads as the narrowest one.
+      return status === 200 && typeof body.email === 'string'
+        ? { email: body.email, scope: body.scope === 'full' ? 'full' : 'samples' }
+        : { reason: typeof body.reason === 'string' ? body.reason : 'unknown' };
     },
     signIn: (body) => send('sign-in', body),
     async signOut(token) {
@@ -189,8 +204,29 @@ export function frontFromEnv(env: Record<string, string | undefined>): FrontAuth
 }
 
 type Verdict = { go: true } | { go: false; status: 302 | 303 | 401 | 403 | 429; location?: string; cookie?: string | string[]; reason?: string };
-/** Who a request is: signed in (by session or the sign-in proxy), or why not. */
-type Who = { signedIn: boolean; email: string | null; reason: string | null };
+/** Who a request is: signed in (by session or the sign-in proxy), or why not, and what they may see. */
+type Who = { signedIn: boolean; email: string | null; reason: string | null; scope: PersonScope };
+const NOBODY: Who = { signedIn: false, email: null, reason: null, scope: 'full' };
+
+/** Code the app's page loads (a file name, Vite's own paths, or the shared code under /@fs), not a page of the app. */
+const isCode = (path: string) => /^\/(assets|@vite|@id|@fs|@react-refresh|node_modules|src)(\/|$)/.test(path) || /\.[a-z0-9]+$/i.test(path.split('/').pop() ?? '');
+
+/** A "samples" person's read, once the origin checks have passed: a sample project's data or page, or the app's code. */
+function samplesOnly(url: string, reads: boolean): Verdict {
+  const no: Verdict = { go: false, status: 403, reason: 'samples_only' };
+  if (!reads) return no;
+  const path = (url.split('?')[0] ?? '/').toLowerCase();
+  const all = parts(url);
+  if (all && (all[0] === 'api' || path.startsWith('/od/') || path.startsWith('/od-web'))) {
+    // /api/projects/{sample} and anything under it (with or without /od); never a list or another project.
+    return all[0] === 'api' && all[1] === 'projects' && all.length >= 3 && isSample(decoded(all[2]!)) ? { go: true } : no;
+  }
+  if (!openToAll(url)) return no;
+  if (isCode(path)) return { go: true };
+  if (path === '/') return { go: false, status: 302, location: SAMPLES_HOME };
+  const [p, id] = path.slice(1).split('/');
+  return p === 'p' && isSample(id) ? { go: true } : no;
+}
 
 export type TailnetOptions = { webPort: number; now?: () => number; front?: FrontAuth | null; accounts?: Accounts | null };
 
@@ -255,7 +291,10 @@ function gate(o: TailnetOptions) {
     const signedIn = byFront || who.signedIn;
     const preview = upgrade ? null : previewFile(url);
     // A sandboxed preview's requests come as "null"; both servers behind the gate read that on a preview.
+    // A "samples" person (never one let in by the sign-in proxy) may see only the sample projects.
+    const samples = !byFront && who.signedIn && who.scope !== 'full';
     if (reads && preview && (origin === undefined || origin === 'null' || origin === self)) {
+      if (samples && !isSample(preview.project)) return { go: false, status: 403, reason: 'samples_only' };
       if (signedIn) give(preview);
       else if (!given(preview)) return locked;
       asLocal(req, self);
@@ -275,6 +314,10 @@ function gate(o: TailnetOptions) {
     const site = req.headers['sec-fetch-site'];
     const foreign = origin === undefined ? !reads : origin !== self;
     if (foreign || (reads && (site === 'same-site' || site === 'cross-site') && req.headers['sec-fetch-mode'] !== 'navigate')) return { go: false, status: 403 };
+    if (samples) {
+      const verdict = samplesOnly(url, reads);
+      if (!verdict.go) return verdict;
+    }
     if (preview) give(preview);
     const project = req.method === 'GET' && res ? givesScope(url) : null;
     asLocal(req, self);
@@ -304,6 +347,7 @@ function refuse(res: ServerResponse, v: Extract<Verdict, { go: false }>) {
     res.setHeader('Location', v.location);
     return res.end();
   }
+  if (v.status === 403 && v.reason === 'samples_only') return json(res, 403, { error: 'samples_only', message: 'This sign-in opens the sample projects only, read-only.' });
   if (v.status === 403) return json(res, 403, { error: 'Cross-origin requests are not allowed' });
   return json(res, v.status, { error: 'signed_out', reason: v.reason ?? 'signed_out', message: 'Sign in to this Spekin first.' }, v.cookie);
 }
@@ -339,7 +383,7 @@ function ownRoutes(o: TailnetOptions, sessions: Map<string, { who: Who; until: n
   return async (req: IncomingMessage, res: ServerResponse, who: Who, local: boolean): Promise<boolean> => {
     const path = (req.url ?? '').split('?')[0];
     if (path === ME && (req.method === 'GET' || req.method === 'HEAD')) {
-      json(res, 200, local ? { local: true, signedIn: true, owner: true, email: null, reason: null } : { local: false, owner: false, ...who });
+      json(res, 200, local ? { local: true, signedIn: true, owner: true, email: null, reason: null, scope: 'full' } : { local: false, owner: false, ...who, scope: who.signedIn ? who.scope : undefined });
       return true;
     }
     if (path !== SIGN_IN && path !== SIGN_OUT) return false;
@@ -412,15 +456,15 @@ export function guardServer(server: Server, o: TailnetOptions) {
   /** Who a request is, asking the Rust server about its session cookie (reused for SESSION_MS). */
   const whoIs = async (req: IncomingMessage): Promise<Who> => {
     const token = tokenOf(req.headers);
-    if (!token || !o.accounts) return { signedIn: false, email: null, reason: null };
+    if (!token || !o.accounts) return NOBODY;
     const kept = sessions.get(token);
     if (kept && kept.until > now()) return kept.who;
     let who: Who;
     try {
       const r = await o.accounts.session(token);
-      who = 'email' in r ? { signedIn: true, email: r.email, reason: null } : { signedIn: false, email: null, reason: r.reason };
+      who = 'email' in r ? { signedIn: true, email: r.email, reason: null, scope: r.scope === 'full' ? 'full' : 'samples' } : { ...NOBODY, reason: r.reason };
     } catch {
-      return { signedIn: false, email: null, reason: 'server' };
+      return { ...NOBODY, reason: 'server' };
     }
     sessions.set(token, { who, until: now() + SESSION_MS });
     if (sessions.size > 5000) sessions.delete(sessions.keys().next().value!);
@@ -435,7 +479,7 @@ export function guardServer(server: Server, o: TailnetOptions) {
       if (local && path !== ME && path !== SIGN_IN && path !== SIGN_OUT) return emit(event, ...args);
       void (async () => {
         try {
-          const who = local ? { signedIn: true, email: null, reason: null } : await whoIs(req);
+          const who: Who = local ? { signedIn: true, email: null, reason: null, scope: 'full' } : await whoIs(req);
           if (await own(req, res, who, local)) return;
           const verdict = judge(req, res, who);
           if (!verdict.go) return refuse(res, verdict);

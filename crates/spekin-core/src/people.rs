@@ -9,6 +9,9 @@
 //! - Five wrong tries for one e-mail within 15 minutes lock that e-mail for 15 minutes.
 //! - A session is a random token; only its SHA-256 is kept. A new code, a pause or a removal
 //!   ends that person's sessions at once and remembers why, so the gate can say so.
+//! - A person has a scope (item 92, owner 13 Dec 2026): none in the file means full access, as
+//!   before; `samples` means read-only access to the sample projects ([`SAMPLE_PROJECTS`]), which
+//!   the web gate enforces. A scope this version does not know reads as `samples`, never as full.
 
 use std::collections::BTreeMap;
 
@@ -43,6 +46,55 @@ pub struct PeopleFile {
     pub ended: Vec<Ended>,
 }
 
+/// The sample projects a `samples` person may read (fictional, never anyone's real work).
+pub const SAMPLE_PROJECTS: &[&str] = &["meranti-yard", "meranti-live"];
+
+/// What a person may see once signed in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Scope {
+    /// Everything the owner sees except People and access (the only scope before item 92).
+    #[default]
+    Full,
+    /// Read-only, and only the sample projects.
+    Samples,
+}
+
+impl Scope {
+    /// The owner's choice when adding someone: absent or empty is full; anything else unknown is refused.
+    pub fn parse(text: Option<&str>) -> Result<Self, PeopleError> {
+        match text.map(str::trim).unwrap_or("") {
+            "" | "full" => Ok(Scope::Full),
+            "samples" => Ok(Scope::Samples),
+            other => Err(PeopleError::BadScope(other.chars().take(40).collect())),
+        }
+    }
+
+    pub const fn is_full(&self) -> bool {
+        matches!(self, Scope::Full)
+    }
+}
+
+impl<'de> Deserialize<'de> for Scope {
+    /// From the file: `full` is full; anything else (a newer or mistyped scope) is the narrowest one.
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(d)?;
+        Ok(if text == "full" {
+            Scope::Full
+        } else {
+            Scope::Samples
+        })
+    }
+}
+
+/// Who a live session belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionWho {
+    pub email: String,
+    pub scope: Scope,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Person {
     pub id: String,
@@ -61,6 +113,9 @@ pub struct Person {
     pub code_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused_at: Option<i64>,
+    /// Absent in older files, which means full.
+    #[serde(default, skip_serializing_if = "Scope::is_full")]
+    pub scope: Scope,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -105,6 +160,7 @@ pub struct PersonView {
     pub locked_until: Option<i64>,
     #[ts(type = "number | null")]
     pub paused_at: Option<i64>,
+    pub scope: Scope,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -126,6 +182,8 @@ pub enum PeopleError {
     Exists(String),
     #[error("{0} is not on the list")]
     Missing(String),
+    #[error("{0} is not a scope (full or samples)")]
+    BadScope(String),
 }
 
 impl PeopleError {
@@ -134,6 +192,7 @@ impl PeopleError {
             PeopleError::BadEmail => "bad_email",
             PeopleError::Exists(_) => "person_exists",
             PeopleError::Missing(_) => "person_missing",
+            PeopleError::BadScope(_) => "bad_scope",
         }
     }
 }
@@ -249,6 +308,7 @@ impl PeopleFile {
         email: &str,
         code: &str,
         id: String,
+        scope: Scope,
         now: i64,
     ) -> Result<(), PeopleError> {
         let email = normal_email(email).ok_or(PeopleError::BadEmail)?;
@@ -260,6 +320,7 @@ impl PeopleFile {
             email,
             hash: code_hash(&self.secret, code),
             code_at: Some(now),
+            scope,
             ..Person::default()
         });
         Ok(())
@@ -355,7 +416,7 @@ impl PeopleFile {
     }
 
     /// Who a session token signs in, or why it does not.
-    pub fn session(&self, token: &str, now: i64) -> Result<String, EndReason> {
+    pub fn session(&self, token: &str, now: i64) -> Result<SessionWho, EndReason> {
         let hash = token_hash(token);
         for u in &self.users {
             if let Some(s) = u.sessions.iter().find(|s| same(&s.hash, &hash)) {
@@ -364,7 +425,10 @@ impl PeopleFile {
                 } else if s.expires <= now {
                     Err(EndReason::Expired)
                 } else {
-                    Ok(u.email.clone())
+                    Ok(SessionWho {
+                        email: u.email.clone(),
+                        scope: u.scope,
+                    })
                 };
             }
         }
@@ -409,6 +473,7 @@ impl PeopleFile {
                     last_device: u.last_device.clone(),
                     locked_until,
                     paused_at: u.paused_at,
+                    scope: u.scope,
                 }
             })
             .collect()
@@ -427,6 +492,7 @@ mod tests {
             "Rina@Meranti.example",
             "abcde-fghjk-mnpqr-stuvw",
             "r1".into(),
+            Scope::Full,
             NOW,
         )
         .unwrap();
@@ -439,6 +505,8 @@ mod tests {
         let old = r#"{"secret":"old-secret","users":[{"id":"a1","email":"rina@meranti.example","hash":"755108d2319b5e157fec1b4ae0a6d3edf0c8fd2ac5baa8a2583eeef7571bea23"}]}"#;
         let mut f: PeopleFile = serde_json::from_str(old).unwrap();
         assert_eq!(f.users[0].code_at, None);
+        // No scope in an older file means full access, as before item 92.
+        assert_eq!(f.users[0].scope, Scope::Full);
         assert!(
             f.sign_in(
                 "rina@meranti.example",
@@ -486,7 +554,13 @@ mod tests {
             )
             .unwrap();
         assert_eq!(exp, NOW + STAY_SECS);
-        assert_eq!(f.session("t1", NOW + 10), Ok("rina@meranti.example".into()));
+        assert_eq!(
+            f.session("t1", NOW + 10),
+            Ok(SessionWho {
+                email: "rina@meranti.example".into(),
+                scope: Scope::Full
+            })
+        );
         assert_eq!(f.view(NOW)[0].status, PersonStatus::Active);
     }
 
@@ -622,5 +696,68 @@ mod tests {
         )
         .unwrap();
         assert_eq!(f.session("s", NOW + SHORT_SECS), Err(EndReason::Expired));
+    }
+
+    #[test]
+    fn the_owner_picks_a_scope_and_an_unknown_one_is_refused() {
+        assert_eq!(Scope::parse(None), Ok(Scope::Full));
+        assert_eq!(Scope::parse(Some("")), Ok(Scope::Full));
+        assert_eq!(Scope::parse(Some("full")), Ok(Scope::Full));
+        assert_eq!(Scope::parse(Some(" samples ")), Ok(Scope::Samples));
+        assert_eq!(
+            Scope::parse(Some("admin")),
+            Err(PeopleError::BadScope("admin".into()))
+        );
+        assert_eq!(PeopleError::BadScope("x".into()).code(), "bad_scope");
+    }
+
+    #[test]
+    fn a_samples_person_keeps_the_scope_in_the_file_their_session_and_the_list() {
+        let mut f = file();
+        f.add(
+            "bot+aside@example.com",
+            "zzzzz-yyyyy-xxxxx-wwwww",
+            "b1".into(),
+            Scope::Samples,
+            NOW,
+        )
+        .unwrap();
+        let text = serde_json::to_string(&f).unwrap();
+        // Full people are written exactly as before; only the samples person carries a scope.
+        assert_eq!(text.matches("\"scope\"").count(), 1);
+        assert!(text.contains("\"scope\":\"samples\""));
+        let mut back: PeopleFile = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, f);
+        back.sign_in(
+            "bot+aside@example.com",
+            "zzzzz-yyyyy-xxxxx-wwwww",
+            "t9",
+            "Mac",
+            true,
+            NOW,
+        )
+        .unwrap();
+        assert_eq!(
+            back.session("t9", NOW + 1),
+            Ok(SessionWho {
+                email: "bot+aside@example.com".into(),
+                scope: Scope::Samples
+            })
+        );
+        let view = back.view(NOW);
+        assert_eq!(view[0].scope, Scope::Full);
+        assert_eq!(view[1].scope, Scope::Samples);
+        // A new code keeps the scope.
+        back.renew("bot+aside@example.com", "new", NOW + 2).unwrap();
+        assert_eq!(back.users[1].scope, Scope::Samples);
+    }
+
+    #[test]
+    fn a_scope_this_version_does_not_know_reads_as_samples_never_full() {
+        let text = r#"{"secret":"s","users":[{"id":"a","email":"a@x.io","hash":"h","scope":"admin"},{"id":"b","email":"b@x.io","hash":"h","scope":"full"}]}"#;
+        let f: PeopleFile = serde_json::from_str(text).unwrap();
+        assert_eq!(f.users[0].scope, Scope::Samples);
+        assert_eq!(f.users[1].scope, Scope::Full);
+        assert_eq!(SAMPLE_PROJECTS, &["meranti-yard", "meranti-live"]);
     }
 }

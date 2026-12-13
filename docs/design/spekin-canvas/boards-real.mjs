@@ -200,18 +200,29 @@ ${btn(o.busy ? '<span class="rea-spin" aria-hidden="true"></span>Signing in…' 
     + note('<b>Signing in…</b> is the loading state; the button keeps its width and the fields lock until the answer.', 'left:820px;top:700px;width:300px');
   // People and access: inside Spekin, owner only.
   const PEOPLE = S.REAL_PEOPLE;
-  const pRow = ([e, r, last, k, s]) => `<div class="rea-prow2" role="row"><b>${e}</b><span>${last}</span>${pill([k, s])}<span class="rea-acts">${r === 'owner' ? '<span class="rea-fine">you</span>' : btn('New code', { sm: true, does: `Makes a new code for ${e}, shown to you once to copy; the old code and every session of ${e} stop at once`, f: 'F658' }) + btn(s === 'Paused' ? 'Resume' : 'Pause', { sm: true, cls: 'plain', does: `${s === 'Paused' ? 'Lets ' + e + ' sign in again' : 'Stops ' + e + ' from signing in and signs them out now'}`, f: 'F658' }) + ib('x', `Remove ${e}`, { sm: true, does: `Removes ${e} from the list after you confirm`, f: 'F658' })}</span></div>`;
-  const newCode = nw('F659', `<div class="rea-sumh"><b>Code for budi@meranti.example</b><span>shown once · copy it now</span></div><code class="rea-code">h4tmw-8qzpe-r2kcn-5xvda</code><div class="rea-acts">${btn('Copy code', { sm: true, cls: 'ink', icon: 'link', does: 'Copies the code; give it to the person yourself (chat, in person). Spekin never e-mails it', f: 'F659' })}${btn('Done', { sm: true, cls: 'plain', does: 'Closes; the code cannot be shown again, only replaced', f: 'F659' })}</div>`, 'rea-newcode', 'div', ' role="status"');
-  const people = `<section class="sp-main" aria-label="People and access"><div class="rea">
-<div class="rea-h isnew" data-feature="F657">${NT}<div class="rea-ht"><h2>People and access</h2>${pill(['mute', '5 people'])}</div><p>Who may sign in to this Spekin from another device. Only you, the owner, see this page. Codes are stored as a hash; nobody can read them back.</p>
-<div class="rea-acts">${field('Add a person', '', 'name@company.com')}${btn('Add and make a code', { sm: true, cls: 'ink', icon: 'plus', does: 'Adds the e-mail to the list and shows their code once', f: 'F657' })}</div></div>
-${newCode}
-<div class="rea-ppl isnew" role="table" aria-label="People" data-feature="F658">${NT}<div class="rea-thd2" role="row"><span>Person</span><span>Last sign-in</span><span>Status</span><span></span></div>${PEOPLE.map(pRow).join('')}</div>
+  // Item 92: each person has an access scope; "Samples only" reads the two sample projects, read-only.
+  const access = (r, sc) => r === 'owner' ? '<span class="rea-acc">Everything</span>' : sc === 'samples' ? `<span class="rea-acc isnew" data-feature="F680">${pill(['acc', 'Samples only'])}</span>` : '<span class="rea-acc">Full</span>';
+  const pRow = ([e, r, last, k, s, sc]) => `<div class="rea-prow2" role="row"><b>${e}</b>${access(r, sc)}<span>${last}</span>${pill([k, s])}<span class="rea-acts">${r === 'owner' ? '<span class="rea-fine">you</span>' : btn('New code', { sm: true, does: `Makes a new code for ${e}, shown to you once to copy; the old code and every session of ${e} stop at once`, f: 'F658' }) + btn(s === 'Paused' ? 'Resume' : 'Pause', { sm: true, cls: 'plain', does: `${s === 'Paused' ? 'Lets ' + e + ' sign in again' : 'Stops ' + e + ' from signing in and signs them out now'}`, f: 'F658' }) + ib('x', `Remove ${e}`, { sm: true, does: `Removes ${e} from the list after you confirm`, f: 'F658' })}</span></div>`;
+  const newCode = (who = 'budi@meranti.example', samples = false) => nw('F659', `<div class="rea-sumh"><b>Code for ${who}</b><span>shown once · copy it now</span>${samples ? `<span class="rea-acc isnew" data-feature="F680">${pill(['acc', 'Samples only · read-only'])}</span>` : ''}</div><code class="rea-code">h4tmw-8qzpe-r2kcn-5xvda</code><div class="rea-acts">${btn('Copy code', { sm: true, cls: 'ink', icon: 'link', does: 'Copies the code; give it to the person yourself (chat, in person). Spekin never e-mails it', f: 'F659' })}${btn('Done', { sm: true, cls: 'plain', does: 'Closes; the code cannot be shown again, only replaced', f: 'F659' })}</div>`, 'rea-newcode', 'div', ' role="status"');
+  const scopeSeg = (samples) => `<div class="rea-addscope isnew" data-feature="F680">${NT}<span class="rea-sk" id="rea-scope-l">Access</span><div class="rea-seg" role="radiogroup" aria-labelledby="rea-scope-l">${rb('Full access', 'The person sees everything you see, except People and access', 'F680', '', ` role="radio" aria-checked="${!samples}"`)}${rb('Samples only (read-only)', 'The person opens the two sample projects only and can change nothing; your own and linked projects stay hidden', 'F680', '', ` role="radio" aria-checked="${samples}"`)}</div><p class="rea-fine">${samples ? 'Samples only: the sample projects Meranti Yard and Meranti Live, read-only. Your own and linked projects, lists and changes answer 403.' : 'Full access: everything you see, except this page.'}</p></div>`;
+  const peoplePage = ({ samples = false } = {}) => {
+    const list = samples ? [...PEOPLE, [S.REAL_SAMPLES_PERSON, 'member', 'never signed in', 'mute', 'Code not used yet', 'samples']] : PEOPLE;
+    return `<section class="sp-main" aria-label="People and access"><div class="rea">
+<div class="rea-h isnew" data-feature="F657">${NT}<div class="rea-ht"><h2>People and access</h2>${pill(['mute', `${list.length} people`])}</div><p>Who may sign in to this Spekin from another device. Only you, the owner, see this page. Codes are stored as a hash; nobody can read them back.</p>
+<div class="rea-acts">${field('Add a person', '', 'name@company.com')}${btn('Add and make a code', { sm: true, cls: 'ink', icon: 'plus', does: 'Adds the e-mail to the list with the access you chose and shows their code once', f: 'F657' })}</div></div>
+${scopeSeg(samples)}
+${samples ? newCode(S.REAL_SAMPLES_PERSON, true) : newCode()}
+<div class="rea-ppl isnew" role="table" aria-label="People" data-feature="F658">${NT}<div class="rea-thd2" role="row"><span>Person</span><span>Access</span><span>Last sign-in</span><span>Status</span><span></span></div>${list.map(pRow).join('')}</div>
 <p class="rea-fine">This computer itself never needs a code.</p>
 </div></section>`;
+  };
+  const people = peoplePage();
   const vPeople = `<div class="sp-app rea-app1" data-screen="S62"><header class="sp-top">${K.navMark('F541')}<span class="rea-crumb">Settings<span>/</span><b>People and access</b></span><span class="sp-fill"></span>${pill(['mute', 'owner only'])}<!--screen-chip--></header><div class="sp-body rea-solo">${people}</div></div>`
     + note('<b>trigger: Settings › People and access (owner only).</b> Replaces <code>npm run people</code>: add, new code, pause, remove, all in the app. Empty list: “Only you so far. Add a person to let them sign in from another device.”', 'left:420px;top:700px;width:380px')
     + note('<b>The code shows once.</b> The owner passes it on; Spekin sends no e-mail and makes no unlock link.', 'left:820px;top:700px;width:300px');
+  const vSamples = `<div class="sp-app rea-app1" data-screen="S62"><header class="sp-top">${K.navMark('F541')}<span class="rea-crumb">Settings<span>/</span><b>People and access</b></span><span class="sp-fill"></span>${pill(['mute', 'owner only'])}<!--screen-chip--></header><div class="sp-body rea-solo">${peoplePage({ samples: true })}</div></div>`
+    + note('<b>trigger: Access › Samples only (read-only), then Add and make a code.</b> For a test or review account (item 92): it signs in like anyone, then sees only the two sample projects; / opens Meranti Yard.', 'left:420px;top:700px;width:380px')
+    + note('<b>Enforced by the gate, not hidden in the page.</b> Every change, /l/*, a real project, every list and People and access answer 403; a new code keeps the access.', 'left:820px;top:700px;width:300px');
   const phScreen = (card) => `<div class="mod-ph-bar"><span>10:12</span><i></i></div><div class="rea-pgate"><div class="rea-pgh">${K.navMark('F541', { touch: true })}<b class="gpa-brand">Spekin</b></div><h1>Sign in to this Spekin</h1>${card}</div>`;
   const vPhone = phoneBoard(device(40, 76, phScreen(signForm()), 'Sign-in on a phone', '<b>Phone</b> 390 px: one column, no sideways scroll')
     + device(470, 76, phScreen(signForm({ err: true, code: 'kq7pm-x2rtn-…' })), 'Wrong code on a phone', '<b>Wrong code</b> the message under the field')
@@ -368,6 +379,7 @@ ${step('05', 'Build, test, release', 'Evidence fills the stages; a version tag m
         { id: 'wrong', label: 'Wrong code', html: vWrong, entry: 'Sign in › a wrong code.', data: 'POST /api/session → 401, tries left.' },
         { id: 'out', label: 'Signed out, signing in', html: vStates2, entry: 'Owner pressed New code or Pause › your open tab.', data: 'Any request → 401 signed_out; POST /api/session pending.' },
         { id: 'people', label: 'People and access', html: vPeople, entry: 'Settings › People and access (owner, on this computer).', data: 'GET/POST/PATCH/DELETE /api/people (owner only).' },
+        { id: 'samples', label: 'Samples only (read-only)', html: vSamples, entry: 'People and access › Access: Samples only › Add and make a code.', data: 'POST /api/people { email, scope: "samples" } → { email, code, scope }; GET /api/people rows carry scope.' },
         { id: 'phone', label: 'Phone', html: vPhone, entry: 'Phone 390 › the Spekin address.', data: 'Same as Sign in.' },
       ],
       side: {
@@ -376,6 +388,7 @@ ${step('05', 'Build, test, release', 'Evidence fills the stages; a version tag m
           'E-mail plus a personal code from the owner’s list; no per-device unlock links, no terminal step.',
           'A wrong code never gets in; the message is the same for an unknown e-mail; 5 tries lock 15 minutes.',
           'The owner adds, re-codes, pauses and removes people in the app; a code shows once.',
+          'Each person has an access: Full, or Samples only (read-only: the two sample projects, nothing else, enforced by the gate).',
           'A change signs that person out at once, with a banner that says why.',
           'One column at 390 px, no sideways scroll. /masuk (the sample) redirects here in live mode.',
         ],
@@ -392,6 +405,7 @@ ${step('05', 'Build, test, release', 'Evidence fills the stages; a version tag m
           ['F658', 'new', 'Per person: new code, pause or resume, remove; last sign-in and lock state.', 'Clausarium'],
           ['F659', 'new', 'A new code shows once, to copy; never e-mailed.', 'Clausarium'],
           ['F660', 'new', 'The gate at 390 px: one column, no sideways scroll (F-17).', 'audit F-17'],
+          ['F680', 'new', 'Access per person: Full or Samples only (read-only sample projects), chosen when adding, shown in the list.', 'item 92'],
         ],
         where: `<span><b>Code to change when built:</b> <code>apps/web/gateway/tailnet-gate.ts</code> (the form), <code>tools/app/people.mjs</code> (the list, moved behind an owner API); retire the <code>?spk=</code> unlock links.</span><span><b>Open:</b> whether this computer (localhost) stays signed in as owner without a code (drawn: yes).</span>${reg('S62')}`,
       },

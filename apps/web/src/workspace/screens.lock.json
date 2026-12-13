@@ -1,6 +1,6 @@
 {
   "note": "Screen numbers are permanent (yravg canvas board standard). Never remove, renumber or reuse an entry. A new screen takes the next free number (\"next\") and is added here and in screens.ts. Checked by apps/web/src/workspace/screens.test.ts.",
-  "next": "S73",
+  "next": "S76",
   "screens": {
     "S02": "Sign-in and legal pages",
     "S04": "Interview",
@@ -60,6 +60,9 @@
     "S70": "Shared stage layout: 06 Integration",
     "S71": "Shared stage layout: 07 Testing",
     "S72": "Shared stage layout: 08 Deployment",
+    "S73": "Design canvas: Before / After frame pair",
+    "S74": "Design canvas: NEW / PARTIAL marks and notes layer",
+    "S75": "Design canvas: comment threads on a frame",
     "T01": "Tablet and phone: frame list, review and hand off",
     "T02": "Desktop at 1024: the same screens in a smaller window"
   }

@@ -1,6 +1,6 @@
 # Supplement, 13 Dec 2026: Codebase organiser board (S64, Item 75), for approval
 
-Drawn only: no app screen or backend route was built yet. Waits for Enrico's explicit approval of the board before implementation starts.
+Approved by Enrico with the five recommendations below, and built: see [supplement-2026-12-13-codebase-organiser-build.md](supplement-2026-12-13-codebase-organiser-build.md). This file keeps the drawn board and its questions as they were asked.
 
 ## Continue prompt
 
@@ -53,8 +53,8 @@ Source files: `docs/design/spekin-canvas/boards-organiser.mjs`, `docs/design/spe
 | Board lint, rules, sync, slop scan | done | `canvas:lint` 52 boards / 282 states; `check:rules` 1,914 files ok; `check:sync` ok; tastemaker slop scan `3 files · score 100 (A) · 0 errors · 0 warnings` |
 | Typecheck & vitest | done | `npm run typecheck` exit 0; `vitest` 74/74 files, 671/671 tests pass (including `screens.test.ts` lock) |
 | Shared `yravg-extensions` canvas check | done | Ports 5280/5281: `lock: 52 screens, PASS`; full run `182 PASS, 1 transient timeout on S38:stream, 99 SKIP` (S64's 5 states skipped cleanly); `--only S38` re-check `6 PASS, 0 FAIL` (`S38:stream` `0.29% pixels`) |
-| Owner approval (Item 75) | open | Waits for Enrico |
-| Implementation | open | Do not start until Enrico approves S64 |
+| Owner approval (Item 75) | done | Enrico approved S64 and the build with all 5 recommendations (13 Dec) |
+| Implementation | done | [supplement-2026-12-13-codebase-organiser-build.md](supplement-2026-12-13-codebase-organiser-build.md) |
 
 ## Open questions for Enrico (with recommendations)
 

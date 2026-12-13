@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "fa28bff2c2f54a9b",
+    "hash": "fcf40845eb59b027",
     "screen": "S58",
     "features": [
       "F619",
@@ -33003,6 +33003,14 @@
         "feature": "F620"
       },
       {
+        "does": "Opens S60 Live stages 04 to 08 for real projects; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
         "does": "Opens S61 Phone tabs: Spec, Tickets and Export; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
@@ -33012,6 +33020,22 @@
       },
       {
         "does": "Opens S62 Sign-in gate: e-mail and code, people and access; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S63 Planning for real projects: the PRD interview; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S64 Codebase organiser: audit, move plan, apply and rollback; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -33671,7 +33695,7 @@
   },
   {
     "board": "S59-linked-project.dc.html",
-    "hash": "bb0b7a1c7fbde4d0",
+    "hash": "bb58ba318ca00678",
     "screen": "S59",
     "features": [
       "F626",
@@ -33691,7 +33715,8 @@
       "F121",
       "F619",
       "F620",
-      "F624"
+      "F624",
+      "F671"
     ],
     "states": [
       {
@@ -33814,6 +33839,10 @@
         "feature": "F628"
       },
       {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
+      },
+      {
         "does": "Opens src/app.ts read-only, from the folder itself",
         "feature": "F628"
       },
@@ -33930,6 +33959,10 @@
         "feature": "F628"
       },
       {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
+      },
+      {
         "does": "Viewing src/app.ts read-only",
         "feature": "F631"
       },
@@ -34036,6 +34069,10 @@
       {
         "does": "Shows grouped, searchable files in this stage",
         "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
       },
       {
         "does": "Checks the live site once (POST live/check, 10 s): up, slow or down",
@@ -34152,6 +34189,10 @@
       {
         "does": "Shows grouped, searchable files in this stage",
         "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
       },
       {
         "does": "Checks the live site once (POST live/check, 10 s): up, slow or down",
@@ -34272,6 +34313,10 @@
       {
         "does": "Shows grouped, searchable files in this stage",
         "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
       },
       {
         "does": "Asks for the folder where the project is now (Choose in Finder or a path) and relinks it; only the same repository is accepted",
@@ -35603,7 +35648,7 @@
   },
   {
     "board": "S62-sign-in-gate.dc.html",
-    "hash": "cdc7d18ccdbab570",
+    "hash": "ff2fc39e0d4d8649",
     "screen": "S62",
     "features": [
       "F654",
@@ -35613,6 +35658,7 @@
       "F658",
       "F659",
       "F660",
+      "F680",
       "F541",
       "F619",
       "F620",
@@ -35638,6 +35684,11 @@
         "state": "people",
         "entry": "Settings › People and access (owner, on this computer).",
         "data": "GET/POST/PATCH/DELETE /api/people (owner only)."
+      },
+      {
+        "state": "samples",
+        "entry": "People and access › Access: Samples only › Add and make a code.",
+        "data": "POST /api/people { email, scope: \"samples\" } → { email, code, scope }; GET /api/people rows carry scope."
       },
       {
         "state": "phone",
@@ -35683,8 +35734,16 @@
         "feature": "F620"
       },
       {
-        "does": "Adds the e-mail to the list and shows their code once",
+        "does": "Adds the e-mail to the list with the access you chose and shows their code once",
         "feature": "F657"
+      },
+      {
+        "does": "The person sees everything you see, except People and access",
+        "feature": "F680"
+      },
+      {
+        "does": "The person opens the two sample projects only and can change nothing; your own and linked projects stay hidden",
+        "feature": "F680"
       },
       {
         "does": "Copies the code; give it to the person yourself (chat, in person). Spekin never e-mails it",
@@ -35740,6 +35799,98 @@
       },
       {
         "does": "Removes sari@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Copies this screen's link with r=S62; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Adds the e-mail to the list with the access you chose and shows their code once",
+        "feature": "F657"
+      },
+      {
+        "does": "The person sees everything you see, except People and access",
+        "feature": "F680"
+      },
+      {
+        "does": "The person opens the two sample projects only and can change nothing; your own and linked projects stay hidden",
+        "feature": "F680"
+      },
+      {
+        "does": "Copies the code; give it to the person yourself (chat, in person). Spekin never e-mails it",
+        "feature": "F659"
+      },
+      {
+        "does": "Closes; the code cannot be shown again, only replaced",
+        "feature": "F659"
+      },
+      {
+        "does": "Makes a new code for rina@meranti.example, shown to you once to copy; the old code and every session of rina@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops rina@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes rina@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for budi@meranti.example, shown to you once to copy; the old code and every session of budi@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops budi@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes budi@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for tono@meranti.example, shown to you once to copy; the old code and every session of tono@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops tono@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes tono@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for sari@meranti.example, shown to you once to copy; the old code and every session of sari@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Lets sari@meranti.example sign in again",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes sari@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for review@meranti.example, shown to you once to copy; the old code and every session of review@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops review@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes review@meranti.example from the list after you confirm",
         "feature": "F658"
       },
       {
@@ -36563,7 +36714,7 @@
   },
   {
     "board": "S64-codebase-organiser.dc.html",
-    "hash": "0e6e979b74ae94a5",
+    "hash": "7214fc1c3a7a6700",
     "screen": "S64",
     "features": [
       "F671",
