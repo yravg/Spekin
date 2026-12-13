@@ -1,5 +1,7 @@
 # Supplement, 13 Dec 2026: Design canvas fixes (findings 5, 7, 8, 9, 13, 14), draft PR only
 
+**Merged and live (14 Dec 2026):** PR #188 merged into main as `9768cb6` (merge commit, owner approval after the Aside re-test passed all six findings) and deployed with `tools/app/deploy-live.sh` from the live checkout: https://spekin.tail314bf8.ts.net serves `assets/index-Dfm6bEJo.js` (HTTP 200). Live proof: `PROOF_EMAIL=<temporary full person> PROOF_CODE=<its code> node tools/e2e/live/design-canvas-defects-proof.mjs https://spekin.tail314bf8.ts.net`, scrollbars shown, 1440x900 and 390x844: 37 PASS, 0 FAIL, 0 page or console errors. The temporary person was removed and the seeded test project deleted (Recently deleted) after the run.
+
 Six clear Design canvas defects found while drawing inside Spekin ([shared stage layout](supplement-2026-12-13-shared-stage-layout.md) findings 5, 7, 8, 9; [canvas review features](supplement-2026-12-13-canvas-review-features.md) gaps 13, 14). Branch `fix/design-canvas-defects`, **draft PR #188** (https://github.com/yravg/Spekin/pull/188). Owner rule for these fixes: **draft PR only, no merge, no deploy to the live service.**
 
 ## Continue prompt
