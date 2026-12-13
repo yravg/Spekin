@@ -519,6 +519,19 @@ describe('a person added as "Samples only" (item 92)', () => {
     expect(me).toMatchObject({ signedIn: true, email: 'bot@meranti.example', scope: 'samples' });
   });
 
+  it('a refused project link opened in the browser shows a Spekin page with a way Home, not JSON', async () => {
+    const cookie = await signInBot();
+    const uuid = '0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b';
+    const nav = await ask('/p/' + uuid + '/design', page(cookie, { 'sec-fetch-mode': 'navigate', accept: 'text/html' }));
+    expect(nav.status).toBe(403);
+    expect(nav.headers['content-type']).toContain('text/html');
+    expect(nav.body).toContain('This project is not available for your access');
+    expect(nav.body).toContain('<a href="/">Back to Home</a>');
+    expect(nav.body).not.toContain('{"error"');
+    const api = await ask('/api/projects/' + uuid, read(cookie));
+    expect(JSON.parse(api.body).error).toBe('samples_only');
+  });
+
   it('opens the first sample from /', async () => {
     const cookie = await signInBot();
     const home = await ask('/', page(cookie));

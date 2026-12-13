@@ -137,6 +137,20 @@ export function LiveReview({
 
   const draft = right?.startsWith('d:') ? drafts.list.find((d) => 'd:' + d.id === right) : undefined;
   const blocked = running || state.busy || state.at !== 'ready';
+  // Why Accept is off, said beside it (Aside re-test, 14 Dec): the left side never decides this.
+  const acceptWhy = !draft
+    ? null
+    : running
+      ? 'A run is going'
+      : state.busy
+        ? 'Saving…'
+        : state.at !== 'ready'
+          ? 'Loading…'
+          : b === null
+            ? 'Reading the draft…'
+            : b === current?.content
+              ? 'Same as accepted r' + current!.n + ': nothing new to accept'
+              : null;
   const label = (side: string | null) => sides.find((s) => s.of === side)?.label ?? 'Nothing';
   const log = state.view.log.filter((e) => e.target_id === 'frame:' + path).reverse();
 
@@ -175,12 +189,18 @@ export function LiveReview({
               type="button"
               className="sp-btn ink sm"
               disabled={blocked || b === null || b === current?.content}
+              aria-describedby={acceptWhy ? 'ap-accept-why' : undefined}
               data-does={'Accepts draft r' + draft.version + ' of ' + path + ' as the next revision'}
               data-feature="F251"
               onClick={() => b !== null && void review.accept(path, b)}
             >
               Accept draft r{draft.version} as r{(current?.n ?? 0) + 1}
             </button>
+            {acceptWhy ? (
+              <span className="ap-accept-why" id="ap-accept-why" role="note" data-accept-why="">
+                {acceptWhy}
+              </span>
+            ) : null}
             <button type="button" className="sp-btn ghost sm" disabled={blocked} data-does={'Rejects draft r' + draft.version + ': recorded, no revision made'} data-feature="F252" onClick={() => void review.reject(path, draft.version)}>
               Reject draft r{draft.version}
             </button>

@@ -16,7 +16,7 @@ import { Pill } from '../ui/Pill';
 import { ChatPanel } from './ChatPanel';
 import { CELL, PAGE, SANDBOX, ZOOM, pageHeight, sizedSrc } from './live-frame';
 import { LivePreview, type PinPlace } from './LiveElement';
-import { BoardMarks, CommentsPane, MarksPane, NewMark, OpenCount, PairDialog, PairHealth, PairSwitch, PinLayer } from './LiveFrameNotes';
+import { BoardMarks, CommentsPane, elementName, MarksPane, NewMark, OpenCount, PairDialog, PairHealth, PairSwitch, PinLayer } from './LiveFrameNotes';
 import { LiveReview, type PairBefore } from './LiveReview';
 import { LiveTakes } from './LiveTakes';
 import { ProjectImages } from './ProjectImages';
@@ -251,10 +251,10 @@ function Frames({
             style={{ left: GAP.left + (i % columns) * (CELL.w + GAP.x) + 'px', top: tops[i] + 'px', width: CELL.w + 'px' }}
           >
             <div className="can-fh">
-              <b>{f.title}</b>
-              {f.title === f.path ? null : <span className="t">{f.path}</span>}
+              <b title={f.title}>{f.title}</b>
+              {f.title === f.path ? null : <span className="t" title={f.path}>{f.path}</span>}
               {f.revision ? <span className="r">r{f.revision}</span> : null}
-              <span className={'dt' + (accepted[f.path]?.current ? ' ok' : '')}>{accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}</span>
+              <span className={'dt' + (accepted[f.path]?.current ? ' ok' : '')} title={accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}>{accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}</span>
               {accepted[f.path] && !accepted[f.path]!.current ? <span className="t">r{accepted[f.path]!.n} accepted</span> : null}
               {notes.pairOf(f.path) ? (
                 <PairSwitch pair={notes.pairOf(f.path)!} side={notes.side(f.path)} onSide={(side) => notes.setSide(f.path, side)} />
@@ -522,7 +522,7 @@ export function LiveDesign({
   const [marksOn, setMarksOn] = useState(false);
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [placing, setPlacing] = useState<Placing | null>(null);
-  const [draft, setDraft] = useState<{ kind: 'thread' | 'mark'; anchor: Anchor } | null>(null);
+  const [draft, setDraft] = useState<{ kind: 'thread' | 'mark'; anchor: Anchor; name: string } | null>(null);
   const [chosenNote, setChosenNote] = useState<string | null>(null);
   const [sides, setSides] = useState<Record<string, 'before' | 'after'>>({});
   const [pairing, setPairing] = useState<string | null>(null);
@@ -675,7 +675,7 @@ export function LiveDesign({
     const how = pinFor;
     setPlacing(null);
     if (!how || !frame) return;
-    if (how.kind === 'thread' || how.kind === 'mark') setDraft({ kind: how.kind, anchor });
+    if (how.kind === 'thread' || how.kind === 'mark') setDraft({ kind: how.kind, anchor, name: elementName(at.element) });
     else if ('id' in how && how.kind === 'move-mark') void noteStore.patchMark(how.id, { anchor, revision: current });
     else if ('id' in how) void noteStore.place(how.id, current, anchor);
   };
@@ -949,6 +949,7 @@ export function LiveDesign({
                             <div className="ap-rv-at" style={{ left: Math.min(Math.round((draft.anchor.x_pct / 100) * box.w), Math.max(0, box.w - 300)) + 'px', top: Math.min(Math.round((draft.anchor.y_pct / 100) * box.h) + 16, Math.max(0, box.h - 330)) + 'px' }}>
                               <NewMark
                                 current={current}
+                                name={draft.name}
                                 selector={draft.anchor.selector}
                                 busy={noted.busy}
                                 onCancel={() => setDraft(null)}
@@ -973,7 +974,7 @@ export function LiveDesign({
                       canWrite={canWrite}
                       busy={noted.busy}
                       placing={pinFor?.kind === 'thread'}
-                      draft={draft?.kind === 'thread' ? { selector: draft.anchor.selector } : null}
+                      draft={draft?.kind === 'thread' ? { selector: draft.anchor.selector, name: draft.name } : null}
                       onSelect={setChosenNote}
                       onStart={(body) => draft && void noteStore.newThread(frame.path, current, draft.anchor, body).then((t) => t && (setDraft(null), setChosenNote(t.id)))}
                       onCancel={() => setDraft(null)}

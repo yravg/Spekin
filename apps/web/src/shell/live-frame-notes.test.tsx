@@ -12,6 +12,7 @@ import type { FrameReview, FrameReviewState } from '../data/frame-review';
 import type { LiveProject } from '../data/live';
 import { usePhoneNotes } from '../mobile/LivePhoneNotes';
 import { LiveDesign } from './LiveDesign';
+import { elementName } from './LiveFrameNotes';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -199,6 +200,16 @@ async function openPreview() {
   expect(q('.ap-live-preview')).toBeTruthy();
 }
 
+describe('a readable element name, never the CSS path', () => {
+  it('prefers aria-label, then text, then tag', () => {
+    const el = (htmlHint: string, text = '', selector = 'body > main:nth-of-type(1) > nav:nth-of-type(1)', label = 'element') => ({ selector, label, text, htmlHint });
+    expect(elementName(el('<nav id="files" aria-label="Files">', 'Files explorer'))).toBe('nav “Files”');
+    expect(elementName(el('<nav id="files">', 'Files explorer'))).toBe('nav “Files explorer”');
+    expect(elementName(el('', ''))).toBe('nav');
+    expect(elementName(el('<p>', 'x'.repeat(60))).length).toBeLessThan(50);
+  });
+});
+
 describe('S75 comment threads', () => {
   it('Empty: the Comments button shows 0, the pane says why, and a click on the page starts a thread on r3', async () => {
     const w = world();
@@ -212,7 +223,8 @@ describe('S75 comment threads', () => {
     await settle();
     await said(target, q<HTMLIFrameElement>('.ap-live-preview iframe')!.contentWindow);
     const box = q<HTMLTextAreaElement>('textarea[aria-label="Comment"]')!;
-    expect(text()).toContain('New thread on r3 · body > h1');
+    expect(text()).toContain('New thread on r3 · h1 “Today”');
+    expect(text()).not.toContain('body > h1');
     await fill(box, 'Files tab should open on the stage folder.');
     await click(button('Comment'));
     const made = w.api.calls.find((c) => c.rest === 'threads' && c.method === 'POST')!.body as { revision: number; anchor: { selector: string; x_pct: number } };

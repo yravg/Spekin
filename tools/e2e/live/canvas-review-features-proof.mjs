@@ -121,6 +121,8 @@ async function check(p, name, extra = async () => true) {
     const side = r(".ap-rv-side");
     const overlap = pv && side ? Math.max(0, Math.min(pv.right, side.right) - Math.max(pv.left, side.left)) * Math.max(0, Math.min(pv.bottom, side.bottom) - Math.max(pv.top, side.top)) : 0;
     const clipped = [...document.querySelectorAll(".can-fh")].filter((h) => h.scrollWidth > h.clientWidth + 1).length;
+    // A frame name of up to 16 characters is shown whole beside the switch and badges; a longer one has its full name as a tooltip.
+    const titles = [...document.querySelectorAll(".can-fh > b")].filter((b) => b.getClientRects().length && ((b.textContent.length <= 16 && b.scrollWidth > b.clientWidth + 1) || b.title !== b.textContent)).map((b) => b.textContent);
     // WCAG contrast of every Item 94 text: 4.5:1, or 3:1 for bold text of 14 px and up.
     // rgb(…)/rgba(…) in 0-255, or color(srgb r g b / a) in 0-1 (what color-mix resolves to).
     const rgb = (c) => {
@@ -153,11 +155,12 @@ async function check(p, name, extra = async () => true) {
       const big = parseFloat(cs.fontSize) >= 18.66 || (parseFloat(cs.fontSize) >= 14 && Number(cs.fontWeight) >= 700);
       if (ratio < (big ? 3 : 4.5)) low.push(el.className + " " + ratio.toFixed(2) + ' "' + el.textContent.trim().slice(0, 20) + '"');
     }
-    return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, overlap, clipped, low };
+    return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, overlap, clipped, titles, low };
   });
   ok(geo.sw <= geo.iw + 2, name + ": no sideways scroll (scrollWidth " + geo.sw + " <= " + geo.iw + ")");
   ok(geo.overlap === 0, name + ": pane and page do not overlap (" + geo.overlap + " px²)");
   ok(geo.clipped === 0, name + ": no frame head is cut off (" + geo.clipped + ")");
+  ok(geo.titles.length === 0, name + ": frame names readable, full name in the tooltip" + (geo.titles.length ? ": " + geo.titles.join(", ") : ""));
   ok(geo.low.length === 0, name + ": Item 94 text contrast >= 4.5:1 (3:1 large)" + (geo.low.length ? ": " + geo.low.slice(0, 4).join(" | ") : ""));
   ok(drawn, name + ": state as drawn");
   if (OUT) {
@@ -192,6 +195,8 @@ const clickInPage = async (p, selector) => {
   await check(p, "S75 empty", async () => (await p.locator(".ap-rv-pane").innerText()).includes("No threads on this frame.") && (await p.locator(".ap-rv-hint").innerText()).includes("start a thread on r2"));
   // A real click on the page through the engine's selection bridge.
   await clickInPage(p, ".files-tab");
+  const named = await p.locator('[role="dialog"][aria-label="New comment"] p').innerText();
+  ok(named.includes("nav “Files explorer”") && !named.includes("body >"), "S75 the new thread names the element, not its CSS path (" + named + ")");
   await p.locator('textarea[aria-label="Comment"]').fill("Files tab should open on the stage folder, not the root.");
   await btn(p, "Comment").click();
   await p.waitForSelector(".ap-rv-pin.cm");
@@ -254,7 +259,7 @@ const clickInPage = async (p, selector) => {
   await inputs.nth(0).fill("F687");
   await inputs.nth(1).fill("Refresh button");
   await inputs.nth(2).fill("Linked folders only");
-  await check(p, "S74 adding a mark", async () => /On body > .*button/.test(await p.locator(".ap-rv-dialog").innerText()));
+  await check(p, "S74 adding a mark", async () => /On button “Refresh/.test(await p.locator(".ap-rv-dialog").innerText()) && !(await p.locator(".ap-rv-dialog").innerText()).includes("body >"));
   const before = (await call("GET", "/od/api/projects/" + K + "/files/03-design.html").catch(() => null)) ?? null;
   await btn(p, "Add mark").click();
   await p.waitForTimeout(500);
@@ -305,6 +310,13 @@ const clickInPage = async (p, selector) => {
   await openPreview(p, "03-design.html");
   await btn(p, "Compare").click();
   await check(p, "S73 compare", async () => (await p.locator('select[aria-label="Left side"]').inputValue()) === "p:before" && (await p.locator(".ap-rv-cmp-img").count()) === 1);
+  {
+    // A disabled Accept says why beside it; the Before side never decides it.
+    const acc = p.getByRole("button", { name: /^Accept draft/ });
+    const off = (await acc.count()) === 1 && (await acc.isDisabled());
+    const why = off ? await p.locator("[data-accept-why]").innerText().catch(() => "") : "";
+    ok((await acc.count()) === 0 || !off || (why.length > 0 && !/before/i.test(why)), "S73 compare: a disabled Accept shows its reason (" + (off ? why || "none" : "Accept is on") + ")");
+  }
   await p.context().close();
   // Side changed (After moved to r2) and side gone (a pair to before/frontend.png, then the file is deleted).
   await writeFile(P, "03-design.html", V.design2);
@@ -396,18 +408,35 @@ async function phone(id, path, name, extra, device = { viewport: { width: 390, h
   await call("POST", F(K, "threads"), { path: "03-design.html", revision: 2, anchor: A(30, 30), body: "Written by someone else just now." });
   await p.waitForSelector('.ap-rv-pin.cm', { timeout: 12000 }).catch(() => null);
   await check(p, "S75 live update without a reload", async () => (await p.locator(".ap-rv-pin.cm").count()) === 1 && (await btn(p, "✉ Comments 1").count()) === 1);
-  // Drag a mark pin: the mark moves and the server holds the new place.
+  // Drag every mark pin with a real mouse (Aside re-test, 14 Dec: a PART pin over the page moved 0 px).
+  // Each press starts on the pin over the page iframe and the whole path stays over the page.
   await btn(p, "◈ Marks 4").click();
-  const pin = p.locator('.ap-rv-pin.mk[data-mark="m2"]');
-  const box = await pin.boundingBox();
-  const layer = await p.locator(".ap-rv-layer").boundingBox();
-  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await p.mouse.down();
-  await p.mouse.move(layer.x + layer.width * 0.3, layer.y + layer.height * 0.7, { steps: 8 });
-  await p.mouse.up();
-  await p.waitForTimeout(800);
-  const m2 = (await call("GET", F(K, "marks?path=03-design.html"))).json.find((m) => m.id === "m2");
-  await check(p, "S74 drag a mark pin", async () => Math.abs(m2.anchor.x_pct - 30) < 3 && Math.abs(m2.anchor.y_pct - 70) < 3);
+  const seeded = (await call("GET", F(K, "marks?path=03-design.html"))).json;
+  const spots = [[30, 70], [62, 40], [20, 25], [70, 80], [45, 55]];
+  let moved = 0;
+  const report = [];
+  for (const [i, m] of seeded.entries()) {
+    const pin = p.locator('.ap-rv-pin.mk[data-mark="' + m.id + '"]');
+    if ((await pin.count()) === 0) {
+      report.push(m.id + " not drawn");
+      continue;
+    }
+    await pin.scrollIntoViewIfNeeded();
+    const box = await pin.boundingBox();
+    const layer = await p.locator(".ap-rv-layer").boundingBox();
+    const [tx, ty] = spots[i % spots.length];
+    const top = await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-mark]")?.getAttribute("data-mark") ?? null, [box.x + box.width / 2, box.y + box.height / 2]);
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(layer.x + (layer.width * tx) / 100, layer.y + (layer.height * ty) / 100, { steps: 8 });
+    await p.mouse.up();
+    await p.waitForTimeout(700);
+    const now = (await call("GET", F(K, "marks?path=03-design.html"))).json.find((x) => x.id === m.id);
+    const good = Math.abs(now.anchor.x_pct - tx) < 3 && Math.abs(now.anchor.y_pct - ty) < 3;
+    if (good) moved++;
+    report.push(m.id + " " + m.kind + (top === m.id ? "" : " (top " + top + ")") + " -> " + now.anchor.x_pct + "," + now.anchor.y_pct + (good ? "" : " NOT MOVED"));
+  }
+  await check(p, "S74 drag every mark pin (" + moved + "/" + seeded.length + ": " + report.join("; ") + ")", async () => seeded.length >= 4 && moved === seeded.length);
   await p.context().close();
 }
 

@@ -292,6 +292,7 @@ body { background: var(--ground); }
 .ap-live-take .can-fh { width: 100%; }
 .ap-live-thumb { position: relative; overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); background: var(--surface); }
 .ap-live-reviewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ap-accept-why { color: var(--ink-dim); font-size: var(--t11); }
 .ap-live-reviewbar select { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-family: inherit; font-size: inherit; }
 .ap-live-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ap-live-cmp { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
@@ -550,6 +551,9 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-lost { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: var(--r-input); box-shadow: inset 0 0 0 1px var(--mk-part); font-size: var(--t12); }
 .ap-rv-layer { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
 .ap-rv-layer button, .ap-rv-mark-at, .ap-rv-at { pointer-events: auto; }
+/* While a mark pin is held the layer covers the page, so the pointer never goes into the page iframe. */
+.ap-rv-layer.held { pointer-events: auto; cursor: grabbing; }
+.ap-rv-pin.mk { touch-action: none; user-select: none; -webkit-user-select: none; }
 .ap-rv-pin { position: absolute; transform: translate(-50%, -50%); border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .ap-rv-pin.cm { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-ink); font-size: var(--t11); box-shadow: var(--shadow-1); }
 .ap-rv-pin.cm.done { background: var(--ok-soft); color: var(--ok-ink); }
@@ -595,7 +599,10 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-bubble.partial { background: var(--surface); color: var(--mk-new-soft-ink); box-shadow: inset 0 0 0 1.5px var(--mk-part); }
 .ap-rv-bubble.note { background: var(--mk-note); color: var(--on-ink); }
 .ap-rv-health { position: absolute; z-index: 3; left: 6px; top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
-.can-fh > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The frame name stays readable beside the Before / After switch and badges (Aside re-test, 14 Dec):
+   up to 16 characters, then an ellipsis with the full name in its tooltip; the status gives way first. */
+.can-fh > b { flex: 0 0 auto; max-width: 16ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.can-fh .dt { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
 .ap-rv-mark-at .ap-rv-pin { touch-action: none; }
 .ap-rv-mark-at.dragging { z-index: 4; opacity: .85; }
 .ap-rv-mark-at.dragging .ap-rv-pin { cursor: grabbing; }

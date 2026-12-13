@@ -2,12 +2,27 @@
 // left on a frame. S75 comment threads (F708-F712), S74 NEW / PARTIAL marks and notes (F703-F707),
 // S73 Before / After pairs (F692, F700-F702). The page itself never changes: pins sit in a layer
 // above it, and the notes go to the hand-off as text beside the pages.
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { ChatFrame, ChatImage } from '../data/chat';
+import type { PickedElement } from '../data/frame-edit';
 import { who, type FramePair, type Mark, type MarkKind, type Thread } from '../data/frame-notes';
 import { Icon } from '../ui/Icon';
 
 const TAG: Record<MarkKind, string> = { new: 'NEW', partial: 'PART', note: '✎' };
+
+/**
+ * A name a person can read for the element a pin was put on (Aside re-test, 14 Dec): its aria-label,
+ * else its text, else its tag, never the raw CSS path. The path stays in the tooltip.
+ */
+export function elementName(el: Pick<PickedElement, 'selector' | 'label' | 'text' | 'htmlHint'>): string {
+  const cut = (v: string) => (v.length > 40 ? v.slice(0, 39).trimEnd() + '…' : v);
+  const tag = (/^<\s*([a-z][a-z0-9-]*)/i.exec(el.htmlHint)?.[1] ?? /([a-z][a-z0-9-]*)(?:[.#:[][^>\s]*)?\s*$/i.exec(el.selector)?.[1] ?? '').toLowerCase();
+  const aria = /aria-label\s*=\s*"([^"]*)"/i.exec(el.htmlHint)?.[1]?.replace(/\s+/g, ' ').trim() ?? '';
+  const words = aria || el.text.replace(/\s+/g, ' ').trim();
+  if (words) return (tag ? tag + ' ' : '') + '“' + cut(words) + '”';
+  if (el.label && el.label !== 'element' && !/[>:]/.test(el.label)) return cut(el.label);
+  return tag || 'this point';
+}
 
 // ---------- pins over the page ----------
 
@@ -34,34 +49,65 @@ function clusters(marks: Mark[]): { lead: Mark; more: number }[] {
 export function PinLayer({ box, threads, marks, selected, onSelect, onMove }: PinLayerProps) {
   const at = (x: number, y: number) => ({ left: Math.round((x / 100) * box.w) + 'px', top: Math.round((y / 100) * box.h) + 'px' });
   // S74 "Drag a pin to move it": a press that travels more than 4 px moves the mark; a plain click selects it.
+  // The drag lives in a ref and is followed on the window, so it does not depend on the pin keeping
+  // pointer capture, on React rendering between two quick events, or on the page iframe under the pin
+  // passing the pointer back (the Aside re-test of 14 Dec saw a PART pin over the page move 0 px).
   const layer = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{ id: string; sx: number; sy: number; x: number; y: number; moved: boolean } | null>(null);
+  type Drag = { id: string; sx: number; sy: number; x: number; y: number; moved: boolean };
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const live = useRef<Drag | null>(null);
+  const dragged = useRef(false);
   const share = (clientX: number, clientY: number) => {
     const r = layer.current!.getBoundingClientRect();
     const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
     return { x: clamp(((clientX - r.left) / Math.max(1, r.width)) * 100), y: clamp(((clientY - r.top) / Math.max(1, r.height)) * 100) };
   };
+  const moveTo = useRef(onMove);
+  moveTo.current = onMove;
+  // Window listeners are added on the press itself, so a release that comes before React renders still ends the drag.
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), []);
   const down = (m: Mark) => (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (!onMove || e.button !== 0) return;
+    // No text selection, no native drag and no focus scroll from the press itself.
+    e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    setDrag({ id: m.id, sx: e.clientX, sy: e.clientY, x: m.anchor.x_pct, y: m.anchor.y_pct, moved: false });
-  };
-  const move = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!drag || !layer.current) return;
-    const moved = drag.moved || Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 4;
-    if (!moved) return;
-    const p = share(e.clientX, e.clientY);
-    setDrag({ ...drag, moved, x: p.x, y: p.y });
-  };
-  const dragged = useRef(false);
-  const up = (m: Mark) => () => {
-    const d = drag;
-    setDrag(null);
-    dragged.current = !!d?.moved;
-    if (d && d.moved && onMove) onMove(m.id, d.x, d.y);
+    stop.current?.();
+    live.current = { id: m.id, sx: e.clientX, sy: e.clientY, x: m.anchor.x_pct, y: m.anchor.y_pct, moved: false };
+    dragged.current = false;
+    setDrag(live.current);
+    const move = (ev: PointerEvent) => {
+      const d = live.current;
+      if (!d || !layer.current) return;
+      const moved = d.moved || Math.abs(ev.clientX - d.sx) + Math.abs(ev.clientY - d.sy) > 4;
+      if (!moved) return;
+      const p = share(ev.clientX, ev.clientY);
+      live.current = { ...d, moved, x: p.x, y: p.y };
+      setDrag(live.current);
+    };
+    const end = (ev: PointerEvent) => {
+      // The place where the button is let go counts, even if no move came before it.
+      if (ev.type === 'pointerup') move(ev);
+      const d = live.current;
+      stop.current?.();
+      setDrag(null);
+      if (!d) return;
+      dragged.current = d.moved;
+      if (d.moved && ev.type === 'pointerup') moveTo.current?.(d.id, d.x, d.y);
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', end, true);
+    window.addEventListener('pointercancel', end, true);
+    stop.current = () => {
+      live.current = null;
+      stop.current = null;
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', end, true);
+      window.removeEventListener('pointercancel', end, true);
+    };
   };
   return (
-    <div className="ap-rv-layer" ref={layer} style={{ width: box.w + 'px', height: box.h + 'px' }} data-pins={threads.length + marks.length}>
+    <div className={'ap-rv-layer' + (drag ? ' held' : '')} ref={layer} style={{ width: box.w + 'px', height: box.h + 'px' }} data-pins={threads.length + marks.length}>
       {threads.map((t, i) => (
         <button
           key={t.id}
@@ -88,9 +134,6 @@ export function PinLayer({ box, threads, marks, selected, onSelect, onMove }: Pi
             data-feature={lead.kind === 'note' ? 'F705' : 'F704'}
             data-mark={lead.id}
             onPointerDown={down(lead)}
-            onPointerMove={move}
-            onPointerUp={up(lead)}
-            onPointerCancel={() => setDrag(null)}
             onClick={() => {
               // The click that ends a drag is not a selection.
               if (dragged.current) dragged.current = false;
@@ -124,7 +167,7 @@ export interface CommentsPaneProps {
   busy: boolean;
   placing: boolean;
   /** Where a new thread will start, once the page was clicked. */
-  draft: { selector: string | null } | null;
+  draft: { selector: string | null; name: string | null } | null;
   onSelect: (id: string) => void;
   onStart: (body: string) => void;
   onCancel: () => void;
@@ -283,13 +326,13 @@ export function ThreadCard({
   );
 }
 
-function NewThread({ current, selector, busy, onStart, onCancel }: { current: number; selector: string | null; busy: boolean; onStart: (body: string) => void; onCancel: () => void }) {
+function NewThread({ current, name, selector, busy, onStart, onCancel }: { current: number; name: string | null; selector: string | null; busy: boolean; onStart: (body: string) => void; onCancel: () => void }) {
   const [words, setWords] = useState('');
   return (
     <div className="ap-rv-it on th" role="dialog" aria-label="New comment">
-      <p className="dim">
+      <p className="dim" title={selector ?? undefined}>
         New thread on r{current}
-        {selector ? ' · ' + selector : ''}
+        {name ? ' · ' + name : ''}
       </p>
       <textarea rows={3} autoFocus value={words} aria-label="Comment" placeholder="What should change here?" onChange={(e) => setWords(e.target.value)} />
       <div className="ap-rv-acts">
@@ -323,7 +366,7 @@ export function CommentsPane(p: CommentsPaneProps) {
           </button>
         </span>
       </h4>
-      {p.draft ? <NewThread current={p.current} selector={p.draft.selector} busy={p.busy} onStart={p.onStart} onCancel={p.onCancel} /> : null}
+      {p.draft ? <NewThread current={p.current} name={p.draft.name} selector={p.draft.selector} busy={p.busy} onStart={p.onStart} onCancel={p.onCancel} /> : null}
       {!p.threads.length && !p.draft ? (
         <>
           <p className="dim">No threads on this frame.</p>
@@ -452,12 +495,14 @@ export function MarksPane({
 
 export function NewMark({
   current,
+  name,
   selector,
   busy,
   onAdd,
   onCancel,
 }: {
   current: number;
+  name: string | null;
   selector: string | null;
   busy: boolean;
   onAdd: (m: { kind: MarkKind; feature: string | null; label: string; note: string }) => void;
@@ -493,8 +538,8 @@ export function NewMark({
         Note
         <input value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <p className="dim">
-        On {selector ?? 'this point'} · r{current}
+      <p className="dim" title={selector ?? undefined}>
+        On {name ?? 'this point'} · r{current}
       </p>
       <div className="ap-rv-acts">
         <button type="button" className="sp-btn ghost sm" data-does="Closes this without a mark" data-feature="F704" onClick={onCancel}>

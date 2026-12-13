@@ -349,13 +349,34 @@ function json(res: ServerResponse, status: number, body: unknown, cookie?: strin
   res.end(JSON.stringify(body));
 }
 
-function refuse(res: ServerResponse, v: Extract<Verdict, { go: false }>) {
+/** A page load (not a fetch from the app): the browser asked for a document to show. */
+function isNavigation(req?: IncomingMessage): boolean {
+  if (!req || (req.method ?? 'GET') !== 'GET') return false;
+  const mode = req.headers['sec-fetch-mode'];
+  if (mode) return mode === 'navigate';
+  return String(req.headers.accept ?? '').includes('text/html');
+}
+
+/**
+ * A samples person who opens another project's link sees a Spekin page, not raw JSON (Aside re-test,
+ * 14 Dec 2026): it says the project is not open to their access and leads back to their Home.
+ */
+export const SAMPLES_REFUSED_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not available · Spekin</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:Canvas;color:CanvasText}main{max-width:28rem;padding:2rem;line-height:1.5}b{display:block;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;opacity:.7}h1{font-size:1.4rem;margin:.4rem 0 .6rem}a{display:inline-block;margin-top:1rem;padding:.55rem 1rem;border-radius:.5rem;border:1px solid currentColor;color:LinkText;text-decoration:none;font-weight:600}</style></head><body><main data-refused="samples_only"><b>Spekin</b><h1>This project is not available for your access</h1><p>Your sign-in opens the sample projects only, read-only. Ask the owner of this Spekin for full access to open other projects.</p><a href="/">Back to Home</a></main></body></html>`;
+
+function refuse(res: ServerResponse, v: Extract<Verdict, { go: false }>, req?: IncomingMessage) {
   if (v.location) {
     res.statusCode = v.status;
     res.setHeader('Cache-Control', 'no-store');
     if (v.cookie) res.setHeader('Set-Cookie', v.cookie);
     res.setHeader('Location', v.location);
     return res.end();
+  }
+  if (v.status === 403 && v.reason === 'samples_only' && isNavigation(req)) {
+    res.statusCode = 403;
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.end(SAMPLES_REFUSED_HTML);
   }
   if (v.status === 403 && v.reason === 'samples_only') return json(res, 403, { error: 'samples_only', message: 'This sign-in opens the sample projects only, read-only.' });
   if (v.status === 403) return json(res, 403, { error: 'Cross-origin requests are not allowed' });
@@ -529,7 +550,7 @@ export function guardServer(server: Server, o: TailnetOptions) {
           const who: Who = local ? { signedIn: true, email: null, reason: null, scope: 'full' } : await whoIs(req);
           if (await own(req, res, who, local)) return;
           const verdict = judge(req, res, who);
-          if (!verdict.go) return refuse(res, verdict);
+          if (!verdict.go) return refuse(res, verdict, req);
           emit(event, ...args);
         } catch {
           if (!res.headersSent) refuse(res, { go: false, status: 401 });
