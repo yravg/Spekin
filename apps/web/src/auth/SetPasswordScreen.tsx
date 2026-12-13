@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { NavMark } from '../shell/NavMark';
 import { Field } from './GateScreen';
 
-// S73 Set a password (item 92 follow-up, owner 13 Dec 2026). The owner makes a one-time link for a Samples only
+// S74 Set a password (item 92 follow-up, owner 13 Dec 2026). The owner makes a one-time link for a Samples only
 // person in People and access (S62); this page spends it once. The token sits after # so no server logs it, and the
 // page drops it from the address as soon as it is read. The password then signs in from any browser with the
 // e-mail, in the Code field, sample projects only (crates/spekin-core/src/people.rs). Shown outside the sign-in
@@ -67,17 +67,17 @@ export function SetPasswordScreen({ submit, host }: { submit: SetSubmit; host: s
     } else setError(a.message);
   };
   const card = done ? (
-    <div className="rea-gcard" data-feature="F682" role="status">
+    <div className="rea-gcard" data-feature="F684" role="status">
       <div>
         <h2>Password set</h2>
         <p className="gpa-sub">For {done}. Sign in with your e-mail and this password in the Code field, from any browser. The link is spent.</p>
       </div>
-      <a className="sp-btn ink" href="/" data-does="Opens the sign-in page" data-feature="F682">
+      <a className="sp-btn ink" href="/" data-does="Opens the sign-in page" data-feature="F684">
         Sign in
       </a>
     </div>
   ) : (
-    <form className="rea-gcard" data-feature="F682" onSubmit={(e) => void go(e)} noValidate>
+    <form className="rea-gcard" data-feature="F684" onSubmit={(e) => void go(e)} noValidate>
       <div>
         <h2>Set a password</h2>
         <p className="gpa-sub">For a Samples only test account. This link works once, for 30 minutes.</p>
@@ -114,7 +114,7 @@ export function SetPasswordScreen({ submit, host }: { submit: SetSubmit; host: s
         onFocus={() => setFocus('again')}
         onBlur={() => setFocus(null)}
       />
-      <button type="submit" className="sp-btn ink" aria-busy={busy || undefined} data-does="Sets the password on the server and spends the link; the password then signs in from any browser, sample projects only" data-feature="F682">
+      <button type="submit" className="sp-btn ink" aria-busy={busy || undefined} data-does="Sets the password on the server and spends the link; the password then signs in from any browser, sample projects only" data-feature="F684">
         {busy ? (
           <>
             <span className="rea-spin" aria-hidden="true" />
@@ -128,7 +128,7 @@ export function SetPasswordScreen({ submit, host }: { submit: SetSubmit; host: s
     </form>
   );
   return (
-    <div className="ap-root" data-screen="S73">
+    <div className="ap-root" data-screen="S74">
       <div className="gpa-pub">
         <header className="gpa-ph">
           <NavMark feature="F541" />

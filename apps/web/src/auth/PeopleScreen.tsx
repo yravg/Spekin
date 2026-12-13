@@ -19,7 +19,7 @@ export type PersonScope = 'full' | 'samples';
 /** One drawn row: who, access, last sign-in, status pill, owner or not. */
 export type PersonRow = { email: string; last: string; tone: PillTone; status: string; scope: PersonScope; owner?: boolean; paused?: boolean; password?: boolean };
 
-/** A one-time set-password link (S73, item 92 follow-up): the full address when the server knows it, else the path. */
+/** A one-time set-password link (S74, item 92 follow-up): the full address when the server knows it, else the path. */
 export type SetupLink = { ok: true; email: string; link: string; full: boolean } | { ok: false; message: string };
 
 export type PeopleSource = {
@@ -28,7 +28,7 @@ export type PeopleSource = {
   renew: (email: string) => Promise<{ ok: true; code: string; email: string } | { ok: false; message: string }>;
   pause: (email: string, paused: boolean) => Promise<{ ok: true } | { ok: false; message: string }>;
   remove: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
-  /** Samples only people: a one-time link that sets a password (S73), and removing that password. */
+  /** Samples only people: a one-time link that sets a password (S74), and removing that password. */
   setup: (email: string) => Promise<SetupLink>;
   clearPassword: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
 };
@@ -281,7 +281,7 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
               </div>
             ) : null}
             {link ? (
-              <div className="rea-newcode" data-feature="F681" role="status">
+              <div className="rea-newcode" data-feature="F683" role="status">
                 <div className="rea-sumh">
                   <b>Set-password link for {link.email}</b>
                   <span>{copied ? 'copied · give it to the tester only' : 'works once · 30 minutes · copy it now'}</span>
@@ -294,13 +294,13 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
                     icon="link"
                     label="Copy link"
                     does="Copies the link; give it to the tester only. It sets a password once, then stops working"
-                    feature="F681"
+                    feature="F683"
                     onClick={() => {
                       copyText(link.link);
                       setCopied(true);
                     }}
                   />
-                  <Btn sm cls="plain" label="Done" does="Closes; the link cannot be shown again, only replaced" feature="F681" onClick={() => setLink(null)} />
+                  <Btn sm cls="plain" label="Done" does="Closes; the link cannot be shown again, only replaced" feature="F683" onClick={() => setLink(null)} />
                 </div>
                 <p className="rea-fine">
                   {link.full ? '' : 'Put this Spekin’s tailnet address in front of it (set SPEKIN_PUBLIC_URL to show it here). '}The password it sets opens the sample projects only, from any browser, with the same lockout as a code. Remove it here any time.
@@ -341,7 +341,7 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
                               sm
                               label="Password link"
                               does={`Makes a one-time link, for 30 minutes, that lets ${p.email} set a password; shown to you once to copy`}
-                              feature="F681"
+                              feature="F683"
                               onClick={() =>
                                 void source.setup(p.email).then((a) => {
                                   if (a.ok) {
@@ -360,7 +360,7 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
                                 cls="plain"
                                 label="Remove password"
                                 does={`Removes the password of ${p.email} and signs them out now`}
-                                feature="F681"
+                                feature="F683"
                                 onClick={() => {
                                   if (window.confirm(`Remove the password of ${p.email}? Their sessions stop at once.`)) void source.clearPassword(p.email).then(done);
                                 }}

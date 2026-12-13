@@ -133,7 +133,7 @@ describe('S62 People and access', () => {
   });
 });
 
-describe('S73 password link and set-password page (item 92 follow-up)', () => {
+describe('S74 password link and set-password page (item 92 follow-up)', () => {
   it('only a Samples only row has Password link; the link card shows once and the server row reads password', async () => {
     const m = mount(<PeopleScreen source={samplePeople()} />);
     await flush();
@@ -146,7 +146,7 @@ describe('S73 password link and set-password page (item 92 follow-up)', () => {
     expect([...rowOfReview().querySelectorAll('button')].map((b) => b.textContent)).toContain('Password link');
     act(() => [...rowOfReview().querySelectorAll('button')].find((b) => b.textContent === 'Password link')!.click());
     await flush();
-    const card = m.host.querySelector('[data-feature="F681"].rea-newcode');
+    const card = m.host.querySelector('[data-feature="F683"].rea-newcode');
     expect(card?.textContent).toContain('Set-password link for review@meranti.example');
     expect(card?.querySelector('code')?.textContent).toMatch(/\/set-password#t=/);
     expect(m.host.querySelector('[data-feature="F659"].rea-newcode')).toBeNull();

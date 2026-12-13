@@ -1,5 +1,5 @@
 {
-  "board": "S73-test-sign-in.dc.html",
+  "board": "S74-test-sign-in.dc.html",
   "states": {
     "setlink": {
       "status": "checked",
@@ -11,7 +11,7 @@
         { "click": "button:has-text(\"Add and make a code\")" },
         { "click": ".rea-newcode button:has-text(\"Done\")" },
         { "click": "[aria-label=\"People\"] [role=\"row\"]:has-text(\"review@meranti.example\") button:has-text(\"Password link\")" },
-        { "wait": "[data-screen=\"S62\"] [data-feature=\"F681\"].rea-newcode" }
+        { "wait": "[data-screen=\"S62\"] [data-feature=\"F683\"].rea-newcode" }
       ]
     },
     "setpass": {
@@ -20,7 +20,7 @@
         { "goto": "/set-password#t=Qm9vdHN0cmFwLWxpbmstZm9yLXRoZS1zYW1wbGU" },
         { "type": ["#rea-newpassword", "aLongTestPassphrase42abcd"] },
         { "type": ["#rea-again", "aLongTestPassphrase42abcd"] },
-        { "wait": "[data-screen=\"S73\"] .rea-gcard" }
+        { "wait": "[data-screen=\"S74\"] .rea-gcard" }
       ]
     }
   }

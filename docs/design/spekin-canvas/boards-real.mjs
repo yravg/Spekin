@@ -202,12 +202,12 @@ ${btn(o.busy ? '<span class="rea-spin" aria-hidden="true"></span>Signing in…' 
   const PEOPLE = S.REAL_PEOPLE;
   // Item 92: each person has an access scope; "Samples only" reads the two sample projects, read-only.
   const access = (r, sc) => r === 'owner' ? '<span class="rea-acc">Everything</span>' : sc === 'samples' ? `<span class="rea-acc isnew" data-feature="F680">${pill(['acc', 'Samples only'])}</span>` : '<span class="rea-acc">Full</span>';
-  // Item 92 follow-up: a Samples only person can get a one-time set-password link (F681), and the password can be removed.
-  const pwBtns = (e, sc, pw) => sc !== 'samples' ? '' : btn('Password link', { sm: true, does: `Makes a one-time link, for 30 minutes, that lets ${e} set a password; shown to you once to copy`, f: 'F681' }) + (pw ? btn('Remove password', { sm: true, cls: 'plain', does: `Removes the password of ${e} and signs them out now`, f: 'F681' }) : '');
+  // Item 92 follow-up: a Samples only person can get a one-time set-password link (F683), and the password can be removed.
+  const pwBtns = (e, sc, pw) => sc !== 'samples' ? '' : btn('Password link', { sm: true, does: `Makes a one-time link, for 30 minutes, that lets ${e} set a password; shown to you once to copy`, f: 'F683' }) + (pw ? btn('Remove password', { sm: true, cls: 'plain', does: `Removes the password of ${e} and signs them out now`, f: 'F683' }) : '');
   const pRow = ([e, r, last, k, s, sc, pw]) => `<div class="rea-prow2" role="row"><b>${e}</b>${access(r, sc)}<span>${last}</span>${pill([k, s])}<span class="rea-acts">${r === 'owner' ? '<span class="rea-fine">you</span>' : btn('New code', { sm: true, does: `Makes a new code for ${e}, shown to you once to copy; the old code and every session of ${e} stop at once`, f: 'F658' }) + pwBtns(e, sc, pw) + btn(s === 'Paused' ? 'Resume' : 'Pause', { sm: true, cls: 'plain', does: `${s === 'Paused' ? 'Lets ' + e + ' sign in again' : 'Stops ' + e + ' from signing in and signs them out now'}`, f: 'F658' }) + ib('x', `Remove ${e}`, { sm: true, does: `Removes ${e} from the list after you confirm`, f: 'F658' })}</span></div>`;
   const newCode = (who = 'budi@meranti.example', samples = false) => nw('F659', `<div class="rea-sumh"><b>Code for ${who}</b><span>shown once · copy it now</span>${samples ? `<span class="rea-acc isnew" data-feature="F680">${pill(['acc', 'Samples only · read-only'])}</span>` : ''}</div><code class="rea-code">h4tmw-8qzpe-r2kcn-5xvda</code><div class="rea-acts">${btn('Copy code', { sm: true, cls: 'ink', icon: 'link', does: 'Copies the code; give it to the person yourself (chat, in person). Spekin never e-mails it', f: 'F659' })}${btn('Done', { sm: true, cls: 'plain', does: 'Closes; the code cannot be shown again, only replaced', f: 'F659' })}</div>`, 'rea-newcode', 'div', ' role="status"');
   const scopeSeg = (samples) => `<div class="rea-addscope isnew" data-feature="F680">${NT}<span class="rea-sk" id="rea-scope-l">Access</span><div class="rea-seg" role="radiogroup" aria-labelledby="rea-scope-l">${rb('Full access', 'The person sees everything you see, except People and access', 'F680', '', ` role="radio" aria-checked="${!samples}"`)}${rb('Samples only (read-only)', 'The person opens the two sample projects only and can change nothing; your own and linked projects stay hidden', 'F680', '', ` role="radio" aria-checked="${samples}"`)}</div><p class="rea-fine">${samples ? 'Samples only: the sample projects Meranti Yard and Meranti Live, read-only. Your own and linked projects, lists and changes answer 403.' : 'Full access: everything you see, except this page.'}</p></div>`;
-  const setLink = (who) => nw('F681', `<div class="rea-sumh"><b>Set-password link for ${who}</b><span>works once · 30 minutes · copy it now</span></div><code class="rea-code">https://spekin.example/set-password#t=Qm9vdHN0cmFwLWxpbmstZm9yLXRoZS1zYW1wbGU</code><div class="rea-acts">${btn('Copy link', { sm: true, cls: 'ink', icon: 'link', does: 'Copies the link; give it to the tester only. It sets a password once, then stops working', f: 'F681' })}${btn('Done', { sm: true, cls: 'plain', does: 'Closes; the link cannot be shown again, only replaced', f: 'F681' })}</div><p class="rea-fine">The password it sets opens the sample projects only, from any browser, with the same lockout as a code. Remove it here any time.</p>`, 'rea-newcode', 'div', ' role="status"');
+  const setLink = (who) => nw('F683', `<div class="rea-sumh"><b>Set-password link for ${who}</b><span>works once · 30 minutes · copy it now</span></div><code class="rea-code">https://spekin.example/set-password#t=Qm9vdHN0cmFwLWxpbmstZm9yLXRoZS1zYW1wbGU</code><div class="rea-acts">${btn('Copy link', { sm: true, cls: 'ink', icon: 'link', does: 'Copies the link; give it to the tester only. It sets a password once, then stops working', f: 'F683' })}${btn('Done', { sm: true, cls: 'plain', does: 'Closes; the link cannot be shown again, only replaced', f: 'F683' })}</div><p class="rea-fine">The password it sets opens the sample projects only, from any browser, with the same lockout as a code. Remove it here any time.</p>`, 'rea-newcode', 'div', ' role="status"');
   const peoplePage = ({ samples = false, link = false } = {}) => {
     const list = samples ? [...PEOPLE, [S.REAL_SAMPLES_PERSON, 'member', 'never signed in', 'mute', 'Code not used yet', 'samples']] : PEOPLE;
     return `<section class="sp-main" aria-label="People and access"><div class="rea">
@@ -232,8 +232,8 @@ ${link ? setLink(S.REAL_SAMPLES_PERSON) : samples ? newCode(S.REAL_SAMPLES_PERSO
   const setForm = gCard(`<div><h2>Set a password</h2><p class="gpa-sub">For a Samples only test account. This link works once, for 30 minutes.</p></div>
 ${field('New password', '•••••••••••••••••••••••••', 'at least 16 characters', { hint: '16 or more characters, or 10 or more with three of: lower case, upper case, digit, symbol.' })}
 ${field('Again', '•••••••••••••••••••••••••', 'the same password', { focus: true })}
-${btn('Set password', { cls: 'ink', does: 'Sets the password on the server and spends the link; the password then signs in from any browser, sample projects only', f: 'F682' })}
-<p class="gpa-fine">Then sign in with your e-mail and this password in the Code field. Link used or expired? Ask the owner for a new one.</p>`, 'F682');
+${btn('Set password', { cls: 'ink', does: 'Sets the password on the server and spends the link; the password then signs in from any browser, sample projects only', f: 'F684' })}
+<p class="gpa-fine">Then sign in with your e-mail and this password in the Code field. Link used or expired? Ask the owner for a new one.</p>`, 'F684');
   const setHero = `<div class="gpa-hero"><h1>Set a password</h1><p>The owner of this Spekin made you a one-time link for a test account that opens the sample projects only.</p></div>`;
   const vSetPass = `<div class="ap-root" data-screen="S62"><div class="gpa-pub">${pubTop('spekin.example/set-password')}<div class="gpa-pb">${setHero}${setForm}</div></div></div>`
     + note('<b>trigger: open the set-password link (another device, signed out).</b> The token sits after #, so no server log ever holds it; the page drops it from the address once read.', 'left:420px;top:700px;width:380px')
@@ -426,7 +426,7 @@ ${step('05', 'Build, test, release', 'Evidence fills the stages; a version tag m
       },
     },
     {
-      file: 'S73-test-sign-in', code: 'S73', tier: 'REAL', name: 'Test sign-in: password link and set-password page',
+      file: 'S74-test-sign-in', code: 'S74', tier: 'REAL', name: 'Test sign-in: password link and set-password page',
       ext: 'New (item 92 follow-up, owner 13 Dec 2026). An automated tester (the Aside bot) opens a fresh browser each run, so a cookie never survives and a one-time code is not enough. Like Solvarium’s password and one-time reset link: the owner makes a one-time link for a Samples only person; the tester sets a password with it; the password then signs in from any browser, sample projects only.',
       lives: 'People and access (owner, S62) for the link; /set-password on any device, signed out, for the page.',
       reuses: [['S62', 'S62-sign-in-gate']],
@@ -447,10 +447,10 @@ ${step('05', 'Build, test, release', 'Evidence fills the stages; a version tag m
           ['Reduce Motion', 'No change: nothing moves.'],
         ],
         stories: [
-          ['F681', 'new', 'Password link for a Samples only person: one-time, 30 minutes, hash kept; Remove password.', 'item 92'],
-          ['F682', 'new', 'Set-password page: the link sets a password once; it then signs in from any browser, samples only.', 'item 92'],
+          ['F683', 'new', 'Password link for a Samples only person: one-time, 30 minutes, hash kept; Remove password.', 'item 92'],
+          ['F684', 'new', 'Set-password page: the link sets a password once; it then signs in from any browser, samples only.', 'item 92'],
         ],
-        where: `<span><b>Code:</b> <code>crates/spekin-core/src/people.rs</code> (setup, password), <code>crates/spekin-server/src/people.rs</code> (/api/people/setup, /setup/redeem, /password/clear), <code>apps/web/gateway/tailnet-gate.ts</code> (/__spekin/set-password), <code>apps/web/src/auth/</code>.</span>${reg('S73')}`,
+        where: `<span><b>Code:</b> <code>crates/spekin-core/src/people.rs</code> (setup, password), <code>crates/spekin-server/src/people.rs</code> (/api/people/setup, /setup/redeem, /password/clear), <code>apps/web/gateway/tailnet-gate.ts</code> (/__spekin/set-password), <code>apps/web/src/auth/</code>.</span>${reg('S74')}`,
       },
     },
     {

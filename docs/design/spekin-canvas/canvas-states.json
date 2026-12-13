@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "a2525631779a5434",
+    "hash": "e08a70a761bd5ec5",
     "screen": "S58",
     "features": [
       "F619",
@@ -33043,7 +33043,7 @@
         "feature": "F620"
       },
       {
-        "does": "Opens S73 Test sign-in: password link and set-password page; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "does": "Opens S74 Test sign-in: password link and set-password page; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -35656,7 +35656,7 @@
   },
   {
     "board": "S62-sign-in-gate.dc.html",
-    "hash": "4e06263d4dfd90a9",
+    "hash": "408d02c645e70b13",
     "screen": "S62",
     "features": [
       "F654",
@@ -35671,7 +35671,7 @@
       "F619",
       "F620",
       "F624",
-      "F681"
+      "F683"
     ],
     "states": [
       {
@@ -35896,7 +35896,7 @@
       },
       {
         "does": "Makes a one-time link, for 30 minutes, that lets review@meranti.example set a password; shown to you once to copy",
-        "feature": "F681"
+        "feature": "F683"
       },
       {
         "does": "Stops review@meranti.example from signing in and signs them out now",
@@ -37344,12 +37344,12 @@
     "later": []
   },
   {
-    "board": "S73-test-sign-in.dc.html",
-    "hash": "ed5c2ff6df193c10",
-    "screen": "S73",
+    "board": "S74-test-sign-in.dc.html",
+    "hash": "f28b9a6a75527817",
+    "screen": "S74",
     "features": [
-      "F681",
-      "F682",
+      "F683",
+      "F684",
       "F541",
       "F619",
       "F620",
@@ -37397,11 +37397,11 @@
       },
       {
         "does": "Copies the link; give it to the tester only. It sets a password once, then stops working",
-        "feature": "F681"
+        "feature": "F683"
       },
       {
         "does": "Closes; the link cannot be shown again, only replaced",
-        "feature": "F681"
+        "feature": "F683"
       },
       {
         "does": "Makes a new code for rina@meranti.example, shown to you once to copy; the old code and every session of rina@meranti.example stop at once",
@@ -37457,7 +37457,7 @@
       },
       {
         "does": "Makes a one-time link, for 30 minutes, that lets review@meranti.example set a password; shown to you once to copy",
-        "feature": "F681"
+        "feature": "F683"
       },
       {
         "does": "Stops review@meranti.example from signing in and signs them out now",
@@ -37473,7 +37473,7 @@
       },
       {
         "does": "Sets the password on the server and spends the link; the password then signs in from any browser, sample projects only",
-        "feature": "F682"
+        "feature": "F684"
       }
     ],
     "later": []
