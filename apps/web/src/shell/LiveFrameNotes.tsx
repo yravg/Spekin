@@ -53,14 +53,18 @@ export function PinLayer({ box, threads, marks, selected, onSelect, onMove }: Pi
   // pointer capture, on React rendering between two quick events, or on the page iframe under the pin
   // passing the pointer back (the Aside re-test of 14 Dec saw a PART pin over the page move 0 px).
   const layer = useRef<HTMLDivElement>(null);
-  type Drag = { id: string; sx: number; sy: number; x: number; y: number; moved: boolean };
+  type Drag = { id: string; sx: number; sy: number; x: number; y: number; moved: boolean; hw: number; hh: number };
   const [drag, setDrag] = useState<Drag | null>(null);
   const live = useRef<Drag | null>(null);
   const dragged = useRef(false);
-  const share = (clientX: number, clientY: number) => {
+  // A drop keeps the whole pin inside the frame: its centre stays half a pin (hw, hh, shares of the page) from each edge.
+  const share = (clientX: number, clientY: number, hw = 0, hh = 0) => {
     const r = layer.current!.getBoundingClientRect();
-    const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
-    return { x: clamp(((clientX - r.left) / Math.max(1, r.width)) * 100), y: clamp(((clientY - r.top) / Math.max(1, r.height)) * 100) };
+    const clamp = (v: number, half: number) => {
+      const lo = Math.min(50, half), hi = Math.max(50, 100 - half);
+      return Math.max(Math.ceil(lo * 10) / 10, Math.min(Math.floor(hi * 10) / 10, Math.round(v * 10) / 10));
+    };
+    return { x: clamp(((clientX - r.left) / Math.max(1, r.width)) * 100, hw), y: clamp(((clientY - r.top) / Math.max(1, r.height)) * 100, hh) };
   };
   const moveTo = useRef(onMove);
   moveTo.current = onMove;
@@ -73,7 +77,11 @@ export function PinLayer({ box, threads, marks, selected, onSelect, onMove }: Pi
     e.preventDefault();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     stop.current?.();
-    live.current = { id: m.id, sx: e.clientX, sy: e.clientY, x: m.anchor.x_pct, y: m.anchor.y_pct, moved: false };
+    const pin = (e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect();
+    const page = layer.current?.getBoundingClientRect();
+    const hw = page && page.width ? (pin.width / 2 / page.width) * 100 : 0;
+    const hh = page && page.height ? (pin.height / 2 / page.height) * 100 : 0;
+    live.current = { id: m.id, sx: e.clientX, sy: e.clientY, x: m.anchor.x_pct, y: m.anchor.y_pct, moved: false, hw, hh };
     dragged.current = false;
     setDrag(live.current);
     const move = (ev: PointerEvent) => {
@@ -81,7 +89,7 @@ export function PinLayer({ box, threads, marks, selected, onSelect, onMove }: Pi
       if (!d || !layer.current) return;
       const moved = d.moved || Math.abs(ev.clientX - d.sx) + Math.abs(ev.clientY - d.sy) > 4;
       if (!moved) return;
-      const p = share(ev.clientX, ev.clientY);
+      const p = share(ev.clientX, ev.clientY, d.hw, d.hh);
       live.current = { ...d, moved, x: p.x, y: p.y };
       setDrag(live.current);
     };

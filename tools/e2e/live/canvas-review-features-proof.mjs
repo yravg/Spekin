@@ -121,8 +121,19 @@ async function check(p, name, extra = async () => true) {
     const side = r(".ap-rv-side");
     const overlap = pv && side ? Math.max(0, Math.min(pv.right, side.right) - Math.max(pv.left, side.left)) * Math.max(0, Math.min(pv.bottom, side.bottom) - Math.max(pv.top, side.top)) : 0;
     const clipped = [...document.querySelectorAll(".can-fh")].filter((h) => h.scrollWidth > h.clientWidth + 1).length;
-    // A frame name of up to 16 characters is shown whole beside the switch and badges; a longer one has its full name as a tooltip.
-    const titles = [...document.querySelectorAll(".can-fh > b")].filter((b) => b.getClientRects().length && ((b.textContent.length <= 16 && b.scrollWidth > b.clientWidth + 1) || b.title !== b.textContent)).map((b) => b.textContent);
+    // Only the frame name may give way (full name in its tooltip): every badge, switch and button in a card head is whole and inside it.
+    const titles = [];
+    for (const h of document.querySelectorAll(".can-fh")) {
+      if (!h.getClientRects().length) continue;
+      const hr = h.getBoundingClientRect();
+      const b = h.querySelector(":scope > b");
+      if (b && b.title !== b.textContent) titles.push(b.textContent + " has no full-name tooltip");
+      for (const c of h.children) {
+        if (c === b || c.matches(".t, .can-fill") || !c.getClientRects().length) continue;
+        const r = c.getBoundingClientRect();
+        if (c.scrollWidth > c.clientWidth + 1 || r.right > hr.right + 0.5 || r.left < hr.left - 0.5) titles.push((b?.textContent ?? "?") + ": " + (c.className || c.tagName) + ' "' + c.textContent.trim().slice(0, 16) + '" cut');
+      }
+    }
     // WCAG contrast of every Item 94 text: 4.5:1, or 3:1 for bold text of 14 px and up.
     // rgb(…)/rgba(…) in 0-255, or color(srgb r g b / a) in 0-1 (what color-mix resolves to).
     const rgb = (c) => {
@@ -160,7 +171,7 @@ async function check(p, name, extra = async () => true) {
   ok(geo.sw <= geo.iw + 2, name + ": no sideways scroll (scrollWidth " + geo.sw + " <= " + geo.iw + ")");
   ok(geo.overlap === 0, name + ": pane and page do not overlap (" + geo.overlap + " px²)");
   ok(geo.clipped === 0, name + ": no frame head is cut off (" + geo.clipped + ")");
-  ok(geo.titles.length === 0, name + ": frame names readable, full name in the tooltip" + (geo.titles.length ? ": " + geo.titles.join(", ") : ""));
+  ok(geo.titles.length === 0, name + ": card heads: badges whole, only the name gives way" + (geo.titles.length ? ": " + geo.titles.join(", ") : ""));
   ok(geo.low.length === 0, name + ": Item 94 text contrast >= 4.5:1 (3:1 large)" + (geo.low.length ? ": " + geo.low.slice(0, 4).join(" | ") : ""));
   ok(drawn, name + ": state as drawn");
   if (OUT) {
@@ -436,6 +447,30 @@ async function phone(id, path, name, extra, device = { viewport: { width: 390, h
     if (good) moved++;
     report.push(m.id + " " + m.kind + (top === m.id ? "" : " (top " + top + ")") + " -> " + now.anchor.x_pct + "," + now.anchor.y_pct + (good ? "" : " NOT MOVED"));
   }
+  // A drop past the frame's edge keeps the whole pin inside the frame (left/top, then right).
+  {
+    const id = seeded[0].id;
+    const pin = p.locator('.ap-rv-pin.mk[data-mark="' + id + '"]');
+    const results = [];
+    for (const where of ["left-top", "right"]) {
+      await pin.scrollIntoViewIfNeeded();
+      const box = await pin.boundingBox();
+      const layer = await p.locator(".ap-rv-layer").boundingBox();
+      const to = where === "right" ? [layer.x + layer.width + 30, box.y + box.height / 2] : [Math.max(2, layer.x - 40), Math.max(2, layer.y - 40)];
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(to[0], to[1], { steps: 8 });
+      await p.mouse.up();
+      await p.waitForTimeout(700);
+      const at = await pin.evaluate((el) => {
+        const r = el.parentElement.getBoundingClientRect(), l = el.closest(".ap-rv-layer").getBoundingClientRect();
+        return { inside: r.left >= l.left - 0.5 && r.right <= l.right + 0.5 && r.top >= l.top - 0.5 && r.bottom <= l.bottom + 0.5, r: [Math.round(r.left - l.left), Math.round(r.top - l.top), Math.round(l.right - r.right)] };
+      });
+      const kept = (await call("GET", F(K, "marks?path=03-design.html"))).json.find((x) => x.id === id).anchor;
+      results.push(where + " " + (at.inside ? "inside" : "OUTSIDE") + " (" + at.r.join(",") + " px; " + kept.x_pct + "," + kept.y_pct + ")");
+    }
+    ok(results.every((r) => r.includes(" inside ")), "S74 a drop past the frame edge keeps the whole pin inside: " + results.join("; "));
+  }
   await check(p, "S74 drag every mark pin (" + moved + "/" + seeded.length + ": " + report.join("; ") + ")", async () => seeded.length >= 4 && moved === seeded.length);
   await p.context().close();
 }
@@ -447,6 +482,9 @@ async function phone(id, path, name, extra, device = { viewport: { width: 390, h
   await accept(H, "03-design.html", 1, V.design2);
   await call("POST", F(H, "pairs"), { after: "03-design.html", before: { kind: "image", path: "before/03-design.png" }, labels: { before: "Before", after: "After" } });
   for (const body of ["Files tab should open on the stage folder.", "Is Readiness the same inspector as today?"]) await call("POST", F(H, "threads"), { path: "03-design.html", revision: 2, anchor: A(40, 40), body });
+  // The Aside re-check card (shot r4-board-1440): 04-frontend.html, a draft with ⇄ Pair and all threads resolved.
+  const t4 = (await call("POST", F(H, "threads"), { path: "04-frontend.html", revision: 0, anchor: A(30, 30), body: "Done here." })).json;
+  await call("POST", F(H, "threads/" + t4.id + "/resolve"), {});
   const p = await desk(H);
   await check(p, "S73 card head with pair, accepted r2 and 2 open", async () => {
     const g = await p.locator('.can-fr[data-frame="03-design.html"]').evaluate((fr) => {

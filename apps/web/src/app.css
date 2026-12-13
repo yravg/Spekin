@@ -600,13 +600,14 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-bubble.note { background: var(--mk-note); color: var(--on-ink); }
 .ap-rv-health { position: absolute; z-index: 3; left: 6px; top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
 /* The frame name stays readable beside the Before / After switch and badges (Aside re-test, 14 Dec):
-   up to 16 characters, then an ellipsis with the full name in its tooltip. The status gives way first; beside a pair it is short (✓ r2). */
+   it is the only part that gives way, with an ellipsis and the full name in its tooltip; beside a pair the status is short (✓ r2). */
 .can-fh:has(.ap-rv-seg) { gap: 3px; }
 .can-fh:has(.ap-rv-seg) .can-fill { display: none; }
 .can-fh:has(.ap-rv-seg) > :last-child { margin-left: auto; }
 .can-fh:has(.ap-rv-seg) .ap-rv-count { padding-inline: 4px; }
-.can-fh > b { flex: 0 0 auto; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
-.can-fh .dt { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+.can-fh > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Badges, the switch and buttons stay whole (Aside re-check, 14 Dec: Draft was cut to "D…"); only the name gives way. */
+.can-fh > :not(b):not(.t):not(.can-fill) { flex-shrink: 0; }
 .ap-rv-mark-at .ap-rv-pin { touch-action: none; }
 .ap-rv-mark-at.dragging { z-index: 4; opacity: .85; }
 .ap-rv-mark-at.dragging .ap-rv-pin { cursor: grabbing; }
