@@ -41,26 +41,41 @@ fn failed() -> Refusal {
     )
 }
 
-/// The engine's refusals of a form, with the code its form reader gives them.
-fn limit(code: &'static str) -> Refusal {
-    let (status, kind, message) = match code {
-        "LIMIT_FILE_SIZE" => (
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "PAYLOAD_TOO_LARGE",
-            "file too large",
-        ),
-        _ => (
-            StatusCode::BAD_REQUEST,
-            "BAD_REQUEST",
-            "unexpected file field",
-        ),
+/// How many files a form may hold, as the refusals say it.
+fn at_most(field: &str, most: usize) -> String {
+    let noun = if most == 1 { "file" } else { "files" };
+    format!("send files in the field \"{field}\", at most {most} {noun} per upload")
+}
+
+/// A file part in a field the route does not read, or one more than it takes. The code is the
+/// one the engine's form reader gave; the message names the field and the limit, so the sender
+/// knows what to change or split (finding 5, 13 Dec 2026).
+fn unexpected(sent: &str, field: &str, most: usize) -> Refusal {
+    let message = if sent == field {
+        format!("too many files: {}", at_most(field, most))
+    } else {
+        format!("unexpected file field \"{sent}\": {}", at_most(field, most))
     };
-    Refusal::new(status, kind, message).with_details(json!({"legacyCode": code}))
+    Refusal::new(StatusCode::BAD_REQUEST, "BAD_REQUEST", message).with_details(json!({
+        "legacyCode": "LIMIT_UNEXPECTED_FILE",
+        "field": field,
+        "mostFiles": most,
+    }))
+}
+
+/// A file larger than the route takes, with the code the engine's form reader gave.
+fn too_large() -> Refusal {
+    Refusal::new(
+        StatusCode::PAYLOAD_TOO_LARGE,
+        "PAYLOAD_TOO_LARGE",
+        "file too large",
+    )
+    .with_details(json!({"legacyCode": "LIMIT_FILE_SIZE"}))
 }
 
 fn unreadable(error: axum::extract::multipart::MultipartError) -> Refusal {
     if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
-        limit("LIMIT_FILE_SIZE")
+        too_large()
     } else {
         failed()
     }
@@ -85,11 +100,11 @@ pub(super) async fn read_form(
             continue;
         };
         if name != field || form.files.len() == most {
-            return Err(limit("LIMIT_UNEXPECTED_FILE"));
+            return Err(unexpected(&name, field, most));
         }
         let bytes = part.bytes().await.map_err(unreadable)?;
         if bytes.len() > largest {
-            return Err(limit("LIMIT_FILE_SIZE"));
+            return Err(too_large());
         }
         let base = file.rsplit(['/', '\\']).next().unwrap_or_default();
         let dir = form.fields.get("dir").and_then(Value::as_str);

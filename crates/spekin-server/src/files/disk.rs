@@ -95,6 +95,21 @@ fn walk(dir: &Path) -> Result<Vec<Entry>, Fail> {
     Ok(out)
 }
 
+/// How much of a page is read for its `<title>`: the head of any page the board shows.
+const TITLE_READ_BYTES: u64 = 64 * 1024;
+
+/// A page's own title, read from the start of the file; `None` when it has none or cannot be read.
+fn page_title_of(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut head = Vec::new();
+    fs::File::open(path)
+        .ok()?
+        .take(TITLE_READ_BYTES)
+        .read_to_end(&mut head)
+        .ok()?;
+    super::bridges::page_title(&String::from_utf8_lossy(&head))
+}
+
 /// Every file, the latest changed first.
 pub(crate) fn list(dir: &Path, since: Option<f64>) -> Result<Vec<Value>, Fail> {
     let mut files = Vec::new();
@@ -108,6 +123,11 @@ pub(crate) fn list(dir: &Path, since: Option<f64>) -> Result<Vec<Value>, Fail> {
         let mut file = describe(dir, &entry.path, &meta);
         file.insert("type".into(), json!("file"));
         file.insert("localPath".into(), json!(entry.full.to_string_lossy()));
+        if is_html(&entry.path)
+            && let Some(title) = page_title_of(&entry.full)
+        {
+            file.insert("pageTitle".into(), json!(title));
+        }
         files.push((mtime_ms(&meta), entry.path, Value::Object(file)));
     }
     files.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));

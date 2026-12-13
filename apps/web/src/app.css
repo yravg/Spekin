@@ -256,7 +256,9 @@ body { background: var(--ground); }
 .ap-live-none b { color: var(--ink); }
 .ap-live-preview { flex: 1; min-width: 0; display: flex; background: var(--surface); }
 .ap-live-preview iframe { flex: 1; width: 100%; height: 100%; border: 0; }
-.ap-live-pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+/* Finding 13: one row of frames that scrolls sideways, never two; the page keeps its height. */
+.ap-live-pick { display: flex; flex-wrap: nowrap; flex-shrink: 0; gap: 6px; padding: 8px 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.ap-live-pick > .sp-btn { flex: none; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap-live-pick [aria-pressed="true"], .ap-live-seg [aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink); }
 .ap-live-source { margin: 0; padding: 12px; border-radius: 8px; background: var(--canvas); font: 500 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* OD-A4: change one element, takes and compare. */
@@ -265,6 +267,13 @@ body { background: var(--ground); }
 .can-fh .dt.ok { color: var(--ok-ink); }
 .ap-live-pending { flex-wrap: wrap; gap: 8px 16px; }
 .ap-live-preview { position: relative; overflow: hidden; }
+/* Fit to width (finding 7): the 1280 px page scaled to the work area, from its top left. The frame is as
+   tall as the page, so the page never scrolls inside it; the work area scrolls instead. */
+.ap-live-scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; }
+.ap-live-sizer { position: relative; }
+.ap-live-preview iframe.fit { position: absolute; top: 0; left: 0; flex: none; transform-origin: 0 0; }
+.ap-live-zoom { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.ap-live-zoom [aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink); }
 .ap-live-pickhint.bad { color: var(--danger); }
 .ap-live-pickhint { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-2); pointer-events: none; }
 .ap-live-outline { position: absolute; border: 2px solid var(--accent); border-radius: 4px; pointer-events: none; }
@@ -482,3 +491,26 @@ button.mod-agr.mod-live:disabled { cursor: default; }
 .ap-people { height: 100vh; }
 .ap-people .sp-main { overflow-y: auto; }
 .ap-people .gpa-in { position: relative; }
+
+/* Finding 14: images uploaded to the project, under the board. Files, not frames. */
+.ap-live-images { position: relative; margin: 0 32px 32px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.ap-live-images-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.ap-live-images-h span { color: var(--ink-dim); }
+.ap-live-images-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+.ap-live-image { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.ap-live-image[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+.ap-live-image .th { display: block; height: 92px; border-radius: 6px; background: var(--canvas); overflow: hidden; }
+.ap-live-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ap-live-image .nm, .ap-live-image .fd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-live-image .fd { color: var(--ink-dim); }
+.ap-live-imgview { position: fixed; inset: 64px 48px 48px; z-index: 30; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
+.ap-live-imgview .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.ap-live-imgview .hd code { min-width: 0; overflow-wrap: anywhere; color: var(--ink-dim); }
+.ap-live-imgview .hd .t { color: var(--ink-dim); }
+.ap-live-imgview .bd { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; background: var(--canvas); }
+.ap-live-imgview .bd img { max-width: 100%; max-height: 100%; object-fit: contain; }
+@media (max-width: 640px) { .ap-live-imgview { inset: 8px; } .ap-live-images { margin: 0 12px 12px; } }
+/* In the phone and tablet frame lists (finding 14 on the phone). */
+.ap-live-images.in-list { margin: 12px 0 0; min-width: 0; }
+.ap-live-images.in-list .ap-live-images-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+.ap-live-images-h { flex-wrap: wrap; }
