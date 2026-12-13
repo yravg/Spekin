@@ -82,6 +82,15 @@ export const SCREENS: Screen[] = [
   { n: 'S63', name: 'Planning for real projects: the PRD interview', kw: 'planning prd interview questions decisions real project', open: '/p/meranti-live/planning', after: true },
   // Added after the canvas (Item 75, owner approval 13 Dec 2026). Drawn only; waits for owner approval before build.
   { n: 'S64', name: 'Codebase organiser: audit, move plan, apply and rollback', kw: 'codebase organiser organize structure audit move plan imports rollback enterprise mattpo linked folder', open: null, after: true },
+  // Item 91 (owner, 13 Dec 2026): one shared stage layout for demo, native and linked projects. Drawn inside Spekin (project "Spekin", Design frames); waits for owner approval.
+  { n: 'S65', name: 'Shared stage layout: 01 Planning', kw: 'shared stage layout planning demo native linked files explorer tasks branch', open: null, after: true },
+  { n: 'S66', name: 'Shared stage layout: 02 Specification', kw: 'shared stage layout spec demo native linked files explorer tasks branch', open: null, after: true },
+  { n: 'S67', name: 'Shared stage layout: 03 Design', kw: 'shared stage layout design demo native linked files explorer tasks branch', open: null, after: true },
+  { n: 'S68', name: 'Shared stage layout: 04 Frontend', kw: 'shared stage layout frontend demo native linked files explorer tasks branch', open: null, after: true },
+  { n: 'S69', name: 'Shared stage layout: 05 Backend', kw: 'shared stage layout backend demo native linked files explorer tasks branch', open: null, after: true },
+  { n: 'S70', name: 'Shared stage layout: 06 Integration', kw: 'shared stage layout integration demo native linked files explorer tasks branch', open: null, after: true },
+  { n: 'S71', name: 'Shared stage layout: 07 Testing', kw: 'shared stage layout testing demo native linked files explorer tasks branch', open: null, after: true },
+  { n: 'S72', name: 'Shared stage layout: 08 Deployment', kw: 'shared stage layout deploy demo native linked files explorer tasks branch', open: null, after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];
