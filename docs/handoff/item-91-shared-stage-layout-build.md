@@ -1,13 +1,13 @@
 # Item 91 build: one shared stage layout for every Spekin project (S65-S72), draft PR
 
-Enrico approved the 8 boards S65-S72 and every recommendation of [the drawing supplement](supplement-2026-12-13-shared-stage-layout.md) on 14 Dec 2026. This is the build. Branch `yravg/item-91-shared-stage`, draft PR #192, **not merged, not deployed**.
+Enrico approved the 8 boards S65-S72 and every recommendation of [the drawing supplement](supplement-2026-12-13-shared-stage-layout.md) on 14 Dec 2026. This is the build. PR #192 **merged** (merge commit `fc2c6d6`, 14 Dec 2026) and **live** on https://spekin.tail314bf8.ts.net (bundle `index-BEThmkJC.js`).
 
 ## Continue prompt
 
 ```text
-Repo yravg/Spekin, branch yravg/item-91-shared-stage (draft PR #192, Item 91). Read AGENTS.md, then
-docs/handoff/item-91-shared-stage-layout-build.md. Next step: wait for Enrico's review of the draft PR; fix
-what he or CI asks; do not merge or deploy without him. Rebase on main before every push. Checks that must pass:
+Repo yravg/Spekin, main (Item 91 merged in fc2c6d6 and live). Read AGENTS.md, then
+docs/handoff/item-91-shared-stage-layout-build.md. Next step: none open for Item 91; take the open decisions
+below to Enrico if he asks. For any change to the shared stage layout, work on a branch and keep these green:
 npm run gate; cargo test --release; cargo clippy --release --all-targets -- -D warnings;
 GATE=checked npm run harness (APP_URL of a dev server) = all checked states pass;
 node tools/e2e/live/item91-stage-layout-proof.mjs <base url> <linked native project id> <link id> [png dir] [unlinked native id] = 0 failed.
@@ -87,6 +87,31 @@ With #187 merged, the demo stage view (default on 04, 06, 08) drew Meranti's wor
 Proof (`item91-stage-layout-proof.mjs`, 5th argument an unlinked native project): **108 checks, 0 failed** at 748c6c8 on :8491. It now also checks the shared stage view on every stage, Unlink and its confirm (Keep only), a stage-bar walk for every type and stage, native Spec at 390, the left column (chat with About, before the work), and the S60 chip. `npm run gate` exit 0 (1630 tests), state gate 223/223 (S64:applying failed once under load, then passed twice on its own). No Rust change.
 
 Preview :8491 data kept. Added the native project `91a51de0-0000-4000-8000-000000000092` ("Aside Native No Folder (test)", no folder) for the chip check. The Aside links were spent, so a fresh set-password link and a fresh one-shot code page were made; the URLs are given to the coordinator only, never committed.
+
+## Shipped (task b17ad116e03e, 14 Dec)
+
+The Aside re-test of 6fd2e95 passed all 48 cells and all 7 fixes. Two small fixes followed (`74d682d`):
+- Native 08 Deployment's tabs read **Releases | Deployment | Files**. Before, two tabs were both named Deployment.
+- The Deployment status card shows the folder path on one line with an ellipsis, the whole path as a tooltip, and the branch under it. Before, the path wrapped over 4 to 5 lines.
+
+The proof checks that every stage's view tabs have their own names, and checks the native path cell.
+
+Gates and CI:
+- Gate: `npm run gate` exit 0 (1630 tests); `cargo test --release` 939 passed; clippy `-D warnings` exit 0.
+- State gate: 223/223.
+- CI: web, rust, state-gate all success on 74d682d.
+
+PR #192 was marked ready and merged with a merge commit, **`fc2c6d6`**. It was deployed with `tools/app/deploy-live.sh` from the live checkout: `live at fc2c6d6: HTTP 200`.
+
+Live proof on https://spekin.tail314bf8.ts.net (bundle `assets/index-BEThmkJC.js` HTTP 200), 1440x900 and 390x844, scrollbars shown:
+- **Throwaway data:** demo `meranti-yard`, a native project linked to a throwaway folder, a throwaway linked folder, and an unlinked native for the S60 chip. Result: **112 checks, 0 failed**, 0 page or console errors, 0 horizontal overflow.
+- **milestonium:** opened read-only (`PROOF_READONLY_LINK=1`: no Unlink, Organise, Refresh, commit or push pressed), with the same demo and native. Result: **108 checks, 0 failed**.
+  - Its folder is unchanged: same HEAD, same `git status`.
+  - Spekin's own record `~/.spekin/links/milestonium.json` changed only through the S60 live-site check that runs whenever 08 Deployment opens (`hosting.last_checked`, status, response ms).
+- **Sign-in:** a temporary full person (`proof-item91@example.invalid`) signed in through the tailnet gate (`PROOF_EMAIL`, `PROOF_CODE_FILE`).
+- **Cleanup:** the temporary person, both throwaway links, both native projects (store entries and OD rows) and the throwaway folders (`~/.spekin-proof-item91`) were removed afterwards. The live API then lists only `milestonium` and no `91a51de0…` project.
+
+The :8491 preview stays up (74d682d, same app code as the merge) with its Aside data and accounts.
 
 ## Open decisions (recommendation first)
 

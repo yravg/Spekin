@@ -5,9 +5,12 @@
 // Aside review (14 Dec): it also proves Unlink (with its confirm, Keep pressed, never Unlink) on a native project with a
 // folder, that a stage-bar click lands on the shared stage view for every type and stage, native Specification in the
 // shared layout at 390, and, given an unlinked native project, that its "No folder linked" chip opens the S60 dialog.
+// Live (tailnet) runs sign in first: PROOF_EMAIL and PROOF_CODE_FILE (a temporary person's sign-in code, 0600).
+// PROOF_READONLY_LINK=1 opens the linked folder read-only: no Unlink is pressed, not even to see its confirm
+// (use it for a real linked folder such as milestonium). Nothing in the proof writes to a project or a folder.
 // Usage: node tools/e2e/live/item91-stage-layout-proof.mjs <base url> <native project id> <link id> [png dir] [unlinked native id]
 //   e.g. node tools/e2e/live/item91-stage-layout-proof.mjs http://127.0.0.1:5491 a939643d-... milestonium /tmp/item91
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +46,17 @@ const fail = (what) => {
 };
 for (const [w, h] of [[1440, 900], [390, 844]]) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
+  if (process.env.PROOF_EMAIL && process.env.PROOF_CODE_FILE) {
+    const code = readFileSync(process.env.PROOF_CODE_FILE, 'utf8').trim();
+    const r = await page.request.post(base + '/__spekin/sign-in', {
+      data: { email: process.env.PROOF_EMAIL, code, stay: false, device: 'item91 proof' },
+      headers: { origin: base, 'sec-fetch-site': 'same-origin' },
+    });
+    if (!r.ok()) {
+      console.log('sign-in refused: HTTP ' + r.status());
+      process.exit(2);
+    }
+  }
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push('console: ' + m.text()));
@@ -128,7 +142,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
       checked++;
     }
     // Unlink asks first, the same on native and linked: open the confirm, press Keep, nothing changes.
-    if (t.kind !== 'demo') {
+    if (t.kind === 'native' || (t.kind === 'linked' && !process.env.PROOF_READONLY_LINK)) {
       await page.goto(base + t.url('frontend'), { waitUntil: 'networkidle' });
       const unlink = page.locator('[data-feature="F722"] button', { hasText: /^Unlink$/ }).first();
       if (await unlink.count()) {
