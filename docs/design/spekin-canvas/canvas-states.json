@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "fcf40845eb59b027",
+    "hash": "584b07899d0ca4ea",
     "screen": "S58",
     "features": [
       "F619",
@@ -33036,6 +33036,14 @@
       },
       {
         "does": "Opens S64 Codebase organiser: audit, move plan, apply and rollback; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S76 Test sign-in: password link and set-password page; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -35648,7 +35656,7 @@
   },
   {
     "board": "S62-sign-in-gate.dc.html",
-    "hash": "ff2fc39e0d4d8649",
+    "hash": "408d02c645e70b13",
     "screen": "S62",
     "features": [
       "F654",
@@ -35662,7 +35670,8 @@
       "F541",
       "F619",
       "F620",
-      "F624"
+      "F624",
+      "F683"
     ],
     "states": [
       {
@@ -35884,6 +35893,10 @@
       {
         "does": "Makes a new code for review@meranti.example, shown to you once to copy; the old code and every session of review@meranti.example stop at once",
         "feature": "F658"
+      },
+      {
+        "does": "Makes a one-time link, for 30 minutes, that lets review@meranti.example set a password; shown to you once to copy",
+        "feature": "F683"
       },
       {
         "does": "Stops review@meranti.example from signing in and signs them out now",
@@ -37326,6 +37339,141 @@
       {
         "does": "Shows stage readiness overview",
         "feature": "F108"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S76-test-sign-in.dc.html",
+    "hash": "1ea2dead28fe1188",
+    "screen": "S76",
+    "features": [
+      "F683",
+      "F684",
+      "F541",
+      "F619",
+      "F620",
+      "F624",
+      "F657",
+      "F658",
+      "F680"
+    ],
+    "states": [
+      {
+        "state": "setlink",
+        "entry": "People and access › a Samples only row › Password link.",
+        "data": "POST /api/people/setup { email } → { path: \"/set-password#t=…\", url, expires } (owner only; 422 not_samples for full access)."
+      },
+      {
+        "state": "setpass",
+        "entry": "The set-password link, on another device.",
+        "data": "POST /__spekin/set-password { token, password } → Rust /api/people/setup/redeem: 200 { email } | 404 | 410 | 422."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Copies this screen's link with r=S62; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Adds the e-mail to the list with the access you chose and shows their code once",
+        "feature": "F657"
+      },
+      {
+        "does": "The person sees everything you see, except People and access",
+        "feature": "F680"
+      },
+      {
+        "does": "The person opens the two sample projects only and can change nothing; your own and linked projects stay hidden",
+        "feature": "F680"
+      },
+      {
+        "does": "Copies the link; give it to the tester only. It sets a password once, then stops working",
+        "feature": "F683"
+      },
+      {
+        "does": "Closes; the link cannot be shown again, only replaced",
+        "feature": "F683"
+      },
+      {
+        "does": "Makes a new code for rina@meranti.example, shown to you once to copy; the old code and every session of rina@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops rina@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes rina@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for budi@meranti.example, shown to you once to copy; the old code and every session of budi@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops budi@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes budi@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for tono@meranti.example, shown to you once to copy; the old code and every session of tono@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops tono@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes tono@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for sari@meranti.example, shown to you once to copy; the old code and every session of sari@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Lets sari@meranti.example sign in again",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes sari@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for review@meranti.example, shown to you once to copy; the old code and every session of review@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a one-time link, for 30 minutes, that lets review@meranti.example set a password; shown to you once to copy",
+        "feature": "F683"
+      },
+      {
+        "does": "Stops review@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes review@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Sets the password on the server and spends the link; the password then signs in from any browser, sample projects only",
+        "feature": "F684"
       }
     ],
     "later": []

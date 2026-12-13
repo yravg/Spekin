@@ -5,4 +5,12 @@ import type { Scope } from "./Scope";
 /**
  * One row of People and access.
  */
-export type PersonView = { email: string, status: PersonStatus, last_sign_in: number | null, last_device: string | null, locked_until: number | null, paused_at: number | null, scope: Scope, };
+export type PersonView = { email: string, status: PersonStatus, last_sign_in: number | null, last_device: string | null, locked_until: number | null, paused_at: number | null, scope: Scope, 
+/**
+ * A samples person has set a password.
+ */
+password: boolean, 
+/**
+ * Until when an unused set-password link works, if one does.
+ */
+setup_until: number | null, };
