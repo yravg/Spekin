@@ -548,18 +548,14 @@ export function PairDialog({
   );
 }
 
-/** The Before | After switch on a frame head (F701), with the pair's health (F702). */
+/** The Before | After switch on a frame head (F701); its health (F702) is drawn on the thumbnail. */
 export function PairSwitch({
   pair,
   side,
-  moved,
-  gone,
   onSide,
 }: {
   pair: FramePair;
   side: 'before' | 'after';
-  moved: number | null;
-  gone: boolean;
   onSide: (side: 'before' | 'after') => void;
 }) {
   return (
@@ -572,16 +568,6 @@ export function PairSwitch({
           After
         </button>
       </span>
-      {moved ? (
-        <span className="ap-rv-warn" data-feature="F702" title={'Paired at r' + pair.after_rev_at_pair + '; the After side is now r' + moved}>
-          paired at r{pair.after_rev_at_pair}
-        </span>
-      ) : null}
-      {gone ? (
-        <span className="ap-rv-bad" data-feature="F702">
-          Before file is gone
-        </span>
-      ) : null}
     </>
   );
 }
@@ -604,6 +590,21 @@ export function BoardMarks({ marks, w, h }: { marks: Mark[]; w: number; h: numbe
           {c.n > 1 ? '+' + c.n : 1}
         </span>
       ))}
+    </span>
+  );
+}
+
+/** F702 on the thumbnail: the After side moved on since pairing, or the Before side is gone. */
+export function PairHealth({ pair, moved, gone }: { pair: FramePair; moved: number | null; gone: boolean }) {
+  if (!moved && !gone) return null;
+  return (
+    <span className="ap-rv-health" data-feature="F702">
+      {moved ? (
+        <span className="ap-rv-warn" title={'Paired at r' + pair.after_rev_at_pair + '; the After side is now r' + moved}>
+          paired at r{pair.after_rev_at_pair} · now r{moved}
+        </span>
+      ) : null}
+      {gone ? <span className="ap-rv-bad">Before file is gone</span> : null}
     </span>
   );
 }

@@ -367,7 +367,7 @@ describe('S73 Before / After pairs', () => {
     await draw(w);
     const head = q('.can-fr[data-frame="03-design.html"]')!;
     expect(head.querySelector('.ap-rv-seg [aria-pressed="true"]')!.textContent).toBe('After');
-    expect(head.querySelector('.ap-rv-warn')!.textContent).toBe('paired at r1');
+    expect(head.querySelector('.ap-rv-warn')!.textContent).toBe('paired at r1 · now r3');
     await click([...head.querySelectorAll('.ap-rv-seg button')][0]);
     expect(q<HTMLImageElement>('.ap-rv-before')!.alt).toBe('Before: before/03-design.png');
     await act(async () => root.unmount());

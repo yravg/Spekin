@@ -16,7 +16,7 @@ import { Pill } from '../ui/Pill';
 import { ChatPanel } from './ChatPanel';
 import { CELL, PAGE, SANDBOX, ZOOM, pageHeight, sizedSrc } from './live-frame';
 import { LivePreview, type PinPlace } from './LiveElement';
-import { BoardMarks, CommentsPane, MarksPane, NewMark, OpenCount, PairDialog, PairSwitch, PinLayer } from './LiveFrameNotes';
+import { BoardMarks, CommentsPane, MarksPane, NewMark, OpenCount, PairDialog, PairHealth, PairSwitch, PinLayer } from './LiveFrameNotes';
 import { LiveReview, type PairBefore } from './LiveReview';
 import { LiveTakes } from './LiveTakes';
 import { ProjectImages } from './ProjectImages';
@@ -257,7 +257,7 @@ function Frames({
               <span className={'dt' + (accepted[f.path]?.current ? ' ok' : '')}>{accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}</span>
               {accepted[f.path] && !accepted[f.path]!.current ? <span className="t">r{accepted[f.path]!.n} accepted</span> : null}
               {notes.pairOf(f.path) ? (
-                <PairSwitch pair={notes.pairOf(f.path)!} side={notes.side(f.path)} {...notes.health(f.path)} onSide={(side) => notes.setSide(f.path, side)} />
+                <PairSwitch pair={notes.pairOf(f.path)!} side={notes.side(f.path)} onSide={(side) => notes.setSide(f.path, side)} />
               ) : notes.canWrite ? (
                 <button type="button" className="sp-btn ghost sm" data-does={'Pairs ' + f.path + ' with a Before: a frame, an image under before/, or an upload'} data-feature="F700" onClick={() => notes.onPair(f.path)}>
                   ⇄ Pair
@@ -279,6 +279,7 @@ function Frames({
             </div>
             <div className="can-fb" style={{ width: CELL.w + 'px', height: Math.round(pageH(f) * ZOOM) + 'px' }}>
               {notes.pairOf(f.path) && notes.side(f.path) === 'before' ? notes.before(f.path) : null}
+              {notes.pairOf(f.path) ? <PairHealth pair={notes.pairOf(f.path)!} {...notes.health(f.path)} /> : null}
               {notes.marksOn ? <BoardMarks marks={notes.marks(f.path)} w={CELL.w} h={Math.round(pageH(f) * ZOOM)} /> : null}
               <iframe
                 hidden={!!notes.pairOf(f.path) && notes.side(f.path) === 'before'}
