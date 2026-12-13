@@ -54,6 +54,20 @@ then npm run canvas:build && npm run canvas:states && npm run sync:design && nod
 
 LaunchAgent `com.yravg.spekin.preview-item91` (`~/Library/LaunchAgents/`), worktree `../lancetfish-item91-preview` (detached at the branch head), data copy `~/.spekin-preview-item91`, web 5491, API 8891, tailnet `https://enricos-mac-mini.tail314bf8.ts.net:8491/`. Stop: `launchctl bootout gui/$(id -u)/com.yravg.spekin.preview-item91; tailscale serve --https=8491 off`.
 
+## Aside bot comparison on :8491 (task c74ce29b7a77, 14 Dec)
+
+Enrico took the three open decisions below as recommended (keep, later, keep). The preview was then made safe for the Aside bot:
+
+- **Real data hidden.** The link `milestonium` and the native projects "Spekin", "HatchPOS", "Canvas fixes proof" were moved out of the preview data copy (backup next to it, `~/.spekin-preview-item91-hidden-2026-12-14/`, incl. `app.sqlite.bak`; restore = move back + restore the sqlite). `~/.spekin` is untouched. `GET /api/links` now lists only the two throwaway folders.
+- **Throwaway data** (all under `~/.spekin-preview-item91/throwaway/`, fake git repos, branch `feature/booking-detail`, files for every stage: `planning/plan.md`, `docs/PRD.md`, `docs/SPEC.md`, `boards/*.html`, `design/boards/*.html`, `web/components/*.jsx`, `server/api/*.js`, `integrations/ci.yml`, `tests/*`, `deploy/Dockerfile`, `tasks.json`):
+  - linked project `aside-linked-yard` ("Aside Linked Yard (test)"), `/l/aside-linked-yard`;
+  - native project `91a51de0-0000-4000-8000-000000000091` ("Aside Native Yard (test)"), linked through the real S60 button (08 Deployment, "Link its folder", "Use Aside Native Yard folder (test)") to link `aside-native-yard`;
+  - demo `meranti-yard` (sample, unchanged).
+- **Accounts** (same pattern as :8494/:8495; files in `~/.spekin-preview-item91/aside/`, 0700): `aside-spekin@yraveragehub.io` re-added as Samples only, with a fresh one-time set-password link (`POST /api/people/setup`); `aside-spekin-write@yraveragehub.io` added as a full person on this preview only, its code behind the one-shot page `oneshot.mjs` (LaunchAgent `com.yravg.spekin.preview-item91-oneshot`, local 5492, tailnet 8492, 75 minutes: GET shows `#reveal`, POST shows `output#code` once, then 410; it turns 8492 off at expiry).
+- **Bug found and fixed (6c4debc).** With a long folder path the path chip did not shrink, so linked and linked-native stage screens scrolled sideways at 390 (496 > 390). The chip's code now ends in an ellipsis. The earlier proof missed it because the milestonium path was shorter.
+- **Proof at 6c4debc** (`item91-stage-layout-proof.mjs http://127.0.0.1:5491 91a51de0-0000-4000-8000-000000000091 aside-linked-yard`): **54 checks, 0 failed**, 0 page or console errors, 0 horizontal overflow at 1440x900 and 390x844. `npm run gate` exit 0 (707/707).
+- **Gap noticed, not changed:** on a native project without a folder, the top-bar chip "No folder linked" opens Home's Link a folder dialog (a new linked project), not the S60 attach dialog of 08 Deployment. *Recommend:* make the chip open the S60 attach dialog.
+
 ## Open decisions (recommendation first)
 
 1. **Phone screens of a native project's Planning, Specification and Design.** They keep their approved phone drawings (S61 tabs, T01 Design), as the demo's own artifact screens do; the S65-S72 stage screens use the shared layout at every width. *Recommend:* keep, until those phone boards are redrawn in the shared layout.
@@ -63,4 +77,4 @@ LaunchAgent `com.yravg.spekin.preview-item91` (`~/Library/LaunchAgents/`), workt
 ## Not checked
 
 - Dark theme; tablet width (only 1440 and 390).
-- A native project linked to a folder (S60 Link) was not proven in the browser: the path is code-reviewed and unit-typed only (`useNativeStageData`).
+- Signing in as the two Aside accounts was not tried (it would spend the one-time link and code); scope rules are item 92's tested gate.
