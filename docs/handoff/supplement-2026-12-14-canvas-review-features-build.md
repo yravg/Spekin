@@ -1,18 +1,17 @@
 # Supplement, 14 Dec 2026: Item 94 build (S73-S75 Design canvas review features), draft PR
 
-Enrico approved frames S73-S75 and all 8 recommendations of [supplement-2026-12-13-canvas-review-features.md](supplement-2026-12-13-canvas-review-features.md) on 14 Dec 2026. This is the build: Rust server and storage first, then the live Design board, in the approved order S75 comment threads, S74 marks and notes, S73 Before / After pairs. **Draft PR only: not merged, not deployed.**
+Enrico approved frames S73-S75 and all 8 recommendations of [supplement-2026-12-13-canvas-review-features.md](supplement-2026-12-13-canvas-review-features.md) on 14 Dec 2026. This is the build: Rust server and storage first, then the live Design board, in the approved order S75 comment threads, S74 marks and notes, S73 Before / After pairs. **Merged to main as 27e6be7 (PR #191, merge commit) and live on https://spekin.tail314bf8.ts.net since 14 Dec 2026 (bundle `assets/index-CKBiaGFc.js`).**
 
 ## Continue prompt
 
 ```text
-Repo: yravg/Spekin, branch: yravg/design-canvas-review-features (draft PR, see below). Do not merge or deploy.
+Repo: yravg/Spekin, main (PR #191 merged as 27e6be7, live).
 Read first: AGENTS.md, then docs/handoff/supplement-2026-12-14-canvas-review-features-build.md,
 then docs/handoff/supplement-2026-12-13-canvas-review-features.md (the approved frames and rules).
 State: S73-S75 are built (Rust crates/spekin-core/src/frames_review.rs, store files, routes in
 crates/spekin-server/src/live_frames_review.rs; UI apps/web/src/shell/LiveFrameNotes.tsx wired into
 LiveDesign.tsx, LiveElement.tsx, LiveReview.tsx; phone apps/web/src/mobile/LivePhoneNotes.tsx).
-Next step: Aside bot re-tests the 14 Dec fixes on :8494 (section "Aside re-test fixes"), then Enrico reviews the
-preview and the draft PR; fix what he says, keep CI green.
+Next step: none open. Enrico reviews it live; fix what he says in a new branch, keep CI green.
 Checks that must pass: npm ci && npm run gate; cargo test --release; cargo clippy --release --all-targets -- -D warnings;
 node tools/e2e/live/canvas-review-features-proof.mjs http://127.0.0.1:<web port> <png dir>  (0 failed) against a build
 with its own SPEKIN_DATA; the shared canvas check (lock PASS, 0 FAIL).
@@ -101,3 +100,11 @@ Report the fixes answer: `~/Documents/AsideReviews/spekin-pr191-2026-12-14/repor
 | 5 Accept disabled with no reason | the reason sits beside it (`[data-accept-why]`): "Same as accepted r2: nothing new to accept", Reading the draft…, Saving…, A run is going. The Before side never decides it (Accept was off because draft r1 equals accepted r2) | Aside project at 1440: Accept off, "Same as accepted r2: nothing new to accept" |
 
 Proof on the :8494 build: 216 passed, 0 failed, 0 page errors. Preview data and both Aside accounts kept; m1 and m2 put back where the Aside run left them (the Decisions list shows the extra moves made while reproducing).
+
+## Shipped (14 Dec 2026)
+
+- Aside re-check of 6df6ed7: 5 of 5 passed (shots `~/Documents/AsideReviews/spekin-pr191-2026-12-14/recheck-6df6ed7/`, not in git). Two follow-ups fixed in 1f25deb: the card head keeps every badge whole and only the frame name gives way (Draft was cut to "D…" on 04-frontend.html, shot r4-board-1440); a mark drop is clamped so the whole pin stays inside the frame. Both are in the proof ("card heads: badges whole …" on every check, the 04-frontend.html draft card with ⇄ Pair and ✓ all resolved, and "a drop past the frame edge keeps the whole pin inside").
+- Gate green (web 728/728, Rust 0 failed), CI rust, state-gate and web green on 1f25deb; PR #191 marked ready and merged with a merge commit: 27e6be7. PR #187 was still open, so it was not merged first.
+- Deployed with `tools/app/deploy-live.sh` (run from the live checkout): live at 27e6be7, HTTP 200 on `/` and on `assets/index-CKBiaGFc.js` over https://spekin.tail314bf8.ts.net.
+- Live proof: `canvas-review-features-proof.mjs` against https://spekin.tail314bf8.ts.net at 1440x900 and 390x844 with scrollbars shown: 217 passed, 0 failed, 0 page or console errors. It ran as a temporary full person (added with `POST /api/people`, signed in through `/__spekin/sign-in`, its cookie put into every browser context by a throwaway wrapper) on its own 5 throwaway projects; afterwards the projects were deleted through the app (`POST /api/projects/{id}/delete`, `DELETE /od/api/projects/{id}`) and their folders removed, the person removed (`POST /api/people/remove`; its cookie now reads `reason: removed`). The live project list is as before: Canvas fixes proof, Spekin, HatchPOS.
+- The :8494 preview keeps running at 1f25deb with its data and both Aside accounts.
