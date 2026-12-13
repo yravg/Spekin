@@ -336,9 +336,17 @@
    "title": "S59 · Linked project: stages, files, tasks and Deployment",
    "is_interactive": true
   },
+  "S64-codebase-organiser.dc.html": {
+   "x": 2020,
+   "y": 101172,
+   "w": 1900,
+   "h": 2198,
+   "title": "S64 · Codebase organiser: audit, move plan, apply and rollback",
+   "is_interactive": true
+  },
   "S49-live-projects.dc.html": {
    "x": 0,
-   "y": 103092,
+   "y": 103790,
    "w": 1900,
    "h": 1903,
    "title": "S49 · Live: Projects home states",
@@ -346,7 +354,7 @@
   },
   "S50-live-project.dc.html": {
    "x": 2020,
-   "y": 103092,
+   "y": 103790,
    "w": 1900,
    "h": 1827,
    "title": "S50 · Live: a project's empty, missing and failed states",
@@ -354,7 +362,7 @@
   },
   "S51-live-design-chat.dc.html": {
    "x": 0,
-   "y": 105115,
+   "y": 105813,
    "w": 1900,
    "h": 1902,
    "title": "S51 · Live: design chat, frame and run states",
@@ -362,7 +370,7 @@
   },
   "S52-live-models.dc.html": {
    "x": 2020,
-   "y": 105115,
+   "y": 105813,
    "w": 1900,
    "h": 1803,
    "title": "S52 · Live: Models and usage states",
@@ -370,7 +378,7 @@
   },
   "S53-live-planning.dc.html": {
    "x": 0,
-   "y": 107137,
+   "y": 107835,
    "w": 1900,
    "h": 1809,
    "title": "S53 · Live: planning run and drafts",
@@ -378,7 +386,7 @@
   },
   "S54-live-element-edit.dc.html": {
    "x": 2020,
-   "y": 107137,
+   "y": 107835,
    "w": 1900,
    "h": 1678,
    "title": "S54 · Live: element edit, takes and review",
@@ -386,7 +394,7 @@
   },
   "S55-live-style.dc.html": {
    "x": 0,
-   "y": 109066,
+   "y": 109764,
    "w": 1900,
    "h": 1858,
    "title": "S55 · Live: references and style",
@@ -394,7 +402,7 @@
   },
   "S56-live-handoff.dc.html": {
    "x": 2020,
-   "y": 109066,
+   "y": 109764,
    "w": 1900,
    "h": 1715,
    "title": "S56 · Live: hand-off and export",
@@ -402,7 +410,7 @@
   },
   "S57-live-devices.dc.html": {
    "x": 0,
-   "y": 111044,
+   "y": 111742,
    "w": 1900,
    "h": 1599,
    "title": "S57 · Live: tablet and phone",
@@ -410,7 +418,7 @@
   },
   "S60-live-stages.dc.html": {
    "x": 0,
-   "y": 113063,
+   "y": 113761,
    "w": 1900,
    "h": 2524,
    "title": "S60 · Live stages 04 to 08 for real projects",
@@ -418,7 +426,7 @@
   },
   "S61-phone-tabs.dc.html": {
    "x": 2020,
-   "y": 113063,
+   "y": 113761,
    "w": 1900,
    "h": 1645,
    "title": "S61 · Phone tabs: Spec, Tickets and Export",
@@ -426,7 +434,7 @@
   },
   "S62-sign-in-gate.dc.html": {
    "x": 0,
-   "y": 115707,
+   "y": 116405,
    "w": 1900,
    "h": 1814,
    "title": "S62 · Sign-in gate: e-mail and code, people and access",
@@ -434,7 +442,7 @@
   },
   "S63-planning-interview.dc.html": {
    "x": 2020,
-   "y": 115707,
+   "y": 116405,
    "w": 1900,
    "h": 2199,
    "title": "S63 · Planning for real projects: the PRD interview",
@@ -483,6 +491,7 @@
   "S48-od-1024.dc.html",
   "S58-screen-chip-windows.dc.html",
   "S59-linked-project.dc.html",
+  "S64-codebase-organiser.dc.html",
   "S49-live-projects.dc.html",
   "S50-live-project.dc.html",
   "S51-live-design-chat.dc.html",
@@ -612,14 +621,14 @@
   },
   "t16": {
    "x": 0,
-   "y": 102792,
+   "y": 103490,
    "text": "Spekin live mode (captured)",
    "kind": "title1",
    "maxW": 1600
   },
   "t17": {
    "x": 0,
-   "y": 112763,
+   "y": 113461,
    "text": "Real projects: stages, phone tabs, sign-in and the PRD interview",
    "kind": "title1",
    "maxW": 1600

@@ -80,6 +80,8 @@ export const SCREENS: Screen[] = [
   { n: 'S61', name: 'Phone tabs: Spec, Tickets and Export', kw: 'phone mobile tabs spec tickets export', open: M + '/spec', after: true },
   { n: 'S62', name: 'Sign-in gate: e-mail and code, people and access', kw: 'sign in gate login email code people access passcode settings', open: '/settings/people', after: true },
   { n: 'S63', name: 'Planning for real projects: the PRD interview', kw: 'planning prd interview questions decisions real project', open: null, after: true },
+  // Added after the canvas (Item 75, owner approval 13 Dec 2026). Drawn only; waits for owner approval before build.
+  { n: 'S64', name: 'Codebase organiser: audit, move plan, apply and rollback', kw: 'codebase organiser organize structure audit move plan imports rollback enterprise mattpo linked folder', open: null, after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];

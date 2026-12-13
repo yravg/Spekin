@@ -36562,6 +36562,624 @@
     "later": []
   },
   {
+    "board": "S64-codebase-organiser.dc.html",
+    "hash": "0e6e979b74ae94a5",
+    "screen": "S64",
+    "features": [
+      "F671",
+      "F672",
+      "F673",
+      "F674",
+      "F675",
+      "F676",
+      "F677",
+      "F678",
+      "F679",
+      "F101",
+      "F103",
+      "F104",
+      "F108",
+      "F121",
+      "F619",
+      "F620",
+      "F624",
+      "F626",
+      "F627",
+      "F628",
+      "F635"
+    ],
+    "states": [
+      {
+        "state": "plan",
+        "entry": "Linked project (S59) › Organise tab.",
+        "data": "POST /api/links/{id}/organise/scan (read-only audit + move plan)."
+      },
+      {
+        "state": "applying",
+        "entry": "Move plan › Approve & apply plan.",
+        "data": "POST /api/links/{id}/organise/apply (streamed 4-step pipeline)."
+      },
+      {
+        "state": "done",
+        "entry": "Applying › all 4 steps pass.",
+        "data": "Local commit SHA + test/build proof; Push opens S59 Push confirm."
+      },
+      {
+        "state": "blocked",
+        "entry": "Applying › step 3 (tests/build) fails.",
+        "data": "Automatic git reset --hard to base commit + failing check log."
+      },
+      {
+        "state": "clean",
+        "entry": "Linked project (S59) › Organise tab (clean repo).",
+        "data": "POST /api/links/{id}/organise/scan (0 moves, score >= 90)."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S64; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Copies the linked folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the linked folder again (files, git status, stage summary)",
+        "feature": "F626"
+      },
+      {
+        "does": "Removes the link record; the folder on disk is never touched",
+        "feature": "F635"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Toggles the readiness and organiser audit inspector beside the work area",
+        "feature": "F101"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Old site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Shows the structured Frontend overview",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows the Clausarium-style subfolder Explorer",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder",
+        "feature": "F671"
+      },
+      {
+        "does": "Re-runs the read-only structure audit against the linked folder",
+        "feature": "F671"
+      },
+      {
+        "does": "Applies the 4 selected moves, updates 15 imports, runs tests/build, and commits locally (never pushes)",
+        "feature": "F674"
+      },
+      {
+        "does": "Toggles whether src/Table.tsx is included in the apply plan",
+        "feature": "F673"
+      },
+      {
+        "does": "Toggles whether src/table-utils.ts is included in the apply plan",
+        "feature": "F673"
+      },
+      {
+        "does": "Toggles whether src/helper.ts is included in the apply plan",
+        "feature": "F673"
+      },
+      {
+        "does": "Toggles whether tests/app.test.ts is included in the apply plan",
+        "feature": "F673"
+      },
+      {
+        "does": "Confirms and starts the 4-step apply pipeline (move, update imports, test/build, local commit)",
+        "feature": "F674"
+      },
+      {
+        "does": "Shows codebase structure audit metrics",
+        "feature": "F671"
+      },
+      {
+        "does": "Shows stage readiness overview",
+        "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S64; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Copies the linked folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the linked folder again (files, git status, stage summary)",
+        "feature": "F626"
+      },
+      {
+        "does": "Removes the link record; the folder on disk is never touched",
+        "feature": "F635"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Toggles the readiness and organiser audit inspector beside the work area",
+        "feature": "F101"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Old site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Shows the structured Frontend overview",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows the Clausarium-style subfolder Explorer",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder",
+        "feature": "F671"
+      },
+      {
+        "does": "Stops execution and restores the linked folder cleanly to base commit 9a3c12e",
+        "feature": "F675"
+      },
+      {
+        "does": "Shows codebase structure audit metrics",
+        "feature": "F671"
+      },
+      {
+        "does": "Shows stage readiness overview",
+        "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S64; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Copies the linked folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the linked folder again (files, git status, stage summary)",
+        "feature": "F626"
+      },
+      {
+        "does": "Removes the link record; the folder on disk is never touched",
+        "feature": "F635"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Toggles the readiness and organiser audit inspector beside the work area",
+        "feature": "F101"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Old site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Shows the structured Frontend overview",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows the Clausarium-style subfolder Explorer",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder",
+        "feature": "F671"
+      },
+      {
+        "does": "Opens the read-only git diff for local commit c4e81f2",
+        "feature": "F676"
+      },
+      {
+        "does": "Reverts local commit c4e81f2 cleanly on main",
+        "feature": "F676"
+      },
+      {
+        "does": "Opens the S59 push confirm dialog; nothing leaves this computer until you press Push there",
+        "feature": "F677"
+      },
+      {
+        "does": "Shows codebase structure audit metrics",
+        "feature": "F671"
+      },
+      {
+        "does": "Shows stage readiness overview",
+        "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S64; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Copies the linked folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the linked folder again (files, git status, stage summary)",
+        "feature": "F626"
+      },
+      {
+        "does": "Removes the link record; the folder on disk is never touched",
+        "feature": "F635"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Toggles the readiness and organiser audit inspector beside the work area",
+        "feature": "F101"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Old site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Shows the structured Frontend overview",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows the Clausarium-style subfolder Explorer",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder",
+        "feature": "F671"
+      },
+      {
+        "does": "Returns to the editable move plan with all selections preserved",
+        "feature": "F678"
+      },
+      {
+        "does": "Unchecks src/table-utils.ts and returns to the move plan for approval",
+        "feature": "F678"
+      },
+      {
+        "does": "Shows codebase structure audit metrics",
+        "feature": "F671"
+      },
+      {
+        "does": "Shows stage readiness overview",
+        "feature": "F108"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S64; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Copies the linked folder path",
+        "feature": "F626"
+      },
+      {
+        "does": "Reads the linked folder again (files, git status, stage summary)",
+        "feature": "F626"
+      },
+      {
+        "does": "Removes the link record; the folder on disk is never touched",
+        "feature": "F635"
+      },
+      {
+        "does": "Switches the main workspace to Planning in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Specification in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Design in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Frontend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Backend in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Integration in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Testing in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Switches the main workspace to Deployment in place, no reload",
+        "feature": "F627"
+      },
+      {
+        "does": "Toggles the readiness and organiser audit inspector beside the work area",
+        "feature": "F101"
+      },
+      {
+        "does": "Opens Meranti site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Old site",
+        "feature": "F626"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F121"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F121"
+      },
+      {
+        "does": "Shows the structured Frontend overview",
+        "feature": "F104"
+      },
+      {
+        "does": "Shows the Clausarium-style subfolder Explorer",
+        "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder",
+        "feature": "F671"
+      },
+      {
+        "does": "Re-runs the read-only /mattpo-mode structure audit on the linked folder",
+        "feature": "F679"
+      },
+      {
+        "does": "Switches to the S59 Clausarium-style subfolder Explorer tab",
+        "feature": "F628"
+      },
+      {
+        "does": "Shows codebase structure audit metrics",
+        "feature": "F671"
+      },
+      {
+        "does": "Shows stage readiness overview",
+        "feature": "F108"
+      }
+    ],
+    "later": []
+  },
+  {
     "board": "T01-tablet-phone.dc.html",
     "hash": "837a8ffebe3843ff",
     "screen": "T01",
