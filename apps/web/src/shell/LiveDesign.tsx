@@ -254,7 +254,9 @@ function Frames({
               <b title={f.title}>{f.title}</b>
               {f.title === f.path ? null : <span className="t" title={f.path}>{f.path}</span>}
               {f.revision ? <span className="r">r{f.revision}</span> : null}
-              <span className={'dt' + (accepted[f.path]?.current ? ' ok' : '')} title={accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}>{accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}</span>
+              <span className={'dt' + (accepted[f.path]?.current ? ' ok' : '')} title={accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}>
+                {accepted[f.path]?.current ? (notes.pairOf(f.path) ? '✓ r' : 'Accepted r') + accepted[f.path]!.n : 'Draft'}
+              </span>
               {accepted[f.path] && !accepted[f.path]!.current ? <span className="t">r{accepted[f.path]!.n} accepted</span> : null}
               {notes.pairOf(f.path) ? (
                 <PairSwitch pair={notes.pairOf(f.path)!} side={notes.side(f.path)} onSide={(side) => notes.setSide(f.path, side)} />

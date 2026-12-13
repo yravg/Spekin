@@ -600,9 +600,9 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-bubble.note { background: var(--mk-note); color: var(--on-ink); }
 .ap-rv-health { position: absolute; z-index: 3; left: 6px; top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
 /* The frame name stays readable beside the Before / After switch and badges (Aside re-test, 14 Dec):
-   up to 16 characters, then an ellipsis with the full name in its tooltip; the status gives way first. */
-.can-fh > b { flex: 0 0 auto; max-width: 16ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.can-fh .dt { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+   up to 16 characters, then an ellipsis with the full name in its tooltip. Beside a pair the status is short (✓ r2). */
+.can-fh:has(.ap-rv-seg) { gap: 4px; }
+.can-fh > b { flex: 0 1 auto; max-width: 16ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ap-rv-mark-at .ap-rv-pin { touch-action: none; }
 .ap-rv-mark-at.dragging { z-index: 4; opacity: .85; }
 .ap-rv-mark-at.dragging .ap-rv-pin { cursor: grabbing; }

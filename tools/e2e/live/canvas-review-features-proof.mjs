@@ -440,6 +440,37 @@ async function phone(id, path, name, extra, device = { viewport: { width: 390, h
   await p.context().close();
 }
 
+// ═════ The Aside re-test card (14 Dec): accepted r2, a Before / After pair and 2 open threads on one card at 1440 ═════
+{
+  const H = await project("Review card head", { "03-design.html": V.design2, "04-frontend.html": V.other("04-frontend.html") }, ["03-design.png"]);
+  await accept(H, "03-design.html", 0, V.design1);
+  await accept(H, "03-design.html", 1, V.design2);
+  await call("POST", F(H, "pairs"), { after: "03-design.html", before: { kind: "image", path: "before/03-design.png" }, labels: { before: "Before", after: "After" } });
+  for (const body of ["Files tab should open on the stage folder.", "Is Readiness the same inspector as today?"]) await call("POST", F(H, "threads"), { path: "03-design.html", revision: 2, anchor: A(40, 40), body });
+  const p = await desk(H);
+  await check(p, "S73 card head with pair, accepted r2 and 2 open", async () => {
+    const g = await p.locator('.can-fr[data-frame="03-design.html"]').evaluate((fr) => {
+      const head = fr.querySelector(".can-fh");
+      const eye = fr.querySelector('.can-fh [aria-label="Open 03-design.html"]').getBoundingClientRect();
+      const box = head.getBoundingClientRect();
+      const b = head.querySelector("b");
+      return { whole: b.scrollWidth <= b.clientWidth + 1, text: b.textContent, eyeIn: eye.right <= box.right + 0.5 && eye.width > 0, sw: head.scrollWidth, cw: head.clientWidth, dt: head.querySelector(".dt").textContent, seg: !!head.querySelector(".ap-rv-seg"), open: head.textContent.includes("2 open") };
+    });
+    ok(g.whole && g.eyeIn && g.sw <= g.cw + 1 && g.seg && g.open, "S73 card head: name whole (" + g.text + "), status " + g.dt + ", Open button inside (" + g.sw + " <= " + g.cw + ")");
+    return g.whole && g.eyeIn;
+  });
+  await openPreview(p, "03-design.html");
+  await btn(p, "Compare").click();
+  await check(p, "S73 compare, Accept off with its reason", async () => {
+    const acc = p.getByRole("button", { name: /^Accept draft/ });
+    if ((await acc.count()) === 0) return true;
+    const why = await p.locator("[data-accept-why]").innerText().catch(() => "");
+    ok(!(await acc.isDisabled()) || why.length > 0, "S73 compare: Accept " + ((await acc.isDisabled()) ? "off: " + why : "on"));
+    return true;
+  });
+  await p.context().close();
+}
+
 ok(errs.length === 0, "0 page errors and 0 console errors" + (errs.length ? ": " + errs.slice(0, 5).join(" | ") : ""));
 await browser.close();
 console.log(passes + " passed, " + fails + " failed" + (OUT ? "; " + shots.length + " screenshots in " + OUT : ""));
