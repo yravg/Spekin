@@ -35,6 +35,11 @@ pub struct AgentHost {
     pub(crate) prober: Arc<dyn Prober>,
     /// The last AMR model list seen, per profile, while this server runs.
     amr_models: Mutex<BTreeMap<String, Vec<Value>>>,
+    /// How long one agent list is reused (audit F-12: every page probed 25 CLIs, 3.5 s). Zero is
+    /// off, which is what a test host gets; the real server keeps it for 15 s.
+    list_ttl: std::time::Duration,
+    /// The last agent list, when it was made, and the settings it was made with.
+    list_cache: Mutex<Option<(std::time::Instant, String, Vec<Value>)>>,
 }
 
 impl AgentHost {
@@ -48,6 +53,31 @@ impl AgentHost {
             data_dir,
             prober,
             amr_models: Mutex::default(),
+            list_ttl: std::time::Duration::ZERO,
+            list_cache: Mutex::default(),
+        }
+    }
+
+    /// Reuse an agent list for `ttl` (zero turns the cache off).
+    #[must_use]
+    pub fn with_list_ttl(mut self, ttl: std::time::Duration) -> Self {
+        self.list_ttl = ttl;
+        self
+    }
+
+    /// The cached list made with these settings, while it is fresh.
+    pub(crate) fn cached_list(&self, key: &str) -> Option<Vec<Value>> {
+        let cache = self.list_cache.lock().ok()?;
+        let (at, made_with, agents) = cache.as_ref()?;
+        (made_with == key && at.elapsed() < self.list_ttl).then(|| agents.clone())
+    }
+
+    pub(crate) fn keep_list(&self, key: String, agents: &[Value]) {
+        if self.list_ttl.is_zero() {
+            return;
+        }
+        if let Ok(mut cache) = self.list_cache.lock() {
+            *cache = Some((std::time::Instant::now(), key, agents.to_vec()));
         }
     }
 
@@ -84,7 +114,13 @@ impl AgentHost {
             .get("SPEKIN_DATA")
             .filter(|v| !v.is_empty())
             .map(|v| PathBuf::from(v).join("od"));
+        // SPEKIN_AGENTS_CACHE_SECS changes how long the list is reused; 0 turns it off.
+        let ttl = env
+            .get("SPEKIN_AGENTS_CACHE_SECS")
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(15);
         Self::new(env, data_dir, Arc::new(ProcessProber))
+            .with_list_ttl(std::time::Duration::from_secs(ttl))
     }
 
     pub(crate) fn var(&self, key: &str) -> Option<&str> {
@@ -156,4 +192,29 @@ fn allowed_overrides(config: &Value) -> BTreeMap<String, AgentEnv> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod list_cache_tests {
+    use super::*;
+
+    fn host(ttl: u64) -> AgentHost {
+        AgentHost::new(BTreeMap::new(), None, Arc::new(ProcessProber))
+            .with_list_ttl(std::time::Duration::from_secs(ttl))
+    }
+
+    #[test]
+    fn a_list_is_reused_for_the_same_settings_until_it_expires() {
+        let agents = vec![serde_json::json!({"id": "claude"})];
+        let on = host(60);
+        assert_eq!(on.cached_list("a"), None);
+        on.keep_list("a".into(), &agents);
+        assert_eq!(on.cached_list("a"), Some(agents.clone()));
+        // Other settings (a changed agent path) never get the old list.
+        assert_eq!(on.cached_list("b"), None);
+        // A test host keeps nothing: every request probes.
+        let off = host(0);
+        off.keep_list("a".into(), &agents);
+        assert_eq!(off.cached_list("a"), None);
+    }
 }

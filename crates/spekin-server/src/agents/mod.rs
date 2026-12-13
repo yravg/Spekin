@@ -63,6 +63,8 @@ pub(crate) fn agent_ids() -> Vec<String> {
 #[derive(Deserialize)]
 struct ListQuery {
     stream: Option<String>,
+    /// `fresh=1`: probe again now (Models and usage, Rescan), and keep the new list.
+    fresh: Option<String>,
 }
 
 fn refuse(status: StatusCode, body: Value) -> Response {
@@ -79,13 +81,24 @@ async fn list(State(state): State<AppState>, Query(query): Query<ListQuery>) -> 
             return refuse(StatusCode::INTERNAL_SERVER_ERROR, body);
         }
     };
+    let streamed = matches!(query.stream.as_deref(), Some("1" | "true"));
+    let fresh = matches!(query.fresh.as_deref(), Some("1" | "true"));
+    let key = format!("{settings:?}");
+    if !streamed
+        && !fresh
+        && let Some(agents) = host.cached_list(&key)
+    {
+        return Json(json!({"agents": agents})).into_response();
+    }
     let folders = Arc::new(Folders::of(&host));
+    let keeper = host.clone();
     let all = defs::table().agents.iter().map(move |def| {
         let (host, settings, folders) = (host.clone(), settings.clone(), folders.clone());
         async move { detect(&host, def, &settings, &folders).await }
     });
-    if !matches!(query.stream.as_deref(), Some("1" | "true")) {
+    if !streamed {
         let agents: Vec<Value> = join_all(all).await;
+        keeper.keep_list(key, &agents);
         return Json(json!({"agents": agents})).into_response();
     }
     let agents = all

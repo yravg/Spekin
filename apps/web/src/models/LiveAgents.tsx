@@ -107,10 +107,11 @@ export function LiveAgentsCard({
   // Only the newest scan may draw: an older, slower answer is dropped.
   const scan = useRef(0);
 
-  const read = useCallback(() => {
+  // The first read may use the server's recent list; Scan again always probes (audit F-12).
+  const read = useCallback((fresh = false) => {
     const mine = ++scan.current;
     setState({ at: 'loading' });
-    Promise.all([client.health(), client.agents()]).then(
+    Promise.all([client.health(), fresh ? client.agents({ fresh: true }) : client.agents()]).then(
       ([health, agents]) => {
         if (mine !== scan.current) return;
         const local = agents.filter((a) => !NOT_LOCAL_AGENTS.has(a.id));
@@ -138,7 +139,7 @@ export function LiveAgentsCard({
         Agents on this computer
         <em>
           {state.at === 'ready' ? found + ' of ' + state.agents.length + ' found' : null}
-          <Btn label="Scan again" sm does="Asks the engine to look again for installed agents and their sign-in state" feature="F296" onClick={read} />
+          <Btn label="Scan again" sm does="Asks the engine to look again for installed agents and their sign-in state" feature="F296" onClick={() => read(true)} />
         </em>
       </div>
       {state.at === 'loading' ? (

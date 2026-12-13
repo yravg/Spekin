@@ -21,7 +21,7 @@ const AGENTS = [
 let engine: 'up' | 'down' = 'up';
 const fetched = vi.fn(async (url: string) => {
   if (engine === 'down') return new Response('', { status: 500 });
-  const body = url.endsWith('/agents') ? { agents: AGENTS } : { ok: true, version: '0.27.3' };
+  const body = /\/agents(\?fresh=1)?$/.test(url) ? { agents: AGENTS } : { ok: true, version: '0.27.3' };
   return new Response(JSON.stringify(body), { status: 200 });
 });
 
@@ -98,6 +98,8 @@ describe('S36 Local CLI in live mode (OD-A1)', () => {
     });
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(rows().length).toBe(3);
+    // Scan again skips the server's short cache (audit F-12).
+    expect(fetched.mock.calls.some(([url]) => String(url).endsWith('/api/agents?fresh=1'))).toBe(true);
   });
 
   it('sample mode keeps the drawn board and never calls the engine', async () => {

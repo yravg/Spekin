@@ -104,7 +104,7 @@ async function draw(projects: LiveProjects, view: 'home' | 'all' | 'first' = 'ho
 const text = () => container.textContent ?? '';
 const all = (selector: string) => [...container.querySelectorAll<HTMLElement>(selector)];
 const button = (label: string) => all('button').find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label)!;
-const createBtn = () => all('button').find((b) => b.textContent?.trim().startsWith('Create project'))!;
+const createBtn = () => all('button').find((b) => b.textContent?.trim().startsWith('Create project')) as HTMLButtonElement;
 const click = async (el: Element | undefined) => {
   expect(el).toBeTruthy();
   await act(async () => void (el as HTMLElement).click());
@@ -179,7 +179,7 @@ describe('S27 Projects home, live (OD-A2)', () => {
     await type(IDEA);
     await click(button('Start'));
     expect(projects.create).not.toHaveBeenCalled();
-    expect(all('textarea').at(-1)?.value).toBe(IDEA);
+    expect((all('textarea').at(-1) as HTMLTextAreaElement | undefined)?.value).toBe(IDEA);
     expect(all('.int-rc[aria-checked="true"]').map((b) => b.textContent)).toEqual([expect.stringContaining('Finance and stock')]);
     await click(createBtn());
     expect(projects.create).toHaveBeenCalledWith('finance', IDEA);

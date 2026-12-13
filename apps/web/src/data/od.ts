@@ -37,7 +37,8 @@ export class OdError extends Error {
 export interface OdClient {
   health(): Promise<HealthResponse>;
   version(): Promise<AppVersionInfo>;
-  agents(): Promise<AgentInfo[]>;
+  /** The server reuses its list for a few seconds; `fresh` probes again now (audit F-12). */
+  agents(opts?: { fresh?: boolean }): Promise<AgentInfo[]>;
 }
 
 /** The engine's projects (OD-A2). There is no delete here: the engine's delete is permanent, so
@@ -126,8 +127,8 @@ export function createOdClient(fetchImpl: Fetch = (url, init) => fetch(url, init
       if (!isObject(body) || !isObject(body.version) || typeof body.version.version !== 'string') throw invalid('/api/version');
       return (body as unknown as AppVersionResponse).version;
     },
-    async agents() {
-      const body = await get('/api/agents');
+    async agents(opts) {
+      const body = await get(opts?.fresh ? '/api/agents?fresh=1' : '/api/agents');
       if (!isObject(body) || !Array.isArray(body.agents) || !body.agents.every(isAgent)) throw invalid('/api/agents');
       return (body as unknown as AgentsResponse).agents;
     },
