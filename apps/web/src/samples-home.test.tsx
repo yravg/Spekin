@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ScopeContext } from './auth/scope';
+import { ReviewAcceptWorkArea } from './review/ReviewAcceptWorkArea';
 import { apiSource, sampleSource } from './data/source';
 import { DataSourceProvider } from './data/provider';
 
@@ -100,6 +101,64 @@ describe('the Specification stage for a samples-only person', () => {
     expect(container.querySelector('[data-screen="S40"]')).not.toBeNull();
     expect(container.textContent).toContain('Kenari fleet words');
     expect(fetched.mock.calls.filter(([u]) => String(u).startsWith('/api/skills'))).toEqual([]);
+  });
+});
+
+describe('Skill write actions for a samples-only person', () => {
+  const click = async (sel: string, text: string) => {
+    const hit = [...container.querySelectorAll<HTMLElement>(sel)].find((x) => x.textContent?.includes(text));
+    expect(hit, sel + ' ' + text).toBeTruthy();
+    await act(async () => hit!.click());
+  };
+  const writes = () => fetched.mock.calls.filter(([u, init]) => String(u).startsWith('/api/') && (init as RequestInit | undefined)?.method && (init as RequestInit).method !== 'GET');
+
+  // Aside, 14 Dec 2026: Copy and edit answered "API answered 403 for /api/skills/grill/copy" and "Failed (kept on this device)".
+  it('Copy and edit shows "Sample projects are read-only" and sends no write', async () => {
+    fetched.mockClear();
+    await open('/p/tembaga-quote/spec', 'samples', true);
+    await click('.skl-cn', 'Grill the idea');
+    await click('button', 'Copy and edit');
+    expect(container.querySelector('[data-read-only="samples"]')?.textContent).toBe('Sample projects are read-only');
+    expect(container.textContent).not.toContain('403');
+    expect(container.textContent).not.toContain('Failed (kept on this device)');
+    expect(container.querySelector('.sp-banner.bad')).toBeNull();
+    expect(fetched.mock.calls.filter(([u]) => String(u).startsWith('/api/skills'))).toEqual([]);
+    expect(writes()).toEqual([]);
+  });
+
+  it('a full person still writes the copy through the API', async () => {
+    fetched.mockClear();
+    await open('/p/tembaga-quote/spec', 'full', true);
+    await click('.skl-cn', 'Grill the idea');
+    await click('button', 'Copy and edit');
+    expect(container.querySelector('[data-read-only="samples"]')).toBeNull();
+    expect(fetched.mock.calls.some(([u]) => String(u).includes('/api/skills/grill/copy'))).toBe(true);
+  });
+});
+
+describe('Review Accept for a samples-only person', () => {
+  it('shows "Sample projects are read-only" and sends no write', async () => {
+    fetched.mockClear();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <ScopeContext.Provider value="samples">
+          <DataSourceProvider source={apiSource}>
+            <MemoryRouter initialEntries={['/p/pelita-clinic/design']}>
+              <ReviewAcceptWorkArea initialState="diff" />
+            </MemoryRouter>
+          </DataSourceProvider>
+        </ScopeContext.Provider>,
+      ),
+    );
+    const accept = [...container.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.includes('Accept and create'));
+    expect(accept).toBeTruthy();
+    await act(async () => accept!.click());
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Sample projects are read-only');
+    expect(container.textContent).not.toContain('403');
+    expect(fetched.mock.calls.filter(([u]) => String(u).includes('/proposals'))).toEqual([]);
   });
 });
 

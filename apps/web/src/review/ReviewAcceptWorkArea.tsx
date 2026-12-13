@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'react';
 import { SAMPLE_PROJECT_ID, sampleData, type DiffSegment, type PillTuple, type SampleReviewProposal, type StageId } from '../data/source';
 const { MODEL, REVIEW_NITS } = sampleData;
 import { useData } from '../data/provider';
+import { SAMPLES_READ_ONLY, useScope } from '../auth/scope';
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -148,6 +149,8 @@ export function ReviewAcceptWorkArea(props: {
   const [draft, setDraft] = useState('');
   const [writing, setWriting] = useState<'accept' | 'reject' | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
+  // Item 92: a samples-only person may look but not write; Accept and Reject show a plain note and send nothing.
+  const samplesOnly = useScope() === 'samples';
   // The save chip the write answered with; the state effect must not overwrite it with "saved".
   const [saveOverride, setSaveOverride] = useState<SaveState | null>(null);
   // F248: the separate reviewed change set for other frames, opened by the "Apply" suggestion.
@@ -158,6 +161,10 @@ export function ReviewAcceptWorkArea(props: {
   async function writeAccept() {
     // F253: a stale proposal is blocked in the screen as well as in the core (R-EDT-4).
     if (proposalStale || writing || includedHunks.length === 0) return;
+    if (samplesOnly) {
+      setWriteError(SAMPLES_READ_ONLY);
+      return;
+    }
     setWriting('accept');
     setWriteError(null);
     onShellOverride?.({ save: { status: 'saving', tone: 'warn', text: 'Saving…' } });
@@ -177,6 +184,10 @@ export function ReviewAcceptWorkArea(props: {
 
   async function writeReject() {
     if (writing) return;
+    if (samplesOnly) {
+      setWriteError(SAMPLES_READ_ONLY);
+      return;
+    }
     setWriting('reject');
     setWriteError(null);
     onShellOverride?.({ save: { status: 'saving', tone: 'warn', text: 'Saving…' } });

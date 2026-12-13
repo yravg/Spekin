@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import type { SkillHistoryEntry, StageId } from '@spekin/contracts';
 import { sampleData, type ContextItem, type SampleDemoStageText, type SampleSkillRow } from '../data/source';
 import { useDemo, useSample, useStageText } from '../shell/demo-design';
-import { useScope } from '../auth/scope';
+import { SAMPLES_READ_ONLY, useScope } from '../auth/scope';
 import { useData, useDataRead } from '../data/provider';
 const { MODEL } = sampleData;
 
@@ -106,6 +106,8 @@ export function SkillsWorkArea(props: {
   const [historyRows, setHistoryRows] = useState<SkillHistoryEntry[] | null>(null);
   const [copyId, setCopyId] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
+  // Item 92: a samples-only person may look but not write; a write action shows a plain note and sends nothing.
+  const [readOnlyNote, setReadOnlyNote] = useState(false);
 
   // A demo card's project shows its own workspace skill and words (owner, 13 Dec 2026); Meranti Yard's are unchanged.
   const T = useStageText('spec', MERANTI_SPEC);
@@ -178,6 +180,10 @@ export function SkillsWorkArea(props: {
   // from the source's answer; a 409 stays on the drawn state and shows the failure, never "saved".
   async function copyAndEdit() {
     setWriteError(null);
+    if (samplesOnly) {
+      setReadOnlyNote(true);
+      return;
+    }
     const out = await data.copySkill('grill', { new_id: COPY_ID, new_title: SKL_EDIT.title });
     if (out.ok) {
       setCopyId(out.value.manifest.id);
@@ -200,6 +206,10 @@ export function SkillsWorkArea(props: {
       return;
     }
     setWriteError(null);
+    if (samplesOnly) {
+      setReadOnlyNote(true);
+      return;
+    }
     props.onShellOverride?.({ save: { status: 'saving', tone: 'warn', text: 'Saving…' } });
     const out = await data.editSkill(copyId, {
       title: editTitle,
@@ -221,6 +231,10 @@ export function SkillsWorkArea(props: {
   }
 
   async function rollback(from: string) {
+    if (samplesOnly) {
+      setReadOnlyNote(true);
+      return;
+    }
     const target = copyId ?? 'grill';
     const out = await data.rollbackSkill(target, from);
     if (out.ok) {
@@ -363,6 +377,11 @@ export function SkillsWorkArea(props: {
         {writeError ? (
           <div className="sp-banner bad" role="alert" data-feature="F368">
             <p>{writeError}</p>
+          </div>
+        ) : null}
+        {readOnlyNote ? (
+          <div className="sp-banner warn" role="status" data-read-only="samples">
+            <p>{SAMPLES_READ_ONLY}</p>
           </div>
         ) : null}
 
