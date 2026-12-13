@@ -2,38 +2,47 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { FileContentView, OutgoingCommit } from '@spekin/contracts';
 import { linkedProjectSource, viewTones, type LinkedProjectSource, type LinkedProjectView, type RailData } from '../data/linked-project';
-import { SPEKIN_ALL_PROJECTS, SPEKIN_HOME } from '../home-path';
-import { IntakeIcon } from '../projects/IntakeIcon';
-import { IntakeBtn } from '../projects/ProjectsHome';
+import { SPEKIN_ALL_PROJECTS } from '../home-path';
+import { NavMark } from '../shell/NavMark';
 import { Icon, type IconName } from '../ui/Icon';
+import { Pill } from '../ui/Pill';
+import { copyText, ScreenChip } from '../workspace/ScreenChip';
+import {
+  allLinkedFiles,
+  LinkedBuildStageView,
+  LinkedDesignView,
+  LinkedFilesExplorer,
+  LinkedFileViewer,
+  LinkedPlanningView,
+  LinkedSpecView,
+} from './LinkedStageViews';
+import { cleanFiles, plural, STAGES_META, stageShortStatus } from './linked-helpers';
 
-// S59 Linked project (board docs/design/spekin-canvas/project/S59-linked-project.dc.html, approved 12 Dec 2026):
-// a folder linked in place, inside the Projects shell. Route /l/:link, ?stage= and ?file=. States: stages, a file,
-// Deployment, push confirm, folder not found (F626 to F635). The markup and words follow the board.
+// S59 Linked project (Item 71, 13 Dec 2026; board docs/design/spekin-canvas/project/S59-linked-project.dc.html):
+// opens in the full 8-stage Spekin project workspace shell (TopBar with ScreenChip + FavStar + Cmd/Ctrl+K,
+// 01 Planning -> 08 Deployment StageBar, left workspace rail, structured stage views, Readiness Inspector),
+// backed by the linked folder's real files read in place. Route /l/:link, ?stage=, ?tab= and ?file=.
 
-const TXT: Record<string, string> = {
-  ok: 'ready',
-  half: 'in progress',
-  ring: 'not started',
-  warn: 'needs review',
-  bad: 'blocked',
-};
 const SITE: Record<string, [string, string]> = {
   up: ['ok', 'Up'],
   slow: ['warn', 'Slow'],
   down: ['bad', 'Down'],
   not_set: ['mute', 'Not set'],
 };
+
 const day = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   });
-const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
+
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** A board button (kit btn): label, optional icon; a later control is drawn disabled with its reason. */
+function openPalette() {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true, cancelable: true }));
+}
+
 function Btn(props: {
   label: string;
   icon?: IconName;
@@ -63,111 +72,18 @@ function Btn(props: {
   );
 }
 
-function copyText(text: string) {
-  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
-  fallbackCopy(text);
-  return Promise.resolve();
-}
-function fallbackCopy(text: string) {
-  const box = document.createElement('textarea');
-  box.value = text;
-  document.body.appendChild(box);
-  box.select();
-  document.execCommand('copy');
-  box.remove();
-}
-
-function Rail({ rail, current, onOpen }: { rail: RailData | null; current: string; onOpen: (id: string, link: boolean) => void }) {
-  const navigate = useNavigate();
-  return (
-    <nav className="int-rail" aria-label="Spekin" data-feature="F121">
-      <div className="int-rtop">
-        <IntakeBtn
-          label="New project"
-          cls="ink"
-          icon="plus"
-          does="Opens the Create project dialog"
-          feature="F130"
-          onClick={() => navigate(SPEKIN_HOME, { state: { dialog: 'new' } })}
-        />
-      </div>
-      <div className="int-rtop">
-        <IntakeBtn
-          label="Link a folder"
-          cls="ghost"
-          does="Opens the Link a folder dialog: link a folder that already exists on this computer, in place"
-          feature="F121"
-          onClick={() => navigate(SPEKIN_ALL_PROJECTS, { state: { dialog: 'link' } })}
-        />
-      </div>
-      <button
-        type="button"
-        className="int-nav"
-        data-does="Opens Home: the composer and your recent projects"
-        data-feature="F121"
-        onClick={() => navigate(SPEKIN_HOME)}
-      >
-        <IntakeIcon name="home" size={16} />
-        Home
-      </button>
-      <button
-        type="button"
-        className="int-nav"
-        aria-current="page"
-        data-does="Opens All projects"
-        data-feature="F121"
-        onClick={() => navigate(SPEKIN_ALL_PROJECTS)}
-      >
-        <IntakeIcon name="folder" size={16} />
-        Projects
-        {rail ? <span className="n">{rail.projects}</span> : null}
-      </button>
-      <div className="int-rl">
-        Recent<span>newest first</span>
-      </div>
-      {(rail?.recent ?? []).map((r) => (
-        <button
-          key={(r.link ? 'link:' : '') + r.id}
-          type="button"
-          className="int-rp"
-          aria-current={r.link && r.id === current ? 'page' : undefined}
-          data-link-recent={r.link ? r.id : undefined}
-          data-does={'Opens ' + r.name}
-          data-feature={r.link ? 'F626' : 'F121'}
-          onClick={() => onOpen(r.id, r.link)}
-        >
-          <i className={'dot ' + r.tone} />
-          <span>{r.name}</span>
-        </button>
-      ))}
-      <div className="int-rfoot">
-        <button
-          type="button"
-          className="int-nav"
-          data-does="Opens projects deleted in the last 30 days, each with Restore"
-          data-feature="F134"
-          onClick={() => navigate(SPEKIN_ALL_PROJECTS, { state: { view: 'restore' } })}
-        >
-          <IntakeIcon name="trash" size={16} />
-          Recently deleted
-          {rail?.deleted ? <span className="bd">{rail.deleted}</span> : null}
-        </button>
-        <div className="int-user">
-          <IntakeIcon name="lock" size={16} />
-          <span>
-            <b>This computer</b>Your projects are kept here
-          </span>
-        </div>
-      </div>
-    </nav>
-  );
-}
-
-/** The stage-bar line beside "n of 8 ready": the current stage, its release and the site. */
 function readyLine(v: LinkedProjectView): string {
   const latest = v.releases[0];
   const site = ['up', 'slow', 'down'].includes(v.site.status) ? ', site ' + v.site.status : '';
   return (v.stages.find((s) => s.id === v.currentStage)?.name ?? v.currentStage) + ': ' + (latest ? 'released ' + latest.tag : 'no release yet') + site;
+}
+
+function primaryTabMeta(stageId: string): { label: string; icon: IconName } {
+  if (stageId === 'planning') return { label: 'Overview', icon: 'doc' };
+  if (stageId === 'spec') return { label: 'Spec', icon: 'doc' };
+  if (stageId === 'design') return { label: 'Boards & Assets', icon: 'frame' };
+  if (stageId === 'deploy') return { label: 'Deployment', icon: 'globe' };
+  return { label: 'Overview', icon: 'grid' };
 }
 
 export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectSource }) {
@@ -187,6 +103,9 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   const [committing, setCommitting] = useState<string | null>(null);
   const [statusMenu, setStatusMenu] = useState(false);
   const [relinking, setRelinking] = useState<string | null>(null);
+  const [readinessOpen, setReadinessOpen] = useState(true);
+  const [inspTab, setInspTab] = useState<'Overview' | 'Files'>('Overview');
+  const [filesFilter, setFilesFilter] = useState('');
 
   const read = useCallback(async () => {
     try {
@@ -197,23 +116,40 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
       setView(null);
     }
   }, [source, link]);
+
   useEffect(() => {
     setView(undefined);
+    setWriting(null);
+    setFilesFilter('');
     void read();
     void source.rail().then(setRail, () => setRail({ projects: 0, recent: [], deleted: 0 }));
   }, [read, source]);
 
   const stage = search.get('stage') ?? view?.currentStage ?? 'planning';
+  const activeTab: 'overview' | 'files' = search.get('tab') === 'files' ? 'files' : 'overview';
   const filePath = search.get('file');
-  const go = (next: { stage?: string; file?: string | null }) => {
-    const p = new URLSearchParams(search);
-    if (next.stage !== undefined) p.set('stage', next.stage);
-    if (next.file === null || next.stage !== undefined) p.delete('file');
-    if (next.file) p.set('file', next.file);
-    setSearch(p);
-  };
 
-  // The file named in the link, read from the folder.
+  const go = useCallback(
+    (next: { stage?: string; tab?: 'overview' | 'files'; file?: string | null }) => {
+      const p = new URLSearchParams(search);
+      if (next.stage !== undefined) {
+        p.set('stage', next.stage);
+        p.delete('tab');
+        p.delete('file');
+      }
+      if (next.tab !== undefined) {
+        if (next.tab === 'overview') p.delete('tab');
+        else p.set('tab', next.tab);
+        p.delete('file');
+      }
+      if (next.file === null) p.delete('file');
+      else if (next.file) p.set('file', next.file);
+      setSearch(p);
+    },
+    [search, setSearch],
+  );
+
+  // The file named in ?file=, read from the linked folder.
   useEffect(() => {
     if (!view?.present || !filePath) {
       setFile(null);
@@ -259,10 +195,11 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  });
+  }, [push, relinking, statusMenu, filePath, go]);
 
   const openRail = (id: string, isLink: boolean) =>
     isLink ? navigate('/l/' + encodeURIComponent(id)) : navigate('/p/' + encodeURIComponent(id) + '/planning');
+
   const act = async (run: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     setNote(null);
@@ -277,35 +214,73 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
     }
   };
 
-  const crumb = 'Projects · ' + (view?.name ?? link);
-  const shell = (main: React.ReactNode, overlay: React.ReactNode = null) => (
-    <div className="ap-root" data-screen="S59" data-linked-project={view === undefined ? 'loading' : view ? 'ready' : 'missing'}>
-      <div className="int-app">
-        <header className="sp-top">
-          <span className="sp-mark" aria-hidden="true">
-            S
-          </span>
-          <span className="int-crumb">{crumb}</span>
-          <span className="sp-fill" />
-        </header>
-        <div className="int-body">
-          <Rail rail={rail} current={link} onOpen={openRail} />
-          {main}
-          {overlay}
+  const doUnlink = (id: string) => {
+    setBusy(true);
+    source.unlink(id).then(
+      () => navigate(SPEKIN_ALL_PROJECTS),
+      (e) => {
+        setBusy(false);
+        setNote({ tone: 'bad', text: said(e) });
+      },
+    );
+  };
+
+  if (view === undefined) {
+    return (
+      <div className="ap-root" data-screen="S59" data-linked-project="loading">
+        <div className="sp-app" data-screen="S59">
+          <header className="sp-top">
+            <NavMark feature="F103" />
+            <div className="ap-grp" data-feature="F626">
+              <button type="button" className="sp-proj" data-does="Opens the quick project switcher (Cmd/Ctrl+K)" data-feature="F103" onClick={openPalette}>
+                <b>{link}</b>
+                <span>/</span>
+                <span>linked</span>
+                <kbd className="sp-kbd">⌘K</kbd>
+              </button>
+              <ScreenChip n="S59" />
+            </div>
+            <span className="sp-fill" />
+          </header>
+          <div className="sp-body">
+            <section className="sp-main" aria-label="Linked project" aria-busy="true" />
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
 
-  if (view === undefined) return shell(<section className="int-main" aria-label="Linked project" aria-busy="true" />);
   if (view === null) {
-    return shell(
-      <section className="int-main" aria-label="Linked project">
-        <div className="lp">
-          <p className="lp-empty">{error ? 'The linked folder could not be read: ' + error : 'No folder is linked under “' + link + '”.'}</p>
-          <Btn label="Projects" does="Goes back to All projects" f="F626" onClick={() => navigate(SPEKIN_ALL_PROJECTS)} />
+    return (
+      <div className="ap-root" data-screen="S59" data-linked-project="missing">
+        <div className="sp-app" data-screen="S59">
+          <header className="sp-top">
+            <NavMark feature="F103" />
+            <div className="ap-grp" data-feature="F626">
+              <button type="button" className="sp-proj" data-does="Opens the quick project switcher (Cmd/Ctrl+K)" data-feature="F103" onClick={openPalette}>
+                <b>{link}</b>
+                <span>/</span>
+                <span>linked</span>
+                <kbd className="sp-kbd">⌘K</kbd>
+              </button>
+              <ScreenChip n="S59" />
+            </div>
+            <span className="sp-fill" />
+          </header>
+          <div className="sp-body">
+            <section className="sp-main" aria-label="Linked project">
+              <div className="sp-work">
+                <div className="lp-work">
+                  <p className="lp-empty">{error ? 'The linked folder could not be read: ' + error : 'No folder is linked under “' + link + '”.'}</p>
+                  <div>
+                    <Btn label="Projects" does="Goes back to All projects" f="F626" onClick={() => navigate(SPEKIN_ALL_PROJECTS)} />
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
-      </section>,
+      </div>
     );
   }
 
@@ -314,324 +289,28 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   const tones = viewTones(v);
   const ready = tones.filter((t) => t === 'ok').length;
   const open = v.stages.find((s) => s.id === stage) ?? v.stages[0]!;
+  const stageFiles = gone ? [] : cleanFiles(open.files);
+  const allFiles = gone ? [] : allLinkedFiles(v);
   const [siteTone, siteWord] = SITE[v.site.status] ?? ['mute', v.site.status];
   const headPill = (v.stages.find((s) => s.id === v.currentStage)?.name ?? v.currentStage) + (v.site.status === 'up' ? ' · live' : '');
+  const primaryTab = primaryTabMeta(open.id);
+  const gitSummary = v.git
+    ? v.git.branch + ' · ' + v.git.dirty + ' uncommitted' + (v.git.ahead ? ' · ' + v.git.ahead + ' ahead' : '')
+    : 'No git';
+  const totalTasks = v.tasks.reduce((acc, t) => acc + t.items.length, 0);
+  const doneTasks = v.tasks.reduce((acc, t) => acc + t.items.filter((i) => i.done).length, 0);
 
-  const head = (
-    <div className="lp-head" data-feature="F626">
-      <button
-        type="button"
-        className="lp-back"
-        data-does="Goes back to All projects, to this folder's card in Linked folders"
-        data-feature="F626"
-        onClick={() => navigate(SPEKIN_ALL_PROJECTS, { state: { showLink: v.id } })}
-      >
-        <Icon name="back" size={14} />
-        Projects
-      </button>
-      <div className="lp-title">
-        <h1>{v.name}</h1>
-        <span className="pill mute">linked</span>
-        {gone ? <span className="pill bad">Folder not found</span> : <span className={'pill ' + (v.site.status === 'up' ? 'ok' : 'mute')}>{headPill}</span>}
-      </div>
-      <p className="lp-path">
-        <code>{v.path}</code>
-        {gone ? null : (
-          <span>
-            {v.git
-              ? v.git.branch +
-                ' · ' +
-                v.git.dirty +
-                ' uncommitted' +
-                (v.git.ahead ? ' · ' + v.git.ahead + ' ahead of ' + (v.git.upstream || 'its upstream') : '')
-              : 'No git'}
-          </span>
-        )}
-      </p>
-      <div className="lp-acts">
-        {gone ? (
-          <Btn label="Refresh" sm later="Reads the folder again; off while the folder is not at its path" />
-        ) : (
-          <Btn
-            label="Refresh"
-            sm
-            icon="history"
-            does="Reads the folder again: files, task lists, hosting and git (POST /api/links with its path)"
-            f="F626"
-            disabled={busy}
-            onClick={() => void act(() => source.refresh(v.path), 'Read again.')}
-          />
-        )}
-        <Btn
-          label="Copy path"
-          sm
-          does="Copies the folder path"
-          f="F626"
-          onClick={() => void copyText(v.path).then(() => setNote({ tone: 'ok', text: 'Path copied.' }))}
-        />
-      </div>
-    </div>
-  );
-
-  const stageBar = (
-    <div className="lp-stages" role="tablist" aria-label="Stages" data-feature="F627">
-      {v.stages.map((s, i) => {
-        const t = tones[i] ?? 'ring';
-        return (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            className="lp-st"
-            data-stage={s.id}
-            aria-selected={!gone && s.id === open.id ? 'true' : gone && i === 0 ? 'true' : 'false'}
-            disabled={gone}
-            title={gone ? 'Off while the folder is not at its path' : undefined}
-            data-does={'Shows the ' + s.name + ' stage: its files and what a person wrote about it'}
-            data-feature="F627"
-            onClick={() => go({ stage: s.id })}
-          >
-            <i className={'dot ' + t} title={s.name + ': ' + TXT[t]} />
-            <span>{s.name}</span>
-            <em>{gone ? '–' : s.files.length}</em>
-          </button>
-        );
-      })}
-      <span className="lp-ready">
-        <b>{ready} of 8 ready</b>
-        {gone ? null : readyLine(v)}
-      </span>
-    </div>
-  );
+  const onStageKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const next = (idx + (e.key === 'ArrowRight' ? 1 : -1) + STAGES_META.length) % STAGES_META.length;
+    const target = e.currentTarget.closest('ol')?.querySelectorAll<HTMLButtonElement>('button.sp-stage')[next];
+    target?.focus();
+  };
 
   const banner = note ? (
     <div className={'sp-banner ' + (note.tone === 'ok' ? 'ok' : 'bad') + ' ap-link-msg'} role={note.tone === 'ok' ? 'status' : 'alert'} data-lp-hint="">
       <p>{note.text}</p>
-    </div>
-  ) : null;
-
-  if (gone) {
-    return shell(
-      <section className="int-main" aria-label={v.name}>
-        <div className="lp">
-          {head}
-          <div className="sp-banner bad lp-gone" role="alert" data-feature="F635">
-            <span className="ib">
-              <Icon name="alert" size={16} />
-            </span>
-            <p>
-              <b>Folder not found.</b> <code>{v.path}</code> is not there any more. Relink points this project at the folder where it is now; its stages, words
-              and history stay.
-            </p>
-            <Btn
-              label="Relink…"
-              sm
-              cls="ink"
-              does="Asks for the folder where the project is now (Choose in Finder or a path) and relinks it; only the same repository is accepted"
-              f="F635"
-              onClick={() => setRelinking('')}
-            />
-            <Btn
-              label="Unlink"
-              sm
-              does="Removes the link record; the folder, wherever it is, is not touched"
-              f="F635"
-              disabled={busy}
-              onClick={() => {
-                // Gone after this: go straight back to Projects, never read the removed link again.
-                setBusy(true);
-                source.unlink(v.id).then(
-                  () => navigate(SPEKIN_ALL_PROJECTS),
-                  (e) => {
-                    setBusy(false);
-                    setNote({ tone: 'bad', text: said(e) });
-                  },
-                );
-              }}
-            />
-          </div>
-          {banner}
-          {stageBar}
-          <p className="lp-empty">The stages, files and Deployment view come back once the folder is found.</p>
-        </div>
-      </section>,
-      relinking !== null ? (
-        <>
-          <div className="int-scrim" onClick={() => setRelinking(null)} />
-          <div className="int-mod lp-push" role="dialog" aria-label="Relink">
-            <div className="int-mh">
-              <b>Relink {v.name}</b>
-              <span className="sp-fill" />
-            </div>
-            <form
-              className="int-mb"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const at = relinking.trim();
-                if (at) void act(() => source.relink(v.id, at), 'Relinked.').then(() => setRelinking(null));
-              }}
-            >
-              <label className="int-fl">
-                <span className="lb">Folder where the project is now</span>
-                <span className="int-fi">
-                  <input
-                    className="ap-live-idea"
-                    aria-label="Folder where the project is now"
-                    value={relinking}
-                    autoFocus
-                    onChange={(e) => setRelinking(e.target.value)}
-                  />
-                </span>
-              </label>
-              <p className="lp-hint">Only a folder of the same repository is accepted. Nothing searches for it by itself.</p>
-              <button type="submit" hidden data-does="Lets Enter press Relink" data-feature="F635" />
-            </form>
-            <div className="int-mf">
-              <span className="sp-fill" />
-              <Btn label="Cancel" cls="plain" does="Closes without relinking" f="F635" onClick={() => setRelinking(null)} />
-              <Btn
-                label="Relink"
-                cls="ink"
-                does="Points the link at this folder (POST relink)"
-                f="F635"
-                disabled={busy || !relinking.trim()}
-                onClick={() => void act(() => source.relink(v.id, relinking.trim()), 'Relinked.').then(() => setRelinking(null))}
-              />
-            </div>
-          </div>
-        </>
-      ) : null,
-    );
-  }
-
-  // ---- a stage: files, then the stage's words and the task lists, or the open file ----
-  const files = (
-    <div className="lp-files" data-feature="F628">
-      <div className="lp-sh">
-        <b>Files</b>
-        <span>
-          {open.files.length} in {open.name}, read in place
-        </span>
-      </div>
-      <ul role="list">
-        {open.files.map((f) => (
-          <li key={f}>
-            <button
-              type="button"
-              className={'lp-file' + (f === filePath ? ' on' : '')}
-              aria-current={f === filePath}
-              data-does={'Opens ' + f + ' read-only, from the folder itself'}
-              data-feature="F628"
-              onClick={() => go({ file: f })}
-            >
-              <Icon name="doc" size={14} />
-              <span>{f}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-  const words = (
-    <div className="lp-card" data-feature="F630">
-      <div className="lp-sh">
-        <b>About this stage</b>
-        <span>your words, kept with the link</span>
-      </div>
-      {writing !== null ? (
-        <>
-          <textarea
-            className="ap-live-idea"
-            aria-label={'About ' + open.name}
-            rows={4}
-            value={writing}
-            autoFocus
-            onChange={(e) => setWriting(e.target.value)}
-          />
-          <span className="lp-sumacts">
-            <Btn label="Cancel" sm cls="plain" does="Closes the text box; nothing changes" f="F630" onClick={() => setWriting(null)} />
-            <Btn
-              label="Save"
-              sm
-              cls="ink"
-              does="Keeps these words with the link (PATCH /api/links/{id})"
-              f="F630"
-              disabled={busy}
-              onClick={() => void act(() => source.writeSummary(v, open.id, writing.trim())).then(() => setWriting(null))}
-            />
-          </span>
-        </>
-      ) : (
-        <>
-          <p className="lp-empty">{open.summary || 'Nothing written yet. Say what ' + open.name + ' holds in this folder; the files stay as they are.'}</p>
-          <Btn
-            label={open.summary ? 'Edit the summary' : 'Write a summary'}
-            sm
-            does="Opens a text box for the stage summary (PATCH /api/links/{id}); only the record changes, never the folder"
-            f="F630"
-            onClick={() => setWriting(open.summary)}
-          />
-        </>
-      )}
-    </div>
-  );
-  const tasks = v.tasks.map((t) => (
-    <div key={t.path} className="lp-card" data-feature="F629">
-      <div className="lp-sh">
-        <b>Task list</b>
-        <span>
-          {t.path} · {t.items.filter((i) => i.done).length} of {t.items.length} done
-        </span>
-      </div>
-      <ul role="list" className="lp-tasks">
-        {t.items.map((i, n) => (
-          <li key={n} className={i.done ? 'done' : ''}>
-            <i aria-hidden="true">{i.done ? <Icon name="check" size={12} stroke={2.5} /> : null}</i>
-            {i.text}
-          </li>
-        ))}
-      </ul>
-    </div>
-  ));
-  const lines = file && !file.binary ? file.content.replace(/\n$/, '').split('\n') : [];
-  const viewer = filePath ? (
-    <div className="lp-view" data-feature="F631">
-      <div className="lp-sh">
-        <b>{filePath}</b>
-        <span>
-          {!file
-            ? 'reading…'
-            : file.binary
-              ? 'read-only · binary file, not shown'
-              : 'read-only · ' + (file.truncated ? 'first 256 KB' : plural(lines.length, 'line')) + ' · from the folder'}
-        </span>
-        <span className="sp-fill" />
-        <button
-          type="button"
-          className="sp-ibtn sm"
-          aria-label={'Close ' + filePath}
-          data-does="Closes the file; the stage list stays"
-          data-feature="F631"
-          onClick={() => {
-            go({ file: null });
-            requestAnimationFrame(() =>
-              document.querySelector<HTMLElement>('.lp-file[data-does="Opens ' + filePath + ' read-only, from the folder itself"]')?.focus(),
-            );
-          }}
-        >
-          <Icon name="x" size={16} />
-        </button>
-      </div>
-      {file && !file.binary ? (
-        <pre className="lp-code">
-          {lines.map((l, i) => (
-            <span key={i}>
-              <em>{i + 1}</em>
-              {l || ' '}
-            </span>
-          ))}
-        </pre>
-      ) : null}
     </div>
   ) : null;
 
@@ -645,7 +324,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
     </div>
   );
   const ahead = v.git?.ahead ?? 0;
-  const summary = (
+  const deploySummary = (
     <div className="lp-sum" data-feature="F632">
       {kv(
         'Live site',
@@ -777,7 +456,8 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
       ) : null}
     </div>
   );
-  const releases = (
+
+  const deployReleases = (
     <div className="lp-card" data-feature="F633">
       <div className="lp-sh">
         <b>Releases</b>
@@ -800,6 +480,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
       )}
     </div>
   );
+
   const branch = v.git?.branch ?? '';
   const upstream = v.git?.upstream || 'its upstream';
   const pushDialog = push ? (
@@ -868,30 +549,479 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
     </>
   ) : null;
 
-  return shell(
-    <section className="int-main" aria-label={v.name}>
-      <div className="lp">
-        {head}
-        {banner}
-        {stageBar}
-        {open.id === 'deploy' && !filePath ? (
-          <div className="lp-dep">
-            {summary}
-            {releases}
+  const relinkDialog =
+    relinking !== null ? (
+      <>
+        <div className="int-scrim" onClick={() => setRelinking(null)} />
+        <div className="int-mod lp-push" role="dialog" aria-label="Relink">
+          <div className="int-mh">
+            <b>Relink {v.name}</b>
+            <span className="sp-fill" />
           </div>
-        ) : (
-          <div className="lp-grid">
-            {files}
-            {viewer ?? (
-              <div className="lp-side">
-                {words}
-                {tasks}
+          <form
+            className="int-mb"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const at = relinking.trim();
+              if (at) void act(() => source.relink(v.id, at), 'Relinked.').then(() => setRelinking(null));
+            }}
+          >
+            <label className="int-fl">
+              <span className="lb">Folder where the project is now</span>
+              <span className="int-fi">
+                <input
+                  className="ap-live-idea"
+                  aria-label="Folder where the project is now"
+                  value={relinking}
+                  autoFocus
+                  onChange={(e) => setRelinking(e.target.value)}
+                />
+              </span>
+            </label>
+            <p className="lp-hint">Only a folder of the same repository is accepted. Nothing searches for it by itself.</p>
+            <button type="submit" hidden data-does="Lets Enter press Relink" data-feature="F635" />
+          </form>
+          <div className="int-mf">
+            <span className="sp-fill" />
+            <Btn label="Cancel" cls="plain" does="Closes without relinking" f="F635" onClick={() => setRelinking(null)} />
+            <Btn
+              label="Relink"
+              cls="ink"
+              does="Points the link at this folder (POST relink)"
+              f="F635"
+              disabled={busy || !relinking.trim()}
+              onClick={() => void act(() => source.relink(v.id, relinking.trim()), 'Relinked.').then(() => setRelinking(null))}
+            />
+          </div>
+        </div>
+      </>
+    ) : null;
+
+  const showFiles = (filter = '') => {
+    setFilesFilter(filter);
+    go({ tab: 'files' });
+  };
+
+  let stageBody: React.ReactNode;
+  if (gone) {
+    stageBody = (
+      <>
+        <div className="sp-banner bad lp-gone" role="alert" data-feature="F635">
+          <span className="ib">
+            <Icon name="alert" size={16} />
+          </span>
+          <p>
+            <b>Folder not found.</b> <code>{v.path}</code> is not there any more. Relink points this project at the folder where it is now; its stages, words and
+            history stay.
+          </p>
+          <Btn
+            label="Relink…"
+            sm
+            cls="ink"
+            does="Asks for the folder where the project is now (Choose in Finder or a path) and relinks it; only the same repository is accepted"
+            f="F635"
+            onClick={() => setRelinking('')}
+          />
+          <Btn
+            label="Unlink"
+            sm
+            does="Removes the link record; the folder, wherever it is, is not touched"
+            f="F635"
+            disabled={busy}
+            onClick={() => doUnlink(v.id)}
+          />
+        </div>
+        <p className="lp-empty">The stages, files and Deployment view come back once the folder is found.</p>
+      </>
+    );
+  } else if (filePath) {
+    stageBody = (
+      <LinkedFileViewer
+        filePath={filePath}
+        file={file}
+        onClose={() => go({ file: null })}
+      />
+    );
+  } else if (activeTab === 'files') {
+    stageBody = (
+      <LinkedFilesExplorer
+        view={v}
+        stageId={open.id}
+        initialFolder={filesFilter}
+        selectedFile={filePath}
+        busy={busy}
+        onRefresh={() => void act(() => source.refresh(v.path), 'Read again.')}
+        onOpenFile={(f) => go({ file: f })}
+      />
+    );
+  } else if (open.id === 'planning') {
+    stageBody = (
+      <LinkedPlanningView
+        view={v}
+        files={stageFiles}
+        source={source}
+        onOpenFile={(f) => go({ file: f })}
+        onShowFiles={showFiles}
+      />
+    );
+  } else if (open.id === 'spec') {
+    stageBody = (
+      <LinkedSpecView
+        view={v}
+        files={stageFiles}
+        source={source}
+        onOpenFile={(f) => go({ file: f })}
+        onShowFiles={() => showFiles('')}
+      />
+    );
+  } else if (open.id === 'design') {
+    stageBody = <LinkedDesignView files={stageFiles} allFiles={allFiles} onOpenFile={(f) => go({ file: f })} />;
+  } else if (open.id === 'deploy') {
+    stageBody = (
+      <>
+        <div className="lp-shd">
+          <div className="lp-shd-t">
+            <div className="lp-shd-row">
+              <h1>08 Deployment</h1>
+              <Pill tone={v.site.status === 'up' ? 'ok' : 'mute'} label={headPill} />
+            </div>
+            <p>The live site is checked when this tab opens. Status summary first, then release tags newest first.</p>
+          </div>
+        </div>
+        <div className="lp-dep">
+          {deploySummary}
+          {deployReleases}
+        </div>
+      </>
+    );
+  } else {
+    stageBody = (
+      <LinkedBuildStageView
+        view={v}
+        stageId={open.id}
+        stageName={open.name}
+        files={stageFiles}
+        onOpenFile={(f) => go({ file: f })}
+        onShowFiles={showFiles}
+      />
+    );
+  }
+
+  return (
+    <div className="ap-root" data-screen="S59" data-linked-project="ready">
+      <div className="sp-app" data-screen="S59">
+        <header className="sp-top">
+          <NavMark feature="F103" />
+          <div className="ap-grp" data-feature="F626">
+            <button
+              type="button"
+              className="sp-proj"
+              data-does="Opens the quick project switcher (Cmd/Ctrl+K), most recent first"
+              data-feature="F103"
+              onClick={openPalette}
+            >
+              <b>{v.name}</b>
+              <span>/</span>
+              <span>linked</span>
+              <kbd className="sp-kbd">⌘K</kbd>
+            </button>
+            <ScreenChip n="S59" />
+            <span className="sp-sep" />
+            <button
+              type="button"
+              className="sp-chip lp-path-chip"
+              title={v.path + ' — click to copy'}
+              data-does="Copies the linked folder path"
+              data-feature="F626"
+              onClick={() => {
+                copyText(v.path);
+                setNote({ tone: 'ok', text: 'Path copied.' });
+              }}
+            >
+              <Icon name="link" size={12} />
+              <code>{v.path}</code>
+            </button>
+            {gone ? <Pill tone="bad" label="Folder not found" /> : <span className="sp-chip lp-git-chip">{gitSummary}</span>}
+          </div>
+          <span className="sp-fill" />
+          {gone ? (
+            <Btn label="Refresh" sm icon="history" later="Reads the folder again; off while the folder is not at its path" />
+          ) : (
+            <Btn
+              label="Refresh"
+              sm
+              icon="history"
+              does="Reads the folder again: files, task lists, hosting and git (POST /api/links with its path)"
+              f="F626"
+              disabled={busy}
+              onClick={() => void act(() => source.refresh(v.path), 'Read again.')}
+            />
+          )}
+          <Btn
+            label="Unlink"
+            sm
+            cls="plain"
+            does="Removes the link record; the folder on disk is never touched"
+            f="F635"
+            disabled={busy}
+            onClick={() => doUnlink(v.id)}
+          />
+        </header>
+
+        <nav className="sp-stagebar" aria-label="Workflow stages">
+          <ol className="sp-stl" data-feature="F627">
+            {STAGES_META.map(([num, id, name], idx) => {
+              const t = tones[idx] ?? 'ring';
+              return (
+                <li key={id} style={{ display: 'contents' }}>
+                  <button
+                    type="button"
+                    className="sp-stage"
+                    data-stage={id}
+                    aria-current={!gone && id === open.id ? 'page' : undefined}
+                    disabled={gone}
+                    title={gone ? 'Off while the folder is not at its path' : undefined}
+                    data-does={'Switches the main workspace to ' + name + ' in place, no reload'}
+                    data-feature="F627"
+                    onClick={() => go({ stage: id })}
+                    onKeyDown={(e) => onStageKeyDown(e, idx)}
+                  >
+                    <span className="nm">
+                      <i>{num}</i>
+                      {name}
+                    </span>
+                    <span className="ss">
+                      <span className={'dot ' + t} />
+                      {stageShortStatus(v, id, gone)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <Btn
+            label="Readiness"
+            icon="flag"
+            does="Toggles the stage readiness inspector beside the work area"
+            f="F101"
+            onClick={() => setReadinessOpen((x) => !x)}
+          />
+        </nav>
+
+        <div className="sp-body">
+          <aside className="lp-rail" aria-label="Linked project navigation">
+            <div className="lp-rsec">
+              <div className="lp-rhead">
+                <b>About {open.name}</b>
+                <span>your words</span>
               </div>
-            )}
-          </div>
-        )}
+              <div className="lp-rbox" data-feature="F630">
+                {gone ? (
+                  <p>Stage notes return once the folder is relinked.</p>
+                ) : writing !== null ? (
+                  <>
+                    <textarea
+                      className="ap-live-idea"
+                      aria-label={'About ' + open.name}
+                      rows={4}
+                      value={writing}
+                      autoFocus
+                      onChange={(e) => setWriting(e.target.value)}
+                    />
+                    <div className="lp-racts">
+                      <Btn label="Cancel" sm cls="plain" does="Closes the text box; nothing changes" f="F630" onClick={() => setWriting(null)} />
+                      <Btn
+                        label="Save"
+                        sm
+                        cls="ink"
+                        does="Keeps these words with the link (PATCH /api/links/{id})"
+                        f="F630"
+                        disabled={busy}
+                        onClick={() => void act(() => source.writeSummary(v, open.id, writing.trim())).then(() => setWriting(null))}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p>{open.summary || 'Nothing written yet. Say what ' + open.name + ' holds in this folder; the files stay as they are.'}</p>
+                    <div className="lp-racts">
+                      <Btn
+                        label={open.summary ? 'Edit the summary' : 'Write a summary'}
+                        sm
+                        does="Opens a text box for the stage summary (PATCH /api/links/{id}); only the record changes, never the folder"
+                        f="F630"
+                        onClick={() => setWriting(open.summary)}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="lp-rsec">
+              <div className="lp-rhead">
+                <b>Recent</b>
+                <span>newest first</span>
+              </div>
+              {(rail?.recent ?? []).map((r) => (
+                <button
+                  key={(r.link ? 'link:' : '') + r.id}
+                  type="button"
+                  className="int-rp"
+                  aria-current={r.link && r.id === v.id ? 'page' : undefined}
+                  data-link-recent={r.link ? r.id : undefined}
+                  data-does={'Opens ' + r.name}
+                  data-feature={r.link ? 'F626' : 'F121'}
+                  onClick={() => openRail(r.id, r.link)}
+                >
+                  <i className={'dot ' + r.tone} />
+                  <span>{r.name}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="lp-rfoot">
+              <button
+                type="button"
+                className="int-nav"
+                data-does="Opens All projects"
+                data-feature="F121"
+                onClick={() => navigate(SPEKIN_ALL_PROJECTS)}
+              >
+                <Icon name="list" size={15} />
+                All projects
+              </button>
+            </div>
+          </aside>
+
+          <section className="sp-main" aria-label={v.name}>
+            <div className="sp-tabs" role="tablist" aria-label="Stage views" data-feature="F104">
+              <button
+                type="button"
+                role="tab"
+                className="sp-tab"
+                aria-selected={activeTab === 'overview' && !filePath}
+                disabled={gone}
+                data-does={'Shows the structured ' + primaryTab.label + ' view for this stage'}
+                data-feature="F104"
+                onClick={() => go({ tab: 'overview' })}
+              >
+                <Icon name={primaryTab.icon} size={14} />
+                {primaryTab.label}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className="sp-tab"
+                aria-selected={activeTab === 'files' && !filePath}
+                disabled={gone}
+                data-does="Shows grouped, searchable files in this stage"
+                data-feature="F628"
+                onClick={() => showFiles('')}
+              >
+                <Icon name="layers" size={14} />
+                Files
+                <span className="lp-tab-n">{stageFiles.length}</span>
+              </button>
+              {filePath ? (
+                <button
+                  type="button"
+                  role="tab"
+                  className="sp-tab"
+                  aria-selected="true"
+                  data-does={'Viewing ' + filePath + ' read-only'}
+                  data-feature="F631"
+                  onClick={() => undefined}
+                >
+                  <Icon name="doc" size={14} />
+                  {filePath}
+                </button>
+              ) : null}
+              <span className="sp-fill" />
+              <Pill tone={gone ? 'bad' : ready === 8 ? 'ok' : 'mute'} label={gone ? 'Folder not found' : ready + ' of 8 ready'} />
+            </div>
+
+            <div className="sp-work">
+              <div className="lp-work">
+                {banner}
+                {stageBody}
+              </div>
+
+              {readinessOpen ? (
+                <aside className="sp-insp" aria-label="Inspector" data-feature="F108">
+                  <div className="sp-ih">
+                    <div className="a">
+                      <b>{open.name} readiness</b>
+                      <Pill tone={gone ? 'bad' : ready === 8 ? 'ok' : 'mute'} label={gone ? 'Missing' : ready + ' of 8 ready'} />
+                      <span className="sp-fill" />
+                    </div>
+                    <div className="s">{gone ? 'Folder not found on disk' : readyLine(v)}</div>
+                  </div>
+                  <div className="sp-itabs" role="tablist">
+                    {(['Overview', 'Files'] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        role="tab"
+                        aria-selected={inspTab === t}
+                        data-does={'Shows ' + t.toLowerCase() + ' for ' + open.name}
+                        data-feature="F108"
+                        onClick={() => setInspTab(t)}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="sp-ib">
+                    {inspTab === 'Overview' ? (
+                      <div className="lp-insp-list">
+                        <div className="lp-insp-stat">
+                          <span>Stage files</span>
+                          <b>{stageFiles.length}</b>
+                        </div>
+                        <div className="lp-insp-stat">
+                          <span>Task progress</span>
+                          <b>{gone ? '–' : totalTasks ? doneTasks + ' / ' + totalTasks + ' done' : 'None'}</b>
+                        </div>
+                        <div className="lp-insp-stat">
+                          <span>Branch</span>
+                          <b>{gone ? '–' : (v.git?.branch ?? 'No git')}</b>
+                        </div>
+                        <div className="lp-insp-stat">
+                          <span>Uncommitted</span>
+                          <b>{gone ? '–' : v.git ? plural(v.git.dirty, 'file') : '–'}</b>
+                        </div>
+                      </div>
+                    ) : stageFiles.length ? (
+                      <ul role="list" className="lp-flist">
+                        {stageFiles.slice(0, 15).map((f) => (
+                          <li key={f}>
+                            <button
+                              type="button"
+                              className={'lp-file' + (f === filePath ? ' on' : '')}
+                              data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                              data-feature="F628"
+                              onClick={() => go({ file: f })}
+                            >
+                              <Icon name="doc" size={13} />
+                              <span>{f}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="lp-empty">No files in {open.name}.</p>
+                    )}
+                  </div>
+                </aside>
+              ) : null}
+            </div>
+          </section>
+
+          {pushDialog}
+          {relinkDialog}
+        </div>
       </div>
-    </section>,
-    pushDialog,
+    </div>
   );
 }

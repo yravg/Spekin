@@ -125,7 +125,8 @@ pub(crate) async fn list(State(s): State<AppState>) -> Result<Json<LinksResponse
     let links = store.list::<LinkedProject>().map_err(map_store_error)?;
     let mut entries: Vec<LinkedEntry> = links
         .into_iter()
-        .map(|link| {
+        .map(|mut link| {
+            prune_agent_paths(&mut link);
             let present = !link.path.is_empty() && Path::new(&link.path).is_dir();
             LinkedEntry { link, present }
         })
@@ -330,16 +331,28 @@ pub(crate) async fn detail(
     if folder.is_dir() {
         // Opening a project is one of the two moments a release is noticed (the forward-only
         // move), and one of the moments the link learns which repository it is (for Relink).
+        // Also heal records written before AGENT_DIRS skipping (2a4466c) so .claude/worktrees
+        // never leak from an older links/*.json file.
+        let mut healed = false;
+        if prune_agent_paths(&mut link) {
+            let (stages, tasks, hosting) = inspect(&folder);
+            link.stages = merge_summaries(stages, &link.stages);
+            link.tasks = tasks;
+            link.hosting = refresh_hosting(hosting, &link.hosting);
+            healed = true;
+        }
         let learned = learn_repository(&mut link, &folder).await;
         let moved = move_to_deploy_on_release(
             &mut link,
             git_releases(&folder).await.first(),
             unix_now_u64(),
         );
-        if learned || moved {
+        if healed || learned || moved {
             link.updated_at = unix_now();
             save(&store, &link)?;
         }
+    } else {
+        prune_agent_paths(&mut link);
     }
     let git = if folder.is_dir() {
         Some(git_status(&folder).await)
@@ -976,6 +989,29 @@ fn load(store: &DocStore, id: &str) -> Result<LinkedProject, ServerError> {
 /// Folders a scan never enters besides [`IGNORE_DIRS`]: agent worktree copies and tool caches,
 /// which hold full copies of the project (audit F-09: Milestonium's `.claude/worktrees`).
 const AGENT_DIRS: [&str; 3] = [".claude", ".crafts-src", ".worktrees"];
+
+fn has_agent_dir(rel_path: &str) -> bool {
+    rel_path.split('/').any(|seg| AGENT_DIRS.contains(&seg))
+}
+
+/// Drops any stored stage file or task path under [`AGENT_DIRS`] (healing records written before
+/// 2a4466c). Returns true when anything was removed.
+fn prune_agent_paths(link: &mut LinkedProject) -> bool {
+    let mut removed = false;
+    for stage in &mut link.stages {
+        let before = stage.files.len();
+        stage.files.retain(|p| !has_agent_dir(p));
+        if stage.files.len() != before {
+            removed = true;
+        }
+    }
+    let before = link.tasks.len();
+    link.tasks.retain(|t| !has_agent_dir(&t.path));
+    if link.tasks.len() != before {
+        removed = true;
+    }
+    removed
+}
 /// A walk never enters more than this many folders.
 const SCAN_MAX_DIRS: usize = 5_000;
 /// How long a scanned file list is reused before the folder is walked again.

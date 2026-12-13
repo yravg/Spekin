@@ -263,4 +263,33 @@ async fn the_scan_honours_gitignore_and_skips_agent_worktrees_and_nested_checkou
         "files body: {files}"
     );
     assert_eq!(files["truncated"], false);
+
+    // Simulate a legacy links/<id>.json written before 2a4466c that still had .claude/worktrees paths.
+    let record_path = data.path().join("links").join(format!("{id}.json"));
+    let mut stored: Value =
+        serde_json::from_str(&std::fs::read_to_string(&record_path).expect("read record"))
+            .expect("parse record");
+    stored["stages"][0]["files"]
+        .as_array_mut()
+        .expect("planning files")
+        .push(json!(".claude/worktrees/feature/docs/plan.md"));
+    std::fs::write(
+        &record_path,
+        serde_json::to_string_pretty(&stored).expect("serialize record"),
+    )
+    .expect("rewrite record");
+
+    let healed: Value = client
+        .get(format!("{base}/api/links/{id}"))
+        .send()
+        .await
+        .expect("healed detail request")
+        .json()
+        .await
+        .expect("healed detail body");
+    let healed_str = healed.to_string();
+    assert!(
+        !healed_str.contains(".claude/"),
+        "detail must heal stale .claude paths from persisted records: {healed_str}"
+    );
 }

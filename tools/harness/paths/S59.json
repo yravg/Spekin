@@ -5,16 +5,16 @@
       "status": "checked",
       "steps": [
         { "goto": "/l/meranti-site" },
-        { "click": ".lp-st[data-stage=\"frontend\"]" },
-        { "wait": ".lp-files .lp-sh:has-text(\"in Frontend\")" }
+        { "click": ".sp-stage[data-stage=\"frontend\"]" },
+        { "wait": ".lp-shd h1:has-text(\"04 Frontend\")" }
       ]
     },
     "file": {
       "status": "checked",
       "steps": [
         { "goto": "/l/meranti-site" },
-        { "click": ".lp-st[data-stage=\"frontend\"]" },
-        { "click": ".lp-file:has-text(\"src/app.ts\")" },
+        { "click": ".sp-stage[data-stage=\"frontend\"]" },
+        { "click": ".lp-file:has-text(\"app.ts\")" },
         { "wait": ".lp-code > span" }
       ]
     },
@@ -22,8 +22,8 @@
       "status": "checked",
       "steps": [
         { "goto": "/l/meranti-site" },
-        { "click": ".lp-st[data-stage=\"frontend\"]" },
-        { "click": ".lp-st[data-stage=\"deploy\"]" },
+        { "click": ".sp-stage[data-stage=\"frontend\"]" },
+        { "click": ".sp-stage[data-stage=\"deploy\"]" },
         { "wait": ".lp-rel li" }
       ]
     },
@@ -31,7 +31,7 @@
       "status": "checked",
       "steps": [
         { "goto": "/l/meranti-site" },
-        { "click": ".lp-st[data-stage=\"deploy\"]" },
+        { "click": ".sp-stage[data-stage=\"deploy\"]" },
         { "click": ".lp-sumacts button:has-text(\"Push\")" },
         { "wait": "[role=\"dialog\"][aria-label=\"Push to origin\"] .lp-commits li" }
       ]
@@ -40,7 +40,7 @@
       "status": "checked",
       "steps": [
         { "goto": "/l/meranti-site" },
-        { "click": ".int-rail [data-link-recent=\"old-site\"]" },
+        { "click": ".lp-rail [data-link-recent=\"old-site\"]" },
         { "wait": ".lp-gone" }
       ]
     }

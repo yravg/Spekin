@@ -1,0 +1,1022 @@
+// Structured stage views for S59 Linked project (Item 71): Planning, Specification (PRD reader),
+// Design (boards & assets), 04-07 Build stages (grouped modules), grouped searchable Files tab,
+// and read-only File viewer. All backed by the linked folder's real files via LinkedProjectSource.
+import { useEffect, useMemo, useState } from 'react';
+import type { FileContentView } from '@spekin/contracts';
+import type { LinkedProjectSource, LinkedProjectView } from '../data/linked-project';
+import { Markdown } from '../planning/Markdown';
+import { Icon } from '../ui/Icon';
+import { Pill } from '../ui/Pill';
+import {
+  baseName,
+  buildFolderTree,
+  classifyDesignFiles,
+  cleanFiles,
+  collectFolderPaths,
+  findFolderNode,
+  groupByDir,
+  isMarkdown,
+  pickPrimaryPlanDoc,
+  pickPrimarySpecDoc,
+  plural,
+  STAGES_META,
+  stageNumber,
+  type FolderNode,
+} from './linked-helpers';
+
+const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Hook that loads one file from the linked folder on demand. */
+function useLinkedDoc(source: LinkedProjectSource, linkId: string, path: string | null) {
+  const [doc, setDoc] = useState<{ path: string; data: FileContentView } | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!path) {
+      setDoc(null);
+      setLoading(false);
+      return;
+    }
+    let live = true;
+    setLoading(true);
+    source.content(linkId, path).then(
+      (data) => {
+        if (!live) return;
+        setDoc({ path, data });
+        setLoading(false);
+      },
+      (e) => {
+        if (!live) return;
+        setDoc({
+          path,
+          data: { path, content: 'Could not read the file: ' + said(e), truncated: false, binary: false },
+        });
+        setLoading(false);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [source, linkId, path]);
+
+  return { doc: doc?.path === path ? doc.data : null, loading };
+}
+
+export function LinkedTasksCards({ view }: { view: LinkedProjectView }) {
+  if (!view.tasks.length) return null;
+  return (
+    <>
+      {view.tasks.map((t) => (
+        <div key={t.path} className="lp-card" data-feature="F629">
+          <div className="lp-sh">
+            <b>Task list</b>
+            <span>
+              {t.path} · {t.items.filter((i) => i.done).length} of {t.items.length} done
+            </span>
+          </div>
+          <ul role="list" className="lp-tasks">
+            {t.items.map((i, n) => (
+              <li key={n} className={i.done ? 'done' : ''}>
+                <i aria-hidden="true">{i.done ? <Icon name="check" size={12} stroke={2.5} /> : null}</i>
+                {i.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** 01 Planning: structured overview with highlighted plan/roadmap markdown, task lists, and doc cards. */
+export function LinkedPlanningView({
+  view,
+  files,
+  source,
+  onOpenFile,
+  onShowFiles,
+}: {
+  view: LinkedProjectView;
+  files: string[];
+  source: LinkedProjectSource;
+  onOpenFile: (path: string) => void;
+  onShowFiles: (filter?: string) => void;
+}) {
+  const mdFiles = useMemo(() => files.filter(isMarkdown), [files]);
+  const primary = useMemo(() => pickPrimaryPlanDoc(files), [files]);
+  const [selectedDoc, setSelectedDoc] = useState<string | null>(primary);
+  useEffect(() => {
+    setSelectedDoc(primary);
+  }, [primary, view.id]);
+
+  const activePath = selectedDoc && mdFiles.includes(selectedDoc) ? selectedDoc : primary;
+  const { doc, loading } = useLinkedDoc(source, view.id, activePath);
+  const groups = useMemo(() => groupByDir(files), [files]);
+
+  return (
+    <>
+      <div className="lp-shd">
+        <div className="lp-shd-t">
+          <div className="lp-shd-row">
+            <h1>01 Planning</h1>
+            <Pill tone={files.length ? 'ok' : 'mute'} label={plural(files.length, 'file')} />
+          </div>
+          <p>Project goals, roadmaps, planning notes and task lists read in place from the linked folder.</p>
+        </div>
+      </div>
+
+      <LinkedTasksCards view={view} />
+
+      {mdFiles.length > 0 ? (
+        <>
+          <div className="lp-docbar" role="group" aria-label="Planning documents" data-feature="F628">
+            <span className="lp-docbar-lbl">Docs</span>
+            {mdFiles.slice(0, 8).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="lp-docbtn"
+                aria-pressed={p === activePath}
+                data-does={'Reads ' + p + ' in the Planning view'}
+                data-feature="F628"
+                onClick={() => setSelectedDoc(p)}
+              >
+                <Icon name="doc" size={12} />
+                <span>{baseName(p)}</span>
+              </button>
+            ))}
+            {mdFiles.length > 8 ? (
+              <button
+                type="button"
+                className="sp-btn plain sm"
+                data-does="Opens the grouped Files tab to browse all planning documents"
+                data-feature="F628"
+                onClick={() => onShowFiles()}
+              >
+                +{mdFiles.length - 8} more
+              </button>
+            ) : null}
+          </div>
+
+          <div className="lp-md" data-feature="F628">
+            <div className="lp-sh" style={{ marginBottom: 12 }}>
+              <b>{activePath}</b>
+              <span>read-only · from the folder</span>
+              <span className="sp-fill" />
+              {activePath ? (
+                <button
+                  type="button"
+                  className="sp-btn ghost sm"
+                  data-does={'Opens ' + activePath + ' in the full read-only file viewer'}
+                  data-feature="F631"
+                  onClick={() => onOpenFile(activePath)}
+                >
+                  Open source
+                </button>
+              ) : null}
+            </div>
+            {loading ? (
+              <p className="lp-empty">Reading {activePath}…</p>
+            ) : doc && !doc.binary ? (
+              <div className="sp-doc">
+                <Markdown text={doc.content} />
+              </div>
+            ) : (
+              <p className="lp-empty">No planning document content available.</p>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="lp-card">
+          <p className="lp-empty">No planning markdown files found in this folder yet. Switch to the Files tab to browse everything in Planning.</p>
+        </div>
+      )}
+
+      {groups.length > 1 ? (
+        <div className="lp-mgrid">
+          {groups.slice(0, 6).map(([dir, list]) => (
+            <div key={dir} className="lp-mcard">
+              <div className="lp-sh">
+                <b>{dir}</b>
+                <span>{plural(list.length, 'file')}</span>
+              </div>
+              <ul role="list" className="lp-flist">
+                {list.slice(0, 4).map((f) => (
+                  <li key={f}>
+                    <button
+                      type="button"
+                      className="lp-file"
+                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                      data-feature="F628"
+                      onClick={() => onOpenFile(f)}
+                    >
+                      <Icon name="doc" size={14} />
+                      <span>{baseName(f)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {list.length > 4 ? (
+                <button
+                  type="button"
+                  className="sp-btn plain sm"
+                  data-does={'Filters the Files tab to ' + dir}
+                  data-feature="F628"
+                  onClick={() => onShowFiles(dir === '(root)' ? '' : dir)}
+                >
+                  +{list.length - 4} more in {dir}
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** 02 Specification: rich PRD / spec markdown reader with compact doc switcher. */
+export function LinkedSpecView({
+  view,
+  files,
+  source,
+  onOpenFile,
+  onShowFiles,
+}: {
+  view: LinkedProjectView;
+  files: string[];
+  source: LinkedProjectSource;
+  onOpenFile: (path: string) => void;
+  onShowFiles: () => void;
+}) {
+  const mdFiles = useMemo(() => files.filter(isMarkdown), [files]);
+  const primary = useMemo(() => pickPrimarySpecDoc(files), [files]);
+  const [selectedDoc, setSelectedDoc] = useState<string | null>(primary);
+  const [showSource, setShowSource] = useState(false);
+
+  useEffect(() => {
+    setSelectedDoc(primary);
+    setShowSource(false);
+  }, [primary, view.id]);
+
+  const activePath = selectedDoc && mdFiles.includes(selectedDoc) ? selectedDoc : primary;
+  const { doc, loading } = useLinkedDoc(source, view.id, activePath);
+
+  return (
+    <>
+      <div className="lp-shd">
+        <div className="lp-shd-t">
+          <div className="lp-shd-row">
+            <h1>02 Specification</h1>
+            <Pill tone={mdFiles.length ? 'ok' : 'mute'} label={mdFiles.length ? plural(mdFiles.length, 'spec doc') : 'No spec docs'} />
+          </div>
+          <p>Living PRD and specification documents rendered in place from the linked folder.</p>
+        </div>
+        {activePath ? (
+          <div className="lp-shd-acts">
+            <button
+              type="button"
+              className="sp-btn ghost sm"
+              aria-pressed={showSource}
+              data-does="Switches between rendered Markdown and raw source text"
+              data-feature="F631"
+              onClick={() => setShowSource((s) => !s)}
+            >
+              <Icon name={showSource ? 'doc' : 'code'} size={14} />
+              {showSource ? 'Rendered' : 'Source'}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {mdFiles.length > 0 ? (
+        <>
+          <div className="lp-docbar" role="group" aria-label="Specification documents" data-feature="F628">
+            <span className="lp-docbar-lbl">Spec docs</span>
+            {mdFiles.slice(0, 8).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="lp-docbtn"
+                aria-pressed={p === activePath}
+                data-does={'Shows ' + p + ' in the Specification reader'}
+                data-feature="F628"
+                onClick={() => setSelectedDoc(p)}
+              >
+                <Icon name="req" size={12} />
+                <span>{p}</span>
+              </button>
+            ))}
+            {mdFiles.length > 8 ? (
+              <button
+                type="button"
+                className="sp-btn plain sm"
+                data-does="Opens the grouped Files tab to browse all specification files"
+                data-feature="F628"
+                onClick={onShowFiles}
+              >
+                +{mdFiles.length - 8} more
+              </button>
+            ) : null}
+          </div>
+
+          <div className="lp-md" data-feature="F628">
+            <div className="lp-sh" style={{ marginBottom: 12 }}>
+              <b>{activePath}</b>
+              <span>{doc?.truncated ? 'first 256 KB · read-only' : 'read-only · from the folder'}</span>
+              <span className="sp-fill" />
+              {activePath ? (
+                <button
+                  type="button"
+                  className="sp-btn plain sm"
+                  data-does={'Opens ' + activePath + ' in the full file viewer'}
+                  data-feature="F631"
+                  onClick={() => onOpenFile(activePath)}
+                >
+                  Open file
+                </button>
+              ) : null}
+            </div>
+            {loading ? (
+              <p className="lp-empty">Reading {activePath}…</p>
+            ) : doc && !doc.binary ? (
+              showSource ? (
+                <pre className="lp-code">
+                  {doc.content
+                    .replace(/\n$/, '')
+                    .split('\n')
+                    .map((l, i) => (
+                      <span key={i}>
+                        <em>{i + 1}</em>
+                        {l || ' '}
+                      </span>
+                    ))}
+                </pre>
+              ) : (
+                <div className="sp-doc">
+                  <Markdown text={doc.content} />
+                </div>
+              )
+            ) : (
+              <p className="lp-empty">Could not render this specification file.</p>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="lp-card">
+          <p className="lp-empty">No PRD or specification markdown files were detected in this folder yet. Add a PRD.md or spec document and click Refresh.</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** 03 Design: detected design boards, HTML canvases/wireframes, tokens and visual assets. */
+export function LinkedDesignView({
+  files,
+  allFiles,
+  onOpenFile,
+}: {
+  files: string[];
+  allFiles: string[];
+  onOpenFile: (path: string) => void;
+}) {
+  // Also surface root-level .dc.html boards even if keyword classifier placed them elsewhere.
+  const combined = useMemo(() => {
+    const set = new Set(files);
+    for (const f of allFiles) {
+      if (f.toLowerCase().endsWith('.dc.html')) set.add(f);
+    }
+    return [...set];
+  }, [files, allFiles]);
+
+  const buckets = useMemo(() => classifyDesignFiles(combined), [combined]);
+  const total = combined.length;
+
+  return (
+    <>
+      <div className="lp-shd">
+        <div className="lp-shd-t">
+          <div className="lp-shd-row">
+            <h1>03 Design</h1>
+            <Pill tone={total ? 'ok' : 'mute'} label={total ? plural(total, 'design file') : 'No design files'} />
+          </div>
+          <p>Detected design boards, HTML canvases, design tokens and visual assets read in place.</p>
+        </div>
+      </div>
+
+      {total === 0 ? (
+        <div className="lp-card">
+          <p className="lp-empty">No design boards, wireframes, tokens or assets were detected in this folder yet.</p>
+        </div>
+      ) : (
+        <>
+          {buckets.boards.length > 0 ? (
+            <div className="lp-card" data-feature="F628">
+              <div className="lp-sh">
+                <b>Design boards &amp; HTML canvases</b>
+                <span>{plural(buckets.boards.length, 'board')}</span>
+              </div>
+              <div className="lp-dgrid">
+                {buckets.boards.slice(0, 16).map((b) => (
+                  <div key={b} className="lp-dcard">
+                    <div className="lp-dthumb">
+                      <Icon name="frame" size={16} />
+                      <span>{b.toLowerCase().endsWith('.dc.html') ? 'Canvas board' : 'HTML wireframe'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="lp-file"
+                      data-does={'Opens ' + b + ' read-only, from the folder itself'}
+                      data-feature="F628"
+                      onClick={() => onOpenFile(b)}
+                    >
+                      <Icon name="doc" size={14} />
+                      <span>{baseName(b)}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {buckets.tokens.length > 0 ? (
+            <div className="lp-card" data-feature="F628">
+              <div className="lp-sh">
+                <b>Design system &amp; tokens</b>
+                <span>{plural(buckets.tokens.length, 'file')}</span>
+              </div>
+              <ul role="list" className="lp-flist">
+                {buckets.tokens.slice(0, 12).map((f) => (
+                  <li key={f}>
+                    <button
+                      type="button"
+                      className="lp-file"
+                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                      data-feature="F628"
+                      onClick={() => onOpenFile(f)}
+                    >
+                      <Icon name="layers" size={14} />
+                      <span>{f}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {buckets.assets.length > 0 ? (
+            <div className="lp-card" data-feature="F628">
+              <div className="lp-sh">
+                <b>Visual assets</b>
+                <span>{plural(buckets.assets.length, 'asset')}</span>
+              </div>
+              <div className="lp-dgrid">
+                {buckets.assets.slice(0, 12).map((f) => (
+                  <div key={f} className="lp-dcard">
+                    <div className="lp-dthumb">
+                      <Icon name="image" size={16} />
+                      <span>{f.split('.').pop()?.toUpperCase()}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="lp-file"
+                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                      data-feature="F628"
+                      onClick={() => onOpenFile(f)}
+                    >
+                      <Icon name="image" size={14} />
+                      <span>{baseName(f)}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
+
+/** 04 Frontend, 05 Backend, 06 Integration, 07 Testing: S60-aligned grouped module workspace. */
+export function LinkedBuildStageView({
+  view,
+  stageId,
+  stageName,
+  files,
+  onOpenFile,
+  onShowFiles,
+}: {
+  view: LinkedProjectView;
+  stageId: string;
+  stageName: string;
+  files: string[];
+  onOpenFile: (path: string) => void;
+  onShowFiles: (filter?: string) => void;
+}) {
+  const num = stageNumber(stageId);
+  const groups = useMemo(() => groupByDir(files), [files]);
+
+  return (
+    <>
+      <div className="lp-shd">
+        <div className="lp-shd-t">
+          <div className="lp-shd-row">
+            <h1>
+              {num} {stageName}
+            </h1>
+            <Pill tone={files.length ? 'ok' : 'mute'} label={plural(files.length, 'file')} />
+          </div>
+          <p>Grouped modules and entrypoints read in place from the linked folder.</p>
+        </div>
+      </div>
+
+      {groups.length > 0 ? (
+        <div className="lp-mgrid" data-feature="F628">
+          {groups.slice(0, 12).map(([dir, list]) => (
+            <div key={dir} className="lp-mcard">
+              <div className="lp-sh">
+                <b>{dir}</b>
+                <span>{plural(list.length, 'file')}</span>
+              </div>
+              <ul role="list" className="lp-flist">
+                {list.slice(0, 6).map((f) => (
+                  <li key={f}>
+                    <button
+                      type="button"
+                      className="lp-file"
+                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                      data-feature="F628"
+                      onClick={() => onOpenFile(f)}
+                    >
+                      <Icon name="doc" size={14} />
+                      <span>{baseName(f)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {list.length > 6 ? (
+                <button
+                  type="button"
+                  className="sp-btn plain sm"
+                  data-does={'Shows all ' + list.length + ' files in ' + dir}
+                  data-feature="F628"
+                  onClick={() => onShowFiles(dir === '(root)' ? '' : dir)}
+                >
+                  +{list.length - 6} more
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="lp-card">
+          <p className="lp-empty">No {stageName} files detected in this folder yet.</p>
+        </div>
+      )}
+
+      {groups.length > 12 ? (
+        <button
+          type="button"
+          className="sp-btn ghost sm"
+          data-does={'Opens the searchable Files tab for all ' + files.length + ' files in ' + stageName}
+          data-feature="F628"
+          onClick={() => onShowFiles()}
+        >
+          Browse all {groups.length} folders in Files tab
+        </button>
+      ) : null}
+
+      <LinkedTasksCards view={view} />
+    </>
+  );
+}
+
+/** Clausarium-style subfolder Explorer (cl-fz): scope pills (All + stages), breadcrumb /,
+ *  collapsible subfolder tree, Refresh, Find/search box, and N folders · M files counts. */
+export function LinkedFilesExplorer({
+  view,
+  stageId,
+  initialFolder = '',
+  selectedFile,
+  busy = false,
+  onRefresh,
+  onOpenFile,
+}: {
+  view: LinkedProjectView;
+  stageId: string;
+  initialFolder?: string;
+  selectedFile: string | null;
+  busy?: boolean;
+  onRefresh: () => void;
+  onOpenFile: (path: string) => void;
+}) {
+  const [scope, setScope] = useState<string>(stageId);
+  const [viewMode, setViewMode] = useState<'explorer' | 'find'>('explorer');
+  const [activeFolder, setActiveFolder] = useState<string>(initialFolder);
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['']));
+
+  useEffect(() => {
+    setScope(stageId);
+    setActiveFolder(initialFolder);
+    setQuery('');
+    const init = new Set<string>(['']);
+    if (initialFolder) {
+      const parts = initialFolder.split('/');
+      for (let i = 1; i <= parts.length; i += 1) init.add(parts.slice(0, i).join('/'));
+    }
+    setExpanded(init);
+  }, [stageId, initialFolder, view.id]);
+
+  const scopeFiles = useMemo(() => {
+    if (scope === 'all') {
+      const seen = new Set<string>();
+      for (const s of view.stages) {
+        for (const f of cleanFiles(s.files)) seen.add(f);
+      }
+      return [...seen].sort();
+    }
+    const found = view.stages.find((s) => s.id === scope);
+    return found ? cleanFiles(found.files) : [];
+  }, [view, scope]);
+
+  const scopeLabel =
+    scope === 'all' ? 'All (Project Root)' : (STAGES_META.find(([, id]) => id === scope)?.[2] ?? scope);
+
+  const tree = useMemo(() => buildFolderTree(scopeFiles, scopeLabel), [scopeFiles, scopeLabel]);
+  const allFolders = useMemo(() => collectFolderPaths(tree, false), [tree]);
+  const activeNode = useMemo(() => findFolderNode(tree, activeFolder), [tree, activeFolder]);
+
+  const allCollapsed = expanded.size <= 1;
+  const toggleExpandAll = () => {
+    if (allCollapsed) setExpanded(new Set(['', ...allFolders]));
+    else setExpanded(new Set(['']));
+  };
+
+  const toggleNode = (dirPath: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(dirPath)) next.delete(dirPath);
+      else next.add(dirPath);
+      return next;
+    });
+  };
+
+  const selectFolder = (dirPath: string) => {
+    setActiveFolder(dirPath);
+    setViewMode('explorer');
+    if (dirPath) {
+      setExpanded((prev) => {
+        const next = new Set(prev);
+        next.add('');
+        const parts = dirPath.split('/');
+        for (let i = 1; i <= parts.length; i += 1) next.add(parts.slice(0, i).join('/'));
+        return next;
+      });
+    }
+  };
+
+  const q = query.trim().toLowerCase();
+  const findResults = useMemo(() => {
+    if (!q) return scopeFiles.slice(0, 120);
+    return scopeFiles.filter((f) => f.toLowerCase().includes(q)).slice(0, 120);
+  }, [scopeFiles, q]);
+
+  const visibleDirs = useMemo(() => {
+    if (!q) return activeNode.dirs;
+    return activeNode.dirs.filter((d) => d.name.toLowerCase().includes(q) || d.path.toLowerCase().includes(q));
+  }, [activeNode, q]);
+
+  const visibleFiles = useMemo(() => {
+    if (!q) return activeNode.files;
+    return activeNode.files.filter((f) => baseName(f).toLowerCase().includes(q) || f.toLowerCase().includes(q));
+  }, [activeNode, q]);
+
+  const crumbs = activeNode.path ? activeNode.path.split('/') : [];
+
+  const renderTree = (node: FolderNode, depth: number): React.ReactNode => {
+    const isOpen = expanded.has(node.path);
+    const isOn = activeNode.path === node.path;
+    const hasKids = node.dirs.length > 0;
+    return (
+      <div key={node.path || '__root'}>
+        <button
+          type="button"
+          className={'lp-fz-node' + (isOn ? ' is-on' : '')}
+          style={{ paddingLeft: depth * 14 + 6 }}
+          aria-current={isOn ? 'true' : undefined}
+          data-fz-node={node.path || '/'}
+          data-does={'Opens folder ' + (node.path || '/')}
+          data-feature="F628"
+          onClick={() => {
+            selectFolder(node.path);
+            if (hasKids && isOn) toggleNode(node.path);
+          }}
+        >
+          <span
+            className={'lp-fz-box' + (hasKids ? '' : ' empty')}
+            onClick={(e) => {
+              if (!hasKids) return;
+              e.stopPropagation();
+              toggleNode(node.path);
+            }}
+          >
+            {hasKids ? (isOpen ? '−' : '+') : ''}
+          </span>
+          <Icon name="layers" size={13} />
+          <span className="lp-fz-nname">{node.name}</span>
+          <span className="lp-fz-ncnt">{node.totalFiles}</span>
+        </button>
+        {isOpen ? node.dirs.map((child) => renderTree(child, depth + 1)) : null}
+      </div>
+    );
+  };
+
+  return (
+    <section className="lp-fz" data-testid="linked-folder-explorer" aria-label="Project folders and files" data-feature="F628">
+      <div className="lp-fz-ctx">
+        <span className="lp-fz-lbl">Scope:</span>
+        <button
+          type="button"
+          className="lp-fz-scope"
+          aria-pressed={scope === 'all'}
+          data-does="Shows all folders and files from the project root"
+          data-feature="F628"
+          onClick={() => {
+            setScope('all');
+            setActiveFolder('');
+          }}
+        >
+          All (Project Root)
+        </button>
+        {STAGES_META.map(([, id, name]) => (
+          <button
+            key={id}
+            type="button"
+            className="lp-fz-scope"
+            aria-pressed={scope === id}
+            data-does={'Filters the folder explorer to ' + name}
+            data-feature="F628"
+            onClick={() => {
+              setScope(id);
+              setActiveFolder('');
+            }}
+          >
+            {name}
+          </button>
+        ))}
+        <div className="lp-fz-crumb" aria-label="Folder breadcrumb">
+          <button
+            type="button"
+            data-does="Jumps to the root of the selected scope"
+            data-feature="F628"
+            onClick={() => selectFolder('')}
+          >
+            /
+          </button>
+          {crumbs.map((seg, i) => {
+            const target = crumbs.slice(0, i + 1).join('/');
+            return (
+              <span key={target} style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                <span>/</span>
+                <button
+                  type="button"
+                  data-does={'Opens folder /' + target}
+                  data-feature="F628"
+                  onClick={() => selectFolder(target)}
+                >
+                  {seg}
+                </button>
+              </span>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className="sp-btn ghost sm"
+          disabled={busy}
+          data-does="Re-scans the linked folder from disk"
+          data-feature="F626"
+          onClick={onRefresh}
+        >
+          <Icon name="history" size={13} />
+          Refresh
+        </button>
+      </div>
+
+      <div className="lp-fz-views" role="tablist" aria-label="Explorer views">
+        <button
+          type="button"
+          role="tab"
+          className="lp-fz-vtab"
+          aria-selected={viewMode === 'explorer'}
+          data-does="Shows the collapsible subfolder tree and folder contents"
+          data-feature="F628"
+          onClick={() => setViewMode('explorer')}
+        >
+          Explorer
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="lp-fz-vtab"
+          aria-selected={viewMode === 'find'}
+          data-does="Searches across all files in the selected scope"
+          data-feature="F628"
+          onClick={() => setViewMode('find')}
+        >
+          Find Files ({scopeFiles.length})
+        </button>
+        <span className="lp-fz-counts">
+          {plural(allFolders.length, 'folder')} · {plural(scopeFiles.length, 'file')}
+        </span>
+      </div>
+
+      <div className="lp-fz-split">
+        <div className="lp-fz-tree-pane" aria-label="Folder tree">
+          <div className="lp-fz-pbar">
+            <b>Folders</b>
+            <span className="sp-fill" />
+            <button
+              type="button"
+              className="sp-btn plain sm"
+              data-does={allCollapsed ? 'Expands all subfolders in the tree' : 'Collapses all subfolders in the tree'}
+              data-feature="F628"
+              onClick={toggleExpandAll}
+            >
+              {allCollapsed ? 'Expand' : 'Collapse'}
+            </button>
+          </div>
+          <div className="lp-fz-tree">{renderTree(tree, 0)}</div>
+        </div>
+
+        <div className="lp-fz-detail" aria-label="Folder contents">
+          <label className="lp-fz-find">
+            <Icon name="search" size={14} />
+            <input
+              type="search"
+              aria-label={'Find files in ' + scopeLabel}
+              placeholder={
+                viewMode === 'find'
+                  ? 'Find across ' + plural(scopeFiles.length, 'file') + ' in ' + scopeLabel + '…'
+                  : 'Filter ' + (activeNode.path ? '/' + activeNode.path : '/') + '…'
+              }
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <div className="lp-fz-list">
+            {viewMode === 'find' ? (
+              findResults.length === 0 ? (
+                <p className="lp-empty">No files match “{query}”.</p>
+              ) : (
+                <ul role="list" className="lp-flist">
+                  {findResults.map((f) => (
+                    <li key={f}>
+                      <button
+                        type="button"
+                        className={'lp-file' + (f === selectedFile ? ' on' : '')}
+                        aria-current={f === selectedFile}
+                        data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                        data-feature="F628"
+                        onClick={() => onOpenFile(f)}
+                      >
+                        <Icon name="doc" size={14} />
+                        <span>{f}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : visibleDirs.length === 0 && visibleFiles.length === 0 ? (
+              <p className="lp-empty">{q ? 'Nothing matches “' + query + '” in this folder.' : 'No files directly in this folder.'}</p>
+            ) : (
+              <ul role="list" className="lp-flist">
+                {visibleDirs.map((d) => (
+                  <li key={'dir:' + d.path}>
+                    <button
+                      type="button"
+                      className="lp-file"
+                      data-does={'Opens subfolder /' + d.path}
+                      data-feature="F628"
+                      onClick={() => selectFolder(d.path)}
+                    >
+                      <Icon name="layers" size={14} />
+                      <span>{d.name}/</span>
+                      <span className="sp-fill" />
+                      <span className="lp-fz-ncnt">{plural(d.totalFiles, 'file')}</span>
+                    </button>
+                  </li>
+                ))}
+                {visibleFiles.map((f) => (
+                  <li key={f}>
+                    <button
+                      type="button"
+                      className={'lp-file' + (f === selectedFile ? ' on' : '')}
+                      aria-current={f === selectedFile}
+                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                      data-feature="F628"
+                      onClick={() => onOpenFile(f)}
+                    >
+                      <Icon name="doc" size={14} />
+                      <span>{baseName(f)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="lp-fz-footer">
+        <span className="lp-fz-dot" aria-hidden="true" />
+        <span>/{activeNode.path}</span>
+        <span className="sp-fill" />
+        <span>
+          {plural(allFolders.length, 'folder')} · {plural(scopeFiles.length, 'file')}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+/** Read-only file viewer (F631) supporting both rendered Markdown and numbered code lines. */
+export function LinkedFileViewer({
+  filePath,
+  file,
+  onClose,
+}: {
+  filePath: string;
+  file: FileContentView | null;
+  onClose: () => void;
+}) {
+  const md = isMarkdown(filePath);
+  const [asMarkdown, setAsMarkdown] = useState(md);
+  useEffect(() => {
+    setAsMarkdown(isMarkdown(filePath));
+  }, [filePath]);
+
+  const lines = file && !file.binary ? file.content.replace(/\n$/, '').split('\n') : [];
+
+  return (
+    <div className="lp-view" data-feature="F631">
+      <div className="lp-sh">
+        <b>{filePath}</b>
+        <span>
+          {!file
+            ? 'reading…'
+            : file.binary
+              ? 'read-only · binary file, not shown'
+              : 'read-only · ' + (file.truncated ? 'first 256 KB' : plural(lines.length, 'line')) + ' · from the folder'}
+        </span>
+        <span className="sp-fill" />
+        {md && file && !file.binary ? (
+          <button
+            type="button"
+            className="sp-btn ghost sm"
+            aria-pressed={asMarkdown}
+            data-does="Switches between rendered Markdown and numbered source lines"
+            data-feature="F631"
+            onClick={() => setAsMarkdown((v) => !v)}
+          >
+            {asMarkdown ? 'Source' : 'Rendered'}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="sp-ibtn sm"
+          aria-label={'Close ' + filePath}
+          data-does="Closes the file; the stage view stays"
+          data-feature="F631"
+          onClick={onClose}
+        >
+          <Icon name="x" size={16} />
+        </button>
+      </div>
+      {file && !file.binary ? (
+        asMarkdown ? (
+          <div className="sp-doc">
+            <Markdown text={file.content} />
+          </div>
+        ) : (
+          <pre className="lp-code">
+            {lines.map((l, i) => (
+              <span key={i}>
+                <em>{i + 1}</em>
+                {l || ' '}
+              </span>
+            ))}
+          </pre>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+/** Collect all cleaned files across all stages of a linked project. */
+export function allLinkedFiles(view: LinkedProjectView): string[] {
+  return view.stages.flatMap((s) => cleanFiles(s.files));
+}

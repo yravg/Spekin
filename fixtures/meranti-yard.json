@@ -3673,6 +3673,9 @@
      }
     ],
     "contents": {
+     "docs/plan.md": "# Meranti site · Planning\n\n## Goal\nGive project controls engineers a live cost-variance tracker per work package without spreadsheets.\n\n## Milestones\n- **M1 · Variance table** — package rows, budget vs forecast, 90% alert pill.\n- **M2 · CSV export** — download filtered rows for weekly cost meetings.\n- **M3 · Weekly digest** — Monday summary e-mail for packages over threshold.\n\n## Decisions\n- Keep money in exact cents until display.\n- Read monthly forecasts from the cost export CSV.\n",
+     "docs/spec/variance-alerts.md": "# Variance alerts specification\n\n## Overview\nFlag any work package whose forecast exceeds its budget threshold so the controls lead spots overruns early.\n\n## R-01 Alert threshold\nA package shows a warning pill at 90% of budget and a critical alert above 100%.\n\n| Package | Budget | Forecast | Status |\n| --- | --- | --- | --- |\n| P-01 Jacket | 18.4 m | 19.4 m | Overrun |\n| P-02 Topsides | 24.0 m | 23.1 m | On track |\n| P-03 Hook-up | 11.2 m | 11.9 m | Overrun |\n\n## R-02 Drill-down\nClicking a flagged package opens its cost-line breakdown in the side drawer.\n",
+     "docs/spec/packages.md": "# Packages register specification\n\n## R-03 Package list\nList every active work package with budget, actuals, forecast, and variance percentage.\n",
      "src/app.ts": "import { createRoot } from 'react-dom/client';\nimport { VariancePage } from './pages/variance';\n\nconst root = createRoot(document.getElementById('root')!);\nroot.render(<VariancePage />);\n"
     }
    },
