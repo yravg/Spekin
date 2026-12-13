@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { sampleData, type ContextItem } from '../data/source';
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { ChatPanel } from '../shell/ChatPanel';
+import { useLocalize, useSample } from '../shell/demo-design';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import {
   PitchBanner,
@@ -14,7 +15,7 @@ import {
   type SpecDepth,
 } from './PitchViews';
 
-const { MODEL, GAPA_PITCH, GAPA_SLICES } = sampleData;
+const { MODEL } = sampleData;
 
 const CTX_PITCH: ContextItem[] = [
   ['doc', 'Pitch', 'r1'],
@@ -44,6 +45,8 @@ function parseDepth(raw: string | null): SpecDepth | null {
 
 // S06 Pitch (Simple) work area inside the Planning stage (boards-gap-a.mjs).
 export function PitchWorkArea(props: { onShellOverride?: (o: { save?: SaveState }) => void }) {
+  const { GAPA_PITCH, GAPA_SLICES } = useSample();
+  const L = useLocalize();
   const navigate = useNavigate();
   const { project: projectId } = useParams();
   const { onShellOverride } = props;
@@ -70,7 +73,7 @@ export function PitchWorkArea(props: { onShellOverride?: (o: { save?: SaveState 
   const currentDepth: SpecDepth = queryDepth ?? defaultDepth;
   const ticketCount = state === 'made' ? GAPA_SLICES.length : 0;
 
-  const ctxItems = CTX_PITCH.filter((item) => !removedCtx.includes(item[1]));
+  const ctxItems = L(CTX_PITCH).filter((item) => !removedCtx.includes(item[1]));
 
   const setDepthParam = (d: SpecDepth) => {
     const next = new URLSearchParams(search);

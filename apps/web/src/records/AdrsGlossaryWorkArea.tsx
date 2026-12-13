@@ -11,8 +11,9 @@ import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { useLocalize, useSample } from '../shell/demo-design';
 
-const { MODEL, GAPB_TERMS, GAPB_ADRS, GAPB_ADR3, GAPB_PROPOSAL } = sampleData;
+const { MODEL } = sampleData;
 
 export const RECORDS_VIEWS = ['glossary', 'adrs', 'propose', 'contradiction', 'stale'] as const;
 export type RecordsView = (typeof RECORDS_VIEWS)[number];
@@ -122,6 +123,8 @@ export function AdrsGlossaryWorkArea(props: {
   onOpenSpec?: () => void;
   onIntent: (id: string) => void;
 }) {
+  const L = useLocalize();
+  const { GAPB_TERMS, GAPB_ADRS, GAPB_ADR3, GAPB_PROPOSAL } = useSample();
   const { view, onView, onOpenSpec, onIntent } = props;
   const stageView = useWorkspace((s) => s.view('spec'));
   const setView = useWorkspace((s) => s.setView);
@@ -130,12 +133,12 @@ export function AdrsGlossaryWorkArea(props: {
   const setChatWidth = useWorkspace((s) => s.setChatWidth);
   const toggleChatCollapsed = useWorkspace((s) => s.toggleChatCollapsed);
 
-  const [selectedTerm, setSelectedTerm] = useState<string>('Forecast');
+  const [selectedTerm, setSelectedTerm] = useState<string>(L('Forecast'));
   const [selectedAdrId, setSelectedAdrId] = useState<string>(GAPB_ADRS[0]?.id ?? 'ADR-003');
   const [hunk1, setHunk1] = useState<'accept' | 'reject'>('accept');
   const [hunk2, setHunk2] = useState<'accept' | 'reject'>('reject');
 
-  const ctxItems = CTX_RECORDS.filter(([, name]) => !stageView.removedCtx.includes(name));
+  const ctxItems = L(CTX_RECORDS).filter(([, name]) => !stageView.removedCtx.includes(name));
   const activeTab =
     view === 'adrs' ? 'ADRs' : view === 'propose' || view === 'stale' ? 'Proposal P-33' : 'Glossary';
   const switchCur: 'Glossary' | 'ADRs' = view === 'adrs' || view === 'stale' ? 'ADRs' : 'Glossary';
@@ -201,14 +204,14 @@ export function AdrsGlossaryWorkArea(props: {
         >
           {view === 'glossary' ? (
             <>
-              <div className="sp-ub">What does forecast mean here?</div>
+              <div className="sp-ub">{L("What does forecast mean here?")}</div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 5 s · 2 cr</em>
                 </div>
                 <p>
-                  <b>Forecast</b> (Perkiraan) is the latest estimate of what a package will cost when
-                  finished. GLO-02, accepted r10.
+                  <b>{L("Forecast")}</b> (Perkiraan) {L('is the latest estimate of what a package will cost when finished.')} GLO-02,
+                  accepted r10.
                 </p>
               </div>
               <div className="sp-sugg">
@@ -216,10 +219,10 @@ export function AdrsGlossaryWorkArea(props: {
                   type="button"
                   data-does="Puts this prompt in the composer; nothing runs until Send"
                   data-feature="F465"
-                  onClick={() => setView('spec', { draft: 'Is forecast the same as EAC?' })}
+                  onClick={() => setView('spec', { draft: L('Is forecast the same as EAC?') })}
                 >
                   <Icon name="spark" size={13} />
-                  Is forecast the same as EAC?
+                  {L("Is forecast the same as EAC?")}
                 </button>
               </div>
             </>
@@ -232,21 +235,21 @@ export function AdrsGlossaryWorkArea(props: {
                 </div>
                 <p>
                   ADR-003: summing rounded values drifted by 0.02 USD m. Linked to <b>PRN-1</b> and
-                  R-DASH-014.
+                  {L(" R-DASH-014.")}
                 </p>
               </div>
             </>
           ) : view === 'propose' ? (
             <>
               <div className="sp-ub">
-                Is forecast the same as EAC? And should thresholds be per package?
+                {L("Is forecast the same as EAC? And should thresholds be per package?")}
               </div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 19 s · 11 cr</em>
                 </div>
                 <p>
-                  Yes for EAC: I proposed it as an alias. Per-package thresholds are a
+                  {L("Yes for EAC: I proposed it as an alias. Per-package thresholds are a ")}
                   hard-to-reverse trade-off, so I drafted an ADR. Both are in <b>P-33</b>, not in
                   the glossary.
                 </p>
@@ -270,7 +273,7 @@ export function AdrsGlossaryWorkArea(props: {
                         <Pill tone="acc" label="Proposal" />
                       </span>
                     </div>
-                    <div className="tt">Alias EAC · ADR-005</div>
+                    <div className="tt">{L("Alias EAC · ADR-005")}</div>
                     <div className="bd">Source: message 4. Base r14.</div>
                     <div className="ft">
                       <span className="s">Not in spec</span>
@@ -295,14 +298,14 @@ export function AdrsGlossaryWorkArea(props: {
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 8 s · 4 cr</em>
                 </div>
                 <p>
-                  That clashes with <b>GLO-05</b>, where a threshold is a percent over budget. I
-                  changed nothing. Pick one of the options.
+                  That clashes with <b>GLO-05</b>, {L('where a threshold is a percent over budget.')} I changed
+                  nothing. Pick one of the options.
                 </p>
               </div>
             </>
           ) : (
             <>
-              <div className="sp-ub">Accept the ADR for per-package thresholds.</div>
+              <div className="sp-ub">{L("Accept the ADR for per-package thresholds.")}</div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 4 s · 1 cr</em>
@@ -319,7 +322,7 @@ export function AdrsGlossaryWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={RECORDS_TABS}
+          tabs={L(RECORDS_TABS)}
           activeTab={activeTab}
           onSelect={handleSelectTab}
           onClose={(name) => onIntent('F104:close:' + name)}
@@ -341,7 +344,7 @@ export function AdrsGlossaryWorkArea(props: {
             <button
               type="button"
               aria-pressed={switchCur === 'Glossary'}
-              data-does="Shows the glossary of domain terms of Meranti Yard"
+              data-does={L("Shows the glossary of domain terms of Meranti Yard")}
               data-feature="F461"
               onClick={() => onView('glossary')}
             >
@@ -350,7 +353,7 @@ export function AdrsGlossaryWorkArea(props: {
             <button
               type="button"
               aria-pressed={switchCur === 'ADRs'}
-              data-does="Shows the architecture decision records of Meranti Yard"
+              data-does={L("Shows the architecture decision records of Meranti Yard")}
               data-feature="F463"
               onClick={() => onView('adrs')}
             >
@@ -414,7 +417,7 @@ export function AdrsGlossaryWorkArea(props: {
                 <Icon name="doc" size={14} />
                 {currentTerm.term} · {currentTerm.id}
                 <span>
-                  {currentTerm.term === 'Forecast'
+                  {currentTerm.term === L('Forecast')
                     ? 'GLO-02 · meaning only, no field names or code'
                     : currentTerm.rev + ' · meaning only, no field names or code'}
                 </span>
@@ -432,8 +435,8 @@ export function AdrsGlossaryWorkArea(props: {
                 <dd>{currentTerm.al}</dd>
                 <dt>Context</dt>
                 <dd>
-                  {currentTerm.term === 'Forecast'
-                    ? 'Cost control only. In Alerts, "limit" is used instead.'
+                  {currentTerm.term === L('Forecast')
+                    ? L('Cost control only. In Alerts, "limit" is used instead.')
                     : currentTerm.ctx + ' — ' + currentTerm.def}
                 </dd>
               </dl>
@@ -476,7 +479,7 @@ export function AdrsGlossaryWorkArea(props: {
                     />
                     <span className="sp-fill" />
                     <span className="gpb-chip">
-                      {currentAdr.id === 'ADR-003' ? 'R-DASH-014' : currentAdr.link}
+                      {currentAdr.id === 'ADR-003' ? L('R-DASH-014') : currentAdr.link}
                     </span>
                     {currentAdr.id === 'ADR-003' ? (
                       <span className="gpb-chip">PRN-1</span>
@@ -555,7 +558,7 @@ export function AdrsGlossaryWorkArea(props: {
             <div className="gpb-hunk" data-feature="F466">
               <div className="hh">
                 <Icon name="doc" size={12} />
-                GLO-02 Forecast · aliases
+                {L("GLO-02 Forecast · aliases")}
                 <span className="sp-fill" />
                 <Pill
                   tone={hunk1 === 'accept' ? 'ok' : 'mute'}
@@ -563,7 +566,7 @@ export function AdrsGlossaryWorkArea(props: {
                 />
               </div>
               <div className="hb">
-                Aliases: <del>cost-to-complete</del> <ins>EAC, cost-to-complete</ins>
+                Aliases: <del>cost-to-complete</del> <ins>{L("EAC, cost-to-complete")}</ins>
               </div>
               <div className="hf">
                 <Btn
@@ -594,9 +597,8 @@ export function AdrsGlossaryWorkArea(props: {
                 />
               </div>
               <div className="hb">
-                <ins>Thresholds are per package, with a project default.</ins> Alternatives: one
-                global value; per user. Consequence: harder to change later, because stored alerts
-                keep their threshold.
+                <ins>{L("Thresholds are per package, with a project default.")}</ins> Alternatives: one
+                global value; per user. {L('Consequence: harder to change later, because stored alerts keep their threshold.')}
               </div>
               <div className="hf">
                 <Btn
@@ -620,7 +622,7 @@ export function AdrsGlossaryWorkArea(props: {
               <div className="h">
                 <Icon name="check" size={14} />
                 Routine choice, no ADR
-                <span>column order in the variance table</span>
+                <span>{L("column order in the variance table")}</span>
               </div>
               <p className="ap-gpb-hint">
                 Easy to reverse and not surprising, so Spekin did not ask for a record.
@@ -646,7 +648,7 @@ export function AdrsGlossaryWorkArea(props: {
               </div>
               <p>
                 Your new meaning is &quot;the most rows shown&quot;. GLO-05 says a threshold is the
-                percent over budget that flags a package.
+                {L(" percent over budget that flags a package.")}
               </p>
               <div className="gpb-act">
                 <Btn
@@ -687,7 +689,7 @@ export function AdrsGlossaryWorkArea(props: {
                 Accept is blocked until you rebase
               </div>
               <p>
-                Another Proposal changed R-DASH-017 in r15. This ADR cites it, so the base must be
+                {L("Another Proposal changed R-DASH-017 in r15. This ADR cites it, so the base must be ")}
                 refreshed first.
               </p>
               <div className="gpb-act">

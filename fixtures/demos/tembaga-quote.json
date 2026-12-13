@@ -821,5 +821,125 @@
     ]
    ]
   }
+ },
+ "vocab": {
+  "id": "tembaga-quote",
+  "name": "Tembaga Quote",
+  "prefix": "R-QTE",
+  "build": "build 0012",
+  "branch": "inc-1-price-lists",
+  "entity": "MarginWarning",
+  "page": "LineItems",
+  "units": [
+   [
+    "QL-01",
+    "Cable 4×95 mm²"
+   ],
+   [
+    "QL-02",
+    "Busbar 1,200 A"
+   ],
+   [
+    "QL-03",
+    "Panel MCC-02"
+   ],
+   [
+    "QL-04",
+    "Cable tray 300"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "quote margin board"
+   ],
+   [
+    "variance table",
+    "line items"
+   ],
+   [
+    "cost lines",
+    "price lines"
+   ],
+   [
+    "cost line",
+    "price line"
+   ],
+   [
+    "variances",
+    "margins"
+   ],
+   [
+    "variance",
+    "margin"
+   ],
+   [
+    "budgets",
+    "list prices"
+   ],
+   [
+    "budget",
+    "list price"
+   ],
+   [
+    "forecasts",
+    "quoted prices"
+   ],
+   [
+    "forecasting",
+    "quoting"
+   ],
+   [
+    "forecast",
+    "quoted price"
+   ],
+   [
+    "packages",
+    "quote lines"
+   ],
+   [
+    "package",
+    "quote line"
+   ],
+   [
+    "alerts",
+    "warnings"
+   ],
+   [
+    "alert",
+    "warning"
+   ],
+   [
+    "overruns",
+    "discounts"
+   ],
+   [
+    "overrun",
+    "discount"
+   ],
+   [
+    "EAC",
+    "quoted total"
+   ],
+   [
+    "spend",
+    "value"
+   ],
+   [
+    "yard",
+    "sales desk"
+   ],
+   [
+    "cost words",
+    "quote words"
+   ]
+  ],
+  "board": "Quote flows",
+  "frames": [
+   "Quote list",
+   "Line items",
+   "Discount drawer"
+  ],
+  "ref": "REF-01 Supplier price list"
  }
 }

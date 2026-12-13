@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { sampleData, type PillTuple, type SampleStyleHunk, type SampleStyleRef, type SampleStyleToken, type StyleTokenState } from '../data/source';
-const { MODEL, STYLE_CTX, STYLE_HUNKS, STYLE_NEWREF, STYLE_NEWTOKEN, STYLE_REFS, STYLE_STEPS, STYLE_TOKENS, STYLE_contrast } = sampleData;
+const { MODEL, STYLE_TOKENS } = sampleData;
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon, type IconName } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
@@ -8,6 +8,7 @@ import { Pill } from '../ui/Pill';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { Inspector } from '../shell/Inspector';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 export type StyleMode = 'learning' | 'review' | 'conflict' | 'markdown' | 'promote' | 'accepted';
 
@@ -250,6 +251,7 @@ function renderDiffText(txt: string): ReactNode {
 }
 
 function RefCard(props: { r: SampleStyleRef; mode: StyleMode; onOpenRef: (id: string) => void }) {
+  const { STYLE_STEPS, STYLE_TOKENS } = useSample();
   const { r, mode, onOpenRef } = props;
   const done = mode !== 'learning' || r.id === 'REF-02';
   const count = STYLE_TOKENS.filter((t) => t.refs.includes(r.id)).length;
@@ -305,6 +307,8 @@ export function StyleReviewWorkArea(props: {
   initialMode?: StyleMode;
   onShellOverride?: (o: StyleShellOverride) => void;
 } = {}) {
+  const L = useLocalize();
+  const { STYLE_CTX, STYLE_HUNKS, STYLE_NEWREF, STYLE_NEWTOKEN, STYLE_REFS, STYLE_TOKENS, STYLE_contrast } = useSample();
   const { initialMode = 'review', onShellOverride } = props;
   const view = useWorkspace((s) => s.view('design'));
   const setView = useWorkspace((s) => s.setView);
@@ -485,7 +489,7 @@ export function StyleReviewWorkArea(props: {
             </>
           ) : (
             <>
-              <b>Meranti Yard style</b>
+              <b>{L("Meranti Yard style")}</b>
               <small>
                 {mode === 'accepted'
                   ? 'DESIGN.md r4 · accepted 12:58 by Rina (sample)'
@@ -587,7 +591,7 @@ export function StyleReviewWorkArea(props: {
           <span className="sp-btn ink sm">Save</span> <span className="sp-btn ghost sm">Cancel</span>
         </>,
       ],
-      [getToken('cmp.input'), 'Input', <span className="sty-in">Search packages</span>],
+      [getToken('cmp.input'), 'Input', <span className="sty-in">{L("Search packages")}</span>],
       [
         getToken('cmp.pill'),
         'Status',
@@ -601,10 +605,10 @@ export function StyleReviewWorkArea(props: {
         'Table',
         <span className="sty-tb">
           <span>
-            P-01 <b>+5.6%</b>
+            {L('P-01')} <b>+5.6%</b>
           </span>
           <span>
-            P-02 <b>+0.7%</b>
+            {L('P-02')} <b>+0.7%</b>
           </span>
         </span>,
       ],
@@ -737,7 +741,7 @@ export function StyleReviewWorkArea(props: {
       <div className="sty-ph" data-feature="F189">
         <Icon name="diff" size={18} />
         <div>
-          <b>Proposal P-021 · DESIGN.md r3 to r4</b>
+          <b>{L("Proposal P-021 · DESIGN.md r3 to r4")}</b>
           <br />
           <small>From the style draft (REF-02, REF-03) · base is DESIGN.md r3, the current revision</small>
         </div>
@@ -1305,7 +1309,7 @@ export function StyleReviewWorkArea(props: {
         <>
           <div className="sp-ub">Promote this style to the spec.</div>
           <AiMessage
-            text="Prepared proposal P-021. It adds 6 tokens and changes Card radius. Nothing is written to the spec; S08 shows the exact diff first."
+            text={L("Prepared proposal P-021. It adds 6 tokens and changes Card radius. Nothing is written to the spec; S08 shows the exact diff first.")}
             meta="Sonnet 5.5 · 5 s · 3 cr"
           >
             <div className="sp-gc prop">
@@ -1316,7 +1320,7 @@ export function StyleReviewWorkArea(props: {
                   <Pill tone="acc" label="Draft" />
                 </span>
               </div>
-              <div className="tt">P-021 · DESIGN.md r3 to r4</div>
+              <div className="tt">{L("P-021 · DESIGN.md r3 to r4")}</div>
               <div className="bd">
                 {includedHunkCount} of {hunks.length} hunks included · 1 conflict kept confirmed
               </div>
@@ -1585,7 +1589,7 @@ export function StyleReviewWorkArea(props: {
     );
   })();
 
-  const tabsWithDirty = S30_TABS.map((t) => ({
+  const tabsWithDirty = L(S30_TABS).map((t) => ({
     ...t,
     dirty: mode === 'markdown' && t.name === 'Style · learned',
   }));

@@ -17,6 +17,7 @@ import {
   type DesignSystemState,
   type GapStatusFilter,
 } from './DesignSystemViews';
+import { useLocalize } from '../shell/demo-design';
 
 const { MODEL } = sampleData;
 
@@ -61,6 +62,7 @@ export function DesignSystemWorkArea(props: {
   onOpenCanvas?: () => void;
   onOpenUsage?: () => void;
 }) {
+  const L = useLocalize();
   const { state, onStateChange, onOpenReview, onOpenCanvas, onOpenUsage } = props;
   const view = useWorkspace((s) => s.view('design'));
   const setView = useWorkspace((s) => s.setView);
@@ -75,8 +77,8 @@ export function DesignSystemWorkArea(props: {
   const [removedCtx, setRemovedCtx] = useState<string[]>([]);
   const [gapAsTable, setGapAsTable] = useState(false);
 
-  const ctxItems = DS_CTX.filter(([, name]) => !removedCtx.includes(name));
-  const activeTab = activeTabFor(state);
+  const ctxItems = L(DS_CTX).filter(([, name]) => !removedCtx.includes(name));
+  const activeTab = L(activeTabFor(state));
 
   const sendPrompt = () => {
     const next = routeDesignSystemPrompt(draft);
@@ -155,7 +157,7 @@ export function DesignSystemWorkArea(props: {
             </>
           ) : state === 'gap' ? (
             <>
-              <div className="sp-ub">F-05 needs a waterfall of package variances.</div>
+              <div className="sp-ub">{L("F-05 needs a waterfall of package variances.")}</div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 24 s · 14 cr</em>
@@ -180,7 +182,7 @@ export function DesignSystemWorkArea(props: {
                       <tbody>
                         <tr>
                           <td className="mono">GAP-01</td>
-                          <td>Variance bridge chart</td>
+                          <td>{L("Variance bridge chart")}</td>
                           <td className="mono">components/flow-diagram</td>
                         </tr>
                       </tbody>
@@ -194,7 +196,7 @@ export function DesignSystemWorkArea(props: {
                           <Pill tone="warn" label="Open" />
                         </span>
                       </div>
-                      <div className="tt">Variance bridge chart</div>
+                      <div className="tt">{L("Variance bridge chart")}</div>
                       <div className="bd">Closest: components/flow-diagram. Ticket T-218 points at GAP-01.</div>
                       <div className="ft">
                         <span className="s">Not a kit change</span>
@@ -266,12 +268,12 @@ export function DesignSystemWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={DS_TABS}
+          tabs={L(DS_TABS)}
           activeTab={activeTab}
           onSelect={(tab) => {
             if (tab === 'DESIGN.md') onStateChange('tokens');
             else if (tab === 'GAP register') onStateChange('register');
-            else if (tab === 'F-05 Variance bridge') onStateChange('gap');
+            else if (tab === L('F-05 Variance bridge')) onStateChange('gap');
             else onStateChange('kit');
           }}
           onClose={(name) => recordIntent('F104:close:' + name)}

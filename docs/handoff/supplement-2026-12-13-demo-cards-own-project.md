@@ -5,8 +5,9 @@
 ```
 Repo yravg/Spekin, branch yravg/fix-demo-cards-open (draft PR, do not merge without the owner).
 Read AGENTS.md, then this file. Next step: owner review of the draft PR; then the lead merges.
-Checks that must pass: npm run gate; APP_URL=<dev url> npm run harness (S35 must stay 4/4);
-the 7-card browser proof below at 1440x900.
+Checks that must pass: npm run gate; APP_URL=<dev url> node tools/harness/state-gate.mjs <ID> for
+S35 S05 S06 S07 S14 S15 S16 S18 S19 S20 S21 S25 S27 S28 S29 S30 S32 S33 S34 S36 S37 S38 S40 S41 S58 S77 (all pass);
+node tools/e2e/live/demo-subviews-proof.mjs <app url> (406/406 at 1440x900, locally and as a samples person).
 ```
 
 ## The bug
@@ -28,7 +29,7 @@ Meranti Yard was a shortcut taken in that PR. It was not the owner's rule. The r
 | Live "Demo" badge on every demo project's pages | done | `apps/web/src/workspace/DemoBadge.tsx` |
 | Samples-only scope (item 92) covers all 7 demo ids from one list: `SAMPLE_PROJECT_IDS` in `sample/parts/demos.mjs`; the tailnet gate imports it, spekin-core's `SAMPLE_PROJECTS` is tested equal to the fixture | done | `apps/web/gateway/tailnet-gate.ts`, `crates/spekin-core/src/people.rs`, gate tests in `apps/web/src/tailnet-gate.test.ts` (200 on each demo page and API read, 403 on a write; 403 on real projects unchanged) |
 | All 8 stages of each demo draw its own data (follow-up) | done | One `DemoProvider` around S35 (`apps/web/src/shell/demo-design.tsx`). Planning (S05 decision log), Specification (S40 chat and the workspace skill), Backend (contract, entity and checks) and Testing (S18 report) read the demo's `sample` (GAPA_*, BACKEND, CTX_BACKEND, GAPD_REVIEW, GAPD_CTX, SKL_GLOSS) and `text`, in Meranti Yard's shapes, from `sample/parts/demos.mjs` (`stageData` builder). Frontend, Integration and Deployment were already generic. Test: `apps/web/src/demo-stages.test.tsx` fails if any stage of a non-Meranti demo draws a Meranti artifact name. |
-| Sub-views inside a stage (Planning pitch, tickets and ticket detail, Spec depth, records and export, Backend contracts view, Design canvas step, design system and other Design sub-views, Usage) | done, part open | They open with the demo's own name and shell, but their work areas still draw Meranti Yard's artifacts. Recommendation: do them with the item 91 shared stage layout (S65 to S72), or as a follow-up card per sub-view in the same `useSample` / `useStageText` pattern. |
+| Sub-views inside a stage (second follow-up): Planning pitch, tickets, ticket detail; Spec depth (6), records (5), export (3); Backend delivery views (6); Design canvas step, design system (6) and the 8 Design panels (canvas, review, targeted change, style, reference intake, hand-off, GenUI, enhance); Usage (4); Testing report (5); agent inbox | done | Each demo has a `vocab` in `sample/parts/demos.mjs` (its own word for each Meranti word, its requirement prefix, build, branch, entity, the 4 rows that stand in for packages P-01 to P-04, and its Design board, frames and reference). `apps/web/src/shell/demo-words.ts` maps every Meranti string of a sub-view through it, so shapes stay the same: `useSample()` returns Meranti's datasets in the demo's words (plus the demo's own PROJECT, STAGES, USAGE and stage data); `useLocalize()` maps the words a component writes in place. Meranti Yard and real projects never pass through it (identity), so every Meranti board stays pixel-equal. Usage no longer asks the owner-only `GET /api/models` for a samples person (it answered 403). Tests: `apps/web/src/demo-subviews.test.tsx` (6 demos x 44 sub-view URLs and 8 panels: right screen, own name, not an empty shell, no Meranti artifact; Meranti keeps its own; the word map), `samples-home.test.tsx` (no `/api/models` or `/api/skills` read for a samples person, through the API source). |
 | S77 Samples-only Home (new board, drawn first) | done | Board `docs/design/spekin-canvas/project/S77-samples-home.dc.html` (generator `boards-intake.mjs`); built as `apps/web/src/projects/SamplesHome.tsx`; the gate serves `/` and `/spekin` to a samples person; `SessionGate` passes the scope (`auth/scope.ts`). Sample mode: `/?as=samples`. A samples person's Spec stage draws the sample skills library without fetching `/api/skills`, which is refused with 403. Tests: `samples-home.test.tsx`, `tailnet-gate.test.ts`, `gate.test.tsx`. |
 
 Demo ids are the canvas ids in `INTAKE_PROJECTS`. Sagu Field Notes is `sagu-field`, not `sagu-field-notes`.
@@ -62,9 +63,27 @@ Demo ids are the canvas ids in `INTAKE_PROJECTS`. Sagu Field Notes is `sagu-fiel
   - 11 checks pass.
   - It then stops on `.ap-live-quote`. S63 (on main) replaced that empty Planning view with the PRD interview, so the proof is stale on main and is not touched by this PR.
 
+## Sub-view proof (13 Dec, second follow-up)
+
+- `npm run gate`: exit 0, 1081 vitest tests (306 new in `demo-subviews.test.tsx`, 2 new in `samples-home.test.tsx`), build, Rust, contracts.
+- State gates on the sample dev server: S35 4/4, S05 5/5, S06 5/5, S07 6/6, S14 6/6, S15 6/6, S16 5/5, S18 5/5, S19 5/5, S20 6/6, S21 6/6,
+  S25 6/6, S27 6/6, S28 6/6, S29 6/6, S30 6/6, S32 6/6, S33 6/6, S34 6/6, S36 6/6, S37 6/6, S38 6/6, S40 6/6, S41 6/6, S58 6/6, S77 1/1.
+  Meranti Yard is pixel-equal on every sub-view board.
+- Browser, `tools/e2e/live/demo-subviews-proof.mjs`, 1440x900, 7 projects x (8 stages + 42 sub-view URLs + 8 Design panels opened by
+  their real click) = 406 pages: right screen, own name, no Meranti artifact in a demo, 0 page or console errors, `scrollWidth` 1440.
+  Local preview (live mode, ports 5197/8897): 406/406. Samples person through the tailnet (:8458, throwaway account, removed after):
+  406/406; `/api/projects`, `/api/models`, `/api/skills` and a real project id answer 403 to that person.
+- `tools/e2e/live/od-a2.mjs`: 11 checks pass, then it stops on `.ap-live-quote` as before (stale on main since S63; not touched here).
+
+## Known limits of the word map
+
+- Wording is Meranti's sentence with the demo's words in it, so a few lines read plainly (for example "over plan" in Kenari Fleet).
+  Numbers in Meranti's datasets (USD m, percentages) stay as they are; the Design stage and the 4 hand-written stages keep their own numbers.
+- Prompt routers that match Meranti phrases (GenUI "variance by package", records "eac") still match only Meranti's wording; a suggested
+  prompt in a demo uses the demo's words, so it may get the default answer (not checked click by click). No Meranti text either way.
+
 ## Not checked
 
-- `npm run e2e:live` (od-a2 was updated to expect `/p/kenari-fleet/design`, but it was not run).
 - The shared `yravg-extensions` canvas check against a live board server was not run. The canvas boards were not changed
   (`canvas:lint` and `check:sync` are green in the gate).
 

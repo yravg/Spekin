@@ -521,3 +521,83 @@ const STAGES_OF = {
   }),
 };
 for (const [id, extra] of Object.entries(STAGES_OF)) Object.assign(DEMO_PROJECTS[id], extra);
+
+// ---- Every sub-view (13 Dec 2026, item 92 follow-up): pitch, tickets, spec depth, records, export, delivery views,
+// canvas step, design system, usage and the inbox draw Meranti Yard's datasets in shapes that each demo shares. A
+// demo's `vocab` names its own words for each Meranti word; the app maps every Meranti string of a sub-view through it
+// (apps/web/src/shell/demo-words.ts), so the shapes stay the same and no Meranti artifact shows in a demo. Longest
+// words win; a capitalised Meranti word takes the capitalised demo word; `units` are the four rows that stand in for
+// packages P-01 to P-04.
+function vocab(v) {
+  return {
+    id: v.id, name: v.name, prefix: v.prefix, build: v.build, branch: v.branch, entity: v.entity, page: v.page, units: v.units,
+    words: v.words,
+  };
+}
+const VOCAB_OF = {
+  'kenari-fleet': vocab({
+    id: 'kenari-fleet', name: 'Kenari Fleet', prefix: 'R-FLT', build: 'build 0108', branch: 'inc-1-timeline', entity: 'BerthClash', page: 'VoyageTimeline',
+    units: [['KF-01', 'Kenari Satu'], ['KF-02', 'Kenari Dua'], ['KF-03', 'Supply Lima'], ['KF-04', 'Tug Tiga']],
+    words: [
+      ['cost variance dashboard', 'voyage slip board'], ['variance table', 'voyage timeline'], ['cost lines', 'voyages'], ['cost line', 'voyage'],
+      ['variances', 'slips'], ['variance', 'slip'], ['budgets', 'plans'], ['budget', 'plan'], ['forecasts', 'ETAs'], ['forecasting', 'tracking'], ['forecast', 'ETA'],
+      ['packages', 'vessels'], ['package', 'vessel'], ['alerts', 'clashes'], ['alert', 'clash'], ['overruns', 'delays'], ['overrun', 'delay'],
+      ['EAC', 'ETA'], ['spend', 'sailing days'], ['yard', 'fleet'], ['cost words', 'fleet words'],
+    ],
+  }),
+  'bakau-permits': vocab({
+    id: 'bakau-permits', name: 'Bakau Permits', prefix: 'R-PRM', build: 'build 0377', branch: 'inc-3-reminders', entity: 'PermitReminder', page: 'ExpiryTable',
+    units: [['BP-07', 'Hot work'], ['BP-12', 'Crane lift'], ['BP-15', 'Discharge'], ['BP-21', 'Night work']],
+    words: [
+      ['cost variance dashboard', 'permit expiry register'], ['variance table', 'expiry table'], ['cost lines', 'conditions'], ['cost line', 'condition'],
+      ['variances', 'expiries'], ['variance', 'expiry'], ['budgets', 'terms'], ['budget', 'term'], ['forecasts', 'renewals'], ['forecasting', 'tracking'], ['forecast', 'renewal'],
+      ['packages', 'permits'], ['package', 'permit'], ['alerts', 'reminders'], ['alert', 'reminder'], ['overruns', 'lapses'], ['overrun', 'lapse'],
+      ['EAC', 'due date'], ['spend', 'fees'], ['yard', 'site'], ['cost words', 'permit words'],
+    ],
+  }),
+  'pelita-clinic': vocab({
+    id: 'pelita-clinic', name: 'Pelita Clinic', prefix: 'R-BKG', build: 'build 0041', branch: 'inc-1-slots', entity: 'BookingReminder', page: 'SlotPicker',
+    units: [['DR-01', 'dr. Sari'], ['DR-02', 'dr. Budi'], ['DR-03', 'dr. Wulan'], ['NS-01', 'Vaccines']],
+    words: [
+      ['cost variance dashboard', 'clinic booking board'], ['variance table', 'slot picker'], ['cost lines', 'slots'], ['cost line', 'slot'],
+      ['variances', 'fill rates'], ['variance', 'fill rate'], ['budgets', 'capacities'], ['budget', 'capacity'], ['forecasts', 'bookings'], ['forecasting', 'booking'], ['forecast', 'booking'],
+      ['packages', 'doctors'], ['package', 'doctor'], ['alerts', 'reminders'], ['alert', 'reminder'], ['overruns', 'no-shows'], ['overrun', 'no-show'],
+      ['EAC', 'fill rate'], ['spend', 'visits'], ['yard', 'clinic'], ['cost words', 'clinic words'],
+    ],
+  }),
+  'rawa-warehouse': vocab({
+    id: 'rawa-warehouse', name: 'Rawa Warehouse', prefix: 'R-STK', build: 'build 0256', branch: 'inc-2-cycle-counts', entity: 'RecountRequest', page: 'CountSheet',
+    units: [['A-04', 'Cement 50 kg'], ['A-07', 'Rebar 12 mm'], ['B-02', 'Paint 20 L'], ['C-11', 'Bolts M16']],
+    words: [
+      ['cost variance dashboard', 'stock count board'], ['variance table', 'count sheet'], ['cost lines', 'item lines'], ['cost line', 'item line'],
+      ['variances', 'differences'], ['variance', 'difference'], ['budgets', 'system counts'], ['budget', 'system count'], ['forecasts', 'counts'], ['forecasting', 'counting'], ['forecast', 'count'],
+      ['packages', 'bins'], ['package', 'bin'], ['alerts', 'recounts'], ['alert', 'recount'], ['overruns', 'shortfalls'], ['overrun', 'shortfall'],
+      ['EAC', 'stock value'], ['spend', 'stock'], ['yard', 'warehouse'], ['cost words', 'stock words'],
+    ],
+  }),
+  'tembaga-quote': vocab({
+    id: 'tembaga-quote', name: 'Tembaga Quote', prefix: 'R-QTE', build: 'build 0012', branch: 'inc-1-price-lists', entity: 'MarginWarning', page: 'LineItems',
+    units: [['QL-01', 'Cable 4×95 mm²'], ['QL-02', 'Busbar 1,200 A'], ['QL-03', 'Panel MCC-02'], ['QL-04', 'Cable tray 300']],
+    words: [
+      ['cost variance dashboard', 'quote margin board'], ['variance table', 'line items'], ['cost lines', 'price lines'], ['cost line', 'price line'],
+      ['variances', 'margins'], ['variance', 'margin'], ['budgets', 'list prices'], ['budget', 'list price'], ['forecasts', 'quoted prices'], ['forecasting', 'quoting'], ['forecast', 'quoted price'],
+      ['packages', 'quote lines'], ['package', 'quote line'], ['alerts', 'warnings'], ['alert', 'warning'], ['overruns', 'discounts'], ['overrun', 'discount'],
+      ['EAC', 'quoted total'], ['spend', 'value'], ['yard', 'sales desk'], ['cost words', 'quote words'],
+    ],
+  }),
+  'sagu-field': vocab({
+    id: 'sagu-field', name: 'Sagu Field Notes', prefix: 'R-FLD', build: 'build 0003', branch: 'inc-1-offline-forms', entity: 'FormSync', page: 'ChecklistForm',
+    units: [['SU-02', 'Tank 2'], ['SU-01', 'Pump 1'], ['SS-01', 'Jetty'], ['SS-02', 'Gate']],
+    words: [
+      ['cost variance dashboard', 'field inspection board'], ['variance table', 'checklist form'], ['cost lines', 'check items'], ['cost line', 'check item'],
+      ['variances', 'open items'], ['variance', 'open item'], ['budgets', 'checklists'], ['budget', 'checklist'], ['forecasts', 'findings'], ['forecasting', 'checking'], ['forecast', 'finding'],
+      ['packages', 'sites'], ['package', 'site'], ['alerts', 'flags'], ['alert', 'flag'], ['overruns', 'misses'], ['overrun', 'miss'],
+      ['EAC', 'completion'], ['spend', 'time on site'], ['yard', 'field'], ['cost words', 'field words'],
+    ],
+  }),
+};
+// The Design stage's own board, frames and reference name the same tabs inside every Design panel.
+for (const [id, v] of Object.entries(VOCAB_OF)) {
+  const d = DEMO_PROJECTS[id].design;
+  DEMO_PROJECTS[id].vocab = { ...v, board: d.board, frames: [d.frames.f01.name, d.frames.f03.name, d.frames.f04.name], ref: d.frames.ref.id + ' ' + d.frames.ref.name };
+}

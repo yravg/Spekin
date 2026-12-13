@@ -5,6 +5,7 @@ import {
 } from '../data/source';
 import { useWorkspace } from '../state/workspace';
 import { ChatPanel } from '../shell/ChatPanel';
+import { useLocalize } from '../shell/demo-design';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -83,7 +84,9 @@ export function TicketDetailWorkArea(props: {
   onIntent: (intent: string) => void;
 }) {
   const { ticketId, initialMode = 'detail', onSelectTicket, onBackToBoard, onIntent } = props;
-  const ticket = resolveTicketDetail(ticketId);
+  // A demo's ticket in its own words (13 Dec 2026); Meranti Yard's passes through unchanged.
+  const L = useLocalize();
+  const ticket = L(resolveTicketDetail(ticketId));
   const [mode, setMode] = useState<TicketDetailMode>(initialMode);
 
   const view = useWorkspace((s) => s.view('planning'));
@@ -93,7 +96,7 @@ export function TicketDetailWorkArea(props: {
   const setChatWidth = useWorkspace((s) => s.setChatWidth);
   const toggleChatCollapsed = useWorkspace((s) => s.toggleChatCollapsed);
 
-  const ctxItems = GAPC_CTX_S16.filter(([, name]) => !view.removedCtx.includes(name));
+  const ctxItems = L(GAPC_CTX_S16).filter(([, name]) => !view.removedCtx.includes(name));
   const hasComp = ticket.comp !== null;
   const isCopied = hasComp && mode === 'copied';
   const isPulled = hasComp && mode === 'pulled';
@@ -102,7 +105,7 @@ export function TicketDetailWorkArea(props: {
 
   const handleCopy = () => {
     if (!hasComp || isStale) return;
-    const text = assembleTicketPrompt(ticket);
+    const text = L(assembleTicketPrompt(ticket));
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(text).catch(() => {});
     }
@@ -179,18 +182,18 @@ export function TicketDetailWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={S16_TABS}
-          activeTab="T-05 Variance table flags"
+          tabs={L(S16_TABS)}
+          activeTab={L('T-05 Variance table flags')}
           onSelect={(name) => {
             if (name === 'Ticket board') onBackToBoard();
-            else if (name === 'T-05 Variance table flags') onSelectTicket('T-05');
+            else if (name === L('T-05 Variance table flags')) onSelectTicket('T-05');
             else onIntent('F104:tab:' + name);
           }}
           onClose={(name) => onIntent('F104:close:' + name)}
           onOpenArtifact={() => onIntent('F104:open')}
           openItems={[
-            { icon: 'doc', name: 'T-05 Variance table flags', onSelect: () => onSelectTicket('T-05') },
-            { icon: 'doc', name: 'T-08 Drill down to cost lines', onSelect: () => onSelectTicket('T-08') },
+            { icon: 'doc', name: L('T-05 Variance table flags'), onSelect: () => onSelectTicket('T-05') },
+            { icon: 'doc', name: L('T-08 Drill down to cost lines'), onSelect: () => onSelectTicket('T-08') },
           ]}
           right={null}
         />
@@ -380,7 +383,7 @@ export function TicketDetailWorkArea(props: {
                     <span>
                       {ticket.id} · {ticket.title}
                     </span>
-                    <span>Spec r14 · R-DASH-014, R-DASH-015</span>
+                    <span>{L('Spec r14 · R-DASH-014, R-DASH-015')}</span>
 
                     <span className="sec">Component</span>
                     {ticket.comp ? (

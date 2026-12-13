@@ -821,5 +821,125 @@
     ]
    ]
   }
+ },
+ "vocab": {
+  "id": "pelita-clinic",
+  "name": "Pelita Clinic",
+  "prefix": "R-BKG",
+  "build": "build 0041",
+  "branch": "inc-1-slots",
+  "entity": "BookingReminder",
+  "page": "SlotPicker",
+  "units": [
+   [
+    "DR-01",
+    "dr. Sari"
+   ],
+   [
+    "DR-02",
+    "dr. Budi"
+   ],
+   [
+    "DR-03",
+    "dr. Wulan"
+   ],
+   [
+    "NS-01",
+    "Vaccines"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "clinic booking board"
+   ],
+   [
+    "variance table",
+    "slot picker"
+   ],
+   [
+    "cost lines",
+    "slots"
+   ],
+   [
+    "cost line",
+    "slot"
+   ],
+   [
+    "variances",
+    "fill rates"
+   ],
+   [
+    "variance",
+    "fill rate"
+   ],
+   [
+    "budgets",
+    "capacities"
+   ],
+   [
+    "budget",
+    "capacity"
+   ],
+   [
+    "forecasts",
+    "bookings"
+   ],
+   [
+    "forecasting",
+    "booking"
+   ],
+   [
+    "forecast",
+    "booking"
+   ],
+   [
+    "packages",
+    "doctors"
+   ],
+   [
+    "package",
+    "doctor"
+   ],
+   [
+    "alerts",
+    "reminders"
+   ],
+   [
+    "alert",
+    "reminder"
+   ],
+   [
+    "overruns",
+    "no-shows"
+   ],
+   [
+    "overrun",
+    "no-show"
+   ],
+   [
+    "EAC",
+    "fill rate"
+   ],
+   [
+    "spend",
+    "visits"
+   ],
+   [
+    "yard",
+    "clinic"
+   ],
+   [
+    "cost words",
+    "clinic words"
+   ]
+  ],
+  "board": "Booking flows",
+  "frames": [
+   "Clinic week",
+   "Slot picker",
+   "Reminder drawer"
+  ],
+  "ref": "REF-01 Paper booking book"
  }
 }

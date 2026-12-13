@@ -4,6 +4,7 @@ const { PACKAGES } = sampleData;
 import { Icon, type IconName } from '../ui/Icon';
 import { IconBtn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
+import { useLocalize } from '../shell/demo-design';
 
 interface ReviewPkg {
   id: string;
@@ -53,6 +54,7 @@ export function F03Table(props: {
   c3?: number;
   onClickPart?: (key: string) => void;
 }) {
+  const L = useLocalize();
   const {
     val,
     also = [],
@@ -106,10 +108,10 @@ export function F03Table(props: {
   }
 
   const kp: [string, string, string, string][] = [
-    ['kpi', 'Budget', '30.65', ''],
-    ['kF', 'Forecast', v.kF, ''],
-    ['kV', 'Variance', v.kV, 'neg'],
-    ['kA', 'Alerts', v.kA, ''],
+    ['kpi', L('Budget'), '30.65', ''],
+    ['kF', L('Forecast'), v.kF, ''],
+    ['kV', L('Variance'), v.kV, 'neg'],
+    ['kA', L('Alerts'), v.kA, ''],
   ];
 
   return (
@@ -123,7 +125,7 @@ export function F03Table(props: {
     >
       <div className="rev-ph">
         <div className="rev-pt">
-          {renderAnchor('title', <b>Variance by package</b>)}
+          {renderAnchor('title', <b>{L("Variance by package")}</b>)}
           <small>USD million · period 9</small>
         </div>
         <span className="rev-chip">
@@ -142,13 +144,13 @@ export function F03Table(props: {
       <div className="rev-tb">
         <div className="rev-th">
           <span>ID</span>
-          <span>Package</span>
-          <span className="r">Budget</span>
-          <span className="r">Forecast</span>
-          <span>{renderAnchor('head', 'Variance')}</span>
+          <span>{L("Package")}</span>
+          <span className="r">{L("Budget")}</span>
+          <span className="r">{L("Forecast")}</span>
+          <span>{renderAnchor('head', L('Variance'))}</span>
         </div>
-        {PK.map((p) => {
-          const isP3 = p.id === 'P-03';
+        {L(PK).map((p) => {
+          const isP3 = p.id === L('P-03');
           const fc = isP3 ? renderAnchor('f3', v.f3, 'cell') : p.f;
           const pl = isP3
             ? renderAnchor(
@@ -181,11 +183,12 @@ export function FrameAbs(props: {
   st?: PillTuple;
   children: ReactNode;
 }) {
+  const L = useLocalize();
   const { left = 64, top = 34, w = 560, rev = 'r6', st = ['ok', 'Accepted'], children } = props;
   return (
     <div className="sp-fr" style={{ left: left + 'px', top: top + 'px', width: w + 'px' }}>
       <div className="sp-frl">
-        <b>F-03</b>Variance table<span className="r">{rev}</span>
+        <b>F-03</b>{L("Variance table")}<span className="r">{rev}</span>
         <Pill tone={st[0]} label={st[1]} />
       </div>
       <div className="sp-frb rev-fb">{children}</div>

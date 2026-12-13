@@ -821,5 +821,125 @@
     ]
    ]
   }
+ },
+ "vocab": {
+  "id": "kenari-fleet",
+  "name": "Kenari Fleet",
+  "prefix": "R-FLT",
+  "build": "build 0108",
+  "branch": "inc-1-timeline",
+  "entity": "BerthClash",
+  "page": "VoyageTimeline",
+  "units": [
+   [
+    "KF-01",
+    "Kenari Satu"
+   ],
+   [
+    "KF-02",
+    "Kenari Dua"
+   ],
+   [
+    "KF-03",
+    "Supply Lima"
+   ],
+   [
+    "KF-04",
+    "Tug Tiga"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "voyage slip board"
+   ],
+   [
+    "variance table",
+    "voyage timeline"
+   ],
+   [
+    "cost lines",
+    "voyages"
+   ],
+   [
+    "cost line",
+    "voyage"
+   ],
+   [
+    "variances",
+    "slips"
+   ],
+   [
+    "variance",
+    "slip"
+   ],
+   [
+    "budgets",
+    "plans"
+   ],
+   [
+    "budget",
+    "plan"
+   ],
+   [
+    "forecasts",
+    "ETAs"
+   ],
+   [
+    "forecasting",
+    "tracking"
+   ],
+   [
+    "forecast",
+    "ETA"
+   ],
+   [
+    "packages",
+    "vessels"
+   ],
+   [
+    "package",
+    "vessel"
+   ],
+   [
+    "alerts",
+    "clashes"
+   ],
+   [
+    "alert",
+    "clash"
+   ],
+   [
+    "overruns",
+    "delays"
+   ],
+   [
+    "overrun",
+    "delay"
+   ],
+   [
+    "EAC",
+    "ETA"
+   ],
+   [
+    "spend",
+    "sailing days"
+   ],
+   [
+    "yard",
+    "fleet"
+   ],
+   [
+    "cost words",
+    "fleet words"
+   ]
+  ],
+  "board": "Schedule flows",
+  "frames": [
+   "Fleet overview",
+   "Voyage timeline",
+   "Clash drawer"
+  ],
+  "ref": "REF-01 Port call sheet"
  }
 }

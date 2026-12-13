@@ -821,5 +821,125 @@
     ]
    ]
   }
+ },
+ "vocab": {
+  "id": "rawa-warehouse",
+  "name": "Rawa Warehouse",
+  "prefix": "R-STK",
+  "build": "build 0256",
+  "branch": "inc-2-cycle-counts",
+  "entity": "RecountRequest",
+  "page": "CountSheet",
+  "units": [
+   [
+    "A-04",
+    "Cement 50 kg"
+   ],
+   [
+    "A-07",
+    "Rebar 12 mm"
+   ],
+   [
+    "B-02",
+    "Paint 20 L"
+   ],
+   [
+    "C-11",
+    "Bolts M16"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "stock count board"
+   ],
+   [
+    "variance table",
+    "count sheet"
+   ],
+   [
+    "cost lines",
+    "item lines"
+   ],
+   [
+    "cost line",
+    "item line"
+   ],
+   [
+    "variances",
+    "differences"
+   ],
+   [
+    "variance",
+    "difference"
+   ],
+   [
+    "budgets",
+    "system counts"
+   ],
+   [
+    "budget",
+    "system count"
+   ],
+   [
+    "forecasts",
+    "counts"
+   ],
+   [
+    "forecasting",
+    "counting"
+   ],
+   [
+    "forecast",
+    "count"
+   ],
+   [
+    "packages",
+    "bins"
+   ],
+   [
+    "package",
+    "bin"
+   ],
+   [
+    "alerts",
+    "recounts"
+   ],
+   [
+    "alert",
+    "recount"
+   ],
+   [
+    "overruns",
+    "shortfalls"
+   ],
+   [
+    "overrun",
+    "shortfall"
+   ],
+   [
+    "EAC",
+    "stock value"
+   ],
+   [
+    "spend",
+    "stock"
+   ],
+   [
+    "yard",
+    "warehouse"
+   ],
+   [
+    "cost words",
+    "stock words"
+   ]
+  ],
+  "board": "Count flows",
+  "frames": [
+   "Bin overview",
+   "Count sheet",
+   "Recount drawer"
+  ],
+  "ref": "REF-03 Bin label photo"
  }
 }

@@ -946,6 +946,25 @@ export interface SampleDemoProject {
   design: SampleDemoDesign;
   sample: SampleDemoSample;
   text: SampleDemoStageText;
+  /** The demo's own word for each Meranti word, for every sub-view (apps/web/src/shell/demo-words.ts). */
+  vocab: SampleDemoVocab;
+}
+/** A demo's words in place of Meranti Yard's: its id, name, requirement prefix, build, branch, entity, page, the four
+ * rows that stand in for packages P-01 to P-04 ([code, name]), and [meranti word, demo word] pairs in lower case. */
+export interface SampleDemoVocab {
+  id: string;
+  name: string;
+  prefix: string;
+  build: string;
+  branch: string;
+  entity: string;
+  page: string;
+  units: [[string, string], [string, string], [string, string], [string, string]];
+  /** The Design stage's board, frames F-01, F-03 and F-04, and reference (id and name), for the Design panels' tabs. */
+  board: string;
+  frames: [string, string, string];
+  ref: string;
+  words: [string, string][];
 }
 export declare const DEMO_PROJECTS: Record<string, SampleDemoProject>;
 /** Every fictional project id: meranti-yard first, meranti-live, then each demo card (item 92 samples-only scope). */

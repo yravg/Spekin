@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { SAMPLE_PROJECT_ID, sampleData, type ContextItem, type PillTuple, type PillTone, type SampleDeliveryCheck, type SampleDeliveryContract, type SampleDeliveryTimelineRow, type StageId } from '../data/source';
 import { useData, useDataRead } from '../data/provider';
-const { BACKEND, DELIVERY_BUILD, DELIVERY_CHECKS, DELIVERY_GATE, DELIVERY_MATRIX, DELIVERY_RUN, DELIVERY_TIMELINE, MODEL, STAGES } = sampleData;
+const { MODEL } = sampleData;
 import { useWorkspace } from '../state/workspace';
 import { Icon, type IconName } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
+import { useLocalize, useSample } from '../shell/demo-design';
 
 // S37 Build contracts and release readiness. Board: docs/design/spekin-canvas/project/S37-build-contracts.dc.html
 // Six drawn views: contracts, detail, matrix, gate, fail, evidence. Data comes from the sample surface (DELIVERY_*).
@@ -215,19 +216,22 @@ export function DeliveryWorkArea(props: {
   onView: (view: DeliveryView) => void;
   onIntent: (intent: string) => void;
 }) {
+  const L = useLocalize();
+  const { DELIVERY_BUILD, DELIVERY_RUN, STAGES } = useSample();
   const { view, onView, onIntent } = props;
   // IMP-37: the contracts table comes through the data door; sample mode is the drawn rows.
   const data = useData();
-  const contracts =
+  const contracts = L(
     useDataRead(
       'contracts:' + SAMPLE_PROJECT_ID,
       data.sample.DELIVERY_CONTRACTS,
       (source) => source.contracts(SAMPLE_PROJECT_ID),
       [],
-    ).value ?? [];
+    ).value ?? [],
+  );
   const stage = deliveryViewStage(view);
   const stageRow = STAGES.find((s) => s.id === stage)!;
-  const chat = CHAT[view];
+  const chat = L(CHAT[view]);
 
   const viewState = useWorkspace((s) => s.view(stage));
   const setView = useWorkspace((s) => s.setView);
@@ -236,12 +240,12 @@ export function DeliveryWorkArea(props: {
   const setChatWidth = useWorkspace((s) => s.setChatWidth);
   const toggleChatCollapsed = useWorkspace((s) => s.toggleChatCollapsed);
 
-  const ctxItems = CTX[view].filter(([, name]) => !viewState.removedCtx.includes(name));
+  const ctxItems = L(CTX[view]).filter(([, name]) => !viewState.removedCtx.includes(name));
   const [kind, setKind] = useState<string>('All kinds');
 
   function selectTab(name: string) {
     if (name === 'Release readiness') onView(deliveryStageView(stage));
-    else if (name === 'API contract · variance alerts') onView('detail');
+    else if (name === L('API contract · variance alerts')) onView('detail');
     else if (name === 'Run #38 · integration-contract') onView('fail');
     else onIntent('F104:entity');
   }
@@ -299,8 +303,8 @@ export function DeliveryWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={TABS[view]}
-          activeTab={ACTIVE_TAB[view]}
+          tabs={L(TABS[view])}
+          activeTab={L(ACTIVE_TAB[view])}
           onSelect={selectTab}
           onClose={(name) => onIntent('F104:close:' + name)}
           onOpenArtifact={() => onIntent('F104:open')}
@@ -354,7 +358,7 @@ export function DeliveryWorkArea(props: {
           <span className="sp-crumb">
             {stageRow.name}
             <Icon name="chevR" size={12} />
-            <b>{CRUMB[view]}</b>
+            <b>{L(CRUMB[view])}</b>
           </span>
           {view === 'fail' ? (
             <span className="del-chip warn">
@@ -410,6 +414,7 @@ function ContractsBody(props: {
   onView: (view: DeliveryView) => void;
   onIntent: (intent: string) => void;
 }) {
+  const L = useLocalize();
   const { contracts, kind, onKind, onView, onIntent } = props;
   const kinds: [string, string][] = [
     ['All kinds', String(contracts.length)],
@@ -488,7 +493,7 @@ function ContractsBody(props: {
                       className="del-lnk"
                       data-does={'Opens ' + c.name + ' with its version history and checks'}
                       data-feature="F302"
-                      onClick={() => (c.name === 'Variance alerts' ? onView('detail') : onIntent('F302:open:' + c.name))}
+                      onClick={() => (c.name === L('Variance alerts') ? onView('detail') : onIntent('F302:open:' + c.name))}
                     >
                       {c.name}
                     </button>
@@ -520,7 +525,7 @@ function ContractsBody(props: {
         <div className="del-ro">
           <Icon name="alert" size={16} />
           <span>
-            Spec r14 changed R-DASH-014 from 5% to 3%. The API contract and 1 test definition are marked Needs review. The r13
+            {L("Spec r14 changed R-DASH-014 from 5% to 3%. The API contract and 1 test definition are marked Needs review. The r13 ")}
             evidence is kept and can no longer verify r14.
           </span>
           <Btn
@@ -539,6 +544,8 @@ function ContractsBody(props: {
 
 // ---------------------------------------------------------------- detail
 function DetailBody(props: { onView: (view: DeliveryView) => void; onIntent: (intent: string) => void }) {
+  const L = useLocalize();
+  const { BACKEND, DELIVERY_CHECKS } = useSample();
   const { onView, onIntent } = props;
   const counts = DELIVERY_CHECKS.reduce(
     (acc, c) => {
@@ -585,7 +592,7 @@ function DetailBody(props: { onView: (view: DeliveryView) => void; onIntent: (in
             onClick={() => onIntent('F302:diff')}
           />
           <span className="sp-fill" />
-          <span className="del-fwl">Edited 12:38 · linked to R-DASH-014, 015, 019</span>
+          <span className="del-fwl">{L("Edited 12:38 · linked to R-DASH-014, 015, 019")}</span>
         </div>
         <table className="sp-tbl">
           <thead>
@@ -617,7 +624,7 @@ function DetailBody(props: { onView: (view: DeliveryView) => void; onIntent: (in
             ))}
           </tbody>
         </table>
-        <h3>Response fixture, GET /projects/{'{id}'}/variance-alerts</h3>
+        <h3>{L('Response fixture, GET /projects/{id}/variance-alerts')}</h3>
         <div className="del-code" aria-label="manifest.json">
           <div className="">
             <i>1</i>
@@ -625,7 +632,7 @@ function DetailBody(props: { onView: (view: DeliveryView) => void; onIntent: (in
           </div>
           <div className="del">
             <i>2</i>
-            {'  { "package_id": "P-03", "variance_pct": "6.40",'}
+            {L('  { "package_id": "P-03", "variance_pct": "6.40",')}
           </div>
           <div className="del">
             <i>3</i>
@@ -639,9 +646,9 @@ function DetailBody(props: { onView: (view: DeliveryView) => void; onIntent: (in
         <h3>Changed in r2</h3>
         <div className="del-blk">
           <div className="it">
-            <b>R-DASH-019</b>
+            <b>{L("R-DASH-019")}</b>
             <span className="rv">new</span>
-            <span>POST acknowledge added for alerts that stay over 3% for 2 periods.</span>
+            <span>{L("POST acknowledge added for alerts that stay over 3% for 2 periods.")}</span>
             <Pill tone="acc" label="Proposal" />
           </div>
         </div>
@@ -696,6 +703,8 @@ function DetailBody(props: { onView: (view: DeliveryView) => void; onIntent: (in
 
 // ---------------------------------------------------------------- matrix
 function MatrixBody(props: { onView: (view: DeliveryView) => void; onIntent: (intent: string) => void }) {
+  const L = useLocalize();
+  const { DELIVERY_MATRIX, STAGES } = useSample();
   const { onView, onIntent } = props;
   return (
     <div className="del-body">
@@ -815,7 +824,7 @@ function MatrixBody(props: { onView: (view: DeliveryView) => void; onIntent: (in
             </span>
             <div className="b">
               <div className="a">
-                <span>Contract fixtures, GET alerts</span>
+                <span>{L("Contract fixtures, GET alerts")}</span>
                 <Pill tone="bad" label="Failed" />
               </div>
               <div className="z">
@@ -855,7 +864,7 @@ function MatrixBody(props: { onView: (view: DeliveryView) => void; onIntent: (in
           <div className="t">
             Next proposed action<Pill tone="warn" label="Proposal" />
           </div>
-          <p>Fix the contract so variance_pct is a number, then re-run the fixture. Nothing is applied until reviewed.</p>
+          <p>{L("Fix the contract so variance_pct is a number, then re-run the fixture. Nothing is applied until reviewed.")}</p>
           <Btn
             label="Propose a contract fix"
             cls="ink"
@@ -872,6 +881,8 @@ function MatrixBody(props: { onView: (view: DeliveryView) => void; onIntent: (in
 
 // ---------------------------------------------------------------- gate
 function GateBody(props: { onView: (view: DeliveryView) => void; onIntent: (intent: string) => void }) {
+  const L = useLocalize();
+  const { DELIVERY_BUILD, DELIVERY_GATE } = useSample();
   const { onView, onIntent } = props;
   return (
     <div className="del-body">
@@ -936,7 +947,7 @@ function GateBody(props: { onView: (view: DeliveryView) => void; onIntent: (inte
               {g.id === 'perf' ? (
                 <div className="del-barl">
                   <span>0 s</span>
-                  <span>budget 2.5 s</span>
+                  <span>{L("budget 2.5 s")}</span>
                 </div>
               ) : null}
               <p>{g.reason}</p>
@@ -1013,6 +1024,8 @@ function GateBody(props: { onView: (view: DeliveryView) => void; onIntent: (inte
 
 // ---------------------------------------------------------------- fail
 function FailBody(props: { onIntent: (intent: string) => void }) {
+  const L = useLocalize();
+  const { DELIVERY_RUN } = useSample();
   const { onIntent } = props;
   const [cls, setCls] = useState(() => DELIVERY_RUN.classes.find(([, selected]) => selected)?.[0] ?? 'Contract mismatch');
 
@@ -1025,8 +1038,8 @@ function FailBody(props: { onIntent: (intent: string) => void }) {
             Integration run failed: the response does not match the contract
           </h3>
           <p>
-            Run #38 on build {DELIVERY_RUN.commit} called <code>GET /projects/{'{id}'}/variance-alerts</code> and got{' '}
-            <code>variance_pct</code> as text. Contract r2 says a number with two decimals. 2 of 3 fixture calls did not run.
+            Run #38 on build {DELIVERY_RUN.commit} called <code>{L('GET /projects/{id}/variance-alerts')}</code> and got{' '}
+            <code>{L('variance_pct')}</code> as text. Contract r2 says a number with two decimals. 2 of 3 fixture calls did not run.
           </p>
           <div className="ft">
             <span className="s">integration-contract · {DELIVERY_RUN.at} · read-only record</span>
@@ -1048,7 +1061,7 @@ function FailBody(props: { onIntent: (intent: string) => void }) {
               label="Propose contract fix"
               cls="ink"
               sm
-              does="Adds a proposed fix to S08 review: variance_pct typed as a number, with the diff"
+              does={L("Adds a proposed fix to S08 review: variance_pct typed as a number, with the diff")}
               feature="F310"
               onClick={() => onIntent('F310:propose-contract-fix')}
             />
@@ -1100,10 +1113,10 @@ function FailBody(props: { onIntent: (intent: string) => void }) {
         <div className="del-sub">Expected and received</div>
         <div className="del-code" aria-label="manifest.json">
           <div className="add">
-            <i>1</i>- variance_pct: decimal(5,2)
+            <i>1</i>- {L('variance_pct')}: decimal(5,2)
           </div>
           <div className="del">
-            <i>2</i>+ variance_pct: &quot;6.40&quot;
+            <i>2</i>+ {L('variance_pct')}: &quot;6.40&quot;
           </div>
           <div className="dim">
             <i>3</i>
@@ -1125,6 +1138,8 @@ function FailBody(props: { onIntent: (intent: string) => void }) {
 
 // ---------------------------------------------------------------- evidence
 function EvidenceBody(props: { onIntent: (intent: string) => void }) {
+  const L = useLocalize();
+  const { DELIVERY_BUILD, DELIVERY_TIMELINE } = useSample();
   const { onIntent } = props;
   return (
     <div className="del-body">
@@ -1143,7 +1158,7 @@ function EvidenceBody(props: { onIntent: (intent: string) => void }) {
             <code>{DELIVERY_BUILD.commit}</code> on {DELIVERY_BUILD.env}, observed {DELIVERY_BUILD.at}
           </div>
           <span>Tools</span>
-          <div>Contract checker 0.9, test runner, browser budget run</div>
+          <div>{L("Contract checker 0.9, test runner, browser budget run")}</div>
           <span>Record</span>
           <div>{DELIVERY_BUILD.pack} · pinned, never edited</div>
         </div>

@@ -821,5 +821,125 @@
     ]
    ]
   }
+ },
+ "vocab": {
+  "id": "bakau-permits",
+  "name": "Bakau Permits",
+  "prefix": "R-PRM",
+  "build": "build 0377",
+  "branch": "inc-3-reminders",
+  "entity": "PermitReminder",
+  "page": "ExpiryTable",
+  "units": [
+   [
+    "BP-07",
+    "Hot work"
+   ],
+   [
+    "BP-12",
+    "Crane lift"
+   ],
+   [
+    "BP-15",
+    "Discharge"
+   ],
+   [
+    "BP-21",
+    "Night work"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "permit expiry register"
+   ],
+   [
+    "variance table",
+    "expiry table"
+   ],
+   [
+    "cost lines",
+    "conditions"
+   ],
+   [
+    "cost line",
+    "condition"
+   ],
+   [
+    "variances",
+    "expiries"
+   ],
+   [
+    "variance",
+    "expiry"
+   ],
+   [
+    "budgets",
+    "terms"
+   ],
+   [
+    "budget",
+    "term"
+   ],
+   [
+    "forecasts",
+    "renewals"
+   ],
+   [
+    "forecasting",
+    "tracking"
+   ],
+   [
+    "forecast",
+    "renewal"
+   ],
+   [
+    "packages",
+    "permits"
+   ],
+   [
+    "package",
+    "permit"
+   ],
+   [
+    "alerts",
+    "reminders"
+   ],
+   [
+    "alert",
+    "reminder"
+   ],
+   [
+    "overruns",
+    "lapses"
+   ],
+   [
+    "overrun",
+    "lapse"
+   ],
+   [
+    "EAC",
+    "due date"
+   ],
+   [
+    "spend",
+    "fees"
+   ],
+   [
+    "yard",
+    "site"
+   ],
+   [
+    "cost words",
+    "permit words"
+   ]
+  ],
+  "board": "Renewal flows",
+  "frames": [
+   "Permit register",
+   "Expiry table",
+   "Reminder drawer"
+  ],
+  "ref": "REF-04 Agency permit letter"
  }
 }

@@ -6,8 +6,9 @@ import { ArtifactTabs } from '../shell/ArtifactTabs';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { useLocalize, useSample } from '../shell/demo-design';
 
-const { GAPD_RUNS, GAPD_STEPS, GAPD_CTX, MODEL } = sampleData;
+const { GAPD_RUNS, MODEL } = sampleData;
 
 export type InboxFilter = 'all' | 'need' | 'running' | 'done';
 export type InboxMoment = 'cap' | 'empty';
@@ -91,6 +92,8 @@ export function AgentInboxWorkArea(props: {
   onOpenHandoff?: () => void;
   onShellOverride?: (o: AgentInboxShellOverride) => void;
 }) {
+  const L = useLocalize();
+  const { GAPD_STEPS, GAPD_CTX } = useSample();
   const {
     moment,
     onClose,
@@ -123,7 +126,7 @@ export function AgentInboxWorkArea(props: {
   const [steerNote, setSteerNote] = useState(DEFAULT_STEER_NOTE);
   const [docked, setDocked] = useState(true);
   const [ctxItems, setCtxItems] = useState(GAPD_CTX);
-  const [activeTab, setActiveTab] = useState('Spec r14 · R-DASH-019');
+  const [activeTab, setActiveTab] = useState(L('Spec r14 · R-DASH-019'));
 
   const view = useWorkspace((s) => s.view('spec'));
   const setView = useWorkspace((s) => s.setView);
@@ -175,7 +178,7 @@ export function AgentInboxWorkArea(props: {
           }
         : filter === 'running' && openRun
           ? {
-              user: 'Make the alert rule stricter.',
+              user: L('Make the alert rule stricter.'),
               ai: 'I can steer the running expansion without stopping it. Add a note in the inbox.',
             }
           : filter === 'need' && openRun
@@ -189,7 +192,7 @@ export function AgentInboxWorkArea(props: {
                   ai: 'The independent review finished. One run failed at intake and can be retried.',
                 }
               : {
-                  user: 'Expand R-DASH-019 and break Inc. 2 into tickets.',
+                  user: L('Expand R-DASH-019 and break Inc. 2 into tickets.'),
                   ai: 'Started 2 background runs. They keep going while you work; both are listed in the inbox with their steps.',
                 };
 
@@ -209,10 +212,10 @@ export function AgentInboxWorkArea(props: {
       {!chatCollapsed ? (
         <ChatPanel
           title="Specification chat"
-          sub="R-DASH-019"
+          sub={L("R-DASH-019")}
           ctxItems={ctxItems}
           ctxFoot="≈ 3.2k tokens · secrets by name only"
-          placeholder="Ask about R-DASH-019, or @ a run…"
+          placeholder={L("Ask about R-DASH-019, or @ a run…")}
           draft={view.draft}
           model={MODEL}
           width={chatWidth}
@@ -241,7 +244,7 @@ export function AgentInboxWorkArea(props: {
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
           tabs={[
-            { icon: 'doc', name: 'Spec r14 · R-DASH-019' },
+            { icon: 'doc', name: L('Spec r14 · R-DASH-019') },
             { icon: 'req', name: 'Requirements' },
           ]}
           activeTab={activeTab}
@@ -264,14 +267,14 @@ export function AgentInboxWorkArea(props: {
           <div className="gpd-pane">
             <div className="gpd-head">
               <div className="t">
-                <h2>R-DASH-019 · Alert after 2 periods over 3%</h2>
+                <h2>{L("R-DASH-019 · Alert after 2 periods over 3%")}</h2>
                 <p>Proposal from chat · not in the accepted spec</p>
               </div>
               <Pill tone="acc" label="Proposal" />
             </div>
             <div className="gpd-doc-prev">
               <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.55, maxWidth: '560px' }}>
-                Show an alert on a package when its forecast stays above budget by more than 3% for two periods in a row. Acknowledging the alert records who and when.
+                {L("Show an alert on a package when its forecast stays above budget by more than 3% for two periods in a row. Acknowledging the alert records who and when.")}
               </p>
               {liveDoc ? (
                 <div className="gpd-card" data-feature="F512">
@@ -303,7 +306,7 @@ export function AgentInboxWorkArea(props: {
           <aside className="gpd-inbox" aria-label="Agent inbox" data-feature="F511" data-docked={docked ? 'true' : 'false'}>
             <div className="gpd-ibh">
               <b>Agent inbox</b>
-              <Pill tone="mute" label="Project: Meranti Yard" />
+              <Pill tone="mute" label={L("Project: Meranti Yard")} />
               <span className="sp-fill" />
               <IconBtn
                 icon="panel"
@@ -369,7 +372,7 @@ export function AgentInboxWorkArea(props: {
                     <span>2</span>
                   </div>
                   <RunCard
-                    run={runById('RUN-0419')}
+                    run={L(runById('RUN-0419'))}
                     capped
                     actions={
                       <>
@@ -393,7 +396,7 @@ export function AgentInboxWorkArea(props: {
                     }
                   />
                   <RunCard
-                    run={runById('RUN-0417')}
+                    run={L(runById('RUN-0417'))}
                     capped
                     actions={
                       <Btn
@@ -411,7 +414,7 @@ export function AgentInboxWorkArea(props: {
                     <span>1</span>
                   </div>
                   <RunCard
-                    run={runById('RUN-0418')}
+                    run={L(runById('RUN-0418'))}
                     actions={
                       <Btn
                         label="Open report"
@@ -432,7 +435,7 @@ export function AgentInboxWorkArea(props: {
                   {openRun === 'RUN-0420' ? (
                     <>
                       <RunCard
-                        run={runById('RUN-0420')}
+                        run={L(runById('RUN-0420'))}
                         open
                         body={
                           <>
@@ -490,12 +493,12 @@ export function AgentInboxWorkArea(props: {
                           </>
                         }
                       />
-                      <RunCard run={runById('RUN-0421')} />
+                      <RunCard run={L(runById('RUN-0421'))} />
                     </>
                   ) : (
                     <>
                       <RunCard
-                        run={runById('RUN-0421')}
+                        run={L(runById('RUN-0421'))}
                         inline={
                           <>
                             <IconBtn
@@ -518,7 +521,7 @@ export function AgentInboxWorkArea(props: {
                         }
                       />
                       <RunCard
-                        run={runById('RUN-0420')}
+                        run={L(runById('RUN-0420'))}
                         inline={
                           <>
                             <IconBtn
@@ -552,7 +555,7 @@ export function AgentInboxWorkArea(props: {
                   {openRun === 'RUN-0417' ? (
                     <>
                       <RunCard
-                        run={runById('RUN-0417')}
+                        run={L(runById('RUN-0417'))}
                         open
                         body={
                           <div className="gpd-steps" data-feature="F515">
@@ -596,7 +599,7 @@ export function AgentInboxWorkArea(props: {
                         }
                       />
                       <RunCard
-                        run={runById('RUN-0419')}
+                        run={L(runById('RUN-0419'))}
                         actions={
                           <>
                             <Btn
@@ -621,7 +624,7 @@ export function AgentInboxWorkArea(props: {
                   ) : (
                     <>
                       <RunCard
-                        run={runById('RUN-0419')}
+                        run={L(runById('RUN-0419'))}
                         onSelect={() => openApprove('RUN-0419')}
                         actions={
                           <>
@@ -644,7 +647,7 @@ export function AgentInboxWorkArea(props: {
                         }
                       />
                       <RunCard
-                        run={runById('RUN-0417')}
+                        run={L(runById('RUN-0417'))}
                         onSelect={() => openApprove('RUN-0417')}
                         actions={
                           <>
@@ -676,7 +679,7 @@ export function AgentInboxWorkArea(props: {
                     <span>2</span>
                   </div>
                   <RunCard
-                    run={runById('RUN-0418')}
+                    run={L(runById('RUN-0418'))}
                     open
                     body={
                       <div className="gpd-steps" data-feature="F518">
@@ -706,7 +709,7 @@ export function AgentInboxWorkArea(props: {
                     }
                   />
                   <RunCard
-                    run={runById('RUN-0416')}
+                    run={L(runById('RUN-0416'))}
                     body={
                       <div className="gpd-steps">
                         <div className="gpd-st">
@@ -743,7 +746,7 @@ export function AgentInboxWorkArea(props: {
                     <span>2</span>
                   </div>
                   <RunCard
-                    run={runById('RUN-0419')}
+                    run={L(runById('RUN-0419'))}
                     stepText="Awaiting approval"
                     onSelect={() => openApprove('RUN-0419')}
                     inline={
@@ -767,7 +770,7 @@ export function AgentInboxWorkArea(props: {
                     }
                   />
                   <RunCard
-                    run={runById('RUN-0417')}
+                    run={L(runById('RUN-0417'))}
                     stepText="Awaiting approval"
                     onSelect={() => openApprove('RUN-0417')}
                     inline={
@@ -795,7 +798,7 @@ export function AgentInboxWorkArea(props: {
                     <span>2</span>
                   </div>
                   <RunCard
-                    run={runById('RUN-0421')}
+                    run={L(runById('RUN-0421'))}
                     inline={
                       <>
                         <IconBtn
@@ -818,7 +821,7 @@ export function AgentInboxWorkArea(props: {
                     }
                   />
                   <RunCard
-                    run={runById('RUN-0420')}
+                    run={L(runById('RUN-0420'))}
                     inline={
                       <>
                         <IconBtn
@@ -845,7 +848,7 @@ export function AgentInboxWorkArea(props: {
                     <span>2</span>
                   </div>
                   <RunCard
-                    run={runById('RUN-0418')}
+                    run={L(runById('RUN-0418'))}
                     inline={
                       <IconBtn
                         icon="eye"
@@ -858,7 +861,7 @@ export function AgentInboxWorkArea(props: {
                     }
                   />
                   <RunCard
-                    run={runById('RUN-0416')}
+                    run={L(runById('RUN-0416'))}
                     inline={
                       <IconBtn
                         icon="redo"

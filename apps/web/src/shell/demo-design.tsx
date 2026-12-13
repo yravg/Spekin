@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { demoProject, sampleData, type SampleDemoDesign, type SampleDemoProject, type SampleDemoStageText } from '../data/source';
+import { localizerFor } from './demo-words';
 
 const { CTX_DESIGN, FRAMES, KPIS, PACKAGES, REQS } = sampleData;
 
@@ -73,10 +74,16 @@ export function useSample(): SampleSurface {
   if (!demo) return sampleData;
   let surface = merged.get(demo);
   if (!surface) {
-    surface = { ...sampleData, ...(demo.sample as Partial<SampleSurface>) };
+    // Every Meranti dataset in the demo's own words (sub-views), then the demo's hand-written stage data on top.
+    surface = { ...localizerFor(demo)(sampleData), PROJECT: demo.PROJECT, STAGES: demo.STAGES, USAGE: demo.USAGE, ...(demo.sample as Partial<SampleSurface>) };
     merged.set(demo, surface);
   }
   return surface;
+}
+
+/** Maps the words a sub-view writes in place (constants, labels) into the active demo's words; identity for Meranti. */
+export function useLocalize(): <T>(value: T) => T {
+  return localizerFor(useContext(DemoContext));
 }
 
 /** A stage's words that the board writes in place (chat, banners, inspector): Meranti Yard's, or the demo's own. */

@@ -6,8 +6,9 @@ import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { Btn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { useLocalize, useSample } from '../shell/demo-design';
 
-const { GAPD_CTX, GAPD_EXPORT, MODEL } = sampleData;
+const { MODEL } = sampleData;
 
 export type ExportMode = 'md' | 'yb' | 'left' | 'build' | 'done' | 'back';
 export type ExportFormat = 'md' | 'zip' | 'yb';
@@ -101,6 +102,8 @@ export function ExportWorkArea(props: {
   onOpenHandoff?: () => void;
   onOpenReview?: () => void;
 }) {
+  const L = useLocalize();
+  const { GAPD_CTX, GAPD_EXPORT } = useSample();
   const view = useWorkspace((s) => s.view('spec'));
   const setView = useWorkspace((s) => s.setView);
   const chatWidth = useWorkspace((s) => s.chatWidth);
@@ -316,7 +319,7 @@ export function ExportWorkArea(props: {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={EXPORT_TABS}
+          tabs={L(EXPORT_TABS)}
           activeTab="Export"
           onSelect={(name) => {
             if (name === 'Spec r14') closeExport();
@@ -353,7 +356,7 @@ export function ExportWorkArea(props: {
           <div className="gpd-form">
             <h3>Export project</h3>
             <div className="s" style={{ fontSize: '12px', color: 'var(--ink-dim)', marginTop: '-6px' }}>
-              Meranti Yard · Inc. 2 · Variance alerts
+              {L("Meranti Yard · Inc. 2 · Variance alerts")}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', position: 'relative' }} data-feature="F521">
               <button
@@ -603,7 +606,7 @@ export function ExportWorkArea(props: {
                     >
                       <i style={{ width: '73%' }} />
                     </div>
-                    {BUILD_STEPS.map(([kind, text]) => (
+                    {L(BUILD_STEPS).map(([kind, text]) => (
                       <div key={text} className={kind === 'mute' ? 'gpd-st mute' : 'gpd-st'}>
                         <span className={'d ' + kind} />
                         {text}

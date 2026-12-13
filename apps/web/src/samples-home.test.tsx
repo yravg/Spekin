@@ -6,6 +6,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ScopeContext } from './auth/scope';
+import { apiSource, sampleSource } from './data/source';
+import { DataSourceProvider } from './data/provider';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -31,7 +33,7 @@ afterEach(async () => {
   container.remove();
 });
 
-async function open(path: string, scope: 'full' | 'samples') {
+async function open(path: string, scope: 'full' | 'samples', api = false) {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -42,9 +44,11 @@ async function open(path: string, scope: 'full' | 'samples') {
   await act(async () =>
     root.render(
       <ScopeContext.Provider value={scope}>
-        <MemoryRouter initialEntries={[path]}>
-          <App />
-        </MemoryRouter>
+        <DataSourceProvider source={api ? apiSource : sampleSource}>
+          <MemoryRouter initialEntries={[path]}>
+            <App />
+          </MemoryRouter>
+        </DataSourceProvider>
       </ScopeContext.Provider>,
     ),
   );
@@ -92,9 +96,28 @@ describe('S77 samples-only Home', () => {
 describe('the Specification stage for a samples-only person', () => {
   it('draws the sample skills library and never asks for the owner library', async () => {
     fetched.mockClear();
-    await open('/p/kenari-fleet/spec', 'samples');
+    await open('/p/kenari-fleet/spec', 'samples', true);
     expect(container.querySelector('[data-screen="S40"]')).not.toBeNull();
     expect(container.textContent).toContain('Kenari fleet words');
     expect(fetched.mock.calls.filter(([u]) => String(u).startsWith('/api/skills'))).toEqual([]);
+  });
+});
+
+describe('Models and usage for a samples-only person', () => {
+  // Read through the API source, as the tailnet preview does: the owner-only GET /api/models answers 403 to them.
+  const modelCalls = () => fetched.mock.calls.filter(([u]) => String(u).startsWith('/api/models'));
+
+  it('draws the sample model registry and never asks for the owner registry', async () => {
+    fetched.mockClear();
+    await open('/p/kenari-fleet/usage?section=models', 'samples', true);
+    expect(container.querySelector('[data-screen="S36"]')).not.toBeNull();
+    expect(modelCalls()).toEqual([]);
+  });
+
+  it('still reads the registry for a full person', async () => {
+    fetched.mockClear();
+    await open('/p/kenari-fleet/usage?section=models', 'full', true);
+    expect(container.querySelector('[data-screen="S36"]')).not.toBeNull();
+    expect(modelCalls().length).toBeGreaterThan(0);
   });
 });

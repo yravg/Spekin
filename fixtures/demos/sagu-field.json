@@ -821,5 +821,125 @@
     ]
    ]
   }
+ },
+ "vocab": {
+  "id": "sagu-field",
+  "name": "Sagu Field Notes",
+  "prefix": "R-FLD",
+  "build": "build 0003",
+  "branch": "inc-1-offline-forms",
+  "entity": "FormSync",
+  "page": "ChecklistForm",
+  "units": [
+   [
+    "SU-02",
+    "Tank 2"
+   ],
+   [
+    "SU-01",
+    "Pump 1"
+   ],
+   [
+    "SS-01",
+    "Jetty"
+   ],
+   [
+    "SS-02",
+    "Gate"
+   ]
+  ],
+  "words": [
+   [
+    "cost variance dashboard",
+    "field inspection board"
+   ],
+   [
+    "variance table",
+    "checklist form"
+   ],
+   [
+    "cost lines",
+    "check items"
+   ],
+   [
+    "cost line",
+    "check item"
+   ],
+   [
+    "variances",
+    "open items"
+   ],
+   [
+    "variance",
+    "open item"
+   ],
+   [
+    "budgets",
+    "checklists"
+   ],
+   [
+    "budget",
+    "checklist"
+   ],
+   [
+    "forecasts",
+    "findings"
+   ],
+   [
+    "forecasting",
+    "checking"
+   ],
+   [
+    "forecast",
+    "finding"
+   ],
+   [
+    "packages",
+    "sites"
+   ],
+   [
+    "package",
+    "site"
+   ],
+   [
+    "alerts",
+    "flags"
+   ],
+   [
+    "alert",
+    "flag"
+   ],
+   [
+    "overruns",
+    "misses"
+   ],
+   [
+    "overrun",
+    "miss"
+   ],
+   [
+    "EAC",
+    "completion"
+   ],
+   [
+    "spend",
+    "time on site"
+   ],
+   [
+    "yard",
+    "field"
+   ],
+   [
+    "cost words",
+    "field words"
+   ]
+  ],
+  "board": "Inspection flows",
+  "frames": [
+   "Site list",
+   "Checklist form",
+   "Sync drawer"
+  ],
+  "ref": "REF-01 Paper checklist scan"
  }
 }
