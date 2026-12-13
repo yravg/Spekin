@@ -95,7 +95,7 @@ export const SCREENS: Screen[] = [
   { n: 'S73', name: 'Design canvas: Before / After frame pair', kw: 'design canvas before after pair compare screenshot frame switch', open: null, after: true },
   { n: 'S74', name: 'Design canvas: NEW / PARTIAL marks and notes layer', kw: 'design canvas marks annotations notes new partial feature id layer', open: null, after: true },
   { n: 'S75', name: 'Design canvas: comment threads on a frame', kw: 'design canvas comments threads reply resolve revision review', open: null, after: true },
-  { n: 'S76', name: 'Samples-only Home: the demo projects, read only', kw: 'samples only home demo projects read only access aside bot', open: '/?as=samples', after: true, sample: true },
+  { n: 'S77', name: 'Samples-only Home: the demo projects, read only', kw: 'samples only home demo projects read only access aside bot', open: '/?as=samples', after: true, sample: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];

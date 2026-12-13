@@ -510,7 +510,7 @@ describe('a person added as "Samples only" (item 92)', () => {
     },
   );
 
-  // S76 (13 Dec 2026): a samples person's Home is the demo projects strip, so the click path Enrico hit can be tested.
+  // S77 (13 Dec 2026): a samples person's Home is the demo projects strip, so the click path Enrico hit can be tested.
   it('opens the samples Home at / and /spekin (200), while its real-project reads stay 403', async () => {
     const cookie = await signInBot();
     for (const path of ['/', '/spekin']) expect([path, (await ask(path, page(cookie))).status]).toEqual([path, 200]);

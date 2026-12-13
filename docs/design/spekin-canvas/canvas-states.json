@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "7f9ca5ca301688ce",
+    "hash": "1b46c153c4c2df4f",
     "screen": "S58",
     "features": [
       "F619",
@@ -33043,7 +33043,7 @@
         "feature": "F620"
       },
       {
-        "does": "Opens S76 Samples-only Home: the demo projects, read only; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "does": "Opens S77 Samples-only Home: the demo projects, read only; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -37339,9 +37339,9 @@
     "later": []
   },
   {
-    "board": "S76-samples-home.dc.html",
-    "hash": "9368aab8067648e5",
-    "screen": "S76",
+    "board": "S77-samples-home.dc.html",
+    "hash": "d6980c7cf67e7e5c",
+    "screen": "S77",
     "features": [
       "F713",
       "F714",

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// S76 (13 Dec 2026, item 92 follow-up): a samples-only person's Home shows the seven demo cards and nothing of
+// S77 (13 Dec 2026, item 92 follow-up): a samples-only person's Home shows the seven demo cards and nothing of
 // anyone's real work: no real project name or count, no composer, New project, Link a folder or card menu.
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -51,11 +51,11 @@ async function open(path: string, scope: 'full' | 'samples') {
 }
 const names = () => [...container.querySelectorAll('[data-demos] .int-card .int-cn')].map((b) => b.firstChild?.textContent);
 
-describe('S76 samples-only Home', () => {
+describe('S77 samples-only Home', () => {
   it('lists exactly the seven demo projects and nothing real', async () => {
     fetched.mockClear();
     await open('/', 'samples');
-    expect(container.querySelector('[data-screen="S76"]')).not.toBeNull();
+    expect(container.querySelector('[data-screen="S77"]')).not.toBeNull();
     expect(container.querySelector('[data-screen="S27"]')).toBeNull();
     expect(names()).toEqual(['Meranti Yard', 'Kenari Fleet', 'Bakau Permits', 'Pelita Clinic', 'Rawa Warehouse', 'Tembaga Quote', 'Sagu Field Notes']);
     expect(container.querySelectorAll('.int-card')).toHaveLength(7);
@@ -85,7 +85,7 @@ describe('S76 samples-only Home', () => {
   it('keeps S27 for a full person', async () => {
     await open('/', 'full');
     expect(container.querySelector('[data-screen="S27"]')).not.toBeNull();
-    expect(container.querySelector('[data-screen="S76"]')).toBeNull();
+    expect(container.querySelector('[data-screen="S77"]')).toBeNull();
   });
 });
 

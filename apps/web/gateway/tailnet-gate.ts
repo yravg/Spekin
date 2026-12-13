@@ -77,7 +77,7 @@ export type PersonScope = 'full' | 'samples';
 /** The sample projects a "samples" person may read: Meranti Yard, Meranti Live and every demo card (13 Dec 2026).
  *  One list, SAMPLE_PROJECT_IDS in @spekin/sample; SAMPLE_PROJECTS in crates/spekin-core/src/people.rs is tested against it. */
 export const SAMPLE_PROJECTS: readonly string[] = SAMPLE_PROJECT_IDS;
-/** A "samples" person's Home (S76, 13 Dec 2026): / draws the demo projects only and reads nothing from the server. */
+/** A "samples" person's Home (S77, 13 Dec 2026): / draws the demo projects only and reads nothing from the server. */
 export const SAMPLES_HOME = '/';
 const isSample = (id: string | null | undefined) => (SAMPLE_PROJECTS as readonly string[]).includes(id ?? '');
 
@@ -225,7 +225,7 @@ function samplesOnly(url: string, reads: boolean): Verdict {
   }
   if (!openToAll(url)) return no;
   if (isCode(path)) return { go: true };
-  // S76: Home is the demo projects strip (the page and app code only; its real-project reads stay 403).
+  // S77: Home is the demo projects strip (the page and app code only; its real-project reads stay 403).
   if (path === SAMPLES_HOME || path === '/spekin') return { go: true };
   const [p, id] = path.slice(1).split('/');
   return p === 'p' && isSample(id) ? { go: true } : no;

@@ -3,13 +3,13 @@ import { sampleData } from '../data/source';
 import { IntakeIcon } from './IntakeIcon';
 import { ProjectCard } from './ProjectsHome';
 
-// S76 Samples-only Home (13 Dec 2026, item 92 follow-up). Board: docs/design/spekin-canvas/project/S76-samples-home.dc.html.
+// S77 Samples-only Home (13 Dec 2026, item 92 follow-up). Board: docs/design/spekin-canvas/project/S77-samples-home.dc.html.
 // A person whose access is Samples only lands here: the Demo projects strip and nothing else. It names and counts no
 // real project, has no composer, New project, Link a folder or card menu, and reads nothing from the server.
 export function SamplesHome() {
   const navigate = useNavigate();
   return (
-    <div className="ap-root" data-screen="S76">
+    <div className="ap-root" data-screen="S77">
       <div className="int-app">
         <header className="sp-top">
           <span className="sp-mark" aria-hidden="true">

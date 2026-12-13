@@ -96,12 +96,12 @@
    "title": "S28 · Reference intake: drop, pick, paste screenshots",
    "is_interactive": true
   },
-  "S76-samples-home.dc.html": {
+  "S77-samples-home.dc.html": {
    "x": 0,
    "y": 39076,
    "w": 1900,
    "h": 1500,
-   "title": "S76 · Samples-only Home: the demo projects, read only",
+   "title": "S77 · Samples-only Home: the demo projects, read only",
    "is_interactive": true
   },
   "S29-frames-canvas.dc.html": {
@@ -469,7 +469,7 @@
   "S06-pitch.dc.html",
   "S27-projects.dc.html",
   "S28-reference-intake.dc.html",
-  "S76-samples-home.dc.html",
+  "S77-samples-home.dc.html",
   "S29-frames-canvas.dc.html",
   "S31-alternatives.dc.html",
   "S07-spec-depth.dc.html",
