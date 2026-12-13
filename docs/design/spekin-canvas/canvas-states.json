@@ -34174,6 +34174,2273 @@
     ]
   },
   {
+    "board": "S60-live-stages.dc.html",
+    "hash": "97b15cc76e466f67",
+    "screen": "S60",
+    "features": [
+      "F636",
+      "F637",
+      "F638",
+      "F639",
+      "F640",
+      "F641",
+      "F642",
+      "F643",
+      "F644",
+      "F645",
+      "F646",
+      "F647",
+      "F101",
+      "F103",
+      "F106",
+      "F107",
+      "F109",
+      "F111",
+      "F112",
+      "F114",
+      "F115",
+      "F619",
+      "F620",
+      "F624"
+    ],
+    "states": [
+      {
+        "state": "front",
+        "entry": "Home › Meranti Yard › 04 Frontend › C-04.",
+        "data": "GET /api/projects/{id}/contracts (contracts, checks, evidence, gate); GET stages."
+      },
+      {
+        "state": "states",
+        "entry": "Home › Meranti Yard › 05 Backend (no contracts yet).",
+        "data": "GET contracts → [] / pending / 503."
+      },
+      {
+        "state": "deploy",
+        "entry": "Home › Meranti Yard › 08 Deployment.",
+        "data": "POST live/check on open; GET summary, GET releases (version tags)."
+      },
+      {
+        "state": "site",
+        "entry": "08 Deployment › Set status….",
+        "data": "live/check: up 2 s, down after 10 s; PUT live/override { until, note }."
+      },
+      {
+        "state": "push",
+        "entry": "08 Deployment › Push….",
+        "data": "GET git (ahead, outgoing); POST git/push { branch, ahead }."
+      },
+      {
+        "state": "gone",
+        "entry": "08 Deployment, linked folder moved.",
+        "data": "GET link (present: false)."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S60; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Spec from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Frontend contracts from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Asks your agent to run every check of this stage on the current commit; each result is stored as evidence with its commit, time and log",
+        "feature": "F640"
+      },
+      {
+        "does": "Opens the accepted tickets in Specification that these contracts come from",
+        "feature": "F637"
+      },
+      {
+        "does": "Unfolds C-01: its checks, their owner lane and the latest evidence with its log",
+        "feature": "F638"
+      },
+      {
+        "does": "Unfolds C-02: its checks, their owner lane and the latest evidence with its log",
+        "feature": "F638"
+      },
+      {
+        "does": "Unfolds C-03: its checks, their owner lane and the latest evidence with its log",
+        "feature": "F638"
+      },
+      {
+        "does": "Folds C-04: its checks, their owner lane and the latest evidence with its log",
+        "feature": "F638"
+      },
+      {
+        "does": "Opens the whole log of this run (kept up to 256 KB) in a side panel",
+        "feature": "F639"
+      },
+      {
+        "does": "Puts the failed check and its log into this stage’s chat as context; nothing runs until you send",
+        "feature": "F639"
+      },
+      {
+        "does": "Asks your agent to run the three checks of C-04 on the current commit; the result is stored as new evidence",
+        "feature": "F640"
+      },
+      {
+        "does": "Unfolds C-05: its checks, their owner lane and the latest evidence with its log",
+        "feature": "F638"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S60; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Spec from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Backend contracts from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Asks your agent to run every check of this stage on the current commit; each result is stored as evidence with its commit, time and log",
+        "feature": "F640"
+      },
+      {
+        "does": "Opens the accepted tickets in Specification that these contracts come from",
+        "feature": "F637"
+      },
+      {
+        "does": "Opens the ticket breakdown proposal in Specification; accepting it writes the tickets and their contracts",
+        "feature": "F642"
+      },
+      {
+        "does": "Reads the contracts again (GET /api/projects/{id}/contracts)",
+        "feature": "F642"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S60; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Releases from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Live site from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Opens the notes of the newest release, read from its tag message",
+        "feature": "F645"
+      },
+      {
+        "does": "Opens the linked folder in Finder",
+        "feature": "F645"
+      },
+      {
+        "does": "Checks the live site once more (one request, 10 s): up, slow (over 2 s) or down",
+        "feature": "F643"
+      },
+      {
+        "does": "Opens the manual status: Planned maintenance with an end time and a note; it shows as an override until you clear it",
+        "feature": "F644"
+      },
+      {
+        "does": "Commits the folder’s changes with your message; Spekin may also commit for a task you gave it. Nothing leaves this computer",
+        "feature": "F646"
+      },
+      {
+        "does": "Opens the push confirm: nothing is pushed until you press Push in it; never forced",
+        "feature": "F646"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S60; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Releases from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Live site from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Clears the override; the status comes from the live check again",
+        "feature": "F644"
+      },
+      {
+        "does": "Shows Planned maintenance instead of Down until the end time",
+        "feature": "F644"
+      },
+      {
+        "does": "Saves the override; it ends by itself at the end time",
+        "feature": "F644"
+      },
+      {
+        "does": "Closes without a change",
+        "feature": "F644"
+      },
+      {
+        "does": "Opens Link a folder for this project; nothing is copied",
+        "feature": "F645"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S60; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Releases from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Live site from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Opens the notes of the newest release, read from its tag message",
+        "feature": "F645"
+      },
+      {
+        "does": "Opens the linked folder in Finder",
+        "feature": "F645"
+      },
+      {
+        "does": "Checks the live site once more (one request, 10 s): up, slow (over 2 s) or down",
+        "feature": "F643"
+      },
+      {
+        "does": "Opens the manual status: Planned maintenance with an end time and a note; it shows as an override until you clear it",
+        "feature": "F644"
+      },
+      {
+        "does": "Commits the folder’s changes with your message; Spekin may also commit for a task you gave it. Nothing leaves this computer",
+        "feature": "F646"
+      },
+      {
+        "does": "Opens the push confirm: nothing is pushed until you press Push in it; never forced",
+        "feature": "F646"
+      },
+      {
+        "does": "Closes the dialog; nothing is pushed",
+        "feature": "F646"
+      },
+      {
+        "does": "Pushes exactly the 2 commits shown to origin/main (POST git/push with the count); refuses if the count changed",
+        "feature": "F646"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S60; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Releases from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Live site from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Opens Choose in Finder; only a folder with the same repository is accepted",
+        "feature": "F647"
+      },
+      {
+        "does": "Removes the link record; the folder itself is never touched",
+        "feature": "F647"
+      },
+      {
+        "does": "Opens the notes of the newest release, read from its tag message",
+        "feature": "F645"
+      },
+      {
+        "does": "Opens the linked folder in Finder; off while it is not at its path",
+        "feature": "F647"
+      },
+      {
+        "does": "Checks the live site once more (one request, 10 s): up, slow (over 2 s) or down",
+        "feature": "F643"
+      },
+      {
+        "does": "Opens the manual status: Planned maintenance with an end time and a note; it shows as an override until you clear it",
+        "feature": "F644"
+      },
+      {
+        "does": "Off until you relink the folder: there is nothing to commit in",
+        "feature": "F647"
+      },
+      {
+        "does": "Off until you relink the folder: there is nothing to push from",
+        "feature": "F647"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S61-phone-tabs.dc.html",
+    "hash": "bbdfb67b96800eff",
+    "screen": "S61",
+    "features": [
+      "F648",
+      "F649",
+      "F650",
+      "F651",
+      "F652",
+      "F653",
+      "F344",
+      "F356",
+      "F544"
+    ],
+    "states": [
+      {
+        "state": "spec",
+        "entry": "Phone 390 › Meranti Yard › Specification.",
+        "data": "GET spec (accepted r3)."
+      },
+      {
+        "state": "tickets",
+        "entry": "Phone 390 › Planning › Tickets › T-07.",
+        "data": "GET tickets (breakdown r2)."
+      },
+      {
+        "state": "export",
+        "entry": "Phone 390 › Specification › Export › Prepare export.",
+        "data": "GET export list (accepted only); POST export."
+      },
+      {
+        "state": "states",
+        "entry": "Phone 390 › Tickets (none) / Spec (loading) / Export (server down).",
+        "data": "GET → [] / pending / error."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Today: shows Frames; every tab maps to the frame list on a phone (F-11)",
+        "feature": "F344"
+      },
+      {
+        "does": "Today: shows Style; every tab maps to the frame list on a phone (F-11)",
+        "feature": "F344"
+      },
+      {
+        "does": "Today: shows Review; every tab maps to the frame list on a phone (F-11)",
+        "feature": "F344"
+      },
+      {
+        "does": "Today: shows Hand off; every tab maps to the frame list on a phone (F-11)",
+        "feature": "F344"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Opens the outline of the spec as a bottom sheet",
+        "feature": "F649"
+      },
+      {
+        "does": "Shows Spec in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Records in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Export in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Frames in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Opens the outline of the spec as a bottom sheet",
+        "feature": "F649"
+      },
+      {
+        "does": "Scrolls the spec to section 1",
+        "feature": "F649"
+      },
+      {
+        "does": "Scrolls the spec to section 2",
+        "feature": "F649"
+      },
+      {
+        "does": "Scrolls the spec to section 3",
+        "feature": "F649"
+      },
+      {
+        "does": "Scrolls the spec to section 4",
+        "feature": "F649"
+      },
+      {
+        "does": "Shows Spec in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Records in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Export in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Frames in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Opens ticket T-07: its criteria, contract and status",
+        "feature": "F650"
+      },
+      {
+        "does": "Opens ticket T-08: its criteria, contract and status",
+        "feature": "F650"
+      },
+      {
+        "does": "Opens ticket T-05: its criteria, contract and status",
+        "feature": "F650"
+      },
+      {
+        "does": "Opens ticket T-06: its criteria, contract and status",
+        "feature": "F650"
+      },
+      {
+        "does": "Opens ticket T-09: its criteria, contract and status",
+        "feature": "F650"
+      },
+      {
+        "does": "Shows Interview in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Decisions in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Pitch in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Tickets in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Back to the ticket list",
+        "feature": "F650"
+      },
+      {
+        "does": "Opens 04 Frontend at contract C-04",
+        "feature": "F650"
+      },
+      {
+        "does": "Shows Interview in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Decisions in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Pitch in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Tickets in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Builds the zip from the 4 accepted revisions; drafts never leave Spekin",
+        "feature": "F651"
+      },
+      {
+        "does": "Shows Spec in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Records in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Export in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Frames in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Builds the zip from the 4 accepted revisions; drafts never leave Spekin",
+        "feature": "F651"
+      },
+      {
+        "does": "Downloads the zip to this phone",
+        "feature": "F651"
+      },
+      {
+        "does": "Opens the phone’s share sheet with the zip",
+        "feature": "F651"
+      },
+      {
+        "does": "Shows Spec in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Records in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Export in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Frames in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Opens the breakdown proposal; accepting it writes the tickets",
+        "feature": "F652"
+      },
+      {
+        "does": "Shows Interview in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Decisions in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Pitch in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Tickets in Planning; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Shows Spec in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Records in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Export in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Frames in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F544"
+      },
+      {
+        "does": "Opens the stage list as a bottom sheet; a stage opens on its last tab",
+        "feature": "F356"
+      },
+      {
+        "does": "Loads the export list again",
+        "feature": "F652"
+      },
+      {
+        "does": "Shows Spec in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Records in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Export in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      },
+      {
+        "does": "Shows Frames in Specification; the link keeps the tab (?artifact=)",
+        "feature": "F648"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S62-sign-in-gate.dc.html",
+    "hash": "d72e76197ff48377",
+    "screen": "S62",
+    "features": [
+      "F654",
+      "F655",
+      "F656",
+      "F657",
+      "F658",
+      "F659",
+      "F660",
+      "F541",
+      "F619",
+      "F620",
+      "F624"
+    ],
+    "states": [
+      {
+        "state": "sign",
+        "entry": "Another device › the Spekin address.",
+        "data": "POST /api/session { email, code } (hash compare, rate limit)."
+      },
+      {
+        "state": "wrong",
+        "entry": "Sign in › a wrong code.",
+        "data": "POST /api/session → 401, tries left."
+      },
+      {
+        "state": "out",
+        "entry": "Owner pressed New code or Pause › your open tab.",
+        "data": "Any request → 401 signed_out; POST /api/session pending."
+      },
+      {
+        "state": "people",
+        "entry": "Settings › People and access (owner, on this computer).",
+        "data": "GET/POST/PATCH/DELETE /api/people (owner only)."
+      },
+      {
+        "state": "phone",
+        "entry": "Phone 390 › the Spekin address.",
+        "data": "Same as Sign in."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Checks the e-mail and code on the server; a match opens Spekin, anything else stays here with the same message",
+        "feature": "F655"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Checks the e-mail and code on the server; a match opens Spekin, anything else stays here with the same message",
+        "feature": "F655"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Checks the e-mail and code on the server; a match opens Spekin, anything else stays here with the same message",
+        "feature": "F655"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Copies this screen's link with r=S62; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Adds the e-mail to the list and shows their code once",
+        "feature": "F657"
+      },
+      {
+        "does": "Copies the code; give it to the person yourself (chat, in person). Spekin never e-mails it",
+        "feature": "F659"
+      },
+      {
+        "does": "Closes; the code cannot be shown again, only replaced",
+        "feature": "F659"
+      },
+      {
+        "does": "Makes a new code for rina@meranti.example, shown to you once to copy; the old code and every session of rina@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops rina@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes rina@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for budi@meranti.example, shown to you once to copy; the old code and every session of budi@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops budi@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes budi@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for tono@meranti.example, shown to you once to copy; the old code and every session of tono@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Stops tono@meranti.example from signing in and signs them out now",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes tono@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Makes a new code for sari@meranti.example, shown to you once to copy; the old code and every session of sari@meranti.example stop at once",
+        "feature": "F658"
+      },
+      {
+        "does": "Lets sari@meranti.example sign in again",
+        "feature": "F658"
+      },
+      {
+        "does": "Removes sari@meranti.example from the list after you confirm",
+        "feature": "F658"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Checks the e-mail and code on the server; a match opens Spekin, anything else stays here with the same message",
+        "feature": "F655"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F541"
+      },
+      {
+        "does": "Checks the e-mail and code on the server; a match opens Spekin, anything else stays here with the same message",
+        "feature": "F655"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S63-planning-interview.dc.html",
+    "hash": "1310074c6f95fa6e",
+    "screen": "S63",
+    "features": [
+      "F661",
+      "F662",
+      "F663",
+      "F664",
+      "F665",
+      "F666",
+      "F667",
+      "F668",
+      "F669",
+      "F670",
+      "F101",
+      "F103",
+      "F106",
+      "F107",
+      "F109",
+      "F111",
+      "F112",
+      "F114",
+      "F115",
+      "F619",
+      "F620",
+      "F624",
+      "F636"
+    ],
+    "states": [
+      {
+        "state": "start",
+        "entry": "New project › Start planning.",
+        "data": "GET planning (no PRD, no answers)."
+      },
+      {
+        "state": "ask",
+        "entry": "Planning › Start the interview › question 5.",
+        "data": "POST planning/answer { q, answer | skip }; GET next question."
+      },
+      {
+        "state": "wait",
+        "entry": "Planning › Accept (question 6 pending / agent missing).",
+        "data": "Run pending; run failed (no agent)."
+      },
+      {
+        "state": "prd",
+        "entry": "Planning › Enough, write the PRD.",
+        "data": "POST planning/prd → prd.md r1; GET decisions."
+      },
+      {
+        "state": "hand",
+        "entry": "The PRD › Accept PRD r1.",
+        "data": "POST accept prd r1 → spec draft proposal; GET stages."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S63; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Idea from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Decisions from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Asks question 1; your agent prepares it from the idea and the domain",
+        "feature": "F661"
+      },
+      {
+        "does": "Opens the idea text to change it before the first question",
+        "feature": "F661"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S63; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Idea from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Decisions from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Stops the interview, lists what is still open, then writes the PRD from the decisions so far (Indonesian: Cukup, buat PRD)",
+        "feature": "F664"
+      },
+      {
+        "does": "Uses “CSV only” as the answer",
+        "feature": "F662"
+      },
+      {
+        "does": "Uses “CSV, XLSX and PDF” as the answer",
+        "feature": "F662"
+      },
+      {
+        "does": "Writes decision D-005 with the question, the answer, the other answers and the time; the next question follows",
+        "feature": "F662"
+      },
+      {
+        "does": "Puts the recommendation in the box so you can change it first",
+        "feature": "F662"
+      },
+      {
+        "does": "Records it as an open question in the PRD; nothing is decided",
+        "feature": "F662"
+      },
+      {
+        "does": "Opens D-001 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-002 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-003 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens OQ-01 in the open questions",
+        "feature": "F665"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S63; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Idea from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Decisions from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Stops the interview, lists what is still open, then writes the PRD from the decisions so far (Indonesian: Cukup, buat PRD)",
+        "feature": "F664"
+      },
+      {
+        "does": "Stops this question; your answers so far stay saved",
+        "feature": "F667"
+      },
+      {
+        "does": "Asks for question 6 again",
+        "feature": "F667"
+      },
+      {
+        "does": "Opens Models and usage (S36) to pick or check an agent",
+        "feature": "F667"
+      },
+      {
+        "does": "Opens D-001 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-002 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-003 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens OQ-01 in the open questions",
+        "feature": "F665"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S63; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Idea from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Decisions from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Accepts r1: Planning becomes Ready and Specification gets a draft from it to review",
+        "feature": "F668"
+      },
+      {
+        "does": "Puts the PRD into the chat as context; the change becomes r2 for you to accept",
+        "feature": "F668"
+      },
+      {
+        "does": "Reopens the interview at question 6; the PRD is written again when you stop",
+        "feature": "F668"
+      },
+      {
+        "does": "Opens D-001 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-002 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-003 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens OQ-01 in the open questions",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-005 in the decision log",
+        "feature": "F666"
+      },
+      {
+        "does": "Goes back to the previous screen in this tab; drafts stay saved",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state",
+        "feature": "F103"
+      },
+      {
+        "does": "Copies this screen's link with r=S63; opening it, or a reload, shows this screen",
+        "feature": "F624"
+      },
+      {
+        "does": "Stars this screen: it shows first under Favourites in Cmd/Ctrl+K",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens the increment picker: which feature increment the stages describe",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens the accepted spec revision and its history (S07); never edits it",
+        "feature": "F103"
+      },
+      {
+        "does": "Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap",
+        "feature": "F111"
+      },
+      {
+        "does": "Opens the Agent Inbox: running jobs and approvals, beside the work, never over it",
+        "feature": "F109"
+      },
+      {
+        "does": "Shows the UI in English",
+        "feature": "F115"
+      },
+      {
+        "does": "Shows the UI in Bahasa Indonesia",
+        "feature": "F115"
+      },
+      {
+        "does": "Switches to Planning; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Specification; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Design; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Frontend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Backend; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Integration; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Testing; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Switches to Deployment; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text",
+        "feature": "F636"
+      },
+      {
+        "does": "Opens the stage inspector: what this stage still needs, read from the same data as the stage bar",
+        "feature": "F101"
+      },
+      {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
+        "does": "Lists earlier chats of this stage",
+        "feature": "F114"
+      },
+      {
+        "does": "Starts a new chat in this stage; the context list is kept",
+        "feature": "F114"
+      },
+      {
+        "does": "Collapses the chat panel; the board keeps its viewport",
+        "feature": "F114"
+      },
+      {
+        "does": "Removes Idea from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Removes Decisions from the next run's context",
+        "feature": "F106"
+      },
+      {
+        "does": "Adds a frame, artifact, requirement or reference to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Attaches a PNG, JPEG or WebP the user picked; nothing is read without a file choice",
+        "feature": "F114"
+      },
+      {
+        "does": "Inserts an artifact reference and adds it to the context list",
+        "feature": "F106"
+      },
+      {
+        "does": "Opens the model source picker: Hosted, BYOK, Local agent (deferred); provider, model, limits, billing source",
+        "feature": "F107"
+      },
+      {
+        "does": "Sends the message with exactly the listed context; a paid run reserves its maximum first",
+        "feature": "F114"
+      },
+      {
+        "does": "Opens 02 Specification on the draft made from PRD r1",
+        "feature": "F670"
+      },
+      {
+        "does": "Opens prd.md r1, read-only, with its decisions",
+        "feature": "F670"
+      },
+      {
+        "does": "Opens D-001 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-002 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-003 in the decision log",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens OQ-01 in the open questions",
+        "feature": "F665"
+      },
+      {
+        "does": "Opens D-005 in the decision log",
+        "feature": "F666"
+      }
+    ],
+    "later": []
+  },
+  {
     "board": "T01-tablet-phone.dc.html",
     "hash": "837a8ffebe3843ff",
     "screen": "T01",

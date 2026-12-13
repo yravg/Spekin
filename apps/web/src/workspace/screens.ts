@@ -75,6 +75,11 @@ export const SCREENS: Screen[] = [
   { n: 'S58', name: 'Screen chip, favourite star and floating window', kw: 'screen number chip favourite star floating window dock link', open: M + '/planning?artifact=decisions', after: true },
   // Added after the canvas (owner feedback, 12 Dec 2026). Built 13 Dec; in live mode it opens from a linked folder's card or Recent.
   { n: 'S59', name: 'Linked project: stages, files, tasks and Deployment', kw: 'linked folder project stages files tasks deployment release push relink', open: '/l/meranti-site', after: true, sample: true },
+  // Added after the canvas (live app audit, 12 Dec 2026; owner decisions 13 Dec). Drawn on S60 to S63; they open once built and approved.
+  { n: 'S60', name: 'Live stages 04 to 08 for real projects', kw: 'live stages frontend backend integration testing deployment contracts evidence release tag site check push', open: null, after: true },
+  { n: 'S61', name: 'Phone tabs: Spec, Tickets and Export', kw: 'phone mobile tabs spec tickets export', open: null, after: true },
+  { n: 'S62', name: 'Sign-in gate: e-mail and code, people and access', kw: 'sign in gate login email code people access passcode', open: null, after: true },
+  { n: 'S63', name: 'Planning for real projects: the PRD interview', kw: 'planning prd interview questions decisions real project', open: null, after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];

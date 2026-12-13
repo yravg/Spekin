@@ -407,6 +407,38 @@
    "h": 1599,
    "title": "S57 · Live: tablet and phone",
    "is_interactive": true
+  },
+  "S60-live-stages.dc.html": {
+   "x": 0,
+   "y": 113063,
+   "w": 1900,
+   "h": 2524,
+   "title": "S60 · Live stages 04 to 08 for real projects",
+   "is_interactive": true
+  },
+  "S61-phone-tabs.dc.html": {
+   "x": 2020,
+   "y": 113063,
+   "w": 1900,
+   "h": 1645,
+   "title": "S61 · Phone tabs: Spec, Tickets and Export",
+   "is_interactive": true
+  },
+  "S62-sign-in-gate.dc.html": {
+   "x": 0,
+   "y": 115707,
+   "w": 1900,
+   "h": 1814,
+   "title": "S62 · Sign-in gate: e-mail and code, people and access",
+   "is_interactive": true
+  },
+  "S63-planning-interview.dc.html": {
+   "x": 2020,
+   "y": 115707,
+   "w": 1900,
+   "h": 2199,
+   "title": "S63 · Planning for real projects: the PRD interview",
+   "is_interactive": true
   }
  },
  "order": [
@@ -459,7 +491,11 @@
   "S54-live-element-edit.dc.html",
   "S55-live-style.dc.html",
   "S56-live-handoff.dc.html",
-  "S57-live-devices.dc.html"
+  "S57-live-devices.dc.html",
+  "S60-live-stages.dc.html",
+  "S61-phone-tabs.dc.html",
+  "S62-sign-in-gate.dc.html",
+  "S63-planning-interview.dc.html"
  ],
  "notes": {
   "t0": {
@@ -578,6 +614,13 @@
    "x": 0,
    "y": 102792,
    "text": "Spekin live mode (captured)",
+   "kind": "title1",
+   "maxW": 1600
+  },
+  "t17": {
+   "x": 0,
+   "y": 112763,
+   "text": "Real projects: stages, phone tabs, sign-in and the PRD interview",
    "kind": "title1",
    "maxW": 1600
   }
