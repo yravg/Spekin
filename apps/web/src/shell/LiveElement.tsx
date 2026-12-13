@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChatFrame } from '../data/chat';
 import { readTarget, type PickedElement } from '../data/frame-edit';
 import { Btn } from '../ui/Button';
-import { SANDBOX } from './live-frame';
+import { PAGE, SANDBOX } from './live-frame';
 
 // The Preview of one page, with S32's element picking (card OD-A4). Picking uses the selection bridge
 // the engine adds to a page on request (`?odPreviewBridge=selection`, as OpenDesign's file viewer asks
@@ -47,6 +47,22 @@ export function LivePreview({
   }, [picking, src, frame.path]);
   const mine = picking && bridged.of === src ? bridged : null;
 
+  // Fit to width (finding 7): a frame is drawn 1280 wide; in a narrower work area the page keeps
+  // its 1280 px layout and is scaled down to the width there is, so nothing is cut at either edge.
+  const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => el.clientWidth && setRoom({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const scale = room && room.w < PAGE.w ? room.w / PAGE.w : 1;
+  const fit = scale < 1 && room ? { width: PAGE.w + 'px', height: Math.ceil(room.h / scale) + 'px', transform: 'scale(' + scale + ')' } : undefined;
+  const fitClass = fit ? 'fit' : undefined;
+
   const ask = () => page.current?.contentWindow?.postMessage({ type: 'od:comment-mode', enabled: true, mode: 'picker' }, '*');
   useEffect(() => {
     if (!picking) return;
@@ -62,6 +78,8 @@ export function LivePreview({
     return () => window.removeEventListener('message', heard);
   }, [picking, src]);
 
+  // The bridge measures in the page's own pixels; the outline and the ask box are drawn in ours.
+  const shown = (at: PickedElement['position']) => ({ x: at.x * scale, y: at.y * scale, width: at.width * scale, height: at.height * scale });
   const close = () => {
     setPicked(null);
     setWords('');
@@ -74,7 +92,7 @@ export function LivePreview({
   // Below the element when there is room, else above it, always inside the preview.
   const place = () => {
     const room = { w: box.current?.clientWidth || 800, h: box.current?.clientHeight || 600 };
-    const at = element!.position;
+    const at = shown(element!.position);
     const below = at.y + at.height + 8;
     const top = below + ASK.h <= room.h ? below : at.y - ASK.h - 8;
     const inside = (v: number, max: number) => Math.max(8, Math.min(v, max));
@@ -84,9 +102,9 @@ export function LivePreview({
   return (
     <div className="ap-live-preview" ref={box}>
       {mine?.html ? (
-        <iframe key={'pick ' + src} ref={page} title={'Preview of ' + frame.title} sandbox={SANDBOX} srcDoc={mine.html} onLoad={ask} />
+        <iframe key={'pick ' + src} ref={page} className={fitClass} style={fit} title={'Preview of ' + frame.title} sandbox={SANDBOX} srcDoc={mine.html} onLoad={ask} />
       ) : (
-        <iframe key={src} ref={page} title={'Preview of ' + frame.title} sandbox={SANDBOX} src={src} />
+        <iframe key={src} ref={page} className={fitClass} style={fit} title={'Preview of ' + frame.title} sandbox={SANDBOX} src={src} />
       )}
       {mine?.error ? (
         <p className="ap-live-pickhint bad" role="alert">
@@ -99,7 +117,7 @@ export function LivePreview({
       ) : null}
       {element ? (
         <>
-          <div className="ap-live-outline" aria-hidden="true" style={{ left: element.position.x + 'px', top: element.position.y + 'px', width: element.position.width + 'px', height: element.position.height + 'px' }} />
+          <div className="ap-live-outline" aria-hidden="true" style={{ left: shown(element.position).x + 'px', top: shown(element.position).y + 'px', width: shown(element.position).width + 'px', height: shown(element.position).height + 'px' }} />
           <div
             className="ap-live-ask"
             role="dialog"

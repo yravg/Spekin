@@ -170,5 +170,8 @@ export interface OdFile {
   size: number;
   /** Milliseconds. */
   mtime: number;
-  artifactManifest?: { title?: string };
+  /** The server infers a manifest for a plain page (`metadata.inferred`); its title is then only the file name. */
+  artifactManifest?: { title?: string; metadata?: { inferred?: boolean } };
+  /** The page's own `<title>`, decoded, on one line; only HTML files that have one (finding 9). */
+  pageTitle?: string;
 }

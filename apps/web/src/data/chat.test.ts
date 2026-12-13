@@ -459,6 +459,19 @@ describe('load', () => {
     },
   ];
 
+  it('names a frame by its manifest title, else the page title, else the file name (finding 9)', async () => {
+    const files: OdFile[] = [
+      // The server infers a manifest for a plain page; its title is the file name and does not count.
+      { ...html('01-planning.html', 1), pageTitle: 'Planning · shared stage layout', artifactManifest: { title: '01-planning.html', metadata: { inferred: true } } },
+      { ...html('02-spec.html', 2), pageTitle: 'Spec page', artifactManifest: { title: 'Specification' } },
+      { ...html('03-bare.html', 3), pageTitle: '   ' },
+      html('04-none.html', 4),
+    ];
+    const w = world({ messages: stored, files });
+    await w.chat.load();
+    expect(w.chat.state().frames.map((f) => f.title)).toEqual(['Planning · shared stage layout', 'Specification', '03-bare.html', '04-none.html']);
+  });
+
   it('shows the stored conversation, its steps, the frames and the credits', async () => {
     const w = world({ messages: stored, files: [html('b.html', 2), html('a.html', 1), html('.hidden.html', 3)] });
     await w.chat.load();

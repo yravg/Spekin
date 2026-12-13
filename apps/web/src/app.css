@@ -265,6 +265,8 @@ body { background: var(--ground); }
 .can-fh .dt.ok { color: var(--ok-ink); }
 .ap-live-pending { flex-wrap: wrap; gap: 8px 16px; }
 .ap-live-preview { position: relative; overflow: hidden; }
+/* Fit to width (finding 7): the 1280 px page scaled down to the work area, from its top left. */
+.ap-live-preview iframe.fit { position: absolute; top: 0; left: 0; flex: none; transform-origin: 0 0; }
 .ap-live-pickhint.bad { color: var(--danger); }
 .ap-live-pickhint { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow-2); pointer-events: none; }
 .ap-live-outline { position: absolute; border: 2px solid var(--accent); border-radius: 4px; pointer-events: none; }

@@ -129,6 +129,60 @@ async fn a_binary_file_comes_back_byte_for_byte_and_a_second_write_replaces_it()
 }
 
 #[tokio::test]
+async fn the_list_names_a_page_by_its_own_title() {
+    let data = tempfile::tempdir().expect("temp");
+    let app = app(data.path());
+    let base = project(&app, "gate").await;
+    write(&app, &base, "01-planning.html", PAGE).await;
+    write(
+        &app,
+        &base,
+        "02-spec.html",
+        "<!doctype html><title>\n  Spec &amp; scope &middot; r1\n</title><h1>x</h1>",
+    )
+    .await;
+    write(
+        &app,
+        &base,
+        "03-bare.html",
+        "<!doctype html><h1>No title</h1>",
+    )
+    .await;
+    write(
+        &app,
+        &base,
+        "04-empty.html",
+        "<!doctype html><title>  </title>",
+    )
+    .await;
+    write(
+        &app,
+        &base,
+        "05-late.html",
+        "<!doctype html><body><svg><title>Icon</title></svg></body>",
+    )
+    .await;
+    write(&app, &base, "notes.md", "<title>Not a page</title>").await;
+    let files = get(&app, &format!("{base}/files")).await.json();
+    let title = |name: &str| {
+        files["files"]
+            .as_array()
+            .expect("files")
+            .iter()
+            .find(|f| f["name"] == name)
+            .expect(name)
+            .get("pageTitle")
+            .cloned()
+    };
+    assert_eq!(title("01-planning.html"), Some(json!("Gate log")));
+    assert_eq!(title("02-spec.html"), Some(json!("Spec & scope \u{b7} r1")));
+    assert_eq!(title("03-bare.html"), None);
+    assert_eq!(title("04-empty.html"), None);
+    assert_eq!(title("05-late.html"), None);
+    assert_eq!(title("notes.md"), None);
+}
+
+#[tokio::test]
 async fn the_list_leaves_out_hidden_files_sidecars_build_folders_and_links() {
     let data = tempfile::tempdir().expect("temp");
     let app = app(data.path());
@@ -633,9 +687,23 @@ async fn uploads_keep_both_files_of_one_name_and_refuse_what_the_engine_refuses(
         "LIMIT_UNEXPECTED_FILE"
     );
     let thirteen: Vec<(&str, Option<&str>, &[u8])> = vec![("files", Some("n.txt"), b"x"); 13];
+    let too_many = multipart(&app, &upload, &thirteen).await;
+    assert_eq!(too_many.status, StatusCode::BAD_REQUEST);
+    // The refusal names the limit (finding 5): the sender knows what to split.
+    let refused = too_many.json();
     assert_eq!(
-        multipart(&app, &upload, &thirteen).await.status,
-        StatusCode::BAD_REQUEST
+        refused["error"]["message"],
+        "too many files: send files in the field \"files\", at most 12 files per upload"
+    );
+    assert_eq!(refused["error"]["details"]["mostFiles"], 12);
+    assert_eq!(
+        refused["error"]["details"]["legacyCode"],
+        "LIMIT_UNEXPECTED_FILE"
+    );
+    // A wrong field names the field the route reads, and its limit.
+    assert_eq!(
+        wrong.json()["error"]["message"],
+        "unexpected file field \"file\": send files in the field \"files\", at most 12 files per upload"
     );
     // Nothing of a refused upload stays.
     assert!(names(&app, &base).await.iter().all(|n| !n.starts_with('n')));
@@ -652,6 +720,22 @@ async fn uploads_keep_both_files_of_one_name_and_refuse_what_the_engine_refuses(
     .await;
     assert_eq!(one.status, StatusCode::OK, "{}", one.json());
     assert_eq!(one.json()["file"]["name"], "notes/yard.md");
+
+    // A batch sent to the write route is refused with its limit and field named (finding 5).
+    let batch: Vec<(&str, Option<&str>, &[u8])> = vec![("files", Some("m.png"), b"x"); 32];
+    let refused = multipart(&app, &format!("{base}/files"), &batch).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        refused.json()["error"]["message"],
+        "unexpected file field \"files\": send files in the field \"file\", at most 1 file per upload"
+    );
+    let two: Vec<(&str, Option<&str>, &[u8])> = vec![("file", Some("m.png"), b"x"); 2];
+    let refused = multipart(&app, &format!("{base}/files"), &two).await;
+    assert_eq!(
+        refused.json()["error"]["message"],
+        "too many files: send files in the field \"file\", at most 1 file per upload"
+    );
+    assert!(names(&app, &base).await.iter().all(|n| !n.starts_with('m')));
 }
 
 #[tokio::test]
@@ -719,6 +803,27 @@ async fn a_preview_url_serves_the_project_under_its_own_scope() {
             .starts_with("sandbox allow-scripts allow-forms;")
     );
     assert_eq!(page.header(header::CACHE_CONTROL), "no-store");
+    // The Design board asks how tall the page is: the page-size script goes at the top of the head,
+    // and nothing else changes (finding 8).
+    let sized = get(&app, &format!("/od{url}?v=1&spkPageSize=1")).await;
+    assert_eq!(sized.status, StatusCode::OK);
+    let text = String::from_utf8(sized.bytes.clone()).expect("text");
+    assert!(
+        text.starts_with("<!doctype html><html><head><script data-spk-page-size>"),
+        "{text}"
+    );
+    assert!(text.contains("spk:page-size"));
+    assert_eq!(
+        text.replacen(include_str!("../src/files/page-size.html"), "", 1),
+        PAGE
+    );
+    // Not for a stylesheet, and not without the ask.
+    let css_sized = get(
+        &app,
+        &format!("{base}/preview/{scope}/screens/site.css?spkPageSize=1"),
+    )
+    .await;
+    assert_eq!(css_sized.bytes, b"h1{}");
     // A sandboxed frame asks for its assets with `Origin: null`.
     let css = format!("{base}/preview/{scope}/screens/site.css");
     let asset = call(&app, Method::GET, &css, &[("origin", "null")], Vec::new()).await;

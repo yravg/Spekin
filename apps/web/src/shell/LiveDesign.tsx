@@ -13,7 +13,7 @@ import { Icon } from '../ui/Icon';
 import { Markdown } from '../ui/Markdown';
 import { Pill } from '../ui/Pill';
 import { ChatPanel } from './ChatPanel';
-import { CELL, PAGE, SANDBOX, ZOOM } from './live-frame';
+import { CELL, PAGE, SANDBOX, ZOOM, pageHeight, sizedSrc } from './live-frame';
 import { LivePreview } from './LiveElement';
 import { LiveReview } from './LiveReview';
 import { LiveTakes } from './LiveTakes';
@@ -182,16 +182,43 @@ function Frames({
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const rows = Math.ceil(frames.length / columns);
+  // Each page says how tall it is, so its thumbnail shows the whole page (finding 8). A height
+  // counts only from that frame's own window, and only for the address it was sent for.
+  const pages = useRef(new Map<string, HTMLIFrameElement>());
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const heard = (e: MessageEvent) => {
+      const height = pageHeight(e.data);
+      if (height === null) return;
+      for (const [src, page] of pages.current) {
+        if (page.contentWindow && e.source === page.contentWindow) {
+          setHeights((had) => (had[src] === height ? had : { ...had, [src]: height }));
+          return;
+        }
+      }
+    };
+    window.addEventListener('message', heard);
+    return () => window.removeEventListener('message', heard);
+  }, []);
+  const pageH = (f: ChatFrame) => heights[f.src] ?? PAGE.h;
+  // A row is as tall as its tallest frame.
+  const tops: number[] = [];
+  let top = GAP.top;
+  for (let i = 0; i < frames.length; i += columns) {
+    const row = frames.slice(i, i + columns);
+    row.forEach(() => tops.push(top));
+    top += Math.round(Math.max(...row.map(pageH)) * ZOOM) + GAP.head + GAP.y;
+  }
   return (
     <div className="ap-live-frames" ref={box}>
-      <div className="can-world" style={{ minHeight: GAP.top + rows * (CELL.h + GAP.head + GAP.y) + 'px' }}>
+      <div className="can-world" style={{ minHeight: top + 'px' }}>
         {frames.map((f, i) => (
           <div
             key={f.path}
             className={'can-fr draft' + (f.path === selected ? ' sel' : '')}
             data-frame={f.path}
-            style={{ left: GAP.left + (i % columns) * (CELL.w + GAP.x) + 'px', top: GAP.top + Math.floor(i / columns) * (CELL.h + GAP.head + GAP.y) + 'px', width: CELL.w + 'px' }}
+            data-page-height={pageH(f)}
+            style={{ left: GAP.left + (i % columns) * (CELL.w + GAP.x) + 'px', top: tops[i] + 'px', width: CELL.w + 'px' }}
           >
             <div className="can-fh">
               <b>{f.title}</b>
@@ -207,8 +234,20 @@ function Frames({
               ) : null}
               <IconBtn icon="eye" label={'Open ' + f.title} sm does={'Opens ' + f.path + ' in the Preview view'} feature="F105" onClick={() => onOpen(f.path)} />
             </div>
-            <div className="can-fb" style={{ width: CELL.w + 'px', height: CELL.h + 'px' }}>
-              <iframe key={f.src} className="ap-live-page" title={'Preview of ' + f.title} sandbox={SANDBOX} src={f.src} tabIndex={-1} style={{ width: PAGE.w + 'px', height: PAGE.h + 'px', transform: 'scale(' + ZOOM + ')' }} />
+            <div className="can-fb" style={{ width: CELL.w + 'px', height: Math.round(pageH(f) * ZOOM) + 'px' }}>
+              <iframe
+                key={f.src}
+                ref={(page) => {
+                  if (page) pages.current.set(f.src, page);
+                  else pages.current.delete(f.src);
+                }}
+                className="ap-live-page"
+                title={'Preview of ' + f.title}
+                sandbox={SANDBOX}
+                src={sizedSrc(f.src)}
+                tabIndex={-1}
+                style={{ width: PAGE.w + 'px', height: pageH(f) + 'px', transform: 'scale(' + ZOOM + ')' }}
+              />
               <button
                 type="button"
                 className="ap-live-hit"

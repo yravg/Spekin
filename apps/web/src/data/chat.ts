@@ -281,13 +281,22 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
   const unversioned = new Map<string, number>();
   /** The HTML files that are frames on the canvas. */
   const pagesOf = (files: OdFile[]) => files.filter((f) => f.kind === 'html' && f.type !== 'dir' && !f.name.split('/').some((part) => part.startsWith('.')));
+  /**
+   * A frame's name (finding 9): a manifest title someone wrote, then the page's own <title>, then
+   * the file name. An inferred manifest's title is only the file name, so it does not count.
+   */
+  const frameTitle = (file: OdFile) => {
+    const manifest = file.artifactManifest;
+    const written = manifest?.metadata?.inferred ? '' : manifest?.title?.trim();
+    return written || file.pageTitle?.trim() || baseName(file.name);
+  };
   async function frameOf(file: OdFile, fresh: boolean): Promise<ChatFrame> {
     const had = drawn.get(file.name);
     if (!fresh && had && had.frame.mtime === file.mtime && had.expiresAt > now() + 60_000) return had.frame;
     const [preview, revision] = await Promise.all([engine.previewUrl(projectId, file.name), engine.fileRevision(projectId, file.name).catch(() => null)]);
     const frame: ChatFrame = {
       path: file.name,
-      title: file.artifactManifest?.title || baseName(file.name),
+      title: frameTitle(file),
       mtime: file.mtime,
       size: file.size,
       revision: unversioned.get(file.name) === file.mtime ? null : revision,

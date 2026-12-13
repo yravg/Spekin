@@ -208,7 +208,7 @@ describe('the frames', () => {
       expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
     }
     expect(frames[0]!.querySelector('.r')?.textContent).toBe('r2');
-    expect(frames[0]!.querySelector('iframe')!.getAttribute('src')).toBe('/od/preview/index.html?v=5');
+    expect(frames[0]!.querySelector('iframe')!.getAttribute('src')).toBe('/od/preview/index.html?v=5&spkPageSize=1');
     expect(text()).not.toMatch(/Accepted/);
   });
 
@@ -228,12 +228,57 @@ describe('the frames', () => {
     expect(container.querySelectorAll('.can-fr')).toHaveLength(2);
   });
 
+  it('draws each thumbnail as tall as its page says, only from its own frame (finding 8)', async () => {
+    await draw(fake().chat);
+    const [first, second] = [...container.querySelectorAll<HTMLElement>('.can-fr')];
+    const page = first!.querySelector('iframe')!;
+    const tell = (data: unknown, source: Window | null) => act(async () => void window.dispatchEvent(new MessageEvent('message', { data, source })));
+    expect(first!.getAttribute('data-page-height')).toBe('900');
+    // Another window's word does not count.
+    await tell({ type: 'spk:page-size', height: 3600 }, window);
+    expect(first!.getAttribute('data-page-height')).toBe('900');
+    await tell({ type: 'spk:page-size', height: 3600 }, page.contentWindow);
+    expect(first!.getAttribute('data-page-height')).toBe('3600');
+    expect(first!.querySelector<HTMLElement>('.can-fb')!.style.height).toBe('900px');
+    expect(page.style.height).toBe('3600px');
+    expect(second!.getAttribute('data-page-height')).toBe('900');
+    // Eight screens at most; never less than one; other messages are ignored.
+    await tell({ type: 'spk:page-size', height: 1e9 }, page.contentWindow);
+    expect(first!.getAttribute('data-page-height')).toBe('7200');
+    await tell({ type: 'spk:page-size', height: 10 }, page.contentWindow);
+    expect(first!.getAttribute('data-page-height')).toBe('900');
+    await tell({ type: 'other', height: 2000 }, page.contentWindow);
+    expect(first!.getAttribute('data-page-height')).toBe('900');
+  });
+
+  it('fits a 1280 px page to a narrower Preview, with nothing cut (finding 7)', async () => {
+    vi.stubGlobal('ResizeObserver', class {
+      observe() {}
+      disconnect() {}
+    });
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('ap-live-preview') ? 960 : 0; });
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('ap-live-preview') ? 600 : 0; });
+    try {
+      await draw(fake().chat);
+      await click(button('Preview'));
+      const preview = q<HTMLIFrameElement>('.ap-live-preview iframe')!;
+      expect(preview.classList.contains('fit')).toBe(true);
+      expect(preview.style.width).toBe('1280px');
+      expect(preview.style.height).toBe('800px');
+      expect(preview.style.transform).toBe('scale(0.75)');
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a changed file shows its new version', async () => {
     const { chat, change } = fake();
     await draw(chat);
     await change({ frames: [{ ...idle.frames[0]!, mtime: 9, revision: 3, src: '/od/preview/index.html?v=9' }] });
     expect(q('.can-fr .r')?.textContent).toBe('r3');
-    expect(q('.can-fr iframe')?.getAttribute('src')).toBe('/od/preview/index.html?v=9');
+    expect(q('.can-fr iframe')?.getAttribute('src')).toBe('/od/preview/index.html?v=9&spkPageSize=1');
   });
 
   it('says there is nothing yet, and when the conversation cannot be read', async () => {

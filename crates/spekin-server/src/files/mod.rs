@@ -761,6 +761,13 @@ async fn previewed(
         {
             bytes = built.into_bytes();
         }
+        // The Design board asks a page how tall it is (`spkPageSize=1`); a large page goes as stored.
+        let sized = uri
+            .query()
+            .is_some_and(|q| q.split('&').any(|pair| pair == "spkPageSize=1"));
+        if sized && is_page(found.mime()) && bytes.len() as u64 <= bridges::MAX_BRIDGED_BYTES {
+            bytes = bridges::with_page_size(into_text(bytes)).into_bytes();
+        }
         typed(found.mime(), StatusCode::OK, bytes)
     };
     set(&mut response, header::CACHE_CONTROL, "no-store");
