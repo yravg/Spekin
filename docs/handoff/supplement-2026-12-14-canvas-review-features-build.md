@@ -11,7 +11,8 @@ then docs/handoff/supplement-2026-12-13-canvas-review-features.md (the approved 
 State: S73-S75 are built (Rust crates/spekin-core/src/frames_review.rs, store files, routes in
 crates/spekin-server/src/live_frames_review.rs; UI apps/web/src/shell/LiveFrameNotes.tsx wired into
 LiveDesign.tsx, LiveElement.tsx, LiveReview.tsx; phone apps/web/src/mobile/LivePhoneNotes.tsx).
-Next step: Enrico reviews the preview and the draft PR; fix what he says, keep CI green.
+Next step: Aside bot re-tests the 14 Dec fixes on :8494 (section "Aside re-test fixes"), then Enrico reviews the
+preview and the draft PR; fix what he says, keep CI green.
 Checks that must pass: npm ci && npm run gate; cargo test --release; cargo clippy --release --all-targets -- -D warnings;
 node tools/e2e/live/canvas-review-features-proof.mjs http://127.0.0.1:<web port> <png dir>  (0 failed) against a build
 with its own SPEKIN_DATA; the shared canvas check (lock PASS, 0 FAIL).
@@ -86,3 +87,17 @@ Add frame from the UI, replace on re-upload, developer-tool domain, share link, 
 - Renew: `curl -s -X POST http://127.0.0.1:8894/api/people/setup -H 'content-type: application/json' -d '{"email":"aside-spekin@yraveragehub.io"}'` (the `url` field) and `…/api/people/code {"email":"aside-spekin-write@yraveragehub.io"}` with only its `code` into a 0600 `code.txt`, then `tailscale serve --bg --https=8495 http://127.0.0.1:5495` and `launchctl kickstart -k gui/$(id -u)/com.yravg.spekin.preview-item94-oneshot`.
 - What the bot checks: as the write person, on `/p/94a51de0-0000-4000-8000-000000000094/design`: the board shows "2 open" on 03-design.html and "✓ all resolved" on 04-frontend.html; Before | After switches the card to the screenshot; Preview › ✉ Comments 2 shows both threads with names; a click on the page starts a thread; Reply and Resolve work; ◈ Marks 3 shows NEW F686, PART F682 and the navy note; a mark pin can be dragged; Compare shows "2 open comment threads on this frame; you can still accept" and offers "Before (pair): before/03-design.png"; a thread written in a second tab appears within 5 s without a reload. At 390x844: the frame list row of 03-design.html has Before | After, ✉ Comments opens a sheet with Reply and Resolve and no Ask the agent; ◈ Marks is read-only. As the samples person: only the sample projects are listed, the test project is refused, and every write is 403.
 - Stop: `launchctl bootout gui/$(id -u)/com.yravg.spekin.preview-item94-oneshot; tailscale serve --https=8495 off`.
+
+## Aside re-test fixes (14 Dec 2026, after the 13 of 14 re-test of a9ea419)
+
+Report the fixes answer: `~/Documents/AsideReviews/spekin-pr191-2026-12-14/report.md` (owner's Mac, not in git).
+
+| Finding | Fix | Evidence |
+| --- | --- | --- |
+| 1 PART F682 (m2) moved 0 px in 3 real drags | Not reproduced: Playwright headless and headed, isolated sandboxed iframes, a single-step move, select-then-drag, `dragTo`, selected text and the Aside browser on 127.0.0.1 all moved m2. Every plausible cause is now closed in `PinLayer` (`apps/web/src/shell/LiveFrameNotes.tsx`): the drag is in a ref and followed on the window from the press (no stale state between quick events, no reliance on pointer capture), the layer covers the page while a pin is held (`.ap-rv-layer.held`, so the page iframe never takes the pointer), and the press takes no text selection or native drag. Aside's two drags that did move both ended outside the page (m1 at x 0, m3 at y 100); m2's stayed over it. | proof "S74 drag every mark pin (4/4 …)": a real mouse drag on every seeded mark, the path over the page; Aside project m2 45,30 to 55,45 |
+| 2 new-thread title showed a CSS path | `elementName()`: aria-label, then text, then tag (`nav “Files explorer”`); path only in the tooltip; also the new-mark box | unit test "a readable element name"; proof "S75 the new thread names the element" |
+| 3 samples person got raw JSON on a refused project link | the gate answers a browser page load (`sec-fetch-mode: navigate`) with a Spekin page "This project is not available for your access" and **Back to Home** (`/`, which opens their sample); API calls keep the JSON 403 | `apps/web/src/tailnet-gate.test.ts` "a refused project link opened in the browser …". Not checked live: needs the samples person's session |
+| 4 card name cut to "0…" at 1440 | name keeps up to 16 characters (ellipsis and full-name tooltip past that); the status gives way first and is `✓ r2` beside a pair; 3 px gaps beside a pair | proof "S73 card head: name whole (03-design.html), status ✓ r2, Open button inside (320 <= 320)" and "frame names readable" on every check |
+| 5 Accept disabled with no reason | the reason sits beside it (`[data-accept-why]`): "Same as accepted r2: nothing new to accept", Reading the draft…, Saving…, A run is going. The Before side never decides it (Accept was off because draft r1 equals accepted r2) | Aside project at 1440: Accept off, "Same as accepted r2: nothing new to accept" |
+
+Proof on the :8494 build: 216 passed, 0 failed, 0 page errors. Preview data and both Aside accounts kept; m1 and m2 put back where the Aside run left them (the Decisions list shows the extra moves made while reproducing).
