@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PAGE, SANDBOX, pageHeight, sizedSrc } from '../shell/live-frame';
 
 // The pages of a real project on a tablet or phone (card OD-A9): the whole page drawn at 1280 x 900
@@ -24,7 +24,7 @@ export function LiveThumb({ source, title }: { source: PageSource; title: string
  * The single-frame viewer: the page at 1280 px scaled to the screen width, as tall as the page says
  * it is (finding 7), so it never scrolls inside its frame and its right edge is never cut.
  */
-export function LiveViewer({ source, title }: { source: PageSource; title: string }) {
+export function LiveViewer({ source, title, overlay }: { source: PageSource; title: string; /** Item 94: comment and mark pins over the page, read on the phone. */ overlay?: (box: { w: number; h: number }) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLIFrameElement>(null);
   const key = 'src' in source ? source.src : title;
@@ -51,10 +51,11 @@ export function LiveViewer({ source, title }: { source: PageSource; title: strin
   }, []);
   const scale = width / PAGE.w;
   return (
-    <div className="mod-pvw ap-t01-pvw" ref={box} data-scale={scale.toFixed(4)} data-page-height={pageH} style={{ height: Math.round(pageH * scale) + 'px' }}>
+    <div className="mod-pvw ap-t01-pvw" ref={box} data-scale={scale.toFixed(4)} data-page-height={pageH} style={{ height: Math.round(pageH * scale) + 'px', ...(overlay ? { position: 'relative' as const } : {}) }}>
       <span className="in" style={{ width: PAGE.w + 'px', height: pageH + 'px', transform: 'scale(' + scale + ')' }}>
         <iframe key={key} ref={page} title={title} sandbox={SANDBOX} {...('src' in source ? { src: sizedSrc(source.src) } : { srcDoc: source.html })} />
       </span>
+      {overlay ? overlay({ w: width, h: Math.round(pageH * scale) }) : null}
     </div>
   );
 }

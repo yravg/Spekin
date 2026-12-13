@@ -313,6 +313,17 @@ describe('with the cookie', () => {
     expect(seen[1]!.headers.origin).toBeUndefined();
   });
 
+  it('names the signed-in person to the server for a comment or mark, and never passes on a client copy (Item 94)', async () => {
+    const cookie = await signIn();
+    const comment = { cookie, origin: SELF, 'sec-fetch-site': 'same-origin', 'x-spekin-person': 'boss@elsewhere.example' };
+    const answer = await ask('/api/projects/p1/frames/threads', away(comment), 'POST');
+    expect(answer.status).toBe(200);
+    expect(seen[0]!.headers['x-spekin-person']).toBe('rina@meranti.example');
+    // Signed out, the app page still loads, but it names nobody.
+    await ask('/', away({ 'x-spekin-person': 'boss@elsewhere.example' }));
+    expect(seen[1]!.headers['x-spekin-person']).toBeUndefined();
+  });
+
 
   it('refuses a change that does not come from this app at this name (403)', async () => {
     const cookie = await signIn();
@@ -506,6 +517,19 @@ describe('a person added as "Samples only" (item 92)', () => {
     }
     const me = JSON.parse((await ask(ME, page(cookie))).body);
     expect(me).toMatchObject({ signedIn: true, email: 'bot@meranti.example', scope: 'samples' });
+  });
+
+  it('a refused project link opened in the browser shows a Spekin page with a way Home, not JSON', async () => {
+    const cookie = await signInBot();
+    const uuid = '0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b';
+    const nav = await ask('/p/' + uuid + '/design', page(cookie, { 'sec-fetch-mode': 'navigate', accept: 'text/html' }));
+    expect(nav.status).toBe(403);
+    expect(nav.headers['content-type']).toContain('text/html');
+    expect(nav.body).toContain('This project is not available for your access');
+    expect(nav.body).toContain('<a href="/">Back to Home</a>');
+    expect(nav.body).not.toContain('{"error"');
+    const api = await ask('/api/projects/' + uuid, read(cookie));
+    expect(JSON.parse(api.body).error).toBe('samples_only');
   });
 
   it('opens the first sample from /', async () => {

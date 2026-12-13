@@ -163,6 +163,22 @@ fn find_project(state: &AppState, id: &str) -> Result<Option<Project>, Refusal> 
     }))
 }
 
+/// The file names (paths inside the folder) of a project's engine folder; empty when it has none
+/// (Item 94: a thread, mark or pair names a frame or a `before/` image that must be there).
+pub(crate) fn project_file_names(state: &AppState, id: &str) -> Vec<String> {
+    let Some(project) = find_project(state, id).ok().flatten() else {
+        return Vec::new();
+    };
+    disk::list(&project.dir, None)
+        .map(|files| {
+            files
+                .iter()
+                .filter_map(|f| f.get("name").and_then(Value::as_str).map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// How many frame pages the agent drew in a project's folder (audit F-02): HTML pages that are
 /// not takes and not hidden. None when the project has no engine folder.
 pub(crate) fn drafted_frames(state: &AppState, id: &str) -> Option<usize> {

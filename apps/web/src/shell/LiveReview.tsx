@@ -47,7 +47,31 @@ export function withBase(html: string, base: string): string {
 
 type Side = { of: string; label: string };
 
-export function LiveReview({ frame, review, running }: { frame: ChatFrame; review: FrameReview; running: boolean }) {
+/** Item 94 (S73): the pair's Before side, offered in the "against" list: an image, or another frame's text. */
+export interface PairBefore {
+  path: string;
+  label: string;
+  image: string | null;
+  text: string | null;
+}
+
+export function LiveReview({
+  frame,
+  review,
+  running,
+  openThreads = 0,
+  from,
+  pairBefore,
+}: {
+  frame: ChatFrame;
+  review: FrameReview;
+  running: boolean;
+  /** Item 94, rule 7: Accept warns about open comment threads and does not block. */
+  openThreads?: number;
+  /** Item 94 (F711): "View r2" opens Compare with that revision on the left. */
+  from?: number | null;
+  pairBefore?: PairBefore | null;
+}) {
   const state = useSyncExternalStore(review.subscribe, review.state, review.state);
   const path = frame.path;
   const revisions = state.view.frames.find((f) => f.path === path)?.revisions ?? [];
@@ -73,17 +97,20 @@ export function LiveReview({ frame, review, running }: { frame: ChatFrame; revie
   const sides: Side[] = [
     ...revisions.map((r) => ({ of: 'a:' + r.n, label: 'Accepted r' + r.n + (r === current ? ' (current)' : '') })),
     ...drafts.list.map((d) => ({ of: 'd:' + d.id, label: 'Draft r' + d.version })),
+    ...(pairBefore ? [{ of: 'p:before', label: 'Before (pair): ' + pairBefore.path }] : []),
   ];
   const mine = chosen.of === path ? chosen : null;
   const has = (value: string | null | undefined) => !!value && sides.some((s) => s.of === value);
   const latest = drafts.list.at(-1);
   const before = drafts.list.at(-2) ?? latest;
   const right = has(mine?.right) ? mine!.right! : latest ? 'd:' + latest.id : current ? 'a:' + current.n : null;
-  const left = has(mine?.left) ? mine!.left! : current ? 'a:' + current.n : before ? 'd:' + before.id : null;
+  const startLeft = from && has('a:' + from) ? 'a:' + from : pairBefore ? 'p:before' : null;
+  const left = has(mine?.left) ? mine!.left! : startLeft ?? (current ? 'a:' + current.n : before ? 'd:' + before.id : null);
 
   const textOf = (side: string | null) => {
     if (!side) return null;
     if (side.startsWith('a:')) return revisions.find((r) => 'a:' + r.n === side)?.content ?? null;
+    if (side === 'p:before') return pairBefore?.image ? '' : (pairBefore?.text ?? null);
     return texts[path + '|' + side] ?? null;
   };
   useEffect(() => {
@@ -103,12 +130,27 @@ export function LiveReview({ frame, review, running }: { frame: ChatFrame; revie
 
   const a = textOf(left);
   const b = textOf(right);
-  const lines = useMemo(() => (a === null || b === null ? null : diffLines(a, b)), [a, b]);
+  const imageSide = (side: string | null) => side === 'p:before' && !!pairBefore?.image;
+  const lines = useMemo(() => (a === null || b === null || imageSide(left) || imageSide(right) ? null : diffLines(a, b)), [a, b, left, right]);
   const added = lines?.filter((l) => l.kind === 'add').length ?? 0;
   const removed = lines?.filter((l) => l.kind === 'del').length ?? 0;
 
   const draft = right?.startsWith('d:') ? drafts.list.find((d) => 'd:' + d.id === right) : undefined;
   const blocked = running || state.busy || state.at !== 'ready';
+  // Why Accept is off, said beside it (Aside re-test, 14 Dec): the left side never decides this.
+  const acceptWhy = !draft
+    ? null
+    : running
+      ? 'A run is going'
+      : state.busy
+        ? 'Saving…'
+        : state.at !== 'ready'
+          ? 'Loading…'
+          : b === null
+            ? 'Reading the draft…'
+            : b === current?.content
+              ? 'Same as accepted r' + current!.n + ': nothing new to accept'
+              : null;
   const label = (side: string | null) => sides.find((s) => s.of === side)?.label ?? 'Nothing';
   const log = state.view.log.filter((e) => e.target_id === 'frame:' + path).reverse();
 
@@ -138,16 +180,27 @@ export function LiveReview({ frame, review, running }: { frame: ChatFrame; revie
         <span className="sp-fill" />
         {draft ? (
           <>
+            {openThreads ? (
+              <span className="ap-rv-warn" role="note" data-feature="F710" data-open-warning={openThreads}>
+                {openThreads === 1 ? "1 open comment thread" : openThreads + " open comment threads"} on this frame; you can still accept
+              </span>
+            ) : null}
             <button
               type="button"
               className="sp-btn ink sm"
               disabled={blocked || b === null || b === current?.content}
+              aria-describedby={acceptWhy ? 'ap-accept-why' : undefined}
               data-does={'Accepts draft r' + draft.version + ' of ' + path + ' as the next revision'}
               data-feature="F251"
               onClick={() => b !== null && void review.accept(path, b)}
             >
               Accept draft r{draft.version} as r{(current?.n ?? 0) + 1}
             </button>
+            {acceptWhy ? (
+              <span className="ap-accept-why" id="ap-accept-why" role="note" data-accept-why="">
+                {acceptWhy}
+              </span>
+            ) : null}
             <button type="button" className="sp-btn ghost sm" disabled={blocked} data-does={'Rejects draft r' + draft.version + ': recorded, no revision made'} data-feature="F252" onClick={() => void review.reject(path, draft.version)}>
               Reject draft r{draft.version}
             </button>
@@ -171,7 +224,9 @@ export function LiveReview({ frame, review, running }: { frame: ChatFrame; revie
           return (
             <figure key={i} className="ap-live-cmp" data-side={i ? 'right' : 'left'}>
               <figcaption>{label(side)}</figcaption>
-              {text === null ? (
+              {imageSide(side) ? (
+                <img className="ap-rv-cmp-img" src={pairBefore!.image!} alt={'Before: ' + pairBefore!.path} data-feature="F692" />
+              ) : text === null ? (
                 <p className="ap-live-wait" role="status">
                   Reading the page…
                 </p>
@@ -191,6 +246,7 @@ export function LiveReview({ frame, review, running }: { frame: ChatFrame; revie
           </span>
         ) : null}
       </h3>
+      {imageSide(left) || imageSide(right) ? <p className="ap-live-wait">An image side has no lines to compare.</p> : null}
       {lines && !added && !removed ? <p className="ap-live-wait">The two sides hold the same text.</p> : null}
       {lines && (added || removed) ? (
         <ol className="ap-live-diff">

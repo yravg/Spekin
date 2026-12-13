@@ -32,6 +32,8 @@ pub enum AuditAction {
     StageMove,
     /// A manifest left the project: a zip download or a copied agent prompt (OD-A6).
     Export,
+    /// A person left something on a design frame: a comment thread, a mark or a pair (Item 94).
+    Review,
 }
 
 /// The caller-supplied facts of an event. `append` adds the sequence, time and
