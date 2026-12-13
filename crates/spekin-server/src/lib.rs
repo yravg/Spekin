@@ -20,6 +20,7 @@ mod live;
 mod live_bundle;
 mod live_frames;
 mod local;
+mod organise;
 mod people;
 mod projects;
 mod runs;
@@ -797,6 +798,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/links/{id}/relink", post(linked::relink))
         .route("/api/links/{id}/releases", get(linked::releases))
         .route("/api/links/{id}/summary", get(linked::summary))
+        // Codebase organiser (S64, Item 75): scan is read-only; apply only with an approved plan.
+        .route("/api/links/{id}/organise/scan", post(organise::scan))
+        .route(
+            "/api/links/{id}/organise/apply",
+            get(organise::status).post(organise::apply),
+        )
+        .route("/api/links/{id}/organise/cancel", post(organise::cancel))
+        .route("/api/links/{id}/organise/diff", get(organise::diff))
+        .route("/api/links/{id}/organise/revert", post(organise::revert))
         .route("/api/links/{id}/live/check", post(linked::live_check))
         .route(
             "/api/links/{id}/live/override",

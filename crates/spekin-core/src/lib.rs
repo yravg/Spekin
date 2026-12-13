@@ -22,6 +22,7 @@ pub mod ledger;
 pub mod linked;
 pub mod live;
 pub mod model_source;
+pub mod organise;
 pub mod people;
 pub mod planning;
 pub mod project;
@@ -124,6 +125,13 @@ pub use model_source::{
     ApiKeyStatus, CapabilityCheckResult, CapabilityError, CapabilityRegistry, ConnectorStatus,
     JobRequirements, LocalCliSource, ModelAvailability, ModelCapability, ModelSource,
     ModelSourceKind, PricePerUnit,
+};
+pub use organise::{
+    ORGANISE_COMMIT_MESSAGE, ORGANISE_EXCLUDED_DIRS, OrganiseApplyRequest, OrganiseDiff,
+    OrganiseFinding, OrganiseGate, OrganiseGit, OrganiseInput, OrganiseJob, OrganiseMove,
+    OrganiseMoveRef, OrganiseRevertRequest, OrganiseScan, OrganiseStep, OrganiseTiles,
+    OrganiseTreeEntry, detect_gate, import_sites, is_code_file, is_commit_id, organise_excluded,
+    plan_organise, resolve_import, rewrite_imports, suspect_move, unresolved_imports,
 };
 pub use planning::{
     ARTIFACT_MAX_BYTES, AcceptArtifactRequest, AcceptedArtifact, PlanningArtifact, PlanningError,
