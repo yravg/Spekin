@@ -104,6 +104,7 @@ async function draw(projects: LiveProjects, view: 'home' | 'all' | 'first' = 'ho
 const text = () => container.textContent ?? '';
 const all = (selector: string) => [...container.querySelectorAll<HTMLElement>(selector)];
 const button = (label: string) => all('button').find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label)!;
+const createBtn = () => all('button').find((b) => b.textContent?.trim().startsWith('Create project'))!;
 const click = async (el: Element | undefined) => {
   expect(el).toBeTruthy();
   await act(async () => void (el as HTMLElement).click());
@@ -170,18 +171,35 @@ describe('S27 Projects home, live (OD-A2)', () => {
     expect(takeAutoSend('made-1')).toBe(false);
   });
 
-  it('creates from the composer on Home with the chosen domain and starts its design run', async () => {
+  it('one door (audit F-06): Start opens New project with the idea filled in; it creates there and opens Planning', async () => {
     sessionStorage.clear();
     const projects = fake({ live: [project('a', 'Yard', 1)], deleted: [] });
     await draw(projects);
     await click(all('.int-chip').find((c) => c.textContent === 'Finance and stock'));
     await type(IDEA);
     await click(button('Start'));
+    expect(projects.create).not.toHaveBeenCalled();
+    expect(all('textarea').at(-1)?.value).toBe(IDEA);
+    expect(all('.int-rc[aria-checked="true"]').map((b) => b.textContent)).toEqual([expect.stringContaining('Finance and stock')]);
+    await click(createBtn());
     expect(projects.create).toHaveBeenCalledWith('finance', IDEA);
-    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/made-1/design');
-    // As OpenDesign's Home: the project screen sends the request, once.
-    expect(takeAutoSend('made-1')).toBe(true);
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/made-1/planning');
+    // No design run is started behind the person's back.
     expect(takeAutoSend('made-1')).toBe(false);
+  });
+
+  it('no silent domain (audit F-06): Create waits until a domain is chosen', async () => {
+    const projects = fake({ live: [project('a', 'Yard', 1)], deleted: [] });
+    await draw(projects);
+    await type(IDEA);
+    await click(button('Start'));
+    expect(all('.int-rc[aria-checked="true"]')).toHaveLength(0);
+    expect(createBtn().disabled).toBe(true);
+    expect(container.textContent).toContain('Choose what it is for first.');
+    await click(all('.int-rc').find((c) => (c.textContent ?? '').includes('Project control'))!);
+    expect(createBtn().disabled).toBe(false);
+    await click(createBtn());
+    expect(projects.create).toHaveBeenCalledWith('control', IDEA);
   });
 
   it('keeps the idea and says why when creating fails', async () => {
@@ -190,6 +208,8 @@ describe('S27 Projects home, live (OD-A2)', () => {
     await draw(projects);
     await type(IDEA);
     await click(button('Start'));
+    await click(all('.int-rc')[0]!);
+    await click(createBtn());
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('the engine is not answering');
     expect(container.querySelector('textarea')?.value).toBe(IDEA);
   });

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { markAutoSend } from '../data/chat';
 import { liveProjects, type LiveList, type LiveProject, type LiveProjects } from '../data/live';
 import { useLayoutTier } from '../mobile/layoutTier';
 import { LiveMobileHome } from '../mobile/LiveMobileHome';
@@ -132,7 +131,8 @@ export function LiveProjectsHome({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<{ title: string; detail: string } | null>(null);
   const [dialog, setDialog] = useState(asked.dialog === 'new');
-  const [domain, setDomain] = useState<CreateDomain>('control');
+  // No domain is chosen for the person (audit F-06): the dialog waits until they pick one.
+  const [domain, setDomain] = useState<CreateDomain | null>(null);
   const [idea, setIdea] = useState('');
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
@@ -194,17 +194,20 @@ export function LiveProjectsHome({
 
   const open = (id: string) => navigate('/p/' + encodeURIComponent(id) + '/planning');
 
-  /** `run`: the Home composer, which starts a design run from the idea as OpenDesign's Home does.
-   *  The New project dialog only creates ("Creating it costs no credits"). */
-  async function create(run = false) {
+  /** One door to a new project (audit F-06): the Home box opens the New project dialog with the
+   *  idea filled in; only the dialog creates, and it opens Planning ("Creating it costs no credits"). */
+  function start() {
     if (creating || !ideaFits(idea)) return;
+    setActionError(null);
+    setDialog(true);
+  }
+  async function create() {
+    if (creating || !ideaFits(idea) || domain === null) return;
     setCreating(true);
     setActionError(null);
     try {
       const id = await projects.create(domain, idea.trim());
-      if (!run) return open(id);
-      markAutoSend(id);
-      navigate('/p/' + encodeURIComponent(id) + '/design');
+      return open(id);
     } catch (error) {
       setActionError({ title: 'The project was not created', detail: said(error) });
       setCreating(false);
@@ -240,7 +243,8 @@ export function LiveProjectsHome({
   const ideaKeys = (run: boolean) => (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
-      void create(run);
+      if (run) start();
+      else void create();
     }
   };
   const ideaBox = (rows: number, run = false) => (
@@ -328,7 +332,7 @@ export function LiveProjectsHome({
         onDialog={setDialog}
         onMenu={setMenu}
         onShowDeleted={(show) => setView(show ? 'restore' : 'home')}
-        onCreate={(run) => void create(run)}
+        onCreate={(run) => (run ? start() : void create())}
         onOpen={open}
         onDelete={(p) => void write('The project was not deleted', () => projects.remove(p))}
         onRestore={(p) => void write('The project was not restored', () => projects.restore(p.id))}
@@ -483,9 +487,9 @@ export function LiveProjectsHome({
                         className="sp-send"
                         aria-label="Start"
                         disabled={creating || !ideaFits(idea)}
-                        data-does="Creates the project from this idea and starts a design run with your agent; enabled from 20 characters"
+                        data-does="Opens New project with this idea filled in: choose what it is for, then create it; enabled from 20 characters"
                         data-feature="F122"
-                        onClick={() => void create(true)}
+                        onClick={start}
                       >
                         <Icon name="up" size={15} stroke={2} />
                       </button>
@@ -593,14 +597,14 @@ export function LiveProjectsHome({
               {actionError ? <Alert title={actionError.title} detail={actionError.detail} /> : null}
             </div>
             <div className="int-mf">
-              <span className="int-hint">The name comes from your idea.</span>
+              <span className="int-hint">{domain === null ? 'Choose what it is for first.' : 'The name comes from your idea.'}</span>
               <span className="sp-fill" />
               <IntakeBtn label="Cancel" cls="plain" does="Closes the dialog without creating anything" feature="F130" onClick={() => setDialog(false)} />
               <button
                 type="button"
                 className="sp-btn ink"
-                disabled={creating || !ideaFits(idea)}
-                data-does="Creates the project and opens its Planning stage; disabled until the idea has 20 characters"
+                disabled={creating || !ideaFits(idea) || domain === null}
+                data-does="Creates the project and opens its Planning stage; disabled until a domain is chosen and the idea has 20 characters"
                 data-feature="F130"
                 onClick={() => void create()}
               >

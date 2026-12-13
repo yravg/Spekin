@@ -24,7 +24,8 @@ export interface MobileHomeProps {
   idea: string;
   ideaCount: string;
   canCreate: boolean;
-  domain: CreateDomain;
+  /** Null until the person picks one: no domain is chosen for them (audit F-06). */
+  domain: CreateDomain | null;
   dialog: boolean;
   menu: string | null;
   ideaBox: (rows: number, run?: boolean) => ReactNode;
@@ -82,7 +83,7 @@ export function LiveMobileHome(p: MobileHomeProps) {
               <div className="ap-t01-idea">{p.ideaBox(3, true)}</div>
               <span>{p.ideaCount}</span>
               {domains}
-              <button type="button" className="mod-b ink" disabled={!p.canCreate} data-does="Creates the project from this idea and starts a design run with your agent; enabled from 20 characters" data-feature="F122" onClick={() => p.onCreate(true)}>
+              <button type="button" className="mod-b ink" disabled={!p.canCreate} data-does="Opens New project with this idea filled in: choose what it is for, then create it; enabled from 20 characters" data-feature="F122" onClick={() => p.onCreate(true)}>
                 <Icon name="up" size={16} />
                 Start
               </button>
@@ -161,7 +162,7 @@ export function LiveMobileHome(p: MobileHomeProps) {
               <button type="button" className="mod-b ghost grow" data-does="Closes the dialog without creating anything" data-feature="F130" onClick={() => p.onDialog(false)}>
                 Cancel
               </button>
-              <button type="button" className="mod-b ink grow" disabled={!p.canCreate} data-does="Creates the project and opens its Planning stage; disabled until the idea has 20 characters" data-feature="F130" onClick={() => p.onCreate(false)}>
+              <button type="button" className="mod-b ink grow" disabled={!p.canCreate || p.domain === null} data-does="Creates the project and opens its Planning stage; disabled until a domain is chosen and the idea has 20 characters" data-feature="F130" onClick={() => p.onCreate(false)}>
                 Create project
               </button>
             </div>

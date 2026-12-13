@@ -400,6 +400,9 @@ describe('Projects home on a phone', () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(idea, 'A tracker for the weekly cost review.');
       idea.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    // No domain is chosen for the person (audit F-06): Create waits for one.
+    expect(named('Create project').disabled).toBe(true);
+    await click([...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] .mod-chb')].find((b) => (b.textContent ?? '').includes('Project control'))!);
     await click(named('Create project'));
     expect(projects.create).toHaveBeenCalledWith('control', 'A tracker for the weekly cost review.');
     expect(at).toBe('/p/p-9/planning');
