@@ -1,0 +1,56 @@
+{
+  "board": "S65-stage-planning.dc.html",
+  "states": {
+    "demo": {
+      "status": "checked",
+      "steps": [
+        {
+          "goto": "/p/meranti-yard/frontend"
+        },
+        {
+          "click": ".sp-stage[data-stage=\"planning\"]"
+        },
+        {
+          "click": ".spk-files-tab"
+        },
+        {
+          "click": ".spk-stage-main .sp-tab >> nth=0"
+        },
+        {
+          "wait": "[data-screen=\"S65\"] .spk-stage-main .sp-tab[aria-selected=\"true\"][data-feature=\"F688\"]"
+        }
+      ]
+    },
+    "linked": {
+      "status": "checked",
+      "steps": [
+        {
+          "goto": "/l/meranti-site"
+        },
+        {
+          "click": ".sp-stage[data-stage=\"planning\"]"
+        },
+        {
+          "wait": "[data-screen=\"S65\"] .spk-stage-main .sp-tab[aria-selected=\"true\"][data-feature=\"F688\"]"
+        }
+      ]
+    },
+    "files": {
+      "status": "checked",
+      "steps": [
+        {
+          "goto": "/l/meranti-site"
+        },
+        {
+          "click": ".sp-stage[data-stage=\"planning\"]"
+        },
+        {
+          "click": ".spk-files-tab"
+        },
+        {
+          "wait": "[data-screen=\"S65\"] [data-testid=\"linked-folder-explorer\"]"
+        }
+      ]
+    }
+  }
+}

@@ -37,9 +37,9 @@ import { ExportWorkArea, type ExportFormat, type ExportMode } from '../export/Ex
 import { TicketDetailWorkArea } from '../tickets/TicketDetailWorkArea';
 import { AgentInboxWorkArea, defaultInboxBusy, type AgentInboxShellOverride, type InboxMoment } from '../inbox/AgentInboxWorkArea';
 import { ChatPanel } from './ChatPanel';
-import { Btn } from '../ui/Button';
 import { StageLayout, useStageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
 import { StageWorkspace } from '../stage-layout/StageWorkspace';
+import { OpenArtifactMenu } from '../stage-layout/StageMain';
 import { STAGE_SCREEN } from '../stage-layout/stage-data';
 import { demoReader, demoStageView } from '../stage-layout/demo-stage';
 import { DEMO_SOURCE } from './TopBar';
@@ -85,19 +85,24 @@ function DemoStageWorkArea({
       onTab={onTab}
       onCloseFile={onCloseFile}
       pill={[tone, stage.text]}
+      extraTabs={
+        stage.id === 'integration' || stage.id === 'deploy' || (stage.id === 'planning' && onOpenTicket) ? (
+          <OpenArtifactMenu
+            items={
+              stage.id === 'planning' && onOpenTicket
+                ? [
+                    { icon: 'doc', name: 'T-05 Variance table flags', onSelect: () => onOpenTicket('T-05') },
+                    { icon: 'doc', name: 'T-08 Drill down to cost lines', onSelect: () => onOpenTicket('T-08') },
+                  ]
+                : [{ icon: 'flag', name: 'Release readiness', onSelect: () => (onOpenDelivery ? onOpenDelivery(stage) : recordIntent('F104:release-readiness')) }]
+            }
+          />
+        ) : null
+      }
       checklist={
         <div className="sp-ready">
           <div className="t">{stage.name} stage</div>
           <p>Status: {stage.text}.</p>
-          {stage.id === 'integration' || stage.id === 'deploy' ? (
-            <Btn label="Release readiness" icon="flag" sm does="Opens the release readiness view of this stage (S37)" feature="F104" onClick={() => (onOpenDelivery ? onOpenDelivery(stage) : recordIntent('F104:release-readiness'))} />
-          ) : null}
-          {stage.id === 'planning' && onOpenTicket ? (
-            <>
-              <Btn label="T-05 Variance table flags" icon="doc" sm does="Opens ticket T-05 (S16)" feature="F104" onClick={() => onOpenTicket('T-05')} />
-              <Btn label="T-08 Drill down to cost lines" icon="doc" sm does="Opens ticket T-08 (S16)" feature="F104" onClick={() => onOpenTicket('T-08')} />
-            </>
-          ) : null}
         </div>
       }
       chat={(about) =>

@@ -227,7 +227,7 @@ export function board(R, writeFileSync, heights, { file, code, tier = 'CORE', na
   const h = heights[file] || 1500;
   const body = `<div class="board" data-screen="${code}">${header(code, tier, name, ext, lives, views)}<div class="rw"><div class="win">
 ${swaps(views)}
-</div>${aside(side, views, code === 'S35' ? ['F619', 'F620', 'F624'].filter((f) => views.some((v) => v.html.includes('data-feature="' + f + '"'))) : [...new Set([...views.map((v) => v.html).join('').matchAll(reuses ? /data-feature="(F\d+)"/g : /data-feature="(F1(?:0[1-9]|1[0-6])|F6(?:19|20|24))"/g)].map((m) => m[1]))].filter((id) => !side.stories.some((x) => x[0] === id)).sort(), reuses ? 'Controls on this board, specified on their own boards (' + reuses.map(([c, f]) => '<a href="' + f + '.dc.html">' + c + '</a>').join(', ') + '):' : '')}</div>${refsStrip(refs)}</div>`;
+</div>${aside(side, views, code === 'S35' ? ['F619', 'F620', 'F624', 'F680', 'F682', 'F686'].filter((f) => views.some((v) => v.html.includes('data-feature="' + f + '"'))) : [...new Set([...views.map((v) => v.html).join('').matchAll(reuses ? /data-feature="(F\d+)"/g : /data-feature="(F1(?:0[1-9]|1[0-6])|F6(?:19|20|24|80|82|86|87))"/g)].map((m) => m[1]))].filter((id) => !side.stories.some((x) => x[0] === id)).sort(), reuses ? 'Controls on this board, specified on their own boards (' + reuses.map(([c, f]) => '<a href="' + f + '.dc.html">' + c + '</a>').join(', ') + '):' : '')}</div>${refsStrip(refs)}</div>`;
   writeFileSync(`${R}/${file}.dc.html`, page(`${code} ${name}`, body, logicOf(views, s), W, h));
   BOARDS.push({ file: file + '.dc.html', title: `${code} · ${name}`, code, tier, name, h });
 }

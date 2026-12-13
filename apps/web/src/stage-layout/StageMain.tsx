@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { IconBtn } from '../ui/Button';
 import { DocViewer, FilesExplorer, TasksCard } from './StageParts';
 import { useStageLayout } from './StageLayout';
 import { SOURCE_BADGE, SOURCE_STATUS, taskCount } from './stage-data';
@@ -279,6 +280,45 @@ export function StageMain({
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** The tab row's Open an artifact menu (F104), kept from the S35 stage screen: e.g. Release readiness, a ticket. */
+export function OpenArtifactMenu({ items }: { items: { icon: IconName; name: string; onSelect: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span
+      className="ap-open-wrap"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <IconBtn icon="plus" label="Open an artifact" does="Opens another artifact of this project in a new tab" sm feature="F104" onClick={() => setOpen((v) => !v)} />
+      {open ? (
+        <div className="ap-menu" role="menu" aria-label="Artifacts">
+          {items.map((item) => (
+            <button
+              key={item.name}
+              type="button"
+              role="menuitem"
+              className="ap-menu-it"
+              data-does={'Shows ' + item.name + ' in the work area'}
+              data-feature="F104"
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+            >
+              <Icon name={item.icon} size={14} />
+              {item.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </span>
   );
 }
 

@@ -50,6 +50,7 @@ export function StageWorkspace({
   pill,
   banner,
   primary,
+  extraTabs,
 }: {
   /** The project's own chat panel for this stage; About this stage (F685) is placed above its messages. */
   chat: (about: ReactNode) => ReactNode;
@@ -62,6 +63,8 @@ export function StageWorkspace({
   checklist?: ReactNode;
   pill?: [string, string];
   banner?: ReactNode;
+  /** Extra controls after the Files tab (e.g. the Open an artifact menu). */
+  extraTabs?: ReactNode;
   /** A richer first tab the project already has for this stage (e.g. native contracts); the part tab follows. */
   primary?: { label: string; icon: 'doc' | 'grid' | 'check' | 'globe' | 'frame' | 'list'; feature: string; body: ReactNode };
 }) {
@@ -82,6 +85,7 @@ export function StageWorkspace({
         folder={folder}
         onCloseFile={onCloseFile}
         banner={banner}
+        extraTabs={extraTabs}
         checklist={checklist}
         pill={pill}
       >

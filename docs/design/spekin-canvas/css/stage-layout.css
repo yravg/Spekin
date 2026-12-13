@@ -13,16 +13,31 @@
 .spk-ready .lp-insp-line{margin:0 0 10px;color:var(--ink-dim)}
 .spk-ready .lp-card{margin-top:12px}
 
+/* The source parts (F686, F682) widen the project group, so at every width the group gives way as it
+   already did at 1024 (IMP-71): it clips, the project name and the chips shrink, the badge keeps its size.
+   Same selectors for the board markup and the app (.ap-grp is the app's group). */
+.sp-top > div:has(> .sp-proj){min-width:0;overflow:hidden}
+.sp-top > div:has(> .sp-proj) > .sp-proj,.sp-top > div:has(> .sp-proj) > .sp-chip{min-width:0;flex-shrink:1}
+.sp-top > div:has(> .sp-proj) > .spk-src,.sp-top > div:has(> .sp-proj) > .sp-scrg{flex-shrink:0}
+.sp-top > div:has(> .sp-proj) > .sp-proj > *,.sp-top > div:has(> .sp-proj) > .sp-chip > *{flex-shrink:0;white-space:nowrap}
+.sp-top > div:has(> .sp-proj) > .sp-proj > span:last-of-type{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sp-top > div:has(> .sp-proj) > .sp-proj b{white-space:nowrap}
+
 /* Phone width (390 px): nothing may scroll sideways. The top bar wraps, the stage bar scrolls inside
    itself, the column stacks above the work and the inspector goes under it. */
 @media (max-width: 720px){
+  [data-source] .sp-app{grid-template-rows:auto auto minmax(0,1fr)}
+  [data-source] .sp-top > div:has(> .sp-proj){overflow:visible}
+  [data-source] .sp-top .sp-fill{display:none}
   [data-source] .sp-top{flex-wrap:wrap;height:auto;row-gap:6px;padding-top:6px;padding-bottom:6px}
   [data-source] .sp-top .ap-grp{flex-wrap:wrap;min-width:0;max-width:100%}
   [data-source] .spk-path,[data-source] .spk-branch{max-width:100%}
   [data-source] .sp-stagebar{overflow-x:auto;max-width:100vw}
   [data-source] .sp-body{flex-direction:column;overflow-y:auto;padding:0}
   [data-source] .spk-col{width:auto;flex:0 0 auto;border-right:0;border-bottom:1px solid var(--line)}
-  [data-source] .spk-stage-main{width:100%}
+  [data-source] .spk-stage-main{width:100%;flex:0 0 auto;overflow:visible}
+  [data-source] .spk-stage-main .sp-work,[data-source] .spk-stage-main .spk-work{flex:0 0 auto;overflow:visible;min-height:auto}
+  [data-source] .spk-stage-main .lp-work{padding:14px 12px 18px}
   [data-source] .spk-stage-main .sp-tabs{overflow-x:auto;max-width:100%}
   [data-source] .spk-stage-main .sp-work{flex-direction:column}
   [data-source] .spk-stage-main .sp-insp{width:auto;flex:0 0 auto;border-left:0;border-top:1px solid var(--line)}

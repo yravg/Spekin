@@ -83,14 +83,16 @@ export const SCREENS: Screen[] = [
   // Added after the canvas (Item 75, owner approval 13 Dec 2026). Built 13 Dec: the Organise tab of a linked project.
   { n: 'S64', name: 'Codebase organiser: audit, move plan, apply and rollback', kw: 'codebase organiser organize structure audit move plan imports rollback enterprise mattpo linked folder', open: '/l/meranti-site?tab=organise', after: true, sample: true },
   // Item 91 (owner, 13 Dec 2026): one shared stage layout for demo, native and linked projects. Drawn inside Spekin (project "Spekin", Design frames); waits for owner approval.
-  { n: 'S65', name: 'Shared stage layout: 01 Planning', kw: 'shared stage layout planning demo native linked files explorer tasks branch', open: null, after: true },
-  { n: 'S66', name: 'Shared stage layout: 02 Specification', kw: 'shared stage layout spec demo native linked files explorer tasks branch', open: null, after: true },
-  { n: 'S67', name: 'Shared stage layout: 03 Design', kw: 'shared stage layout design demo native linked files explorer tasks branch', open: null, after: true },
-  { n: 'S68', name: 'Shared stage layout: 04 Frontend', kw: 'shared stage layout frontend demo native linked files explorer tasks branch', open: null, after: true },
-  { n: 'S69', name: 'Shared stage layout: 05 Backend', kw: 'shared stage layout backend demo native linked files explorer tasks branch', open: null, after: true },
-  { n: 'S70', name: 'Shared stage layout: 06 Integration', kw: 'shared stage layout integration demo native linked files explorer tasks branch', open: null, after: true },
-  { n: 'S71', name: 'Shared stage layout: 07 Testing', kw: 'shared stage layout testing demo native linked files explorer tasks branch', open: null, after: true },
-  { n: 'S72', name: 'Shared stage layout: 08 Deployment', kw: 'shared stage layout deploy demo native linked files explorer tasks branch', open: null, after: true },
+  // Item 91 (approved 14 Dec 2026): the stage screens of the shared layout; every project opens its stages here.
+  // S35, S59 and S60 keep their numbers as history.
+  { n: 'S65', name: 'Shared stage layout: 01 Planning', kw: 'shared stage layout planning demo native linked files explorer tasks branch', open: M + '/planning?view=stage', after: true, sample: true },
+  { n: 'S66', name: 'Shared stage layout: 02 Specification', kw: 'shared stage layout spec demo native linked files explorer tasks branch', open: M + '/spec?view=stage', after: true, sample: true },
+  { n: 'S67', name: 'Shared stage layout: 03 Design', kw: 'shared stage layout design demo native linked files explorer tasks branch', open: M + '/design?view=stage', after: true, sample: true },
+  { n: 'S68', name: 'Shared stage layout: 04 Frontend', kw: 'shared stage layout frontend demo native linked files explorer tasks branch', open: M + '/frontend?view=stage', after: true, sample: true },
+  { n: 'S69', name: 'Shared stage layout: 05 Backend', kw: 'shared stage layout backend demo native linked files explorer tasks branch', open: M + '/backend?view=stage', after: true, sample: true },
+  { n: 'S70', name: 'Shared stage layout: 06 Integration', kw: 'shared stage layout integration demo native linked files explorer tasks branch', open: M + '/integration?view=stage', after: true, sample: true },
+  { n: 'S71', name: 'Shared stage layout: 07 Testing', kw: 'shared stage layout testing demo native linked files explorer tasks branch', open: M + '/testing?view=stage', after: true, sample: true },
+  { n: 'S72', name: 'Shared stage layout: 08 Deployment', kw: 'shared stage layout deploy demo native linked files explorer tasks branch', open: M + '/deploy?view=stage', after: true, sample: true },
   // Item 94 (Enrico, 13 Dec 2026): Design-canvas review features (findings 2 to 4 of Item 91). Drawn inside Spekin; waits for owner approval.
   { n: 'S73', name: 'Design canvas: Before / After frame pair', kw: 'design canvas before after pair compare screenshot frame switch', open: null, after: true },
   { n: 'S74', name: 'Design canvas: NEW / PARTIAL marks and notes layer', kw: 'design canvas marks annotations notes new partial feature id layer', open: null, after: true },

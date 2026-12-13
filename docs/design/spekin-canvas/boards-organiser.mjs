@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 // Codebase organiser for linked projects (S64, Item 75, 13 Dec 2026).
 // Drawn inside the S59 8-stage linked-project workspace shell (TopBar with S64 screen chip + favourite star + Cmd/Ctrl+K,
 // 01 Planning -> 08 Deployment StageBar, left workspace rail, Files / Organise tab, right Audit Inspector).
@@ -7,6 +8,13 @@
 
 export const tier = 'Linked projects';
 export const order = 9;
+
+// Item 91: S64 is redrawn inside the shared stage layout. Its states are the built screens captured from the
+// sample app (tools/canvas/capture-stage-layout.mjs); the hand-drawn shell below stays only as the fallback.
+const CAPTURES = new URL('./stage-layout/captures.json', import.meta.url);
+const CAPS = existsSync(CAPTURES) ? JSON.parse(readFileSync(CAPTURES, 'utf8')) : {};
+const S64_CAPTURED = CAPS.S64 ?? {};
+const APP_CSS = CAPS.css ? '<style>' + CAPS.css + '</style>' : '';
 
 export function boards(K) {
   const { ic, btn, pill, note, NT, navMark, SCR } = K;
@@ -336,7 +344,7 @@ Tests: 1 failed, 41 passed (42 total)
     tier: 'LINKED',
     name: 'Codebase organiser: audit, move plan, apply and rollback',
     ext: 'New, added for Item 75 (13 Dec 2026): AI codebase organiser inside the S59 linked-project workspace. Always proposes a read-only before/after move plan first; applies only after explicit approval, updates imports, runs tests/build, commits locally, and gates push behind confirm.',
-    lives: 'Inside S59 Linked project workspace (/l/:link?tab=organise), beside Overview and Files.',
+    lives: 'Inside the shared stage layout (Item 91) of a linked folder (/l/:link?tab=organise), beside the stage tab and Files.',
     reuses: [['S59', 'S59-linked-project'], ['S35', 'S35-project-shell']],
     views: [
       { id: 'plan', label: 'Move plan', html: vPlan, entry: 'Linked project (S59) › Organise tab.', data: 'POST /api/links/{id}/organise/scan (read-only audit + move plan).' },
@@ -344,7 +352,18 @@ Tests: 1 failed, 41 passed (42 total)
       { id: 'done', label: 'Applied', html: vDone, entry: 'Applying › all 4 steps pass.', data: 'Local commit SHA + test/build proof; Push opens S59 Push confirm.' },
       { id: 'blocked', label: 'Rolled back', html: vBlocked, entry: 'Applying › step 3 (tests/build) fails.', data: 'Automatic git reset --hard to base commit + failing check log.' },
       { id: 'clean', label: 'Already clean', html: vClean, entry: 'Linked project (S59) › Organise tab (clean repo).', data: 'POST /api/links/{id}/organise/scan (0 moves, score >= 90).' },
-    ],
+    ].map((v) =>
+      S64_CAPTURED[v.id]
+        ? {
+            ...v,
+            html:
+              APP_CSS +
+              S64_CAPTURED[v.id].replace(/(data-feature="F671"[^>]*>)/, '$1' + NT) +
+              note('<b>Inside the shared layout.</b> Organise is a tab of the linked folder\'s stage screen (Item 91), beside the stage tab and Files.', 'left:300px;top:930px;width:420px') +
+              note('<b>Read-only first.</b> Nothing moves until you approve the plan; push always asks separately.', 'left:760px;top:930px;width:380px'),
+          }
+        : v,
+    ),
     side: {
       must: [
         'Strictly read-only until explicit user approval: scanning, inspecting before/after trees, and toggling move rows never touch disk.',
@@ -359,15 +378,15 @@ Tests: 1 failed, 41 passed (42 total)
         ['Rollback banner', 'Appears immediately on step 3 failure once tree is restored.'],
       ],
       stories: [
-        ['F671', 'new', 'Read-only /mattpo-mode structure audit summary: score, key structural issues and Re-scan.', 'Item 75'],
-        ['F672', 'new', 'Side-by-side Before / After folder tree preview.', 'Item 75'],
-        ['F673', 'new', 'Selectable move plan table: source -> target, reason, import-impact badge, risk tag.', 'Item 75'],
-        ['F674', 'new', 'Explicit approval gate: Approve & apply plan CTA with read-only notice and clean-tree check.', 'Item 75'],
-        ['F675', 'new', 'Live 4-step execution progress (Move, Update imports, Tests & build, Local commit) with log and Cancel & rollback.', 'Item 75'],
-        ['F676', 'new', 'Applied result: before/after metrics, green test/build proof, local commit SHA, diff and revert.', 'Item 75'],
-        ['F677', 'new', 'Explicit Push to origin (confirm) gate wired to S59 push confirm; never auto-pushed.', 'Item 75'],
-        ['F678', 'new', 'Blocked/failed state: automatic git rollback to base commit, failing check log, and exclude & re-plan.', 'Item 75'],
-        ['F679', 'new', 'Already enterprise-clean empty state with high score, boundary summary, and Re-check structure.', 'Item 75'],
+        ['F671', 'built', 'Read-only /mattpo-mode structure audit summary: score, key structural issues and Re-scan.', 'Item 75'],
+        ['F672', 'built', 'Side-by-side Before / After folder tree preview.', 'Item 75'],
+        ['F673', 'built', 'Selectable move plan table: source -> target, reason, import-impact badge, risk tag.', 'Item 75'],
+        ['F674', 'built', 'Explicit approval gate: Approve & apply plan CTA with read-only notice and clean-tree check.', 'Item 75'],
+        ['F675', 'built', 'Live 4-step execution progress (Move, Update imports, Tests & build, Local commit) with log and Cancel & rollback.', 'Item 75'],
+        ['F676', 'built', 'Applied result: before/after metrics, green test/build proof, local commit SHA, diff and revert.', 'Item 75'],
+        ['F677', 'built', 'Explicit Push to origin (confirm) gate wired to S59 push confirm; never auto-pushed.', 'Item 75'],
+        ['F678', 'built', 'Blocked/failed state: automatic git rollback to base commit, failing check log, and exclude & re-plan.', 'Item 75'],
+        ['F679', 'built', 'Already enterprise-clean empty state with high score, boundary summary, and Re-check structure.', 'Item 75'],
       ],
       where: '<span><b>Route:</b> <code>/l/:link?tab=organise</code> (inside S59).</span><span><b>API (planned):</b> <code>POST /api/links/{id}/organise/scan</code>, <code>POST /api/links/{id}/organise/apply</code> (Rust).</span><span><b>Registry:</b> S64 in <code>apps/web/src/workspace/screens.ts</code> (<code>open: null</code> until approved &amp; built).</span>',
     },

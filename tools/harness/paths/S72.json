@@ -1,0 +1,64 @@
+{
+  "board": "S72-stage-deploy.dc.html",
+  "states": {
+    "demo": {
+      "status": "checked",
+      "steps": [
+        {
+          "goto": "/p/meranti-yard/frontend"
+        },
+        {
+          "click": ".sp-stage[data-stage=\"deploy\"]"
+        },
+        {
+          "wait": "[data-screen=\"S72\"] .spk-stage-main .sp-tab[aria-selected=\"true\"][data-feature=\"F699\"]"
+        }
+      ]
+    },
+    "native": {
+      "status": "checked",
+      "steps": [
+        {
+          "goto": "/p/meranti-live/frontend"
+        },
+        {
+          "click": ".sp-stage[data-stage=\"deploy\"]"
+        },
+        {
+          "wait": "[data-screen=\"S72\"] .spk-stage-main .sp-tab[aria-selected=\"true\"]:not(.spk-files-tab)"
+        }
+      ]
+    },
+    "linked": {
+      "status": "checked",
+      "steps": [
+        {
+          "goto": "/l/meranti-site"
+        },
+        {
+          "click": ".sp-stage[data-stage=\"deploy\"]"
+        },
+        {
+          "wait": "[data-screen=\"S72\"] .spk-stage-main .sp-tab[aria-selected=\"true\"][data-feature=\"F699\"]"
+        }
+      ]
+    },
+    "files": {
+      "status": "checked",
+      "steps": [
+        {
+          "goto": "/l/meranti-site"
+        },
+        {
+          "click": ".sp-stage[data-stage=\"deploy\"]"
+        },
+        {
+          "click": ".spk-files-tab"
+        },
+        {
+          "wait": "[data-screen=\"S72\"] [data-testid=\"linked-folder-explorer\"]"
+        }
+      ]
+    }
+  }
+}
