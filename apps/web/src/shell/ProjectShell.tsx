@@ -362,10 +362,12 @@ function ProjectShellView({
   // S61 (approved 13 Dec 2026): on a phone the link decides the tab; Spec, Records, Export and the Planning tabs are
   // drawn there, Design keeps T01.
   const phoneTab = layoutTier === 'phone' ? phoneTabFor(stage, exportView ? '/spec/export' : recordsView ? '/spec/records' : '', search.get('artifact')) : null;
-  if (phoneTab && (stage === 'planning' || stage === 'spec')) {
+  // Item 91: the stage screens (S65-S72) are the shared layout at every width; the approved phone drawings (S61 tabs,
+  // T01 Design) stay for the demo's own artifact screens.
+  if (phoneTab && !stageScreen && (stage === 'planning' || stage === 'spec')) {
     return <SamplePhoneTabs key={stage} projectId={projectId} projectName={project.name} stage={stage} tab={phoneTab} stages={stages} />;
   }
-  if (layoutTier !== 'desktop') {
+  if (layoutTier !== 'desktop' && !stageScreen) {
     return (
       <ResponsiveProjectShell
         tier={layoutTier}

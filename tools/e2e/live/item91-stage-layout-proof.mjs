@@ -33,6 +33,7 @@ const PARTS = ['F715', 'F717', 'F718', 'F719', 'F720', 'F721'];
 const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
 let failed = 0;
 let checked = 0;
+const phoneScreens = [];
 const fail = (what) => {
   failed++;
   console.log('FAIL', what);
@@ -61,11 +62,15 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
       }, PARTS);
       checked++;
       const tag = `${w}x${h} ${t.kind} ${s}`;
+      // Below 1024 px a native project's Planning, Specification and Design keep their approved phone screens
+      // (S61 phone tabs and the interview, T01 Design); only errors and overflow are checked there.
+      const phoneOwn = w < 1024 && t.kind === 'native' && ['planning', 'spec', 'design'].includes(s);
+      if (phoneOwn) phoneScreens.push(`${tag}: ${m.screen ?? 'phone screen'}`);
       const want = t.kind === 'native' && s === 'planning' ? [SCREEN[s], 'S63'] : [SCREEN[s]];
-      if (!want.includes(m.screen)) fail(`${tag}: screen ${m.screen}, want ${want.join(' or ')}`);
-      if (m.source !== t.kind) fail(`${tag}: source ${m.source}`);
-      if (m.missing.length) fail(`${tag}: missing parts ${m.missing.join(', ')}`);
-      if (t.kind === 'linked' && !m.refresh) fail(`${tag}: no Refresh / Unlink (F722)`);
+      if (!phoneOwn && !want.includes(m.screen)) fail(`${tag}: screen ${m.screen}, want ${want.join(' or ')}`);
+      if (!phoneOwn && m.source !== t.kind) fail(`${tag}: source ${m.source}`);
+      if (!phoneOwn && m.missing.length) fail(`${tag}: missing parts ${m.missing.join(', ')}`);
+      if (!phoneOwn && t.kind === 'linked' && !m.refresh) fail(`${tag}: no Refresh / Unlink (F722)`);
       if (m.sw > m.iw + 2) fail(`${tag}: horizontal overflow ${m.sw} > ${m.iw}`);
       if (errors.length) fail(`${tag}: ${errors.length} errors: ${errors.slice(0, 2).join(' | ')}`);
       if (out) await page.screenshot({ path: join(out, `${w}-${t.kind}-${s}.png`) });
@@ -86,4 +91,5 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
 }
 await browser.close();
 console.log(`\n${checked} checks, ${failed} failed`);
+if (phoneScreens.length) console.log('approved phone screens kept (errors and overflow checked only): ' + phoneScreens.join('; '));
 process.exit(failed ? 1 : 0);

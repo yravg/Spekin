@@ -338,7 +338,10 @@ export function LiveProjectShell({
   const exporting = stage.id === 'spec' && pathname.endsWith('/spec/export');
 
   // Below 1024 px: T01's layouts, over the same stores (card OD-A9).
-  if (tier !== 'desktop') {
+  // Item 91: below 1024 px the stages without a phone drawing of their own (04-08) open in the shared stage layout,
+  // as on the desktop; Planning and Specification (S61 phone tabs, the interview) and Design (T01) keep theirs.
+  const sharedOnPhone = view !== 'usage' && !['planning', 'spec', 'design'].includes(stage.id);
+  if (tier !== 'desktop' && !sharedOnPhone) {
     const tab: MobileTab | null =
       view === 'usage' || stage.id !== 'design'
         ? null
