@@ -485,7 +485,12 @@ async fn raw(
     // A large page is not changed: it goes out as stored, in the parts asked for.
     if is_page(mime) && !large {
         let bytes = disk::read_bytes(&found.real).map_err(unreadable)?;
-        let (page, motion) = page_as_previewed(&state, &project, &id, &name, &query, bytes)?;
+        let (mut page, motion) = page_as_previewed(&state, &project, &id, &name, &query, bytes)?;
+        // Spekin's Preview asks a page how tall and wide it is, also when the page is picked from
+        // (finding 7): the frame is then as tall as the page and never scrolls inside.
+        if query.iter().any(|(k, v)| k == "spkPageSize" && v == "1") {
+            page = bridges::with_page_size(page);
+        }
         let digest = Sha256::digest(page.as_bytes());
         let hex: String = digest.iter().take(8).map(|b| format!("{b:02x}")).collect();
         // The engine names a page's copy by the bytes sent; a date alone does not make it current.

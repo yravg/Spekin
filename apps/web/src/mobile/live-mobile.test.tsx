@@ -208,7 +208,7 @@ describe('a real project on a phone', () => {
     const f = await draw('/p/p-1/design');
     await click(q('[data-frame="index.html"] button.go'));
     const preview = q<HTMLIFrameElement>('.mod-pvw iframe')!;
-    expect([preview.getAttribute('sandbox'), preview.getAttribute('src')]).toEqual(['allow-scripts', frame.src]);
+    expect([preview.getAttribute('sandbox'), preview.getAttribute('src')]).toEqual(['allow-scripts', frame.src + (frame.src.includes('?') ? '&' : '?') + 'spkPageSize=1']);
     await click(named('Send a change'));
     expect(q('[role="dialog"][aria-label="Design chat"] .sp-chat')).toBeTruthy();
     await type('Make the heading bigger');

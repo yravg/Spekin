@@ -25,7 +25,9 @@ const tall = `<!doctype html><html><head><meta charset="utf-8"><title>
 const bare =
   '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;width:1280px;height:900px"><h1 style="margin:0">No title</h1></body></html>';
 
-const browser = await chromium.launch();
+// Show scrollbars as a desktop browser does: Playwright hides them by default, which hid the
+// finding 7 defect (a page that scrolls inside its frame loses width to its scrollbar).
+const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
 const errs = [];
 // The seed page sends two uploads that must be refused: the browser logs each 400, and only those.
 const watch = (p, refusals = 0) => {
@@ -370,36 +372,44 @@ const noSideways = (p) =>
   await p.getByRole("button", { name: "Preview", exact: true }).click();
   await p.waitForSelector(".ap-live-preview iframe");
   await p.waitForTimeout(500);
-  const fit = await p.evaluate(() => {
-    const box = document
-      .querySelector(".ap-live-preview")
-      .getBoundingClientRect();
-    const f = document.querySelector(".ap-live-preview iframe");
-    const page = f.getBoundingClientRect();
-    return {
-      box: [box.left, box.right, box.width, box.height],
-      page: [page.left, page.right, page.width, page.height],
-      cls: f.className,
-      transform: f.style.transform,
-    };
-  });
-  ok(
-    fit.page[0] >= fit.box[0] - 1 && fit.page[1] <= fit.box[1] + 1,
-    "7: Preview page inside the work area @1440: page " +
-      fit.page.slice(0, 2).map(Math.round).join("..") +
-      " within " +
-      fit.box.slice(0, 2).map(Math.round).join(".."),
-  );
-  ok(
-    fit.box[2] >= 1280 ||
-      (fit.cls.includes("fit") && Math.abs(fit.page[2] - fit.box[2]) <= 1),
-    "7: fit to width @1440: work area " +
-      Math.round(fit.box[2]) +
-      " px, page drawn " +
-      Math.round(fit.page[2]) +
-      " px, " +
-      (fit.transform || "no scale"),
-  );
+  // 7: the page is told to say its size; wait for it, then measure.
+  await p
+    .waitForFunction(() => document.querySelector(".ap-live-preview")?.getAttribute("data-page-height") === "2400", null, { timeout: 15000 })
+    .catch(() => {});
+  const measure = () =>
+    p.evaluate(() => {
+      const box = document.querySelector(".ap-live-preview");
+      const scroll = box.querySelector(".ap-live-scroll");
+      const f = box.querySelector("iframe");
+      const view = scroll.getBoundingClientRect();
+      const page = f.getBoundingClientRect();
+      return {
+        scale: Number(box.getAttribute("data-scale")),
+        expected: scroll.clientWidth / 1280,
+        pageH: Number(box.getAttribute("data-page-height")),
+        pageW: Number(box.getAttribute("data-page-width")),
+        pageView: Number(box.getAttribute("data-page-view")),
+        frameH: parseFloat(f.style.height),
+        scrollW: scroll.scrollWidth,
+        clientW: scroll.clientWidth,
+        edges: [Math.round(page.left), Math.round(page.right), Math.round(view.left), Math.round(view.right)],
+      };
+    });
+  const fit = await measure();
+  ok(Math.abs(fit.scale - fit.expected) < 0.001 && fit.scale < 1, "7: fit to width @1440: scale " + fit.scale + " = work area " + fit.clientW + " / 1280");
+  ok(fit.scrollW <= fit.clientW + 1, "7: no horizontal scrollbar in the work area @1440: scrollWidth " + fit.scrollW + " <= clientWidth " + fit.clientW);
+  ok(fit.edges[0] >= fit.edges[2] - 1 && fit.edges[1] <= fit.edges[3] + 1, "7: both page edges inside the work area @1440: page " + fit.edges[0] + ".." + fit.edges[1] + " within " + fit.edges[2] + ".." + fit.edges[3]);
+  ok(fit.frameH >= fit.pageH && fit.pageW <= fit.pageView && fit.pageView === 1280, "7: the page never scrolls inside its frame: frame " + fit.frameH + " px tall for a " + fit.pageH + " px page, page scrollWidth " + fit.pageW + " <= its viewport " + fit.pageView);
+  await p.screenshot({ path: process.env.PROOF_OUT ? process.env.PROOF_OUT + "/preview-fit-1440.png" : "/dev/null" });
+  await p.getByRole("button", { name: "100 %", exact: true }).click();
+  await p.waitForTimeout(300);
+  const actual = await measure();
+  ok(actual.scale === 1 && actual.scrollW >= 1280 && actual.scrollW > actual.clientW, "7: 100 % shows the page at its own size and scrolls sideways: scale " + actual.scale + ", scrollWidth " + actual.scrollW + " > " + actual.clientW);
+  await p.screenshot({ path: process.env.PROOF_OUT ? process.env.PROOF_OUT + "/preview-100-1440.png" : "/dev/null" });
+  await p.getByRole("button", { name: "Fit width", exact: true }).click();
+  await p.waitForTimeout(300);
+  ok(Math.abs((await measure()).scale - fit.expected) < 0.001, "7: Fit width again");
+
   // 13: twelve frames stay one row that scrolls sideways; the page keeps its height.
   const row = await p.$eval(".ap-live-pick", (r) => {
     const tops = new Set(
@@ -436,13 +446,6 @@ const noSideways = (p) =>
   ok(
     last.visible && /Stage 12/.test(last.text),
     "13: the last frame, once chosen, is in view: " + JSON.stringify(last),
-  );
-  ok(
-    fit.page[3] >= fit.box[3] - 1,
-    "7: the page fills the work area height: " +
-      Math.round(fit.page[3]) +
-      " >= " +
-      Math.round(fit.box[3]),
   );
   await p.screenshot({
     path: process.env.PROOF_OUT
@@ -512,18 +515,17 @@ const noSideways = (p) =>
   );
   await row.click();
   await p.waitForTimeout(800);
+  await p
+    .waitForFunction(() => document.querySelector(".mod-pvw")?.getAttribute("data-page-height") === "2400", null, { timeout: 15000 })
+    .catch(() => {});
   const view = await p.evaluate(() => {
-    const frames = [...document.querySelectorAll("iframe")]
-      .map((f) => f.getBoundingClientRect())
-      .filter((r) => r.width > 100);
-    const big = frames.sort((a, b) => b.width - a.width)[0];
-    return big ? [big.left, big.right, big.width, innerWidth] : null;
+    const box = document.querySelector(".mod-pvw");
+    const r = box.getBoundingClientRect();
+    const f = box.querySelector("iframe").getBoundingClientRect();
+    return { scale: Number(box.getAttribute("data-scale")), expected: box.clientWidth / 1280, pageH: Number(box.getAttribute("data-page-height")), boxH: Math.round(r.height), edges: [Math.round(f.left), Math.round(f.right), innerWidth] };
   });
-  ok(
-    view && view[0] >= -1 && view[1] <= view[3] + 1,
-    "7 @390: the page fits the screen width: " +
-      JSON.stringify(view && view.map(Math.round)),
-  );
+  ok(Math.abs(view.scale - view.expected) < 0.001 && view.edges[0] >= -1 && view.edges[1] <= view.edges[2] + 1, "7 @390: fit to width: scale " + view.scale + ", page " + view.edges[0] + ".." + view.edges[1] + " within 0.." + view.edges[2]);
+  ok(view.pageH === 2400 && Math.abs(view.boxH - Math.round(2400 * view.scale)) <= 1, "7 @390: the viewer is as tall as the page (" + view.boxH + " px = 2400 x " + view.scale + "), no scroll inside it");
   await p.screenshot({
     path: process.env.PROOF_OUT
       ? process.env.PROOF_OUT + "/preview-390.png"

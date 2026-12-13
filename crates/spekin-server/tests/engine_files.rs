@@ -817,6 +817,18 @@ async fn a_preview_url_serves_the_project_under_its_own_scope() {
         text.replacen(include_str!("../src/files/page-size.html"), "", 1),
         PAGE
     );
+    // The raw route adds it too, beside the selection bridge the element picker asks for.
+    let picked = get(
+        &app,
+        &format!("{base}/raw/screens/gate-page.html?odPreviewBridge=selection&spkPageSize=1"),
+    )
+    .await;
+    assert_eq!(picked.status, StatusCode::OK);
+    let picked = String::from_utf8(picked.bytes.clone()).expect("text");
+    assert!(picked.contains("data-spk-page-size"), "{picked}");
+    assert!(picked.contains("data-od-url-selection-bridge"));
+    let plain = get(&app, &format!("{base}/raw/screens/gate-page.html")).await;
+    assert_eq!(plain.bytes, PAGE.as_bytes());
     // Not for a stylesheet, and not without the ask.
     let css_sized = get(
         &app,

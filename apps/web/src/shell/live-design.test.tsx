@@ -218,7 +218,7 @@ describe('the frames', () => {
     await click(button('Select About'));
     await click(button('Preview'));
     const preview = q<HTMLIFrameElement>('.ap-live-preview iframe')!;
-    expect(preview.getAttribute('src')).toBe('/od/preview/pages/about.html?v=6');
+    expect(preview.getAttribute('src')).toBe('/od/preview/pages/about.html?v=6&spkPageSize=1');
     expect(preview.getAttribute('sandbox')).toBe('allow-scripts');
     await click(button('Document'));
     expect(source).toHaveBeenCalledWith('pages/about.html');
@@ -251,20 +251,40 @@ describe('the frames', () => {
     expect(first!.getAttribute('data-page-height')).toBe('900');
   });
 
-  it('fits a 1280 px page to a narrower Preview, with nothing cut (finding 7)', async () => {
-    vi.stubGlobal('ResizeObserver', class {
-      observe() {}
-      disconnect() {}
-    });
-    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('ap-live-preview') ? 960 : 0; });
-    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('ap-live-preview') ? 600 : 0; });
+  it('fits a 1280 px page to a narrower Preview, as tall as the page, with a 100 % choice (finding 7)', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const room = (name: string, size: number) =>
+      function (this: HTMLElement) {
+        return this.classList.contains(name) ? size : 0;
+      };
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(room('ap-live-scroll', 960));
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(room('ap-live-scroll', 600));
     try {
       await draw(fake().chat);
       await click(button('Preview'));
       const preview = q<HTMLIFrameElement>('.ap-live-preview iframe')!;
-      expect(preview.classList.contains('fit')).toBe(true);
+      expect(q('.ap-live-preview')!.getAttribute('data-scale')).toBe('0.7500');
       expect(preview.style.width).toBe('1280px');
       expect(preview.style.height).toBe('800px');
+      expect(preview.style.transform).toBe('scale(0.75)');
+      expect(q<HTMLElement>('.ap-live-sizer')!.style.width).toBe('960px');
+      // The page says it is 2400 px tall: the frame takes all of it, so the page never scrolls inside.
+      await act(async () => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'spk:page-size', height: 2400, width: 1280, view: 1280 }, source: preview.contentWindow })));
+      expect(preview.style.height).toBe('2400px');
+      expect(q<HTMLElement>('.ap-live-sizer')!.style.height).toBe('1800px');
+      expect(q('.ap-live-preview')!.getAttribute('data-page-width')).toBe('1280');
+      // 100 %: the page at its own size; the work area scrolls sideways.
+      await click(button('100 %'));
+      expect(q('.ap-live-preview')!.getAttribute('data-scale')).toBe('1.0000');
+      expect(preview.style.transform).toBe('');
+      expect(q<HTMLElement>('.ap-live-sizer')!.style.width).toBe('1280px');
+      await click(button('Fit width'));
       expect(preview.style.transform).toBe('scale(0.75)');
     } finally {
       width.mockRestore();

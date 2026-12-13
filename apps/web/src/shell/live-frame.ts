@@ -22,3 +22,20 @@ export function pageHeight(data: unknown): number | null {
   if (type !== 'spk:page-size' || typeof height !== 'number' || !Number.isFinite(height)) return null;
   return Math.round(Math.min(MOST_PAGE_H, Math.max(PAGE.h, height)));
 }
+
+/** What a page says of its own size: its height, its content width and its own viewport width. */
+export interface PageSize {
+  height: number;
+  /** The page's scrollWidth; wider than `view` means it scrolls sideways inside its frame. */
+  width: number | null;
+  view: number | null;
+}
+
+/** The whole `spk:page-size` message (finding 7): height as pageHeight, the widths when sent. */
+export function pageSize(data: unknown): PageSize | null {
+  const height = pageHeight(data);
+  if (height === null) return null;
+  const { width, view } = data as { width?: unknown; view?: unknown };
+  const px = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(Math.min(v, 100_000)) : null);
+  return { height, width: px(width), view: px(view) };
+}
