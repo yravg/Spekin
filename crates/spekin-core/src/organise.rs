@@ -229,6 +229,15 @@ pub struct OrganiseJob {
     pub ahead: i64,
     #[ts(type = "number")]
     pub rollback_ms: u64,
+    /// Files moved so far (step 1).
+    pub moved: u32,
+    /// Import specifiers rewritten so far (step 2), and the files they sit in.
+    pub imports_done: u32,
+    pub files_touched: u32,
+    /// The tail of each passing gate command's output, in run order.
+    pub gate_outputs: Vec<String>,
+    /// A one-line reason a failed run stopped, with `code` spans.
+    pub hint: String,
 }
 
 /// Answer of `GET /api/links/{id}/organise/diff`.

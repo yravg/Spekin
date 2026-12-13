@@ -425,6 +425,11 @@ pub(crate) async fn apply(
         elapsed_ms: 0,
         ahead: scan.git.ahead,
         rollback_ms: 0,
+        moved: 0,
+        imports_done: 0,
+        files_touched: 0,
+        gate_outputs: Vec::new(),
+        hint: String::new(),
     };
     let cell: Shared = Arc::new(Mutex::new(Cell {
         job,
@@ -538,6 +543,17 @@ async fn fail(
         j.state = state.to_string();
         j.failed = why.to_string();
         j.output = scrub(&tail);
+        j.hint = if state == "cancelled" {
+            "You cancelled the run; the folder was reset before anything was committed.".into()
+        } else if suspect.is_empty() {
+            format!(
+                "{why}. Read the output above, fix the cause or exclude a move, then approve again."
+            )
+        } else {
+            format!(
+                "The failing output names `{suspect}`, which this plan moves. Exclude that move or update what still points at its old path first."
+            )
+        };
         j.suspect = suspect;
         j.rollback_ms = ms;
         j.elapsed_ms = elapsed;
@@ -558,7 +574,7 @@ async fn run_apply(
         &cell,
         0,
         "run",
-        format!("Moving {} files via git mv…", moves.len()),
+        format!("Moving {} files via `git mv`…", moves.len()),
     );
     let t = Instant::now();
     for m in &moves {
@@ -572,7 +588,10 @@ async fn run_apply(
             return fail(&folder, &cell, 0, "failed", &why, &why, &moves).await;
         }
         match run(&folder, &["mv", "--", &m.from, &m.to]).await {
-            Ok(o) if o.success() => log(&cell, format!("git mv {} {}", m.from, m.to)),
+            Ok(o) if o.success() => {
+                log(&cell, format!("git mv {} {}", m.from, m.to));
+                edit(&cell, |j| j.moved += 1);
+            }
             Ok(o) => {
                 return fail(
                     &folder,
@@ -604,7 +623,7 @@ async fn run_apply(
         0,
         "done",
         format!(
-            "{} files moved via git mv · {:.1} s",
+            "{} files moved via `git mv` · {:.1} s",
             moves.len(),
             t.elapsed().as_secs_f32()
         ),
@@ -616,11 +635,16 @@ async fn run_apply(
         .map(|m| (m.from.clone(), m.to.clone()))
         .collect();
     let expected: u32 = snapshot(&cell).imports;
+    let touching = input
+        .contents
+        .iter()
+        .filter(|(p, c)| is_code_file(p) && rewrite_imports(&input.files, p, c, &map).changed > 0)
+        .count();
     set_step(
         &cell,
         1,
         "run",
-        format!("Rewriting {expected} import specifiers…"),
+        format!("Rewriting {expected} import specifiers across {touching} files…"),
     );
     let mut rewritten = 0u32;
     let mut files_touched = 0u32;
@@ -655,6 +679,10 @@ async fn run_apply(
             }
             rewritten += r.changed;
             files_touched += 1;
+            edit(&cell, |j| {
+                j.imports_done = rewritten;
+                j.files_touched = files_touched;
+            });
         }
         after_contents.insert(new_path, r.content);
     }
@@ -741,7 +769,14 @@ async fn run_apply(
                 let code = out.status.code().unwrap_or(-1);
                 let line = format!("{cmd} · exit {code} · {secs:.1} s");
                 log(&cell, &line);
-                edit(&cell, |j| j.gate_results.push(line.clone()));
+                let tail: Vec<&str> = text.lines().collect();
+                let tail = scrub(&tail[tail.len().saturating_sub(OUTPUT_TAIL)..].join("\n"));
+                edit(&cell, |j| {
+                    j.gate_results.push(line.clone());
+                    if code == 0 {
+                        j.gate_outputs.push(tail);
+                    }
+                });
                 if code != 0 {
                     let why = format!("{cmd} · exit code {code}");
                     return fail(&folder, &cell, 2, "failed", &why, &text, &moves).await;

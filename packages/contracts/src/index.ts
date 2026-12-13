@@ -216,3 +216,17 @@ export type { SiteStatusView } from './generated/SiteStatusView';
 export type { ReleasesResponse } from './generated/ReleasesResponse';
 export type { LinkedRelease } from './generated/LinkedRelease';
 export type { UnlinkResponse } from './generated/UnlinkResponse';
+// Codebase organiser (S64, Item 75).
+export type { OrganiseApplyRequest } from './generated/OrganiseApplyRequest';
+export type { OrganiseDiff } from './generated/OrganiseDiff';
+export type { OrganiseFinding } from './generated/OrganiseFinding';
+export type { OrganiseGate } from './generated/OrganiseGate';
+export type { OrganiseGit } from './generated/OrganiseGit';
+export type { OrganiseJob } from './generated/OrganiseJob';
+export type { OrganiseMove } from './generated/OrganiseMove';
+export type { OrganiseMoveRef } from './generated/OrganiseMoveRef';
+export type { OrganiseRevertRequest } from './generated/OrganiseRevertRequest';
+export type { OrganiseScan } from './generated/OrganiseScan';
+export type { OrganiseStep } from './generated/OrganiseStep';
+export type { OrganiseTiles } from './generated/OrganiseTiles';
+export type { OrganiseTreeEntry } from './generated/OrganiseTreeEntry';

@@ -80,8 +80,8 @@ export const SCREENS: Screen[] = [
   { n: 'S61', name: 'Phone tabs: Spec, Tickets and Export', kw: 'phone mobile tabs spec tickets export', open: M + '/spec', after: true },
   { n: 'S62', name: 'Sign-in gate: e-mail and code, people and access', kw: 'sign in gate login email code people access passcode settings', open: '/settings/people', after: true },
   { n: 'S63', name: 'Planning for real projects: the PRD interview', kw: 'planning prd interview questions decisions real project', open: '/p/meranti-live/planning', after: true },
-  // Added after the canvas (Item 75, owner approval 13 Dec 2026). Drawn only; waits for owner approval before build.
-  { n: 'S64', name: 'Codebase organiser: audit, move plan, apply and rollback', kw: 'codebase organiser organize structure audit move plan imports rollback enterprise mattpo linked folder', open: null, after: true },
+  // Added after the canvas (Item 75, owner approval 13 Dec 2026). Built 13 Dec: the Organise tab of a linked project.
+  { n: 'S64', name: 'Codebase organiser: audit, move plan, apply and rollback', kw: 'codebase organiser organize structure audit move plan imports rollback enterprise mattpo linked folder', open: '/l/meranti-site?tab=organise', after: true, sample: true },
   // Item 91 (owner, 13 Dec 2026): one shared stage layout for demo, native and linked projects. Drawn inside Spekin (project "Spekin", Design frames); waits for owner approval.
   { n: 'S65', name: 'Shared stage layout: 01 Planning', kw: 'shared stage layout planning demo native linked files explorer tasks branch', open: null, after: true },
   { n: 'S66', name: 'Shared stage layout: 02 Specification', kw: 'shared stage layout spec demo native linked files explorer tasks branch', open: null, after: true },

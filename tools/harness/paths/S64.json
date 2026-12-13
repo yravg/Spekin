@@ -1,0 +1,53 @@
+{
+  "board": "S64-codebase-organiser.dc.html",
+  "states": {
+    "plan": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/l/meranti-site" },
+        { "click": ".sp-stage[data-stage=\"frontend\"]" },
+        { "click": ".sp-tab:has-text(\"Organise\")" },
+        { "wait": "[data-organise-state=\"plan\"] .org-tbl-row" }
+      ]
+    },
+    "applying": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/l/meranti-site?sim=organise-hold" },
+        { "click": ".sp-stage[data-stage=\"frontend\"]" },
+        { "click": ".sp-tab:has-text(\"Organise\")" },
+        { "click": ".org-plan-ft .sp-btn.ink" },
+        { "wait": "[data-organise-state=\"applying\"] .org-step.run" }
+      ]
+    },
+    "done": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/l/meranti-site" },
+        { "click": ".sp-stage[data-stage=\"frontend\"]" },
+        { "click": ".sp-tab:has-text(\"Organise\")" },
+        { "click": ".org-plan-ft .sp-btn.ink" },
+        { "wait": "[data-organise-state=\"done\"] .org-metric" }
+      ]
+    },
+    "blocked": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/l/meranti-site?sim=organise-fail" },
+        { "click": ".sp-stage[data-stage=\"frontend\"]" },
+        { "click": ".sp-tab:has-text(\"Organise\")" },
+        { "click": ".org-plan-ft .sp-btn.ink" },
+        { "wait": "[data-organise-state=\"blocked\"] .org-step.fail" }
+      ]
+    },
+    "clean": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/l/meranti-site?sim=organise-clean" },
+        { "click": ".sp-stage[data-stage=\"frontend\"]" },
+        { "click": ".sp-tab:has-text(\"Organise\")" },
+        { "wait": "[data-organise-state=\"clean\"] .org-clean-tile" }
+      ]
+    }
+  }
+}

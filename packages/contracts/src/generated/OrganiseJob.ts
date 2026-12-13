@@ -28,4 +28,20 @@ failed: string, output: string,
 /**
  * The `from` path of the move the failure output names, if any.
  */
-suspect: string, elapsed_ms: number, ahead: number, rollback_ms: number, };
+suspect: string, elapsed_ms: number, ahead: number, rollback_ms: number, 
+/**
+ * Files moved so far (step 1).
+ */
+moved: number, 
+/**
+ * Import specifiers rewritten so far (step 2), and the files they sit in.
+ */
+imports_done: number, files_touched: number, 
+/**
+ * The tail of each passing gate command's output, in run order.
+ */
+gate_outputs: Array<string>, 
+/**
+ * A one-line reason a failed run stopped, with `code` spans.
+ */
+hint: string, };

@@ -151,7 +151,7 @@ ${MOVES.map(([from, to, why, imp, rk]) => `<div class="org-tbl-row" role="row">
 <span class="org-imp">${imp}</span>
 ${pill(rk)}
 </div>`).join('')}
-<div class="org-plan-ft"><span>Requires clean git tree · runs tests &amp; build before local commit</span>${btn('Approve & apply plan (4 moves)', { sm: true, cls: 'ink', icon: 'check', does: 'Confirms and starts the 4-step apply pipeline (move, update imports, test/build, local commit)', f: 'F674' })}</div>
+<div class="org-plan-ft"><span>Requires clean git tree · gate <code>npm test &amp;&amp; npm run build</code> · then one local commit</span>${btn('Approve & apply plan (4 moves)', { sm: true, cls: 'ink', icon: 'check', does: 'Confirms and starts the 4-step apply pipeline (move, update imports, test/build, local commit)', f: 'F674' })}</div>
 </div>`;
 
   const vPlan = shell({
