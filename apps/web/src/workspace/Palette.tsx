@@ -14,6 +14,7 @@ import { GROUP_LABEL, groupPalette, isPaletteKey, pushRecent, rankPalette, type 
 import { useWins, wins } from './win-store';
 import { FloatingWindows } from './FloatingWindows';
 import { liveTarget, SCREENS, screenByNumber, screenNumber, screenPath, withScreenParam } from './screens';
+import { DemoBadge, isDemoPath } from './DemoBadge';
 
 const RECENT_KEY = 'spk.palette.recent';
 const readList = (key: string): string[] => {
@@ -271,6 +272,7 @@ export function AppFrame() {
   return (
     <>
       <Outlet />
+      {live && isDemoPath(path) ? <DemoBadge /> : null}
       {createPortal(
         <>
           <FloatingWindows />

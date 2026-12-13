@@ -38,6 +38,52 @@ for (const f of app) {
   // R6 Colours and fonts come from the design tokens: no raw hex in app code (tastestack QA gate 4).
   if (/#[0-9a-fA-F]{3,8}\b/.test(s.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ''))) fail('R6 tokens', f, 'raw hex colour; use var(--token) from @spekin/design');
 }
+// R12 No intent-only handler in live mode (audit F-04, owner 13 Dec 2026). The screens a real project uses in live
+// mode, and every symbol they import, may not answer a click with recordIntent() alone: that only notes the click and
+// changes nothing on screen. A demo screen keeps its intents; in live mode it carries the "Demo" badge (DemoBadge).
+{
+  const LIVE_ENTRIES = ['apps/web/src/shell/LiveProjectShell.tsx', 'apps/web/src/projects/LiveProjectsHome.tsx', 'apps/web/src/linked/LinkedProjectScreen.tsx'];
+  const resolveImport = (from, spec) => {
+    const base = join(from, '..', spec);
+    for (const c of [base + '.tsx', base + '.ts', base + '/index.tsx', base + '/index.ts']) if (existsSync(ROOT + c)) return relative(ROOT, ROOT + c);
+    return null;
+  };
+  // A top-level declaration's text: from its line to the next declaration at column 0.
+  const declaration = (src, name) => {
+    const m = new RegExp('^(?:export\\s+)?(?:function|const|let|class)\\s+' + name + '\\b', 'm').exec(src);
+    if (!m) return null;
+    const rest = src.slice(m.index + m[0].length);
+    const end = /^(?:export\s|function\s|const\s|let\s|class\s|type\s|interface\s)/m.exec(rest);
+    return { text: rest.slice(0, end ? end.index : undefined), line: src.slice(0, m.index).split('\n').length };
+  };
+  const wanted = new Map(); // module -> Set of names live code uses ('*' = the whole module)
+  const queue = LIVE_ENTRIES.map((f) => [f, '*']);
+  while (queue.length) {
+    const [f, name] = queue.pop();
+    const names = wanted.get(f) ?? new Set();
+    if (names.has(name) || names.has('*')) continue;
+    names.add(name);
+    wanted.set(f, names);
+    const src = read(f);
+    const scope = name === '*' ? src : declaration(src, name)?.text ?? src;
+    for (const m of src.matchAll(/^import\s+(?!type\b)([^'";]*?)\s+from\s+['"](\.[^'"]+)['"]/gm)) {
+      const target = resolveImport(f, m[2]);
+      if (!target) continue;
+      const clause = m[1];
+      const named = /\{([^}]*)\}/.exec(clause);
+      const used = named ? named[1].split(',').map((x) => x.trim()).filter((x) => x && !x.startsWith('type ')).map((x) => x.split(/\s+as\s+/)) : [];
+      if (/^\s*\*|^\s*[A-Za-z_$][\w$]*\s*(,|$)/.test(clause)) queue.push([target, '*']);
+      for (const [orig, local = orig] of used) if (new RegExp('\\b' + local + '\\b').test(scope.replace(/^import.*$/gm, ''))) queue.push([target, orig]);
+    }
+  }
+  for (const [f, names] of wanted) {
+    const src = read(f);
+    for (const name of names) {
+      const part = name === '*' ? { text: src, line: 1 } : declaration(src, name);
+      if (part && /recordIntent\(/.test(part.text)) fail('R12 live-intent', f + ':' + part.line + (name === '*' ? '' : ' ' + name), 'live mode reaches a recordIntent()-only handler; wire it, mark it data-later, or keep it on a Demo screen');
+    }
+  }
+}
 // R7 No secrets or keys in the repo (SECURITY.md).
 const SECRET = /(sk-(ant|live|proj)-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|xox[bp]-[A-Za-z0-9-]{20,})/;
 for (const f of files) if (/\.(m?js|tsx?|rs|json|md|toml|ya?ml|env|html)$/.test(f) && statSync(ROOT + f).size < 2e6 && SECRET.test(read(f))) fail('R7 secrets', f, 'looks like a key or token');
