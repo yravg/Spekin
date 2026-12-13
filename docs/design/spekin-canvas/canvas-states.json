@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "34cfc473912131c2",
+    "hash": "fcf40845eb59b027",
     "screen": "S58",
     "features": [
       "F619",
@@ -33028,6 +33028,14 @@
       },
       {
         "does": "Opens S63 Planning for real projects: the PRD interview; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S64 Codebase organiser: audit, move plan, apply and rollback; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -36706,7 +36714,7 @@
   },
   {
     "board": "S64-codebase-organiser.dc.html",
-    "hash": "0e6e979b74ae94a5",
+    "hash": "7214fc1c3a7a6700",
     "screen": "S64",
     "features": [
       "F671",
