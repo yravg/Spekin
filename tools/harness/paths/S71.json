@@ -17,7 +17,7 @@
           "click": ".spk-stage-main .sp-tab >> nth=0"
         },
         {
-          "wait": "[data-screen=\"S71\"] .spk-stage-main .sp-tab[aria-selected=\"true\"][data-feature=\"F698\"]"
+          "wait": "[data-screen=\"S71\"] .spk-stage-main .sp-tab[aria-selected=\"true\"][data-feature=\"F733\"]"
         }
       ]
     },
@@ -45,7 +45,7 @@
           "click": ".sp-stage[data-stage=\"testing\"]"
         },
         {
-          "wait": "[data-screen=\"S71\"] .spk-stage-main .sp-tab[aria-selected=\"true\"][data-feature=\"F698\"]"
+          "wait": "[data-screen=\"S71\"] .spk-stage-main .sp-tab[aria-selected=\"true\"][data-feature=\"F733\"]"
         }
       ]
     },

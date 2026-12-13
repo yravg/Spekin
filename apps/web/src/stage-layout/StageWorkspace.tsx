@@ -8,7 +8,7 @@ import { useStageLayout } from './StageLayout';
 import { AboutStage, StageMain } from './StageMain';
 import { STAGE_PART_TAB, type StageView } from './stage-data';
 
-/** The stage's own part (F688-F699) over the project's files, the same component for every type. */
+/** The stage's own part (F723-F734) over the project's files, the same component for every type. */
 export function StagePart({ view }: { view: StageView }) {
   const layout = useStageLayout();
   if (!layout || !layout.reader) return null;
@@ -20,7 +20,7 @@ export function StagePart({ view }: { view: StageView }) {
   if (stage === 'deploy') {
     const latest = view.releases[0];
     return (
-      <div className="lp-dep" data-feature="F699">
+      <div className="lp-dep" data-feature="F734">
         <DeploymentSummaryCard
           hostLabel={view.site.url ? view.site.url.replace(/^https?:\/\//, '') : 'No site address yet'}
           siteState={view.site.status === 'up' || view.site.status === 'slow' || view.site.status === 'down' ? view.site.status : 'checking'}
@@ -52,7 +52,7 @@ export function StageWorkspace({
   primary,
   extraTabs,
 }: {
-  /** The project's own chat panel for this stage; About this stage (F685) is placed above its messages. */
+  /** The project's own chat panel for this stage; About this stage (F720) is placed above its messages. */
   chat: (about: ReactNode) => ReactNode;
   summary: string;
   tab: string;

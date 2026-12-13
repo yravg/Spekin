@@ -251,7 +251,7 @@ export function LiveContractsStage({
         onSubmit={(text) => chat.send(text)}
         onResend={(text) => void chat.send(text)}
       />
-      <StageHost label={meta.label} banner={banner} primary={{ label: 'Contracts', icon: 'check', feature: 'F694' }}>
+      <StageHost label={meta.label} banner={banner} primary={{ label: 'Contracts', icon: 'check', feature: 'F729' }}>
         <div className="rea">
           <StageHead
             title={meta.title}
@@ -623,7 +623,7 @@ export function LiveDeploymentStage({
         onSubmit={(text) => chat.send(text)}
         onResend={(text) => void chat.send(text)}
       />
-      <StageHost label="Deployment" primary={{ label: 'Deployment', icon: 'globe', feature: 'F699' }}>
+      <StageHost label="Deployment" primary={{ label: 'Deployment', icon: 'globe', feature: 'F734' }}>
         {banner}
         <div className="rea">
           {folderMissing && detail ? (

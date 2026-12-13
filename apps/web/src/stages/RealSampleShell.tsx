@@ -621,7 +621,7 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
             folder={search.get('folder') ?? ''}
             onTab={(id) => navigate(base + stage + (id === 'primary' ? '' : '?tab=' + id))}
             onCloseFile={() => navigate(base + stage)}
-            primary={{ label: isDeploy ? 'Deployment' : 'Contracts', icon: isDeploy ? 'globe' : 'check', feature: isDeploy ? 'F699' : 'F694', body: renderS60Main() }}
+            primary={{ label: isDeploy ? 'Deployment' : 'Contracts', icon: isDeploy ? 'globe' : 'check', feature: isDeploy ? 'F734' : 'F729', body: renderS60Main() }}
             chat={(about) => (
             <ChatPanel
               title={`${stageLabel} chat`}

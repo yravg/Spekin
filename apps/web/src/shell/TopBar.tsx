@@ -7,7 +7,7 @@ import { ScreenChip } from '../workspace/ScreenChip';
 import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import type { StageSourceInfo } from '../stage-layout/stage-data';
 
-/** Item 91: the demo shows the same source parts as every project (F686 badge, F682 branch chip). */
+/** Item 91: the demo shows the same source parts as every project (F721 badge, F717 branch chip). */
 export const DEMO_SOURCE: StageSourceInfo = { kind: 'demo', path: null, branch: 'sample · main' };
 
 // S35 top bar. Markup mirrors docs/design/spekin-canvas/kit.mjs top(): same classes, labels, order and data-feature ids.
@@ -32,7 +32,7 @@ export function TopBar(props: {
   screen?: string;
   /** Spec badge suffix after `project.spec` (default `'accepted'`; S63 uses `'yet'` or `'draft'`). */
   specStatus?: string;
-  /** Item 91 F686 / F682 / F687: where the data comes from (default: the demo sample). */
+  /** Item 91 F721 / F717 / F722: where the data comes from (default: the demo sample). */
   source?: StageSourceInfo;
 }) {
   const { project, usage, save, busy } = props;

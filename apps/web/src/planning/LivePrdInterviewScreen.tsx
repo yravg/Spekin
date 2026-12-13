@@ -126,7 +126,7 @@ export function LivePrdInterviewScreen({
         }}
         onResend={(text) => void chat.send(text)}
       />
-      <StageHost label="Planning" primary={{ label: 'Interview', icon: 'comment', feature: 'F689' }}>
+      <StageHost label="Planning" primary={{ label: 'Interview', icon: 'comment', feature: 'F724' }}>
         {banner}
         <div className="rea rea-iv">
           <div className="rea-ivmain">

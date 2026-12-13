@@ -15,9 +15,9 @@ export interface StageLayoutContext {
   /** The project's files and tasks in the one shape (null while loading or when there is none). */
   view: StageView | null;
   reader: StageReader | null;
-  /** Opens the Files tab (F680) of the current stage. */
+  /** Opens the Files tab (F715) of the current stage. */
   openFiles: (folder?: string) => void;
-  /** Opens a file in the document viewer (F681). */
+  /** Opens a file in the document viewer (F716). */
   openFile: (path: string) => void;
 }
 

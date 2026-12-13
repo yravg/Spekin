@@ -13,30 +13,30 @@ export const order = 10;
 const CAPTURES = new URL('./stage-layout/captures.json', import.meta.url);
 
 const SHARED_STORIES = [
-  ['F680', 'built', 'Files tab: the folder Explorer of the project (engine files for a native project until a folder is linked).', 'Item 91'],
-  ['F681', 'built', 'Document viewer: any stage file opens read-only in place.', 'Item 91'],
-  ['F682', 'built', 'Path and git branch chips (demo "sample · main", native "No folder linked" until S60 Link).', 'Item 91'],
-  ['F683', 'built', 'One Readiness inspector: stage checklist, stage files, task progress, branch, uncommitted.', 'Item 91'],
-  ['F684', 'built', 'Tasks card: tasks.json (linked), ledger tickets (native), sample tickets (demo); one shape.', 'Item 91'],
-  ['F685', 'built', 'About this stage in the chat column.', 'Item 91'],
-  ['F686', 'built', 'Source badge (Demo · sample, Native · live, Linked · folder) and the status line naming the data source.', 'Item 91'],
-  ['F687', 'built', 'Refresh / Unlink whenever a folder is linked.', 'Item 91'],
+  ['F715', 'built', 'Files tab: the folder Explorer of the project (engine files for a native project until a folder is linked).', 'Item 91'],
+  ['F716', 'built', 'Document viewer: any stage file opens read-only in place.', 'Item 91'],
+  ['F717', 'built', 'Path and git branch chips (demo "sample · main", native "No folder linked" until S60 Link).', 'Item 91'],
+  ['F718', 'built', 'One Readiness inspector: stage checklist, stage files, task progress, branch, uncommitted.', 'Item 91'],
+  ['F719', 'built', 'Tasks card: tasks.json (linked), ledger tickets (native), sample tickets (demo); one shape.', 'Item 91'],
+  ['F720', 'built', 'About this stage in the chat column.', 'Item 91'],
+  ['F721', 'built', 'Source badge (Demo · sample, Native · live, Linked · folder) and the status line naming the data source.', 'Item 91'],
+  ['F722', 'built', 'Refresh / Unlink whenever a folder is linked.', 'Item 91'],
 ];
 
 const STAGE_STORIES = {
-  planning: [['F688', 'built', 'Plans tab: the plan documents of the project.', 'Item 91'], ['F689', 'built', 'Interview = the PRD interview (S63) for a native project.', 'Item 91']],
-  spec: [['F690', 'built', 'Spec file chips above the reader (PRD.md, specs/*).', 'Item 91']],
-  design: [['F691', 'built', 'Boards: folder boards, HTML canvases and assets as frames.', 'Item 91'], ['F692', 'built', 'Frame pair and marks (Before | After, S73).', 'Item 91']],
-  frontend: [['F693', 'built', 'Modules: the frontend files grouped by folder.', 'Item 91'], ['F694', 'built', 'Contracts and check runs (S60).', 'Item 91']],
-  backend: [['F695', 'built', 'Modules: the backend files grouped by folder.', 'Item 91'], ['F694', 'built', 'Contracts and check runs (S60).', 'Item 91']],
-  integration: [['F696', 'built', 'Modules: workflows and integration files grouped by folder.', 'Item 91'], ['F694', 'built', 'Contracts and check runs (S60).', 'Item 91']],
-  testing: [['F697', 'built', 'Check runs and evidence (S60).', 'Item 91'], ['F698', 'built', 'Test files grouped by folder.', 'Item 91']],
-  deploy: [['F699', 'built', 'Deploy cards: live site, releases, safe push (S59, S60).', 'Item 91']],
+  planning: [['F723', 'built', 'Plans tab: the plan documents of the project.', 'Item 91'], ['F724', 'built', 'Interview = the PRD interview (S63) for a native project.', 'Item 91']],
+  spec: [['F725', 'built', 'Spec file chips above the reader (PRD.md, specs/*).', 'Item 91']],
+  design: [['F726', 'built', 'Boards: folder boards, HTML canvases and assets as frames.', 'Item 91'], ['F727', 'built', 'Frame pair and marks (Before | After, S73).', 'Item 91']],
+  frontend: [['F728', 'built', 'Modules: the frontend files grouped by folder.', 'Item 91'], ['F729', 'built', 'Contracts and check runs (S60).', 'Item 91']],
+  backend: [['F730', 'built', 'Modules: the backend files grouped by folder.', 'Item 91'], ['F729', 'built', 'Contracts and check runs (S60).', 'Item 91']],
+  integration: [['F731', 'built', 'Modules: workflows and integration files grouped by folder.', 'Item 91'], ['F729', 'built', 'Contracts and check runs (S60).', 'Item 91']],
+  testing: [['F732', 'built', 'Check runs and evidence (S60).', 'Item 91'], ['F733', 'built', 'Test files grouped by folder.', 'Item 91']],
+  deploy: [['F734', 'built', 'Deploy cards: live site, releases, safe push (S59, S60).', 'Item 91']],
 };
 
 // Board-only marks on the captured markup: NEW / PARTIAL tags on the promoted parts (hidden by the state gate).
 // NEW marks on the two parts no project had before (source badge, Files tab), board-only.
-const MARKS = [['F686', 'NT'], ['F680', 'NT']];
+const MARKS = [['F721', 'NT'], ['F715', 'NT']];
 function marked(K, html) {
   let out = html;
   for (const [f, t] of MARKS) out = out.replace(new RegExp('(data-feature="' + f + '"[^>]*>)'), '$1' + K[t]);

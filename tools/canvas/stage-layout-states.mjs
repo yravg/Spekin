@@ -16,7 +16,7 @@ export const STAGES = [
 ];
 
 const main = (board) => `[data-screen="${board}"] .spk-stage-main`;
-const PART_F = { planning: 'F688', spec: 'F690', design: 'F691', frontend: 'F693', backend: 'F695', integration: 'F696', testing: 'F698', deploy: 'F699' };
+const PART_F = { planning: 'F723', spec: 'F725', design: 'F726', frontend: 'F728', backend: 'F730', integration: 'F731', testing: 'F733', deploy: 'F734' };
 const partOn = (board, id) => main(board) + ` .sp-tab[aria-selected="true"][data-feature="${PART_F[id]}"]`;
 export const boardFile = (board, id) => `${board}-stage-${id}`;
 const stageClick = (id) => ({ click: `.sp-stage[data-stage="${id}"]` });
@@ -35,7 +35,7 @@ export const STAGE_LAYOUT_STATES = [
       ? []
       : [{ board, id, state: 'native', label: 'Native (live sample)', steps: [{ goto: '/p/meranti-live/frontend' }, stageClick(id), { wait: main(board) + ' .sp-tab[aria-selected="true"]:not(.spk-files-tab)' }], entry: `Native project (Meranti Live) › ${name}.`, data: 'Engine files until a folder is linked; ledger tickets as tasks.' }]),
     { board, id, state: 'linked', label: 'Linked folder', steps: [{ goto: '/l/meranti-site' }, stageClick(id), { wait: partOn(board, id) }], entry: `Linked folder (Meranti site) › ${name}.`, data: 'The folder read in place: files, tasks.json, git.' },
-    { board, id, state: 'files', label: 'Files tab', steps: [{ goto: '/l/meranti-site' }, stageClick(id), { click: '.spk-files-tab' }, { wait: `[data-screen="${board}"] [data-testid="linked-folder-explorer"]` }], entry: `Linked folder › ${name} › Files tab.`, data: 'The folder Explorer (F680); a file opens in the viewer (F681).' },
+    { board, id, state: 'files', label: 'Files tab', steps: [{ goto: '/l/meranti-site' }, stageClick(id), { click: '.spk-files-tab' }, { wait: `[data-screen="${board}"] [data-testid="linked-folder-explorer"]` }], entry: `Linked folder › ${name} › Files tab.`, data: 'The folder Explorer (F715); a file opens in the viewer (F716).' },
   ]),
 ];
 

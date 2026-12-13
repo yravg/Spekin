@@ -107,7 +107,7 @@ export function LiveRunChat({
   /** Sends the last message again. */
   onResend: (text: string) => void;
 }) {
-  // Item 91 F685: inside the shared stage layout the chat column opens with About this stage.
+  // Item 91 F720: inside the shared stage layout the chat column opens with About this stage.
   const layout = useStageLayout();
   const about = layout ? (
     <AboutStage

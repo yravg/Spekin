@@ -11,19 +11,19 @@ export type StageKind = 'demo' | 'native' | 'linked';
 /** One shape for the stage files, tasks and git state of any project (the linked view is the widest). */
 export type StageView = LinkedProjectView;
 
-/** Reads one project file for the document viewer (F681). */
+/** Reads one project file for the document viewer (F716). */
 export interface StageReader {
   content(id: string, path: string): Promise<FileContentView>;
 }
 
-/** F686 source badge, F682 path and branch chips, F687 Refresh / Unlink. */
+/** F721 source badge, F717 path and branch chips, F722 Refresh / Unlink. */
 export interface StageSourceInfo {
   kind: StageKind;
   /** The linked folder, or null when no folder is linked (demo, native before S60 Link). */
   path: string | null;
   /** "sample · main", "No git", "main · 3 uncommitted". */
   branch: string;
-  /** Present only when a folder is linked (F687). */
+  /** Present only when a folder is linked (F722). */
   onRefresh?: () => void;
   onUnlink?: () => void;
   /** Native without a folder: the path chip offers Link (S60). */
@@ -57,13 +57,13 @@ export const STAGE_SCREEN: Record<StageId, string> = {
 
 export const STAGE_ORDER: StageId[] = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'];
 
-/** The branch chip text of a git state (F682). */
+/** The branch chip text of a git state (F717). */
 export function branchLabel(git: StageView['git']): string {
   if (!git) return 'No git';
   return git.branch + (git.dirty ? ' · ' + git.dirty + ' uncommitted' : '');
 }
 
-/** The tasks of one project, counted (F683 task progress, F684 Tasks card). */
+/** The tasks of one project, counted (F718 task progress, F719 Tasks card). */
 export function taskCount(view: Pick<StageView, 'tasks'>): { done: number; total: number } {
   let done = 0;
   let total = 0;
@@ -84,14 +84,14 @@ export function memoryReader(read: (path: string) => Promise<string> | string): 
   };
 }
 
-/** The stage's own part tab (F688-F699), the same label on every project type. */
+/** The stage's own part tab (F723-F734), the same label on every project type. */
 export const STAGE_PART_TAB: Record<StageId, { label: string; icon: 'doc' | 'frame' | 'grid' | 'globe' | 'check' | 'list'; feature: string }> = {
-  planning: { label: 'Plans', icon: 'list', feature: 'F688' },
-  spec: { label: 'Spec files', icon: 'doc', feature: 'F690' },
-  design: { label: 'Boards', icon: 'frame', feature: 'F691' },
-  frontend: { label: 'Modules', icon: 'grid', feature: 'F693' },
-  backend: { label: 'Modules', icon: 'grid', feature: 'F695' },
-  integration: { label: 'Modules', icon: 'grid', feature: 'F696' },
-  testing: { label: 'Test files', icon: 'check', feature: 'F698' },
-  deploy: { label: 'Deployment', icon: 'globe', feature: 'F699' },
+  planning: { label: 'Plans', icon: 'list', feature: 'F723' },
+  spec: { label: 'Spec files', icon: 'doc', feature: 'F725' },
+  design: { label: 'Boards', icon: 'frame', feature: 'F726' },
+  frontend: { label: 'Modules', icon: 'grid', feature: 'F728' },
+  backend: { label: 'Modules', icon: 'grid', feature: 'F730' },
+  integration: { label: 'Modules', icon: 'grid', feature: 'F731' },
+  testing: { label: 'Test files', icon: 'check', feature: 'F733' },
+  deploy: { label: 'Deployment', icon: 'globe', feature: 'F734' },
 };

@@ -607,7 +607,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   } else if (open.id === 'design') {
     stageBody = <BoardsPart files={stageFiles} allFiles={allFiles} onOpenFile={(f) => go({ file: f })} />;
   } else if (open.id === 'deploy') {
-    // F699 deploy cards: the folder's live site, releases and safe push, inside the shared stage layout.
+    // F734 deploy cards: the folder's live site, releases and safe push, inside the shared stage layout.
     stageBody = (
       <>
         <div className="lp-shd">
@@ -619,7 +619,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
             <p>The live site is checked when this tab opens. Status summary first, then release tags newest first.</p>
           </div>
         </div>
-        <div className="lp-dep" data-feature="F699">
+        <div className="lp-dep" data-feature="F734">
           {deploySummary}
           {deployReleases}
         </div>
@@ -715,7 +715,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
             </div>
           </div>
         ) : gone ? (
-          <div className="spk-about" data-feature="F685">
+          <div className="spk-about" data-feature="F720">
             <div className="lp-rhead">
               <b>About {open.name}</b>
               <span>your words</span>

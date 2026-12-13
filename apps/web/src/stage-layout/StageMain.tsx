@@ -1,6 +1,6 @@
-// Item 91 shared stage body (boards S65-S72): About this stage (F685) in the chat column, the work area
-// with its stage tabs + Files (F680) + document viewer (F681), and one Readiness inspector (F683) with the
-// Tasks card (F684). Every project type renders these; only the data differs.
+// Item 91 shared stage body (boards S65-S72): About this stage (F720) in the chat column, the work area
+// with its stage tabs + Files (F715) + document viewer (F716), and one Readiness inspector (F718) with the
+// Tasks card (F719). Every project type renders these; only the data differs.
 import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
@@ -18,7 +18,7 @@ export interface StageTab {
   count?: number;
 }
 
-/** F685 About this stage: the stage's own words, editable where the project keeps them. */
+/** F720 About this stage: the stage's own words, editable where the project keeps them. */
 export function AboutStage({
   name,
   summary,
@@ -35,7 +35,7 @@ export function AboutStage({
 }) {
   const [writing, setWriting] = useState<string | null>(null);
   return (
-    <div className="spk-about" data-feature="F685">
+    <div className="spk-about" data-feature="F720">
       <div className="lp-rhead">
         <b>About {name}</b>
         <span>{onSave ? 'your words' : 'this stage'}</span>
@@ -45,14 +45,14 @@ export function AboutStage({
           <>
             <textarea className="ap-live-idea" aria-label={'About ' + name} rows={4} value={writing} autoFocus onChange={(e) => setWriting(e.target.value)} />
             <div className="lp-racts">
-              <button type="button" className="sp-btn plain sm" data-does="Closes the text box; nothing changes" data-feature="F685" onClick={() => setWriting(null)}>
+              <button type="button" className="sp-btn plain sm" data-does="Closes the text box; nothing changes" data-feature="F720" onClick={() => setWriting(null)}>
                 Cancel
               </button>
               <button
                 type="button"
                 className="sp-btn ink sm"
                 data-does="Keeps these words with the project; the files stay as they are"
-                data-feature="F685"
+                data-feature="F720"
                 disabled={busy}
                 onClick={() => void Promise.resolve(onSave(writing.trim())).then(() => setWriting(null))}
               >
@@ -69,7 +69,7 @@ export function AboutStage({
                   type="button"
                   className="sp-btn sm"
                   data-does="Opens a text box for the stage summary; only the record changes, never the files"
-                  data-feature="F685"
+                  data-feature="F720"
                   onClick={() => setWriting(summary)}
                 >
                   {summary ? 'Edit the summary' : 'Write a summary'}
@@ -83,7 +83,7 @@ export function AboutStage({
   );
 }
 
-/** F683 one Readiness inspector for every project: the stage checklist, stage files, task progress, branch, uncommitted, then F684. */
+/** F718 one Readiness inspector for every project: the stage checklist, stage files, task progress, branch, uncommitted, then F719. */
 export function ReadinessInspector({ checklist, pill }: { checklist?: ReactNode; pill?: [string, string] }) {
   const layout = useStageLayout();
   const [tab, setTab] = useState<'Overview' | 'Files'>('Overview');
@@ -93,7 +93,7 @@ export function ReadinessInspector({ checklist, pill }: { checklist?: ReactNode;
   const { done, total } = view ? taskCount(view) : { done: 0, total: 0 };
   const git = view?.git ?? null;
   return (
-    <aside className="sp-insp spk-ready" aria-label="Inspector" data-feature="F683">
+    <aside className="sp-insp spk-ready" aria-label="Inspector" data-feature="F718">
       <div className="sp-ih">
         <div className="a">
           <b>{stageName} readiness</b>
@@ -110,7 +110,7 @@ export function ReadinessInspector({ checklist, pill }: { checklist?: ReactNode;
             role="tab"
             aria-selected={tab === t}
             data-does={'Shows ' + t.toLowerCase() + ' for ' + stageName}
-            data-feature="F683"
+            data-feature="F718"
             onClick={() => setTab(t)}
           >
             {t}
@@ -145,7 +145,7 @@ export function ReadinessInspector({ checklist, pill }: { checklist?: ReactNode;
           <ul role="list" className="lp-flist">
             {files.slice(0, 15).map((f) => (
               <li key={f}>
-                <button type="button" className="lp-file" data-does={'Opens ' + f + ' read-only'} data-feature="F681" onClick={() => layout.openFile(f)}>
+                <button type="button" className="lp-file" data-does={'Opens ' + f + ' read-only'} data-feature="F716" onClick={() => layout.openFile(f)}>
                   <Icon name="doc" size={13} />
                   <span>{f}</span>
                 </button>
@@ -161,8 +161,8 @@ export function ReadinessInspector({ checklist, pill }: { checklist?: ReactNode;
 }
 
 /**
- * The centre of a stage screen: stage tabs, the Files tab (F680), extra tabs (e.g. Organise), the viewer
- * tab (F681) when a file is open, then the work and the Readiness inspector.
+ * The centre of a stage screen: stage tabs, the Files tab (F715), extra tabs (e.g. Organise), the viewer
+ * tab (F716) when a file is open, then the work and the Readiness inspector.
  */
 export function StageMain({
   label,
@@ -229,7 +229,7 @@ export function StageMain({
           className="sp-tab spk-files-tab"
           aria-selected={showFiles && !replaceWork}
           data-does="Shows the project files: folders first, then the files of the folder picked; a file opens in the document viewer"
-          data-feature="F680"
+          data-feature="F715"
           onClick={() => onTab('files')}
         >
           <Icon name="layers" size={14} />
@@ -238,7 +238,7 @@ export function StageMain({
         </button>
         {extraTabs}
         {file ? (
-          <button type="button" role="tab" className="sp-tab" aria-selected="true" data-does={'Viewing ' + file + ' read-only'} data-feature="F681">
+          <button type="button" role="tab" className="sp-tab" aria-selected="true" data-does={'Viewing ' + file + ' read-only'} data-feature="F716">
             <Icon name="doc" size={14} />
             {file}
           </button>
@@ -274,7 +274,7 @@ export function StageMain({
         )}
       </div>
       {layout ? (
-        <div className="spk-status" role="status" data-feature="F686">
+        <div className="spk-status" role="status" data-feature="F721">
           <span className={'dot ' + (layout.kind === 'linked' ? 'ok' : layout.kind === 'native' ? 'acc' : 'mute')} />
           {SOURCE_STATUS[layout.kind]}
         </div>

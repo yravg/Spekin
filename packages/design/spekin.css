@@ -3010,7 +3010,7 @@ input.rev-in::placeholder{color:var(--ink-faint)}
 .spk-ready .lp-insp-line{margin:0 0 10px;color:var(--ink-dim)}
 .spk-ready .lp-card{margin-top:12px}
 
-/* The source parts (F686, F682) widen the project group, so at every width the group gives way as it
+/* The source parts (F721, F717) widen the project group, so at every width the group gives way as it
    already did at 1024 (IMP-71): it clips, the project name and the chips shrink, the badge keeps its size.
    Same selectors for the board markup and the app (.ap-grp is the app's group). */
 .sp-top > div:has(> .sp-proj){min-width:0;overflow:hidden}

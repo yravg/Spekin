@@ -67,7 +67,7 @@ export function TasksCard({ view }: { view: StageView }) {
   return (
     <>
       {view.tasks.map((t) => (
-        <div key={t.path} className="lp-card" data-feature="F684">
+        <div key={t.path} className="lp-card" data-feature="F719">
           <div className="lp-sh">
             <b>Task list</b>
             <span>
@@ -128,7 +128,7 @@ export function PlansPart({
 
       {mdFiles.length > 0 ? (
         <>
-          <div className="lp-docbar" role="group" aria-label="Planning documents" data-feature="F688">
+          <div className="lp-docbar" role="group" aria-label="Planning documents" data-feature="F723">
             <span className="lp-docbar-lbl">Docs</span>
             {mdFiles.slice(0, 8).map((p) => (
               <button
@@ -137,7 +137,7 @@ export function PlansPart({
                 className="lp-docbtn"
                 aria-pressed={p === activePath}
                 data-does={'Reads ' + p + ' in the Planning view'}
-                data-feature="F688"
+                data-feature="F723"
                 onClick={() => setSelectedDoc(p)}
               >
                 <Icon name="doc" size={12} />
@@ -149,7 +149,7 @@ export function PlansPart({
                 type="button"
                 className="sp-btn plain sm"
                 data-does="Opens the grouped Files tab to browse all planning documents"
-                data-feature="F688"
+                data-feature="F723"
                 onClick={() => onShowFiles()}
               >
                 +{mdFiles.length - 8} more
@@ -290,7 +290,7 @@ export function SpecPart({
 
       {mdFiles.length > 0 ? (
         <>
-          <div className="lp-docbar" role="group" aria-label="Specification documents" data-feature="F690">
+          <div className="lp-docbar" role="group" aria-label="Specification documents" data-feature="F725">
             <span className="lp-docbar-lbl">Spec docs</span>
             {mdFiles.slice(0, 8).map((p) => (
               <button
@@ -299,7 +299,7 @@ export function SpecPart({
                 className="lp-docbtn"
                 aria-pressed={p === activePath}
                 data-does={'Shows ' + p + ' in the Specification reader'}
-                data-feature="F690"
+                data-feature="F725"
                 onClick={() => setSelectedDoc(p)}
               >
                 <Icon name="req" size={12} />
@@ -311,7 +311,7 @@ export function SpecPart({
                 type="button"
                 className="sp-btn plain sm"
                 data-does="Opens the grouped Files tab to browse all specification files"
-                data-feature="F690"
+                data-feature="F725"
                 onClick={onShowFiles}
               >
                 +{mdFiles.length - 8} more
@@ -411,7 +411,7 @@ export function BoardsPart({
       ) : (
         <>
           {buckets.boards.length > 0 ? (
-            <div className="lp-card" data-feature="F691">
+            <div className="lp-card" data-feature="F726">
               <div className="lp-sh">
                 <b>Design boards &amp; HTML canvases</b>
                 <span>{plural(buckets.boards.length, 'board')}</span>
@@ -440,7 +440,7 @@ export function BoardsPart({
           ) : null}
 
           {buckets.tokens.length > 0 ? (
-            <div className="lp-card" data-feature="F691">
+            <div className="lp-card" data-feature="F726">
               <div className="lp-sh">
                 <b>Design system &amp; tokens</b>
                 <span>{plural(buckets.tokens.length, 'file')}</span>
@@ -465,7 +465,7 @@ export function BoardsPart({
           ) : null}
 
           {buckets.assets.length > 0 ? (
-            <div className="lp-card" data-feature="F691">
+            <div className="lp-card" data-feature="F726">
               <div className="lp-sh">
                 <b>Visual assets</b>
                 <span>{plural(buckets.assets.length, 'asset')}</span>
@@ -498,7 +498,7 @@ export function BoardsPart({
   );
 }
 
-const MODULE_FEATURE: Record<string, string> = { frontend: 'F693', backend: 'F695', integration: 'F696', testing: 'F698' };
+const MODULE_FEATURE: Record<string, string> = { frontend: 'F728', backend: 'F730', integration: 'F731', testing: 'F733' };
 
 /** 04 Frontend, 05 Backend, 06 Integration, 07 Testing: S60-aligned grouped module workspace. */
 export function ModulesPart({
@@ -518,8 +518,8 @@ export function ModulesPart({
 }) {
   const num = stageNumber(stageId);
   const groups = useMemo(() => groupByDir(files), [files]);
-  // F693 Frontend, F695 Backend, F696 Integration, F698 Testing (test files): one part, the stage picks the id.
-  const feature = MODULE_FEATURE[stageId] ?? 'F693';
+  // F728 Frontend, F730 Backend, F731 Integration, F733 Testing (test files): one part, the stage picks the id.
+  const feature = MODULE_FEATURE[stageId] ?? 'F728';
 
   return (
     <>
@@ -711,7 +711,7 @@ export function FilesExplorer({
           aria-current={isOn ? 'true' : undefined}
           data-fz-node={node.path || '/'}
           data-does={'Opens folder ' + (node.path || '/')}
-          data-feature="F680"
+          data-feature="F715"
           onClick={() => {
             selectFolder(node.path);
             if (hasKids && isOn) toggleNode(node.path);
@@ -737,7 +737,7 @@ export function FilesExplorer({
   };
 
   return (
-    <section className="lp-fz" data-testid="linked-folder-explorer" aria-label="Project folders and files" data-feature="F680">
+    <section className="lp-fz" data-testid="linked-folder-explorer" aria-label="Project folders and files" data-feature="F715">
       <div className="lp-fz-ctx">
         <span className="lp-fz-lbl">Scope:</span>
         <button
@@ -745,7 +745,7 @@ export function FilesExplorer({
           className="lp-fz-scope"
           aria-pressed={scope === 'all'}
           data-does="Shows all folders and files from the project root"
-          data-feature="F680"
+          data-feature="F715"
           onClick={() => {
             setScope('all');
             setActiveFolder('');
@@ -760,7 +760,7 @@ export function FilesExplorer({
             className="lp-fz-scope"
             aria-pressed={scope === id}
             data-does={'Filters the folder explorer to ' + name}
-            data-feature="F680"
+            data-feature="F715"
             onClick={() => {
               setScope(id);
               setActiveFolder('');
@@ -773,7 +773,7 @@ export function FilesExplorer({
           <button
             type="button"
             data-does="Jumps to the root of the selected scope"
-            data-feature="F680"
+            data-feature="F715"
             onClick={() => selectFolder('')}
           >
             /
@@ -786,7 +786,7 @@ export function FilesExplorer({
                 <button
                   type="button"
                   data-does={'Opens folder /' + target}
-                  data-feature="F680"
+                  data-feature="F715"
                   onClick={() => selectFolder(target)}
                 >
                   {seg}
@@ -800,7 +800,7 @@ export function FilesExplorer({
           className="sp-btn ghost sm"
           disabled={busy}
           data-does="Reads the project files again"
-          data-feature="F680"
+          data-feature="F715"
           onClick={onRefresh}
         >
           <Icon name="history" size={13} />
@@ -815,7 +815,7 @@ export function FilesExplorer({
           className="lp-fz-vtab"
           aria-selected={viewMode === 'explorer'}
           data-does="Shows the collapsible subfolder tree and folder contents"
-          data-feature="F680"
+          data-feature="F715"
           onClick={() => setViewMode('explorer')}
         >
           Explorer
@@ -826,7 +826,7 @@ export function FilesExplorer({
           className="lp-fz-vtab"
           aria-selected={viewMode === 'find'}
           data-does="Searches across all files in the selected scope"
-          data-feature="F680"
+          data-feature="F715"
           onClick={() => setViewMode('find')}
         >
           Find Files ({scopeFiles.length})
@@ -845,7 +845,7 @@ export function FilesExplorer({
               type="button"
               className="sp-btn plain sm"
               data-does={allCollapsed ? 'Expands all subfolders in the tree' : 'Collapses all subfolders in the tree'}
-              data-feature="F680"
+              data-feature="F715"
               onClick={toggleExpandAll}
             >
               {allCollapsed ? 'Expand' : 'Collapse'}
@@ -882,7 +882,7 @@ export function FilesExplorer({
                         className={'lp-file' + (f === selectedFile ? ' on' : '')}
                         aria-current={f === selectedFile}
                         data-does={'Opens ' + f + ' read-only, from the folder itself'}
-                        data-feature="F680"
+                        data-feature="F715"
                         onClick={() => onOpenFile(f)}
                       >
                         <Icon name="doc" size={14} />
@@ -902,7 +902,7 @@ export function FilesExplorer({
                       type="button"
                       className="lp-file"
                       data-does={'Opens subfolder /' + d.path}
-                      data-feature="F680"
+                      data-feature="F715"
                       onClick={() => selectFolder(d.path)}
                     >
                       <Icon name="layers" size={14} />
@@ -919,7 +919,7 @@ export function FilesExplorer({
                       className={'lp-file' + (f === selectedFile ? ' on' : '')}
                       aria-current={f === selectedFile}
                       data-does={'Opens ' + f + ' read-only, from the folder itself'}
-                      data-feature="F680"
+                      data-feature="F715"
                       onClick={() => onOpenFile(f)}
                     >
                       <Icon name="doc" size={14} />
@@ -964,7 +964,7 @@ export function DocViewer({
   const lines = file && !file.binary ? file.content.replace(/\n$/, '').split('\n') : [];
 
   return (
-    <div className="lp-view" data-feature="F681">
+    <div className="lp-view" data-feature="F716">
       <div className="lp-sh">
         <b>{filePath}</b>
         <span>
@@ -981,7 +981,7 @@ export function DocViewer({
             className="sp-btn ghost sm"
             aria-pressed={asMarkdown}
             data-does="Switches between rendered Markdown and numbered source lines"
-            data-feature="F681"
+            data-feature="F716"
             onClick={() => setAsMarkdown((v) => !v)}
           >
             {asMarkdown ? 'Source' : 'Rendered'}
@@ -992,7 +992,7 @@ export function DocViewer({
           className="sp-ibtn sm"
           aria-label={'Close ' + filePath}
           data-does="Closes the file; the stage view stays"
-          data-feature="F681"
+          data-feature="F716"
           onClick={onClose}
         >
           <Icon name="x" size={16} />

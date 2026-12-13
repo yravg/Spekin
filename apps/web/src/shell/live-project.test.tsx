@@ -164,7 +164,7 @@ describe('S35 live project (OD-A2)', () => {
     const top = container.querySelector('.sp-top')!;
     expect(top.querySelector('.sp-proj kbd')?.textContent).toBe('⌘K');
     const chips = [...top.querySelectorAll('.sp-chip')].map((c) => c.textContent);
-    // Item 91 F686 / F682: the source badge, the folder chip and the branch chip come first, as on every project.
+    // Item 91 F721 / F717: the source badge, the folder chip and the branch chip come first, as on every project.
     expect(chips).toEqual(['Native · live', 'No folder linked', 'No git', 'IncrementFirst version', 'Specnot accepted']);
     await click([...top.querySelectorAll('.sp-chip')][4]);
     expect(at).toBe('/p/p-1/spec');

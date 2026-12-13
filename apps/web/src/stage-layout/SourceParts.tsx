@@ -11,11 +11,11 @@ function copyText(text: string) {
   }
 }
 
-/** F686 source badge, F682 path and branch chips. Placed after the screen chip. */
+/** F721 source badge, F717 path and branch chips. Placed after the screen chip. */
 export function SourceParts({ source, onCopied }: { source: StageSourceInfo; onCopied?: () => void }) {
   return (
     <>
-      <span className="sp-chip spk-src" data-source={source.kind} data-feature="F686" title="Where this project's data comes from">
+      <span className="sp-chip spk-src" data-source={source.kind} data-feature="F721" title="Where this project's data comes from">
         {SOURCE_BADGE[source.kind]}
       </span>
       {source.path ? (
@@ -24,7 +24,7 @@ export function SourceParts({ source, onCopied }: { source: StageSourceInfo; onC
           className="sp-chip spk-path"
           title={source.path + ' — click to copy'}
           data-does="Copies the linked folder path"
-          data-feature="F682"
+          data-feature="F717"
           onClick={() => {
             copyText(source.path ?? '');
             onCopied?.();
@@ -38,31 +38,31 @@ export function SourceParts({ source, onCopied }: { source: StageSourceInfo; onC
           type="button"
           className="sp-chip spk-path"
           data-does="Opens Link a folder: link the folder that holds this project's work (S60)"
-          data-feature="F682"
+          data-feature="F717"
           onClick={source.onLink}
         >
           <Icon name="link" size={12} />
           No folder linked
         </button>
       ) : null}
-      <span className="sp-chip spk-branch" data-feature="F682" title="Git branch and uncommitted files">
+      <span className="sp-chip spk-branch" data-feature="F717" title="Git branch and uncommitted files">
         {source.branch}
       </span>
     </>
   );
 }
 
-/** F687 Refresh / Unlink: shown whenever a folder is linked. */
+/** F722 Refresh / Unlink: shown whenever a folder is linked. */
 export function FolderActions({ source }: { source: StageSourceInfo }) {
   if (!source.path || (!source.onRefresh && !source.onUnlink)) return null;
   return (
-    <span className="spk-folder-acts" data-feature="F687">
+    <span className="spk-folder-acts" data-feature="F722">
       {source.onRefresh ? (
         <button
           type="button"
           className="sp-btn sm"
           data-does="Reads the folder again: files, task lists, hosting and git"
-          data-feature="F687"
+          data-feature="F722"
           disabled={source.busy}
           onClick={source.onRefresh}
         >
@@ -75,7 +75,7 @@ export function FolderActions({ source }: { source: StageSourceInfo }) {
           type="button"
           className="sp-btn plain sm"
           data-does="Removes the link record; the folder on disk is never touched"
-          data-feature="F687"
+          data-feature="F722"
           disabled={source.busy}
           onClick={source.onUnlink}
         >
