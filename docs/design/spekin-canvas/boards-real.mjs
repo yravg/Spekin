@@ -17,16 +17,8 @@ export function boards(K) {
   // ================================================================ shared: the S35 shell with honest stage states
   // The stage bar copies K.stagebar's markup; the statuses are what the server computes for a real project (F-02).
   const ST = (map) => S.STAGES.map((s) => ({ ...s, ...(map[s.id] ? { st: map[s.id][0], text: map[s.id][1] } : {}) }));
-  const BUILD = ST({
-    planning: ['ok', 'Ready · PRD r1'], spec: ['ok', 'Accepted r3'], design: ['ok', '2 frames accepted'],
-    frontend: ['half', '3 of 5 contracts met'], backend: ['half', '2 of 4 met'], integration: ['ring', 'Not started · no contracts'],
-    testing: ['warn', '1 check failing'], deploy: ['ring', 'No release yet'],
-  });
-  const LIVE = ST({
-    planning: ['ok', 'Ready · PRD r1'], spec: ['ok', 'Accepted r3'], design: ['ok', '2 frames accepted'],
-    frontend: ['ok', '5 of 5 met'], backend: ['ok', '4 of 4 met'], integration: ['ok', '2 of 2 met'],
-    testing: ['ok', 'All checks pass'], deploy: ['ok', 'v1.2 · site up'],
-  });
+  const BUILD = ST(S.REAL_STAGES_BUILD);
+  const LIVE = ST(S.REAL_STAGES_LIVE);
   const stagebar = (cur, list) => `<nav class="sp-stagebar" aria-label="Workflow stages">
 <ol class="sp-stl isnew" data-feature="F636">${NT}${list.map((s) => `<li style="display:contents"><button type="button" class="sp-stage"${s.id === cur ? ' aria-current="page"' : ''} data-does="Switches to ${s.name}; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text" data-feature="F636"><span class="nm"><i>${s.n}</i>${s.name}</span><span class="ss"><span class="dot ${s.st}"></span>${s.text}</span></button></li>`).join('')}</ol>
 ${btn('Readiness', { icon: 'flag', does: 'Opens the stage inspector: what this stage still needs, read from the same data as the stage bar', f: 'F101' })}
@@ -38,13 +30,7 @@ ${btn('Readiness', { icon: 'flag', does: 'Opens the stage inspector: what this s
   });
 
   // ================================================================ S60 Live stages 04 to 08 for real projects
-  const CONTRACTS = [
-    ['C-01', 'Variance list renders every cost package', 'Met', 'ok', 3, '9c41e07 · 12 Dec, 16:40 · 4.1 s'],
-    ['C-02', 'Filters keep their state after reload', 'Met', 'ok', 2, '9c41e07 · 12 Dec, 16:40 · 2.7 s'],
-    ['C-03', 'Package detail opens from a row', 'Met', 'ok', 2, '9c41e07 · 12 Dec, 16:40 · 3.0 s'],
-    ['C-04', 'Alert banner shows above a 3% overrun', 'Failing', 'bad', 3, '4f2a91c · 13 Dec, 09:58 · 5.6 s'],
-    ['C-05', 'Export button downloads the filtered rows', 'Stale', 'warn', 2, 'contract changed after its last run'],
-  ];
+  const CONTRACTS = S.REAL_CONTRACTS;
   const cRow = ([id, t, st, k, n, ev], open = false) => `<div class="rea-crow${open ? ' open' : ''}" role="row">
 ${rb(`${ic(open ? 'down' : 'chevR', 14)}<b>${id}</b>`, `${open ? 'Folds' : 'Unfolds'} ${id}: its checks, their owner lane and the latest evidence with its log`, 'F638', 'rea-cid', ` aria-expanded="${open}"`)}
 <span class="rea-ct">${t}</span><span class="rea-cn">${n} checks</span>${pill([k === 'bad' ? 'bad' : k === 'warn' ? 'warn' : 'ok', st])}<span class="rea-cev">${ev}</span></div>`;
@@ -101,7 +87,7 @@ ${kv('On main, not released', '4 merges', 'merges to main do not count as deploy
 ${linked ? kv('Linked folder', '2 commits not pushed', 'main · 1 file uncommitted') : kv('Folder', 'none linked', 'link one to read tags and push')}
 </div>
 <div class="rea-acts">${btn('Check now', { sm: true, icon: 'globe', does: 'Checks the live site once more (one request, 10 s): up, slow (over 2 s) or down', f: 'F643' })}${btn('Set status…', { sm: true, does: 'Opens the manual status: Planned maintenance with an end time and a note; it shows as an override until you clear it', f: 'F644' })}${linked ? btn('Commit…', { sm: true, does: 'Commits the folder’s changes with your message; Spekin may also commit for a task you gave it. Nothing leaves this computer', f: 'F646' }) + btn('Push…', { sm: true, cls: 'ink', does: 'Opens the push confirm: nothing is pushed until you press Push in it; never forced', f: 'F646' }) : ''}</div>`, 'rea-sum', 'div', ' role="region" aria-label="Deployment status"');
-  const REL = [['v1.2', '11 Dec 2026 · a1b2c3d', 'Variance alerts at 3%; export of filtered rows'], ['v1.1', '2 Dec 2026 · 77e0b15', 'Package detail panel'], ['v1.0', '24 Nov 2026 · 0c9d3aa', 'First release: variance list and filters']];
+  const REL = S.REAL_RELEASES;
   const timeline = (empty = false) => nw('F645', `<div class="rea-sumh"><b>Releases</b><span>newest first · a version tag is the only “deployed” signal</span></div>${empty
     ? `<div class="rea-tlempty"><b>Not deployed yet.</b> A version tag such as <code>v1.0</code> marks a release. Merges to main do not count. 12 merges on main so far.</div>`
     : `<ol class="rea-tl"><li class="merge"><i></i><b>main</b><span>4 merges since v1.2: not a release</span><em>newest 13 Dec, 09:58</em></li>${REL.map(([v, d, t], i) => `<li class="${i === 0 ? 'latest' : ''}"><i></i><b>${v}</b><span>${t}</span><em>${d}</em>${i === 0 ? pill(['ok', 'live']) : ''}</li>`).join('')}</ol>
@@ -151,7 +137,7 @@ ${linked ? kv('Linked folder', '2 commits not pushed', 'main · 1 file uncommitt
   const pTabs = (stage, cur) => nw('F648', TABS[stage].map(([l, i]) => `<button type="button" role="tab"${l === cur ? ' aria-current="page"' : ''} data-does="Shows ${l} in ${stage}; the link keeps the tab (?artifact=)" data-feature="F648">${ic(i, 22)}${l}</button>`).join(''), 'mod-tb', 'div', ' role="tablist" aria-label="' + stage + ' tabs"') + '<div class="mod-hb ph"></div>';
   const pBody = (inner) => `<div class="rea-pb">${inner}</div>`;
   const phone = (stage, tab, inner) => pStatus + pHead(stage) + pBody(inner) + pTabs(stage, tab);
-  const SPEC = [['1', 'Problem and users', 'Project controls lead reads it first; cost engineers update it weekly.'], ['2', 'Open questions', 'OQ-01: who signs off a package over 3%?'], ['3', 'Variance alerts', 'R-DASH-014: flag a package whose cost runs over 3% of its budget.'], ['4', 'Export', 'Only the filtered rows; CSV and XLSX.']];
+  const SPEC = S.REAL_SPEC;
   const specDoc = nw('F649', `<div class="rea-pt"><b>Spec</b>${pill(['ok', 'Accepted r3'])}<span class="fl"></span>${rb(ic('list', 20), 'Opens the outline of the spec as a bottom sheet', 'F649', 'rea-pib', ' aria-label="Outline"')}</div>${SPEC.map(([n, h, t]) => `<section class="rea-psec"><h4><i>${n}</i>${h}</h4><p>${t}</p></section>`).join('')}`, 'rea-pdoc');
   const before = `<div class="rea-pt"><b>Frames</b><span class="rea-pmute">Canvas editing is on desktop</span></div>${['F-01 Variance list', 'F-02 Package detail', 'F-03 Alert banner', 'F-04 Filters', 'F-05 Export'].map((f) => `<div class="rea-prow dim"><i class="rea-th"></i><span>${f}</span></div>`).join('')}`;
   const outline = `<div class="rea-psheet isnew" data-feature="F649" role="dialog" aria-label="Spec outline">${NT}<i class="grab"></i><b>Outline</b>${SPEC.map(([n, h]) => rb(`<i>${n}</i>${h}`, `Scrolls the spec to section ${n}`, 'F649', 'rea-pol')).join('')}</div>`;
@@ -159,14 +145,15 @@ ${linked ? kv('Linked folder', '2 commits not pushed', 'main · 1 file uncommitt
   const ph1 = device(40, 76, pStatus + pHead('Specification') + pBody(before) + '<div class="mod-tb" role="tablist" aria-label="Frame workspace (today)">' + [['Frames', 'frame'], ['Style', 'grid'], ['Review', 'eye'], ['Hand off', 'share']].map(([l, i]) => `<button type="button" role="tab"${l === 'Frames' ? ' aria-current="page"' : ''} data-does="Today: shows ${l}; every tab maps to the frame list on a phone (F-11)" data-feature="F344">${ic(i, 22)}${l}</button>`).join('') + '</div><div class="mod-hb ph"></div>', 'Before: Specification shows Frames', '<b>Before</b> today: the header says Specification, the body shows Frames (F-11)')
     + device(470, 76, phone('Specification', 'Spec', specDoc), 'After: the Spec tab', '<b>After</b> /spec opens the Spec tab')
     + device(900, 76, phone('Specification', 'Spec', specDoc + pScrim + outline), 'After: outline sheet', '<b>After</b> tap the outline: a bottom sheet');
-  const TK = [['T-07', 'Alert banner at 3%', 'In progress', 'warn'], ['T-08', 'Export filtered rows', 'In review', 'acc'], ['T-05', 'Package detail panel', 'Done', 'ok'], ['T-06', 'Filters keep state', 'Done', 'ok'], ['T-09', 'Sign-off over 3%', 'To do', 'mute']];
+  const TK = S.REAL_TICKETS;
   const tkList = nw('F650', `<div class="rea-pt"><b>Tickets</b><span class="rea-pmute">5 from breakdown r2</span></div>${TK.map(([id, t, s, k]) => rb(`<span class="tx"><b>${id}</b>${t}</span>${pill([k, s])}`, `Opens ticket ${id}: its criteria, contract and status`, 'F650', 'rea-prow')).join('')}`, 'rea-pdoc');
-  const tkDetail = nw('F650', `<div class="rea-pt">${rb(ic('back', 20), 'Back to the ticket list', 'F650', 'rea-pib', ' aria-label="Back to tickets"')}<b>T-07</b>${pill(['warn', 'In progress'])}</div><section class="rea-psec"><h4>Alert banner at 3%</h4><p>Show a banner on a package whose cost runs over 3% of its budget.</p></section><section class="rea-psec"><h4>Acceptance</h4><p>${dot('ok')} Hidden at 2.9%<br>${dot('bad')} Shown at 3.1%<br>${dot('ok')} Threshold read from spec r3</p></section><section class="rea-psec"><h4>Contract</h4><p>C-04 · 1 check failing · ${rb('Open in Frontend', 'Opens 04 Frontend at contract C-04', 'F650', 'rea-link')}</p></section>`, 'rea-pdoc');
+  const T7 = S.REAL_TICKET_DETAILS['T-07'], t7 = TK.find((t) => t[0] === 'T-07');
+  const tkDetail = nw('F650', `<div class="rea-pt">${rb(ic('back', 20), 'Back to the ticket list', 'F650', 'rea-pib', ' aria-label="Back to tickets"')}<b>${t7[0]}</b>${pill([t7[3], t7[2]])}</div><section class="rea-psec"><h4>${t7[1]}</h4><p>${T7.what}</p></section><section class="rea-psec"><h4>Acceptance</h4><p>${T7.acceptance.map(([k, t]) => `${dot(k)} ${t}`).join('<br>')}</p></section><section class="rea-psec"><h4>Contract</h4><p>${T7.contract} · ${rb('Open in Frontend', 'Opens 04 Frontend at contract C-04', 'F650', 'rea-link')}</p></section>`, 'rea-pdoc');
   const ph2 = device(40, 76, phone('Planning', 'Tickets', tkList), 'Tickets list', '<b>Tickets</b> ?artifact=tickets opens the list')
     + device(470, 76, phone('Planning', 'Tickets', tkDetail), 'Ticket detail', '<b>A ticket</b> full screen, Back returns to the list');
-  const EXP = [['spec.md', 'r3 · accepted', true], ['decisions.md', 'r2 · accepted', true], ['pitch.md', 'r1 · accepted', true], ['prd.md', 'r1 · accepted', true], ['F-03 Alert banner', 'draft · not accepted', false]];
+  const EXP = S.REAL_EXPORT;
   const expList = nw('F651', `<div class="rea-pt"><b>Export</b><span class="rea-pmute">accepted revisions only</span></div>${EXP.map(([n, s, ok]) => `<label class="rea-pck${ok ? '' : ' off'}"><span class="bx">${ok ? ic('check', 14, 2.5) : ''}</span><span class="tx"><b>${n}</b>${s}</span></label>`).join('')}<div class="rea-pbar">${btn('Prepare export · 4 files', { cls: 'ink', does: 'Builds the zip from the 4 accepted revisions; drafts never leave Spekin', f: 'F651' })}</div>`, 'rea-pdoc');
-  const ready = `<div class="rea-psheet isnew" data-feature="F651" role="dialog" aria-label="Export ready">${NT}<i class="grab"></i><b>Export ready</b><p>spekin-export-meranti-yard-r3.zip · 4 files · 38 KB</p>${btn('Download zip', { cls: 'ink', icon: 'download', does: 'Downloads the zip to this phone', f: 'F651' })}${btn('Share…', { icon: 'share', does: 'Opens the phone’s share sheet with the zip', f: 'F651' })}</div>`;
+  const ready = `<div class="rea-psheet isnew" data-feature="F651" role="dialog" aria-label="Export ready">${NT}<i class="grab"></i><b>Export ready</b><p>${S.REAL_EXPORT_READY.file} · ${S.REAL_EXPORT_READY.files} files · ${S.REAL_EXPORT_READY.size}</p>${btn('Download zip', { cls: 'ink', icon: 'download', does: 'Downloads the zip to this phone', f: 'F651' })}${btn('Share…', { icon: 'share', does: 'Opens the phone’s share sheet with the zip', f: 'F651' })}</div>`;
   const ph3 = device(40, 76, phone('Specification', 'Export', expList), 'Export list', '<b>Export</b> /spec/export opens Export')
     + device(470, 76, phone('Specification', 'Export', expList + pScrim + ready), 'Export ready', '<b>Ready</b> a bottom sheet with the zip');
   const pState = (h, p, b, attrs = '') => `<div class="rea-pstate"${attrs}><h4>${h}</h4><p>${p}</p>${b}</div>`;
@@ -212,7 +199,7 @@ ${btn(o.busy ? '<span class="rea-spin" aria-hidden="true"></span>Signing in…' 
     + note('<b>trigger: the owner reset, paused or removed you.</b> Every open tab of yours signs out at once and lands here with this banner.', 'left:420px;top:700px;width:380px')
     + note('<b>Signing in…</b> is the loading state; the button keeps its width and the fields lock until the answer.', 'left:820px;top:700px;width:300px');
   // People and access: inside Spekin, owner only.
-  const PEOPLE = [['You (owner)', 'owner', 'This computer · now', 'ok', 'Owner'], ['rina@meranti.example', 'member', 'iPhone · 12 Dec, 21:04', 'ok', 'Active'], ['budi@meranti.example', 'member', 'never signed in', 'mute', 'Code not used yet'], ['tono@meranti.example', 'member', 'locked 15 min · 5 wrong codes', 'warn', 'Locked'], ['sari@meranti.example', 'member', 'paused by you, 10 Dec', 'mute', 'Paused']];
+  const PEOPLE = S.REAL_PEOPLE;
   const pRow = ([e, r, last, k, s]) => `<div class="rea-prow2" role="row"><b>${e}</b><span>${last}</span>${pill([k, s])}<span class="rea-acts">${r === 'owner' ? '<span class="rea-fine">you</span>' : btn('New code', { sm: true, does: `Makes a new code for ${e}, shown to you once to copy; the old code and every session of ${e} stop at once`, f: 'F658' }) + btn(s === 'Paused' ? 'Resume' : 'Pause', { sm: true, cls: 'plain', does: `${s === 'Paused' ? 'Lets ' + e + ' sign in again' : 'Stops ' + e + ' from signing in and signs them out now'}`, f: 'F658' }) + ib('x', `Remove ${e}`, { sm: true, does: `Removes ${e} from the list after you confirm`, f: 'F658' })}</span></div>`;
   const newCode = nw('F659', `<div class="rea-sumh"><b>Code for budi@meranti.example</b><span>shown once · copy it now</span></div><code class="rea-code">h4tmw-8qzpe-r2kcn-5xvda</code><div class="rea-acts">${btn('Copy code', { sm: true, cls: 'ink', icon: 'link', does: 'Copies the code; give it to the person yourself (chat, in person). Spekin never e-mails it', f: 'F659' })}${btn('Done', { sm: true, cls: 'plain', does: 'Closes; the code cannot be shown again, only replaced', f: 'F659' })}</div>`, 'rea-newcode', 'div', ' role="status"');
   const people = `<section class="sp-main" aria-label="People and access"><div class="rea">
@@ -233,12 +220,12 @@ ${newCode}
     + note('<b>The sample /masuk retires in live mode:</b> it redirects to this gate. The demo keeps it.', 'left:480px;top:826px;width:400px');
 
   // ================================================================ S63 Planning for real projects: the PRD interview
-  const LATER = { frontend: ['ring', 'Not started'], backend: ['ring', 'Not started'], integration: ['ring', 'Not started'], testing: ['ring', 'Not started'], deploy: ['ring', 'Not started'] };
-  const PLAN0 = ST({ ...LATER, planning: ['half', 'Interview · 0 of 12'], spec: ['ring', 'Waits on the PRD'], design: ['ring', 'Not started'] });
-  const PLAN5 = ST({ ...LATER, planning: ['half', 'Interview · 5 of 12'], spec: ['ring', 'Waits on the PRD'], design: ['ring', 'Not started'] });
-  const PLANP = ST({ ...LATER, planning: ['half', 'PRD r1 to accept'], spec: ['ring', 'Waits on the PRD'], design: ['ring', 'Not started'] });
-  const PLANA = ST({ ...LATER, planning: ['ok', 'Ready · PRD r1'], spec: ['half', 'Draft from PRD r1'], design: ['ring', 'Not started'] });
-  const ANS = [['Q-01', 'Who reads the dashboard first?', 'The project controls lead', 'D-001'], ['Q-02', 'How often is cost updated?', 'Weekly, Monday', 'D-002'], ['Q-03', 'When is a package flagged?', 'Over 3% of its budget', 'D-003'], ['Q-04', 'Who signs off an overrun?', 'Skipped', 'OQ-01']];
+  const LATER = S.REAL_LATER;
+  const PLAN0 = ST(S.REAL_STAGES_PLAN0);
+  const PLAN5 = ST(S.REAL_STAGES_PLAN5);
+  const PLANP = ST(S.REAL_STAGES_PLANP);
+  const PLANA = ST(S.REAL_STAGES_PLANA);
+  const ANS = S.REAL_ANSWERS;
   const seg = (n) => `<span class="gpa-seg12" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i class="${i < n - 1 ? (i === 3 ? 'skip' : 'done') : i === n - 1 ? 'cur' : ''}"></i>`).join('')}</span>`;
   const ivBar = (n) => nw('F663', `<span class="c">Question ${n} of 12 at most</span>${seg(n)}<span class="sp-fill"></span>${btn('Enough, write the PRD', { cls: 'ink', does: 'Stops the interview, lists what is still open, then writes the PRD from the decisions so far (Indonesian: Cukup, buat PRD)', f: 'F664' })}`, 'rea-ivbar');
   const doneRows = ANS.map(([id, q, a, d]) => `<div class="rea-dec" title="${q}">${dot(a === 'Skipped' ? 'warn' : 'ok')}<span class="id">${id}</span><b>${a}</b>${rb(d, `Opens ${d} in ${d.startsWith('OQ') ? 'the open questions' : 'the decision log'}`, 'F665', 'gpa-idb')}</div>`).join('');
@@ -249,7 +236,7 @@ ${newCode}
   const ivSide = `<aside class="rea-ivside">${nw('F665', `<h4>Decisions<span>3 decided · 1 open</span></h4>${doneRows}`, 'rea-pc')}${nw('F666', `<h4>PRD so far<span>4 of 7 sections</span></h4>${[['Problem', 'ok'], ['Users', 'ok'], ['Goals and success', 'ok'], ['Scope', 'half'], ['Requirements', 'ring'], ['Non-goals', 'ring'], ['Open questions', 'half']].map(([n, k]) => `<div class="rea-need">${dot(k)}<span>${n}</span></div>`).join('')}`, 'rea-pc')}</aside>`;
   const planMain = (inner, side = ivSide) => `<section class="sp-main" aria-label="Planning"><div class="rea rea-iv"><div class="rea-ivmain">${inner}</div>${side}</div></section>`;
   const planChat = (msgs) => chatPanel({ title: 'Planning chat', sub: 'the interview', ctxItems: [['doc', 'Idea', 'as typed'], ['doc', 'Decisions', '3']], ctxFoot: 'The interview asks; you can also type here', msgs, ph: 'Type your own answer, or ask a question back…' });
-  const idea = 'A cost variance dashboard for the yard’s project controls team';
+  const idea = S.REAL_IDEA;
   // start (empty)
   const startCard = nw('F661', `<span class="rea-sk">Planning · ${S.PROJECT.name}</span><h2>Let’s write the PRD together</h2><p class="rea-idea">“${idea}”</p><p>I ask one question at a time, each with a recommended answer you can accept, edit or skip. Every answer becomes a decision. When you are done, or after 12 questions, I write the PRD for you to accept.</p>
 <div class="rea-acts">${btn('Start the interview', { cls: 'ink', icon: 'comment', does: 'Asks question 1; your agent prepares it from the idea and the domain', f: 'F661' })}${btn('Edit the idea', { does: 'Opens the idea text to change it before the first question', f: 'F661' })}</div>
@@ -268,7 +255,7 @@ ${newCode}
     + note('<b>trigger: after each answer.</b> Loading shows in the question’s own place; a failure keeps every answer.', 'left:430px;top:700px;width:380px')
     + note('<b>No agent</b> sends you to Models and usage instead of a dead end.', 'left:830px;top:700px;width:300px');
   // the saved PRD
-  const PRD = [['1', 'Problem', 'Cost overruns on yard packages are found a month late, in the closing report.'], ['2', 'Users', 'Project controls lead (reads first, D-001); cost engineers (update weekly, D-002).'], ['3', 'Goals and success', 'A package over 3% of budget is flagged within a week (D-003).'], ['4', 'Scope', 'Variance list, package detail, alerts, export of filtered rows (D-005).'], ['5', 'Open questions', 'OQ-01: who signs off an overrun?']];
+  const PRD = S.REAL_PRD;
   const prdDoc = nw('F668', `<div class="rea-prdh"><b>prd.md</b>${pill(['warn', 'r1 · to accept'])}<span>written from 4 decisions and 1 open question · saved in this project</span></div>${PRD.map(([n, h, t]) => `<section class="rea-psec"><h4><i>${n}</i>${h}</h4><p>${t}</p></section>`).join('')}
 <div class="rea-acts">${btn('Accept PRD r1', { cls: 'ink', icon: 'check', does: 'Accepts r1: Planning becomes Ready and Specification gets a draft from it to review', f: 'F668' })}${btn('Ask for a change', { does: 'Puts the PRD into the chat as context; the change becomes r2 for you to accept', f: 'F668' })}${btn('Back to the interview', { cls: 'plain', does: 'Reopens the interview at question 6; the PRD is written again when you stop', f: 'F668' })}</div>`, 'rea-prd');
   const prdSide = `<aside class="rea-ivside">${nw('F669', `<h4>Where it is kept</h4><p>Own project: in Spekin, as <code>planning/prd.md</code> with its revisions.</p><p>Linked folder: also written to <code>PRD.md</code> in the folder after you accept, as a commit you can see. Never pushed without your confirm.</p>`, 'rea-pc')}${nw('F665', `<h4>Decisions<span>4 decided · 1 open</span></h4>${doneRows}<div class="rea-dec" title="Which formats must Export give?">${dot('ok')}<span class="id">Q-05</span><b>CSV and XLSX, filtered rows</b>${rb('D-005', 'Opens D-005 in the decision log', 'F666', 'gpa-idb')}</div>`, 'rea-pc')}</aside>`;

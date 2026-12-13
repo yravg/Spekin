@@ -14,6 +14,8 @@ import type { LiveBundle } from '../delivery/live-bundle';
 import { useLayoutTier } from '../mobile/layoutTier';
 import { LiveMobileDesign, type MobileDesignDeps } from '../mobile/LiveMobileDesign';
 import { LiveMobileHandoff } from '../mobile/LiveMobileHandoff';
+import { LivePhoneTabs } from '../mobile/LivePhoneTabs';
+import { phoneTabFor } from '../mobile/PhoneStageTabs';
 import { LiveMobileShell, MobileStacked, type MobileChrome } from '../mobile/LiveMobileShell';
 import type { MobileTab } from '../mobile/T01Parts';
 import type { LiveStyle } from '../style/live-style';
@@ -353,6 +355,12 @@ export function LiveProjectShell({
         {children}
       </LiveMobileShell>
     );
+    // S61 (approved 13 Dec 2026): on a phone Planning and Specification show the asked tab, not Frames.
+    const phoneTab = tier === 'phone' && view !== 'usage' ? phoneTabFor(stage.id, pathname, search.get('artifact')) : null;
+    // The interview itself (bare Planning) keeps its own screen with the chat.
+    if (phoneTab && (stage.id === 'spec' || (stage.id === 'planning' && search.get('artifact')))) {
+      return <LivePhoneTabs key={project.id + stage.id} projectId={project.id} projectName={project.name} stage={stage.id} tab={phoneTab} stages={stages} planning={planning} />;
+    }
     if (view !== 'usage' && (tab === 'frames' || tab === 'review')) {
       return (
         <LiveMobileDesign

@@ -27,6 +27,8 @@ import { GenUiWorkArea, type GenUiMode, type GenUiShellOverride } from '../genui
 import { EnhancePromptWorkArea, type EnhanceShellOverride } from '../enhance/EnhancePromptWorkArea';
 import { useLayoutTier } from '../mobile/layoutTier';
 import { ResponsiveProjectShell } from '../mobile/ResponsiveProjectShell';
+import { phoneTabFor } from '../mobile/PhoneStageTabs';
+import { SamplePhoneTabs } from '../mobile/SamplePhoneTabs';
 import { ModelsUsageWorkArea, isUsageMoment, isUsageSection, usagePct, type UsageMoment, type UsageSection } from '../models/ModelsUsageWorkArea';
 import { DeliveryWorkArea, deliveryStageView, deliveryViewStage, isDeliveryView } from '../delivery/DeliveryWorkArea';
 import { DesignSystemWorkArea, isDesignSystemState } from '../design-system/DesignSystemWorkArea';
@@ -354,6 +356,12 @@ export function ProjectShell({
       : stages;
   const openDelivery = (from: StageId) => navigate('/p/' + projectId + '/' + from + '?view=' + deliveryStageView(from));
 
+  // S61 (approved 13 Dec 2026): on a phone the link decides the tab; Spec, Records, Export and the Planning tabs are
+  // drawn there, Design keeps T01.
+  const phoneTab = layoutTier === 'phone' ? phoneTabFor(stage, exportView ? '/spec/export' : recordsView ? '/spec/records' : '', search.get('artifact')) : null;
+  if (phoneTab && (stage === 'planning' || stage === 'spec')) {
+    return <SamplePhoneTabs key={stage} projectId={projectId} projectName={project.name} stage={stage} tab={phoneTab} stages={stages} />;
+  }
   if (layoutTier !== 'desktop') {
     return (
       <ResponsiveProjectShell

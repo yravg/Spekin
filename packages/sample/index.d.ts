@@ -860,3 +860,32 @@ export interface SampleLinked {
   links: SampleLinkedFolder[];
 }
 export declare const LINKED: SampleLinked;
+// Real projects (S60 to S63): sample/parts/real.mjs.
+export type RealStageMap = Partial<Record<StageId, [StageTone, string]>>;
+export declare const REAL_LATER: RealStageMap;
+export declare const REAL_STAGES_BUILD: RealStageMap;
+export declare const REAL_STAGES_LIVE: RealStageMap;
+export declare const REAL_STAGES_PLAN0: RealStageMap;
+export declare const REAL_STAGES_PLAN5: RealStageMap;
+export declare const REAL_STAGES_PLANP: RealStageMap;
+export declare const REAL_STAGES_PLANA: RealStageMap;
+/** [id, promise, status, tone, checks, latest evidence] */
+export type RealContract = [string, string, string, 'ok' | 'bad' | 'warn', number, string];
+export declare const REAL_CONTRACTS: RealContract[];
+/** [tag, date and commit, notes] */
+export declare const REAL_RELEASES: [string, string, string][];
+/** [n, heading, text] */
+export declare const REAL_SPEC: [string, string, string][];
+/** [id, title, status, tone] */
+export declare const REAL_TICKETS: [string, string, string, PillTone][];
+export declare const REAL_TICKET_DETAILS: Record<string, { what: string; acceptance: [StageTone, string][]; contract: string }>;
+/** [file, revision, accepted] */
+export declare const REAL_EXPORT: [string, string, boolean][];
+export declare const REAL_EXPORT_READY: { file: string; files: number; size: string };
+/** [person, role, last sign-in, tone, status] */
+export declare const REAL_PEOPLE: [string, string, string, PillTone, string][];
+/** [question id, question, answer, decision id] */
+export declare const REAL_ANSWERS: [string, string, string, string][];
+export declare const REAL_IDEA: string;
+/** [n, heading, text] */
+export declare const REAL_PRD: [string, string, string][];

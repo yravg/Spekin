@@ -15,7 +15,8 @@ const notBuilt = [...fs.readFileSync(new URL('./apps/web/src/workspace/screens.t
 const root = '.sp-app, .int-app, .gpa-pub, .gpa-iv';
 // Which device frame a T01 / T02 state is measured on: the same "frame" index the harness paths use.
 const frameOf = Object.fromEntries(
-  ['T01', 'T02'].map((id) => [id, Object.fromEntries(Object.entries(read(`./tools/harness/paths/${id}.json`).states).map(([s, p]) => [s, p.frame ? p.frame.index || 0 : null]))]),
+  // T01 and T02, and the boards drawn with phone frames (S61, S62): the frame each state is measured on.
+  ['T01', 'T02', 'S61', 'S62'].filter((id) => fs.existsSync(new URL(`./tools/harness/paths/${id}.json`, import.meta.url))).map((id) => [id, Object.fromEntries(Object.entries(read(`./tools/harness/paths/${id}.json`).states).map(([s, p]) => [s, p.frame ? p.frame.index || 0 : null]))]),
 );
 
 export default {

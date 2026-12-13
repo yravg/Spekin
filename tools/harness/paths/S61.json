@@ -1,0 +1,89 @@
+{
+  "board": "S61-phone-tabs.dc.html",
+  "states": {
+    "spec": {
+      "status": "checked",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "frame": {
+        "index": 1
+      },
+      "steps": [
+        {
+          "goto": "/p/meranti-yard/spec/export"
+        },
+        {
+          "click": "[data-screen=\"S61\"] [role=\"tab\"]:has-text(\"Spec\")"
+        },
+        {
+          "wait": "[data-screen=\"S61\"] .rea-psec"
+        }
+      ]
+    },
+    "tickets": {
+      "status": "checked",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "frame": {
+        "index": 0
+      },
+      "steps": [
+        {
+          "goto": "/p/meranti-yard/planning?artifact=decisions"
+        },
+        {
+          "click": "[data-screen=\"S61\"] [role=\"tab\"]:has-text(\"Tickets\")"
+        },
+        {
+          "wait": "[data-screen=\"S61\"] .rea-prow"
+        }
+      ]
+    },
+    "export": {
+      "status": "checked",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "frame": {
+        "index": 0
+      },
+      "steps": [
+        {
+          "goto": "/p/meranti-yard/spec"
+        },
+        {
+          "click": "[data-screen=\"S61\"] [role=\"tab\"]:has-text(\"Export\")"
+        },
+        {
+          "wait": "[data-screen=\"S61\"] .rea-pck"
+        }
+      ]
+    },
+    "states": {
+      "status": "checked",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "frame": {
+        "index": 0
+      },
+      "steps": [
+        {
+          "goto": "/p/meranti-yard/planning?artifact=decisions&sim=empty"
+        },
+        {
+          "click": "[data-screen=\"S61\"] [role=\"tab\"]:has-text(\"Tickets\")"
+        },
+        {
+          "wait": "[data-screen=\"S61\"] .rea-pstate"
+        }
+      ]
+    }
+  }
+}
