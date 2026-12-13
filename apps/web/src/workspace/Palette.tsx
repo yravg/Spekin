@@ -217,6 +217,12 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
 }
 
 /** The root of every route: holds the Cmd/Ctrl+K palette and the r=<number> link. */
+/** Opens the Cmd/Ctrl+K palette from a control (the live S35 header's project button). */
+export const PALETTE_EVENT = 'spk-open-palette';
+export function openPalette() {
+  window.dispatchEvent(new Event(PALETTE_EVENT));
+}
+
 export function AppFrame() {
   const live = dataMode() === 'api';
   const location = useLocation();
@@ -236,8 +242,16 @@ export function AppFrame() {
         return !o;
       });
     }
+    function onAsk() {
+      back.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setOpen(true);
+    }
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(PALETTE_EVENT, onAsk);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(PALETTE_EVENT, onAsk);
+    };
   }, [live]);
 
   // r=<number>: the tab title names the screen, and a link that is only "?r=S05" opens the screen's page.

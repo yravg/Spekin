@@ -164,6 +164,30 @@ describe('S35 live project (OD-A2)', () => {
     expect(at).toBe('/');
   });
 
+  it('draws the S35 header: Cmd+K, increment, spec revision and the EN/ID switch (audit F-19)', async () => {
+    await draw('/p/p-1/frontend', fake([ready]));
+    const top = container.querySelector('.sp-top')!;
+    expect(top.querySelector('.sp-proj kbd')?.textContent).toBe('⌘K');
+    const chips = [...top.querySelectorAll('.sp-chip')].map((c) => c.textContent);
+    expect(chips).toEqual(['IncrementFirst version', 'Specnot accepted']);
+    await click([...top.querySelectorAll('.sp-chip')][1]);
+    expect(at).toBe('/p/p-1/spec');
+    await click(stageButtons()[3]);
+    // The inspector lists the earlier stages; a row is a way back, by keyboard too.
+    const rows = [...container.querySelectorAll('.sp-insp .sp-row')];
+    expect(rows.map((r) => r.querySelector('.nm')?.firstChild?.textContent)).toEqual(['Planning', 'Specification', 'Design']);
+    expect(rows[0]!.getAttribute('tabindex')).toBe('0');
+    await act(async () => rows[2]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(at).toBe('/p/p-1/design');
+    await click(stageButtons()[3]);
+    await click([...top.querySelectorAll('.sp-lang button')].find((b) => b.textContent === 'ID'));
+    expect(stageButtons().map((b) => b.querySelector('.nm')?.textContent)[0]).toBe('01Perencanaan');
+    expect(container.querySelector('.sp-doc h3')?.textContent).toBe('Yang belum ada');
+    expect(top.querySelector('.sp-save')?.textContent).toBe('Tersimpan di komputer ini');
+    await click([...top.querySelectorAll('.sp-lang button')].find((b) => b.textContent === 'EN'));
+    expect(container.querySelector('.sp-doc h3')?.textContent).toBe('What is missing');
+  });
+
   it('draws the chat and the frames on Design, and the meter follows the credits of each run', async () => {
     const chat = fakeChat();
     await draw('/p/p-1/design', fake([ready]), () => chat.chat);

@@ -7,7 +7,22 @@ import { Pill } from '../ui/Pill';
 export function InspectorRow(props: { id: string; name: string; sub: string; pill: PillTuple; onClick?: () => void }) {
   const { id, name, sub, pill, onClick } = props;
   return (
-    <div className="sp-row" onClick={onClick}>
+    <div
+      className="sp-row"
+      onClick={onClick}
+      {...(onClick
+        ? {
+            role: 'button',
+            tabIndex: 0,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            },
+          }
+        : {})}
+    >
       <span className="id">{id}</span>
       <span className="nm">
         {name}
@@ -26,7 +41,8 @@ export function Inspector(props: {
   tabs: string[];
   activeTab: string;
   onSelectTab: (tab: string) => void;
-  onMore: () => void;
+  /** Leave out where the selection has no actions: the More button is then not drawn. */
+  onMore?: () => void;
   children: ReactNode;
 }) {
   const { title, pill, sub, tabs, activeTab, onSelectTab, onMore, children } = props;
@@ -37,6 +53,7 @@ export function Inspector(props: {
           <b>{title}</b>
           <Pill tone={pill[0]} label={pill[1]} />
           <span className="sp-fill" />
+          {onMore ? (
           <IconBtn
             icon="more"
             label="More"
@@ -45,6 +62,7 @@ export function Inspector(props: {
             feature="F108"
             onClick={onMore}
           />
+          ) : null}
         </div>
         <div className="s">{sub}</div>
       </div>

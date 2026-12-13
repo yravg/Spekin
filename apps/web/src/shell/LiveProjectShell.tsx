@@ -1,4 +1,4 @@
-import { SPEKIN_ALL_PROJECTS, SPEKIN_HOME } from '../home-path';
+import { SPEKIN_HOME } from '../home-path';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { PlanningArtifact } from '@spekin/contracts';
@@ -27,6 +27,10 @@ import { LiveDesignStage } from './LiveDesignStage';
 import { NavMark } from './NavMark';
 import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
+import { Inspector, InspectorRow } from './Inspector';
+import { keepLang, readLang, WORDS, type Lang, type LiveWords } from './live-words';
+import { openPalette } from '../workspace/Palette';
+import { Icon } from '../ui/Icon';
 import { ScreenChip } from '../workspace/ScreenChip';
 
 // S35 for a real project in live mode (cards OD-A2, OD-A3 and OD-A7): the project's own name and
@@ -40,21 +44,8 @@ export type LiveView = 'stage' | 'usage';
 /** In live mode every project is a real one, except the sample the Rust server is seeded with. */
 export const isLiveProject = (mode: DataMode, id: string) => mode === 'api' && id !== SAMPLE_PROJECT_ID;
 
-/** What each stage will hold. Stages 04 to 08 also name what they are missing (audit F-01). */
-const EMPTY: Record<StageId, { what: string; missing: string }> = {
-  // Planning, Specification and Design have their own views; these stay for the type.
-  planning: { what: 'The planning artifacts appear here.', missing: 'Planning artifacts' },
-  spec: { what: 'The specification appears here.', missing: 'A specification' },
-  design: { what: 'Frames appear here.', missing: 'Frames' },
-  frontend: { what: 'Frontend build contracts and their evidence appear here.', missing: 'Frontend build contracts and their evidence' },
-  backend: { what: 'Backend build contracts and their evidence appear here.', missing: 'Backend build contracts and their evidence' },
-  integration: { what: 'Integration checks and release readiness appear here.', missing: 'Integration checks and release readiness' },
-  testing: { what: 'Verification results and the review report appear here.', missing: 'Verification results and the review report' },
-  deploy: { what: 'Release readiness and deployments appear here.', missing: 'A release and its deployment' },
-};
-
 /** The one sentence for a project with nothing saved in Spekin (audit F-03). */
-export const NOTHING_SAVED = 'Nothing saved in Spekin yet: plan it or link its folder.';
+export const NOTHING_SAVED = WORDS.en.nothingSaved;
 
 /** What a stage after Design waits for, in the order the work happens (audit F-01, F-02). */
 export type StageGap = 'nothing' | 'spec' | 'frame' | 'results';
@@ -86,59 +77,67 @@ function Message({ screen, title, children }: { screen: string; title: string; c
 
 function Stage({
   stage,
+  stages,
   gap,
+  w,
   go,
   onAgents,
 }: {
   stage: SampleStage;
+  stages: SampleStage[];
   gap: StageGap;
+  w: LiveWords;
   go: (to: 'planning' | 'spec' | 'design' | 'handoff' | 'link') => void;
   onAgents: () => void;
 }) {
-  const empty = EMPTY[stage.id];
-  const missing =
-    gap === 'nothing'
-      ? NOTHING_SAVED
-      : gap === 'spec'
-        ? 'An accepted specification. Accept spec.md in Specification first.'
-        : gap === 'frame'
-          ? 'An accepted Design frame. Accept a frame in Design first.'
-          : empty.missing + ' for this project. Your agent builds from the Design hand-off; its results are not read back into this stage.';
+  const words = w.stages[stage.id];
+  const missing = gap === 'nothing' ? w.nothingSaved : gap === 'spec' ? w.needSpec : gap === 'frame' ? w.needFrame : w.results(words.missing);
+  const tone = (st: SampleStage['st']) => (st === 'ring' || st === 'half' ? 'mute' : st);
+  // S35's inspector (F108): the stages this one builds on, each a way back to it.
+  const upstream = stages.filter((s) => s.n < stage.n);
   return (
-    <div className="sp-doc ap-live-doc" data-gap={gap}>
-      <div className="meta">
-        <Pill tone="mute" label={stage.text} />
-        <span>
-          Stage {stage.n} · {stage.name}
-        </span>
+    <div className="sp-work ap-live-work">
+      <div className="sp-doc ap-live-doc" data-gap={gap}>
+        <div className="meta">
+          <Pill tone="mute" label={stage.text} />
+          <span>
+            {w.stage} {stage.n} · {w.stageNames[stage.id]}
+          </span>
+        </div>
+        <h2>{w.stageNames[stage.id]}</h2>
+        <p>
+          <b>{w.nothingHere}</b> {words.what}
+        </p>
+        <h3>{w.whatIsMissing}</h3>
+        <p>{missing}</p>
+        <div className="ap-live-actions">
+          {gap === 'nothing' ? (
+            <>
+              <Btn label={w.goPlanning} cls="ink" does="Opens the Planning stage of this project" feature="F102" onClick={() => go('planning')} />
+              <Btn label={w.linkFolder} cls="ghost" does="Opens Link a folder on Projects home, to link the folder that holds this project's work" feature="LINK" onClick={() => go('link')} />
+            </>
+          ) : gap === 'spec' ? (
+            <Btn label={w.goSpec} cls="ink" does="Opens the Specification stage of this project" feature="F102" onClick={() => go('spec')} />
+          ) : gap === 'frame' ? (
+            <Btn label={w.goDesign} cls="ink" does="Opens the Design stage of this project" feature="F102" onClick={() => go('design')} />
+          ) : (
+            <Btn label={w.openHandoff} cls="ink" does="Opens the Design hand-off: the accepted frames and spec your agent builds from" feature="F102" onClick={() => go('handoff')} />
+          )}
+          <Btn label={w.seeAgents} cls="ghost" does="Opens Models and usage: the agents the engine found and the credits of this project" feature="F111" onClick={onAgents} />
+        </div>
       </div>
-      <h2>{stage.name}</h2>
-      <p>
-        <b>Nothing saved for this stage.</b> {empty.what}
-      </p>
-      <h3>What is missing</h3>
-      <p>{missing}</p>
-      <div className="ap-live-actions">
-        {gap === 'nothing' ? (
-          <>
-            <Btn label="Go to Planning" cls="ink" does="Opens the Planning stage of this project" feature="F102" onClick={() => go('planning')} />
-            <Btn label="Link its folder" cls="ghost" does="Opens Link a folder on Projects home, to link the folder that holds this project's work" feature="LINK" onClick={() => go('link')} />
-          </>
-        ) : gap === 'spec' ? (
-          <Btn label="Go to Specification" cls="ink" does="Opens the Specification stage of this project" feature="F102" onClick={() => go('spec')} />
-        ) : gap === 'frame' ? (
-          <Btn label="Go to Design" cls="ink" does="Opens the Design stage of this project" feature="F102" onClick={() => go('design')} />
-        ) : (
-          <Btn label="Open Hand-off" cls="ink" does="Opens the Design hand-off: the accepted frames and spec your agent builds from" feature="F102" onClick={() => go('handoff')} />
-        )}
-        <Btn
-          label="See the agents on this computer"
-          cls="ghost"
-          does="Opens Models and usage: the agents the engine found and the credits of this project"
-          feature="F111"
-          onClick={onAgents}
-        />
-      </div>
+      <Inspector title={w.stageNames[stage.id]} pill={[tone(stage.st), stage.text]} sub={w.inspectorSub} tabs={[w.upstream]} activeTab={w.upstream} onSelectTab={() => undefined}>
+        {upstream.map((s) => (
+          <InspectorRow
+            key={s.id}
+            id={String(s.n).padStart(2, '0')}
+            name={w.stageNames[s.id]}
+            sub={s.text}
+            pill={[tone(s.st), s.text]}
+            onClick={() => go(s.id === 'planning' ? 'planning' : s.id === 'spec' ? 'spec' : 'design')}
+          />
+        ))}
+      </Inspector>
     </div>
   );
 }
@@ -168,6 +167,8 @@ export function LiveProjectShell({
   const navigate = useNavigate();
   const [state, setState] = useState<State>({ at: 'loading' });
   const [readiness, setReadiness] = useState(false);
+  const [lang, setLang] = useState<Lang>(readLang);
+  const w = WORDS[lang];
   const tier = useLayoutTier();
   // Pages waiting for a decision, as the phone and tablet Review tab counted them last.
   const [pages, setPages] = useState({ of: '', waiting: 0 });
@@ -264,6 +265,7 @@ export function LiveProjectShell({
   // Nothing saved in Spekin: no idea, no planning draft or revision, no frame and no run (audit F-03).
   const nothing =
     !project.idea.trim() && drafts === 0 && acceptedCount === 0 && designStage?.st === 'ring' && !(usage?.used ?? 0) && !(usage?.outside?.input_tokens ?? 0);
+  const specRevision = plan.accepted.spec?.n ?? null;
   const gap = stageGap({ nothing, specAccepted: Boolean(plan.accepted.spec), frameAccepted });
   const banner = readiness ? (
     <div className="sp-banner" role="status" data-feature="F101">
@@ -279,7 +281,7 @@ export function LiveProjectShell({
                 : 'Frames: ' + stage.text + '.'
               : planned
                 ? 'No planning drafts yet.'
-                : 'Missing: ' + EMPTY[stage.id].missing.charAt(0).toLowerCase() + EMPTY[stage.id].missing.slice(1) + '.'}
+                : 'Missing: ' + WORDS.en.stages[stage.id].missing.charAt(0).toLowerCase() + WORDS.en.stages[stage.id].missing.slice(1) + '.'}
       </p>
     </div>
   ) : null;
@@ -299,6 +301,8 @@ export function LiveProjectShell({
   const empty = (
     <Stage
       stage={stage}
+      stages={stages}
+      w={w}
       gap={gap}
       go={(to) =>
         to === 'link'
@@ -401,17 +405,54 @@ export function LiveProjectShell({
         <header className="sp-top">
           <NavMark feature="F103" />
           <div className="ap-grp" data-feature="F103">
-            <button type="button" className="sp-proj" data-does="Opens All projects to switch to another one" data-feature="F103" onClick={() => navigate(SPEKIN_ALL_PROJECTS)}>
+            <button
+              type="button"
+              className="sp-proj"
+              data-does="Opens the command palette (Cmd/Ctrl+K): switch to another project or screen"
+              data-feature="F103"
+              onClick={openPalette}
+            >
               <b>{project.name}</b>
               <span>/</span>
               <span>{domain}</span>
+              <kbd className="sp-kbd">⌘K</kbd>
             </button>
             <ScreenChip n={view === 'usage' ? 'S52' : stage.id === 'design' ? 'S51' : stage.id === 'planning' ? 'S53' : 'S50'} />
+            <span className="sp-sep" />
+            <button
+              type="button"
+              className="sp-chip"
+              data-does="Opens the pitch: what this first increment of the project covers"
+              data-feature="F103"
+              onClick={() => navigate(base + 'planning?artifact=pitch')}
+            >
+              <span className="k">{w.increment}</span>
+              <span className="ap-chip-v">{w.firstVersion}</span>
+              <Icon name="chev" size={12} />
+            </button>
+            <button
+              type="button"
+              className="sp-chip"
+              data-does="Opens the Specification stage: the accepted spec revision, or the draft waiting for review"
+              data-feature="F103"
+              onClick={() => navigate(base + 'spec')}
+            >
+              <Icon name="lock" size={12} />
+              <span className="k">{w.spec}</span>
+              {specRevision ? (
+                <>
+                  <span className="r">r{specRevision}</span>
+                  {w.accepted}
+                </>
+              ) : (
+                w.notAccepted
+              )}
+            </button>
           </div>
           <span className="sp-fill" />
           <span className="sp-save" data-save="saved" data-feature="F112" role="status">
             <span className="dot ok" />
-            Saved on this computer
+            {w.saved}
           </span>
           {usage ? (
             <button
@@ -438,9 +479,26 @@ export function LiveProjectShell({
               ) : null}
             </button>
           ) : null}
+          <div className="sp-lang" role="group" aria-label="Language">
+            {(['en', 'id'] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={lang === l}
+                data-does={l === 'en' ? 'Shows this project screen in English' : 'Shows this project screen in Bahasa Indonesia'}
+                data-feature="F115"
+                onClick={() => {
+                  keepLang(l);
+                  setLang(l);
+                }}
+              >
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </header>
         <StageBar
-          stages={stages}
+          stages={stages.map((s) => ({ ...s, name: w.stageNames[s.id] }))}
           current={stage.id}
           onSwitch={(next) => navigate(base + next)}
           onReadiness={() => setReadiness((open) => !open)}
