@@ -33,7 +33,8 @@ export function boards(K) {
     `<button type="button" class="sp-star${on ? ' on' : ''} isnew" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Add'} ${n} ${name} ${on ? 'from' : 'to'} favourites" data-does="${on ? 'Unstars this screen: it leaves Favourites in Cmd/Ctrl+K' : 'Stars this screen: it shows first under Favourites in Cmd/Ctrl+K'}" data-feature="F620">${NT}${ic('star', 14)}</button>`;
   const chip = (on) =>
     `<span class="sp-scrg isnew" data-feature="F619">${NT}<button type="button" class="sp-scr" data-feature="F624" data-screen-chip="S05" title="S05 Decision log. Click to copy the link (r=S05)" aria-label="Screen S05 Decision log: copy its link" data-does="Copies this screen's link with r=S05; opening it, or a reload, shows this screen"><b>S05</b></button>${star(on, 'S05', 'Decision log').replace(' isnew', '').replace(NT, '')}</span>`;
-  const withChip = (html, on) => html.replace('<span class="sp-sep"></span>', chip(on) + '<span class="sp-sep"></span>');
+  // The chip follows the project button, before the Item 91 source parts (badge, branch chip), as in the app.
+  const withChip = (html, on) => html.replace('<span class="sp-chip spk-src"', chip(on) + '<span class="sp-chip spk-src"');
 
   // ---------- Command palette, as built (#183): exact number, Recent, Favourites, Windows, Commands, Projects, Settings ----------
   const row = (n, t, sel = false, fav = false, sub = '') =>
