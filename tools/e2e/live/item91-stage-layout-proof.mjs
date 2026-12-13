@@ -117,8 +117,10 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
         const r = c.getBoundingClientRect();
         return { title: c.getAttribute('title'), text: c.textContent, height: r.height, line: parseFloat(getComputedStyle(c).lineHeight) || 16, sub: c.closest('.rea-kv')?.querySelector('em')?.textContent ?? '' };
       });
-      if (!card) fail(`${w} ${t.kind}: 08 Deployment status card has no folder path cell`);
-      else {
+      // Linked's own status card names the branch only (the path is in the top bar); native shows the folder cell.
+      if (!card) {
+        if (t.kind === 'native') fail(`${w} ${t.kind}: 08 Deployment status card has no folder path cell`);
+      } else {
         if (card.title !== card.text) fail(`${w} ${t.kind}: the folder path has no full-path tooltip`);
         if (card.height > card.line * 1.5) fail(`${w} ${t.kind}: the folder path wraps (${card.height}px)`);
         if (!card.sub.trim() || card.sub.trim() === 'No git') fail(`${w} ${t.kind}: no branch under the folder path (${card.sub})`);
