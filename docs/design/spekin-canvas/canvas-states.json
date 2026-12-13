@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "0754b8a8bba2eb45",
+    "hash": "fa28bff2c2f54a9b",
     "screen": "S58",
     "features": [
       "F619",
@@ -32996,6 +32996,22 @@
       },
       {
         "does": "Opens S59 Linked project: stages, files, tasks and Deployment; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S61 Phone tabs: Spec, Tickets and Export; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S62 Sign-in gate: e-mail and code, people and access; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -35587,7 +35603,7 @@
   },
   {
     "board": "S62-sign-in-gate.dc.html",
-    "hash": "d72e76197ff48377",
+    "hash": "cdc7d18ccdbab570",
     "screen": "S62",
     "features": [
       "F654",

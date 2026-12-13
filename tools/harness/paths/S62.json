@@ -1,0 +1,54 @@
+{
+  "board": "S62-sign-in-gate.dc.html",
+  "states": {
+    "sign": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/sign-in" },
+        { "type": ["#rea-code", "abcde-fghjk-mnpqr-stuvw"] },
+        { "type": ["#rea-email", "rina@meranti.example"] },
+        { "wait": "[data-screen=\"S62\"] .rea-gcard" }
+      ]
+    },
+    "wrong": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/sign-in" },
+        { "type": ["#rea-email", "rina@meranti.example"] },
+        { "type": ["#rea-code", "kq7pm-x2rtn-aaaaa-bbbbb"] },
+        { "click": "button:has-text(\"Sign in\")" },
+        { "wait": "[data-screen=\"S62\"] .gpa-hint.err" },
+        { "type": ["#rea-email", "rina@meranti.example"] }
+      ]
+    },
+    "out": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/sign-in?reason=code" },
+        { "type": ["#rea-code", "abcde-fghjk-mnpqr-stuvw"] },
+        { "type": ["#rea-email", "rina@meranti.example"] },
+        { "press": "Enter" },
+        { "wait": "[data-screen=\"S62\"] button:has-text(\"Signing in\")" }
+      ]
+    },
+    "people": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/people" },
+        { "click": "[aria-label=\"People\"] [role=\"row\"]:has-text(\"budi@meranti.example\") button:has-text(\"New code\")" },
+        { "wait": "[data-screen=\"S62\"] .rea-newcode" }
+      ]
+    },
+    "phone": {
+      "status": "checked",
+      "viewport": { "width": 390, "height": 844 },
+      "frame": { "index": 0 },
+      "steps": [
+        { "goto": "/sign-in" },
+        { "type": ["#rea-code", "abcde-fghjk-mnpqr-stuvw"] },
+        { "type": ["#rea-email", "rina@meranti.example"] },
+        { "wait": "[data-screen=\"S62\"][data-tier=\"phone\"]" }
+      ]
+    }
+  }
+}

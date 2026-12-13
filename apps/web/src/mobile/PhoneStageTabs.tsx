@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { StageId, StageTone } from '@spekin/sample';
+import type { StageId, StageTone } from '../data/source';
 import { NavMark } from '../shell/NavMark';
 import { Btn } from '../ui/Button';
 import { Icon, type IconName } from '../ui/Icon';
@@ -75,7 +75,7 @@ export function PhoneShell(props: {
           </button>
         </div>
         <div className="rea-pb">{children}</div>
-        <div className="isnew mod-tb" data-feature="F648" role="tablist" aria-label={name + ' tabs'}>
+        <div className="mod-tb" data-feature="F648" role="tablist" aria-label={name + ' tabs'}>
           {PHONE_TABS[stage].map(([label, icon, path]) => (
             <button
               key={label}
@@ -109,7 +109,7 @@ export function PhoneDoc(props: { title: string; pill?: [PillTone, string]; sect
   };
   return (
     <>
-      <div className="isnew rea-pdoc" data-feature={feature}>
+      <div className="rea-pdoc" data-feature={feature}>
         <div className="rea-pt">
           <b>{title}</b>
           {pill ? <Pill tone={pill[0]} label={pill[1]} /> : null}
@@ -131,7 +131,7 @@ export function PhoneDoc(props: { title: string; pill?: [PillTone, string]; sect
       {outline ? (
         <>
           <div className="rea-pscrim" onClick={() => setOutline(false)} />
-          <div className="rea-psheet isnew" data-feature="F649" role="dialog" aria-label="Spec outline">
+          <div className="rea-psheet" data-feature="F649" role="dialog" aria-label="Spec outline">
             <i className="grab" />
             <b>Outline</b>
             {sections.map(([n, h]) => (
@@ -165,7 +165,7 @@ export function PhoneTickets(props: {
   if (t && d) {
     const contractId = d.contract.split(' · ')[0];
     return (
-      <div className="isnew rea-pdoc" data-feature="F650">
+      <div className="rea-pdoc" data-feature="F650">
         <div className="rea-pt">
           <button type="button" className="rea-pib" aria-label="Back to tickets" data-does="Back to the ticket list" data-feature="F650" onClick={() => onOpen(null)}>
             <Icon name="back" size={20} />
@@ -201,7 +201,7 @@ export function PhoneTickets(props: {
     );
   }
   return (
-    <div className="isnew rea-pdoc" data-feature="F650">
+    <div className="rea-pdoc" data-feature="F650">
       <div className="rea-pt">
         <b>Tickets</b>
         <span className="rea-pmute">{source}</span>
@@ -235,7 +235,7 @@ export function PhoneExport(props: {
   const count = items.filter((i) => i[2]).length;
   return (
     <>
-      <div className="isnew rea-pdoc" data-feature="F651">
+      <div className="rea-pdoc" data-feature="F651">
         <div className="rea-pt">
           <b>Export</b>
           <span className="rea-pmute">accepted revisions only</span>
@@ -260,7 +260,7 @@ export function PhoneExport(props: {
       {ready ? (
         <>
           <div className="rea-pscrim" onClick={onClose} />
-          <div className="rea-psheet isnew" data-feature="F651" role="dialog" aria-label="Export ready">
+          <div className="rea-psheet" data-feature="F651" role="dialog" aria-label="Export ready">
             <i className="grab" />
             <b>Export ready</b>
             <p>
@@ -279,7 +279,7 @@ export function PhoneExport(props: {
 export function PhoneState(props: { title: string; text: string; error?: boolean; action: ReactNode }) {
   const { title, text, error, action } = props;
   return (
-    <div className="isnew rea-pdoc" data-feature="F652">
+    <div className="rea-pdoc" data-feature="F652">
       <div className="rea-pstate" role={error ? 'alert' : undefined}>
         <h4>{title}</h4>
         <p>{text}</p>
@@ -300,7 +300,7 @@ const Skel = () => (
 /** Loading in the tab's own shape (F652). */
 export function PhoneLoading({ title }: { title: string }) {
   return (
-    <div className="isnew rea-pdoc" data-feature="F652" aria-busy="true">
+    <div className="rea-pdoc" data-feature="F652" aria-busy="true">
       <div className="rea-pt">
         <b>{title}</b>
       </div>

@@ -5,8 +5,8 @@
 //   2. the web app in api mode, which reaches the server through the vite proxy (/api).
 // There is no external daemon and no cloud shim: everything below is Spekin's own code.
 // Ports: SPK_API_PORT 8787, SPK_WEB_PORT 5173. Data: SPEKIN_DATA (~/.spekin).
-// Other devices: the app answers a tailnet request only with the token of this install
-// ($SPEKIN_DATA/tailnet-token); `npm run app -- --new-tailnet-token` replaces it.
+// Other devices (S62): a person on the owner's list signs in with e-mail and code; the owner adds
+// people at /settings/people on this computer. There are no unlock links.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { connect } from 'node:net';
@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { LOOPBACK, appConfig, serverEnv, webEnv } from './lib.mjs';
-import { tailnetLines, tailnetToken, tailscaleStatus } from './tailnet.mjs';
+import { tailnetLines, tailscaleStatus } from './tailnet.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
 const say = (s) => console.log('[app] ' + s);
@@ -138,17 +138,11 @@ async function service(name, cmd, args, url, opts, seconds = 120) {
 
 async function main() {
   const cfg = appConfig(process.env, homedir(), root);
-  // Before the port check, so the lock also works on an app that is already running.
-  const renew = process.argv.includes('--new-tailnet-token');
-  const tailnet = tailnetToken(cfg.dataRoot, { renew });
-  if (renew) say('new tailnet token made: earlier tailnet links and cookies no longer work');
-  const tailnetSays = () => tailnetLines(tailscaleStatus(process.env), cfg.webPort, tailnet.token);
+  const tailnetSays = () => tailnetLines(tailscaleStatus(process.env), cfg.webPort);
   // A service already on a port would answer the health check in place of ours.
   const ports = [['SPK_API_PORT', cfg.apiPort], ['SPK_WEB_PORT', cfg.webPort]];
   for (const [variable, port] of ports) {
     if (await inUse(port)) {
-      // The app may be the one already running; it reads the token file, so this link is its link now.
-      if (renew) console.log(tailnetSays().join('\n'));
       throw new Error('port ' + port + ' is already in use; stop what is on it or set ' + variable);
     }
   }

@@ -50,16 +50,16 @@ export function readServe(status, webPort) {
   return { served, raw };
 }
 
-/** What `npm run app` says about the tailnet. Only a served name puts the token on screen. */
-export function tailnetLines(status, webPort, token) {
+/** What `npm run app` says about the tailnet. S62: no unlock link; other devices sign in with e-mail and code. */
+export function tailnetLines(status, webPort) {
   const { served, raw } = readServe(status, webPort);
   const lines = served.flatMap(({ url, funnel }) => [
-    '  Tailnet ' + url + '/?spk=' + token,
-    ...(funnel ? ['  WARNING: Tailscale Funnel puts ' + url + ' on the public internet, with only this token in front of it. Turn Funnel off unless you mean that.'] : []),
+    '  Tailnet ' + url + '/',
+    ...(funnel ? ['  WARNING: Tailscale Funnel puts ' + url + ' on the public internet, with only the e-mail and code sign-in in front of it. Turn Funnel off unless you mean that.'] : []),
   ]);
-  if (served.length) lines.push('          Open it once on each device (the cookie lasts 30 days). Keep it secret; npm run app -- --new-tailnet-token locks old links out.');
-  else lines.push('  Tailnet off. To use Spekin from your other devices: tailscale serve --bg --https=8447 http://127.0.0.1:' + webPort + '  then start npm run app again for the link.');
-  for (const port of raw) lines.push('  WARNING: a raw TCP forward (port ' + port + ') to the app lets a device pose as this computer and skip the token. Remove it: tailscale serve --tcp=' + port + ' off');
+  if (served.length) lines.push('          Other devices sign in with e-mail and code. Add people on this Mac: ' + 'http://127.0.0.1:' + webPort + '/settings/people');
+  else lines.push('  Tailnet off. To use Spekin from your other devices: tailscale serve --bg --https=8447 http://127.0.0.1:' + webPort + '  then start npm run app again.');
+  for (const port of raw) lines.push('  WARNING: a raw TCP forward (port ' + port + ') to the app lets a device pose as this computer and skip the sign-in. Remove it: tailscale serve --tcp=' + port + ' off');
   return lines;
 }
 

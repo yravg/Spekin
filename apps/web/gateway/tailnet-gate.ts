@@ -1,31 +1,40 @@
-// OD-A11 (owner decision D-TAIL-1): the live app answers another device only when it carries this
-// install's secret. This computer needs none, and nothing about a local request changes.
-// Threat model: docs/handoff/real-app.md, "OD-A11".
+// OD-A11 and S62 (owner approved 13 Dec 2026): the live app answers another device only for a person
+// signed in with their e-mail and code (Clausarium's people and access). This computer needs none, and
+// nothing about a local request changes. Threat model: docs/handoff/real-app.md, "OD-A11", and
+// docs/handoff/supplement-2026-12-13-real-boards-built.md.
 //
 // The gate stands in front of the whole web server (every request and every socket upgrade, before
-// vite and its proxy), so there is no route it can forget. For a request that is not from this
-// computer, under a *.ts.net name:
-// - the printed link (?spk=<token>) sets a 30 day cookie and redirects to the address without it;
-// - with that cookie, a read or a change from the app's own page goes on, rewritten to look like a
-//   local one, so the proxy, the Rust server and OpenDesign's daemon apply their own rules to it;
-// - without it, 401. One exception: a sandboxed preview frame has no origin and a browser sends it
-//   no SameSite=Strict cookie, so GET and HEAD may read under a preview scope (a random id, checked
-//   again by the server that made it) that a signed-in request has been given in the last hour.
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+// vite and its proxy), so there is no route it can forget. Who may sign in, the codes, the five-try
+// lock and the sessions are the Rust server's (crates/spekin-core/src/people.rs, /api/people/*); the
+// gate only carries a sign-in to it and asks it about a session cookie. For a request that is not
+// from this computer, under a *.ts.net name:
+// - without a session, the app's own page and its code load (the repository is public), so it can
+//   draw the S62 sign-in screen; every read of data, every change and every socket gets 401;
+// - with a session, a read or a change from the app's own page goes on, rewritten to look like a
+//   local one, so the proxy and the Rust server apply their own rules; People and access
+//   (/api/people) stays this computer's only (403);
+// - a sandboxed preview frame has no origin and a browser sends it no SameSite=Strict cookie, so GET
+//   and HEAD may read under a preview scope (a random id, checked again by the server that made it)
+//   that a signed-in request has been given in the last hour.
+// There are no unlock links (?spk=) any more: the owner adds people in the app.
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Plugin } from 'vite';
 
-export const TAILNET_COOKIE = 'spk_tail';
-/** Per-person sign-in (Clausarium's method): e-mail and passcode, a cookie signed with that person's hash. */
+/** The session cookie: a random token the Rust server issued; only its hash is kept there. */
 export const PEOPLE_COOKIE = 'spk_user';
+/** Cookies of earlier versions; never accepted, always cleared on sign-out. */
+const OLD_COOKIES = ['spk_tail'];
 export const SIGN_IN = '/__spekin/sign-in';
 export const SIGN_OUT = '/__spekin/sign-out';
+/** Who is asking: { local, signedIn, email, reason }; the app reads it to draw S62 or itself. */
+export const ME = '/__spekin/me';
+/** Sign-in tries per client in TRIES_MS, beside the Rust server's five per e-mail. */
 const TRIES = 10;
 const TRIES_MS = 15 * 60 * 1000;
-const PARAM = 'spk';
-const COOKIE_SECONDS = 30 * 24 * 3600;
+/** How long the answer about one session is reused. A sign-out or a new code shows within it. */
+const SESSION_MS = 2000;
 /** How long a preview scope stays readable after the last signed-in use of it: the servers' own hour. */
 const SCOPE_MS = 60 * 60 * 1000;
 const SCOPES_KEPT = 2000;
@@ -40,79 +49,56 @@ const TAILNET_HOST = /^([a-z0-9-]+\.)+ts\.net(:\d{1,5})?$/i;
 export const fromThisComputer = (headers: Headers, peer?: string) =>
   LOCAL_HOST.test(String(headers.host ?? '')) && !Object.keys(headers).some((h) => PASSED_ON.test(h)) && (peer === undefined || LOOPBACK_PEER.test(peer));
 
-/** The token of $SPEKIN_DATA/tailnet-token, read anew each time so a new one locks at once. */
-export const tokenReader = (file: string | undefined) => (): string | null => {
-  if (!file) return null;
-  try {
-    const text = readFileSync(file, 'utf8').trim();
-    return /^[A-Za-z0-9_-]{43}$/.test(text) ? text : null;
-  } catch {
-    return null;
-  }
-};
-
 const digest = (text: string) => createHash('sha256').update(text).digest();
 const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
-
-// The cookie is not the token: it is the time it was made, signed with the token.
-const signature = (token: string, made: string) => createHmac('sha256', token).update('spk_tail.v1.' + made).digest('base64url');
-const cookieValue = (token: string, nowMs: number) => {
-  const made = String(Math.floor(nowMs / 1000));
-  return made + '.' + signature(token, made);
-};
-const goodCookie = (value: string, token: string, nowMs: number) => {
-  const parts = /^(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(value);
-  if (!parts) return false;
-  const age = nowMs / 1000 - Number(parts[1]);
-  return same(parts[2]!, signature(token, parts[1]!)) && age >= -60 && age <= COOKIE_SECONDS;
-};
 
 const cookiePairs = (headers: Headers) =>
   String(headers.cookie ?? '')
     .split(';')
     .map((p) => p.trim())
     .filter(Boolean);
-const isOurs = (pair: string) => [TAILNET_COOKIE, PEOPLE_COOKIE].includes(pair.split('=')[0]!.trim());
+const isOurs = (pair: string) => [PEOPLE_COOKIE, ...OLD_COOKIES].includes(pair.split('=')[0]!.trim());
 const cookieOf = (headers: Headers, name: string) =>
   cookiePairs(headers)
     .filter((p) => p.split('=')[0]!.trim() === name)
     .map((p) => p.slice(p.indexOf('=') + 1));
-
-/** $SPEKIN_DATA/people.json (mode 0600, never in git): who may sign in. Written by tools/app/people.mjs. */
-export type Person = { id: string; email: string; hash: string; disabled?: boolean };
-export type People = { secret: string; users: Person[] };
-/** HMAC-SHA256(secret, passcode), hex: the passcode itself is never stored. tools/app/people.mjs makes the same. */
-export const passcodeHash = (secret: string, passcode: string) => createHmac('sha256', secret).update(passcode).digest('hex');
-
-/** The people file, read anew each time so a reset or a removal signs that person out at once. */
-export const peopleReader = (file: string | undefined) => (): People | null => {
-  if (!file) return null;
-  try {
-    const data = JSON.parse(readFileSync(file, 'utf8')) as Partial<People>;
-    if (typeof data.secret !== 'string' || data.secret.length < 32 || !Array.isArray(data.users)) return null;
-    const users = data.users.filter(
-      (u): u is Person => !!u && typeof u.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(u.id) && typeof u.email === 'string' && typeof u.hash === 'string' && /^[0-9a-f]{64}$/.test(u.hash),
-    );
-    return users.length ? { secret: data.secret, users } : null;
-  } catch {
-    return null;
-  }
-};
-
-const personMac = (p: Person, body: string) => createHmac('sha256', p.hash).update('spk_user.v1.' + body).digest('base64url');
-const personCookie = (p: Person, nowMs: number) => {
-  const body = 'u-' + p.id + '.' + String(Math.floor(nowMs / 1000) + COOKIE_SECONDS);
-  return body + '.' + personMac(p, body);
-};
-/** Who a spk_user cookie names, if it is signed with that person's current hash and not expired. */
-const personOf = (value: string, people: People | null, nowMs: number): Person | null => {
-  const parts = /^(u-([A-Za-z0-9_-]{1,40})\.(\d{1,12}))\.([A-Za-z0-9_-]{43})$/.exec(value);
-  if (!parts || !people) return null;
-  const p = people.users.find((u) => u.id === parts[2] && !u.disabled);
-  if (!p || Number(parts[3]) * 1000 <= nowMs) return null;
-  return same(parts[4]!, personMac(p, parts[1]!)) ? p : null;
-};
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** The session token a request carries, if it looks like one. */
+const tokenOf = (headers: Headers) => cookieOf(headers, PEOPLE_COOKIE).find((v) => TOKEN.test(v)) ?? null;
 const clearCookie = (name: string) => name + '=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict';
+
+/** The Rust server's people routes, as the gate uses them. Injected in tests. */
+export type Accounts = {
+  session(token: string): Promise<{ email: string } | { reason: string }>;
+  signIn(body: { email: string; code: string; stay: boolean; device: string }): Promise<{ status: number; body: Record<string, unknown> }>;
+  signOut(token: string): Promise<void>;
+};
+
+/** The people routes of the Rust server on this computer (SPK_API_PORT). */
+export function rustAccounts(apiPort: number): Accounts {
+  const base = 'http://127.0.0.1:' + apiPort + '/api/people/';
+  const send = async (path: string, body: unknown) => {
+    const r = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+    return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+  };
+  return {
+    async session(token) {
+      const { status, body } = await send('session', { token });
+      return status === 200 && typeof body.email === 'string' ? { email: body.email } : { reason: typeof body.reason === 'string' ? body.reason : 'unknown' };
+    },
+    signIn: (body) => send('sign-in', body),
+    async signOut(token) {
+      await send('sign-out', { token });
+    },
+  };
+}
+
+/** A short name of the device for People and access ("iPhone", "Mac · Safari"). */
+export function deviceOf(agent: string): string {
+  const os = /iPhone/.test(agent) ? 'iPhone' : /iPad/.test(agent) ? 'iPad' : /Android/.test(agent) ? 'Android' : /Mac OS X/.test(agent) ? 'Mac' : /Windows/.test(agent) ? 'Windows' : /Linux/.test(agent) ? 'Linux' : 'Browser';
+  const app = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : '';
+  return app && os !== 'iPhone' && os !== 'iPad' ? os + ' · ' + app : os;
+}
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const decoded = (part: string) => {
@@ -152,32 +138,20 @@ function givesScope(url: string): string | null {
   return (kind === 'preview-url' && !rest.length) || bridged ? decoded(id!) : null;
 }
 
-/** The address without spk, always on this site. */
-function withoutParam(url: string): string {
-  const mark = url.indexOf('?');
-  const path = (mark < 0 ? url : url.slice(0, mark)).replace(/[\0-\x20]/g, encodeURIComponent).replace(/^[/\\]*/, '/');
-  const kept = url
-    .slice(mark + 1)
-    .split('&')
-    .filter((pair) => pair && !new URLSearchParams(pair).has(PARAM));
-  return kept.length ? path + '?' + kept.join('&') : path;
+/**
+ * What a device that is not signed in may read: the app's page and its code, so it can draw S62. Never
+ * data (/api, the engine under /od), never a file outside the app (/@fs), a dot-file, the editor hook,
+ * or one of the gate's own routes other than sign-in and "me".
+ */
+export function openToAll(url: string): boolean {
+  const path = (url.split('?')[0] ?? '/').toLowerCase();
+  if (!path.startsWith('/') || path.includes('\\') || path.includes('%')) return false;
+  if (/^\/(api|od|od-web|@fs|__open-in-editor|__spekin)(\/|$)/.test(path)) return false;
+  if (/^\/od[-/]/.test(path)) return false;
+  // Vite's prebundled dependencies live in node_modules/.vite; every other dot-file stays closed.
+  const deps = path.startsWith('/node_modules/.vite/deps/');
+  return !path.split('/').some((p, i) => (p.startsWith('.') && !(deps && i === 2 && p === '.vite')) || /tailnet-token|people\.json/.test(p));
 }
-
-const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Spekin is locked on this device</title>
-<style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1.25rem;line-height:1.5}</style></head>
-<body><h1>Spekin is locked on this device.</h1><p>On the Mac that runs Spekin, copy the link that <code>npm run app</code> printed (it ends in <code>?spk=…</code>) and open it here, once. This device then stays unlocked for 30 days.</p>
-<p>Opened the link from another web page and still see this? Reload once.</p></body></html>`;
-
-const esc = (t: string) => t.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-/** The sign-in page, when people may sign in: the same e-mail and passcode form as Clausarium's. */
-const signInPage = (message?: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Sign in to Spekin</title>
-<style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;max-width:22rem;margin:4rem auto;padding:0 1.25rem;line-height:1.5}label{display:block;margin:.75rem 0 .25rem;font-size:.9rem}input{box-sizing:border-box;width:100%;padding:.55rem .6rem;font:inherit;border:1px solid #8888;border-radius:6px}button{margin-top:1rem;width:100%;padding:.6rem;font:inherit;border:0;border-radius:6px;background:#1b1d1f;color:#fff;cursor:pointer}p.err{color:#b3261e}small{color:#888}</style></head>
-<body><h1>Sign in to Spekin</h1>${message ? '<p class="err" role="alert">' + esc(message) + '</p>' : ''}
-<form method="post" action="${SIGN_IN}"><label for="email">E-mail</label><input id="email" aria-label="E-mail" name="email" type="email" autocomplete="username" required autofocus>
-<label for="passcode">Passcode</label><input id="passcode" aria-label="Passcode" name="passcode" type="password" autocomplete="current-password" required><button type="submit">Sign in</button></form>
-<p><small>No passcode? Ask the owner of this Spekin.</small></p></body></html>`;
-
-type Verdict = { go: true } | { go: false; status: 302 | 303 | 401 | 403 | 429; location?: string; cookie?: string | string[]; form?: boolean; message?: string };
 
 /**
  * A sign-in proxy in front of this server (the VPS: Google sign-in by oauth2-proxy on this machine).
@@ -186,7 +160,6 @@ type Verdict = { go: true } | { go: false; status: 302 | 303 | 401 | 403 | 429; 
  * the proxy replaces it, and nothing else reaches this loopback-only server from outside.
  */
 export type FrontAuth = { host: string; emails: string[] };
-export type TailnetOptions = { token: () => string | null; webPort: number; now?: () => number; front?: FrontAuth | null; people?: () => People | null };
 
 /** The signed-in address the sign-in proxy sent on, when this request may be believed. */
 export function frontUser(headers: Headers, peer: string | undefined, front: FrontAuth | null | undefined): string | null {
@@ -205,9 +178,15 @@ export function frontFromEnv(env: Record<string, string | undefined>): FrontAuth
   return host && emails.length ? { host, emails } : null;
 }
 
+type Verdict = { go: true } | { go: false; status: 302 | 303 | 401 | 403 | 429; location?: string; cookie?: string | string[]; reason?: string };
+/** Who a request is: signed in (by session or the sign-in proxy), or why not. */
+type Who = { signedIn: boolean; email: string | null; reason: string | null };
+
+export type TailnetOptions = { webPort: number; now?: () => number; front?: FrontAuth | null; accounts?: Accounts | null };
+
 function gate(o: TailnetOptions) {
   const now = o.now ?? Date.now;
-  // Preview scopes signed-in requests were given, each until a time; forgotten with the token.
+  // Preview scopes signed-in requests were given, each until a time.
   const scopes = new Map<string, number>();
   let scopesOf = '';
   const key = (s: Scope) => s.project + '\n' + s.scope;
@@ -220,7 +199,6 @@ function gate(o: TailnetOptions) {
 
   /** Make a signed-in device's request read as one from this computer. The secret stops here. */
   function asLocal(req: IncomingMessage, self: string) {
-    if (req.url && new URLSearchParams(req.url.split('?').slice(1).join('?')).has(PARAM)) req.url = withoutParam(req.url);
     const h = req.headers;
     const local = '127.0.0.1:' + o.webPort;
     if (h.origin === self) h.origin = 'http://' + local;
@@ -253,35 +231,18 @@ function gate(o: TailnetOptions) {
     }
   }
 
-  return function judge(req: IncomingMessage, res: ServerResponse | null): Verdict {
+  return function judge(req: IncomingMessage, res: ServerResponse | null, who: Who): Verdict {
     if (fromThisComputer(req.headers, req.socket.remoteAddress)) return { go: true };
-    const people = o.people?.() ?? null;
-    const locked: Verdict = { go: false, status: 401, form: people !== null };
     const host = req.headers.host ?? '';
-    const token = o.token();
     const byFront = frontUser(req.headers, req.socket.remoteAddress, o.front) !== null;
-    if (!byFront && ((!token && !people) || !TAILNET_HOST.test(host))) return locked;
-    if (res && (req.url ?? '/').split('?')[0] === SIGN_OUT) return { go: false, status: 302, location: '/', cookie: [clearCookie(PEOPLE_COOKIE), clearCookie(TAILNET_COOKIE)] };
-    if (token && scopesOf !== token) {
-      scopes.clear();
-      scopesOf = token;
-    }
+    const locked: Verdict = { go: false, status: 401, reason: who.reason ?? 'signed_out' };
+    if (!byFront && (!o.accounts || !TAILNET_HOST.test(host))) return locked;
     const url = req.url ?? '/';
     const self = 'https://' + host;
     const origin = req.headers.origin;
     const upgrade = res === null;
     const reads = !upgrade && (req.method === 'GET' || req.method === 'HEAD');
-    const signedIn =
-      byFront ||
-      (token !== null && cookieOf(req.headers, TAILNET_COOKIE).some((v) => goodCookie(v, token, now()))) ||
-      cookieOf(req.headers, PEOPLE_COOKIE).some((v) => personOf(v, people, now()) !== null);
-    const asked = new URLSearchParams(url.split('?').slice(1).join('?')).getAll(PARAM);
-    if (reads && asked.length && token && !byFront) {
-      const right = asked.some((a) => same(a, token));
-      if (!right && !signedIn) return locked;
-      const cookie = right ? TAILNET_COOKIE + '=' + cookieValue(token, now()) + '; Path=/; Max-Age=' + COOKIE_SECONDS + '; HttpOnly; Secure; SameSite=Strict' : undefined;
-      return { go: false, status: 302, location: withoutParam(url), cookie };
-    }
+    const signedIn = byFront || who.signedIn;
     const preview = upgrade ? null : previewFile(url);
     // A sandboxed preview's requests come as "null"; both servers behind the gate read that on a preview.
     if (reads && preview && (origin === undefined || origin === 'null' || origin === self)) {
@@ -290,7 +251,16 @@ function gate(o: TailnetOptions) {
       asLocal(req, self);
       return { go: true };
     }
-    if (!signedIn) return locked;
+    if (!signedIn) {
+      // The app's own page and code, so it can draw the sign-in screen (S62). Nothing else.
+      if (reads && openToAll(url) && (origin === undefined || origin === self)) {
+        asLocal(req, self);
+        return { go: true };
+      }
+      return locked;
+    }
+    // People and access is the owner's, on this computer only.
+    if (/^\/api\/people(\/|$|\?)/i.test(url)) return { go: false, status: 403 };
     // Other hosts of a tailnet are the "same site" to a browser, so SameSite alone does not keep them out.
     const site = req.headers['sec-fetch-site'];
     const foreign = origin === undefined ? !reads : origin !== self;
@@ -307,32 +277,48 @@ function gate(o: TailnetOptions) {
   };
 }
 
-function refuse(res: ServerResponse, v: Extract<Verdict, { go: false }>) {
-  res.statusCode = v.status;
+function json(res: ServerResponse, status: number, body: unknown, cookie?: string | string[]) {
+  res.statusCode = status;
   res.setHeader('Cache-Control', 'no-store');
-  // The sign-in form must send its own Origin on POST (no-referrer makes a browser send "null").
-  res.setHeader('Referrer-Policy', v.form ? 'same-origin' : 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  if (v.cookie) res.setHeader('Set-Cookie', v.cookie);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (cookie) res.setHeader('Set-Cookie', cookie);
+  res.end(JSON.stringify(body));
+}
+
+function refuse(res: ServerResponse, v: Extract<Verdict, { go: false }>) {
   if (v.location) {
+    res.statusCode = v.status;
+    res.setHeader('Cache-Control', 'no-store');
+    if (v.cookie) res.setHeader('Set-Cookie', v.cookie);
     res.setHeader('Location', v.location);
     return res.end();
   }
-  if (v.status === 403) {
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    return res.end(JSON.stringify({ error: 'Cross-origin requests are not allowed' }));
-  }
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'");
-  return res.end(v.form ? signInPage(v.message) : PAGE);
+  if (v.status === 403) return json(res, 403, { error: 'Cross-origin requests are not allowed' });
+  return json(res, v.status, { error: 'signed_out', reason: v.reason ?? 'signed_out', message: 'Sign in to this Spekin first.' }, v.cookie);
 }
 
+const readBody = (req: IncomingMessage) =>
+  new Promise<string | null>((resolve) => {
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (chunk: string) => {
+      body += chunk;
+      if (body.length > 4096) {
+        resolve(null);
+        req.destroy();
+      }
+    });
+    req.on('error', () => resolve(null));
+    req.on('end', () => resolve(body));
+  });
+
 /**
- * POST /__spekin/sign-in from another device: e-mail and passcode against the people file. Rate limited per
- * client and per e-mail (TRIES failures in TRIES_MS), the same answer for an unknown e-mail and a wrong passcode.
- * Returns true when it answered the request.
+ * The gate's own routes: who am I (GET /__spekin/me), sign in and sign out (POST). A sign-in goes to the
+ * Rust server, which checks the code and locks an e-mail after five wrong tries; the gate also limits each
+ * client to TRIES in TRIES_MS. Returns true when it answered the request.
  */
-function signInHandler(o: TailnetOptions) {
+function ownRoutes(o: TailnetOptions, sessions: Map<string, { who: Who; until: number }>) {
   const now = o.now ?? Date.now;
   const fails = new Map<string, number[]>();
   const recent = (k: string) => (fails.get(k) ?? []).filter((t) => t > now() - TRIES_MS);
@@ -340,101 +326,143 @@ function signInHandler(o: TailnetOptions) {
     fails.set(k, [...recent(k), now()]);
     if (fails.size > 5000) fails.delete(fails.keys().next().value!);
   };
-  return (req: IncomingMessage, res: ServerResponse): boolean => {
-    if (req.method !== 'POST' || (req.url ?? '').split('?')[0] !== SIGN_IN) return false;
-    if (fromThisComputer(req.headers, req.socket.remoteAddress)) return false;
-    const host = String(req.headers.host ?? '');
-    const people = o.people?.() ?? null;
-    if (!people || !TAILNET_HOST.test(host)) {
-      refuse(res, { go: false, status: 401, form: people !== null });
+  return async (req: IncomingMessage, res: ServerResponse, who: Who, local: boolean): Promise<boolean> => {
+    const path = (req.url ?? '').split('?')[0];
+    if (path === ME && (req.method === 'GET' || req.method === 'HEAD')) {
+      json(res, 200, local ? { local: true, signedIn: true, owner: true, email: null, reason: null } : { local: false, owner: false, ...who });
       return true;
     }
+    if (path !== SIGN_IN && path !== SIGN_OUT) return false;
+    if (req.method !== 'POST') {
+      json(res, 405, { error: 'POST only' });
+      return true;
+    }
+    const host = String(req.headers.host ?? '');
     const origin = req.headers.origin;
-    const sameOrigin = origin === 'https://' + host || (origin === 'null' && req.headers['sec-fetch-site'] === 'same-origin');
+    const sameOrigin = local || origin === 'https://' + host || (origin === 'null' && req.headers['sec-fetch-site'] === 'same-origin');
     if (origin !== undefined && !sameOrigin) {
-      refuse(res, { go: false, status: 403 });
+      json(res, 403, { error: 'Cross-origin requests are not allowed' });
+      return true;
+    }
+    if (path === SIGN_OUT) {
+      const token = tokenOf(req.headers);
+      if (token && o.accounts) {
+        sessions.delete(token);
+        await o.accounts.signOut(token).catch(() => undefined);
+      }
+      json(res, 200, { ok: true }, [clearCookie(PEOPLE_COOKIE), ...OLD_COOKIES.map(clearCookie)]);
+      return true;
+    }
+    if (local || !o.accounts || !TAILNET_HOST.test(host)) {
+      json(res, local ? 409 : 401, { error: local ? 'local' : 'signed_out', message: local ? 'This computer needs no sign-in.' : 'Sign-in is off here.' });
       return true;
     }
     const client = 'c:' + (String(req.headers['x-forwarded-for'] ?? '').split(',')[0]!.trim() || req.socket.remoteAddress || '?');
-    let body = '';
-    let tooBig = false;
-    req.setEncoding('utf8');
-    req.on('data', (chunk: string) => {
-      body += chunk;
-      if (body.length > 4096) {
-        tooBig = true;
-        req.destroy();
-      }
-    });
-    req.on('error', () => {});
-    req.on('end', () => {
-      if (tooBig) return;
-      const form = new URLSearchParams(body);
-      const email = (form.get('email') ?? '').trim().toLowerCase();
-      const passcode = form.get('passcode') ?? '';
-      const byEmail = 'e:' + email;
-      if (recent(client).length >= TRIES || recent(byEmail).length >= TRIES) {
-        refuse(res, { go: false, status: 429, form: true, message: 'Too many tries. Wait 15 minutes and try again.' });
-        return;
-      }
-      const person = people.users.find((u) => u.email.trim().toLowerCase() === email && !u.disabled);
-      const hash = passcodeHash(people.secret, passcode);
-      const right = same(hash, person ? person.hash : passcodeHash(people.secret, '\0no one'));
-      if (!person || !right || !passcode) {
-        fail(client);
-        fail(byEmail);
-        refuse(res, { go: false, status: 401, form: true, message: 'Wrong e-mail or passcode.' });
-        return;
-      }
-      fails.delete(byEmail);
-      refuse(res, { go: false, status: 303, location: '/', cookie: PEOPLE_COOKIE + '=' + personCookie(person, now()) + '; Path=/; Max-Age=' + COOKIE_SECONDS + '; HttpOnly; Secure; SameSite=Strict' });
-    });
+    const body = await readBody(req);
+    if (body === null) return true;
+    let given: { email?: unknown; code?: unknown; stay?: unknown } = {};
+    try {
+      given = String(req.headers['content-type'] ?? '').includes('json') ? JSON.parse(body) : Object.fromEntries(new URLSearchParams(body));
+    } catch {
+      given = {};
+    }
+    if (recent(client).length >= TRIES) {
+      json(res, 429, { error: 'locked', message: 'Too many tries from this device. Wait 15 minutes and try again.' });
+      return true;
+    }
+    const email = typeof given.email === 'string' ? given.email : '';
+    const code = typeof given.code === 'string' ? given.code : '';
+    const stay = given.stay === true || given.stay === 'on' || given.stay === 'true';
+    let answer: { status: number; body: Record<string, unknown> };
+    try {
+      answer = await o.accounts.signIn({ email, code, stay, device: deviceOf(String(req.headers['user-agent'] ?? '')) });
+    } catch {
+      json(res, 503, { error: 'server', message: 'Spekin’s server is not answering. Try again in a moment.' });
+      return true;
+    }
+    const token = answer.body.token;
+    if (answer.status !== 200 || typeof token !== 'string' || !TOKEN.test(token)) {
+      fail(client);
+      json(res, answer.status === 200 ? 502 : answer.status, { error: answer.body.error ?? 'mismatch', message: answer.body.message, tries_left: answer.body.tries_left, until: answer.body.until });
+      return true;
+    }
+    const expires = Number(answer.body.expires);
+    const age = stay && Number.isFinite(expires) ? '; Max-Age=' + Math.max(0, Math.floor(expires - now() / 1000)) : '';
+    json(res, 200, { ok: true }, PEOPLE_COOKIE + '=' + token + '; Path=/' + age + '; HttpOnly; Secure; SameSite=Strict');
     return true;
   };
 }
 
 /** Put the gate in front of every listener of a web server, whenever they were added. */
 export function guardServer(server: Server, o: TailnetOptions) {
+  const now = o.now ?? Date.now;
   const judge = gate(o);
-  const signIn = signInHandler(o);
+  const sessions = new Map<string, { who: Who; until: number }>();
+  const own = ownRoutes(o, sessions);
+  /** Who a request is, asking the Rust server about its session cookie (reused for SESSION_MS). */
+  const whoIs = async (req: IncomingMessage): Promise<Who> => {
+    const token = tokenOf(req.headers);
+    if (!token || !o.accounts) return { signedIn: false, email: null, reason: null };
+    const kept = sessions.get(token);
+    if (kept && kept.until > now()) return kept.who;
+    let who: Who;
+    try {
+      const r = await o.accounts.session(token);
+      who = 'email' in r ? { signedIn: true, email: r.email, reason: null } : { signedIn: false, email: null, reason: r.reason };
+    } catch {
+      return { signedIn: false, email: null, reason: 'server' };
+    }
+    sessions.set(token, { who, until: now() + SESSION_MS });
+    if (sessions.size > 5000) sessions.delete(sessions.keys().next().value!);
+    return who;
+  };
   const emit = server.emit.bind(server) as (event: string, ...args: unknown[]) => boolean;
   server.emit = ((event: string, ...args: unknown[]) => {
     if (event === 'request' || event === 'checkContinue' || event === 'checkExpectation') {
       const [req, res] = args as [IncomingMessage, ServerResponse];
-      if (signIn(req, res)) return true;
-      let verdict: Verdict;
-      try {
-        verdict = judge(req, res);
-      } catch {
-        verdict = { go: false, status: 401 };
-      }
-      if (!verdict.go) {
-        refuse(res, verdict);
-        return true;
-      }
-    } else if (event === 'upgrade' || event === 'connect') {
+      const local = fromThisComputer(req.headers, req.socket.remoteAddress);
+      const path = (req.url ?? '').split('?')[0];
+      if (local && path !== ME && path !== SIGN_IN && path !== SIGN_OUT) return emit(event, ...args);
+      void (async () => {
+        try {
+          const who = local ? { signedIn: true, email: null, reason: null } : await whoIs(req);
+          if (await own(req, res, who, local)) return;
+          const verdict = judge(req, res, who);
+          if (!verdict.go) return refuse(res, verdict);
+          emit(event, ...args);
+        } catch {
+          if (!res.headersSent) refuse(res, { go: false, status: 401 });
+        }
+      })();
+      return true;
+    }
+    if (event === 'upgrade' || event === 'connect') {
       const [req, socket] = args as [IncomingMessage, Duplex];
-      let verdict: Verdict;
-      try {
-        verdict = judge(req, null);
-      } catch {
-        verdict = { go: false, status: 401 };
-      }
-      if (!verdict.go) {
-        socket.on('error', () => {});
-        socket.end('HTTP/1.1 ' + (verdict.status === 403 ? '403 Forbidden' : '401 Unauthorized') + '\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
-        return true;
-      }
+      if (fromThisComputer(req.headers, req.socket.remoteAddress)) return emit(event, ...args);
+      void (async () => {
+        let verdict: Verdict;
+        try {
+          verdict = judge(req, null, await whoIs(req));
+        } catch {
+          verdict = { go: false, status: 401 };
+        }
+        if (!verdict.go) {
+          socket.on('error', () => {});
+          socket.end('HTTP/1.1 ' + (verdict.status === 403 ? '403 Forbidden' : '401 Unauthorized') + '\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+          return;
+        }
+        emit(event, ...args);
+      })();
+      return true;
     }
     return emit(event, ...args);
   }) as typeof server.emit;
 }
 
-/** The live app (and any server given a token file) is gated; `npm run dev` with sample data is as before. */
-export function tailnetPlugin(o: { live: boolean; tokenFile: string | undefined; peopleFile?: string; webPort: number; front?: FrontAuth | null }): Plugin {
+/** The live app is gated; `npm run dev` with sample data is as before. */
+export function tailnetPlugin(o: { live: boolean; apiPort: number; webPort: number; front?: FrontAuth | null }): Plugin {
   const put = (server: { httpServer: unknown }) => {
-    if ((o.live || o.tokenFile) && server.httpServer)
-      guardServer(server.httpServer as Server, { token: tokenReader(o.tokenFile), people: peopleReader(o.peopleFile), webPort: o.webPort, front: o.front ?? null });
+    if (o.live && server.httpServer) guardServer(server.httpServer as Server, { accounts: rustAccounts(o.apiPort), webPort: o.webPort, front: o.front ?? null });
   };
   return { name: 'spekin-tailnet-gate', enforce: 'pre', configureServer: put, configurePreviewServer: put };
 }

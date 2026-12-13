@@ -207,10 +207,10 @@ ${btn(o.busy ? '<span class="rea-spin" aria-hidden="true"></span>Signing in…' 
 <div class="rea-acts">${field('Add a person', '', 'name@company.com')}${btn('Add and make a code', { sm: true, cls: 'ink', icon: 'plus', does: 'Adds the e-mail to the list and shows their code once', f: 'F657' })}</div></div>
 ${newCode}
 <div class="rea-ppl isnew" role="table" aria-label="People" data-feature="F658">${NT}<div class="rea-thd2" role="row"><span>Person</span><span>Last sign-in</span><span>Status</span><span></span></div>${PEOPLE.map(pRow).join('')}</div>
-<p class="rea-fine">Empty list: “Only you so far. Add a person to let them sign in from another device.” This computer itself never needs a code.</p>
+<p class="rea-fine">This computer itself never needs a code.</p>
 </div></section>`;
   const vPeople = `<div class="sp-app rea-app1" data-screen="S62"><header class="sp-top">${K.navMark('F541')}<span class="rea-crumb">Settings<span>/</span><b>People and access</b></span><span class="sp-fill"></span>${pill(['mute', 'owner only'])}<!--screen-chip--></header><div class="sp-body rea-solo">${people}</div></div>`
-    + note('<b>trigger: Settings › People and access (owner only).</b> Replaces <code>npm run people</code>: add, new code, pause, remove, all in the app.', 'left:420px;top:700px;width:380px')
+    + note('<b>trigger: Settings › People and access (owner only).</b> Replaces <code>npm run people</code>: add, new code, pause, remove, all in the app. Empty list: “Only you so far. Add a person to let them sign in from another device.”', 'left:420px;top:700px;width:380px')
     + note('<b>The code shows once.</b> The owner passes it on; Spekin sends no e-mail and makes no unlock link.', 'left:820px;top:700px;width:300px');
   const phScreen = (card) => `<div class="mod-ph-bar"><span>10:12</span><i></i></div><div class="rea-pgate"><div class="rea-pgh">${K.navMark('F541', { touch: true })}<b class="gpa-brand">Spekin</b></div><h1>Sign in to this Spekin</h1>${card}</div>`;
   const vPhone = phoneBoard(device(40, 76, phScreen(signForm()), 'Sign-in on a phone', '<b>Phone</b> 390 px: one column, no sideways scroll')

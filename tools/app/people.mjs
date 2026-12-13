@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Who may sign in to Spekin from another device (Clausarium's per-person method): e-mail and passcode.
+// S62 (13 Dec 2026): the owner does this in the app (Settings, People and access, /settings/people); this
+// command stays as a fallback over the same file. A reset or a disable ends that person's sessions.
 // The file is $SPEKIN_DATA/people.json (default ~/.spekin), mode 0600, never in git. It holds a random
 // secret and, per person, HMAC-SHA256(secret, passcode): never the passcode. The web server reads it on
 // every request, so a reset, disable or remove signs that person out at once.
@@ -59,9 +61,9 @@ export function apply(data, cmd, email, given) {
   if (cmd === 'reset' || cmd === 'set') {
     const passcode = given ?? newPasscode();
     if (passcode.length < 12) throw new Error('a passcode needs 12 or more characters');
-    return { data: { ...data, users: [...others, { ...person, hash: passcodeHash(data.secret, passcode) }] }, say: 'new passcode for ' + who, passcode };
+    return { data: { ...data, users: [...others, { ...person, hash: passcodeHash(data.secret, passcode), sessions: [] }] }, say: 'new passcode for ' + who, passcode };
   }
-  if (cmd === 'disable' || cmd === 'enable') return { data: { ...data, users: [...others, { ...person, disabled: cmd === 'disable' }] }, say: cmd + 'd ' + who };
+  if (cmd === 'disable' || cmd === 'enable') return { data: { ...data, users: [...others, { ...person, disabled: cmd === 'disable', ...(cmd === 'disable' ? { sessions: [] } : {}) }] }, say: cmd + 'd ' + who };
   if (cmd === 'remove') return { data: { ...data, users: others }, say: 'removed ' + who };
   throw new Error('unknown command ' + cmd);
 }

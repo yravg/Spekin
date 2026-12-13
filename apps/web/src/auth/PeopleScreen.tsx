@@ -1,0 +1,267 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { PersonView } from '@spekin/contracts';
+import { sampleData, type PillTone } from '../data/source';
+import { NavMark } from '../shell/NavMark';
+import { Btn, IconBtn } from '../ui/Button';
+import { Pill } from '../ui/Pill';
+import { ScreenChip, copyText } from '../workspace/ScreenChip';
+
+// S62 People and access (approved 13 Dec 2026): the owner's list of who may sign in from another device,
+// with Clausarium's actions: add, new code, pause, remove. Codes show once and are stored as a hash by the
+// Rust server (crates/spekin-server/src/people.rs). Spekin sends no e-mail and makes no unlock link.
+// Only this computer reaches /api/people: the web gate refuses it from any other device.
+
+/** One drawn row: who, last sign-in, status pill, owner or not. */
+export type PersonRow = { email: string; last: string; tone: PillTone; status: string; owner?: boolean; paused?: boolean };
+
+export type PeopleSource = {
+  list: () => Promise<PersonRow[]>;
+  add: (email: string) => Promise<{ ok: true; code: string; email: string } | { ok: false; message: string }>;
+  renew: (email: string) => Promise<{ ok: true; code: string; email: string } | { ok: false; message: string }>;
+  pause: (email: string, paused: boolean) => Promise<{ ok: true } | { ok: false; message: string }>;
+  remove: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+};
+
+const OWNER: PersonRow = { email: 'You (owner)', last: 'This computer · now', tone: 'ok', status: 'Owner', owner: true };
+
+const when = (secs: number) =>
+  new Date(secs * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const day = (secs: number) => new Date(secs * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** A server row as S62 draws it. */
+export function rowOf(p: PersonView, now: number): PersonRow {
+  switch (p.status) {
+    case 'active':
+      return { email: p.email, last: `${p.last_device || 'A device'} · ${p.last_sign_in ? when(p.last_sign_in) : 'now'}`, tone: 'ok', status: 'Active' };
+    case 'unused':
+      return { email: p.email, last: 'never signed in', tone: 'mute', status: 'Code not used yet' };
+    case 'locked': {
+      const min = Math.max(1, Math.ceil(((p.locked_until ?? now) - now) / 60));
+      return { email: p.email, last: `locked ${min} min · 5 wrong codes`, tone: 'warn', status: 'Locked' };
+    }
+    case 'paused':
+      return { email: p.email, last: `paused by you${p.paused_at ? ', ' + day(p.paused_at) : ''}`, tone: 'mute', status: 'Paused', paused: true };
+  }
+}
+
+async function call(path: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+  try {
+    const r = await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    return { ok: r.ok, data };
+  } catch {
+    return { ok: false, data: { message: 'Spekin’s server is not answering. Try again in a moment.' } };
+  }
+}
+const msg = (d: Record<string, unknown>) => (typeof d.message === 'string' ? d.message : 'That did not work. Try again.');
+
+/** The live list: the Rust server's /api/people. */
+export const livePeople: PeopleSource = {
+  list: async () => {
+    const r = await call('/api/people');
+    if (!r.ok) throw new Error(msg(r.data));
+    const now = Math.floor(Date.now() / 1000);
+    return [OWNER, ...((r.data.people as PersonView[] | undefined) ?? []).map((p) => rowOf(p, now))];
+  },
+  add: async (email) => {
+    const r = await call('/api/people', { email });
+    return r.ok ? { ok: true, code: String(r.data.code), email: String(r.data.email) } : { ok: false, message: msg(r.data) };
+  },
+  renew: async (email) => {
+    const r = await call('/api/people/code', { email });
+    return r.ok ? { ok: true, code: String(r.data.code), email: String(r.data.email) } : { ok: false, message: msg(r.data) };
+  },
+  pause: async (email, paused) => {
+    const r = await call('/api/people/pause', { email, paused });
+    return r.ok ? { ok: true } : { ok: false, message: msg(r.data) };
+  },
+  remove: async (email) => {
+    const r = await call('/api/people/remove', { email });
+    return r.ok ? { ok: true } : { ok: false, message: msg(r.data) };
+  },
+};
+
+/** The sample list (sample/parts/real.mjs REAL_PEOPLE); codes come from a fixed list so states repeat. */
+export function samplePeople(): PeopleSource {
+  let rows: PersonRow[] = sampleData.REAL_PEOPLE.map(([email, role, last, tone, status]) => ({ email, last, tone, status, owner: role === 'owner', paused: status === 'Paused' }));
+  const codes = ['h4tmw-8qzpe-r2kcn-5xvda', 'p9dke-3wqab-t7hmc-x2nrf', 'm5gzr-k8vtn-c3pwe-q6yhb'];
+  let next = 0;
+  const code = () => codes[next++ % codes.length] ?? codes[0]!;
+  return {
+    list: async () => rows,
+    add: async (raw) => {
+      const email = raw.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: 'That is not an e-mail address.' };
+      if (rows.some((r) => r.email === email)) return { ok: false, message: `${email} is already on the list.` };
+      rows = [...rows, { email, last: 'never signed in', tone: 'mute', status: 'Code not used yet' }];
+      return { ok: true, code: code(), email };
+    },
+    renew: async (email) => {
+      rows = rows.map((r) => (r.email === email ? { ...r, last: 'never signed in', tone: 'mute', status: 'Code not used yet', paused: false } : r));
+      return { ok: true, code: code(), email };
+    },
+    pause: async (email, paused) => {
+      rows = rows.map((r) => (r.email === email ? (paused ? { ...r, last: 'paused by you, now', tone: 'mute', status: 'Paused', paused: true } : { ...r, last: 'never signed in', tone: 'mute', status: 'Code not used yet', paused: false }) : r));
+      return { ok: true };
+    },
+    remove: async (email) => {
+      rows = rows.filter((r) => r.email !== email);
+      return { ok: true };
+    },
+  };
+}
+
+export function PeopleScreen({ source }: { source: PeopleSource }) {
+  const [rows, setRows] = useState<PersonRow[] | null>(null);
+  const [error, setError] = useState('');
+  const [adding, setAdding] = useState('');
+  const [shown, setShown] = useState<{ email: string; code: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const load = useCallback(() => {
+    source.list().then(
+      (r) => setRows(r),
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
+  }, [source]);
+  useEffect(load, [load]);
+
+  const show = (a: { ok: true; code: string; email: string } | { ok: false; message: string }) => {
+    if (a.ok) {
+      setShown({ email: a.email, code: a.code });
+      setCopied(false);
+      setError('');
+    } else setError(a.message);
+    load();
+  };
+  const done = (a: { ok: true } | { ok: false; message: string }) => {
+    if (!a.ok) setError(a.message);
+    else setError('');
+    load();
+  };
+  const add = async () => {
+    const a = await source.add(adding);
+    if (a.ok) setAdding('');
+    show(a);
+  };
+
+  const list = rows ?? [];
+  const count = list.length;
+  return (
+    <div className="sp-app rea-app1 ap-people" data-screen="S62">
+      <header className="sp-top">
+        <NavMark feature="F541" />
+        <span className="rea-crumb">
+          Settings<span>/</span>
+          <b>People and access</b>
+        </span>
+        <span className="sp-fill" />
+        <Pill tone="mute" label="owner only" />
+        <ScreenChip n="S62" />
+      </header>
+      <div className="sp-body rea-solo">
+        <section className="sp-main" aria-label="People and access">
+          <div className="rea">
+            <div className="rea-h" data-feature="F657">
+              <div className="rea-ht">
+                <h2>People and access</h2>
+                <Pill tone="mute" label={`${count} ${count === 1 ? 'person' : 'people'}`} />
+              </div>
+              <p>Who may sign in to this Spekin from another device. Only you, the owner, see this page. Codes are stored as a hash; nobody can read them back.</p>
+              <form
+                className="rea-acts"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void add();
+                }}
+              >
+                <label className="gpa-fl">
+                  <span className="l">Add a person</span>
+                  <span className="gpa-in ap-ta-wrap">
+                    {adding ? <span>{adding}</span> : <span className="ph">name@company.com</span>}
+                    <input className="ap-gpa-input" type="email" autoComplete="off" spellCheck={false} aria-label="Add a person" value={adding} onChange={(e) => setAdding(e.target.value)} />
+                  </span>
+                </label>
+                <Btn sm cls="ink" icon="plus" label="Add and make a code" does="Adds the e-mail to the list and shows their code once" feature="F657" onClick={() => void add()} />
+              </form>
+            </div>
+            {error ? (
+              <p className="gpa-hint err" role="alert">
+                {error}
+              </p>
+            ) : null}
+            {shown ? (
+              <div className="rea-newcode" data-feature="F659" role="status">
+                <div className="rea-sumh">
+                  <b>Code for {shown.email}</b>
+                  <span>{copied ? 'copied · give it to them yourself' : 'shown once · copy it now'}</span>
+                </div>
+                <code className="rea-code">{shown.code}</code>
+                <div className="rea-acts">
+                  <Btn
+                    sm
+                    cls="ink"
+                    icon="link"
+                    label="Copy code"
+                    does="Copies the code; give it to the person yourself (chat, in person). Spekin never e-mails it"
+                    feature="F659"
+                    onClick={() => {
+                      copyText(shown.code);
+                      setCopied(true);
+                    }}
+                  />
+                  <Btn sm cls="plain" label="Done" does="Closes; the code cannot be shown again, only replaced" feature="F659" onClick={() => setShown(null)} />
+                </div>
+              </div>
+            ) : null}
+            <div className="rea-ppl" role="table" aria-label="People" data-feature="F658">
+              <div className="rea-thd2" role="row">
+                <span>Person</span>
+                <span>Last sign-in</span>
+                <span>Status</span>
+                <span />
+              </div>
+              {list.map((p) => (
+                <div className="rea-prow2" role="row" key={p.email}>
+                  <b>{p.email}</b>
+                  <span>{p.last}</span>
+                  <Pill tone={p.tone} label={p.status} />
+                  <span className="rea-acts">
+                    {p.owner ? (
+                      <span className="rea-fine">you</span>
+                    ) : (
+                      <>
+                        <Btn sm label="New code" does={`Makes a new code for ${p.email}, shown to you once to copy; the old code and every session of ${p.email} stop at once`} feature="F658" onClick={() => void source.renew(p.email).then(show)} />
+                        <Btn
+                          sm
+                          cls="plain"
+                          label={p.paused ? 'Resume' : 'Pause'}
+                          does={p.paused ? `Lets ${p.email} sign in again` : `Stops ${p.email} from signing in and signs them out now`}
+                          feature="F658"
+                          onClick={() => void source.pause(p.email, !p.paused).then(done)}
+                        />
+                        <IconBtn
+                          sm
+                          icon="x"
+                          label={`Remove ${p.email}`}
+                          does={`Removes ${p.email} from the list after you confirm`}
+                          feature="F658"
+                          onClick={() => {
+                            if (window.confirm(`Remove ${p.email}? Their code and every session stop at once.`)) void source.remove(p.email).then(done);
+                          }}
+                        />
+                      </>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="rea-fine">
+              {rows && count <= 1 ? 'Only you so far. Add a person to let them sign in from another device. ' : ''}This computer itself never needs a code.
+            </p>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

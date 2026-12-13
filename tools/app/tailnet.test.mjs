@@ -70,20 +70,20 @@ test('sees a funnel and a raw TCP forward', () => {
   assert.deepEqual(readServe({ TCP: { 7000: { TCPForward: '127.0.0.1:22' } } }, 5173).raw, []);
 });
 
-test('prints the link with the token, or how to serve the app, without the token', () => {
-  const token = randomBytes(32).toString('base64url');
-  const lines = tailnetLines(serve('yard.tail1.ts.net:8447', 'http://127.0.0.1:5173'), 5173, token);
-  assert.ok(lines.some((l) => l.includes('https://yard.tail1.ts.net:8447/?spk=' + token)));
+test('prints the address with no unlock link, or how to serve the app (S62)', () => {
+  const lines = tailnetLines(serve('yard.tail1.ts.net:8447', 'http://127.0.0.1:5173'), 5173);
+  assert.ok(lines.some((l) => l.includes('https://yard.tail1.ts.net:8447/')));
+  assert.ok(!lines.join('\n').includes('spk='));
+  assert.match(lines.join('\n'), /sign in with e-mail and code.*\/settings\/people/);
   assert.ok(!lines.join('\n').includes('WARNING'));
   for (const status of [null, {}, serve('yard.tail1.ts.net:443', 'http://127.0.0.1:1')]) {
-    const hint = tailnetLines(status, 5173, token);
+    const hint = tailnetLines(status, 5173);
     assert.equal(hint.length, 1);
     assert.match(hint[0], /tailscale serve --bg --https=8447 http:\/\/127\.0\.0\.1:5173/);
-    assert.ok(!hint[0].includes(token));
   }
-  const open = tailnetLines(serve('yard.tail1.ts.net:443', 'http://127.0.0.1:5173', { AllowFunnel: { 'yard.tail1.ts.net:443': true } }), 5173, token);
+  const open = tailnetLines(serve('yard.tail1.ts.net:443', 'http://127.0.0.1:5173', { AllowFunnel: { 'yard.tail1.ts.net:443': true } }), 5173);
   assert.match(open.join('\n'), /WARNING.*Funnel/);
-  const raw = tailnetLines({ TCP: { 7000: { TCPForward: '127.0.0.1:5173' } } }, 5173, token);
+  const raw = tailnetLines({ TCP: { 7000: { TCPForward: '127.0.0.1:5173' } } }, 5173);
   assert.match(raw.join('\n'), /WARNING.*TCP.*7000/);
 });
 

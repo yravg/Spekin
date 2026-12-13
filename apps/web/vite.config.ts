@@ -14,7 +14,7 @@ const api = 'http://127.0.0.1:' + (process.env.SPK_API_PORT || 8787);
 
 // The server runs programs on this computer and binds to loopback only. The proxy must not widen
 // that: it serves a request from this computer, or one the tailnet gate (gateway/tailnet-gate.ts,
-// D-TAIL-1) let in with this install's token and made local. Anything else gets a 404 here, which in
+// D-TAIL-1, S62) let in for a signed-in person and made local. Anything else gets a 404 here, which in
 // live mode the gate never lets it reach.
 const local = (req: { headers: Record<string, unknown> }) => (fromThisComputer(req.headers) ? undefined : false);
 
@@ -23,7 +23,7 @@ const front = frontFromEnv(process.env);
 const hosts = ['.ts.net', ...(front ? [front.host] : [])];
 
 export default defineConfig({
-  plugins: [tailnetPlugin({ live: process.env.VITE_SPK_DATA === 'api', tokenFile: process.env.SPEKIN_TAILNET_TOKEN_FILE, peopleFile: process.env.SPEKIN_PEOPLE_FILE, webPort: port, front }), react()],
+  plugins: [tailnetPlugin({ live: process.env.VITE_SPK_DATA === 'api', apiPort: Number(process.env.SPK_API_PORT || 8787), webPort: port, front }), react()],
   // Tailnet (owner): tailscale serve proxies *.ts.net to this loopback-only server. Sample mode shows
   // the sample app there; /api and /od answer this computer only. Live mode asks for the token first.
   server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, fs: { allow: [repoRoot], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'tailnet-token*'] }, proxy: { '/api': { target: api, bypass: local }, '^/od/': { target: api, bypass: local } } },

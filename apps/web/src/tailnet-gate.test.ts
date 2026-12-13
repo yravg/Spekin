@@ -1,39 +1,72 @@
 // @ts-nocheck - a node test of a node file: this web tsconfig has no node types (see od-mount.test.ts)
 import { createServer, request } from 'node:http';
 import { connect } from 'node:net';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 // Imported by a name TypeScript does not follow, so the gate's node imports stay out of the web check
 // (as vite-od.ts). `npm run gate` runs this file.
 const GATE = '../gateway/tailnet-gate';
-const { fromThisComputer, guardServer, tokenReader, frontUser, frontFromEnv, peopleReader, passcodeHash, SIGN_IN, SIGN_OUT } = await import(/* @vite-ignore */ GATE);
+const { fromThisComputer, guardServer, frontUser, frontFromEnv, openToAll, deviceOf, SIGN_IN, SIGN_OUT, ME } = await import(/* @vite-ignore */ GATE);
 
-// OD-A11 (D-TAIL-1): a request from another device reaches the live app only with the install's
-// secret. A real HTTP server stands in for vite; its handler is whatever lies behind the gate.
-// Every token here is made by the test.
+// OD-A11 and S62 (owner approved 13 Dec 2026): a request from another device reaches the live app's data
+// only for a person signed in with e-mail and code. A real HTTP server stands in for vite; its handler is
+// whatever lies behind the gate. The Rust server's people routes are a fake here (Accounts); the rules
+// themselves are tested in crates/spekin-core/src/people.rs and crates/spekin-server/tests/people_access.rs.
 
 const HOST = 'yard.tail1234.ts.net:8447';
 const SELF = 'https://' + HOST;
 const LOOP = 'http://127.0.0.1:5173';
-const newToken = () => randomBytes(32).toString('base64url');
 /** What tailscale serve sends on: the tailnet name as Host, and who asked. */
 const away = (more: Record<string, string> = {}) => ({ host: HOST, 'x-forwarded-for': '100.64.0.7', 'x-forwarded-proto': 'https', 'x-forwarded-host': HOST, 'tailscale-user-login': 'someone', ...more });
 
+/** The Rust server's people routes, in memory: one person, five tries, sessions that end with a reason. */
+function fakeAccounts() {
+  const a = {
+    code: 'abcde-fghjk-mnpqr-stuvw',
+    tries: 0,
+    sessions: new Map<string, string>(),
+    ended: new Map<string, string>(),
+    asked: 0,
+    async session(token: string) {
+      a.asked++;
+      const email = a.sessions.get(token);
+      return email ? { email } : { reason: a.ended.get(token) ?? 'unknown' };
+    },
+    async signIn(b: { email: string; code: string; stay: boolean; device: string }) {
+      if (a.tries >= 5) return { status: 429, body: { error: 'locked', until: 1 } };
+      if (b.email.trim().toLowerCase() !== 'rina@meranti.example' || b.code !== a.code) {
+        a.tries++;
+        return a.tries >= 5 ? { status: 429, body: { error: 'locked', until: 1 } } : { status: 401, body: { error: 'mismatch', tries_left: 5 - a.tries, message: 'That e-mail and code do not match.' } };
+      }
+      const token = randomBytes(32).toString('base64url');
+      a.sessions.set(token, 'rina@meranti.example');
+      a.device = b.device;
+      return { status: 200, body: { token, expires: Math.floor(now / 1000) + 3600 } };
+    },
+    async signOut(token: string) {
+      a.sessions.delete(token);
+      a.ended.set(token, 'expired');
+    },
+    end(reason: string) {
+      for (const t of a.sessions.keys()) a.ended.set(t, reason);
+      a.sessions.clear();
+    },
+  };
+  return a;
+}
+
 let server: Server;
 let port = 0;
-let token: string | null = null;
+let accounts: ReturnType<typeof fakeAccounts>;
 let now = 0;
 let seen: { method: string; url: string; headers: IncomingHttpHeaders }[] = [];
 let upgraded: IncomingHttpHeaders[] = [];
 let bodies: Record<string, string> = {};
 
 beforeEach(async () => {
-  token = newToken();
-  now = Date.UTC(2026, 10, 30);
+  accounts = fakeAccounts();
+  now = Date.UTC(2026, 11, 13);
   seen = [];
   upgraded = [];
   bodies = {};
@@ -48,28 +81,29 @@ beforeEach(async () => {
     upgraded.push({ ...req.headers });
     socket.end('HTTP/1.1 101 Switching Protocols\r\n\r\n');
   });
-  guardServer(server, { token: () => token, webPort: 5173, now: () => now });
+  guardServer(server, { accounts, webPort: 5173, now: () => now });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   port = (server.address() as AddressInfo).port;
 });
 afterEach(() => new Promise<void>((done) => void server.close(() => done())));
 
 type Answer = { status: number; headers: IncomingHttpHeaders; body: string };
-const ask = (path: string, headers: Record<string, string> = away(), method = 'GET') =>
+const ask = (path: string, headers: Record<string, string> = away(), method = 'GET', body?: string) =>
   new Promise<Answer>((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port, path, method, headers }, (res) => {
-      let body = '';
-      res.on('data', (c) => (body += c));
-      res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body }));
+      let text = '';
+      res.on('data', (c) => (text += c));
+      res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body: text }));
     });
     req.on('error', reject);
-    req.end();
+    req.end(body);
   });
-/** Open the printed link and keep the cookie it sets. */
-async function signIn(t = token!): Promise<string> {
-  const answer = await ask('/?spk=' + t);
-  const set = answer.headers['set-cookie']?.[0] ?? '';
-  return set.split(';')[0]!;
+const send = (body: unknown, more: Record<string, string> = {}) => ask(SIGN_IN, away({ origin: SELF, 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1', ...more }), 'POST', JSON.stringify(body));
+/** Sign in with the right code and keep the cookie it sets. */
+async function signIn(stay = true): Promise<string> {
+  const answer = await send({ email: 'rina@meranti.example', code: accounts.code, stay });
+  expect(answer.status).toBe(200);
+  return (answer.headers['set-cookie']?.[0] ?? '').split(';')[0]!;
 }
 const upgrade = (headers: Record<string, string>) =>
   new Promise<string>((resolve, reject) => {
@@ -82,7 +116,10 @@ const upgrade = (headers: Record<string, string>) =>
     socket.write('GET /?token=x HTTP/1.1\r\n' + Object.entries(all).map(([k, v]) => k + ': ' + v).join('\r\n') + '\r\n\r\n');
   });
 
-const CLOSED = ['/', '/index.html', '/@vite/client', '/src/main.tsx', '/api/projects', '/od/api/health', '/od/api/projects/p1', '/od/api/runs/r1/events', '/od-web/index.js', '/__open-in-editor?file=x', '/@fs/etc/hosts'];
+/** Data, the engine, files outside the app and the editor hook: never for a device that is not signed in. */
+const CLOSED = ['/api/projects', '/api/people', '/od/api/health', '/od/api/projects/p1', '/od/api/runs/r1/events', '/od-web/index.js', '/__open-in-editor?file=x', '/@fs/etc/hosts', '/.env', '/src/../.git/config'];
+/** The app's page and code, so it can draw the sign-in screen (S62). */
+const OPEN = ['/', '/index.html', '/p/hatchpos/planning', '/@vite/client', '/src/main.tsx', '/assets/index-abc.js', '/node_modules/.vite/deps/react.js?v=1'];
 
 describe('this computer', () => {
   it('is a loopback Host that no proxy passed on, from a loopback peer', () => {
@@ -97,7 +134,7 @@ describe('this computer', () => {
     expect(fromThisComputer({ host: 'localhost' }, '::1')).toBe(true);
   });
 
-  it('needs no token and passes through untouched', async () => {
+  it('needs no sign-in and passes through untouched', async () => {
     const headers = { host: '127.0.0.1:' + port, origin: 'https://example.invalid', cookie: 'a=1; spk_tail=zz' };
     const answer = await ask('/od/api/x?spk=anything', headers, 'POST');
     expect(answer.status).toBe(200);
@@ -107,107 +144,124 @@ describe('this computer', () => {
     expect(seen[0]!.headers).toMatchObject(headers);
   });
 
-  it('is not changed by a missing token', async () => {
-    token = null;
-    expect((await ask('/api/projects', { host: 'localhost:5173' })).status).toBe(200);
+});
+
+
+describe('another device that is not signed in', () => {
+  it('loads the app page and its code, so it can draw the sign-in screen', async () => {
+    for (const path of OPEN) expect([path, (await ask(path)).status]).toEqual([path, 200]);
+    expect(seen.map((r) => r.url)).toEqual(OPEN);
+    // Made local, without the proxy headers.
+    expect(seen[0]!.headers.host).toBe('127.0.0.1:5173');
+    for (const path of OPEN) expect(openToAll(path)).toBe(true);
+  });
+
+  it('gets 401 for data, changes and sockets, and nothing behind the gate runs', async () => {
+    for (const path of CLOSED) expect([path, (await ask(path)).status]).toEqual([path, 401]);
+    for (const path of CLOSED) expect(openToAll(path)).toBe(false);
+    for (const method of ['POST', 'PUT', 'DELETE']) expect((await ask('/', away({ origin: SELF }), method)).status).toBe(401);
+    expect((await ask('/', away({ origin: 'https://evil.example' }))).status).toBe(401);
+    expect(await upgrade(away({ origin: SELF }))).toContain('401');
+    expect(seen).toEqual([]);
+    expect(upgraded).toEqual([]);
+    const a = await ask('/api/projects');
+    expect(JSON.parse(a.body)).toMatchObject({ error: 'signed_out' });
+  });
+
+  it('has no unlock link any more, and an old token cookie is nobody', async () => {
+    const a = await ask('/?spk=' + randomBytes(32).toString('base64url'));
+    expect(a.headers['set-cookie']).toBeUndefined();
+    expect((await ask('/api/projects', away({ cookie: 'spk_tail=1765584000.' + 'x'.repeat(43) }))).status).toBe(401);
+  });
+
+  it('is told who it is: not signed in, and why when the owner ended its session', async () => {
+    expect(JSON.parse((await ask(ME)).body)).toEqual({ local: false, owner: false, signedIn: false, email: null, reason: null });
+    const cookie = await signIn();
+    expect(JSON.parse((await ask(ME, away({ cookie }))).body)).toMatchObject({ signedIn: true, email: 'rina@meranti.example' });
+    accounts.end('paused');
+    now += 3000;
+    expect(JSON.parse((await ask(ME, away({ cookie }))).body)).toMatchObject({ signedIn: false, reason: 'paused' });
+    expect((await ask('/api/projects', away({ cookie, origin: SELF }))).status).toBe(401);
+    // This computer is the owner.
+    expect(JSON.parse((await ask(ME, { host: '127.0.0.1:5173' })).body)).toMatchObject({ local: true, owner: true, signedIn: true });
+  });
+
+  it('never signs in from a host that is not a tailnet name, or without the people routes', async () => {
+    expect((await send({ email: 'rina@meranti.example', code: accounts.code }, { host: 'evil.example.io', origin: 'https://evil.example.io' })).status).toBe(401);
+    expect((await ask('/', away({ host: 'evil.example.io' }))).status).toBe(401);
   });
 });
 
-describe('another device without the cookie', () => {
-  it('sees a locked page that says what to do on the Mac (OD-A13)', async () => {
-    const answer = await ask('/');
-    const seenText = answer.body.replace(/<style>[\s\S]*?<\/style>|<title>[\s\S]*?<\/title>/g, '').replace(/<\/(h1|p)>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-    expect(seenText).toBe('Spekin is locked on this device. On the Mac that runs Spekin, copy the link that npm run app printed (it ends in ?spk=…) and open it here, once. This device then stays unlocked for 30 days. Opened the link from another web page and still see this? Reload once.');
+describe('signing in with e-mail and code', () => {
+  it('refuses a wrong code and an unknown e-mail the same way, with the tries left', async () => {
+    const wrong = await send({ email: 'rina@meranti.example', code: 'nope' });
+    expect(wrong.status).toBe(401);
+    expect(JSON.parse(wrong.body)).toMatchObject({ error: 'mismatch', tries_left: 4 });
+    expect(wrong.headers['set-cookie']).toBeUndefined();
+    const unknown = await send({ email: 'who@else.example', code: 'nope' });
+    expect([unknown.status, JSON.parse(unknown.body).error]).toEqual([401, 'mismatch']);
   });
 
-  it('gets 401 and a page that says to open the printed link, and nothing behind the gate runs', async () => {
-    for (const path of CLOSED) {
-      for (const method of ['GET', 'HEAD', 'POST', 'OPTIONS', 'DELETE']) {
-        const answer = await ask(path, away({ origin: SELF }), method);
-        expect([path, method, answer.status]).toEqual([path, method, 401]);
-        if (method === 'GET') {
-          expect(answer.body).toContain('npm run app');
-          expect(answer.body).not.toContain('<script');
-          expect(answer.body).not.toContain(token);
-          expect(answer.headers['cache-control']).toBe('no-store');
-          expect(answer.headers['referrer-policy']).toBe('no-referrer');
-        }
-      }
-    }
+  it('lets the right person in with a cookie that is not the code, then reads data as this computer', async () => {
+    const cookie = await signIn();
+    expect(cookie).toMatch(/^spk_user=[A-Za-z0-9_-]{43}$/);
+    expect(cookie).not.toContain(accounts.code);
+    expect(accounts.device).toBe('iPhone');
+    const a = await ask('/api/projects', away({ cookie, origin: SELF }));
+    expect(a.status).toBe(200);
+    expect(seen[0]!.headers.cookie).toBeUndefined();
+    expect(seen[0]!.headers.host).toBe('127.0.0.1:5173');
+  });
+
+  it('keeps the cookie 30 days only when asked to stay signed in', async () => {
+    const stay = await send({ email: 'rina@meranti.example', code: accounts.code, stay: true });
+    expect(stay.headers['set-cookie']![0]).toMatch(/Max-Age=3600; HttpOnly; Secure; SameSite=Strict/);
+    const once = await send({ email: 'rina@meranti.example', code: accounts.code, stay: false });
+    expect(once.headers['set-cookie']![0]).not.toContain('Max-Age');
+  });
+
+  it('locks after five wrong tries for that e-mail, even for the right code', async () => {
+    for (let i = 0; i < 4; i++) expect((await send({ email: 'rina@meranti.example', code: 'x' })).status).toBe(401);
+    expect((await send({ email: 'rina@meranti.example', code: 'x' })).status).toBe(429);
+    expect((await send({ email: 'rina@meranti.example', code: accounts.code })).status).toBe(429);
+  });
+
+  it('stops a client after ten failures, and refuses a sign-in from another site', async () => {
+    accounts.signIn = async () => ({ status: 401, body: { error: 'mismatch', tries_left: 4 } });
+    for (let i = 0; i < 10; i++) await send({ email: 'x' + i + '@x.example', code: 'x' });
+    expect((await send({ email: 'y@x.example', code: 'x' })).status).toBe(429);
+    expect((await send({ email: 'rina@meranti.example', code: 'x' }, { origin: 'https://evil.example' })).status).toBe(403);
+  });
+
+  it('signs out, and the session is gone at once', async () => {
+    const cookie = await signIn();
+    const out = await ask(SIGN_OUT, away({ cookie, origin: SELF }), 'POST');
+    expect(out.status).toBe(200);
+    expect(out.headers['set-cookie']![0]).toContain('spk_user=; Path=/; Max-Age=0');
+    expect((await ask('/api/projects', away({ cookie, origin: SELF }))).status).toBe(401);
+  });
+
+  it('keeps People and access to this computer, even for a signed-in device', async () => {
+    const cookie = await signIn();
+    for (const method of ['GET', 'POST']) expect((await ask('/api/people', away({ cookie, origin: SELF }), method)).status).toBe(403);
+    expect((await ask('/api/people/code', away({ cookie, origin: SELF }), 'POST')).status).toBe(403);
     expect(seen).toEqual([]);
+    expect((await ask('/api/people', { host: '127.0.0.1:5173' })).status).toBe(200);
   });
 
-  it('gets 401 for a wrong token, and no cookie', async () => {
-    for (const wrong of [newToken(), '', token!.slice(0, -1), token! + 'a']) {
-      const answer = await ask('/?spk=' + wrong);
-      expect(answer.status).toBe(401);
-      expect(answer.headers['set-cookie']).toBeUndefined();
-    }
-    expect(seen).toEqual([]);
-  });
-
-  it('gets 401 with the right token under a name that is not a tailnet name, or through another proxy', async () => {
-    for (const headers of [away({ host: 'evil.example' }), away({ host: 'ts.net.evil.example' }), away({ host: '127.0.0.1:5173' })]) {
-      const answer = await ask('/?spk=' + token, headers);
-      expect(answer.status).toBe(401);
-      expect(answer.headers['set-cookie']).toBeUndefined();
-    }
-  });
-
-  it('gets 401 for everything when there is no token', async () => {
+  it('reuses the answer about a session for two seconds only', async () => {
     const cookie = await signIn();
-    token = null;
-    expect((await ask('/', away({ cookie }))).status).toBe(401);
-    expect((await ask('/?spk=')).status).toBe(401);
+    await ask('/api/projects', away({ cookie, origin: SELF }));
+    await ask('/api/projects', away({ cookie, origin: SELF }));
+    expect(accounts.asked).toBe(1);
+    now += 2500;
+    await ask('/api/projects', away({ cookie, origin: SELF }));
+    expect(accounts.asked).toBe(2);
   });
 
-  it('cannot use a made-up, a changed or the raw-token cookie', async () => {
-    const cookie = await signIn();
-    for (const bad of ['spk_tail=' + token, 'spk_tail=', cookie.slice(0, -2) + 'xx', cookie.replace(/=(\d+)\./, (_m, at) => '=' + (Number(at) + 1) + '.'), 'other=' + cookie.split('=')[1]]) {
-      expect([bad, (await ask('/', away({ cookie: bad }))).status]).toEqual([bad, 401]);
-    }
-  });
-});
-
-describe('the link', () => {
-  it('sets the cookie and redirects to the same address without spk', async () => {
-    const answer = await ask('/p/abc/design?artifact=review&spk=' + token + '&r=2%203');
-    expect(answer.status).toBe(302);
-    expect(answer.headers.location).toBe('/p/abc/design?artifact=review&r=2%203');
-    const set = answer.headers['set-cookie']![0]!;
-    expect(set).toMatch(/^spk_tail=[A-Za-z0-9_.-]+; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict$/);
-    expect(set).not.toContain(token);
-    expect(answer.headers['cache-control']).toBe('no-store');
-    expect(answer.headers['referrer-policy']).toBe('no-referrer');
-    expect((await ask('/?spk=' + token)).headers.location).toBe('/');
-    expect(seen).toEqual([]);
-  });
-
-  it('never redirects to another site', async () => {
-    for (const path of ['//evil.example/?spk=', '/\\evil.example/?spk=', '///evil.example?spk=']) {
-      const location = (await ask(path + token)).headers.location!;
-      expect(location).toMatch(/^\/(?![/\\])/);
-    }
-  });
-
-  it('lasts 30 days, and a new token ends it at once', async () => {
-    const cookie = await signIn();
-    now += 30 * 24 * 3600 * 1000 - 1000;
-    expect((await ask('/', away({ cookie }))).status).toBe(200);
-    now += 2000;
-    expect((await ask('/', away({ cookie }))).status).toBe(401);
-    const old = token!;
-    const fresh = await signIn();
-    token = newToken();
-    expect((await ask('/', away({ cookie: fresh }))).status).toBe(401);
-    expect((await ask('/?spk=' + old)).status).toBe(401);
-    expect((await ask('/', away({ cookie: await signIn() }))).status).toBe(200);
-  });
-
-  it('opened again with a cookie only drops spk', async () => {
-    const cookie = await signIn();
-    const answer = await ask('/p/a?spk=old', away({ cookie }));
-    expect([answer.status, answer.headers.location, answer.headers['set-cookie']]).toEqual([302, '/p/a', undefined]);
+  it('names the device for People and access', () => {
+    expect(deviceOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605 Version/18 Safari/605.1')).toBe('Mac · Safari');
+    expect(deviceOf('Mozilla/5.0 (Linux; Android 15) Chrome/130 Mobile Safari/537')).toBe('Android · Chrome');
   });
 });
 
@@ -228,12 +282,6 @@ describe('with the cookie', () => {
     expect(seen[1]!.headers.origin).toBeUndefined();
   });
 
-  it('never passes the token on in an address', async () => {
-    const cookie = await signIn();
-    await ask('/od/api/runs?a=1&spk=' + token, away({ cookie, origin: SELF }), 'POST');
-    await ask('/api/projects?spk=' + token + '&v=2', away({ cookie, origin: SELF }), 'DELETE');
-    expect(seen.map((r) => r.url)).toEqual(['/od/api/runs?a=1', expect.not.stringContaining('spk=')]);
-  });
 
   it('refuses a change that does not come from this app at this name (403)', async () => {
     const cookie = await signIn();
@@ -329,8 +377,8 @@ describe('a sandboxed preview, which sends no cookie', () => {
     expect((await ask(file(plain), sandboxed())).status).toBe(401);
   });
 
-  it('keeps a scope for an hour from the last signed-in use, and loses it with the token', async () => {
-    let cookie = await signIn();
+  it('keeps a scope for an hour from the last signed-in use', async () => {
+    const cookie = await signIn();
     await ask(file(), away({ cookie }));
     now += 59 * 60 * 1000;
     expect((await ask(file(), sandboxed())).status).toBe(200);
@@ -339,38 +387,10 @@ describe('a sandboxed preview, which sends no cookie', () => {
     expect((await ask(file(), sandboxed())).status).toBe(200);
     now += 2 * 60 * 1000;
     expect((await ask(file(), sandboxed())).status).toBe(401);
-    await ask(file(), away({ cookie }));
-    token = newToken();
-    expect((await ask(file(), sandboxed())).status).toBe(401);
-    cookie = await signIn();
-    expect((await ask(file(), sandboxed())).status).toBe(401);
   });
 });
 
-describe('the token file', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'spk-gate-test-'));
-  afterEach(() => rmSync(join(dir, 'tailnet-token'), { force: true }));
 
-  it('is read each time, and anything else than a 32 byte token is no token', () => {
-    const at = join(dir, 'tailnet-token');
-    const read = tokenReader(at);
-    expect(read()).toBeNull();
-    for (const bad of ['', 'short', 'a'.repeat(42), 'a'.repeat(42) + '!']) {
-      writeFileSync(at, bad);
-      expect(read()).toBeNull();
-    }
-    const one = newToken();
-    writeFileSync(at, one + '\n');
-    chmodSync(at, 0o600);
-    expect(read()).toBe(one);
-    const two = newToken();
-    writeFileSync(at, two);
-    expect(read()).toBe(two);
-    expect(tokenReader(undefined)()).toBeNull();
-  });
-});
-
-// The VPS: Google sign-in (oauth2-proxy on the same machine) names who signed in.
 describe('behind a sign-in proxy (SPEKIN_FRONT_*)', () => {
   const PUB = 'spekin.example.io';
   const front = { host: PUB, emails: ['Owner@Example.com'] };
@@ -394,13 +414,13 @@ describe('behind a sign-in proxy (SPEKIN_FRONT_*)', () => {
       fseen.push({ url: req.url!, headers: { ...req.headers } });
       res.end('APP');
     });
-    guardServer(fs, { token: () => null, webPort: 5173, front });
+    guardServer(fs, { webPort: 5173, front });
     await new Promise<void>((done) => fs.listen(0, '127.0.0.1', done));
     fport = (fs.address() as AddressInfo).port;
   });
   afterEach(() => new Promise<void>((done) => void fs.close(() => done())));
 
-  it('lets the listed address in, made local, with no token on this machine', async () => {
+  it('lets the listed address in, made local, with no people routes on this machine', async () => {
     const a = await fask('/', viaProxy());
     expect(a.status).toBe(200);
     expect(a.body).toBe('APP');
@@ -436,119 +456,3 @@ describe('behind a sign-in proxy (SPEKIN_FRONT_*)', () => {
   });
 });
 
-// Per-person sign-in (Clausarium's method, 9 Dec 2026): e-mail and passcode against $SPEKIN_DATA/people.json.
-describe('people sign in with e-mail and passcode', () => {
-  const SECRET = randomBytes(32).toString('base64url');
-  const PASS = 'abcde-fghjk-mnpqr-stuvw';
-  let dir = '';
-  let file = '';
-  let pServer: Server;
-  let pPort = 0;
-  const write = (users: unknown[]) => {
-    writeFileSync(file, JSON.stringify({ secret: SECRET, users }));
-    chmodSync(file, 0o600);
-  };
-  const ANA = () => ({ id: 'ana1', email: 'ana@example.test', hash: passcodeHash(SECRET, PASS) });
-  beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'spk-people-'));
-    file = join(dir, 'people.json');
-    write([ANA()]);
-    pServer = createServer((_req, res) => res.end('APP'));
-    guardServer(pServer, { token: () => token, people: peopleReader(file), webPort: 5173, now: () => now });
-    await new Promise<void>((done) => pServer.listen(0, '127.0.0.1', done));
-    pPort = (pServer.address() as AddressInfo).port;
-  });
-  afterEach(async () => {
-    await new Promise<void>((done) => void pServer.close(() => done()));
-    rmSync(dir, { recursive: true, force: true });
-  });
-  const go = (path: string, headers: Record<string, string> = away(), method = 'GET', body?: string) =>
-    new Promise<Answer>((resolve, reject) => {
-      const req = request({ host: '127.0.0.1', port: pPort, path, method, headers: body === undefined ? headers : { ...headers, 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(Buffer.byteLength(body)) } }, (res) => {
-        let text = '';
-        res.on('data', (c) => (text += c));
-        res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body: text }));
-      });
-      req.on('error', reject);
-      req.end(body);
-    });
-  const form = (email: string, passcode: string) => new URLSearchParams({ email, passcode }).toString();
-  const post = (email: string, passcode: string, headers = away({ origin: SELF })) => go(SIGN_IN, headers, 'POST', form(email, passcode));
-
-  it('shows the sign-in form instead of the app, on every path', async () => {
-    for (const path of CLOSED) {
-      const a = await go(path);
-      expect(a.status, path).toBe(401);
-      expect(a.body).toContain('Sign in to Spekin');
-      expect(a.body).not.toContain('APP');
-    }
-  });
-
-  it('refuses a wrong passcode and an unknown e-mail the same way', async () => {
-    for (const [e, p] of [['ana@example.test', 'wrong-passcode-1'], ['nobody@example.test', PASS], ['ana@example.test', '']]) {
-      const a = await post(e, p);
-      expect(a.status).toBe(401);
-      expect(a.body).toContain('Wrong e-mail or passcode.');
-      expect(a.headers['set-cookie']).toBeUndefined();
-    }
-  });
-
-  it('lets the right person in with a cookie that is not the passcode, and signs out', async () => {
-    const a = await post('ANA@example.test ', PASS);
-    expect(a.status).toBe(303);
-    expect(a.headers.location).toBe('/');
-    const set = a.headers['set-cookie']![0]!;
-    expect(set).toMatch(/^spk_user=u-ana1\.\d+\.[A-Za-z0-9_-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict$/);
-    expect(set).not.toContain(PASS);
-    const cookie = set.split(';')[0]!;
-    const inside = await go('/api/projects', away({ cookie }));
-    expect(inside.status).toBe(200);
-    expect(inside.body).toBe('APP');
-    const out = await go(SIGN_OUT, away({ cookie }));
-    expect(out.status).toBe(302);
-    expect(String(out.headers['set-cookie'])).toContain('spk_user=; Path=/; Max-Age=0');
-  });
-
-  it('signs a person out at once on reset, disable or removal, and refuses a forged or expired cookie', async () => {
-    const cookie = (await post('ana@example.test', PASS)).headers['set-cookie']![0]!.split(';')[0]!;
-    write([{ ...ANA(), hash: passcodeHash(SECRET, 'another-passcode') }]);
-    expect((await go('/', away({ cookie }))).status).toBe(401);
-    write([{ ...ANA(), disabled: true }]);
-    expect((await go('/', away({ cookie }))).status).toBe(401);
-    expect((await post('ana@example.test', PASS)).status).toBe(401);
-    write([ANA()]);
-    expect((await go('/', away({ cookie }))).status).toBe(200);
-    expect((await go('/', away({ cookie: cookie.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) }))).status).toBe(401);
-    expect((await go('/', away({ cookie: cookie.replace('ana1', 'bob1') }))).status).toBe(401);
-    now += 31 * 24 * 3600 * 1000;
-    expect((await go('/', away({ cookie }))).status).toBe(401);
-  });
-
-  it('stops guessing after 10 failures per e-mail or client, and refuses a sign-in from another site', async () => {
-    for (let i = 0; i < 10; i++) expect((await post('ana@example.test', 'guess-' + i)).status).toBe(401);
-    const blocked = await post('ana@example.test', PASS);
-    expect(blocked.status).toBe(429);
-    expect(blocked.headers['set-cookie']).toBeUndefined();
-    now += 16 * 60 * 1000;
-    expect((await post('ana@example.test', PASS)).status).toBe(303);
-    expect((await post('ana@example.test', PASS, away({ origin: 'https://evil.example' }))).status).toBe(403);
-    expect((await post('ana@example.test', PASS, away({ origin: 'null', 'sec-fetch-site': 'cross-site' }))).status).toBe(403);
-    expect((await post('ana@example.test', PASS, away({ origin: 'null', 'sec-fetch-site': 'same-origin' }))).status).toBe(303);
-    const page = await go('/');
-    expect(page.headers['referrer-policy']).toBe('same-origin');
-  });
-
-  it('keeps the printed token link working beside it, and answers this computer as before', async () => {
-    const a = await go('/?spk=' + token);
-    expect(a.status).toBe(302);
-    expect((await go('/', { host: '127.0.0.1:5173' })).status).toBe(200);
-  });
-
-  it('never signs in from a non-tailnet host or without a people file', async () => {
-    expect((await post('ana@example.test', PASS, { host: 'evil.example', 'x-forwarded-for': '1.2.3.4', origin: 'https://evil.example' })).status).toBe(401);
-    rmSync(file);
-    const a = await post('ana@example.test', PASS);
-    expect(a.status).toBe(401);
-    expect(a.headers['set-cookie']).toBeUndefined();
-  });
-});

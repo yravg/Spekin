@@ -20,6 +20,7 @@ mod live;
 mod live_bundle;
 mod live_frames;
 mod local;
+mod people;
 mod projects;
 mod runs;
 pub mod seed;
@@ -281,6 +282,8 @@ pub struct AppState {
     uploads: Arc<tokio::sync::Mutex<()>>,
     /// OD-A10: one decision on a style draft at a time.
     design: Arc<tokio::sync::Mutex<()>>,
+    /// S62: who may sign in from another device (`None` without a data folder).
+    people: Option<Arc<people::People>>,
 }
 
 impl AppState {
@@ -304,6 +307,7 @@ impl AppState {
             now: DEFAULT_NOW,
             projects: None,
             live_now: None,
+            people: None,
             engine_projects: None,
             engine_files: Arc::default(),
             config: HardeningConfig::from_env(),
@@ -429,6 +433,13 @@ impl AppState {
     }
 
     /// Keep real projects in this file store (OD-A2). The sample is unchanged.
+    /// S62: the people file (`SPEKIN_PEOPLE_FILE`, else `$SPEKIN_DATA/people.json`).
+    #[must_use]
+    pub fn with_people(mut self, path: std::path::PathBuf) -> Self {
+        self.people = Some(people::People::at(path));
+        self
+    }
+
     pub fn with_projects(mut self, projects: FsStore) -> Self {
         self.engine_projects = projects::EngineProjects::under(projects.root()).ok();
         self.projects = Some(projects);
@@ -628,6 +639,7 @@ pub fn router(state: AppState) -> Router {
         .merge(files::routes(&state))
         .merge(conversations::routes(&state))
         .merge(runs::routes(&state))
+        .merge(people::routes())
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))

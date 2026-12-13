@@ -68,6 +68,18 @@ async fn main() {
         println!("real projects are kept under {}", projects.root().display());
         state = state.with_projects(projects);
     }
+    // S62: people and access, beside the projects.
+    if let Some(file) = std::env::var_os("SPEKIN_PEOPLE_FILE")
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("SPEKIN_DATA")
+                .filter(|v| !v.is_empty())
+                .map(|d| std::path::PathBuf::from(d).join("people.json"))
+        })
+    {
+        state = state.with_people(file);
+    }
     // Reference images are handed to the engine (OD-A5).
     if let Ok(url) = std::env::var("SPEKIN_OD_URL") {
         state = state.with_engine(url);

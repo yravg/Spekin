@@ -21,6 +21,7 @@ pub mod ledger;
 pub mod linked;
 pub mod live;
 pub mod model_source;
+pub mod people;
 pub mod planning;
 pub mod project;
 pub mod proposal;

@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { createBrowserRouter, Navigate, useParams, useSearchParams, type RouteObject } from 'react-router';
 import { ProjectShell } from './shell/ProjectShell';
 import { ProjectsHome } from './projects/ProjectsHome';
@@ -11,6 +11,9 @@ import { odOwnsHome, SPEKIN_HOME } from './home-path';
 import { isLiveProject, LiveProjectShell, type LiveView } from './shell/LiveProjectShell';
 import { AppFrame } from './workspace/Palette';
 import { LinkedProjectScreen } from './linked/LinkedProjectScreen';
+import { GATE_SAMPLE, GateScreen, sampleSignIn } from './auth/GateScreen';
+import { livePeople, PeopleScreen, samplePeople } from './auth/PeopleScreen';
+import { SessionGate } from './auth/SessionGate';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -54,6 +57,17 @@ function Unmatched() {
   const { project = '' } = useParams();
   return demoElsewhere(project) ? <Navigate to={DEMO_HOME} replace /> : <NotFound />;
 }
+/** S62 sample gate (/sign-in): the sample person's code is the only right one; ?reason= shows the signed-out banner. */
+function SampleGate() {
+  const [search] = useSearchParams();
+  const [submit] = useState(() => sampleSignIn());
+  return <GateScreen submit={submit} host={GATE_SAMPLE.host} reason={search.get('reason')} onIn={() => window.location.assign('/')} />;
+}
+/** S62 People and access: the owner's list. Live mode reads the Rust server; the sample reads REAL_PEOPLE. */
+function PeopleRoute() {
+  const [source] = useState(() => (live ? livePeople : samplePeople()));
+  return <PeopleScreen source={source} />;
+}
 const project = (element: ReactElement, options: { view?: LiveView; stage?: StageId } = {}) => <ProjectRoute {...options}>{element}</ProjectRoute>;
 
 export const routes: RouteObject[] = [
@@ -72,7 +86,11 @@ export const routes: RouteObject[] = [
         { path: '/spekin/projects', element: <Navigate to="/projects" replace /> },
       ]),
   { path: '/welcome', element: home('first') },
-  { path: '/masuk', element: <SignInScreen page="signin" /> },
+  // Plan line 12 (S62): the sample /masuk retires in live mode and goes to the real gate; the demo keeps it.
+  { path: '/masuk', element: live ? <Navigate to="/sign-in" replace /> : <SignInScreen page="signin" /> },
+  // S62: in live mode a device that is signed in has nothing to do here; a device that is not sees the gate on any path.
+  { path: '/sign-in', element: live ? <Navigate to={SPEKIN_HOME} replace /> : <SampleGate /> },
+  { path: '/settings/people', element: <PeopleRoute /> },
   { path: '/syarat', element: <SignInScreen page="terms" /> },
   { path: '/privasi', element: <SignInScreen page="privacy" /> },
   // S04 is a demo screen in live mode too (gaps canvas parity, 12 Dec 2026): its states read the sample only.
@@ -96,4 +114,7 @@ export const routes: RouteObject[] = [
 ];
 
 // AppFrame holds the Cmd/Ctrl+K command palette and the r=<number> screen link on every page.
-export const router = createBrowserRouter([{ element: <AppFrame />, children: routes }]);
+// In live mode SessionGate puts the S62 sign-in gate in front of every page for a device that is not signed in.
+export const router = createBrowserRouter(
+  live ? [{ element: <SessionGate />, children: [{ element: <AppFrame />, children: routes }] }] : [{ element: <AppFrame />, children: routes }],
+);
