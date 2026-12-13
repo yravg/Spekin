@@ -59,6 +59,17 @@ export interface ChatFrame {
   src: string;
 }
 
+/** One image file of the project, listed under the board (finding 14). */
+export interface ChatImage {
+  path: string;
+  /** The file name alone. */
+  name: string;
+  /** Its folder, "" at the top of the project. */
+  folder: string;
+  size: number;
+  mtime: number;
+}
+
 export type ProblemKind = 'agent-missing' | 'agent-signin' | 'engine' | 'ledger' | 'start-failed' | 'run-failed' | 'settle-failed';
 export interface ChatProblem {
   kind: ProblemKind;
@@ -88,6 +99,8 @@ export interface ChatState {
   /** Take files of frames (S31): shown beside their frame, never a frame themselves. */
   takes: ChatFrame[];
   framesProblem: string | null;
+  /** Images uploaded to the project (finding 14): files, not frames; shown under the board to see and pick. */
+  images?: ChatImage[];
   /** The agent the next message goes to; null until the engine has looked for it. */
   agent: AgentInfo | null;
   usage: UsageSnapshot | null;
@@ -280,6 +293,16 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
   /** Files whose version could not be kept, by the change it was for: their frame shows no number. */
   const unversioned = new Map<string, number>();
   /** The HTML files that are frames on the canvas. */
+  const visible = (f: OdFile) => f.type !== 'dir' && !f.name.split('/').some((part) => part.startsWith('.'));
+  /** The project's images, by path (finding 14). */
+  const imagesOf = (files: OdFile[]): ChatImage[] =>
+    files
+      .filter((f) => f.kind === 'image' && visible(f))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((f) => {
+        const cut = f.name.lastIndexOf('/');
+        return { path: f.name, name: f.name.slice(cut + 1), folder: cut < 0 ? '' : f.name.slice(0, cut), size: f.size, mtime: f.mtime };
+      });
   const pagesOf = (files: OdFile[]) => files.filter((f) => f.kind === 'html' && f.type !== 'dir' && !f.name.split('/').some((part) => part.startsWith('.')));
   /**
    * A frame's name (finding 9): a manifest title someone wrote, then the page's own <title>, then
@@ -309,10 +332,11 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
   async function readFrames(fresh = false) {
     const mine = ++reading;
     try {
-      const pages = pagesOf(await engine.files(projectId));
+      const files = await engine.files(projectId);
+      const pages = pagesOf(files);
       const frames = await Promise.all(pages.sort((a, b) => a.name.localeCompare(b.name)).map((file) => frameOf(file, fresh)));
       // Only the newest read may draw.
-      if (mine === reading) set({ frames: frames.filter((f) => !isTakePath(f.path)), takes: frames.filter((f) => isTakePath(f.path)), framesProblem: null });
+      if (mine === reading) set({ frames: frames.filter((f) => !isTakePath(f.path)), takes: frames.filter((f) => isTakePath(f.path)), images: imagesOf(files), framesProblem: null });
     } catch (error) {
       if (mine === reading) set({ framesProblem: said(error) });
     }

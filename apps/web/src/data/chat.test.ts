@@ -459,6 +459,17 @@ describe('load', () => {
     },
   ];
 
+  it('lists the images of the project apart from the frames, by path (finding 14)', async () => {
+    const image = (name: string): OdFile => ({ name, path: name, type: 'file', kind: 'image', size: 20, mtime: 1 });
+    const w = world({ messages: stored, files: [html('index.html', 1), image('before/b.png'), image('a.png'), image('.cache/x.png')] });
+    await w.chat.load();
+    expect(w.chat.state().frames.map((f) => f.path)).toEqual(['index.html']);
+    expect(w.chat.state().images).toEqual([
+      { path: 'a.png', name: 'a.png', folder: '', size: 20, mtime: 1 },
+      { path: 'before/b.png', name: 'b.png', folder: 'before', size: 20, mtime: 1 },
+    ]);
+  });
+
   it('names a frame by its manifest title, else the page title, else the file name (finding 9)', async () => {
     const files: OdFile[] = [
       // The server infers a manifest for a plain page; its title is the file name and does not count.

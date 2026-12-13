@@ -1,0 +1,43 @@
+# Supplement, 13 Dec 2026: Design canvas fixes (findings 5, 7, 8, 9, 13, 14), draft PR only
+
+Six clear Design canvas defects found while drawing inside Spekin ([shared stage layout](supplement-2026-12-13-shared-stage-layout.md) findings 5, 7, 8, 9; [canvas review features](supplement-2026-12-13-canvas-review-features.md) gaps 13, 14). Branch `fix/design-canvas-defects`, **draft PR #188** (https://github.com/yravg/Spekin/pull/188). Owner rule for these fixes: **draft PR only, no merge, no deploy to the live service.**
+
+## Continue prompt
+
+```text
+Repo yravg/Spekin, branch fix/design-canvas-defects (draft PR #188). Read AGENTS.md, then
+docs/handoff/supplement-2026-12-13-design-canvas-fixes.md. Next step: wait for Enrico's review of
+PR #188; fix what he or CI asks; do not merge or deploy without him. Checks that must pass:
+npm run gate; cargo clippy --release --all-targets -- -D warnings; cargo test --release;
+node tools/e2e/live/design-canvas-defects-proof.mjs <local base url> (ALL PASS, own SPEKIN_DATA).
+```
+
+## Status
+
+| # | Defect | Root cause | Fix | Status |
+|---|---|---|---|---|
+| 5 | 32 files to `POST …/files` → 400 "unexpected file field", no count | `…/files` is the one-file write route (field `file`); batches go to `…/upload` (field `files`, 12 at most). Both refusals said only "unexpected file field". | `crates/spekin-server/src/files/upload.rs`: the message names the field and the limit (`too many files: send files in the field "files", at most 12 files per upload`); `legacyCode` kept, `details.field` and `details.mostFiles` added. The limit stays 12 (it is the route's design, not a field typo). | done |
+| 7 | Preview of a 1280 frame cut at 1440x900 | The iframe was 100 % of a ~1086 px work area, so a 1280 px page overflowed. | `apps/web/src/shell/LiveElement.tsx`: fit to width (page keeps 1280 px, scaled to the work area; the element-picker overlay scales with it). Board S51 says "Preview … at full width": consistent. | done |
+| 8 | Thumbnails show only the top 900 px | Fixed 1280x900 cell; a sandboxed page cannot be measured from outside. | Rust preview route adds Spekin's own page-size script (`src/files/page-size.html`) on `?spkPageSize=1`; `LiveDesign.tsx` sizes each thumbnail from the page's message, only from that frame's window, clamped to 1–8 screens; a row is as tall as its tallest frame. | done |
+| 9 | Frame title is the file name despite `<title>` | The server infers a manifest for a plain page whose title is the file name, and it always won. | Rust file list adds `pageTitle` (head `<title>`, decoded, one line, 120 chars); `chat.ts` names a frame by a written manifest title → page title → file name; inferred manifests do not count. | done |
+| 13 | Preview / Compare frame picker wraps past ~8 frames | `.ap-live-pick` had `flex-wrap: wrap`. | `app.css`: one row, `overflow-x: auto`, buttons never shrink or wrap; the chosen frame is scrolled into view. Phone has no chip row (frames are list rows). | done |
+| 14 | Images under `before/` invisible in the Design UI | The board reads HTML files only. | `chat.ts` also lists image files (`images`, by path); the Canvas view shows an **Images** section under the frames (thumbnail, name, folder) and a viewer (whole image, path, Copy path with textarea fallback, Open, Close). Not built (held for Enrico): S73 Before/After pair dialog (F700) and frame groups (gap 12). | done |
+
+## Evidence (13 Dec 2026)
+
+- `npm run gate`: exit 0 (rules ok 1964 files, design and fixtures in sync, 52 boards / 282 states lint, vitest 75 files / 681 tests, build, Rust fmt/clippy/test 869 passed, contracts current).
+- `cargo clippy --release --all-targets -- -D warnings`: clean. `cargo test --release`: 869 passed, 0 failed.
+- New Rust tests: `engine_files.rs` (`the_list_names_a_page_by_its_own_title`, upload refusal messages on both routes, page-size script on the preview route). New vitest: thumbnail height from the frame's own message, preview fit, frame titles, image list and viewer.
+- Browser proof `tools/e2e/live/design-canvas-defects-proof.mjs` on a local `--prod` build (ports 5273/8887, its own `SPEKIN_DATA`), at 1440x900 and 390x844: **29 PASS, 0 FAIL**, 0 page errors, 0 console errors (the two deliberate upload 400s excepted), no sideways scroll. Key numbers: Preview page 344..1430 inside work area 344..1430 (scale 0.848); thumbnail of a 2400 px page 320x600; picker 12 buttons, 1 row, 42 px high; image viewer on top, clipboard = `before/review-board.png`.
+- Shared yravg-extensions canvas check (57b593e): see the PR comment for the result of the run on this branch.
+
+## Preview for re-testing
+
+- `https://enricos-mac-mini.tail314bf8.ts.net:8471/` (tailnet only, `tailscale serve --https=8471` → `127.0.0.1:5273`). It is a **separate** branch build with throwaway data, not the live service. Other devices **must sign in** (S62 e-mail + code); add a person on the Mac with `SPEKIN_DATA=<that data dir> npm run people -- add <email>`. On the Mac itself, `http://127.0.0.1:5273` needs no sign-in.
+- Rebuild it: `SPEKIN_DATA=$(mktemp -d) SPK_API_PORT=8887 SPK_WEB_PORT=5273 SPEKIN_CLOUD=off npm run app -- --prod`; stop with Ctrl+C and `tailscale serve --https=8471 off`.
+
+## Not checked
+
+- Tablet width; dark theme; the phone view does not list uploaded images (finding 14 is built on the desktop board only).
+- The live S51 board captures were not retaken: the drawn states have no images and two frames, so they look the same; their notes ("Preview … at full width") match.
+- A page taller than eight screens is cut at 7,200 px in its thumbnail (by design).

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { takeAutoSend, type ChatFrame, type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
+import { takeAutoSend, type ChatFrame, type ChatImage, type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
 import { frameWork, type FrameWork, type PendingEdit } from '../data/frame-edit';
 import { frameReview, type FrameReview } from '../data/frame-review';
 import type { LiveProject } from '../data/live';
-import { odRunClient } from '../data/od-run';
+import { odRawUrl, odRunClient } from '../data/od-run';
 import { takeName } from '../data/takes';
 import { useWorkspace } from '../state/workspace';
 import { spekinLabel } from '../style/style-prompts';
@@ -156,6 +157,8 @@ export function Pending({ edit, busy, running, onApply, onDismiss }: { edit: Pen
 
 function Frames({
   frames,
+  images,
+  projectId,
   accepted,
   takes,
   selected,
@@ -164,6 +167,8 @@ function Frames({
   onTakes,
 }: {
   frames: ChatFrame[];
+  images: ChatImage[];
+  projectId: string;
   accepted: Accepted;
   takes: Map<string, number>;
   selected: string;
@@ -262,7 +267,128 @@ function Frames({
           </div>
         ))}
       </div>
+      {images.length ? <ProjectImages images={images} projectId={projectId} /> : null}
     </div>
+  );
+}
+
+/** Copy text, with the textarea fallback a plain HTTP address needs. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Falls through to the textarea.
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  let done = false;
+  try {
+    done = document.execCommand('copy');
+  } catch {
+    done = false;
+  }
+  area.remove();
+  return done;
+}
+
+const kb = (size: number) => (size < 1024 * 1024 ? Math.max(1, Math.round(size / 1024)) + ' KB' : (size / (1024 * 1024)).toFixed(1) + ' MB');
+
+/**
+ * Images uploaded to the project (finding 14): files, not frames. Each shows small with its name and
+ * folder; opening one shows it whole with its path to copy. Pairing an image with a frame is S73
+ * (F700), held for the owner: nothing here makes a pair.
+ */
+function ProjectImages({ images, projectId }: { images: ChatImage[]; projectId: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [copied, setCopied] = useState<'' | 'yes' | 'no'>('');
+  const shown = images.find((i) => i.path === open) ?? null;
+  const src = (i: ChatImage) => odRawUrl(projectId, i.path, i.mtime);
+  const close = () => {
+    setOpen(null);
+    setCopied('');
+  };
+  return (
+    <section className="ap-live-images" aria-label="Images in this project">
+      <div className="ap-live-images-h">
+        <b>Images</b>
+        <span>
+          {images.length === 1 ? '1 file' : images.length + ' files'} · uploaded to this project, not frames
+        </span>
+      </div>
+      <div className="ap-live-images-grid">
+        {images.map((i) => (
+          <button
+            key={i.path}
+            type="button"
+            className="ap-live-image"
+            aria-label={'Open image ' + i.path}
+            aria-pressed={i.path === open}
+            data-image={i.path}
+            data-does={'Shows ' + i.path + ' whole, with its path to copy'}
+            onClick={() => {
+              setOpen(i.path);
+              setCopied('');
+            }}
+          >
+            <span className="th">
+              <img src={src(i)} alt="" loading="lazy" />
+            </span>
+            <span className="nm">{i.name}</span>
+            <span className="fd">{i.folder ? i.folder + '/' : 'project top'}</span>
+          </button>
+        ))}
+      </div>
+      {/* Over the whole window: the board clips anything fixed inside it. */}
+      {shown ? createPortal(
+        <div
+          className="ap-live-imgview"
+          role="dialog"
+          aria-label={'Image ' + shown.path}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') close();
+          }}
+        >
+          <div className="hd">
+            <b>{shown.name}</b>
+            <code>{shown.path}</code>
+            <span className="t">{kb(shown.size)}</span>
+            <span className="can-fill" />
+            <button
+              type="button"
+              className="sp-btn ghost sm"
+              autoFocus
+              data-does={'Copies the path ' + shown.path + ', as a page refers to it'}
+              onClick={() => void copyText(shown.path).then((done) => setCopied(done ? 'yes' : 'no'))}
+            >
+              {copied === 'yes' ? 'Path copied' : 'Copy path'}
+            </button>
+            <a className="sp-btn ghost sm" href={src(shown)} target="_blank" rel="noreferrer" data-does={'Opens ' + shown.path + ' by itself in a new tab'}>
+              Open
+            </a>
+            <button type="button" className="sp-btn ghost sm" data-does="Closes the image" onClick={close}>
+              Close
+            </button>
+          </div>
+          {copied === 'no' ? (
+            <p className="ap-live-pickhint bad" role="alert">
+              The path could not be copied here. Select it above and copy it.
+            </p>
+          ) : null}
+          <div className="bd">
+            <img src={src(shown)} alt={shown.path} />
+          </div>
+        </div>,
+        document.body,
+      ) : null}
+    </section>
   );
 }
 
@@ -471,6 +597,13 @@ export function LiveDesign({
     setPicking(false);
     setTakesOpen(true);
   };
+  // The frame picker is one row that scrolls sideways (finding 13); the chosen frame stays in view.
+  const pickRow = useRef<HTMLDivElement>(null);
+  const pickedPath = frame?.path;
+  useEffect(() => {
+    const on = pickRow.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on && typeof on.scrollIntoView === 'function') on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [pickedPath, view, takesOpen]);
   const accepted = useAccepted(state.frames, reviewed.view.frames, read);
   const acceptedNow = state.frames.filter((f) => accepted[f.path]?.current).length;
   const takes = new Map<string, number>();
@@ -571,7 +704,7 @@ export function LiveDesign({
           </div>
         ) : null}
         {(view !== 'Canvas' || takesOpen) && state.frames.length > 1 ? (
-          <div className="ap-live-pick" role="group" aria-label="Frame">
+          <div className="ap-live-pick" role="group" aria-label="Frame" ref={pickRow}>
             {state.frames.map((f) => (
               <button
                 key={f.path}
@@ -602,8 +735,8 @@ export function LiveDesign({
               <div className="sp-cvt">
                 Design frames<span>{boardLine}</span>
               </div>
-              {frame ? (
-                <Frames frames={state.frames} accepted={accepted} takes={takes} selected={frame.path} onSelect={setPicked} onOpen={open} onTakes={openTakes} />
+              {frame || state.images?.length ? (
+                <Frames frames={state.frames} images={state.images ?? []} projectId={project.id} accepted={accepted} takes={takes} selected={frame?.path ?? ''} onSelect={setPicked} onOpen={open} onTakes={openTakes} />
               ) : (
                 <div className="ap-live-none">
                   <b>No frames yet.</b>

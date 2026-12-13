@@ -103,6 +103,10 @@ export function parseSseFrame(frame: string): OdRunEvent | null {
 
 const segments = (name: string) => name.split('/').map(encodeURIComponent).join('/');
 
+/** Where the app reads a project file as stored, for an <img> of an uploaded image (finding 14). */
+export const odRawUrl = (projectId: string, name: string, mtime: number, base: string = OD_BASE) =>
+  base + '/api/projects/' + encodeURIComponent(projectId) + '/raw/' + segments(name) + '?v=' + Math.round(mtime);
+
 export function createOdRunClient(fetchImpl: Fetch = (url, init) => fetch(url, init), base: string = OD_BASE): OdRunClient {
   const call = createOdCall(fetchImpl, base);
   const project = (id: string) => '/api/projects/' + encodeURIComponent(id);

@@ -273,6 +273,38 @@ describe('the frames', () => {
     }
   });
 
+  it('lists the uploaded images of the project under the board, and opens one with its path to copy (finding 14)', async () => {
+    const images = [
+      { path: 'before/review-board.png', name: 'review-board.png', folder: 'before', size: 2048, mtime: 3 },
+      { path: 'logo.png', name: 'logo.png', folder: '', size: 512, mtime: 4 },
+    ];
+    await draw(fake({ ...idle, images }).chat);
+    const tiles = [...container.querySelectorAll('.ap-live-image')];
+    expect(tiles.map((t) => t.getAttribute('data-image'))).toEqual(['before/review-board.png', 'logo.png']);
+    expect(tiles[0]!.querySelector('.fd')?.textContent).toBe('before/');
+    expect(tiles[1]!.querySelector('.fd')?.textContent).toBe('project top');
+    expect(tiles[0]!.querySelector('img')!.getAttribute('src')).toBe('/od/api/projects/p-1/raw/before/review-board.png?v=3');
+    // Images are not frames.
+    expect(container.querySelectorAll('.can-fr')).toHaveLength(2);
+    await click(button('Open image before/review-board.png'));
+    // The viewer sits over the whole window, outside the board.
+    const view = document.body.querySelector('[role="dialog"][aria-label="Image before/review-board.png"]')!;
+    const inView = (label: string) => [...view.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+    expect(view.querySelector('code')?.textContent).toBe('before/review-board.png');
+    const copy = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: copy, configurable: true });
+    await click(inView('Copy path'));
+    expect(copy).toHaveBeenCalledWith('copy');
+    expect(inView('Path copied')).toBeTruthy();
+    await click(inView('Close'));
+    expect(document.body.querySelector('.ap-live-imgview')).toBeNull();
+  });
+
+  it('shows no image section when the project has none', async () => {
+    await draw(fake().chat);
+    expect(q('.ap-live-images')).toBeNull();
+  });
+
   it('a changed file shows its new version', async () => {
     const { chat, change } = fake();
     await draw(chat);
