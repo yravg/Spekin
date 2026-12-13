@@ -8,22 +8,10 @@ Boards: `docs/design/spekin-canvas/boards-real.mjs` (built as `project/S6x-*.dc.
 ## Continue prompt
 
 ```text
-Repo: yravg/Spekin, branch main (S61 and S62 are on main: 556cc6a, be15f69, 5a6f834).
-Read first: AGENTS.md, then docs/handoff/supplement-2026-12-13-real-project-build.md, then
-docs/handoff/supplement-2026-12-13-real-project-boards.md (the 10 binding recommendations).
-Next step: agree with the owner how S60 and S63 are cut into tickets (see "S60 and S63: what the next
-session must know"), then build S60 (plan line 11) for your own projects in the S35 shell: stages 04 to 07 list the
-project's contracts, checks and evidence from GET /api/projects/{id}/contracts (states "front" and
-"states"); 08 Deployment shows "Link its folder" when the project has no linked folder, and reuses the
-Deployment pieces S59 already built for linked folders (apps/web/src/linked/) when it has one. Then S63
-(plan line 16): Planning for real projects as the PRD interview. Write tools/harness/paths/S60.json and
-S63.json, set open routes in apps/web/src/workspace/screens.ts, regenerate scenes
-(node tools/canvas-check/gen-scenes.mjs).
-Checks that must pass: npm run gate (exit 0); APP_URL=http://127.0.0.1:<port> node tools/harness/state-gate.mjs S60
-(and S61, S62, S63, S02); the shared yravg canvas check (0 FAIL); after deploy, Playwright on
-https://spekin.tail314bf8.ts.net at 1440 and 390 with 0 page errors and 0 horizontal overflow.
-Rules: Rust owns server and data logic; TS for UI; design tokens only; never force push; fetch and rebase
-before every push; the audit-fixes worker also pushes to main.
+Repo: yravg/Spekin, branch main (S60, S61, S62, S63 are all done, on main and live: 556cc6a, be15f69, 5a6f834, 32e480e).
+Read first: AGENTS.md, then docs/handoff/supplement-2026-12-13-real-project-build.md.
+Status: All four real-project boards (S60-S63, plan lines 9, 11, 12, 16) are built, on main, deployed to https://spekin.tail314bf8.ts.net, and verified (npm run gate exit 0; S60 6/6, S63 5/5 state gates; shared yravg canvas check 194/194 PASS 0 FAIL; live Playwright proof at 1440x900 and 390x844 with 0 errors and 0 overflow).
+Next step: S64 (Codebase organiser, Item 75) waits for owner approval before build; see docs/handoff/supplement-2026-12-13-codebase-organiser-board.md.
 ```
 
 ## Status
@@ -32,8 +20,8 @@ before every push; the audit-fixes worker also pushes to main.
 | --- | --- | --- | --- |
 | S61 Phone tabs (line 9) | done, on main, live | `556cc6a` | state gate 4/4 at 0 % pixels; shared check PASS |
 | S62 Sign-in gate, People and access (line 12) | done, on main, live | `be15f69`, `5a6f834` | state gate 5/5 (`wrong` 0.13 %, others 0 %); shared check 183 PASS 0 FAIL; vitest 671/671; `npm run gate` exit 0; live https proof below |
-| S60 Live stages 04 to 08 (line 11) | open, needs a ticket cut first | | Deployment for linked folders is already built in S59 (`0c0c2ac`, another worker); own projects still show only the readiness note; see the three gaps below |
-| S63 Planning as the PRD interview (line 16) | open, needs Rust interview endpoints first | | see below |
+| S60 Live stages 04 to 08 (line 11) | done, on main, live | `32e480e` | state gate 6/6 (0.21–0.22 % pixels); shared check 11/11 PASS 0 FAIL (194/194 total); `live_contracts` Rust test + vitest 675/675; `npm run gate` exit 0; live proof below |
+| S63 Planning as the PRD interview (line 16) | done, on main, live | `32e480e` | state gate 5/5 (0.22–0.23 % pixels); shared check PASS 0 FAIL; `live_interview` Rust test (including local `PRD.md` commit in linked folder without push); `npm run gate` exit 0; live proof below |
 
 ### S62: what was built
 
@@ -75,30 +63,30 @@ and removed afterwards (the live list is back to 1 person):
 gate with the banner, and New code lifting a lock, were proven on a private live-mode instance behind a local
 https proxy that stands in for `tailscale serve` (scripts were scratch files, not kept).
 
-## S60 and S63: what the next session must know (found 13 Dec, nothing built yet)
+## S60 and S63: what was built (`32e480e`, 13 Dec 2026)
 
-S60 is not only screens. Three gaps were found before any code was written:
+- **S60 Rust backend (`crates/spekin-core/src/contracts.rs`, `live.rs`, `crates/spekin-store-fs/src/lib.rs`, `crates/spekin-server/src/live.rs`):**
+  - `contracts_from_spec` derives build contracts from an accepted spec revision (preserving `changed_at` for unchanged contracts, marking old evidence `stale` when a contract changes); `contracts_stages` computes stages 04–07 honestly from contracts & evidence.
+  - `GET /api/projects/{id}/contracts` returns real stored contracts, evidence, and matrix for live projects.
+  - `POST /api/projects/{id}/contracts/run` runs checks for one contract or stage on demand (never automatically) on the current commit and persists evidence; `POST /api/projects/{id}/contracts/evidence` records individual check evidence.
+  - `ProjectRecord.link_id` + `PUT /api/projects/{id}/link` attaches or detaches a linked folder on an own project so 08 Deployment reuses `/api/links/{id}/...` (summary, releases, live check, manual override, commit, push confirm, relink) or shows `"Link its folder"` when unlinked.
+  - Integration test: `crates/spekin-server/tests/live_contracts.rs`.
+- **S60 UI & second sample project (`apps/web/src/stages/RealStageViews.tsx`, `LiveStageScreen.tsx`, `RealSampleShell.tsx`):**
+  - Second fictional sample project `/p/meranti-live/:stage` (`REAL_SAMPLE_PROJECT_ID`) gives S60 and S63 their own pixel-checked sample routes without colliding with S35 on `/p/meranti-yard`.
+  - Wired into `LiveProjectShell.tsx`, `routes.tsx`, `screens.ts` (`S60` → `/p/meranti-live/frontend`), `tools/harness/paths/S60.json`, and `tools/canvas-check/scenes/S60.mjs`.
+- **S63 Rust backend (`crates/spekin-core/src/interview.rs`, `crates/spekin-store-fs/src/lib.rs`, `crates/spekin-server/src/live.rs`):**
+  - Step-by-step PRD interview persisted in `interview.json`: `GET /api/projects/{id}/planning/interview`, `POST /planning/start`, `POST /planning/answer` (decision `D-00n` or skip `OQ-0n`, cap of 12 questions), `POST /planning/prd` (compiles versioned `prd.md`), `POST /planning/prd/accept` (marks Planning Ready, generates spec draft for Specification, and in a linked folder writes & commits `PRD.md` locally without pushing), and `POST /planning/back`.
+  - Integration test: `crates/spekin-server/tests/live_interview.rs`.
+- **S63 UI (`apps/web/src/planning/PrdInterviewViews.tsx`, `LivePrdInterviewScreen.tsx`):**
+  - One question at a time with recommended answer, alternatives, Accept / Edit / Skip, 12-question progress bar, `"Enough, write the PRD"` with Indonesian tooltip `"Cukup, buat PRD"`, PRD draft review, and 5-step hand-off flow.
+  - Wired into `LiveProjectShell.tsx`, `RealSampleShell.tsx`, `screens.ts` (`S63` → `/p/meranti-live/planning`), `tools/harness/paths/S63.json`, and `tools/canvas-check/scenes/S63.mjs`.
 
-1. **Own projects have no contracts.** `GET /api/projects/{id}/contracts` returns empty lists for every real
-   project (`crates/spekin-server/src/lib.rs`, `project_contracts`: "until a later card makes them"). The
-   "front" state (C-04 with checks, evidence and a log) needs Rust to make contracts from the accepted spec,
-   store them, and store evidence. "Run C-04 again" needs a Rust endpoint that runs a contract's checks
-   through the user's agent on the current commit and stores the result (recommendation: runs only when the
-   owner presses Run).
-2. **Own projects are not tied to a folder.** Deployment (summary, releases, live check, override, push,
-   relink) exists only for linked folders (`/api/links/{id}/...`, built in S59 by `0c0c2ac`). An own project
-   record has no link id, so 08 Deployment for it can only show "Link its folder" (recommendation 1) until a
-   project-to-folder field exists in Rust.
-3. **Sample routes are taken.** S60's drawn states use Meranti Yard's `/p/meranti-yard/frontend` and
-   `/backend`, which the S35 board's states already own in sample mode (`tools/harness/paths/S35.json`).
-   S60's sample states need their own way in (for example a second, fictional real-project sample), or the
-   board must be marked live-only, which leaves its pixels unchecked.
+### S60 & S63: live proof (`32e480e`, deployed to `/Users/ricodmarlon/Developer/github/yravg/Spekin`)
 
-Recommendation: cut S60 into tickets (Rust contracts from spec; Rust run-checks and evidence; project-to-folder
-link; the stage pages shared with S59; the sample way in) and agree the cut with the owner before building.
-S63 (PRD interview) has the same shape: it needs Rust endpoints for one question at a time
-(`planning/answer`, `planning/prd`, accept the PRD into a spec draft) beside today's one-shot drafts in
-`apps/web/src/planning/live-planning.ts`.
+- `https://spekin.tail314bf8.ts.net/` at `1440x900` and `390x844`: HTTP 200, S62 gate, `0` horizontal overflow, `0` page/console errors.
+- `http://127.0.0.1:5173/p/meranti-live/frontend`, `/deploy` (with `Push…` confirm dialog), and `/planning` (`Start the interview` → `Enough, write the PRD` → `Accept PRD r1`): HTTP 200, `0` horizontal overflow, `0` page/console errors.
+- State gates: S60 6/6 PASS, S63 5/5 PASS; shared `yravg-extensions` canvas check: lock PASS (51 screens), S60 + S63 11/11 PASS (0.21–0.23 % pixels, 0 words missing), 194/194 total PASS, 0 FAIL.
+- `npm run gate`: exit 0 (vitest 75/75 files, 675/675 tests; Rust fmt, clippy `-D warnings`, workspace tests; `check:contracts` current).
 
 ## Open decisions
 
