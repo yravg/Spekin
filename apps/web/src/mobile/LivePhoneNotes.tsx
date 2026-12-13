@@ -18,11 +18,45 @@ export function usePhoneNotes({
   path: string;
   current: number;
   canWrite: boolean;
-}): { overlay: ((box: { w: number; h: number }) => ReactNode) | undefined; bar: ReactNode } {
+}): {
+  overlay: ((box: { w: number; h: number }) => ReactNode) | undefined;
+  bar: ReactNode;
+  /** S73 phone: the read-only Before | After switch on a paired row of the frame list. */
+  rowSwitch: (path: string) => ReactNode;
+  /** The Before picture of a paired row while it shows its Before side. */
+  rowThumb: (path: string) => ReactNode;
+} {
   const noted = useSyncExternalStore(notes.subscribe, notes.state, notes.state);
   const [sheet, setSheet] = useState<'comments' | 'marks' | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [before, setBefore] = useState(false);
+  const [sides, setSides] = useState<Record<string, boolean>>({});
+  const before = !!sides[path];
+  const setBefore = (on: boolean, of = path) => setSides((had) => ({ ...had, [of]: on }));
+  const pairOf = (of: string) => noted.view.pairs.find((p) => p.after === of);
+  const seg = (of: string) => {
+    const p = pairOf(of);
+    if (!p) return null;
+    const on = !!sides[of];
+    return (
+      <span className="ap-rv-seg" role="group" aria-label={'Side of ' + of} data-feature="F701">
+        <button type="button" aria-pressed={on} data-does={'Shows the Before side: ' + p.before.path} data-feature="F701" onClick={() => setBefore(true, of)}>
+          Before
+        </button>
+        <button type="button" aria-pressed={!on} data-does="Shows the After side" data-feature="F701" onClick={() => setBefore(false, of)}>
+          After
+        </button>
+      </span>
+    );
+  };
+  const rowThumb = (of: string) => {
+    const p = pairOf(of);
+    if (!p || !sides[of] || p.before.kind !== 'image') return null;
+    return (
+      <span className="mod-th" aria-hidden="true">
+        <img className="ap-rv-before" src={odRawUrl(projectId, p.before.path, 0)} alt="" />
+      </span>
+    );
+  };
   const threads = noted.view.threads.filter((t) => t.path === path);
   const marks = noted.view.marks.filter((m) => m.path === path);
   const open = threads.filter((t) => t.status === 'open');
@@ -49,16 +83,7 @@ export function usePhoneNotes({
               ◈ Marks {marks.length}
             </button>
           ) : null}
-          {pair ? (
-            <span className="ap-rv-seg" role="group" aria-label="Side" data-feature="F701">
-              <button type="button" aria-pressed={before} data-does={'Shows the Before side: ' + pair.before.path} data-feature="F701" onClick={() => setBefore(true)}>
-                Before
-              </button>
-              <button type="button" aria-pressed={!before} data-does="Shows the After side" data-feature="F701" onClick={() => setBefore(false)}>
-                After
-              </button>
-            </span>
-          ) : null}
+          {seg(path)}
         </div>
       ) : null}
       {pair && before ? (
@@ -104,5 +129,5 @@ export function usePhoneNotes({
       ) : null}
     </>
   );
-  return { overlay, bar };
+  return { overlay, bar, rowSwitch: seg, rowThumb };
 }

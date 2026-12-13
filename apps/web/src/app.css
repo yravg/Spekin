@@ -596,3 +596,6 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-bubble.note { background: var(--mk-note); color: var(--on-ink); }
 .ap-rv-health { position: absolute; z-index: 3; left: 6px; top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
 .can-fh > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ap-rv-mark-at .ap-rv-pin { touch-action: none; }
+.ap-rv-mark-at.dragging { z-index: 4; opacity: .85; }
+.ap-rv-mark-at.dragging .ap-rv-pin { cursor: grabbing; }

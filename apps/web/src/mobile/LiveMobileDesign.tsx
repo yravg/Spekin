@@ -168,10 +168,12 @@ export function LiveMobileDesign({
   const [canWrite, setCanWrite] = useState(true);
   useEffect(() => {
     void noteStore.load();
+    const unwatch = noteStore.watch();
     let live = true;
     void writeAccess().then((ok) => live && setCanWrite(ok));
     return () => {
       live = false;
+      unwatch();
     };
   }, [noteStore]);
   const phoneNotes = usePhoneNotes({
@@ -574,7 +576,7 @@ export function LiveMobileDesign({
   );
   const row = (f: ChatFrame, rail: boolean) => (
     <div key={f.path} className={(rail ? 'mod-fr' : 'mod-pr') + (rail && f.path === frame?.path ? ' sel' : '')} data-frame={f.path}>
-      <LiveThumb source={{ src: f.src }} title={f.title} />
+      {phoneNotes.rowThumb(f.path) ?? <LiveThumb source={{ src: f.src }} title={f.title} />}
       <button
         type="button"
         className="go"
@@ -590,6 +592,7 @@ export function LiveMobileDesign({
           </small>
         </span>
       </button>
+      {rail ? null : phoneNotes.rowSwitch(f.path)}
       {rail ? null : (
         <button
           type="button"

@@ -60,6 +60,8 @@ export interface FrameNotes {
   state(): NotesState;
   subscribe(listener: () => void): () => void;
   load(): Promise<void>;
+  /** Reads the list again every few seconds while the page is in view, so other people's pins and threads appear without a reload. Returns the stop. */
+  watch(everyMs?: number): () => void;
   newThread(path: string, revision: number, anchor: Anchor, body: string): Promise<Thread | null>;
   reply(id: string, body: string): Promise<boolean>;
   resolve(id: string): Promise<boolean>;
@@ -78,6 +80,8 @@ export interface FrameNotes {
   unpair(id: string): Promise<boolean>;
 }
 
+/** How often an open Design board reads the notes again (the same visible-only poll as the sign-in check). */
+export const WATCH_MS = 5000;
 const EMPTY: ReviewView = { pairs: [], suggested: [], marks: [], threads: [] };
 /** Only lists are kept from an answer: an older server or a stand-in never breaks the board. */
 function shaped(v: unknown): ReviewView {
@@ -97,7 +101,14 @@ export function createFrameNotes(projectId: string, server: NotesServer = notesS
     state = { ...state, ...patch };
     for (const listener of listeners) listener();
   };
-  const read = async () => set({ at: 'ready', view: shaped(await server.call<unknown>(projectId, 'GET', 'review')) });
+  const read = async () => {
+    const view = shaped(await server.call<unknown>(projectId, 'GET', 'review'));
+    // An answer that holds nothing new keeps the same state, so nothing redraws.
+    if (state.at === 'ready' && JSON.stringify(view) === JSON.stringify(state.view)) return;
+    set({ at: 'ready', view });
+  };
+  let watchers = 0;
+  let timer: ReturnType<typeof setInterval> | null = null;
 
   async function write<T>(work: () => Promise<T>, notice: string | null = null): Promise<T | null> {
     set({ busy: true, problem: null, notice: null });
@@ -127,6 +138,25 @@ export function createFrameNotes(projectId: string, server: NotesServer = notesS
       } catch (error) {
         set({ at: 'failed', problem: said(error) });
       }
+    },
+    watch(everyMs = WATCH_MS) {
+      watchers++;
+      if (!timer) {
+        timer = setInterval(() => {
+          if (state.busy || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+          read().catch(() => {});
+        }, everyMs);
+      }
+      let stopped = false;
+      return () => {
+        if (stopped) return;
+        stopped = true;
+        watchers--;
+        if (!watchers && timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+      };
     },
     newThread: (path, revision, anchor, body) => write(() => server.call<Thread>(projectId, 'POST', 'threads', { path, revision, anchor, body })),
     reply: async (id, body) => ok(await write(() => thread(id, 'replies', { body }))),

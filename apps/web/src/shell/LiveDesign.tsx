@@ -508,11 +508,13 @@ export function LiveDesign({
   const [canWriteNow, setCanWriteNow] = useState(givenCanWrite ?? true);
   useEffect(() => {
     void noteStore.load();
-    if (givenCanWrite !== undefined) return;
+    const unwatch = noteStore.watch();
+    if (givenCanWrite !== undefined) return unwatch;
     let live = true;
     void writeAccess().then((ok) => live && setCanWriteNow(ok));
     return () => {
       live = false;
+      unwatch();
     };
   }, [noteStore, givenCanWrite]);
   const canWrite = givenCanWrite ?? canWriteNow;
@@ -941,6 +943,7 @@ export function LiveDesign({
                             marks={marksOn ? marks.filter((m) => m.lost_on === null || m.lost_on === undefined) : []}
                             selected={chosenNote}
                             onSelect={setChosenNote}
+                            {...(canWrite && marksOn ? { onMove: (id: string, x: number, y: number) => void noteStore.patchMark(id, { anchor: { selector: null, dx: 0, dy: 0, x_pct: x, y_pct: y }, revision: current }) } : {})}
                           />
                           {draft?.kind === 'mark' ? (
                             <div className="ap-rv-at" style={{ left: Math.min(Math.round((draft.anchor.x_pct / 100) * box.w), Math.max(0, box.w - 300)) + 'px', top: Math.min(Math.round((draft.anchor.y_pct / 100) * box.h) + 16, Math.max(0, box.h - 330)) + 'px' }}>

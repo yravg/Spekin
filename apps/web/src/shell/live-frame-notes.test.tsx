@@ -446,3 +446,64 @@ describe('S74 on the board and S73 Compare', () => {
     expect(q<HTMLSelectElement>('select[aria-label="Left side"]')!.value).toBe('a:2');
   });
 });
+
+describe('auto-mode follow-ups (14 Dec)', () => {
+  it("another person's thread appears without a reload (the open board reads the notes again)", async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const w = world();
+      await draw(w);
+      await openPreview();
+      await click(button('✉ Comments 0'));
+      w.api.view.threads.push(thread('t1', 3, 'open', 'From someone else'));
+      await act(async () => void vi.advanceTimersByTime(5000));
+      await settle();
+      expect(button('✉ Comments 1')).toBeTruthy();
+      expect(text()).toContain('From someone else');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a mark pin dragged on the page moves the mark; a plain click only selects it', async () => {
+    const w = world({ marks: [mark('m1', 'new', 'F686')] });
+    await draw(w);
+    await openPreview();
+    await click(button('◈ Marks 1'));
+    const layer = q<HTMLDivElement>('.ap-rv-layer')!;
+    layer.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 500, right: 1000, bottom: 500, x: 0, y: 0, toJSON: () => ({}) });
+    const pin = q<HTMLButtonElement>('[data-mark="m1"].ap-rv-pin')!;
+    const fire = (type: string, x: number, y: number) =>
+      act(async () => void pin.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }), { pointerId: 1 })));
+    await fire('pointerdown', 400, 250);
+    await fire('pointermove', 600, 100);
+    await fire('pointerup', 600, 100);
+    await click(pin);
+    await settle();
+    const patch = w.api.calls.find((c) => c.method === 'PATCH' && c.rest === 'marks/m1')!.body as { anchor: { x_pct: number; y_pct: number } };
+    expect(patch.anchor).toMatchObject({ x_pct: 60, y_pct: 20 });
+    expect(w.api.calls.filter((c) => c.method === 'PATCH').length).toBe(1);
+    await click(q('[data-mark="m1"].ap-rv-pin'));
+    expect(q('[data-mark="m1"].ap-rv-pin')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('phone frame list: a paired row has the read-only Before | After switch', async () => {
+    function Rows({ notes }: { notes: ReturnType<typeof world>['notes'] }) {
+      const n = usePhoneNotes({ notes, projectId: 'p-1', path: '04-frontend.html', current: 3, canWrite: false });
+      return (
+        <div>
+          {n.rowThumb('03-design.html')}
+          {n.rowSwitch('03-design.html')}
+          {n.rowSwitch('04-frontend.html')}
+        </div>
+      );
+    }
+    const pair: FramePair = { id: 'p1', after: '03-design.html', before: { kind: 'image', path: 'before/03-design.png' }, labels: { before: 'Today', after: 'With' }, after_rev_at_pair: 3, before_rev_at_pair: null, made_by: 'owner', made_at: 1 };
+    const w = world({ pairs: [pair] });
+    await act(async () => void (await w.notes.load()));
+    await act(async () => root.render(<Rows notes={w.notes} />));
+    expect(container.querySelectorAll('.ap-rv-seg').length).toBe(1);
+    await click(button('Before'));
+    expect(q('.mod-th img')).toBeTruthy();
+  });
+});

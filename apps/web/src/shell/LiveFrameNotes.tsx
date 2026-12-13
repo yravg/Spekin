@@ -2,7 +2,7 @@
 // left on a frame. S75 comment threads (F708-F712), S74 NEW / PARTIAL marks and notes (F703-F707),
 // S73 Before / After pairs (F692, F700-F702). The page itself never changes: pins sit in a layer
 // above it, and the notes go to the hand-off as text beside the pages.
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { ChatFrame, ChatImage } from '../data/chat';
 import { who, type FramePair, type Mark, type MarkKind, type Thread } from '../data/frame-notes';
 import { Icon } from '../ui/Icon';
@@ -17,6 +17,8 @@ export interface PinLayerProps {
   marks: Mark[];
   selected: string | null;
   onSelect: (id: string) => void;
+  /** S74: a mark pin dragged to a new place (share of the page); absent where marks are read-only. */
+  onMove?: (id: string, xPct: number, yPct: number) => void;
 }
 
 /** Marks that sit on the same spot are drawn as one pin and a +n bubble (F706). */
@@ -29,10 +31,37 @@ function clusters(marks: Mark[]): { lead: Mark; more: number }[] {
   return [...cells.values()].map((all) => ({ lead: all[0]!, more: all.length - 1 }));
 }
 
-export function PinLayer({ box, threads, marks, selected, onSelect }: PinLayerProps) {
+export function PinLayer({ box, threads, marks, selected, onSelect, onMove }: PinLayerProps) {
   const at = (x: number, y: number) => ({ left: Math.round((x / 100) * box.w) + 'px', top: Math.round((y / 100) * box.h) + 'px' });
+  // S74 "Drag a pin to move it": a press that travels more than 4 px moves the mark; a plain click selects it.
+  const layer = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ id: string; sx: number; sy: number; x: number; y: number; moved: boolean } | null>(null);
+  const share = (clientX: number, clientY: number) => {
+    const r = layer.current!.getBoundingClientRect();
+    const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
+    return { x: clamp(((clientX - r.left) / Math.max(1, r.width)) * 100), y: clamp(((clientY - r.top) / Math.max(1, r.height)) * 100) };
+  };
+  const down = (m: Mark) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!onMove || e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setDrag({ id: m.id, sx: e.clientX, sy: e.clientY, x: m.anchor.x_pct, y: m.anchor.y_pct, moved: false });
+  };
+  const move = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!drag || !layer.current) return;
+    const moved = drag.moved || Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 4;
+    if (!moved) return;
+    const p = share(e.clientX, e.clientY);
+    setDrag({ ...drag, moved, x: p.x, y: p.y });
+  };
+  const dragged = useRef(false);
+  const up = (m: Mark) => () => {
+    const d = drag;
+    setDrag(null);
+    dragged.current = !!d?.moved;
+    if (d && d.moved && onMove) onMove(m.id, d.x, d.y);
+  };
   return (
-    <div className="ap-rv-layer" style={{ width: box.w + 'px', height: box.h + 'px' }} data-pins={threads.length + marks.length}>
+    <div className="ap-rv-layer" ref={layer} style={{ width: box.w + 'px', height: box.h + 'px' }} data-pins={threads.length + marks.length}>
       {threads.map((t, i) => (
         <button
           key={t.id}
@@ -50,15 +79,23 @@ export function PinLayer({ box, threads, marks, selected, onSelect }: PinLayerPr
         </button>
       ))}
       {clusters(marks).map(({ lead, more }) => (
-        <span key={lead.id} className="ap-rv-mark-at" style={at(lead.anchor.x_pct, lead.anchor.y_pct)}>
+        <span key={lead.id} className={'ap-rv-mark-at' + (drag?.id === lead.id && drag.moved ? ' dragging' : '')} style={drag?.id === lead.id && drag.moved ? at(drag.x, drag.y) : at(lead.anchor.x_pct, lead.anchor.y_pct)}>
           <button
             type="button"
             className={'ap-rv-pin mk ' + lead.kind + (selected === lead.id ? ' sel' : '')}
             aria-pressed={selected === lead.id}
-            data-does="Highlights this mark and its row in the Marks list"
+            data-does={onMove ? 'Highlights this mark; drag it to move it (or select it and press Move)' : 'Highlights this mark and its row in the Marks list'}
             data-feature={lead.kind === 'note' ? 'F705' : 'F704'}
             data-mark={lead.id}
-            onClick={() => onSelect(lead.id)}
+            onPointerDown={down(lead)}
+            onPointerMove={move}
+            onPointerUp={up(lead)}
+            onPointerCancel={() => setDrag(null)}
+            onClick={() => {
+              // The click that ends a drag is not a selection.
+              if (dragged.current) dragged.current = false;
+              else onSelect(lead.id);
+            }}
           >
             {TAG[lead.kind]} {lead.kind === 'note' ? '' : (lead.feature ?? lead.label)}
           </button>

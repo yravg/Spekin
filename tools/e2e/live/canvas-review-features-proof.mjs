@@ -119,11 +119,36 @@ async function check(p, name, extra = async () => true) {
     const side = r(".ap-rv-side");
     const overlap = pv && side ? Math.max(0, Math.min(pv.right, side.right) - Math.max(pv.left, side.left)) * Math.max(0, Math.min(pv.bottom, side.bottom) - Math.max(pv.top, side.top)) : 0;
     const clipped = [...document.querySelectorAll(".can-fh")].filter((h) => h.scrollWidth > h.clientWidth + 1).length;
-    return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, overlap, clipped };
+    // WCAG contrast of every Item 94 text: 4.5:1, or 3:1 for bold text of 14 px and up.
+    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => {
+      const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const bgOf = (el) => {
+      for (let e = el; e; e = e.parentElement) {
+        const c = rgb(getComputedStyle(e).backgroundColor);
+        if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c;
+      }
+      return [255, 255, 255];
+    };
+    const low = [];
+    for (const el of document.querySelectorAll('[class*="ap-rv-"], [class*="ap-rv-"] *')) {
+      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!own || !el.getClientRects().length) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+      const a = lum(rgb(cs.color)), b = lum(bgOf(el));
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const big = parseFloat(cs.fontSize) >= 18.66 || (parseFloat(cs.fontSize) >= 14 && Number(cs.fontWeight) >= 700);
+      if (ratio < (big ? 3 : 4.5)) low.push(el.className + " " + ratio.toFixed(2) + ' "' + el.textContent.trim().slice(0, 20) + '"');
+    }
+    return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, overlap, clipped, low };
   });
   ok(geo.sw <= geo.iw + 2, name + ": no sideways scroll (scrollWidth " + geo.sw + " <= " + geo.iw + ")");
   ok(geo.overlap === 0, name + ": pane and page do not overlap (" + geo.overlap + " px²)");
   ok(geo.clipped === 0, name + ": no frame head is cut off (" + geo.clipped + ")");
+  ok(geo.low.length === 0, name + ": Item 94 text contrast >= 4.5:1 (3:1 large)" + (geo.low.length ? ": " + geo.low.slice(0, 4).join(" | ") : ""));
   ok(await extra(), name + ": state as drawn");
   if (OUT) {
     const file = OUT + "/" + name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".png";
@@ -283,8 +308,8 @@ const clickInPage = async (p, selector) => {
 }
 
 // ═════ Phone 390x844 · S73, S74, S75 ═════
-async function phone(id, path, name, extra) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+async function phone(id, path, name, extra, device = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }) {
+  const ctx = await browser.newContext(device);
   const p = await ctx.newPage();
   watch(p);
   await p.goto(BASE + "/p/" + id + "/design", { waitUntil: "networkidle" });
@@ -311,6 +336,69 @@ async function phone(id, path, name, extra) {
     return (await p.locator(".ap-rv-phone-before").count()) === 1 && (await p.getByRole("button", { name: "⇄ Pair" }).count()) === 0;
   });
   await c3.close();
+  // S73 phone draws the switch on the paired row of the frame list.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const p = await ctx.newPage();
+    watch(p);
+    await p.goto(BASE + "/p/" + P + "/design", { waitUntil: "networkidle" });
+    await p.waitForSelector('[data-frame="03-design.html"]');
+    await check(p, "S73 phone frame list", async () => (await p.locator('[data-frame="03-design.html"] .ap-rv-seg').count()) >= 1 && (await p.locator('[data-frame="05-backend.html"] .ap-rv-seg').count()) === 0);
+    await ctx.close();
+  }
+}
+
+// ═════ Tablet 768x1024 and a dark OS setting (Spekin has no dark theme of its own) ═════
+{
+  const tablet = { viewport: { width: 768, height: 1024 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+  for (const [id, label, btnName] of [[T, "S75", /✉ Comments/], [K, "S74", /◈ Marks/]]) {
+    const c = await phone(id, "03-design.html", label + " tablet 768", async (p) => {
+      await p.getByRole("button", { name: btnName }).first().click();
+      await p.waitForTimeout(300);
+      return (await p.locator('[role="dialog"]').count()) >= 1;
+    }, tablet);
+    await c.close();
+  }
+  const c3 = await phone(P, "03-design.html", "S73 tablet 768", async (p) => (await p.locator(".ap-rv-seg").count()) >= 1, tablet);
+  await c3.close();
+  const dark = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+  const d = await dark.newPage();
+  watch(d);
+  await d.goto(BASE + "/p/" + K + "/design", { waitUntil: "networkidle" });
+  await d.waitForSelector(".can-fr");
+  await openPreview(d, "03-design.html");
+  await btn(d, "◈ Marks 4").click();
+  await btn(d, "✉ Comments 0").click();
+  await check(d, "dark OS setting desktop", async () => (await d.locator(".ap-rv-pane").count()) === 2);
+  await dark.close();
+  const c4 = await phone(T, "03-design.html", "dark OS setting phone", async (p) => {
+    await p.getByRole("button", { name: /✉ Comments/ }).click();
+    return (await p.locator('[role="dialog"][aria-label="Comment threads"]').count()) === 1;
+  }, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: "dark" });
+  await c4.close();
+}
+
+// ═════ Two people at once: a thread made by another person shows without a reload ═════
+{
+  const p = await desk(K);
+  await openPreview(p, "03-design.html");
+  await btn(p, "✉ Comments 0").click();
+  await call("POST", F(K, "threads"), { path: "03-design.html", revision: 2, anchor: A(30, 30), body: "Written by someone else just now." });
+  await p.waitForSelector('.ap-rv-pin.cm', { timeout: 12000 }).catch(() => null);
+  await check(p, "S75 live update without a reload", async () => (await p.locator(".ap-rv-pin.cm").count()) === 1 && (await btn(p, "✉ Comments 1").count()) === 1);
+  // Drag a mark pin: the mark moves and the server holds the new place.
+  await btn(p, "◈ Marks 4").click();
+  const pin = p.locator('.ap-rv-pin.mk[data-mark="m2"]');
+  const box = await pin.boundingBox();
+  const layer = await p.locator(".ap-rv-layer").boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(layer.x + layer.width * 0.3, layer.y + layer.height * 0.7, { steps: 8 });
+  await p.mouse.up();
+  await p.waitForTimeout(800);
+  const m2 = (await call("GET", F(K, "marks?path=03-design.html"))).json.find((m) => m.id === "m2");
+  await check(p, "S74 drag a mark pin", async () => Math.abs(m2.anchor.x_pct - 30) < 3 && Math.abs(m2.anchor.y_pct - 70) < 3);
+  await p.context().close();
 }
 
 ok(errs.length === 0, "0 page errors and 0 console errors" + (errs.length ? ": " + errs.slice(0, 5).join(" | ") : ""));
