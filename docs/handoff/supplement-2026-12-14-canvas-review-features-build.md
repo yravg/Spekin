@@ -56,7 +56,7 @@ Storage differs from the proposal in one way: one file per list (`design-threads
 - `npm run gate`: rules ok, design and fixtures in sync, 52 boards pass the board lint, typecheck, 77 test files / 713+ tests pass, build, Rust fmt/clippy/test, contracts current.
 - `cargo test --release --workspace` 0 failures; `cargo clippy --release --all-targets -- -D warnings` clean.
 - Shared yravg-extensions canvas check against the sample app: `lock: 64 screens, PASS`, `202 PASS, 0 FAIL, 83 SKIP`. `npx vitest run apps/web/src/workspace/screens.test.ts` 13 passed.
-- Live proof `node tools/e2e/live/canvas-review-features-proof.mjs http://127.0.0.1:5494 <dir>`: **104 passed, 0 failed**, 24 screenshots, scrollbars shown. Every drawn state at 1440x900 (S75 empty, in use, resolved, on the board, revision changed with element gone and found, Compare r2 from a thread, many threads 40/12; S74 empty, adding a mark, in use, layer off, on the board, many marks 26, new revision 24 found / 2 lost; S73 empty, pairing, after, before, Compare with the image side, side changed and side gone) and the phone state of each at 390x844. Each: 0 page and console errors, `scrollWidth <= innerWidth`, the pane beside the page with 0 px² overlap, no frame head cut off. A new thread and a new mark are made by real clicks on the page through the selection bridge.
+- Live proof `node tools/e2e/live/canvas-review-features-proof.mjs http://127.0.0.1:5494 <dir>`: **168 passed, 0 failed** on 14 Dec after the follow-ups (32 screenshots; adds tablet 768x1024, a dark OS setting, WCAG contrast of every Item 94 text at 4.5:1 / 3:1 large, a thread from another person shown without a reload, a real drag of a mark pin, the phone frame-list switch). First run: 104 passed, 24 screenshots, scrollbars shown. Every drawn state at 1440x900 (S75 empty, in use, resolved, on the board, revision changed with element gone and found, Compare r2 from a thread, many threads 40/12; S74 empty, adding a mark, in use, layer off, on the board, many marks 26, new revision 24 found / 2 lost; S73 empty, pairing, after, before, Compare with the image side, side changed and side gone) and the phone state of each at 390x844. Each: 0 page and console errors, `scrollWidth <= innerWidth`, the pane beside the page with 0 px² overlap, no frame head cut off. A new thread and a new mark are made by real clicks on the page through the selection bridge.
 
 ## Preview (owner's Mac, tailnet only)
 
@@ -71,8 +71,10 @@ Add frame from the UI, replace on re-upload, developer-tool domain, share link, 
 
 ## Known limits and what was not checked
 
-- Pins of other people appear after a reload of the Design board (the list is read when the board opens and after each own write); no live push.
-- Marks cannot be dragged; Move places a selected mark again with a click (the frame's note says "Drag a pin to move it").
-- The phone draws pins and lists threads and marks; it has no Compare from a thread (Compare is a desktop view).
-- Not checked: dark theme, tablet width, screen-reader pass, contrast scan; the drawn frames' own `render-frames.mjs` / `check-live.mjs` (the frames were not changed).
+- Closed on 14 Dec (auto mode, build as drawn):
+  - Other people's pins and threads appear without a reload: the open Design board (desktop and phone) reads `…/frames/review` again every 5 s while the page is visible (`FrameNotes.watch`, the same visible-only poll as the sign-in check); an unchanged answer redraws nothing.
+  - S74 draws "Drag a pin to move it": a mark pin dragged more than 4 px moves the mark (a free point on the current revision, so it no longer follows an element); a click still selects; Move then a click on the page is the keyboard way.
+  - S73 phone draws the Before | After switch on a paired row of the frame list (read-only); added. **No phone Compare:** none of the S73-S75 phone states draws one, so it is left out.
+  - Tablet 768x1024 and a dark OS setting are in the proof. Spekin has no dark theme of its own (no `prefers-color-scheme` rule), so "dark" checks that nothing breaks. Fixed: PARTIAL text was 3.19:1 (now dark amber ink, amber dashed border kept); the dark Resolve / Add mark actions had dark text inside phone and tablet sheets.
+- Not checked: screen-reader pass; the drawn frames' own `render-frames.mjs` / `check-live.mjs` (the frames were not changed).
 - The local Qwen4 worker was not used: the work was one tightly coupled change across Rust, gate and UI.
