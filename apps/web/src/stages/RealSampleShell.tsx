@@ -400,6 +400,7 @@ export function RealSampleShell({ stage: fixedStage }: { stage?: StageId } = {})
   };
 
   // Item 91: the native sample is a thin adapter of the shared stage layout; 04-08 open as S68-S72.
+  // StageLayout puts the board id on the root as data-screen= (S63 for Planning, S66-S72 for the others).
   const screen = isPlanning ? 'S63' : STAGE_SCREEN[stage];
   const NATIVE_SAMPLE_SOURCE: StageSourceInfo = { kind: 'native', path: null, branch: 'No git', onLink: () => navigate(SPEKIN_HOME, { state: { dialog: 'link' } }) };
   const layoutContext: StageLayoutContext = {
