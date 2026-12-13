@@ -440,9 +440,17 @@
    "title": "S62 · Sign-in gate: e-mail and code, people and access",
    "is_interactive": true
   },
-  "S63-planning-interview.dc.html": {
+  "S73-test-sign-in.dc.html": {
    "x": 2020,
    "y": 116405,
+   "w": 1900,
+   "h": 1500,
+   "title": "S73 · Test sign-in: password link and set-password page",
+   "is_interactive": true
+  },
+  "S63-planning-interview.dc.html": {
+   "x": 0,
+   "y": 118339,
    "w": 1900,
    "h": 2199,
    "title": "S63 · Planning for real projects: the PRD interview",
@@ -504,6 +512,7 @@
   "S60-live-stages.dc.html",
   "S61-phone-tabs.dc.html",
   "S62-sign-in-gate.dc.html",
+  "S73-test-sign-in.dc.html",
   "S63-planning-interview.dc.html"
  ],
  "notes": {
