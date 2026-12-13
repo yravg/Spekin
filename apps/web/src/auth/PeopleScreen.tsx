@@ -19,7 +19,7 @@ export type PersonScope = 'full' | 'samples';
 /** One drawn row: who, access, last sign-in, status pill, owner or not. */
 export type PersonRow = { email: string; last: string; tone: PillTone; status: string; scope: PersonScope; owner?: boolean; paused?: boolean; password?: boolean };
 
-/** A one-time set-password link (S74, item 92 follow-up): the full address when the server knows it, else the path. */
+/** A one-time set-password link (S76, item 92 follow-up): the full address when the server knows it, else the path. */
 export type SetupLink = { ok: true; email: string; link: string; full: boolean } | { ok: false; message: string };
 
 export type PeopleSource = {
@@ -28,7 +28,7 @@ export type PeopleSource = {
   renew: (email: string) => Promise<{ ok: true; code: string; email: string } | { ok: false; message: string }>;
   pause: (email: string, paused: boolean) => Promise<{ ok: true } | { ok: false; message: string }>;
   remove: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
-  /** Samples only people: a one-time link that sets a password (S74), and removing that password. */
+  /** Samples only people: a one-time link that sets a password (S76), and removing that password. */
   setup: (email: string) => Promise<SetupLink>;
   clearPassword: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
 };

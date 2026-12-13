@@ -1,5 +1,5 @@
 {
-  "board": "S74-test-sign-in.dc.html",
+  "board": "S76-test-sign-in.dc.html",
   "states": {
     "setlink": {
       "status": "checked",
@@ -20,7 +20,7 @@
         { "goto": "/set-password#t=Qm9vdHN0cmFwLWxpbmstZm9yLXRoZS1zYW1wbGU" },
         { "type": ["#rea-newpassword", "aLongTestPassphrase42abcd"] },
         { "type": ["#rea-again", "aLongTestPassphrase42abcd"] },
-        { "wait": "[data-screen=\"S74\"] .rea-gcard" }
+        { "wait": "[data-screen=\"S76\"] .rea-gcard" }
       ]
     }
   }

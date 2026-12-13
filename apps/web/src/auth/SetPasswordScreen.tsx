@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { NavMark } from '../shell/NavMark';
 import { Field } from './GateScreen';
 
-// S74 Set a password (item 92 follow-up, owner 13 Dec 2026). The owner makes a one-time link for a Samples only
+// S76 Set a password (item 92 follow-up, owner 13 Dec 2026). The owner makes a one-time link for a Samples only
 // person in People and access (S62); this page spends it once. The token sits after # so no server logs it, and the
 // page drops it from the address as soon as it is read. The password then signs in from any browser with the
 // e-mail, in the Code field, sample projects only (crates/spekin-core/src/people.rs). Shown outside the sign-in
@@ -128,7 +128,7 @@ export function SetPasswordScreen({ submit, host }: { submit: SetSubmit; host: s
     </form>
   );
   return (
-    <div className="ap-root" data-screen="S74">
+    <div className="ap-root" data-screen="S76">
       <div className="gpa-pub">
         <header className="gpa-ph">
           <NavMark feature="F541" />

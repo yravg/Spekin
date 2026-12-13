@@ -426,7 +426,7 @@ ${step('05', 'Build, test, release', 'Evidence fills the stages; a version tag m
       },
     },
     {
-      file: 'S74-test-sign-in', code: 'S74', tier: 'REAL', name: 'Test sign-in: password link and set-password page',
+      file: 'S76-test-sign-in', code: 'S76', tier: 'REAL', name: 'Test sign-in: password link and set-password page',
       ext: 'New (item 92 follow-up, owner 13 Dec 2026). An automated tester (the Aside bot) opens a fresh browser each run, so a cookie never survives and a one-time code is not enough. Like Solvarium’s password and one-time reset link: the owner makes a one-time link for a Samples only person; the tester sets a password with it; the password then signs in from any browser, sample projects only.',
       lives: 'People and access (owner, S62) for the link; /set-password on any device, signed out, for the page.',
       reuses: [['S62', 'S62-sign-in-gate']],
@@ -450,7 +450,7 @@ ${step('05', 'Build, test, release', 'Evidence fills the stages; a version tag m
           ['F683', 'new', 'Password link for a Samples only person: one-time, 30 minutes, hash kept; Remove password.', 'item 92'],
           ['F684', 'new', 'Set-password page: the link sets a password once; it then signs in from any browser, samples only.', 'item 92'],
         ],
-        where: `<span><b>Code:</b> <code>crates/spekin-core/src/people.rs</code> (setup, password), <code>crates/spekin-server/src/people.rs</code> (/api/people/setup, /setup/redeem, /password/clear), <code>apps/web/gateway/tailnet-gate.ts</code> (/__spekin/set-password), <code>apps/web/src/auth/</code>.</span>${reg('S74')}`,
+        where: `<span><b>Code:</b> <code>crates/spekin-core/src/people.rs</code> (setup, password), <code>crates/spekin-server/src/people.rs</code> (/api/people/setup, /setup/redeem, /password/clear), <code>apps/web/gateway/tailnet-gate.ts</code> (/__spekin/set-password), <code>apps/web/src/auth/</code>.</span>${reg('S76')}`,
       },
     },
     {

@@ -133,7 +133,7 @@ describe('S62 People and access', () => {
   });
 });
 
-describe('S74 password link and set-password page (item 92 follow-up)', () => {
+describe('S76 password link and set-password page (item 92 follow-up)', () => {
   it('only a Samples only row has Password link; the link card shows once and the server row reads password', async () => {
     const m = mount(<PeopleScreen source={samplePeople()} />);
     await flush();

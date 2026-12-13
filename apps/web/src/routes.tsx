@@ -71,7 +71,7 @@ function PeopleRoute() {
   const [source] = useState(() => (live ? livePeople : samplePeople()));
   return <PeopleScreen source={source} />;
 }
-/** S74 Set a password: spends a one-time link (item 92 follow-up); outside the sign-in gate in live mode. */
+/** S76 Set a password: spends a one-time link (item 92 follow-up); outside the sign-in gate in live mode. */
 function SetPasswordRoute() {
   const [submit] = useState(() => (live ? liveSetPassword : sampleSetPassword()));
   return <SetPasswordScreen submit={submit} host={live ? window.location.host : GATE_SAMPLE.host} />;
