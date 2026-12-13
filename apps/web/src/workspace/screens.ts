@@ -91,6 +91,10 @@ export const SCREENS: Screen[] = [
   { n: 'S70', name: 'Shared stage layout: 06 Integration', kw: 'shared stage layout integration demo native linked files explorer tasks branch', open: null, after: true },
   { n: 'S71', name: 'Shared stage layout: 07 Testing', kw: 'shared stage layout testing demo native linked files explorer tasks branch', open: null, after: true },
   { n: 'S72', name: 'Shared stage layout: 08 Deployment', kw: 'shared stage layout deploy demo native linked files explorer tasks branch', open: null, after: true },
+  // Item 94 (Enrico, 13 Dec 2026): Design-canvas review features (findings 2 to 4 of Item 91). Drawn inside Spekin; waits for owner approval.
+  { n: 'S73', name: 'Design canvas: Before / After frame pair', kw: 'design canvas before after pair compare screenshot frame switch', open: null, after: true },
+  { n: 'S74', name: 'Design canvas: NEW / PARTIAL marks and notes layer', kw: 'design canvas marks annotations notes new partial feature id layer', open: null, after: true },
+  { n: 'S75', name: 'Design canvas: comment threads on a frame', kw: 'design canvas comments threads reply resolve revision review', open: null, after: true },
   { n: 'S76', name: 'Test sign-in: password link and set-password page', kw: 'test sign in password link set password samples only bot tester aside one-time', open: '/set-password', after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },

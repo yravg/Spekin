@@ -823,7 +823,7 @@ export async function applyOrganise(id: string, request: OrganiseApplyRequest, o
 export async function fetchOrganiseJob(id: string, options: ApiOptions = {}): Promise<OrganiseJob | null> {
   const url = linkUrl(options, id, '/organise/apply');
   const result = await getJson(url, options.signal);
-  if (!result.found) return null;
+  if (!result.found || result.value === null) return null;
   const v = result.value;
   if (!isRecord(v) || !isString(v.state) || !Array.isArray(v.steps)) throw shape(url, 'OrganiseJob');
   return v as OrganiseJob;

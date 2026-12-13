@@ -33,13 +33,15 @@ npm run harness -- S64 (5/5) and S59 (5/5) with npm run dev; the shared yravg-ex
 | UI: Organise tab, all 5 states | done | `apps/web/src/organise/` (`OrganiseView.tsx`, `organise-source.ts`, `organise-text.ts`, `organise-sample.ts`), 11 vitest tests in `organise.test.tsx` |
 | State gate S64 | done | `npm run harness -- S64`: 5/5 PASS (0.18–0.20 % pixels); S59 5/5, S58 6/6 after the S59 board change |
 | Shared yravg canvas check | done | see Verification below |
-| Live proof | done | see Live proof below |
+| Live proof | done, part open | 1440: apply, rollback, push confirm, real-folder scan, 0 errors, 0 overflow. 390: overflow from the S59 shell (item 91) |
 
-### Commits
+### Commits (on main; live at `1e04889`)
 
-- `c9be5c3` feat(S64): Rust organiser scan, apply, cancel, diff and revert for linked folders
-- `b3d2423` feat(S64): Organise tab in the linked workspace, all five board states
-- `9b124ea` design(S59,S64): S59 board draws the Organise tab beside Files; S64 shared-check scene
+- `d8cfbe3` feat(S64): Rust organiser scan, apply, cancel, diff and revert for linked folders
+- `d792e53` feat(S64): Organise tab in the linked workspace, all five board states
+- `a9245d4` design(S59,S64): S59 board draws the Organise tab beside Files; S64 shared-check scene
+- `894079f` docs(S64): AGENTS.md and this supplement; `08a45bc` canvas rebuild after the rebase on items 91 and 92
+- `1e04889` fix(S64): no run answers null instead of 404 (no console error); read node --test counts
 
 ## How it works
 
@@ -71,17 +73,42 @@ npm run harness -- S64 (5/5) and S59 (5/5) with npm run dev; the shared yravg-ex
 
 ## Verification
 
-Filled in at the end of the session (see below).
+- `npm run gate`: exit 0 (vitest 76 files, 692 tests; Rust fmt, clippy `-D warnings`, workspace tests; contracts current).
+- `cargo test --release --workspace` and `cargo clippy --release --all-targets -- -D warnings`: exit 0.
+- `crates/spekin-server/tests/organise.rs`: 5/5; `spekin-core` organise unit tests: 10/10.
+- State gate (`npm run dev`, then `node tools/harness/state-gate.mjs S64`): S64 5/5 (0.18 to 0.20 % pixels), S59 5/5, S58 6/6.
+- Shared yravg-extensions canvas check: full run lock PASS (60 screens), 200/200 states PASS, 0 FAIL (83 SKIP, drawn-only boards); `--only S64` 5/5 (0.28 to 0.30 % pixels, 0 words missing).
 
-## Live proof
+## Live proof (live checkout at `1e04889`, http://127.0.0.1:5173)
 
-Filled in at the end of the session (see below).
+Playwright, script kept outside the repo because it names local paths; every step can be repeated by hand.
+
+- **Apply, 1440x900, throwaway linked folder** (made with `git init`, a test in `tests/`, `npm test` = `node --test`):
+  the plan shows 1 move and the footer `gate npm test`; Approve leads to done: score 86 → 100, `1 / 1 pass`, one
+  local commit "refactor: organise modules per mattpo-mode", the test moved with its import rewritten, tree clean,
+  no remote. Push to origin (confirm)… opens the S59 push dialog; nothing was pushed.
+- **Rollback, 1440x900, second throwaway folder** (a test that needs the old path): blocked state "Tests failed
+  after moving files — rolled back automatically.", `1 test failed · aborted`; HEAD and `git status` identical to
+  before; Exclude failing move & re-plan returns to the plan.
+- **Real linked folder (Milestonium), scan and plan only, 1440x900 and 390x844:** score 71, 148 proposed moves,
+  Apply off (15 uncommitted changes, and no gate at the repo root). HEAD and `git status` unchanged before and
+  after. Apply was never pressed.
+- Both throwaway links were unlinked (HTTP 200) and their folders removed.
+- 0 page errors and 0 console errors on every page; 0 horizontal overflow at 1440.
+- **390x844 overflows** (scrollWidth 898 to 1001). This is the S59 linked shell, not the organiser: the S59
+  Overview and Files tabs measure 928 at 390 too, because the desktop top bar and rail do not fold, and the
+  Organise work area gets 44 px. The phone layout of the linked shell belongs to item 91 (shared stage layout);
+  this build was told not to restructure the shell.
 
 ## Open decisions
 
 - None for S64. Item 91 decides where `OrganiseView` sits in the shared stage layout.
 
 ## Known limits and what was not checked
+
+- The 390x844 overflow of the linked shell (see Live proof); open, for item 91.
+- The gate is read from the repo root only. A project whose `package.json` sits in a subfolder (Milestonium)
+  shows "no test or build gate found" and Apply stays off.
 
 - Moves are proposed only for JS/TS files; Rust modules (`mod` paths) are reported, never moved.
 - Path aliases (`@/x`, tsconfig `paths`) and string paths in code are not rewritten; the gate catches them and

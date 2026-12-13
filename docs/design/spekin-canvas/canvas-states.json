@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "e08a70a761bd5ec5",
+    "hash": "584b07899d0ca4ea",
     "screen": "S58",
     "features": [
       "F619",
@@ -33043,7 +33043,7 @@
         "feature": "F620"
       },
       {
-        "does": "Opens S74 Test sign-in: password link and set-password page; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "does": "Opens S76 Test sign-in: password link and set-password page; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -37344,9 +37344,9 @@
     "later": []
   },
   {
-    "board": "S74-test-sign-in.dc.html",
-    "hash": "f28b9a6a75527817",
-    "screen": "S74",
+    "board": "S76-test-sign-in.dc.html",
+    "hash": "1ea2dead28fe1188",
+    "screen": "S76",
     "features": [
       "F683",
       "F684",
