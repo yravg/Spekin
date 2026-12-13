@@ -41,9 +41,12 @@ for (const [w, h] of VIEWS) {
   if (code) {
     n++;
     const s77 = home.screen === 'S77';
-    const noWrite = (await p.getByRole('button', { name: /New project|Link a folder/ }).count()) === 0;
-    if (!s77 || !noWrite || !/read.only/i.test(home.text)) fail(v, 'samples Home', 'screen=' + home.screen, 'noWrite=' + noWrite, 'readOnlyText=' + /read.only/i.test(home.text));
-    else console.log(v, 'samples Home S77 read-only, 7 cards, no New project / Link a folder');
+    const noWrite = (await p.getByRole('button', { name: /New project|Link a folder/ }).count()) === 0 && (await p.locator('textarea').count()) === 0;
+    // S77's read-only note: "Samples only. You can open the demo projects; nothing you do is saved."
+    const note = (await p.locator('.int-rempty').textContent().catch(() => '')) ?? '';
+    const noteOk = note.includes('Samples only') && note.includes('nothing you do is saved');
+    if (!s77 || !noWrite || !noteOk) fail(v, 'samples Home', 'screen=' + home.screen, 'noWrite=' + noWrite, 'note=' + note);
+    else console.log(v, 'samples Home S77: "' + note + '", 7 cards, no composer, New project or Link a folder');
   }
   if (errs.length) fail(v, 'home errors', errs.slice(0, 2).join(' | '));
 
