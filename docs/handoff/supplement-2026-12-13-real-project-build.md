@@ -11,7 +11,8 @@ Boards: `docs/design/spekin-canvas/boards-real.mjs` (built as `project/S6x-*.dc.
 Repo: yravg/Spekin, branch main (S61 and S62 are on main: 556cc6a, be15f69, 5a6f834).
 Read first: AGENTS.md, then docs/handoff/supplement-2026-12-13-real-project-build.md, then
 docs/handoff/supplement-2026-12-13-real-project-boards.md (the 10 binding recommendations).
-Next step: build S60 (plan line 11) for your own projects in the S35 shell: stages 04 to 07 list the
+Next step: agree with the owner how S60 and S63 are cut into tickets (see "S60 and S63: what the next
+session must know"), then build S60 (plan line 11) for your own projects in the S35 shell: stages 04 to 07 list the
 project's contracts, checks and evidence from GET /api/projects/{id}/contracts (states "front" and
 "states"); 08 Deployment shows "Link its folder" when the project has no linked folder, and reuses the
 Deployment pieces S59 already built for linked folders (apps/web/src/linked/) when it has one. Then S63
@@ -31,8 +32,8 @@ before every push; the audit-fixes worker also pushes to main.
 | --- | --- | --- | --- |
 | S61 Phone tabs (line 9) | done, on main, live | `556cc6a` | state gate 4/4 at 0 % pixels; shared check PASS |
 | S62 Sign-in gate, People and access (line 12) | done, on main, live | `be15f69`, `5a6f834` | state gate 5/5 (`wrong` 0.13 %, others 0 %); shared check 183 PASS 0 FAIL; vitest 671/671; `npm run gate` exit 0; live https proof below |
-| S60 Live stages 04 to 08 (line 11) | open | | Deployment for linked folders is already built in S59 (`0c0c2ac`, another worker); own projects still show only the readiness note |
-| S63 Planning as the PRD interview (line 16) | open | | |
+| S60 Live stages 04 to 08 (line 11) | open, needs a ticket cut first | | Deployment for linked folders is already built in S59 (`0c0c2ac`, another worker); own projects still show only the readiness note; see the three gaps below |
+| S63 Planning as the PRD interview (line 16) | open, needs Rust interview endpoints first | | see below |
 
 ### S62: what was built
 
@@ -73,6 +74,31 @@ and removed afterwards (the live list is back to 1 person):
 5 wrong tries for one e-mail: 401, 401, 401, 401, 429 `locked`. Owner Pause sending an open tab back to the
 gate with the banner, and New code lifting a lock, were proven on a private live-mode instance behind a local
 https proxy that stands in for `tailscale serve` (scripts were scratch files, not kept).
+
+## S60 and S63: what the next session must know (found 13 Dec, nothing built yet)
+
+S60 is not only screens. Three gaps were found before any code was written:
+
+1. **Own projects have no contracts.** `GET /api/projects/{id}/contracts` returns empty lists for every real
+   project (`crates/spekin-server/src/lib.rs`, `project_contracts`: "until a later card makes them"). The
+   "front" state (C-04 with checks, evidence and a log) needs Rust to make contracts from the accepted spec,
+   store them, and store evidence. "Run C-04 again" needs a Rust endpoint that runs a contract's checks
+   through the user's agent on the current commit and stores the result (recommendation: runs only when the
+   owner presses Run).
+2. **Own projects are not tied to a folder.** Deployment (summary, releases, live check, override, push,
+   relink) exists only for linked folders (`/api/links/{id}/...`, built in S59 by `0c0c2ac`). An own project
+   record has no link id, so 08 Deployment for it can only show "Link its folder" (recommendation 1) until a
+   project-to-folder field exists in Rust.
+3. **Sample routes are taken.** S60's drawn states use Meranti Yard's `/p/meranti-yard/frontend` and
+   `/backend`, which the S35 board's states already own in sample mode (`tools/harness/paths/S35.json`).
+   S60's sample states need their own way in (for example a second, fictional real-project sample), or the
+   board must be marked live-only, which leaves its pixels unchecked.
+
+Recommendation: cut S60 into tickets (Rust contracts from spec; Rust run-checks and evidence; project-to-folder
+link; the stage pages shared with S59; the sample way in) and agree the cut with the owner before building.
+S63 (PRD interview) has the same shape: it needs Rust endpoints for one question at a time
+(`planning/answer`, `planning/prd`, accept the PRD into a spec draft) beside today's one-shot drafts in
+`apps/web/src/planning/live-planning.ts`.
 
 ## Open decisions
 
