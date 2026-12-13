@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+// S73 (13 Dec 2026, item 92 follow-up): a samples-only person's Home shows the seven demo cards and nothing of
+// anyone's real work: no real project name or count, no composer, New project, Link a folder or card menu.
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, useLocation, useRoutes } from 'react-router';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ScopeContext } from './auth/scope';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// A real project the server would list for a full person; the samples Home must never ask for it or show it.
+const REAL = { id: '0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b', name: 'Hatch POS rollout' };
+const fetched = vi.fn(async (url: string) =>
+  String(url).startsWith('/api/projects')
+    ? new Response(JSON.stringify([{ id: REAL.id, project: { name: REAL.name } }]), { status: 200 })
+    : new Response('{}', { status: 500 }),
+);
+let routes: typeof import('./routes').routes;
+let container: HTMLDivElement;
+let root: Root;
+let at = '';
+
+beforeAll(async () => {
+  vi.stubEnv('VITE_SPK_DATA', 'api');
+  vi.stubGlobal('fetch', fetched);
+  ({ routes } = await import('./routes'));
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+async function open(path: string, scope: 'full' | 'samples') {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  function App() {
+    at = useLocation().pathname;
+    return useRoutes(routes);
+  }
+  await act(async () =>
+    root.render(
+      <ScopeContext.Provider value={scope}>
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+        </MemoryRouter>
+      </ScopeContext.Provider>,
+    ),
+  );
+}
+const names = () => [...container.querySelectorAll('[data-demos] .int-card .int-cn')].map((b) => b.firstChild?.textContent);
+
+describe('S73 samples-only Home', () => {
+  it('lists exactly the seven demo projects and nothing real', async () => {
+    fetched.mockClear();
+    await open('/', 'samples');
+    expect(container.querySelector('[data-screen="S73"]')).not.toBeNull();
+    expect(container.querySelector('[data-screen="S27"]')).toBeNull();
+    expect(names()).toEqual(['Meranti Yard', 'Kenari Fleet', 'Bakau Permits', 'Pelita Clinic', 'Rawa Warehouse', 'Tembaga Quote', 'Sagu Field Notes']);
+    expect(container.querySelectorAll('.int-card')).toHaveLength(7);
+    expect(container.textContent).not.toContain(REAL.name);
+    // It reads nothing from the server: no list of real projects is even asked for.
+    expect(fetched.mock.calls.filter(([u]) => String(u).startsWith('/api'))).toEqual([]);
+  });
+
+  it('has no New project, Link a folder, composer, Projects count, Recent list or card menu', async () => {
+    await open('/', 'samples');
+    const text = container.textContent ?? '';
+    for (const word of ['New project', 'Link a folder', 'Recent', 'Projects', 'Recently deleted']) expect(text).not.toContain(word);
+    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('[aria-label^="Actions for"]')).toBeNull();
+    expect(container.querySelectorAll('.int-nav')).toHaveLength(1);
+  });
+
+  it.each([
+    [1, 'kenari-fleet'],
+    [6, 'sagu-field'],
+  ])('card %i opens /p/%s/design', async (i, id) => {
+    await open('/', 'samples');
+    await act(async () => (container.querySelectorAll('[data-demos] .int-card .int-cn')[i] as HTMLButtonElement).click());
+    expect(at).toBe('/p/' + id + '/design');
+  });
+
+  it('keeps S27 for a full person', async () => {
+    await open('/', 'full');
+    expect(container.querySelector('[data-screen="S27"]')).not.toBeNull();
+    expect(container.querySelector('[data-screen="S73"]')).toBeNull();
+  });
+});

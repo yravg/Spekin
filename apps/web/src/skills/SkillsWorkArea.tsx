@@ -1,8 +1,21 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { SkillHistoryEntry, StageId } from '@spekin/contracts';
-import { sampleData, type ContextItem, type SampleSkillRow } from '../data/source';
+import { sampleData, type ContextItem, type SampleDemoStageText, type SampleSkillRow } from '../data/source';
+import { useDemo, useSample, useStageText } from '../shell/demo-design';
 import { useData, useDataRead } from '../data/provider';
-const { MODEL, SKL_DETAIL, SKL_DIFF, SKL_EDIT, SKL_GH, SKL_GLOSS, SKL_UPDATES } = sampleData;
+const { MODEL, SKL_DETAIL, SKL_DIFF, SKL_EDIT, SKL_GH, SKL_UPDATES } = sampleData;
+
+/** Meranti Yard's Specification chat, as the S40 board writes it; a demo card has its own (demos.mjs). */
+const MERANTI_SPEC: SampleDemoStageText['spec'] = {
+  ask: 'Which skills should I use to write the spec for variance alerts?',
+  grill: '/grill Alert drawer for packages over 3%',
+  terms: [
+    ['Data date', 'tanggal data'],
+    ['EAC', 'perkiraan biaya akhir'],
+  ],
+  adr: 'Variance threshold is set per package',
+  own: { title: 'Meranti cost words', desc: 'Our own wording for cost reports: EAC, variance, data date, in English and Bahasa.' },
+};
 import { useWorkspace, type SaveState } from '../state/workspace';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
@@ -88,12 +101,18 @@ export function SkillsWorkArea(props: {
   const [copyId, setCopyId] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
 
-  const shownSkills = skillRows ?? skills;
+  // A demo card's project shows its own workspace skill and words (owner, 13 Dec 2026); Meranti Yard's are unchanged.
+  const T = useStageText('spec', MERANTI_SPEC);
+  const demo = useDemo();
+  const { SKL_GLOSS } = useSample();
+  const shownSkills = (skillRows ?? skills).map((row): SampleSkillRow =>
+    demo && row[0] === 'words' ? [row[0], T.own.title, T.own.desc, ...row.slice(3)] as SampleSkillRow : row,
+  );
   const shownHistory = historyRows ?? history;
 
   const activeTab = view.tab ?? 'Skills';
   const isUseMode = activeTab === 'GLOSSARY.md';
-  const ctxItems = CTX_SPEC.filter(([, name]) => !view.removedCtx.includes(name));
+  const ctxItems = (demo ? CTX_SPEC.map(([k, n, r]): ContextItem => [k, n, n === 'Spec §3' ? demo.PROJECT.spec : r]) : CTX_SPEC).filter(([, name]) => !view.removedCtx.includes(name));
   const specSlashSkills: SampleSkillRow[] = skills.filter(
     (s) => s[3].includes('Specification') && (enabledMap[s[0]] ?? s[7]),
   ).slice(0, 4);
@@ -261,26 +280,23 @@ export function SkillsWorkArea(props: {
         >
           {isUseMode ? (
             <>
-              <div className="sp-ub">/grill Alert drawer for packages over 3%</div>
+              <div className="sp-ub">{T.grill}</div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Grill the idea<em>Sonnet 5.5 · 41 s · 6 cr</em>
                 </div>
                 <p>Question 4 of 12 settled two terms and one decision. Proposed; nothing changes until you accept.</p>
                 <div className="skl-prop" data-feature="F375">
-                  <div className="skl-pr">
-                    <span className="pill mute">Glossary</span>
-                    <b>Data date</b>
-                    <span>tanggal data</span>
-                  </div>
-                  <div className="skl-pr">
-                    <span className="pill mute">Glossary</span>
-                    <b>EAC</b>
-                    <span>perkiraan biaya akhir</span>
-                  </div>
+                  {T.terms.map(([en, id]) => (
+                    <div className="skl-pr" key={en}>
+                      <span className="pill mute">Glossary</span>
+                      <b>{en}</b>
+                      <span>{id}</span>
+                    </div>
+                  ))}
                   <div className="skl-pr">
                     <span className="pill acc">ADR</span>
-                    <b>Variance threshold is set per package</b>
+                    <b>{T.adr}</b>
                   </div>
                   <div className="skl-pa">
                     <Btn
@@ -304,7 +320,7 @@ export function SkillsWorkArea(props: {
             </>
           ) : (
             <>
-              <div className="sp-ub">Which skills should I use to write the spec for variance alerts?</div>
+              <div className="sp-ub">{T.ask}</div>
               <div className="sp-ai">
                 <div className="h">
                   <span className="av">S</span>Spekin<em>Sonnet 5.5 · 6 s · 2 cr</em>

@@ -1,6 +1,18 @@
 import { Fragment } from 'react';
-import { sampleData } from '../data/source';
-const { BACKEND, CTX_BACKEND, MODEL } = sampleData;
+import { sampleData, type SampleDemoStageText } from '../data/source';
+import { useSample, useStageText } from './demo-design';
+const { MODEL } = sampleData;
+
+/** Meranti Yard's Backend words, as the S35 backend state writes them; a demo card has its own (demos.mjs). */
+const MERANTI_BACKEND: SampleDemoStageText['backend'] = {
+  ask: 'Check this contract against the new 3% threshold.',
+  reply: 'The GET endpoint reads the threshold from spec r14, so it follows 3%. Two criteria lack evidence.',
+  tabs: ['API contract · variance alerts', 'Entity VarianceAlert'],
+  banner: 'Spec r14 changed R-DASH-014 (threshold 5% → 3%). 2 endpoints and 1 test are linked.',
+  desc: 'Read-only endpoints for the variance table and drawer, plus one acknowledge action. Thresholds come from the accepted spec revision, never from the client.',
+  entity: 'Entity VarianceAlert · r1 accepted',
+  change: 'Spec r14 changed R-DASH-014 from 5% to 3%. The contract and 1 test were marked for review; r13 and its evidence are kept.',
+};
 import { useConnection } from '../data/provider';
 import { useWorkspace } from '../state/workspace';
 import { Icon } from '../ui/Icon';
@@ -12,11 +24,9 @@ import { ViewSwitch } from './ViewSwitch';
 import { Inspector } from './Inspector';
 import { OfflineBanner } from './OfflineBanner';
 
-const BACKEND_TABS: ArtifactTabItem[] = [
-  { icon: 'server', name: 'API contract · variance alerts' },
-  { icon: 'db', name: 'Entity VarianceAlert' },
-  { icon: 'doc', name: 'Migration proposal 0007' },
-];
+// The store keeps Meranti Yard's tab names as keys; a demo card shows its own names in the same places.
+const TAB_KEYS = ['API contract · variance alerts', 'Entity VarianceAlert', 'Migration proposal 0007'];
+const TAB_ICONS: ArtifactTabItem['icon'][] = ['server', 'db', 'doc'];
 
 // Mirrors boards-shell.mjs Backend stage: chat, artifact tabs, warning banner, contract doc, readiness inspector.
 export function BackendWorkArea(props: { onOpenDelivery?: () => void } = {}) {
@@ -29,8 +39,12 @@ export function BackendWorkArea(props: { onOpenDelivery?: () => void } = {}) {
   const recordIntent = useWorkspace((s) => s.recordIntent);
   const connection = useConnection();
 
+  const { BACKEND, CTX_BACKEND } = useSample();
+  const T = useStageText('backend', MERANTI_BACKEND);
+  const tabNames = [T.tabs[0], T.tabs[1], 'Migration proposal 0007'];
+  const tabs: ArtifactTabItem[] = tabNames.map((name, i) => ({ icon: TAB_ICONS[i]!, name }));
   const ctxItems = CTX_BACKEND.filter(([, name]) => !view.removedCtx.includes(name));
-  const activeTab = view.tab ?? 'API contract · variance alerts';
+  const activeTab = tabNames[TAB_KEYS.indexOf(view.tab ?? TAB_KEYS[0]!)] ?? view.tab ?? T.tabs[0];
 
   const right = (
     <>
@@ -70,12 +84,12 @@ export function BackendWorkArea(props: { onOpenDelivery?: () => void } = {}) {
           onOpenModel={() => recordIntent('F107:model')}
           onSend={() => recordIntent('F114:send')}
         >
-          <div className="sp-ub">Check this contract against the new 3% threshold.</div>
+          <div className="sp-ub">{T.ask}</div>
           <div className="sp-ai">
             <div className="h">
               <span className="av">S</span>Spekin<em>Sonnet 5.5 · 19 s · 9 cr</em>
             </div>
-            <p>The GET endpoint reads the threshold from spec r14, so it follows 3%. Two criteria lack evidence.</p>
+            <p>{T.reply}</p>
             <div className="sp-gg" data-feature="F110">
               <div className="gh">
                 <span>Acceptance checklist</span>
@@ -126,9 +140,9 @@ export function BackendWorkArea(props: { onOpenDelivery?: () => void } = {}) {
 
       <section className="sp-main" aria-label="Work area">
         <ArtifactTabs
-          tabs={BACKEND_TABS}
+          tabs={tabs}
           activeTab={activeTab}
-          onSelect={(tab) => setView('backend', { tab })}
+          onSelect={(tab) => setView('backend', { tab: TAB_KEYS[tabNames.indexOf(tab)] ?? tab })}
           onClose={(name) => recordIntent('F104:close:' + name)}
           onOpenArtifact={() => recordIntent('F104:open')}
           openItems={[
@@ -144,7 +158,7 @@ export function BackendWorkArea(props: { onOpenDelivery?: () => void } = {}) {
         <div className="sp-banner warn" role="status">
           <Icon name="alert" size={16} />
           <p>
-            <b>Needs review.</b> Spec r14 changed R-DASH-014 (threshold 5% → 3%). 2 endpoints and 1 test are linked.
+            <b>Needs review.</b> {T.banner}
           </p>
           <Btn
             label="Mark reviewed"
@@ -194,10 +208,7 @@ export function BackendWorkArea(props: { onOpenDelivery?: () => void } = {}) {
               <span>Backend stage · contract, not code · no automatic database writes or migrations</span>
             </div>
             <h2>{BACKEND.contract.name}</h2>
-            <p>
-              Read-only endpoints for the variance table and drawer, plus one acknowledge action. Thresholds come from the
-              accepted spec revision, never from the client.
-            </p>
+            <p>{T.desc}</p>
             <table className="sp-tbl">
               <thead>
                 <tr>
@@ -228,7 +239,7 @@ export function BackendWorkArea(props: { onOpenDelivery?: () => void } = {}) {
                 ))}
               </tbody>
             </table>
-            <h3>Entity VarianceAlert · r1 accepted</h3>
+            <h3>{T.entity}</h3>
             <div className="sp-kv">
               {BACKEND.entity.map(([k, v]) => (
                 <Fragment key={k}>
@@ -265,10 +276,7 @@ export function BackendWorkArea(props: { onOpenDelivery?: () => void } = {}) {
                 Upstream change
                 <Pill tone="warn" label="Needs review" />
               </div>
-              <p>
-                Spec r14 changed R-DASH-014 from 5% to 3%. The contract and 1 test were marked for review; r13 and its
-                evidence are kept.
-              </p>
+              <p>{T.change}</p>
               <Btn
                 label="Open the diff"
                 cls="ink"

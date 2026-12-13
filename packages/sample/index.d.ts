@@ -914,7 +914,39 @@ export interface SampleDemoDesign {
   inspector: { pill: string; edited: string; task: [string, string, string, PillTuple]; ac: [string, string] };
   ready: { tone: PillTone; label: string; text: string };
 }
-export interface SampleDemoProject { PROJECT: SampleProject; STAGES: SampleStage[]; USAGE: SampleUsage; design: SampleDemoDesign }
+/** The words a stage's board writes in place (chat, banners, inspector), for one demo. Meranti Yard's live in the work areas. */
+export interface SampleDemoStageText {
+  planning: { ask: string; reply: string; card: string; oq: [string, string] };
+  spec: { ask: string; grill: string; terms: [string, string][]; adr: string; own: { title: string; desc: string } };
+  backend: { ask: string; reply: string; tabs: [string, string]; banner: string; desc: string; entity: string; change: string };
+  testing: {
+    build: string;
+    ask: string;
+    reply: [string, string, string];
+    fnd: { scope: string; ev: [string, string, string][]; follow: string };
+    decisions: [string, string][];
+  };
+}
+/** A demo's own exports, in the shapes of Meranti Yard's (they replace those exports inside the demo's project). */
+export interface SampleDemoSample {
+  GAPA_LOG: SampleDecisionLogEntry[];
+  GAPA_OPEN: SampleOpenQuestion[];
+  GAPA_KIT: SampleDecisionLogEntry;
+  GAPA_NOBASIS: SampleNoBasis;
+  CTX_BACKEND: ContextItem[];
+  BACKEND: SampleBackend;
+  GAPD_REVIEW: unknown;
+  GAPD_CTX: ContextItem[];
+  SKL_GLOSS: SampleSkillGlossRow[];
+}
+export interface SampleDemoProject {
+  PROJECT: SampleProject;
+  STAGES: SampleStage[];
+  USAGE: SampleUsage;
+  design: SampleDemoDesign;
+  sample: SampleDemoSample;
+  text: SampleDemoStageText;
+}
 export declare const DEMO_PROJECTS: Record<string, SampleDemoProject>;
 /** Every fictional project id: meranti-yard first, meranti-live, then each demo card (item 92 samples-only scope). */
 export declare const SAMPLE_PROJECT_IDS: string[];

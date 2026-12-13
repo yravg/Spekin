@@ -267,5 +267,559 @@
    "label": "Ready",
    "text": "F-04 draft waits for review. Six frames are accepted and built; Integration is wiring the reminders."
   }
+ },
+ "sample": {
+  "GAPA_LOG": [
+   {
+    "id": "D-001",
+    "q": "Q-01",
+    "qt": "Who reads it first?",
+    "dec": "Permit officer",
+    "alts": [
+     "Site manager",
+     "HSE lead",
+     "Legal"
+    ],
+    "by": "Rina (sample)",
+    "at": "28 Nov 09:01",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Problem"
+   },
+   {
+    "id": "D-002",
+    "q": "Q-02",
+    "qt": "How long should this take?",
+    "dec": "2 weeks, one small team",
+    "alts": [
+     "1 week",
+     "5 weeks"
+    ],
+    "by": "Rina (sample)",
+    "at": "28 Nov 09:03",
+    "how": "Edited recommendation",
+    "kind": "Interview",
+    "field": "Appetite"
+   },
+   {
+    "id": "D-003",
+    "q": "Q-03",
+    "qt": "When does the first reminder go out?",
+    "dec": "30 days before expiry",
+    "alts": [
+     "14 days",
+     "60 days",
+     "Set per permit type"
+    ],
+    "by": "Rina (sample)",
+    "at": "28 Nov 09:06",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Solution"
+   }
+  ],
+  "GAPA_OPEN": [
+   {
+    "id": "OQ-01",
+    "q": "Q-04",
+    "qt": "Who renews a permit when the owner is away?",
+    "at": "28 Nov 09:08",
+    "where": "Spec section 2, open questions"
+   }
+  ],
+  "GAPA_KIT": {
+   "id": "D-004",
+   "q": "PLAN-01",
+   "qt": "Which design kit does the plan use?",
+   "dec": "yravg UI (default)",
+   "alts": [
+    "shadcn/ui as shipped",
+    "A custom kit"
+   ],
+   "by": "Rina (sample)",
+   "at": "28 Nov 11:20",
+   "how": "Accepted default",
+   "kind": "Kit"
+  },
+  "GAPA_NOBASIS": {
+   "text": "Reminders are also sent to the site manager",
+   "where": "Spec section 3, Detailed layer",
+   "note": "No decision-log entry and no pack source. Confirm or remove."
+  },
+  "CTX_BACKEND": [
+   [
+    "server",
+    "API contract · permit reminders",
+    "r2"
+   ],
+   [
+    "db",
+    "Entity PermitReminder",
+    "r1"
+   ],
+   [
+    "req",
+    "R-PRM-031",
+    "r22"
+   ]
+  ],
+  "BACKEND": {
+   "contract": {
+    "name": "API contract: permit reminders",
+    "rev": "r2"
+   },
+   "endpoints": [
+    [
+     "GET",
+     "/sites/{id}/permit-reminders",
+     "R-PRM-031",
+     "Viewer",
+     [
+      "warn",
+      "Needs review"
+     ]
+    ],
+    [
+     "POST",
+     "/permit-reminders/{id}/snooze",
+     "R-PRM-036",
+     "Editor",
+     [
+      "acc",
+      "Proposal"
+     ]
+    ],
+    [
+     "GET",
+     "/permits/{id}/letters",
+     "R-PRM-033",
+     "Viewer",
+     [
+      "ok",
+      "Accepted"
+     ]
+    ]
+   ],
+   "entity": [
+    [
+     "id",
+     "uuid"
+    ],
+    [
+     "permit_id",
+     "BP-01 … BP-48"
+    ],
+    [
+     "expires_on",
+     "date"
+    ],
+    [
+     "days_left",
+     "int"
+    ],
+    [
+     "rule_rev",
+     "spec revision, e.g. r22"
+    ],
+    [
+     "snoozed_by",
+     "user id, nullable"
+    ]
+   ],
+   "ready": [
+    [
+     "ok",
+     "Entities",
+     "Accepted r1"
+    ],
+    [
+     "warn",
+     "API contract",
+     "Needs review"
+    ],
+    [
+     "bad",
+     "Auth and permissions",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Migration proposal 0007",
+     "Draft"
+    ],
+    [
+     "bad",
+     "Rollback notes",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Evidence for pinned build",
+     "None yet"
+    ]
+   ],
+   "checks": [
+    [
+     "off",
+     "Reminder sent 30 days before expiry",
+     [
+      "mute",
+      "Untested"
+     ]
+    ],
+    [
+     "on",
+     "Lead time read from accepted spec r22",
+     [
+      "ok",
+      "Passed · fixture"
+     ]
+    ],
+    [
+     "off",
+     "No reminder for BP-21 at 180 days",
+     [
+      "bad",
+      "No evidence"
+     ]
+    ]
+   ]
+  },
+  "GAPD_REVIEW": {
+   "rev": "r22",
+   "build": "build 0377 · branch inc-3-reminders",
+   "at": "28 Nov 10:52",
+   "reviewer": "Independent review run RUN-0418",
+   "evidence": [
+    [
+     "repo",
+     "Repository snapshot",
+     "inc-3-reminders @ 7c2e4a9",
+     "ok",
+     "Read"
+    ],
+    [
+     "server",
+     "Pinned build",
+     "build 0377",
+     "ok",
+     "Read"
+    ],
+    [
+     "check",
+     "Test run",
+     "27 passed · 2 failed · 3 not run",
+     "warn",
+     "Partial"
+    ],
+    [
+     "doc",
+     "Standards set",
+     "SD-01 to SD-09 (accepted)",
+     "ok",
+     "Read"
+    ]
+   ],
+   "missing": [
+    [
+     "E2E run on build 0377",
+     "Not uploaded. R-PRM-036 cannot be shown met."
+    ],
+    [
+     "Security scan report",
+     "Not connected. Authorization risk stays open."
+    ]
+   ],
+   "spec": [
+    [
+     "R-PRM-031",
+     "Remind the owner 30 days before expiry",
+     "met",
+     "T-212 · AC passed on build 0377"
+    ],
+    [
+     "R-PRM-033",
+     "Attach the agency letter to each permit",
+     "met",
+     "Both criteria passed"
+    ],
+    [
+     "R-PRM-034",
+     "Export the permit register",
+     "unmet",
+     "AC-034.1 failed: CSV drops the expiry date"
+    ],
+    [
+     "R-PRM-036",
+     "Second reminder at 7 days",
+     "missing",
+     "No run on build 0377"
+    ],
+    [
+     "R-PRM-038",
+     "Empty state when nothing is due",
+     "untested",
+     "No test defined"
+    ]
+   ],
+   "specCounts": {
+    "met": 2,
+    "unmet": 1,
+    "untested": 1,
+    "missing": 1
+   },
+   "std": [
+    [
+     "SD-03",
+     "Accessible names on icon buttons",
+     "passed",
+     "Checked on 12 controls"
+    ],
+    [
+     "SD-05",
+     "Dates shown as day month year",
+     "failed",
+     "Expiry column shows month/day"
+    ],
+    [
+     "SD-07",
+     "Contrast of status text",
+     "passed",
+     "Checked on 6 states"
+    ],
+    [
+     "SD-08",
+     "Secrets by name only",
+     "untested",
+     "No scan connected"
+    ]
+   ],
+   "stdCounts": {
+    "passed": 2,
+    "failed": 1,
+    "untested": 1,
+    "missing": 0
+   },
+   "findings": [
+    [
+     "FND-01",
+     "R-PRM-034",
+     "CSV drops the expiry date",
+     "High",
+     "Expiry table",
+     "Unmet",
+     "bad"
+    ],
+    [
+     "FND-02",
+     "SD-05",
+     "Expiry shown month first",
+     "Medium",
+     "Expiry table",
+     "Failed",
+     "bad"
+    ],
+    [
+     "FND-03",
+     "R-PRM-036",
+     "No evidence on build 0377",
+     "High",
+     "Second reminder",
+     "Evidence missing",
+     "mute"
+    ],
+    [
+     "FND-04",
+     "R-PRM-038",
+     "No test for the empty state",
+     "Low",
+     "Expiry table",
+     "Untested",
+     "warn"
+    ]
+   ],
+   "risk": [
+    [
+     "Authorization and security",
+     "warn",
+     "Snooze route has no role check in the contract.",
+     "Decide: who may snooze a reminder?"
+    ],
+    [
+     "Reversibility",
+     "ok",
+     "Reminders are read-only; snooze can be undone.",
+     "No decision needed"
+    ],
+    [
+     "Data and tenant exposure",
+     "ok",
+     "Rules read from spec r22, per project.",
+     "No decision needed"
+    ],
+    [
+     "External effects",
+     "warn",
+     "A reminder e-mail goes to the permit owner.",
+     "No decision needed"
+    ],
+    [
+     "Migration",
+     "warn",
+     "Migration 0007 adds a table; no rollback script yet.",
+     "Decide: rollback plan"
+    ],
+    [
+     "Monetary impact",
+     "bad",
+     "A missed hot-work renewal could stop the site for a day.",
+     "Decide: block release?"
+    ]
+   ],
+   "proposals": [
+    [
+     "T-231",
+     "Keep the expiry date in the CSV",
+     "R-PRM-034",
+     "FND-01"
+    ],
+    [
+     "T-232",
+     "Show dates as day month year",
+     "SD-05",
+     "FND-02"
+    ],
+    [
+     "T-233",
+     "Add a test for the empty state",
+     "R-PRM-038",
+     "FND-04"
+    ]
+   ]
+  },
+  "GAPD_CTX": [
+   [
+    "doc",
+    "Spec r22",
+    "r22"
+   ],
+   [
+    "req",
+    "R-PRM-031",
+    "r22"
+   ],
+   [
+    "server",
+    "build 0377",
+    "pinned"
+   ]
+  ],
+  "SKL_GLOSS": [
+   [
+    "Permit",
+    "izin",
+    "Written leave from an agency to do one kind of work.",
+    "proposed"
+   ],
+   [
+    "Renewal",
+    "perpanjangan",
+    "A new permit before the old one expires.",
+    "proposed"
+   ],
+   [
+    "Issuer",
+    "penerbit",
+    "The agency that signs the permit.",
+    "accepted"
+   ],
+   [
+    "Expiry",
+    "masa berlaku",
+    "The last day the permit is valid.",
+    "accepted"
+   ]
+  ]
+ },
+ "text": {
+  "planning": {
+   "ask": "Why did we pick 30 days?",
+   "reply": "D-003 (28 Nov 09:06): you accepted 30 days from four answers offered. It answers Q-03 and feeds the pitch Solution.",
+   "card": "30 days before expiry",
+   "oq": [
+    "Stand-in renewer",
+    "Skipped at Q-04"
+   ]
+  },
+  "spec": {
+   "ask": "Which skills should I use to write the spec for permit reminders?",
+   "grill": "/grill Reminder drawer for permits due in 30 days",
+   "terms": [
+    [
+     "Permit",
+     "izin"
+    ],
+    [
+     "Renewal",
+     "perpanjangan"
+    ]
+   ],
+   "adr": "Lead time is set per permit type",
+   "own": {
+    "title": "Bakau permit words",
+    "desc": "Our own wording for permits: issuer, expiry, renewal, in English and Bahasa."
+   }
+  },
+  "backend": {
+   "ask": "Check this contract against the new rule: 30 days before expiry.",
+   "reply": "The GET endpoint reads the rule from spec r22, so it follows it. Two criteria lack evidence.",
+   "tabs": [
+    "API contract · permit reminders",
+    "Entity PermitReminder"
+   ],
+   "banner": "Spec r22 changed R-PRM-031 (14 days → 30 days). 2 endpoints and 1 test are linked.",
+   "desc": "Read-only endpoints for the expiry table and reminder drawer, plus one snooze action. Lead times come from the accepted spec revision, never from the client.",
+   "entity": "Entity PermitReminder · r1 accepted",
+   "change": "Spec r22 changed R-PRM-031 (14 days → 30 days). The contract and 1 test were marked for review; the earlier revision and its evidence are kept."
+  },
+  "testing": {
+   "build": "build 0377",
+   "ask": "Review build 0377 against spec r22.",
+   "reply": [
+    "Read 3 of 4 inputs. ",
+    "1 requirement unmet, 1 untested, 1 without evidence.",
+    " I could not read an end-to-end run, so R-PRM-036 is not shown as met."
+   ],
+   "fnd": {
+    "scope": "Standards finding · Medium · Expiry table",
+    "ev": [
+     [
+      "E-114",
+      "Screenshot of Expires column",
+      "build 0377 · 28 Nov 11:20"
+     ],
+     [
+      "E-115",
+      "Rendered DOM of expiry table",
+      "Month first in 4 of 4 rows"
+     ]
+    ],
+    "follow": "Show dates as day month year"
+   },
+   "decisions": [
+    [
+     "Who may snooze a reminder?",
+     "Authorization · owner: Rina (sample)"
+    ],
+    [
+     "Rollback plan for migration 0007",
+     "Migration · owner: Rina (sample)"
+    ],
+    [
+     "Block release over the missed BP-07 reminder?",
+     "Monetary impact · owner: Rina (sample)"
+    ]
+   ]
+  }
  }
 }

@@ -72,7 +72,9 @@ ${recent}
   };
   const card = (p, o = {}) => {
     const n = p.stages.filter((s) => s === 'ok').length;
-    const corner = o.gone
+    const corner = o.demo
+      ? ''
+      : o.gone
       ? `<div class="int-gone">${gi('trash', 14)}Deleted ${DEL.at}${B('Restore', { cls: 'ink', sm: true, does: `Restores ${p.name} with its specs, boards and history; it returns to the list in its last-opened place`, f: 'F134' })}</div>`
       : IB('more', `Actions for ${p.name}`, { does: p.role === 'Viewer' ? 'Opens the card menu: Open only, because you are a viewer on this project' : 'Opens the card menu: Open, Rename, Archive, Delete (owner only)', f: 'F135' });
     return `<article class="int-card${o.gone ? ' gone' : ''}"><div class="int-thw"><button type="button" class="int-th" data-does="Opens ${p.name} at ${p.now}; its tabs, zoom and selection come back" data-feature="F126">${thumbs[p.thumb]()}</button>${corner}</div>
@@ -292,6 +294,18 @@ ${pastedBar}`, '2 references · 1 pasted preview');
     t2: note('<b>Paste with nothing selected</b> places the preview at the centre of the view; with a frame selected it lands beside it.', 'left:716px;top:800px;max-width:330px'),
   };
 
+  // S73 Samples-only Home (13 Dec 2026, item 92 follow-up): a person with read-only access to the samples sees the
+  // Demo projects strip only: no composer, no New project, no Link a folder, nothing that names or counts a real
+  // project. Each card opens its own demo at /p/<id>/design.
+  const samplesRail = `<nav class="int-rail isnew" aria-label="Spekin" data-feature="F681">${NT}
+<button type="button" class="int-nav" aria-current="page" data-does="Opens Home: the demo projects" data-feature="F681">${gi('home', 16)}Home</button>
+<p class="int-rempty">Samples only. You can open the demo projects; nothing you do is saved.</p>
+</nav>`;
+  const samplesMain = `<section class="int-main" aria-label="Home"><div class="int-strip isnew" data-demos="" data-feature="F682">${NT}<div class="int-sh"><b>Demo projects</b></div><div class="int-grid">${P.map((p) => card(p, { demo: true })).join('')}</div></div></section>`;
+  const vSamples = `<div class="int-app"><header class="sp-top"><span class="sp-mark" aria-hidden="true">S</span><span class="int-crumb">Demo projects</span><span class="sp-fill"></span></header><div class="int-body">${samplesRail}${samplesMain}</div></div>`
+    + note('<b>Samples only</b>: the rail has Home and nothing else. No New project, no Link a folder, no recent list and no count of real projects.', 'left:12px;top:560px;max-width:200px')
+    + note('<b>Click a demo card</b>: that demo opens at its own /p/&lt;id&gt;/design with its own data in every stage. Real projects answer 403.', 'left:352px;top:792px;max-width:330px');
+
   const vHome = win27('home', homeMain) + N.h1 + N.h2 + N.h3 + N.h4;
   const vAll = win27('projects', allMain()) + N.a1 + N.a2 + N.a3;
   const vSwitch = win27('projects', allMain()) + scrim + palette + N.p1 + N.p2 + N.p3;
@@ -428,6 +442,31 @@ ${pastedBar}`, '2 references · 1 pasted preview');
           { img: 'od-design-canvas.png', cap: '<b>OpenDesign canvas.</b> An import entry in the bottom tool bar and Ask on select. Spekin adds the panel with limits and status.' },
           { img: 'od-todo-progress.png', cap: '<b>OpenDesign chat.</b> Status cards with checklist steps. Spekin’s style job card follows this.' },
         ],
+      },
+    },
+    {
+      file: 'S73-samples-home', code: 'S73', tier: 'START', name: 'Samples-only Home: the demo projects, read only',
+      ext: 'New (13 Dec 2026, item 92 follow-up). A person whose access is Samples only (S62) lands here instead of S27: the Demo projects strip of S27, all seven cards, and nothing else. Built from the S27 card and strip, no new pattern.',
+      lives: 'Spekin live mode · / (and /spekin) for a signed-in samples-only person; sample mode: /?as=samples. Each card opens /p/<id>/design.',
+      reuses: [['S27', 'S27-projects'], ['S62', 'S62-sign-in-gate']],
+      views: [
+        { id: 'home', label: 'Samples only', html: vSamples, entry: 'Sign in as a samples-only person (People and access > Samples only) > /. Sample mode: /?as=samples.', data: 'sample/parts/intake.mjs → INTAKE_PROJECTS (all seven demos); sample/parts/demos.mjs → SAMPLE_PROJECT_IDS.' },
+      ],
+      side: {
+        must: [
+          'Shows the Demo projects strip only: the seven demo cards of S27, each with its stage marks.',
+          'Names and counts no real project: no Recent list, no Projects count, no composer, no New project, no Link a folder, no card menu.',
+          'A card opens that demo at /p/<id>/design, in the same S35 layout with its own data in every stage.',
+          'The server still refuses every real-project API for this person (403 samples_only); this page reads nothing from it.',
+        ],
+        motion: [
+          ['Card arrival', 'Same as S27: thumbnails fade in 220 ms, 40 ms apart. Reduce Motion shows them at once.'],
+        ],
+        stories: [
+          ['F681', 'new', 'Samples-only rail: Home only, with a note that access is read-only (item 92).', 'Item 92'],
+          ['F682', 'new', 'Demo projects strip: the seven demo cards, no card menu; each opens its own demo (item 92, bug 13 Dec 2026).', 'Item 92'],
+        ],
+        where: '<span><b>Route:</b> <code>/</code> for a samples-only person (the gate sends <code>/</code> here, not to a project); sample mode <code>/?as=samples</code>.</span><span><b>Gate:</b> <code>apps/web/gateway/tailnet-gate.ts</code> lets the page and the app code through; every <code>/api</code> read of a real project stays 403.</span><span><b>Registry:</b> S73 in <code>screens.ts</code> and <code>screens.lock.json</code>.</span>',
       },
     },
   ];

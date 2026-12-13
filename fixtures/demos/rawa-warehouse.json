@@ -267,5 +267,559 @@
    "label": "Ready",
    "text": "F-04 draft waits for review. The count sheet is built; Backend has one contract to review."
   }
+ },
+ "sample": {
+  "GAPA_LOG": [
+   {
+    "id": "D-001",
+    "q": "Q-01",
+    "qt": "Who reads it first?",
+    "dec": "Stock controller",
+    "alts": [
+     "Warehouse lead",
+     "Purchasing",
+     "Finance"
+    ],
+    "by": "Dimas (sample)",
+    "at": "17 Nov 09:01",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Problem"
+   },
+   {
+    "id": "D-002",
+    "q": "Q-02",
+    "qt": "How long should this take?",
+    "dec": "3 weeks, one small team",
+    "alts": [
+     "1 week",
+     "6 weeks"
+    ],
+    "by": "Dimas (sample)",
+    "at": "17 Nov 09:03",
+    "how": "Edited recommendation",
+    "kind": "Interview",
+    "field": "Appetite"
+   },
+   {
+    "id": "D-003",
+    "q": "Q-03",
+    "qt": "When does a bin need a recount?",
+    "dec": "Difference over 2% of system stock",
+    "alts": [
+     "Over 1%",
+     "Over 5%",
+     "Set per item class"
+    ],
+    "by": "Dimas (sample)",
+    "at": "17 Nov 09:06",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Solution"
+   }
+  ],
+  "GAPA_OPEN": [
+   {
+    "id": "OQ-01",
+    "q": "Q-04",
+    "qt": "Who signs off a recount at night?",
+    "at": "17 Nov 09:08",
+    "where": "Spec section 2, open questions"
+   }
+  ],
+  "GAPA_KIT": {
+   "id": "D-004",
+   "q": "PLAN-01",
+   "qt": "Which design kit does the plan use?",
+   "dec": "yravg UI (default)",
+   "alts": [
+    "shadcn/ui as shipped",
+    "A custom kit"
+   ],
+   "by": "Dimas (sample)",
+   "at": "17 Nov 11:20",
+   "how": "Accepted default",
+   "kind": "Kit"
+  },
+  "GAPA_NOBASIS": {
+   "text": "Recount sheets print automatically",
+   "where": "Spec section 3, Detailed layer",
+   "note": "No decision-log entry and no pack source. Confirm or remove."
+  },
+  "CTX_BACKEND": [
+   [
+    "server",
+    "API contract · recount requests",
+    "r2"
+   ],
+   [
+    "db",
+    "Entity RecountRequest",
+    "r1"
+   ],
+   [
+    "req",
+    "R-STK-014",
+    "r11"
+   ]
+  ],
+  "BACKEND": {
+   "contract": {
+    "name": "API contract: recount requests",
+    "rev": "r2"
+   },
+   "endpoints": [
+    [
+     "GET",
+     "/warehouses/{id}/recounts",
+     "R-STK-014",
+     "Viewer",
+     [
+      "warn",
+      "Needs review"
+     ]
+    ],
+    [
+     "POST",
+     "/recounts/{id}/sign-off",
+     "R-STK-017",
+     "Editor",
+     [
+      "acc",
+      "Proposal"
+     ]
+    ],
+    [
+     "GET",
+     "/bins/{id}/lines",
+     "R-STK-012",
+     "Viewer",
+     [
+      "ok",
+      "Accepted"
+     ]
+    ]
+   ],
+   "entity": [
+    [
+     "id",
+     "uuid"
+    ],
+    [
+     "bin",
+     "A-01 … C-40"
+    ],
+    [
+     "diff_pct",
+     "decimal(5,2)"
+    ],
+    [
+     "counted_by",
+     "user id"
+    ],
+    [
+     "rule_rev",
+     "spec revision, e.g. r11"
+    ],
+    [
+     "signed_by",
+     "user id, nullable"
+    ]
+   ],
+   "ready": [
+    [
+     "ok",
+     "Entities",
+     "Accepted r1"
+    ],
+    [
+     "warn",
+     "API contract",
+     "Needs review"
+    ],
+    [
+     "bad",
+     "Auth and permissions",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Migration proposal 0007",
+     "Draft"
+    ],
+    [
+     "bad",
+     "Rollback notes",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Evidence for pinned build",
+     "None yet"
+    ]
+   ],
+   "checks": [
+    [
+     "off",
+     "Recount asked for A-04 at −4.3%",
+     [
+      "mute",
+      "Untested"
+     ]
+    ],
+    [
+     "on",
+     "Threshold read from accepted spec r11",
+     [
+      "ok",
+      "Passed · fixture"
+     ]
+    ],
+    [
+     "off",
+     "No recount for C-11 at +0.3%",
+     [
+      "bad",
+      "No evidence"
+     ]
+    ]
+   ]
+  },
+  "GAPD_REVIEW": {
+   "rev": "r11",
+   "build": "build 0256 · branch inc-2-cycle-counts",
+   "at": "17 Nov 10:52",
+   "reviewer": "Independent review run RUN-0418",
+   "evidence": [
+    [
+     "repo",
+     "Repository snapshot",
+     "inc-2-cycle-counts @ 7c2e4a9",
+     "ok",
+     "Read"
+    ],
+    [
+     "server",
+     "Pinned build",
+     "build 0256",
+     "ok",
+     "Read"
+    ],
+    [
+     "check",
+     "Test run",
+     "27 passed · 2 failed · 3 not run",
+     "warn",
+     "Partial"
+    ],
+    [
+     "doc",
+     "Standards set",
+     "SD-01 to SD-09 (accepted)",
+     "ok",
+     "Read"
+    ]
+   ],
+   "missing": [
+    [
+     "E2E run on build 0256",
+     "Not uploaded. R-STK-017 cannot be shown met."
+    ],
+    [
+     "Security scan report",
+     "Not connected. Authorization risk stays open."
+    ]
+   ],
+   "spec": [
+    [
+     "R-STK-014",
+     "Ask for a recount over 2% difference",
+     "met",
+     "T-212 · AC passed on build 0256"
+    ],
+    [
+     "R-STK-012",
+     "Count by bin, one line per item",
+     "met",
+     "Both criteria passed"
+    ],
+    [
+     "R-STK-015",
+     "Export the count sheet",
+     "unmet",
+     "AC-015.1 failed: CSV drops the bin column"
+    ],
+    [
+     "R-STK-017",
+     "Supervisor signs off each recount",
+     "missing",
+     "No run on build 0256"
+    ],
+    [
+     "R-STK-019",
+     "Empty state when every bin matches",
+     "untested",
+     "No test defined"
+    ]
+   ],
+   "specCounts": {
+    "met": 2,
+    "unmet": 1,
+    "untested": 1,
+    "missing": 1
+   },
+   "std": [
+    [
+     "SD-03",
+     "Accessible names on icon buttons",
+     "passed",
+     "Checked on 12 controls"
+    ],
+    [
+     "SD-05",
+     "Quantities shown with thousands separators",
+     "failed",
+     "System column shows 3400"
+    ],
+    [
+     "SD-07",
+     "Contrast of status text",
+     "passed",
+     "Checked on 6 states"
+    ],
+    [
+     "SD-08",
+     "Secrets by name only",
+     "untested",
+     "No scan connected"
+    ]
+   ],
+   "stdCounts": {
+    "passed": 2,
+    "failed": 1,
+    "untested": 1,
+    "missing": 0
+   },
+   "findings": [
+    [
+     "FND-01",
+     "R-STK-015",
+     "CSV drops the bin column",
+     "High",
+     "Count sheet",
+     "Unmet",
+     "bad"
+    ],
+    [
+     "FND-02",
+     "SD-05",
+     "Quantities without separators",
+     "Medium",
+     "Count sheet",
+     "Failed",
+     "bad"
+    ],
+    [
+     "FND-03",
+     "R-STK-017",
+     "No evidence on build 0256",
+     "High",
+     "Supervisor sign-off",
+     "Evidence missing",
+     "mute"
+    ],
+    [
+     "FND-04",
+     "R-STK-019",
+     "No test for the empty state",
+     "Low",
+     "Count sheet",
+     "Untested",
+     "warn"
+    ]
+   ],
+   "risk": [
+    [
+     "Authorization and security",
+     "warn",
+     "Sign-off route has no role check in the contract.",
+     "Decide: who may sign off a recount?"
+    ],
+    [
+     "Reversibility",
+     "ok",
+     "Recounts are read-only; a sign-off can be undone.",
+     "No decision needed"
+    ],
+    [
+     "Data and tenant exposure",
+     "ok",
+     "Rules read from spec r11, per project.",
+     "No decision needed"
+    ],
+    [
+     "External effects",
+     "ok",
+     "Nothing is sent to the ERP.",
+     "No decision needed"
+    ],
+    [
+     "Migration",
+     "warn",
+     "Migration 0007 adds a table; no rollback script yet.",
+     "Decide: rollback plan"
+    ],
+    [
+     "Monetary impact",
+     "bad",
+     "A missed recount could hide 18 bags of cement short on A-04.",
+     "Decide: block release?"
+    ]
+   ],
+   "proposals": [
+    [
+     "T-231",
+     "Keep the bin column in the CSV",
+     "R-STK-015",
+     "FND-01"
+    ],
+    [
+     "T-232",
+     "Show quantities with separators",
+     "SD-05",
+     "FND-02"
+    ],
+    [
+     "T-233",
+     "Add a test for the empty state",
+     "R-STK-019",
+     "FND-04"
+    ]
+   ]
+  },
+  "GAPD_CTX": [
+   [
+    "doc",
+    "Spec r11",
+    "r11"
+   ],
+   [
+    "req",
+    "R-STK-014",
+    "r11"
+   ],
+   [
+    "server",
+    "build 0256",
+    "pinned"
+   ]
+  ],
+  "SKL_GLOSS": [
+   [
+    "Bin",
+    "rak",
+    "One shelf place that holds one item.",
+    "proposed"
+   ],
+   [
+    "Cycle count",
+    "hitung berkala",
+    "Counting part of the stock each week.",
+    "proposed"
+   ],
+   [
+    "Recount",
+    "hitung ulang",
+    "A second count when the first is off.",
+    "accepted"
+   ],
+   [
+    "Diff",
+    "selisih",
+    "Counted minus system stock for a bin.",
+    "accepted"
+   ]
+  ]
+ },
+ "text": {
+  "planning": {
+   "ask": "Why did we pick 2%?",
+   "reply": "D-003 (17 Nov 09:06): you accepted 2% from four answers offered. It answers Q-03 and feeds the pitch Solution.",
+   "card": "Difference over 2% of system stock",
+   "oq": [
+    "Night sign-off",
+    "Skipped at Q-04"
+   ]
+  },
+  "spec": {
+   "ask": "Which skills should I use to write the spec for recount requests?",
+   "grill": "/grill Recount drawer for bins more than 2% off",
+   "terms": [
+    [
+     "Bin",
+     "rak"
+    ],
+    [
+     "Cycle count",
+     "hitung berkala"
+    ]
+   ],
+   "adr": "Recount threshold is set per item class",
+   "own": {
+    "title": "Rawa stock words",
+    "desc": "Our own wording for stock counts: bin, cycle count, recount, in English and Bahasa."
+   }
+  },
+  "backend": {
+   "ask": "Check this contract against the new rule: difference over 2% of system stock.",
+   "reply": "The GET endpoint reads the rule from spec r11, so it follows it. Two criteria lack evidence.",
+   "tabs": [
+    "API contract · recount requests",
+    "Entity RecountRequest"
+   ],
+   "banner": "Spec r11 changed R-STK-014 (5% → 2%). 2 endpoints and 1 test are linked.",
+   "desc": "Read-only endpoints for the count sheet and recount drawer, plus one sign-off action. The threshold comes from the accepted spec revision, never from the client.",
+   "entity": "Entity RecountRequest · r1 accepted",
+   "change": "Spec r11 changed R-STK-014 (5% → 2%). The contract and 1 test were marked for review; the earlier revision and its evidence are kept."
+  },
+  "testing": {
+   "build": "build 0256",
+   "ask": "Review build 0256 against spec r11.",
+   "reply": [
+    "Read 3 of 4 inputs. ",
+    "1 requirement unmet, 1 untested, 1 without evidence.",
+    " I could not read an end-to-end run, so R-STK-017 is not shown as met."
+   ],
+   "fnd": {
+    "scope": "Standards finding · Medium · Count sheet",
+    "ev": [
+     [
+      "E-114",
+      "Screenshot of System column",
+      "build 0256 · 17 Nov 11:20"
+     ],
+     [
+      "E-115",
+      "Rendered DOM of count sheet",
+      "No separator in 4 of 4 rows"
+     ]
+    ],
+    "follow": "Show quantities with separators"
+   },
+   "decisions": [
+    [
+     "Who may sign off a recount?",
+     "Authorization · owner: Dimas (sample)"
+    ],
+    [
+     "Rollback plan for migration 0007",
+     "Migration · owner: Dimas (sample)"
+    ],
+    [
+     "Block release over the missed A-04 recount?",
+     "Monetary impact · owner: Dimas (sample)"
+    ]
+   ]
+  }
  }
 }

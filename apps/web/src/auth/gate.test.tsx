@@ -72,9 +72,12 @@ describe('S62 sign-in gate', () => {
 
   it('readMe: no gate in front means signed in; the gate’s answer is read', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 404 })));
-    expect(await readMe()).toEqual({ signedIn: true, reason: null });
+    expect(await readMe()).toEqual({ signedIn: true, reason: null, scope: 'full' });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ signedIn: false, reason: 'code' }), { status: 200 })));
-    expect(await readMe()).toEqual({ signedIn: false, reason: 'code' });
+    expect(await readMe()).toEqual({ signedIn: false, reason: 'code', scope: 'full' });
+    // Item 92 / S73: the gate's scope reaches the app; only samples narrows, anything else reads as full.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ signedIn: true, email: 'bot@x.io', scope: 'samples' }), { status: 200 })));
+    expect(await readMe()).toEqual({ signedIn: true, reason: null, scope: 'samples' });
   });
 });
 

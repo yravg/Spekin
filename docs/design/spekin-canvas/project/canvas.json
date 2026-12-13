@@ -96,9 +96,17 @@
    "title": "S28 · Reference intake: drop, pick, paste screenshots",
    "is_interactive": true
   },
+  "S73-samples-home.dc.html": {
+   "x": 0,
+   "y": 39076,
+   "w": 1900,
+   "h": 1500,
+   "title": "S73 · Samples-only Home: the demo projects, read only",
+   "is_interactive": true
+  },
   "S29-frames-canvas.dc.html": {
    "x": 0,
-   "y": 39376,
+   "y": 40996,
    "w": 1900,
    "h": 4307,
    "title": "S29 · Frames canvas: board, frames, prompt bar and jobs",
@@ -106,7 +114,7 @@
   },
   "S31-alternatives.dc.html": {
    "x": 2020,
-   "y": 39376,
+   "y": 40996,
    "w": 1900,
    "h": 3553,
    "title": "S31 · Alternatives: takes stack and compare with the baseline",
@@ -114,7 +122,7 @@
   },
   "S07-spec-depth.dc.html": {
    "x": 0,
-   "y": 44103,
+   "y": 45723,
    "w": 1900,
    "h": 3034,
    "title": "S07 · Spec document at every depth",
@@ -122,7 +130,7 @@
   },
   "S14-design-system.dc.html": {
    "x": 2020,
-   "y": 44103,
+   "y": 45723,
    "w": 1900,
    "h": 2847,
    "title": "S14 · Design system: kit and GAP register",
@@ -130,7 +138,7 @@
   },
   "S19-adrs-glossary.dc.html": {
    "x": 0,
-   "y": 47257,
+   "y": 48877,
    "w": 1900,
    "h": 2878,
    "title": "S19 · ADRs and glossary",
@@ -138,7 +146,7 @@
   },
   "S15-ticket-board.dc.html": {
    "x": 0,
-   "y": 50555,
+   "y": 52175,
    "w": 1900,
    "h": 3374,
    "title": "S15 · Ticket board: trust-ladder order, slices and locks",
@@ -146,7 +154,7 @@
   },
   "S16-ticket-detail.dc.html": {
    "x": 2020,
-   "y": 50555,
+   "y": 52175,
    "w": 1900,
    "h": 3082,
    "title": "S16 · Ticket detail: criteria and copyable prompt",
@@ -154,7 +162,7 @@
   },
   "S21-canvas-step.dc.html": {
    "x": 0,
-   "y": 54049,
+   "y": 55669,
    "w": 1900,
    "h": 3259,
    "title": "S21 · Canvas step: approval and sandboxed preview",
@@ -162,7 +170,7 @@
   },
   "S30-style-review.dc.html": {
    "x": 0,
-   "y": 57728,
+   "y": 59348,
    "w": 1900,
    "h": 3490,
    "title": "S30 · Style review: tokens learned from references",
@@ -170,7 +178,7 @@
   },
   "S38-genui-panel.dc.html": {
    "x": 2020,
-   "y": 57728,
+   "y": 59348,
    "w": 1900,
    "h": 3973,
    "title": "S38 · Contextual GenUI panel in chat",
@@ -178,7 +186,7 @@
   },
   "S18-review-report.dc.html": {
    "x": 0,
-   "y": 62121,
+   "y": 63741,
    "w": 1900,
    "h": 2895,
    "title": "S18 · Verification and review report",
@@ -186,7 +194,7 @@
   },
   "S20-agent-inbox.dc.html": {
    "x": 2020,
-   "y": 62121,
+   "y": 63741,
    "w": 1900,
    "h": 2702,
    "title": "S20 · Agent inbox",
@@ -194,7 +202,7 @@
   },
   "S25-export.dc.html": {
    "x": 0,
-   "y": 65136,
+   "y": 66756,
    "w": 1900,
    "h": 2658,
    "title": "S25 · Export (Markdown, zip, yravgbuilder)",
@@ -202,7 +210,7 @@
   },
   "S32-targeted-change.dc.html": {
    "x": 0,
-   "y": 68214,
+   "y": 69834,
    "w": 1900,
    "h": 4311,
    "title": "S32 · Targeted change: select a part, instruct, review in place",
@@ -210,7 +218,7 @@
   },
   "S33-review-accept.dc.html": {
    "x": 2020,
-   "y": 68214,
+   "y": 69834,
    "w": 1900,
    "h": 4393,
    "title": "S33 · Review and accept: nitpick pins, stale items and the S08 exact diff",
@@ -218,7 +226,7 @@
   },
   "S34-coding-handoff.dc.html": {
    "x": 0,
-   "y": 73027,
+   "y": 74647,
    "w": 1900,
    "h": 3616,
    "title": "S34 · Coding hand-off",
@@ -226,7 +234,7 @@
   },
   "S37-build-contracts.dc.html": {
    "x": 2020,
-   "y": 73027,
+   "y": 74647,
    "w": 1900,
    "h": 3803,
    "title": "S37 · Build contracts and release readiness",
@@ -234,7 +242,7 @@
   },
   "T02-desktop-1024.dc.html": {
    "x": 0,
-   "y": 77250,
+   "y": 78870,
    "w": 1900,
    "h": 1571,
    "title": "T02 · Desktop at 1024: the same screens in a smaller window",
@@ -242,7 +250,7 @@
   },
   "S36-models-usage.dc.html": {
    "x": 2020,
-   "y": 77250,
+   "y": 78870,
    "w": 1900,
    "h": 5060,
    "title": "S36 · Models and usage: source, local CLI, API key, estimate, ledger and caps",
@@ -250,7 +258,7 @@
   },
   "T01-tablet-phone.dc.html": {
    "x": 0,
-   "y": 82430,
+   "y": 84050,
    "w": 1900,
    "h": 3543,
    "title": "T01 · Tablet and phone: frame list, review and hand off",
@@ -258,7 +266,7 @@
   },
   "S40-skills-library.dc.html": {
    "x": 0,
-   "y": 86393,
+   "y": 88013,
    "w": 1900,
    "h": 3087,
    "title": "S40 · Skills library: free templates, your own copies, GitHub sources that update",
@@ -266,7 +274,7 @@
   },
   "S42-create.dc.html": {
    "x": 0,
-   "y": 89900,
+   "y": 91520,
    "w": 1900,
    "h": 2028,
    "title": "S42 · Create: Home composer, Working directory, kinds",
@@ -274,7 +282,7 @@
   },
   "S43-design-systems.dc.html": {
    "x": 2020,
-   "y": 89900,
+   "y": 91520,
    "w": 1900,
    "h": 1751,
    "title": "S43 · Design systems: your systems, official presets, detail",
@@ -282,7 +290,7 @@
   },
   "S44-plugins.dc.html": {
    "x": 0,
-   "y": 92048,
+   "y": 93668,
    "w": 1900,
    "h": 1732,
    "title": "S44 · Plugins: expert suites, skills, kind filter, Add",
@@ -290,7 +298,7 @@
   },
   "S45-settings-a.dc.html": {
    "x": 2020,
-   "y": 92048,
+   "y": 93668,
    "w": 1900,
    "h": 1870,
    "title": "S45 · Settings (1 of 2): Models & providers, General, Instructions",
@@ -298,7 +306,7 @@
   },
   "S46-settings-b.dc.html": {
    "x": 0,
-   "y": 94038,
+   "y": 95658,
    "w": 1900,
    "h": 1851,
    "title": "S46 · Settings (2 of 2): Memory, Media providers, Spekin MCP, Privacy, About",
@@ -306,7 +314,7 @@
   },
   "S47-community-search.dc.html": {
    "x": 2020,
-   "y": 94038,
+   "y": 95658,
    "w": 1900,
    "h": 1737,
    "title": "S47 · Community, search and the folded rail",
@@ -314,7 +322,7 @@
   },
   "S48-od-1024.dc.html": {
    "x": 0,
-   "y": 96009,
+   "y": 97629,
    "w": 1900,
    "h": 2208,
    "title": "S48 · OpenDesign at 1024: the rail open",
@@ -322,7 +330,7 @@
   },
   "S58-screen-chip-windows.dc.html": {
    "x": 0,
-   "y": 98637,
+   "y": 100257,
    "w": 1900,
    "h": 2115,
    "title": "S58 · Screen chip, favourite star and floating window",
@@ -330,7 +338,7 @@
   },
   "S59-linked-project.dc.html": {
    "x": 0,
-   "y": 101172,
+   "y": 102792,
    "w": 1900,
    "h": 1500,
    "title": "S59 · Linked project: stages, files, tasks and Deployment",
@@ -338,7 +346,7 @@
   },
   "S64-codebase-organiser.dc.html": {
    "x": 2020,
-   "y": 101172,
+   "y": 102792,
    "w": 1900,
    "h": 2198,
    "title": "S64 · Codebase organiser: audit, move plan, apply and rollback",
@@ -346,7 +354,7 @@
   },
   "S49-live-projects.dc.html": {
    "x": 0,
-   "y": 103790,
+   "y": 105410,
    "w": 1900,
    "h": 1903,
    "title": "S49 · Live: Projects home states",
@@ -354,7 +362,7 @@
   },
   "S50-live-project.dc.html": {
    "x": 2020,
-   "y": 103790,
+   "y": 105410,
    "w": 1900,
    "h": 1827,
    "title": "S50 · Live: a project's empty, missing and failed states",
@@ -362,7 +370,7 @@
   },
   "S51-live-design-chat.dc.html": {
    "x": 0,
-   "y": 105813,
+   "y": 107433,
    "w": 1900,
    "h": 1902,
    "title": "S51 · Live: design chat, frame and run states",
@@ -370,7 +378,7 @@
   },
   "S52-live-models.dc.html": {
    "x": 2020,
-   "y": 105813,
+   "y": 107433,
    "w": 1900,
    "h": 1803,
    "title": "S52 · Live: Models and usage states",
@@ -378,7 +386,7 @@
   },
   "S53-live-planning.dc.html": {
    "x": 0,
-   "y": 107835,
+   "y": 109455,
    "w": 1900,
    "h": 1809,
    "title": "S53 · Live: planning run and drafts",
@@ -386,7 +394,7 @@
   },
   "S54-live-element-edit.dc.html": {
    "x": 2020,
-   "y": 107835,
+   "y": 109455,
    "w": 1900,
    "h": 1678,
    "title": "S54 · Live: element edit, takes and review",
@@ -394,7 +402,7 @@
   },
   "S55-live-style.dc.html": {
    "x": 0,
-   "y": 109764,
+   "y": 111384,
    "w": 1900,
    "h": 1858,
    "title": "S55 · Live: references and style",
@@ -402,7 +410,7 @@
   },
   "S56-live-handoff.dc.html": {
    "x": 2020,
-   "y": 109764,
+   "y": 111384,
    "w": 1900,
    "h": 1715,
    "title": "S56 · Live: hand-off and export",
@@ -410,7 +418,7 @@
   },
   "S57-live-devices.dc.html": {
    "x": 0,
-   "y": 111742,
+   "y": 113362,
    "w": 1900,
    "h": 1599,
    "title": "S57 · Live: tablet and phone",
@@ -418,7 +426,7 @@
   },
   "S60-live-stages.dc.html": {
    "x": 0,
-   "y": 113761,
+   "y": 115381,
    "w": 1900,
    "h": 2524,
    "title": "S60 · Live stages 04 to 08 for real projects",
@@ -426,7 +434,7 @@
   },
   "S61-phone-tabs.dc.html": {
    "x": 2020,
-   "y": 113761,
+   "y": 115381,
    "w": 1900,
    "h": 1645,
    "title": "S61 · Phone tabs: Spec, Tickets and Export",
@@ -434,7 +442,7 @@
   },
   "S62-sign-in-gate.dc.html": {
    "x": 0,
-   "y": 116405,
+   "y": 118025,
    "w": 1900,
    "h": 1814,
    "title": "S62 · Sign-in gate: e-mail and code, people and access",
@@ -442,7 +450,7 @@
   },
   "S63-planning-interview.dc.html": {
    "x": 2020,
-   "y": 116405,
+   "y": 118025,
    "w": 1900,
    "h": 2199,
    "title": "S63 · Planning for real projects: the PRD interview",
@@ -461,6 +469,7 @@
   "S06-pitch.dc.html",
   "S27-projects.dc.html",
   "S28-reference-intake.dc.html",
+  "S73-samples-home.dc.html",
   "S29-frames-canvas.dc.html",
   "S31-alternatives.dc.html",
   "S07-spec-depth.dc.html",
@@ -537,98 +546,98 @@
   },
   "t4": {
    "x": 0,
-   "y": 39076,
+   "y": 40696,
    "text": "Frames: board canvas and alternatives",
    "kind": "title1",
    "maxW": 1600
   },
   "t5": {
    "x": 0,
-   "y": 43803,
+   "y": 45423,
    "text": "Living spec: depth, design system, ADRs and glossary",
    "kind": "title1",
    "maxW": 1600
   },
   "t6": {
    "x": 0,
-   "y": 50255,
+   "y": 51875,
    "text": "Build plan: tickets, ticket detail, canvas step",
    "kind": "title1",
    "maxW": 1600
   },
   "t7": {
    "x": 0,
-   "y": 57428,
+   "y": 59048,
    "text": "Style and contextual GenUI",
    "kind": "title1",
    "maxW": 1600
   },
   "t8": {
    "x": 0,
-   "y": 61821,
+   "y": 63441,
    "text": "Delivery: review report, agent inbox, export",
    "kind": "title1",
    "maxW": 1600
   },
   "t9": {
    "x": 0,
-   "y": 67914,
+   "y": 69534,
    "text": "Change: targeted edit and review",
    "kind": "title1",
    "maxW": 1600
   },
   "t10": {
    "x": 0,
-   "y": 72727,
+   "y": 74347,
    "text": "Delivery: hand-off and build contracts",
    "kind": "title1",
    "maxW": 1600
   },
   "t11": {
    "x": 0,
-   "y": 76950,
+   "y": 78570,
    "text": "Models, usage and devices",
    "kind": "title1",
    "maxW": 1600
   },
   "t12": {
    "x": 0,
-   "y": 86093,
+   "y": 87713,
    "text": "Skills library",
    "kind": "title1",
    "maxW": 1600
   },
   "t13": {
    "x": 0,
-   "y": 89600,
+   "y": 91220,
    "text": "OpenDesign screens (live mode)",
    "kind": "title1",
    "maxW": 1600
   },
   "t14": {
    "x": 0,
-   "y": 98337,
+   "y": 99957,
    "text": "Workspace",
    "kind": "title1",
    "maxW": 1600
   },
   "t15": {
    "x": 0,
-   "y": 100872,
+   "y": 102492,
    "text": "Linked projects",
    "kind": "title1",
    "maxW": 1600
   },
   "t16": {
    "x": 0,
-   "y": 103490,
+   "y": 105110,
    "text": "Spekin live mode (captured)",
    "kind": "title1",
    "maxW": 1600
   },
   "t17": {
    "x": 0,
-   "y": 113461,
+   "y": 115081,
    "text": "Real projects: stages, phone tabs, sign-in and the PRD interview",
    "kind": "title1",
    "maxW": 1600

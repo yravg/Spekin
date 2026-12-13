@@ -37331,6 +37331,86 @@
     "later": []
   },
   {
+    "board": "S73-samples-home.dc.html",
+    "hash": "ddac4cbd250e8dfd",
+    "screen": "S73",
+    "features": [
+      "F681",
+      "F682",
+      "F126"
+    ],
+    "states": [
+      {
+        "state": "home",
+        "entry": "Sign in as a samples-only person (People and access > Samples only) > /. Sample mode: /?as=samples.",
+        "data": "sample/parts/intake.mjs → INTAKE_PROJECTS (all seven demos); sample/parts/demos.mjs → SAMPLE_PROJECT_IDS."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Opens Home: the demo projects",
+        "feature": "F681"
+      },
+      {
+        "does": "Opens Meranti Yard at Design · 3 to review; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Meranti Yard at Design · 3 to review",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Kenari Fleet at Frontend · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Kenari Fleet at Frontend · in progress",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Bakau Permits at Integration · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Bakau Permits at Integration · in progress",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Pelita Clinic at Design · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Pelita Clinic at Design · in progress",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Rawa Warehouse at Backend · needs review; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Rawa Warehouse at Backend · needs review",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Tembaga Quote at Specification · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Tembaga Quote at Specification · in progress",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Sagu Field Notes at Planning · in progress; its tabs, zoom and selection come back",
+        "feature": "F126"
+      },
+      {
+        "does": "Opens Sagu Field Notes at Planning · in progress",
+        "feature": "F126"
+      }
+    ],
+    "later": []
+  },
+  {
     "board": "T01-tablet-phone.dc.html",
     "hash": "837a8ffebe3843ff",
     "screen": "T01",

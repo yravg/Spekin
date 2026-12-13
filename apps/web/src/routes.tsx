@@ -15,6 +15,8 @@ import { LinkedProjectScreen } from './linked/LinkedProjectScreen';
 import { GATE_SAMPLE, GateScreen, sampleSignIn } from './auth/GateScreen';
 import { livePeople, PeopleScreen, samplePeople } from './auth/PeopleScreen';
 import { SessionGate } from './auth/SessionGate';
+import { SamplesHome } from './projects/SamplesHome';
+import { useScope } from './auth/scope';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -37,8 +39,14 @@ const live = dataMode() === 'api';
 const demoElsewhere = (id: string) =>
   live && id !== SAMPLE_PROJECT_ID && id !== REAL_SAMPLE_PROJECT_ID && !isDemoProjectId(id) && isSampleProjectId(id);
 const DEMO_HOME = '/p/' + SAMPLE_PROJECT_ID + '/design';
-const home = (view: LiveHomeView & ('home' | 'all' | 'first')) =>
-  live ? <LiveProjectsHome key={view} initialView={view} /> : <ProjectsHome initialView={view} />;
+/** S27, or S73 for a samples-only person (item 92): the demo projects only. Sample mode shows S73 at /?as=samples. */
+function HomeRoute({ view }: { view: LiveHomeView & ('home' | 'all' | 'first') }) {
+  const [search] = useSearchParams();
+  const scope = useScope();
+  if (live ? scope === 'samples' : search.get('as') === 'samples') return <SamplesHome />;
+  return live ? <LiveProjectsHome key={view} initialView={view} /> : <ProjectsHome initialView={view} />;
+}
+const home = (view: LiveHomeView & ('home' | 'all' | 'first')) => <HomeRoute view={view} />;
 // OD-C14 (D-OD-2 option a): in live mode OpenDesign's Home owns "/" and "/projects", so S27 lives at
 // "/spekin". A link inside Spekin to "/" or "/projects" loads OpenDesign's page (a full load, not a route).
 const odHome = odOwnsHome;

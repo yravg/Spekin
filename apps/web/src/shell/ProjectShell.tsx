@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { DemoDesignProvider } from './demo-design';
+import { DemoProvider } from './demo-design';
 import { sampleData, isStageId, type SampleStage, type StageId } from '../data/source';
 const { MODEL, MODELS_USAGE } = sampleData;
 import { useProjectData, useConnection } from '../data/provider';
@@ -177,7 +177,19 @@ function StagePlaceholderWorkArea({
 }
 
 // S35 Project shell. Board: docs/design/spekin-canvas/project/S35-project-shell.dc.html (data-screen="S35").
-export function ProjectShell({
+type ProjectShellProps = Parameters<typeof ProjectShellView>[0];
+
+/** S35 for one project. A demo card's project draws its own data in every stage (owner, 13 Dec 2026). */
+export function ProjectShell(props: ProjectShellProps) {
+  const { project: projectId = '' } = useParams();
+  return (
+    <DemoProvider projectId={projectId}>
+      <ProjectShellView {...props} />
+    </DemoProvider>
+  );
+}
+
+function ProjectShellView({
   usageView = false,
   designSystemView = false,
   reportView = false,
@@ -574,26 +586,24 @@ export function ProjectShell({
                 onOpenUsage={() => navigate('/p/' + projectId + '/usage?section=models')}
               />
             ) : (
-              <DemoDesignProvider projectId={projectId}>
-                <DesignWorkArea
-                  onOpenCanvas={() => setDesignSub('canvas')}
-                  onOpenReview={() => setDesignSub('review')}
-                  onOpenTargeted={() => setDesignSub('targeted')}
-                  onOpenStyle={() => setDesignSub('style')}
-                  onOpenIntake={() => setDesignSub('intake')}
-                  onOpenHandoff={() => {
-                    setHandoffInitialMode('select');
-                    setDesignSub('handoff');
-                  }}
-                  onOpenGenUi={(m) => {
-                    setGenUiInitialMode(m);
-                    setDesignSub('genui');
-                  }}
-                  onOpenUsage={() => navigate('/p/' + projectId + '/usage?section=models')}
-                  onOpenDesignSystem={() => navigate('/p/' + projectId + '/design/system')}
-                  onOpenEnhance={() => setDesignSub('enhance')}
-                />
-              </DemoDesignProvider>
+              <DesignWorkArea
+                onOpenCanvas={() => setDesignSub('canvas')}
+                onOpenReview={() => setDesignSub('review')}
+                onOpenTargeted={() => setDesignSub('targeted')}
+                onOpenStyle={() => setDesignSub('style')}
+                onOpenIntake={() => setDesignSub('intake')}
+                onOpenHandoff={() => {
+                  setHandoffInitialMode('select');
+                  setDesignSub('handoff');
+                }}
+                onOpenGenUi={(m) => {
+                  setGenUiInitialMode(m);
+                  setDesignSub('genui');
+                }}
+                onOpenUsage={() => navigate('/p/' + projectId + '/usage?section=models')}
+                onOpenDesignSystem={() => navigate('/p/' + projectId + '/design/system')}
+                onOpenEnhance={() => setDesignSub('enhance')}
+              />
             )
           ) : ticketId ? (
             <TicketDetailWorkArea

@@ -267,5 +267,559 @@
    "label": "Waits for spec",
    "text": "Design waits for spec r3 to be accepted. F-04 draft and 1 gap card wait for review."
   }
+ },
+ "sample": {
+  "GAPA_LOG": [
+   {
+    "id": "D-001",
+    "q": "Q-01",
+    "qt": "Who reads it first?",
+    "dec": "Sales engineer",
+    "alts": [
+     "Sales manager",
+     "Estimator",
+     "Customer"
+    ],
+    "by": "Rina (sample)",
+    "at": "14 Nov 09:01",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Problem"
+   },
+   {
+    "id": "D-002",
+    "q": "Q-02",
+    "qt": "How long should this take?",
+    "dec": "2 weeks, one small team",
+    "alts": [
+     "1 week",
+     "4 weeks"
+    ],
+    "by": "Rina (sample)",
+    "at": "14 Nov 09:03",
+    "how": "Edited recommendation",
+    "kind": "Interview",
+    "field": "Appetite"
+   },
+   {
+    "id": "D-003",
+    "q": "Q-03",
+    "qt": "When is a quote line too cheap?",
+    "dec": "Margin below 10% of the quoted price",
+    "alts": [
+     "Below 5%",
+     "Below 15%",
+     "Set per product group"
+    ],
+    "by": "Rina (sample)",
+    "at": "14 Nov 09:06",
+    "how": "Accepted recommendation",
+    "kind": "Interview",
+    "field": "Solution"
+   }
+  ],
+  "GAPA_OPEN": [
+   {
+    "id": "OQ-01",
+    "q": "Q-04",
+    "qt": "Which price list wins when two overlap?",
+    "at": "14 Nov 09:08",
+    "where": "Spec section 2, open questions"
+   }
+  ],
+  "GAPA_KIT": {
+   "id": "D-004",
+   "q": "PLAN-01",
+   "qt": "Which design kit does the plan use?",
+   "dec": "yravg UI (default)",
+   "alts": [
+    "shadcn/ui as shipped",
+    "A custom kit"
+   ],
+   "by": "Rina (sample)",
+   "at": "14 Nov 11:20",
+   "how": "Accepted default",
+   "kind": "Kit"
+  },
+  "GAPA_NOBASIS": {
+   "text": "Quotes over IDR 1,000 m need a director",
+   "where": "Spec section 3, Detailed layer",
+   "note": "No decision-log entry and no pack source. Confirm or remove."
+  },
+  "CTX_BACKEND": [
+   [
+    "server",
+    "API contract · margin warnings",
+    "r2"
+   ],
+   [
+    "db",
+    "Entity MarginWarning",
+    "r1"
+   ],
+   [
+    "req",
+    "R-QTE-005",
+    "r3"
+   ]
+  ],
+  "BACKEND": {
+   "contract": {
+    "name": "API contract: margin warnings",
+    "rev": "r2"
+   },
+   "endpoints": [
+    [
+     "GET",
+     "/quotes/{id}/margin-warnings",
+     "R-QTE-005",
+     "Viewer",
+     [
+      "warn",
+      "Needs review"
+     ]
+    ],
+    [
+     "POST",
+     "/discounts/{id}/approve",
+     "R-QTE-007",
+     "Editor",
+     [
+      "acc",
+      "Proposal"
+     ]
+    ],
+    [
+     "GET",
+     "/price-lists/{id}/items",
+     "R-QTE-003",
+     "Viewer",
+     [
+      "ok",
+      "Accepted"
+     ]
+    ]
+   ],
+   "entity": [
+    [
+     "id",
+     "uuid"
+    ],
+    [
+     "quote_line",
+     "QL-001 …"
+    ],
+    [
+     "margin_pct",
+     "decimal(5,2)"
+    ],
+    [
+     "price_list",
+     "PL-01 … PL-03"
+    ],
+    [
+     "rule_rev",
+     "spec revision, e.g. r3"
+    ],
+    [
+     "approved_by",
+     "user id, nullable"
+    ]
+   ],
+   "ready": [
+    [
+     "ok",
+     "Entities",
+     "Accepted r1"
+    ],
+    [
+     "warn",
+     "API contract",
+     "Needs review"
+    ],
+    [
+     "bad",
+     "Auth and permissions",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Migration proposal 0007",
+     "Draft"
+    ],
+    [
+     "bad",
+     "Rollback notes",
+     "Missing"
+    ],
+    [
+     "mute",
+     "Evidence for pinned build",
+     "None yet"
+    ]
+   ],
+   "checks": [
+    [
+     "off",
+     "Warning raised for Panel MCC-02 at 6%",
+     [
+      "mute",
+      "Untested"
+     ]
+    ],
+    [
+     "on",
+     "Margin floor read from accepted spec r3",
+     [
+      "ok",
+      "Passed · fixture"
+     ]
+    ],
+    [
+     "off",
+     "No warning for Busbar at 18%",
+     [
+      "bad",
+      "No evidence"
+     ]
+    ]
+   ]
+  },
+  "GAPD_REVIEW": {
+   "rev": "r3",
+   "build": "build 0012 · branch inc-1-price-lists",
+   "at": "14 Nov 10:52",
+   "reviewer": "Independent review run RUN-0418",
+   "evidence": [
+    [
+     "repo",
+     "Repository snapshot",
+     "inc-1-price-lists @ 7c2e4a9",
+     "ok",
+     "Read"
+    ],
+    [
+     "server",
+     "Pinned build",
+     "build 0012",
+     "ok",
+     "Read"
+    ],
+    [
+     "check",
+     "Test run",
+     "27 passed · 2 failed · 3 not run",
+     "warn",
+     "Partial"
+    ],
+    [
+     "doc",
+     "Standards set",
+     "SD-01 to SD-09 (accepted)",
+     "ok",
+     "Read"
+    ]
+   ],
+   "missing": [
+    [
+     "E2E run on build 0012",
+     "Not uploaded. R-QTE-007 cannot be shown met."
+    ],
+    [
+     "Security scan report",
+     "Not connected. Authorization risk stays open."
+    ]
+   ],
+   "spec": [
+    [
+     "R-QTE-005",
+     "Warn below a 10% margin",
+     "met",
+     "T-212 · AC passed on build 0012"
+    ],
+    [
+     "R-QTE-003",
+     "Price each line from the current list",
+     "met",
+     "Both criteria passed"
+    ],
+    [
+     "R-QTE-006",
+     "Export the quote as PDF",
+     "unmet",
+     "AC-006.1 failed: PDF drops the unit column"
+    ],
+    [
+     "R-QTE-007",
+     "Manager approves any discount over 5%",
+     "missing",
+     "No run on build 0012"
+    ],
+    [
+     "R-QTE-009",
+     "Empty state when every line clears the floor",
+     "untested",
+     "No test defined"
+    ]
+   ],
+   "specCounts": {
+    "met": 2,
+    "unmet": 1,
+    "untested": 1,
+    "missing": 1
+   },
+   "std": [
+    [
+     "SD-03",
+     "Accessible names on icon buttons",
+     "passed",
+     "Checked on 12 controls"
+    ],
+    [
+     "SD-05",
+     "Money shown in IDR with separators",
+     "failed",
+     "Quoted column shows 462000000"
+    ],
+    [
+     "SD-07",
+     "Contrast of status text",
+     "passed",
+     "Checked on 6 states"
+    ],
+    [
+     "SD-08",
+     "Secrets by name only",
+     "untested",
+     "No scan connected"
+    ]
+   ],
+   "stdCounts": {
+    "passed": 2,
+    "failed": 1,
+    "untested": 1,
+    "missing": 0
+   },
+   "findings": [
+    [
+     "FND-01",
+     "R-QTE-006",
+     "PDF drops the unit column",
+     "High",
+     "Line items",
+     "Unmet",
+     "bad"
+    ],
+    [
+     "FND-02",
+     "SD-05",
+     "Amounts without separators",
+     "Medium",
+     "Line items",
+     "Failed",
+     "bad"
+    ],
+    [
+     "FND-03",
+     "R-QTE-007",
+     "No evidence on build 0012",
+     "High",
+     "Discount approval",
+     "Evidence missing",
+     "mute"
+    ],
+    [
+     "FND-04",
+     "R-QTE-009",
+     "No test for the empty state",
+     "Low",
+     "Line items",
+     "Untested",
+     "warn"
+    ]
+   ],
+   "risk": [
+    [
+     "Authorization and security",
+     "warn",
+     "Approve route has no role check in the contract.",
+     "Decide: who may approve a discount?"
+    ],
+    [
+     "Reversibility",
+     "ok",
+     "Warnings are read-only; an approval can be undone.",
+     "No decision needed"
+    ],
+    [
+     "Data and tenant exposure",
+     "ok",
+     "Rules read from spec r3, per project.",
+     "No decision needed"
+    ],
+    [
+     "External effects",
+     "warn",
+     "A sent quote reaches the customer.",
+     "No decision needed"
+    ],
+    [
+     "Migration",
+     "warn",
+     "Migration 0007 adds a table; no rollback script yet.",
+     "Decide: rollback plan"
+    ],
+    [
+     "Monetary impact",
+     "bad",
+     "A missed warning could send Panel MCC-02 at a 6% margin.",
+     "Decide: block release?"
+    ]
+   ],
+   "proposals": [
+    [
+     "T-231",
+     "Keep the unit column in the PDF",
+     "R-QTE-006",
+     "FND-01"
+    ],
+    [
+     "T-232",
+     "Show money in IDR with separators",
+     "SD-05",
+     "FND-02"
+    ],
+    [
+     "T-233",
+     "Add a test for the empty state",
+     "R-QTE-009",
+     "FND-04"
+    ]
+   ]
+  },
+  "GAPD_CTX": [
+   [
+    "doc",
+    "Spec r3",
+    "r3"
+   ],
+   [
+    "req",
+    "R-QTE-005",
+    "r3"
+   ],
+   [
+    "server",
+    "build 0012",
+    "pinned"
+   ]
+  ],
+  "SKL_GLOSS": [
+   [
+    "Margin",
+    "marjin",
+    "Quoted price minus cost, over quoted price.",
+    "proposed"
+   ],
+   [
+    "Price list",
+    "daftar harga",
+    "The supplier prices valid for a period.",
+    "proposed"
+   ],
+   [
+    "Discount",
+    "potongan",
+    "Money off the list price on one line.",
+    "accepted"
+   ],
+   [
+    "Quote line",
+    "baris penawaran",
+    "One item with its quantity and price.",
+    "accepted"
+   ]
+  ]
+ },
+ "text": {
+  "planning": {
+   "ask": "Why did we pick 10%?",
+   "reply": "D-003 (14 Nov 09:06): you accepted 10% from four answers offered. It answers Q-03 and feeds the pitch Solution.",
+   "card": "Margin below 10% of the quoted price",
+   "oq": [
+    "Price list order",
+    "Skipped at Q-04"
+   ]
+  },
+  "spec": {
+   "ask": "Which skills should I use to write the spec for margin warnings?",
+   "grill": "/grill Discount drawer for lines under a 10% margin",
+   "terms": [
+    [
+     "Margin",
+     "marjin"
+    ],
+    [
+     "Price list",
+     "daftar harga"
+    ]
+   ],
+   "adr": "Margin floor is set per product group",
+   "own": {
+    "title": "Tembaga quote words",
+    "desc": "Our own wording for quotes: list price, margin, discount, in English and Bahasa."
+   }
+  },
+  "backend": {
+   "ask": "Check this contract against the new rule: margin below 10% of the quoted price.",
+   "reply": "The GET endpoint reads the rule from spec r3, so it follows it. Two criteria lack evidence.",
+   "tabs": [
+    "API contract · margin warnings",
+    "Entity MarginWarning"
+   ],
+   "banner": "Spec r3 changed R-QTE-005 (5% → 10%). 2 endpoints and 1 test are linked.",
+   "desc": "Read-only endpoints for the line items and discount drawer, plus one approve action. The margin floor comes from the accepted spec revision, never from the client.",
+   "entity": "Entity MarginWarning · r1 accepted",
+   "change": "Spec r3 changed R-QTE-005 (5% → 10%). The contract and 1 test were marked for review; the earlier revision and its evidence are kept."
+  },
+  "testing": {
+   "build": "build 0012",
+   "ask": "Review build 0012 against spec r3.",
+   "reply": [
+    "Read 3 of 4 inputs. ",
+    "1 requirement unmet, 1 untested, 1 without evidence.",
+    " I could not read an end-to-end run, so R-QTE-007 is not shown as met."
+   ],
+   "fnd": {
+    "scope": "Standards finding · Medium · Line items",
+    "ev": [
+     [
+      "E-114",
+      "Screenshot of Quoted column",
+      "build 0012 · 14 Nov 11:20"
+     ],
+     [
+      "E-115",
+      "Rendered DOM of line items",
+      "No separator in 4 of 4 rows"
+     ]
+    ],
+    "follow": "Show money in IDR with separators"
+   },
+   "decisions": [
+    [
+     "Who may approve a discount?",
+     "Authorization · owner: Rina (sample)"
+    ],
+    [
+     "Rollback plan for migration 0007",
+     "Migration · owner: Rina (sample)"
+    ],
+    [
+     "Block release over the missed MCC-02 warning?",
+     "Monetary impact · owner: Rina (sample)"
+    ]
+   ]
+  }
  }
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { demoProject, sampleData, type SampleDemoDesign } from '../data/source';
+import { demoProject, sampleData, type SampleDemoDesign, type SampleDemoProject, type SampleDemoStageText } from '../data/source';
 
 const { CTX_DESIGN, FRAMES, KPIS, PACKAGES, REQS } = sampleData;
 
@@ -25,11 +25,7 @@ export const MERANTI_DESIGN: SampleDemoDesign = {
   ctx: CTX_DESIGN,
   chat: {
     ask: 'Add an alert drawer to the variance table for packages over 3%.',
-    reply: [
-      'Drew ',
-      'F-04 Alert drawer',
-      ' as a draft. F-03 stays accepted at r6. One gap found.',
-    ],
+    reply: ['Drew ', 'F-04 Alert drawer', ' as a draft. F-03 stays accepted at r6. One gap found.'],
     card: {
       id: 'R-DASH-014',
       t: 'Variance threshold per package',
@@ -37,20 +33,12 @@ export const MERANTI_DESIGN: SampleDemoDesign = {
       rev: 'Accepted r14',
       src: 'Source: brief §2 · REF-02',
     },
-    gap: {
-      t: 'No empty state when no package is over',
-      bd: 'Proposed: show “No package over 3% this period”.',
-    },
+    gap: { t: 'No empty state when no package is over', bd: 'Proposed: show “No package over 3% this period”.' },
   },
   inspector: {
     pill: 'Accepted r6',
     edited: 'Frame · Design stage · edited 12:41 by Rina (sample)',
-    task: [
-      'T-212',
-      'Build variance table',
-      'Frontend · not started',
-      ['mute', 'Open'],
-    ],
+    task: ['T-212', 'Build variance table', 'Frontend · not started', ['mute', 'Open']],
     ac: ['AC-014.2', 'Over-threshold rows flagged'],
   },
   ready: {
@@ -60,25 +48,38 @@ export const MERANTI_DESIGN: SampleDemoDesign = {
   },
 };
 
-const DemoDesignContext = createContext<SampleDemoDesign>(MERANTI_DESIGN);
+const DemoContext = createContext<SampleDemoProject | null>(null);
 
-/** The Design stage's data for one project: a demo card's own, else Meranti Yard's (owner, 13 Dec 2026).
- *  Every demo draws the same S35 layout; only this data differs. */
-export function DemoDesignProvider({
-  projectId,
-  children,
-}: {
-  projectId: string;
-  children: ReactNode;
-}) {
-  const design = demoProject(projectId)?.design ?? MERANTI_DESIGN;
-  return (
-    <DemoDesignContext.Provider value={design}>
-      {children}
-    </DemoDesignContext.Provider>
-  );
+/** One project's demo data: a demo card's own (owner, 13 Dec 2026), or none for Meranti Yard and real projects.
+ *  Every demo draws the same S35 layout and stage work areas; only this data differs. */
+export function DemoProvider({ projectId, children }: { projectId: string; children: ReactNode }) {
+  return <DemoContext.Provider value={demoProject(projectId)}>{children}</DemoContext.Provider>;
+}
+
+export function useDemo(): SampleDemoProject | null {
+  return useContext(DemoContext);
 }
 
 export function useDemoDesign(): SampleDemoDesign {
-  return useContext(DemoDesignContext);
+  return useContext(DemoContext)?.design ?? MERANTI_DESIGN;
+}
+
+type SampleSurface = typeof sampleData;
+const merged = new WeakMap<SampleDemoProject, SampleSurface>();
+
+/** The sample surface a stage work area draws: Meranti Yard's exports, with a demo's own in their place. */
+export function useSample(): SampleSurface {
+  const demo = useContext(DemoContext);
+  if (!demo) return sampleData;
+  let surface = merged.get(demo);
+  if (!surface) {
+    surface = { ...sampleData, ...(demo.sample as Partial<SampleSurface>) };
+    merged.set(demo, surface);
+  }
+  return surface;
+}
+
+/** A stage's words that the board writes in place (chat, banners, inspector): Meranti Yard's, or the demo's own. */
+export function useStageText<K extends keyof SampleDemoStageText>(stage: K, meranti: SampleDemoStageText[K]): SampleDemoStageText[K] {
+  return useContext(DemoContext)?.text[stage] ?? meranti;
 }
