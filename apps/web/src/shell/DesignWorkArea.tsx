@@ -1,6 +1,6 @@
 import { sampleData } from '../data/source';
 import { keyClick } from '../ui/keyClick';
-import { useDemoDesign } from './demo-design';
+import { useDemoDesign, useLocalize } from './demo-design';
 const { MODEL } = sampleData;
 import type { PillTuple, SampleConflict, SampleFrame } from '../data/source';
 import { useConnection } from '../data/provider';
@@ -67,7 +67,9 @@ export function ConflictBanner(props: {
   onKeepProposal: () => void;
   onDiscard: () => void;
 }) {
-  const { conflict, onCompare, onKeepProposal, onDiscard } = props;
+  const { onCompare, onKeepProposal, onDiscard } = props;
+  // The conflicting frame in the demo's own words (Meranti Yard's passes through unchanged).
+  const conflict = useLocalize()(props.conflict);
   return (
     <div className="sp-banner bad" role="alert" data-feature="F112">
       <Icon name="alert" size={16} />

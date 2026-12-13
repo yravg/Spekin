@@ -75,6 +75,14 @@ Demo ids are the canvas ids in `INTAKE_PROJECTS`. Sagu Field Notes is `sagu-fiel
   406/406; `/api/projects`, `/api/models`, `/api/skills` and a real project id answer 403 to that person.
 - `tools/e2e/live/od-a2.mjs`: 11 checks pass, then it stops on `.ap-live-quote` as before (stale on main since S63; not touched here).
 
+## Raw and source views (14 Dec, Aside re-test)
+
+Aside found Tembaga Quote's DESIGN.md Markdown source still titled "# DESIGN.md · Meranti Yard" (status "draft on r3, learned from REF-02") while its Visual view said Tembaga Quote. The same leak was in every demo; the earlier test and proof drew only each panel's default view.
+
+- Fixed: DESIGN.md Markdown source and style tokens, the hand-off manifest table and manifest.json, intake context and PII rows, the S35 conflict banner, the S40 skill detail and its edit copy. Meranti's references REF-02 and REF-03 map to the demo's own reference and a second id of its own (reference lists key on the id, so one shared id gave duplicate React keys).
+- Test: `demo-subviews.test.tsx` now draws every mode of each panel (style, hand-off, export, GenUI, intake, canvas, canvas step, targeted change, review, ticket detail, inbox) in every demo, fails on a React duplicate-key error, and clicks into the S40 skill detail and edit. With the Markdown fix removed it fails 6 tests on "Meranti".
+- Proof: `PHASE=states node tools/e2e/live/demo-subviews-proof.mjs <url>` replays every board state's click path inside Meranti Yard (144 states, from `tools/harness/paths`) in each of the 6 demos, with the steps' Meranti names mapped through the demo's vocab, and checks the page and every text copied to the clipboard. Some paths stop early on a Meranti-only step; those are checked on the page they reached and listed as "not reached".
+
 ## Known limits of the word map
 
 - Wording is Meranti's sentence with the demo's words in it, so a few lines read plainly (for example "over plan" in Kenari Fleet).

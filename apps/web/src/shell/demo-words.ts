@@ -15,12 +15,22 @@ function pairsOf(v: SampleDemoVocab): Pair[] {
   const [u1, u2, u3, u4] = v.units;
   const unit = (u: [string, string]) => u[0] + ' ' + u[1];
   const [f01, f03, f04] = v.frames;
+  const refId = v.ref.split(' ')[0]!;
+  const refName = v.ref.slice(refId.length + 1);
+  const ref2 = 'REF-' + String(Number(refId.slice(4)) + 10).padStart(2, '0');
   const fixed: Pair[] = [
     ['Variance flows', v.board],
     ['Portfolio overview', f01],
     ['Variance table', f03],
     ['Alert drawer', f04],
     ['REF-02 Site cost report', v.ref],
+    // Meranti's two references: REF-02 is the demo's own reference; REF-03 gets an id of its own (lists key on it).
+    ['REF-02, REF-03', refId + ', ' + ref2],
+    ['REF-02 and REF-03', refId + ' and ' + ref2],
+    ['site-costs', refName.toLowerCase().replace(/[^a-z0-9]+/g, '-')],
+    ['REF-02', refId],
+    ['REF-03', ref2],
+    ['Site cost report', refName],
     ['Meranti Yard only', v.name + ' only'],
     ['Meranti Yard', v.name],
     ['meranti-yard', v.id],

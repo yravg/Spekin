@@ -565,7 +565,7 @@ export function CanvasStepWorkArea(
                     }}
                   >
                     {viewMode === 'untrusted'
-                      ? 'Reference REF-03 · imported skill'
+                      ? L('Reference REF-03 · imported skill')
                       : L('F-03 Variance table · prototype')}
                   </b>
                   <Pill tone="ok" label="Sandboxed" />

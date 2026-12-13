@@ -288,6 +288,8 @@ function ManifestRow(props: {
   png?: string;
   onSelect: () => void;
 }) {
+  const L = useLocalize();
+  props = { ...props, item: L(props.item) };
   const { item, cls = '', onSelect } = props;
   const isDesign = item.kind === 'design';
   const rev = props.rev ?? item.rev;
@@ -1094,7 +1096,7 @@ export function CodingHandoffWorkArea(props: {
                   <div className="del-chips">
                     <span className="del-chip warn">F-04 draft</span>
                     <span className="del-chip">F-03 pending takes</span>
-                    <span className="del-chip">REF-02 reference image</span>
+                    <span className="del-chip">{L("REF-02 reference image")}</span>
                   </div>
                 </>
               ) : null}
@@ -1109,7 +1111,7 @@ export function CodingHandoffWorkArea(props: {
                     {hasDsg ? <ManifestRow item={DSG} onSelect={() => recordIntent('F264:inspect:DESIGN.md')} /> : null}
                   </ManifestTable>
                   <SubHead title="manifest.json" right="F-03 r6 selected" />
-                  <CodeBlock label="manifest.json" lines={MANIFEST_JSON_LINES} />
+                  <CodeBlock label="manifest.json" lines={L(MANIFEST_JSON_LINES)} />
                 </>
               ) : null}
 

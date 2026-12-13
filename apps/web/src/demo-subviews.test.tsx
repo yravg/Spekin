@@ -6,7 +6,7 @@
 import { act, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useRoutes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { routes } from './routes';
 import { sampleData } from './data/source';
 import { DemoProvider } from './shell/demo-design';
@@ -19,12 +19,35 @@ import { ReferenceIntakeWorkArea } from './intake/ReferenceIntakeWorkArea';
 import { CodingHandoffWorkArea } from './delivery/CodingHandoffWorkArea';
 import { GenUiWorkArea } from './genui/GenUiWorkArea';
 import { EnhancePromptWorkArea } from './enhance/EnhancePromptWorkArea';
+import { ExportWorkArea } from './export/ExportWorkArea';
+import { CanvasStepWorkArea } from './canvas/CanvasStepWorkArea';
+import { TicketDetailWorkArea } from './tickets/TicketDetailWorkArea';
+import { AgentInboxWorkArea } from './inbox/AgentInboxWorkArea';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const DEMOS = Object.keys(sampleData.DEMO_PROJECTS);
 // Names that belong to Meranti Yard's artifacts only (same list as demo-stages.test.tsx).
-const MERANTI_ARTIFACTS = /R-DASH|Variance|variance|VarianceAlert|Meranti|meranti|(?<![A-Z])P-0[1-4]|Jacket|Hook-up|cost line|EAC|build 0412|inc-2-alerts|Alert drawer/;
+const MERANTI_ARTIFACTS = /R-DASH|Variance|variance|VarianceAlert|Meranti|meranti|(?<![A-Z])P-0[1-4](?!\d)|Jacket|Hook-up|cost line|EAC|build 0412|inc-2-alerts|Alert drawer|REF-02|Site cost report|site-costs/;
+
+// Every mode a panel draws, including the raw and source views a click opens (DESIGN.md Markdown, the hand-off
+// manifest, export previews, copied prompts). Aside found DESIGN.md's Markdown source still titled "Meranti Yard" in
+// Tembaga Quote (14 Dec): the default view was clean, the source view was not, so every mode is drawn here.
+const noop = () => {};
+const MODES: [string, unknown, Record<string, unknown>, string, string[]][] = [
+  ['style', StyleReviewWorkArea, {}, 'initialMode', ['learning', 'review', 'conflict', 'markdown', 'promote', 'accepted']],
+  ['handoff', CodingHandoffWorkArea, {}, 'initialMode', ['select', 'manifest', 'ready', 'copied', 'blocked', 'stale']],
+  ['export', ExportWorkArea, {}, 'initialMode', ['md', 'yb', 'left', 'build', 'done', 'back']],
+  ['genui', GenUiWorkArea, {}, 'initialMode', ['stream', 'cards', 'question', 'fallback', 'confirm', 'pinned']],
+  ['intake', ReferenceIntakeWorkArea, {}, 'initialMode', ['empty', 'drop', 'imported', 'rejected', 'pii', 'pasted']],
+  ['canvas', FramesCanvasWorkArea, {}, 'initialState', ['board', 'multi', 'chat', 'jobs', 'over', 'empty']],
+  ['canvas-step', CanvasStepWorkArea, {}, 'initialState', ['grid', 'detail', 'sandbox', 'untrusted', 'approve', 'approved']],
+  ['targeted', TargetedChangeWorkArea, {}, 'initialState', ['select', 'working', 'applied', 'compare', 'variations', 'clip']],
+  ['review', ReviewAcceptWorkArea, {}, 'initialState', ['pins', 'hover', 'stale', 'diff', 'accepted', 'rejected']],
+  ['ticket', TicketDetailWorkArea, { ticketId: 'T-05', onSelectTicket: noop, onBackToBoard: noop, onIntent: noop }, 'initialMode', ['detail', 'copied', 'pulled', 'stale']],
+  ['ticket-T-08', TicketDetailWorkArea, { ticketId: 'T-08', onSelectTicket: noop, onBackToBoard: noop, onIntent: noop }, 'initialMode', ['detail', 'stale']],
+  ['inbox', AgentInboxWorkArea, { onClose: noop }, 'moment', ['cap', 'empty']],
+];
 
 // Every sub-view a URL opens, with the screen it draws.
 const SUBVIEWS: [string, string][] = [
@@ -106,6 +129,50 @@ describe('every sub-view of a demo draws its own data (13 Dec 2026)', () => {
     });
   }
 
+  for (const [name, C, base, prop, values] of MODES) {
+    for (const id of DEMOS) {
+      it.each(values)(id + ' ' + name + ' in mode %s: no Meranti artifact in any view or source', async (mode) => {
+        const Panel = C as (p: Record<string, unknown>) => ReactElement;
+        // Two Meranti ids mapped to one demo id would give React duplicate keys: that is an error too.
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { text } = await drawPanel(id, () => <Panel {...base} {...{ [prop]: mode }} />);
+        const keyErrors = logged.mock.calls.filter((c) => String(c[0]).includes('same key'));
+        logged.mockRestore();
+        expect(text.length).toBeGreaterThan(300);
+        expect(text.match(MERANTI_ARTIFACTS)?.[0] ?? null).toBeNull();
+        expect(keyErrors).toEqual([]);
+      });
+    }
+  }
+
+  // Views a click opens inside a stage (the replay in tools/e2e/live/demo-subviews-proof.mjs runs every board state).
+  it.each(DEMOS)('%s Specification: the skill detail and its edit copy are in the demo words', async (id) => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/p/' + id + '/spec']}>
+          <App />
+        </MemoryRouter>,
+      ),
+    );
+    const click = async (sel: string, text: string) => {
+      const hit = [...el.querySelectorAll<HTMLElement>(sel)].find((x) => x.textContent?.includes(text));
+      expect(hit, sel + ' ' + text).toBeTruthy();
+      await act(async () => hit!.click());
+    };
+    await click('.skl-cn', 'Grill the idea');
+    const detail = el.textContent ?? '';
+    await click('button', 'Copy and edit');
+    const edit = el.textContent ?? '';
+    await act(async () => root.unmount());
+    el.remove();
+    expect(detail.match(MERANTI_ARTIFACTS)?.[0] ?? null).toBeNull();
+    expect(edit.match(MERANTI_ARTIFACTS)?.[0] ?? null).toBeNull();
+    expect(edit).toContain(sampleData.DEMO_PROJECTS[id]!.PROJECT.name.split(' ')[0]);
+  });
+
   it('names each demo panel tab after the demo board', async () => {
     for (const id of DEMOS) {
       const { text } = await drawPanel(id, PANELS[0]![1]);
@@ -120,7 +187,7 @@ describe('every sub-view of a demo draws its own data (13 Dec 2026)', () => {
     }
     for (const [name, make] of PANELS) {
       const { text } = await drawPanel('meranti-yard', make);
-      expect(text, name).toMatch(/Variance|R-DASH|Alert drawer/);
+      expect(text, name).toMatch(/Variance|R-DASH|Alert drawer|REF-02|Site cost report|site-costs/);
     }
   });
 });
@@ -140,6 +207,11 @@ describe('demo word map (demo-words.ts)', () => {
     expect(map('Raise an alert for a package')).toBe('Raise a clash for a vessel');
     expect(wordMapper(sampleData.DEMO_PROJECTS['rawa-warehouse']!.vocab)('A variance flag')).toBe('A difference flag');
     expect(wordMapper(sampleData.DEMO_PROJECTS['sagu-field']!.vocab)('a variance flag')).toBe('an open item flag');
+  });
+
+  it("maps Meranti's two references to two different demo ids", () => {
+    expect(map('learned from REF-02, REF-03')).toBe('learned from REF-01, REF-11');
+    expect(map('# DESIGN.md · Meranti Yard')).toBe('# DESIGN.md · Kenari Fleet');
   });
 
   it('leaves icon and tone tokens and look-alike ids alone', () => {

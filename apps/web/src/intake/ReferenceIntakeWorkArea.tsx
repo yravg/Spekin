@@ -284,10 +284,10 @@ export function ReferenceIntakeWorkArea(props: {
     mode === 'empty' || mode === 'drop'
       ? []
       : mode === 'imported'
-        ? CTX_3
+        ? L(CTX_3)
         : mode === 'pii'
-          ? CTX_3.slice(0, 1)
-          : CTX_3.slice(0, 2);
+          ? L(CTX_3).slice(0, 1)
+          : L(CTX_3).slice(0, 2);
   const ctxItems = baseCtx.filter(([, name]) => !view.removedCtx.includes(name));
   const ctxFoot = mode === 'empty' || mode === 'drop' ? 'Nothing is sent until you add a reference' : CTX_FOOT;
   const placeholder =
@@ -432,7 +432,7 @@ export function ReferenceIntakeWorkArea(props: {
               REF-04 shows email addresses, so I have not read it. Blur them or remove the image, and I will carry on with the style.
             </p>
           </div>
-          {renderSuggestions(['Blur all 3', 'Use only REF-03 for now'])}
+          {renderSuggestions(['Blur all 3', L('Use only REF-03 for now')])}
         </>
       );
     }
@@ -900,7 +900,7 @@ export function ReferenceIntakeWorkArea(props: {
                 <ul>
                   {[1, 2, 3].map((n) => (
                     <li key={n}>
-                      <i>{n}</i>Owner column, row P-0{n}
+                      <i>{n}</i>{L('Owner column, row P-0' + n)}
                       <span>email</span>
                     </li>
                   ))}

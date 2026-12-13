@@ -13,7 +13,7 @@ import { sampleData } from './data/source';
 const STAGES = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'];
 const DEMOS = Object.keys(sampleData.DEMO_PROJECTS);
 // Names that belong to Meranti Yard's artifacts only: its requirements, entity, packages, build, frames and words.
-const MERANTI_ARTIFACTS = /R-DASH|Variance|variance|VarianceAlert|Meranti|meranti|(?<![A-Z])P-0[1-4]|Jacket|Hook-up|cost line|EAC|build 0412|inc-2-alerts|Alert drawer/;
+const MERANTI_ARTIFACTS = /R-DASH|Variance|variance|VarianceAlert|Meranti|meranti|(?<![A-Z])P-0[1-4](?!\d)|Jacket|Hook-up|cost line|EAC|build 0412|inc-2-alerts|Alert drawer|REF-02|Site cost report|site-costs/;
 
 async function draw(path: string) {
   const el = document.createElement('div');

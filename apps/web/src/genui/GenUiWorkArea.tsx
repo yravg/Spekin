@@ -282,7 +282,7 @@ export function GenUiWorkArea(props: {
       <div className="tt">{L("R-DASH-014 · Variance threshold per package")}</div>
       <div className="bd">{L("Flag a package when forecast exceeds budget by more than 3%.")}</div>
       <div className="ft">
-        <span className="s">Source: brief §2 · REF-02</span>
+        <span className="s">{L("Source: brief §2 · REF-02")}</span>
         <Btn
           label="Details"
           sm
@@ -708,7 +708,7 @@ export function GenUiWorkArea(props: {
               <Icon name="doc" size={12} />
               Plain table · fallback
               <span className="tag">
-                <ProvenanceObs label="REF-02 · imported" />
+                <ProvenanceObs label={L("REF-02 · imported")} />
               </span>
             </div>
             <div className="sty-why" role="status" data-feature="F322">

@@ -4,7 +4,7 @@ import { sampleData, type ContextItem, type SampleDemoStageText, type SampleSkil
 import { useDemo, useSample, useStageText } from '../shell/demo-design';
 import { useScope } from '../auth/scope';
 import { useData, useDataRead } from '../data/provider';
-const { MODEL, SKL_DETAIL, SKL_DIFF, SKL_EDIT, SKL_GH, SKL_UPDATES } = sampleData;
+const { MODEL } = sampleData;
 
 /** Meranti Yard's Specification chat, as the S40 board writes it; a demo card has its own (demos.mjs). */
 const MERANTI_SPEC: SampleDemoStageText['spec'] = {
@@ -65,6 +65,7 @@ export function SkillsWorkArea(props: {
   onOpenExport?: () => void;
   onOpenRecords?: () => void;
 }) {
+  const { SKL_DETAIL, SKL_DIFF, SKL_EDIT, SKL_GH, SKL_UPDATES } = useSample();
   // IMP-37: the library and one skill's history come through the data door.
   const data = useData();
   // A samples-only person (item 92) may not read the owner's library: they see the sample library, and nothing is fetched.
