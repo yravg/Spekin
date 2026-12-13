@@ -48,7 +48,7 @@ then npm run canvas:build && npm run canvas:states && npm run sync:design && nod
 - `cargo test --release`: exit 0. `cargo clippy --release --all-targets -- -D warnings`: exit 0.
 - State gate `GATE=checked`: **222/222 states pass**; 11 history (S59, S60) and 83 live-only states skipped.
 - Browser proof `tools/e2e/live/item91-stage-layout-proof.mjs` on the preview (api mode, own data copy), scrollbars shown, 1440x900 and 390x844: demo Meranti Yard, native project "Spekin", linked `/l/milestonium` (read-only; nothing clicked that writes): **54 checks, 0 failed** (8 stages x 3 types x 2 sizes + the viewer per type and size), 0 page or console errors, 0 horizontal overflow.
-- Shared yravg-extensions canvas check (57b593e) before the last scene regeneration: lock PASS; 182 PASS, 49 FAIL, 83 SKIP. The FAILs were S59/S60 (now skipped as history), S65-S72 (no scenes yet; now generated), six S58 states (0.13 % pixels: the board's screen chip is a few px wider than the app's, so the badge sits shifted) and S07:impact (a click timed out; the same path passes in a direct run and in the harness). Not re-run after the fixes.
+- Shared yravg-extensions canvas check (57b593e), boards served by `tools/canvas/serve.mjs`, app on a dev server: lock 64 screens PASS; **canvas-states 222 PASS, 0 FAIL, 94 SKIP** (live-only, history S59/S60). The S58 board now places the screen chip before the source parts, as the app does.
 
 ## Preview
 
@@ -63,5 +63,4 @@ LaunchAgent `com.yravg.spekin.preview-item91` (`~/Library/LaunchAgents/`), workt
 ## Not checked
 
 - Dark theme; tablet width (only 1440 and 390).
-- The shared canvas check was not re-run after the scene regeneration and the history skip.
 - A native project linked to a folder (S60 Link) was not proven in the browser: the path is code-reviewed and unit-typed only (`useNativeStageData`).
