@@ -105,6 +105,7 @@ export type { PairLabels } from './generated/PairLabels';
 export type { PairSide } from './generated/PairSide';
 export type { PairSideKind } from './generated/PairSideKind';
 export type { PairSuggestion } from './generated/PairSuggestion';
+export type { PlaceRequest } from './generated/PlaceRequest';
 export type { ReplyRequest } from './generated/ReplyRequest';
 export type { ReviewView } from './generated/ReviewView';
 export type { Thread } from './generated/Thread';

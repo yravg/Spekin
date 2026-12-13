@@ -47,7 +47,7 @@ export function withBase(html: string, base: string): string {
 
 type Side = { of: string; label: string };
 
-export function LiveReview({ frame, review, running }: { frame: ChatFrame; review: FrameReview; running: boolean }) {
+export function LiveReview({ frame, review, running, openThreads = 0 }: { frame: ChatFrame; review: FrameReview; running: boolean; /** Item 94, rule 7: Accept warns about open comment threads and does not block. */ openThreads?: number }) {
   const state = useSyncExternalStore(review.subscribe, review.state, review.state);
   const path = frame.path;
   const revisions = state.view.frames.find((f) => f.path === path)?.revisions ?? [];
@@ -138,6 +138,11 @@ export function LiveReview({ frame, review, running }: { frame: ChatFrame; revie
         <span className="sp-fill" />
         {draft ? (
           <>
+            {openThreads ? (
+              <span className="ap-rv-warn" role="note" data-feature="F710" data-open-warning={openThreads}>
+                {openThreads === 1 ? "1 open comment thread" : openThreads + " open comment threads"} on this frame; you can still accept
+              </span>
+            ) : null}
             <button
               type="button"
               className="sp-btn ink sm"

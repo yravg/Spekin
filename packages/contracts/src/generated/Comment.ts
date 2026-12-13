@@ -5,4 +5,4 @@ export type Comment = { id: string, by: string, body: string,
 /**
  * Milliseconds since 1970.
  */
-at: bigint, kind: CommentKind, };
+at: number, kind: CommentKind, };

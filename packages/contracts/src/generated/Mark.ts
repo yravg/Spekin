@@ -13,7 +13,7 @@ revision: number, kind: MarkKind,
 /**
  * A feature ID such as `F686`; `None` for a note.
  */
-feature: string | null, label: string, note: string, anchor: Anchor, by: string, at: bigint, 
+feature: string | null, label: string, note: string, anchor: Anchor, by: string, at: number, 
 /**
  * The revision on which its element was not found (F707); `None` while it is found.
  */

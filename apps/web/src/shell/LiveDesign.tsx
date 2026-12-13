@@ -4,7 +4,8 @@ import { takeAutoSend, type ChatFrame, type ChatImage, type ChatProblem, type Ch
 import { frameWork, type FrameWork, type PendingEdit } from '../data/frame-edit';
 import { frameReview, type FrameReview } from '../data/frame-review';
 import type { LiveProject } from '../data/live';
-import { odRunClient } from '../data/od-run';
+import { carryPlan, finds, frameNotes, pairHealth, writeAccess, type Anchor, type FrameNotes, type FramePair } from '../data/frame-notes';
+import { odRawUrl, odRunClient } from '../data/od-run';
 import { takeName } from '../data/takes';
 import { useWorkspace } from '../state/workspace';
 import { spekinLabel } from '../style/style-prompts';
@@ -14,7 +15,8 @@ import { Markdown } from '../ui/Markdown';
 import { Pill } from '../ui/Pill';
 import { ChatPanel } from './ChatPanel';
 import { CELL, PAGE, SANDBOX, ZOOM, pageHeight, sizedSrc } from './live-frame';
-import { LivePreview } from './LiveElement';
+import { LivePreview, type PinPlace } from './LiveElement';
+import { CommentsPane, MarksPane, NewMark, OpenCount, PairDialog, PairSwitch, PinLayer } from './LiveFrameNotes';
 import { LiveReview } from './LiveReview';
 import { LiveTakes } from './LiveTakes';
 import { ProjectImages } from './ProjectImages';
@@ -31,6 +33,23 @@ type View = 'Canvas' | 'Preview' | 'Document' | 'Compare';
 const VIEWS: View[] = ['Canvas', 'Preview', 'Document', 'Compare'];
 /** What is accepted of a frame, and whether the page on disk is that revision. */
 export type Accepted = Record<string, { n: number; current: boolean }>;
+
+/** What the board shows of Item 94 on each frame head: open threads (F710) and pairs (S73). */
+interface BoardNotes {
+  canWrite: boolean;
+  open: (path: string) => number;
+  all: (path: string) => number;
+  pairOf: (path: string) => FramePair | undefined;
+  side: (path: string) => 'before' | 'after';
+  setSide: (path: string, side: 'before' | 'after') => void;
+  health: (path: string) => { moved: number | null; gone: boolean };
+  before: (path: string) => ReactNode;
+  onPair: (path: string) => void;
+}
+
+/** Where a click on the page goes (Item 94): a new thread or mark, or moving one that exists. */
+type Placing = { kind: 'thread' | 'mark' } | { kind: 'move-mark' | 'place-thread'; id: string };
+const anchorOf = (at: PinPlace): Anchor => ({ selector: at.element.selector || null, dx: 0, dy: 0, x_pct: at.xPct, y_pct: at.yPct });
 const GAP = { x: 32, y: 36, head: 29, top: 52, left: 32 };
 
 const number = (n: number) => n.toLocaleString('en-US');
@@ -165,7 +184,10 @@ function Frames({
   onSelect,
   onOpen,
   onTakes,
+  notes,
 }: {
+  /** Item 94: open-thread counts (F710) and Before / After pairs (S73) on each frame head. */
+  notes: BoardNotes;
   frames: ChatFrame[];
   images: ChatImage[];
   projectId: string;
@@ -231,6 +253,14 @@ function Frames({
               {f.revision ? <span className="r">r{f.revision}</span> : null}
               <span className={'dt' + (accepted[f.path]?.current ? ' ok' : '')}>{accepted[f.path]?.current ? 'Accepted r' + accepted[f.path]!.n : 'Draft'}</span>
               {accepted[f.path] && !accepted[f.path]!.current ? <span className="t">r{accepted[f.path]!.n} accepted</span> : null}
+              {notes.pairOf(f.path) ? (
+                <PairSwitch pair={notes.pairOf(f.path)!} side={notes.side(f.path)} {...notes.health(f.path)} onSide={(side) => notes.setSide(f.path, side)} />
+              ) : notes.canWrite ? (
+                <button type="button" className="sp-btn ghost sm" data-does={'Pairs ' + f.path + ' with a Before: a frame, an image under before/, or an upload'} data-feature="F700" onClick={() => notes.onPair(f.path)}>
+                  ⇄ Pair
+                </button>
+              ) : null}
+              <OpenCount open={notes.open(f.path)} all={notes.all(f.path)} />
               <span className="can-fill" />
               {takes.get(f.path) ? (
                 <button type="button" className="sp-btn ghost sm" aria-label={'Open takes of ' + f.title} data-does={'Shows the takes of ' + f.path + ' beside its current draft'} data-feature="F201" onClick={() => onTakes(f.path)}>
@@ -240,7 +270,9 @@ function Frames({
               <IconBtn icon="eye" label={'Open ' + f.title} sm does={'Opens ' + f.path + ' in the Preview view'} feature="F105" onClick={() => onOpen(f.path)} />
             </div>
             <div className="can-fb" style={{ width: CELL.w + 'px', height: Math.round(pageH(f) * ZOOM) + 'px' }}>
+              {notes.pairOf(f.path) && notes.side(f.path) === 'before' ? notes.before(f.path) : null}
               <iframe
+                hidden={!!notes.pairOf(f.path) && notes.side(f.path) === 'before'}
                 key={f.src}
                 ref={(page) => {
                   if (page) pages.current.set(f.src, page);
@@ -428,9 +460,15 @@ export function LiveDesign({
   readSource,
   readPickable,
   banner,
+  notes: givenNotes,
+  canWrite: givenCanWrite,
 }: {
   project: LiveProject;
   chat: LiveChat;
+  /** Item 94: threads, marks and pairs; the app's own unless a test gives them. */
+  notes?: FrameNotes;
+  /** Item 94: false for a "samples" person, who only reads (rule 6). */
+  canWrite?: boolean;
   /** The project's element edits and takes, and its frame review; the app's own unless a test gives them. */
   work?: FrameWork;
   review?: FrameReview;
@@ -454,6 +492,31 @@ export function LiveDesign({
   const [picking, setPicking] = useState(false);
   const [takesOpen, setTakesOpen] = useState(false);
   const read = readSource ?? ((path: string) => odRunClient.fileText(project.id, path));
+  // Item 94 (S73-S75): what people left on the frames.
+  const noteStore = givenNotes ?? frameNotes(project.id);
+  const noted = useSyncExternalStore(noteStore.subscribe, noteStore.state, noteStore.state);
+  const [canWriteNow, setCanWriteNow] = useState(givenCanWrite ?? true);
+  useEffect(() => {
+    void noteStore.load();
+    if (givenCanWrite !== undefined) return;
+    let live = true;
+    void writeAccess().then((ok) => live && setCanWriteNow(ok));
+    return () => {
+      live = false;
+    };
+  }, [noteStore, givenCanWrite]);
+  const canWrite = givenCanWrite ?? canWriteNow;
+  const [commentsOn, setCommentsOn] = useState(false);
+  const [marksOn, setMarksOn] = useState(false);
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [placing, setPlacing] = useState<Placing | null>(null);
+  const [draft, setDraft] = useState<{ kind: 'thread' | 'mark'; anchor: Anchor } | null>(null);
+  const [chosenNote, setChosenNote] = useState<string | null>(null);
+  const [sides, setSides] = useState<Record<string, 'before' | 'after'>>({});
+  const [pairing, setPairing] = useState<string | null>(null);
+  const [compareFrom, setCompareFrom] = useState<number | null>(null);
+  const [pageText, setPageText] = useState<{ of: string; text: string } | null>(null);
+  const asked = useRef<{ thread: string; turns: number } | null>(null);
 
   useEffect(() => {
     void review.load();
@@ -500,6 +563,110 @@ export function LiveDesign({
       ? state.frames.length + (state.frames.length === 1 ? ' frame · ' : ' frames · ') + acceptedNow + ' accepted'
       : drafts + ' · nothing is accepted';
 
+  // ---------- Item 94 (S73-S75) ----------
+  const { threads: allThreads, marks: allMarks, pairs, suggested } = noted.view;
+  const currentOf = (path: string) => reviewed.view.frames.find((f) => f.path === path)?.revisions.at(-1)?.n ?? 0;
+  const current = frame ? currentOf(frame.path) : 0;
+  const threads = frame ? allThreads.filter((t) => t.path === frame.path) : [];
+  const marks = frame ? allMarks.filter((m) => m.path === frame.path) : [];
+  const openHere = threads.filter((t) => t.status === 'open').length;
+  // The page as written at its current revision: which pins lost their element (F707, F711).
+  const textOf = frame ? frame.path + '@' + frame.mtime + '@' + current : '';
+  const wantsText = !!frame && (threads.length > 0 || marks.length > 0);
+  useEffect(() => {
+    if (!wantsText || !frame) return;
+    let live = true;
+    read(frame.path).then(
+      (text) => live && setPageText({ of: textOf, text }),
+      () => live && setPageText(null),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsText, textOf]);
+  const text = pageText?.of === textOf ? pageText.text : null;
+  const gone = new Set(text === null ? [] : threads.filter((t) => t.status === 'open' && t.revision < current && !finds(text, t.anchor.selector)).map((t) => t.id));
+  // F707: after a new revision, every mark of the frame is carried or listed as lost, once.
+  const carried = useRef('');
+  useEffect(() => {
+    if (!canWrite || !frame || text === null || noted.busy || noted.at !== 'ready') return;
+    const plan = carryPlan(allMarks, frame.path, current, text);
+    const key = textOf + ':' + (plan ? plan.found.join(',') + '|' + plan.lost.join(',') : '');
+    if (!plan || carried.current === key) return;
+    carried.current = key;
+    void noteStore.carry(frame.path, current, plan.found, plan.lost);
+  }, [canWrite, frame, text, textOf, current, allMarks, noted.busy, noted.at, noteStore]);
+  // F712: the agent's answer to an ask goes back to its thread when the run ends.
+  useEffect(() => {
+    const ask = asked.current;
+    if (!ask || state.run) return;
+    const reply = state.turns.slice(ask.turns).filter((t) => t.role === 'assistant' && t.text.trim()).at(-1);
+    if (!reply) return;
+    asked.current = null;
+    void noteStore.answer(ask.thread, reply.text.trim());
+  }, [state.run, state.turns, noteStore]);
+  const askAgent = async (id: string) => {
+    const request = await noteStore.ask(id);
+    if (!request) return;
+    asked.current = { thread: id, turns: state.turns.length };
+    await chat.send(request);
+  };
+  const filesNow = new Set([...state.frames.map((f) => f.path), ...(state.images ?? []).map((i) => i.path)]);
+  const pairOf = (path: string) => pairs.find((p) => p.after === path);
+  const board: BoardNotes = {
+    canWrite,
+    open: (path) => allThreads.filter((t) => t.path === path && t.status === 'open').length,
+    all: (path) => allThreads.filter((t) => t.path === path).length,
+    pairOf,
+    side: (path) => sides[path] ?? 'after',
+    setSide: (path, side) => setSides((had) => ({ ...had, [path]: side })),
+    health: (path) => {
+      const pair = pairOf(path);
+      return pair ? pairHealth(pair, Object.fromEntries(reviewed.view.frames.map((f) => [f.path, f.revisions.at(-1)])), filesNow) : { moved: null, gone: false };
+    },
+    before: (path) => {
+      const pair = pairOf(path)!;
+      if (!filesNow.has(pair.before.path)) {
+        return (
+          <div className="ap-rv-gone" data-feature="F702">
+            <b>{pair.before.path} was deleted</b>
+            <span>The After side is safe.</span>
+            {canWrite ? (
+              <span className="ap-rv-acts">
+                <button type="button" className="sp-btn ghost sm" data-does="Opens the pair dialog to choose another Before" data-feature="F702" onClick={() => void noteStore.unpair(pair.id).then((ok) => ok && setPairing(path))}>
+                  Pick another Before
+                </button>
+                <button type="button" className="sp-btn ghost sm" data-does="Removes the pair; both sides stay as files" data-feature="F702" onClick={() => void noteStore.unpair(pair.id)}>
+                  Unpair
+                </button>
+              </span>
+            ) : null}
+          </div>
+        );
+      }
+      if (pair.before.kind === 'image') {
+        const image = (state.images ?? []).find((i) => i.path === pair.before.path);
+        return <img className="ap-rv-before" src={odRawUrl(project.id, pair.before.path, image?.mtime ?? 0)} alt={'Before: ' + pair.before.path} />;
+      }
+      const other = state.frames.find((f) => f.path === pair.before.path)!;
+      return <iframe className="ap-live-page" title={'Before: ' + other.title} sandbox={SANDBOX} src={sizedSrc(other.src)} tabIndex={-1} style={{ width: PAGE.w + 'px', height: PAGE.h + 'px', transform: 'scale(' + ZOOM + ')' }} />;
+    },
+    onPair: (path) => setPairing(path),
+  };
+  const shownFrames = onlyOpen ? state.frames.filter((f) => board.open(f.path) > 0) : state.frames;
+  const pinFor: Placing | null = !canWrite || draft || noted.busy ? null : (placing ?? (commentsOn ? { kind: 'thread' } : marksOn ? { kind: 'mark' } : null));
+  const onPin = (at: PinPlace) => {
+    const anchor = anchorOf(at);
+    const how = pinFor;
+    setPlacing(null);
+    if (!how || !frame) return;
+    if (how.kind === 'thread' || how.kind === 'mark') setDraft({ kind: how.kind, anchor });
+    else if ('id' in how && how.kind === 'move-mark') void noteStore.patchMark(how.id, { anchor, revision: current });
+    else if ('id' in how) void noteStore.place(how.id, current, anchor);
+  };
+  const reviewing = commentsOn || marksOn;
+
   return (
     <>
       <DesignChat
@@ -541,6 +708,52 @@ export function LiveDesign({
               Edit element
             </button>
           ) : null}
+          {view === 'Preview' && frame && !takesOpen ? (
+            <>
+              <button
+                type="button"
+                className={'sp-btn ghost sm' + (commentsOn ? ' ap-rv-on' : '')}
+                aria-pressed={commentsOn}
+                data-does="Shows comment pins and the Comments pane; click the page to start a thread"
+                data-feature="F708"
+                onClick={() => {
+                  setPicking(false);
+                  setDraft(null);
+                  setPlacing(null);
+                  setCommentsOn((on) => !on);
+                }}
+              >
+                ✉ Comments {openHere}
+              </button>
+              <button
+                type="button"
+                className={'sp-btn ghost sm' + (marksOn ? ' ap-rv-on' : '')}
+                aria-pressed={marksOn}
+                data-does="Shows the NEW / PARTIAL marks and notes layer; click the page to add one"
+                data-feature="F703"
+                onClick={() => {
+                  setPicking(false);
+                  setDraft(null);
+                  setPlacing(null);
+                  setMarksOn((on) => !on);
+                }}
+              >
+                ◈ Marks {marks.length}
+              </button>
+            </>
+          ) : null}
+          {view === 'Canvas' && !takesOpen && allThreads.length ? (
+            <button
+              type="button"
+              className="sp-btn ghost sm"
+              aria-pressed={onlyOpen}
+              data-does="Shows only the frames that have open comment threads"
+              data-feature="F710"
+              onClick={() => setOnlyOpen((on) => !on)}
+            >
+              Open comments only
+            </button>
+          ) : null}
           {frame ? (
             <button
               type="button"
@@ -566,6 +779,16 @@ export function LiveDesign({
         {working.problem ? (
           <div className="sp-banner bad" role="alert">
             <p>{working.problem}</p>
+          </div>
+        ) : null}
+        {noted.problem ? (
+          <div className="sp-banner bad" role="alert">
+            <p>{noted.problem}</p>
+          </div>
+        ) : null}
+        {noted.notice ? (
+          <div className="sp-banner ap-rv-carried" role="status" data-feature="F707">
+            <p>{noted.notice}</p>
           </div>
         ) : null}
         {working.notice ? (
@@ -601,6 +824,19 @@ export function LiveDesign({
           </div>
         ) : null}
         <div className="sp-work">
+          {pairing && state.frames.some((f) => f.path === pairing) ? (
+            <div className="ap-rv-modal">
+              <PairDialog
+                frame={state.frames.find((f) => f.path === pairing)!}
+                frames={state.frames}
+                images={(state.images ?? []).filter((i) => /\.(png|jpe?g|webp)$/i.test(i.path))}
+                suggested={suggested.find((x) => x.after === pairing)?.before ?? null}
+                busy={noted.busy}
+                onCancel={() => setPairing(null)}
+                onPair={(before, labels) => void noteStore.pair(pairing, before, labels).then((ok) => ok && setPairing(null))}
+              />
+            </div>
+          ) : null}
           {takesOpen && frame ? (
             <LiveTakes
               key={frame.path}
@@ -616,7 +852,7 @@ export function LiveDesign({
                 Design frames<span>{boardLine}</span>
               </div>
               {frame || state.images?.length ? (
-                <Frames frames={state.frames} images={state.images ?? []} projectId={project.id} accepted={accepted} takes={takes} selected={frame?.path ?? ''} onSelect={setPicked} onOpen={open} onTakes={openTakes} />
+                <Frames notes={board} frames={shownFrames} images={state.images ?? []} projectId={project.id} accepted={accepted} takes={takes} selected={frame?.path ?? ''} onSelect={setPicked} onOpen={open} onTakes={openTakes} />
               ) : (
                 <div className="ap-live-none">
                   <b>No frames yet.</b>
@@ -625,18 +861,98 @@ export function LiveDesign({
               )}
             </div>
           ) : view === 'Preview' ? (
-            <LivePreview
-              key={frame.path}
-              frame={frame}
-              picking={picking && !busy}
-              pickable={readPickable ?? ((path) => odRunClient.pickablePage(project.id, path))}
-              onSend={(element, instruction) => {
-                setPicking(false);
-                void work.edit(frame.path, element, instruction);
-              }}
-            />
+            <div className={reviewing ? 'ap-rv-wrap' : 'ap-rv-solo'}>
+              {pinFor ? (
+                <p className="ap-rv-hint" role="status">
+                  {pinFor.kind === 'thread'
+                    ? 'Click a point of the page to start a thread on r' + current + '.'
+                    : pinFor.kind === 'mark'
+                      ? 'Click a point of the page to add a mark; nothing is sent to the agent.'
+                      : 'Click the page where it should go now.'}
+                </p>
+              ) : null}
+              <LivePreview
+                key={frame.path}
+                frame={frame}
+                picking={picking && !busy && !pinFor}
+                pickable={readPickable ?? ((path) => odRunClient.pickablePage(project.id, path))}
+                onSend={(element, instruction) => {
+                  setPicking(false);
+                  void work.edit(frame.path, element, instruction);
+                }}
+                pinning={!!pinFor && !picking}
+                onPin={onPin}
+                overlay={
+                  reviewing
+                    ? (box) => (
+                        <>
+                          <PinLayer
+                            box={box}
+                            threads={commentsOn ? threads : []}
+                            marks={marksOn ? marks.filter((m) => m.lost_on === null || m.lost_on === undefined) : []}
+                            selected={chosenNote}
+                            onSelect={setChosenNote}
+                          />
+                          {draft?.kind === 'mark' ? (
+                            <div className="ap-rv-at" style={{ left: Math.min(Math.round((draft.anchor.x_pct / 100) * box.w), Math.max(0, box.w - 300)) + 'px', top: Math.min(Math.round((draft.anchor.y_pct / 100) * box.h) + 16, Math.max(0, box.h - 330)) + 'px' }}>
+                              <NewMark
+                                current={current}
+                                selector={draft.anchor.selector}
+                                busy={noted.busy}
+                                onCancel={() => setDraft(null)}
+                                onAdd={(m) => void noteStore.newMark({ path: frame.path, revision: current, anchor: draft.anchor, ...m }).then((made) => made && setDraft(null))}
+                              />
+                            </div>
+                          ) : null}
+                        </>
+                      )
+                    : undefined
+                }
+              />
+              {reviewing ? (
+                <aside className="ap-rv-side" aria-label="Review notes">
+                  {commentsOn ? (
+                    <CommentsPane
+                      frame={frame}
+                      current={current}
+                      threads={threads}
+                      gone={gone}
+                      selected={chosenNote}
+                      canWrite={canWrite}
+                      busy={noted.busy}
+                      placing={pinFor?.kind === 'thread'}
+                      draft={draft?.kind === 'thread' ? { selector: draft.anchor.selector } : null}
+                      onSelect={setChosenNote}
+                      onStart={(body) => draft && void noteStore.newThread(frame.path, current, draft.anchor, body).then((t) => t && (setDraft(null), setChosenNote(t.id)))}
+                      onCancel={() => setDraft(null)}
+                      onReply={(id, body) => void noteStore.reply(id, body)}
+                      onResolve={(id) => void noteStore.resolve(id)}
+                      onReopen={(id) => void noteStore.reopen(id)}
+                      onAsk={(id) => void askAgent(id)}
+                      onPlace={(id) => setPlacing({ kind: 'place-thread', id })}
+                      onCompare={(revision) => {
+                        setCompareFrom(revision);
+                        setView('Compare');
+                      }}
+                    />
+                  ) : null}
+                  {marksOn ? (
+                    <MarksPane
+                      marks={marks}
+                      current={current}
+                      selected={chosenNote}
+                      canWrite={canWrite}
+                      busy={noted.busy}
+                      onSelect={setChosenNote}
+                      onPlace={(id) => setPlacing({ kind: 'move-mark', id })}
+                      onDelete={(id) => void noteStore.deleteMark(id)}
+                    />
+                  ) : null}
+                </aside>
+              ) : null}
+            </div>
           ) : view === 'Compare' ? (
-            <LiveReview key={frame.path} frame={frame} review={review} running={running} />
+            <LiveReview key={frame.path + '@' + (compareFrom ?? '')} frame={frame} review={review} running={running} openThreads={openHere} />
           ) : (
             <Source frame={frame} accepted={accepted[frame.path]} read={read} />
           )}

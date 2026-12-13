@@ -58,6 +58,7 @@ pub struct Comment {
     pub by: String,
     pub body: String,
     /// Milliseconds since 1970.
+    #[ts(type = "number")]
     pub at: i64,
     pub kind: CommentKind,
 }
@@ -82,6 +83,7 @@ pub struct Thread {
     pub status: ThreadStatus,
     pub comments: Vec<Comment>,
     pub resolved_by: Option<String>,
+    #[ts(type = "number | null")]
     pub resolved_at: Option<i64>,
 }
 
@@ -109,6 +111,7 @@ pub struct Mark {
     pub note: String,
     pub anchor: Anchor,
     pub by: String,
+    #[ts(type = "number")]
     pub at: i64,
     /// The revision on which its element was not found (F707); `None` while it is found.
     pub lost_on: Option<u32>,
@@ -148,6 +151,7 @@ pub struct FramePair {
     pub after_rev_at_pair: u32,
     pub before_rev_at_pair: Option<u32>,
     pub made_by: String,
+    #[ts(type = "number")]
     pub made_at: i64,
 }
 
@@ -185,6 +189,15 @@ pub struct NewThreadRequest {
 #[ts(export)]
 pub struct ReplyRequest {
     pub body: String,
+}
+
+/// Body of `POST …/threads/{t}/place`: the pin's element is gone, a person puts it on the page again.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PlaceRequest {
+    /// The frame's current accepted revision.
+    pub revision: u32,
+    pub anchor: Anchor,
 }
 
 /// Body of `POST /api/projects/{id}/frames/marks`.
@@ -501,6 +514,22 @@ pub fn reopen(threads: &mut [Thread], id: &str) -> Result<Thread, ReviewError> {
     thread.status = ThreadStatus::Open;
     thread.resolved_by = None;
     thread.resolved_at = None;
+    Ok(thread.clone())
+}
+
+/// "Place again" (S75, element gone): a person puts the pin on the current revision. Only this
+/// moves a thread to a newer revision; otherwise it keeps the one it was made on (rule 3).
+pub fn place_thread(
+    threads: &mut [Thread],
+    facts: &dyn FrameFacts,
+    id: &str,
+    req: &PlaceRequest,
+) -> Result<Thread, ReviewError> {
+    let thread = find(threads, "thread", id, |t| &t.id)?;
+    let current = known(facts, &thread.path)?;
+    guard(req.revision, current)?;
+    thread.anchor = anchor(&req.anchor)?;
+    thread.revision = current;
     Ok(thread.clone())
 }
 
@@ -1047,6 +1076,27 @@ mod tests {
         );
         assert_eq!(
             reply(&mut all, "t1", &ReplyRequest { body: "x".into() }, "e", 7)
+                .unwrap_err()
+                .status(),
+            409
+        );
+        let place = PlaceRequest {
+            revision: 2,
+            anchor: at(50.0, 50.0),
+        };
+        assert_eq!(
+            place_thread(&mut all, &f, "t1", &place)
+                .unwrap()
+                .anchor
+                .x_pct,
+            50.0
+        );
+        let stale = PlaceRequest {
+            revision: 1,
+            ..place
+        };
+        assert_eq!(
+            place_thread(&mut all, &f, "t1", &stale)
                 .unwrap_err()
                 .status(),
             409

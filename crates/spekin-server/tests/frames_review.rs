@@ -191,6 +191,22 @@ async fn threads_start_reply_resolve_reopen_and_ask_by_the_named_person() {
         (Some("agent"), Some("open"))
     );
 
+    let (status, placed) = post(
+        &state,
+        &to("threads/t1/place"),
+        json!({ "revision": 2, "anchor": anchor() }),
+    )
+    .await;
+    assert_eq!(
+        (status, placed["revision"].as_u64()),
+        (StatusCode::OK, Some(2)),
+        "{placed}"
+    );
+    let stale = json!({ "revision": 1, "anchor": anchor() });
+    assert_eq!(
+        post(&state, &to("threads/t1/place"), stale).await.0,
+        StatusCode::CONFLICT
+    );
     let (status, done) = post(&state, &to("threads/t1/resolve"), json!({})).await;
     assert_eq!(
         (status, done["resolved_by"].as_str()),
@@ -251,7 +267,7 @@ async fn threads_start_reply_resolve_reopen_and_ask_by_the_named_person() {
         "agent",
         "the agent answered comment thread t1 on 03-design.html"
     )));
-    assert_eq!(review.len(), 6);
+    assert_eq!(review.len(), 7);
 }
 
 #[tokio::test]

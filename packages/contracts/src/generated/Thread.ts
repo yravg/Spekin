@@ -10,4 +10,4 @@ export type Thread = { id: string, path: string,
 /**
  * The accepted revision the thread was made on; 0 for a draft that was never accepted.
  */
-revision: number, anchor: Anchor, status: ThreadStatus, comments: Array<Comment>, resolved_by: string | null, resolved_at: bigint | null, };
+revision: number, anchor: Anchor, status: ThreadStatus, comments: Array<Comment>, resolved_by: string | null, resolved_at: number | null, };

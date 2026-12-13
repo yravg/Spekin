@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use spekin_core::frames_review::{self, add_review_notes};
 use spekin_core::{
     AGENT, AuditAction, AuditEvent, CarryMarksRequest, FrameFacts, FramePair, Mark, MarkPatch,
-    NewMarkRequest, NewPairRequest, NewThreadRequest, ReplyRequest, ReviewError, ReviewView, Store,
-    Thread, ThreadStatus, frame_key, frame_path,
+    NewMarkRequest, NewPairRequest, NewThreadRequest, PlaceRequest, ReplyRequest, ReviewError,
+    ReviewView, Store, Thread, ThreadStatus, frame_key, frame_path,
 };
 use spekin_store_fs::{FsStore, ReviewList};
 
@@ -296,6 +296,20 @@ pub(crate) async fn reopen(
     let by = person(&headers);
     let step = |all: &mut Vec<Thread>, _| frames_review::reopen(all, &t);
     Ok(Json(thread_step(&s, &id, &by, "reopened", step).await?))
+}
+
+/// "Place again": the pin's element is gone; a person puts it on the current revision.
+pub(crate) async fn place(
+    State(s): State<AppState>,
+    Path((id, t)): Path<(String, String)>,
+    headers: HeaderMap,
+    Json(req): Json<PlaceRequest>,
+) -> Result<Json<Thread>, ServerError> {
+    let by = person(&headers);
+    let store = open(&s, &id)?;
+    let f = facts(&s, &store, &id)?;
+    let step = |all: &mut Vec<Thread>, _| frames_review::place_thread(all, &f, &t, &req);
+    Ok(Json(thread_step(&s, &id, &by, "placed again", step).await?))
 }
 
 /// F712: a person sends the thread to the Design chat; the answer tells the app what to send.

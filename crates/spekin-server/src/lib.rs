@@ -734,6 +734,10 @@ pub fn router(state: AppState) -> Router {
             post(live_frames_review::reopen),
         )
         .route(
+            "/api/projects/{id}/frames/threads/{t}/place",
+            post(live_frames_review::place),
+        )
+        .route(
             "/api/projects/{id}/frames/threads/{t}/ask",
             post(live_frames_review::ask),
         )

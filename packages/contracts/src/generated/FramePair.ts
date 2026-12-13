@@ -9,4 +9,4 @@ export type FramePair = { id: string, after: string, before: PairSide, labels: P
 /**
  * The accepted revision of each side when they were paired (F702); 0 for a draft.
  */
-after_rev_at_pair: number, before_rev_at_pair: number | null, made_by: string, made_at: bigint, };
+after_rev_at_pair: number, before_rev_at_pair: number | null, made_by: string, made_at: number, };

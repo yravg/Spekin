@@ -76,8 +76,8 @@ pub use frames::{
 pub use frames_review::{
     AGENT, Anchor, CarryMarksRequest, Comment, CommentKind, FrameFacts, FramePair, Mark, MarkKind,
     MarkPatch, NewMarkRequest, NewPairRequest, NewThreadRequest, PairLabels, PairSide,
-    PairSideKind, PairSuggestion, REVIEW_ITEMS_MAX, REVIEW_LABEL_MAX, REVIEW_TEXT_MAX,
-    ReplyRequest, ReviewError, ReviewView, Thread, ThreadStatus,
+    PairSideKind, PairSuggestion, PlaceRequest, REVIEW_ITEMS_MAX, REVIEW_LABEL_MAX,
+    REVIEW_TEXT_MAX, ReplyRequest, ReviewError, ReviewView, Thread, ThreadStatus,
 };
 pub use genui::{
     AllowedActionKind, ChecklistItem, ChecklistStatus, ComparisonOption, GenUiAction, GenUiCard,
