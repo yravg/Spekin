@@ -140,6 +140,7 @@ ${recent.map((r) => `<button type="button" class="int-rp"${r.link && r.id === cu
     return `<div class="sp-tabs" role="tablist" aria-label="Stage views" data-feature="F104">
 <button type="button" role="tab" class="sp-tab" aria-selected="${activeTab === 'overview' && !fileOpen}" data-does="Shows the structured ${primaryLabel} view for this stage" data-feature="F104">${ic(primaryIcon, 14)}${primaryLabel}</button>
 <button type="button" role="tab" class="sp-tab" aria-selected="${activeTab === 'files' && !fileOpen}" data-does="Shows grouped, searchable files in this stage" data-feature="F628">${ic('layers', 14)}Files<span class="lp-tab-n">${n}</span></button>
+<button type="button" role="tab" class="sp-tab" aria-selected="false" data-does="Opens the AI codebase organiser for this linked folder (S64)" data-feature="F671">${ic('spark', 14)}Organise</button>
 ${fileOpen ? `<button type="button" role="tab" class="sp-tab" aria-selected="true" data-does="Viewing ${fileOpen} read-only" data-feature="F631">${ic('doc', 14)}${fileOpen}</button>` : ''}
 <span class="sp-fill"></span>
 ${pill(o.gone ? ['bad', 'Folder not found'] : ['ok', '8 of 8 ready'])}

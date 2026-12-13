@@ -33687,7 +33687,7 @@
   },
   {
     "board": "S59-linked-project.dc.html",
-    "hash": "bb0b7a1c7fbde4d0",
+    "hash": "bb58ba318ca00678",
     "screen": "S59",
     "features": [
       "F626",
@@ -33707,7 +33707,8 @@
       "F121",
       "F619",
       "F620",
-      "F624"
+      "F624",
+      "F671"
     ],
     "states": [
       {
@@ -33830,6 +33831,10 @@
         "feature": "F628"
       },
       {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
+      },
+      {
         "does": "Opens src/app.ts read-only, from the folder itself",
         "feature": "F628"
       },
@@ -33946,6 +33951,10 @@
         "feature": "F628"
       },
       {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
+      },
+      {
         "does": "Viewing src/app.ts read-only",
         "feature": "F631"
       },
@@ -34052,6 +34061,10 @@
       {
         "does": "Shows grouped, searchable files in this stage",
         "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
       },
       {
         "does": "Checks the live site once (POST live/check, 10 s): up, slow or down",
@@ -34168,6 +34181,10 @@
       {
         "does": "Shows grouped, searchable files in this stage",
         "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
       },
       {
         "does": "Checks the live site once (POST live/check, 10 s): up, slow or down",
@@ -34288,6 +34305,10 @@
       {
         "does": "Shows grouped, searchable files in this stage",
         "feature": "F628"
+      },
+      {
+        "does": "Opens the AI codebase organiser for this linked folder (S64)",
+        "feature": "F671"
       },
       {
         "does": "Asks for the folder where the project is now (Choose in Finder or a path) and relinks it; only the same repository is accepted",
