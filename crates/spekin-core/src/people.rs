@@ -434,6 +434,25 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_older_passcode_file_and_its_passcode_still_signs_in() {
+        // The shape tools/app/people.mjs wrote before S62: no sessions, locks or dates.
+        let old = r#"{"secret":"old-secret","users":[{"id":"a1","email":"rina@meranti.example","hash":"755108d2319b5e157fec1b4ae0a6d3edf0c8fd2ac5baa8a2583eeef7571bea23"}]}"#;
+        let mut f: PeopleFile = serde_json::from_str(old).unwrap();
+        assert_eq!(f.users[0].code_at, None);
+        assert!(
+            f.sign_in(
+                "rina@meranti.example",
+                "my old passcode",
+                "t1",
+                "Phone",
+                true,
+                NOW
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
     fn hmac_matches_rfc_4231_case_2() {
         assert_eq!(
             hex(&hmac_sha256(b"Jefe", b"what do ya want for nothing?")),

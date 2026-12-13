@@ -50,8 +50,11 @@ export function SessionGate() {
     check();
     const stop = watchSignedOut((reason) => live && setMe({ signedIn: false, reason }));
     window.addEventListener('focus', check);
+    // An idle open tab learns within half a minute that the owner signed it out.
+    const poll = window.setInterval(() => document.visibilityState === 'visible' && check(), 30_000);
     return () => {
       live = false;
+      window.clearInterval(poll);
       stop();
       window.removeEventListener('focus', check);
     };

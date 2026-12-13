@@ -156,6 +156,22 @@ describe('another device that is not signed in', () => {
     for (const path of OPEN) expect(openToAll(path)).toBe(true);
   });
 
+  it('in dev, loads only the shared code under /@fs: packages, npm and the sample data of this checkout', () => {
+    const repo = '/@fs/users/me/spekin/';
+    for (const path of ['packages/design/spekin.css', 'node_modules/vite/dist/client/env.mjs', 'docs/design/spekin-canvas/sample/meranti-yard.mjs'])
+      expect([path, openToAll(repo + path, repo)]).toEqual([path, true]);
+    for (const path of [
+      repo + 'crates/spekin-server/src/lib.rs',
+      repo + 'packages/../crates/x.rs',
+      repo + 'packages/x/.env',
+      repo + 'docs/handoff/x.md',
+      repo + 'packages/people.json',
+      '/@fs/users/me/other/packages/a.js',
+      '/@fs/etc/passwd',
+    ])
+      expect([path, openToAll(path, repo)]).toEqual([path, false]);
+  });
+
   it('gets 401 for data, changes and sockets, and nothing behind the gate runs', async () => {
     for (const path of CLOSED) expect([path, (await ask(path)).status]).toEqual([path, 401]);
     for (const path of CLOSED) expect(openToAll(path)).toBe(false);

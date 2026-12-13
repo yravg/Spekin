@@ -138,14 +138,24 @@ function givesScope(url: string): string | null {
   return (kind === 'preview-url' && !rest.length) || bridged ? decoded(id!) : null;
 }
 
+/** This checkout, as Vite's dev server names its files under /@fs (apps/web/gateway -> the repo). */
+const REPO_FS = '/@fs' + new URL('../../../', import.meta.url).pathname.toLowerCase();
+/** Shared code the dev page loads from outside apps/web: the workspace packages, their sample data, and npm's. */
+const OPEN_FS = ['packages/', 'node_modules/', 'docs/design/spekin-canvas/sample/'];
+
 /**
  * What a device that is not signed in may read: the app's page and its code, so it can draw S62. Never
- * data (/api, the engine under /od), never a file outside the app (/@fs), a dot-file, the editor hook,
- * or one of the gate's own routes other than sign-in and "me".
+ * data (/api, the engine under /od), never a file outside the app's code (/@fs, except the shared code
+ * the dev page loads), a dot-file, the editor hook, or one of the gate's own routes other than sign-in and "me".
  */
-export function openToAll(url: string): boolean {
-  const path = (url.split('?')[0] ?? '/').toLowerCase();
-  if (!path.startsWith('/') || path.includes('\\') || path.includes('%')) return false;
+export function openToAll(url: string, repoFs = REPO_FS): boolean {
+  let path = (url.split('?')[0] ?? '/').toLowerCase();
+  if (!path.startsWith('/') || path.includes('\\') || path.includes('%') || path.split('/').includes('..')) return false;
+  if (path.startsWith('/@fs/')) {
+    const rest = path.startsWith(repoFs) ? path.slice(repoFs.length) : null;
+    if (rest === null || !OPEN_FS.some((d) => rest.startsWith(d))) return false;
+    path = '/' + rest;
+  }
   if (/^\/(api|od|od-web|@fs|__open-in-editor|__spekin)(\/|$)/.test(path)) return false;
   if (/^\/od[-/]/.test(path)) return false;
   // Vite's prebundled dependencies live in node_modules/.vite; every other dot-file stays closed.
