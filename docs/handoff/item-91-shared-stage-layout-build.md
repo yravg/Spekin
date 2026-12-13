@@ -10,7 +10,7 @@ docs/handoff/item-91-shared-stage-layout-build.md. Next step: wait for Enrico's 
 what he or CI asks; do not merge or deploy without him. Rebase on main before every push. Checks that must pass:
 npm run gate; cargo test --release; cargo clippy --release --all-targets -- -D warnings;
 GATE=checked npm run harness (APP_URL of a dev server) = all checked states pass;
-node tools/e2e/live/item91-stage-layout-proof.mjs <base url> <native project id> <link id> = 0 failed.
+node tools/e2e/live/item91-stage-layout-proof.mjs <base url> <linked native project id> <link id> [png dir] [unlinked native id] = 0 failed.
 After any change to the stage layout: APP_URL=<dev url> node tools/canvas/capture-stage-layout.mjs,
 then npm run canvas:build && npm run canvas:states && npm run sync:design && node tools/canvas-check/gen-scenes.mjs.
 ```
@@ -68,6 +68,26 @@ Enrico took the three open decisions below as recommended (keep, later, keep). T
 - **Proof at 6c4debc** (`item91-stage-layout-proof.mjs http://127.0.0.1:5491 91a51de0-0000-4000-8000-000000000091 aside-linked-yard`): **54 checks, 0 failed**, 0 page or console errors, 0 horizontal overflow at 1440x900 and 390x844. `npm run gate` exit 0 (707/707).
 - **Gap noticed, not changed:** on a native project without a folder, the top-bar chip "No folder linked" opens Home's Link a folder dialog (a new linked project), not the S60 attach dialog of 08 Deployment. *Recommend:* make the chip open the S60 attach dialog.
 
+## Aside review fixes (task 57f7f7569109, 14 Dec)
+
+The Aside comparison of 6c4debc passed 45 of 48 pages (demo and linked passed; native failed). The bot's report and shots are kept locally, outside git (`~/Documents/AsideReviews/spekin-item91-2026-12-14/`). Every finding is fixed on this PR, rebased on main with #187, #191, #194 and #195 (head `748c6c8`):
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| 1 | Native had no Unlink | `native-stage.ts` gives a linked native project `onUnlink` (detach + remove the link record, as S60's Unlink); `FolderActions` asks first, the same confirm on native and linked (`role=alertdialog`, Unlink / Keep). |
+| 2 | Native 02 and 03 opened the old views | Bare `/p/<id>/spec` and `/design` open the shared stage view (`LiveProjectShell` `sharedFirst`); the spec document (`?artifact=spec`), design frames (`?artifact=frames`), references, style, design system are tabs inside it (`StageHost` `views`), and each old view has a tab back to the stage part (`StagePartTab`). Native links to the spec document now use `?artifact=spec`. |
+| 3 | Native 02 at 390 was the old phone screen | Spec uses the shared layout at 390; Planning (S61) and Design (T01) keep theirs. |
+| 4 | Left column differed | Linked shows the About card in the chat slot with the chat disabled ("Chat comes when linked folders can run agents"); the Recent list is gone. Native shared views keep the stage chat. |
+| 5 | Deployment wording | "No site address set", "No releases yet" on native and linked. |
+| 6 | Samples refusal page | Comes from main (#191) after the rebase. |
+| 7 | "No folder linked" chip | Opens 08 Deployment with the S60 attach dialog (`?link=1`), not Home's Link a folder. |
+
+With #187 merged, the demo stage view (default on 04, 06, 08) drew Meranti's words; it now maps them through each demo's own vocab (`useLocalize`), and the demo stage bar keeps the stage view.
+
+Proof (`item91-stage-layout-proof.mjs`, 5th argument an unlinked native project): **108 checks, 0 failed** at 748c6c8 on :8491. It now also checks the shared stage view on every stage, Unlink and its confirm (Keep only), a stage-bar walk for every type and stage, native Spec at 390, the left column (chat with About, before the work), and the S60 chip. `npm run gate` exit 0 (1630 tests), state gate 223/223 (S64:applying failed once under load, then passed twice on its own). No Rust change.
+
+Preview :8491 data kept. Added the native project `91a51de0-0000-4000-8000-000000000092` ("Aside Native No Folder (test)", no folder) for the chip check. The Aside links were spent, so a fresh set-password link and a fresh one-shot code page were made; the URLs are given to the coordinator only, never committed.
+
 ## Open decisions (recommendation first)
 
 1. **Phone screens of a native project's Planning, Specification and Design.** They keep their approved phone drawings (S61 tabs, T01 Design), as the demo's own artifact screens do; the S65-S72 stage screens use the shared layout at every width. *Recommend:* keep, until those phone boards are redrawn in the shared layout.
@@ -77,4 +97,5 @@ Enrico took the three open decisions below as recommended (keep, later, keep). T
 ## Not checked
 
 - Dark theme; tablet width (only 1440 and 390).
-- Signing in as the two Aside accounts was not tried (it would spend the one-time link and code); scope rules are item 92's tested gate.
+- Signing in as the two Aside accounts was not tried by this agent (it would spend the links); the Aside bot used them on 14 Dec and its report has the samples refusal as PASS. The #191 refusal page itself was not re-checked as a samples person.
+- The demo's Planning, Specification, Design, Backend and Testing still open their own artifact screens from a bare link (approved boards); from a stage screen the stage bar keeps the stage screen.
