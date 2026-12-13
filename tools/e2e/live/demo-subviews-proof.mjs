@@ -4,6 +4,8 @@
 // Phase states replays every board state's click path (tools/harness/paths, the ones inside Meranti Yard) in each demo,
 // with Meranti's names in the steps mapped through the demo's vocab, so raw and source views a click opens (DESIGN.md
 // Markdown, manifests, previews) and any text copied to the clipboard are checked too (Aside, 14 Dec).
+// The states phase clicks Accept, Copy and the like, so run it on the sample dev server (npm run dev), never on an
+// app whose data folder someone uses: in live mode those clicks write to its server.
 // Every demo x stage x sub-view (URLs) and Design panel (clicks) at 1440x900: own name, the right screen, no Meranti
 // artifact in a demo, 0 page errors, 0 console errors, 0 horizontal overflow.
 import { chromium } from 'playwright';
