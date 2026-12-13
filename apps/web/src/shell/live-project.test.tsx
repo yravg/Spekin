@@ -126,7 +126,8 @@ describe('S35 live project (OD-A2)', () => {
     const projects = fake([ready]);
     await draw('/p/p-1/planning', projects);
     expect(projects.open).toHaveBeenCalledWith('p-1');
-    expect(container.querySelector('[data-screen="S35"]')).not.toBeNull();
+    // Item 91: the native project opens in the shared stage layout, Planning is S65.
+    expect(container.querySelector('[data-screen="S65"][data-source="native"]')).not.toBeNull();
     expect(container.querySelector('.sp-proj b')?.textContent).toBe('Steel tonnage');
     expect(stageButtons().map((b) => b.querySelector('.nm')?.textContent)).toEqual(NAMES.map((n, i) => '0' + (i + 1) + n));
     expect(stageButtons().map((b) => b.querySelector('.ss')?.textContent)).toEqual(Array(8).fill('Not started'));
@@ -163,8 +164,9 @@ describe('S35 live project (OD-A2)', () => {
     const top = container.querySelector('.sp-top')!;
     expect(top.querySelector('.sp-proj kbd')?.textContent).toBe('⌘K');
     const chips = [...top.querySelectorAll('.sp-chip')].map((c) => c.textContent);
-    expect(chips).toEqual(['IncrementFirst version', 'Specnot accepted']);
-    await click([...top.querySelectorAll('.sp-chip')][1]);
+    // Item 91 F686 / F682: the source badge, the folder chip and the branch chip come first, as on every project.
+    expect(chips).toEqual(['Native · live', 'No folder linked', 'No git', 'IncrementFirst version', 'Specnot accepted']);
+    await click([...top.querySelectorAll('.sp-chip')][4]);
     expect(at).toBe('/p/p-1/spec');
     await click(stageButtons()[3]);
     await click([...top.querySelectorAll('.sp-lang button')].find((b) => b.textContent === 'ID'));

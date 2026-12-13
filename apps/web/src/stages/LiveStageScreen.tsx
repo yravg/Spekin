@@ -1,3 +1,4 @@
+import { StageHost } from '../stage-layout/StageHost';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { Contract, ContractsResponse, Evidence, LinkDetail, LinkSummary, OutgoingResponse, ReleasesResponse } from '@spekin/contracts';
@@ -250,8 +251,7 @@ export function LiveContractsStage({
         onSubmit={(text) => chat.send(text)}
         onResend={(text) => void chat.send(text)}
       />
-      <section className="sp-main" aria-label={meta.label} data-screen="S60">
-        {banner}
+      <StageHost label={meta.label} banner={banner} primary={{ label: 'Contracts', icon: 'check', feature: 'F694' }}>
         <div className="rea">
           <StageHead
             title={meta.title}
@@ -390,7 +390,7 @@ export function LiveContractsStage({
             </>
           )}
         </div>
-      </section>
+      </StageHost>
     </>
   );
 }
@@ -623,7 +623,7 @@ export function LiveDeploymentStage({
         onSubmit={(text) => chat.send(text)}
         onResend={(text) => void chat.send(text)}
       />
-      <section className="sp-main" aria-label="Deployment" data-screen="S60">
+      <StageHost label="Deployment" primary={{ label: 'Deployment', icon: 'globe', feature: 'F699' }}>
         {banner}
         <div className="rea">
           {folderMissing && detail ? (
@@ -855,7 +855,7 @@ export function LiveDeploymentStage({
             />
           ) : null}
         </div>
-      </section>
+      </StageHost>
     </>
   );
 }

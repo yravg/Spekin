@@ -82,7 +82,7 @@ describe('live planning screens (OD-A7)', () => {
   it('offers Start planning where nothing is written, and sends the planning prompt', async () => {
     const made = planningWith();
     await draw('/p/p-1/planning', made);
-    expect(container.querySelector('[data-screen="S35"]')).not.toBeNull();
+    expect(container.querySelector('[data-screen="S65"]')).not.toBeNull();
     expect(work().getAttribute('data-screen')).toBe('S04');
     expect(work().querySelector('.ap-live-quote')?.textContent).toBe(idea);
     expect(text()).not.toContain('Nothing here yet');

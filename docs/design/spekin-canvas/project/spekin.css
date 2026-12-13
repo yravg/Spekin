@@ -2994,6 +2994,38 @@ input.rev-in::placeholder{color:var(--ink-faint)}
 .skl-prop>.newtag,.skl-menu>.newtag{right:4px}
 .mp-rn{display:block;font:400 10.5px/1.3 var(--font);color:var(--ink-faint)}
 
+/* ---- css/stage-layout.css */
+/* Item 91 shared stage layout (boards S65-S72): parts every project type shows.
+   App: apps/web/src/stage-layout/. Board generator: kit.mjs sourceParts(), filesTab(), boards-stage-layout.mjs. */
+.spk-src{font-weight:600;color:var(--ink);white-space:nowrap}
+.spk-src[data-source="demo"]{background:var(--hover)}
+.spk-src[data-source="native"]{color:var(--accent-ink)}
+.spk-path{max-width:240px;min-width:0}
+.spk-path code{font:500 var(--t11)/1 var(--mono);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.spk-branch{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spk-folder-acts{display:inline-flex;align-items:center;gap:6px}
+.spk-stage-main{min-width:0}
+.spk-status{display:flex;align-items:center;gap:8px;padding:6px 14px;border-top:1px solid var(--line);color:var(--ink-dim);font-size:var(--t12);background:var(--surface)}
+.spk-col .spk-about{display:flex;flex-direction:column;gap:6px;min-width:0}
+.spk-ready .lp-insp-line{margin:0 0 10px;color:var(--ink-dim)}
+.spk-ready .lp-card{margin-top:12px}
+
+/* Phone width (390 px): nothing may scroll sideways. The top bar wraps, the stage bar scrolls inside
+   itself, the column stacks above the work and the inspector goes under it. */
+@media (max-width: 720px){
+  [data-source] .sp-top{flex-wrap:wrap;height:auto;row-gap:6px;padding-top:6px;padding-bottom:6px}
+  [data-source] .sp-top .ap-grp{flex-wrap:wrap;min-width:0;max-width:100%}
+  [data-source] .spk-path,[data-source] .spk-branch{max-width:100%}
+  [data-source] .sp-stagebar{overflow-x:auto;max-width:100vw}
+  [data-source] .sp-body{flex-direction:column;overflow-y:auto;padding:0}
+  [data-source] .spk-col{width:auto;flex:0 0 auto;border-right:0;border-bottom:1px solid var(--line)}
+  [data-source] .spk-stage-main{width:100%}
+  [data-source] .spk-stage-main .sp-tabs{overflow-x:auto;max-width:100%}
+  [data-source] .spk-stage-main .sp-work{flex-direction:column}
+  [data-source] .spk-stage-main .sp-insp{width:auto;flex:0 0 auto;border-left:0;border-top:1px solid var(--line)}
+  [data-source] .lp-fz,[data-source] .lp-view{min-width:0;max-width:100%}
+}
+
 /* ---- css/style.css */
 /* style board group (S30 Style review, S38 Contextual GenUI). Tokens from spekin.css only; no raw colours. Prefix classes with .sty- */
 .sp-chat.sty-wide{width:470px}

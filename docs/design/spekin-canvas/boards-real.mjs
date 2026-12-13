@@ -23,7 +23,7 @@ export function boards(K) {
 <ol class="sp-stl isnew" data-feature="F636">${NT}${list.map((s) => `<li style="display:contents"><button type="button" class="sp-stage"${s.id === cur ? ' aria-current="page"' : ''} data-does="Switches to ${s.name}; its status is computed from the project's own artifacts, contracts, evidence and releases, never a fixed text" data-feature="F636"><span class="nm"><i>${s.n}</i>${s.name}</span><span class="ss"><span class="dot ${s.st}"></span>${s.text}</span></button></li>`).join('')}</ol>
 ${btn('Readiness', { icon: 'flag', does: 'Opens the stage inspector: what this stage still needs, read from the same data as the stage bar', f: 'F101' })}
 </nav>`;
-  const shell = (screen, stage, list, chat, main, spec = 'r3</span>accepted') => `<div class="sp-app" data-screen="${screen}">${top({ save: ['ok', 'Saved 10:12'] }).replace('<span class="r">' + S.PROJECT.spec + '</span>accepted', '<span class="r">' + spec)}${stagebar(stage, list)}<div class="sp-body">${chat}${main}</div></div>`;
+  const shell = (screen, stage, list, chat, main, spec = 'r3</span>accepted') => `<div class="sp-app" data-screen="${screen}">${top({ save: ['ok', 'Saved 10:12'], source: { kind: 'native', link: true, branch: 'No git' } }).replace('<span class="r">' + S.PROJECT.spec + '</span>accepted', '<span class="r">' + spec)}${stagebar(stage, list)}<div class="sp-body">${chat}${main}</div></div>`;
   const chat = (stage, msgs, ph, ctx = [['req', 'Spec', 'r3'], ['doc', `${stage} contracts`, '5']]) => chatPanel({
     title: `${stage} chat`, sub: 'this stage only', ctxItems: ctx,
     ctxFoot: 'Each stage keeps its own chat; Planning turns stay in Planning', msgs, ph,

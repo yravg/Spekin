@@ -37,19 +37,31 @@ import { ExportWorkArea, type ExportFormat, type ExportMode } from '../export/Ex
 import { TicketDetailWorkArea } from '../tickets/TicketDetailWorkArea';
 import { AgentInboxWorkArea, defaultInboxBusy, type AgentInboxShellOverride, type InboxMoment } from '../inbox/AgentInboxWorkArea';
 import { ChatPanel } from './ChatPanel';
-import { ArtifactTabs } from './ArtifactTabs';
-import { ViewSwitch } from './ViewSwitch';
-import { Inspector } from './Inspector';
-import { Btn, IconBtn } from '../ui/Button';
-import { Icon } from '../ui/Icon';
-import { Pill } from '../ui/Pill';
+import { Btn } from '../ui/Button';
+import { StageLayout, useStageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
+import { StageWorkspace } from '../stage-layout/StageWorkspace';
+import { STAGE_SCREEN } from '../stage-layout/stage-data';
+import { demoReader, demoStageView } from '../stage-layout/demo-stage';
+import { DEMO_SOURCE } from './TopBar';
 
-function StagePlaceholderWorkArea({
+// Item 91: the demo's stage screen (S65-S72) in the shared layout. It replaces the S35 stage placeholder;
+// Release readiness, the planning tickets and Hand off stay reachable from it.
+function DemoStageWorkArea({
   stage,
+  tab,
+  file,
+  folder,
+  onTab,
+  onCloseFile,
   onOpenDelivery,
   onOpenTicket,
 }: {
   stage: SampleStage;
+  tab: string;
+  file: string | null;
+  folder: string;
+  onTab: (id: string) => void;
+  onCloseFile: () => void;
   onOpenDelivery?: (stage: SampleStage) => void;
   onOpenTicket?: (ticketId: string) => void;
 }) {
@@ -60,119 +72,70 @@ function StagePlaceholderWorkArea({
   const setChatWidth = useWorkspace((s) => s.setChatWidth);
   const toggleChatCollapsed = useWorkspace((s) => s.toggleChatCollapsed);
   const recordIntent = useWorkspace((s) => s.recordIntent);
-
-  const tabName = stage.name + ' overview';
-  const activeTab = view.tab ?? tabName;
+  const layout = useStageLayout();
+  const summary = layout?.view?.stages.find((s) => s.id === stage.id)?.summary ?? stage.text;
+  const tone = stage.st === 'ring' || stage.st === 'half' ? 'mute' : stage.st;
 
   return (
-    <>
-      {!chatCollapsed ? (
-        <ChatPanel
-          title={stage.name + ' chat'}
-          sub={stage.text}
-          ctxItems={[]}
-          ctxFoot="Add artifacts to include them in the next run"
-          placeholder={'Ask about ' + stage.name + '…'}
-          draft={view.draft}
-          model={MODEL}
-          width={chatWidth}
-          onResize={(delta) => setChatWidth((chatWidth ?? 344) + delta)}
-          onHistory={() => recordIntent('F114:history')}
-          onNewChat={() => setView(stage.id, { draft: '' })}
-          onCollapse={toggleChatCollapsed}
-          onRemoveCtx={() => {}}
-          onAddCtx={() => recordIntent('F106:add')}
-          onDraftChange={(draft) => setView(stage.id, { draft })}
-          onAttach={() => recordIntent('F114:attach')}
-          onMention={() => recordIntent('F106:mention')}
-          onOpenModel={() => recordIntent('F107:model')}
-          onSend={() => recordIntent('F114:send')}
-        >
-          <div className="sp-ai">
-            <div className="h">
-              <span className="av">S</span>Spekin
-            </div>
-            <p>
-              {stage.name} stage ({stage.text}). Switch back to Design or Backend to inspect active artifacts.
-            </p>
-          </div>
-        </ChatPanel>
-      ) : null}
-      <section className="sp-main" aria-label="Work area">
-        <ArtifactTabs
-          tabs={[{ icon: 'doc', name: tabName }]}
-          activeTab={activeTab}
-          onSelect={(tab) => setView(stage.id, { tab })}
-          onClose={(name) => recordIntent('F104:close:' + name)}
-          onOpenArtifact={() => recordIntent('F104:open')}
-          openItems={
-            stage.id === 'integration' || stage.id === 'deploy'
-              ? [
-                  {
-                    icon: 'flag',
-                    name: 'Release readiness',
-                    onSelect: () => (onOpenDelivery ? onOpenDelivery(stage) : recordIntent('F104:release-readiness')),
-                  },
-                ]
-              : stage.id === 'planning' && onOpenTicket
-                ? [
-                    { icon: 'doc', name: 'T-05 Variance table flags', onSelect: () => onOpenTicket('T-05') },
-                    { icon: 'doc', name: 'T-08 Drill down to cost lines', onSelect: () => onOpenTicket('T-08') },
-                  ]
-                : undefined
-          }
-          right={
+    <StageWorkspace
+      summary={summary}
+      tab={tab}
+      file={file}
+      folder={folder}
+      onTab={onTab}
+      onCloseFile={onCloseFile}
+      pill={[tone, stage.text]}
+      checklist={
+        <div className="sp-ready">
+          <div className="t">{stage.name} stage</div>
+          <p>Status: {stage.text}.</p>
+          {stage.id === 'integration' || stage.id === 'deploy' ? (
+            <Btn label="Release readiness" icon="flag" sm does="Opens the release readiness view of this stage (S37)" feature="F104" onClick={() => (onOpenDelivery ? onOpenDelivery(stage) : recordIntent('F104:release-readiness'))} />
+          ) : null}
+          {stage.id === 'planning' && onOpenTicket ? (
             <>
-              <Btn label="Share" icon="share" later="Share and comment links (deferred in the browser MVP, R-WS-3)" />
-              <Btn
-                label="Hand off"
-                cls="ink"
-                icon="download"
-                does="Opens S34: downloads only accepted revisions with a fixed revision manifest"
-                feature="F104"
-                onClick={() => recordIntent('F104:handoff')}
-              />
+              <Btn label="T-05 Variance table flags" icon="doc" sm does="Opens ticket T-05 (S16)" feature="F104" onClick={() => onOpenTicket('T-05')} />
+              <Btn label="T-08 Drill down to cost lines" icon="doc" sm does="Opens ticket T-08 (S16)" feature="F104" onClick={() => onOpenTicket('T-08')} />
             </>
-          }
-        />
-        <div className="sp-tool">
-          <ViewSwitch current={view.viewMode} onChange={(viewMode) => setView(stage.id, { viewMode })} />
-          <span className="sp-crumb">
-            {stage.name}
-            <Icon name="chevR" size={12} />
-            <b>{tabName}</b>
-          </span>
-          <span className="sp-fill" />
-          <IconBtn icon="undo" label="Undo" does="Undoes the last draft edit on this board" sm feature="F116" onClick={() => recordIntent('F116:undo')} />
-          <IconBtn icon="redo" label="Redo" does="Redoes the last undone draft edit" sm feature="F116" onClick={() => recordIntent('F116:redo')} />
-          <IconBtn icon="history" label="Revisions" does="Opens the revision list of the selected artifact" sm feature="F108" onClick={() => recordIntent('F108:revisions')} />
+          ) : null}
         </div>
-        <div className="sp-work">
-          <div className="sp-doc">
-            <div className="meta">
-              <Pill tone={stage.st === 'ring' || stage.st === 'half' ? 'mute' : stage.st} label={stage.text} />
-              <span>Stage {stage.n} · {stage.name}</span>
-            </div>
-            <h2>{stage.name}</h2>
-            <p>Artifacts for this stage are specified in their dedicated stage boards and open here when selected.</p>
-          </div>
-          <Inspector
-            title={stage.name + ' readiness'}
-            pill={[stage.st === 'ring' || stage.st === 'half' ? 'mute' : stage.st, stage.text]}
-            sub="Derived from required artifacts, approvals and evidence"
-            tabs={['Links', 'Evidence']}
-            activeTab={view.inspTab}
-            onSelectTab={(inspTab) => setView(stage.id, { inspTab })}
-            onMore={() => recordIntent('F108:more')}
+      }
+      chat={(about) =>
+        !chatCollapsed ? (
+          <ChatPanel
+            title={stage.name + ' chat'}
+            sub={stage.text}
+            ctxItems={[]}
+            ctxFoot="Add artifacts to include them in the next run"
+            placeholder={'Ask about ' + stage.name + '…'}
+            draft={view.draft}
+            model={MODEL}
+            width={chatWidth}
+            onResize={(delta) => setChatWidth((chatWidth ?? 344) + delta)}
+            onHistory={() => recordIntent('F114:history')}
+            onNewChat={() => setView(stage.id, { draft: '' })}
+            onCollapse={toggleChatCollapsed}
+            onRemoveCtx={() => {}}
+            onAddCtx={() => recordIntent('F106:add')}
+            onDraftChange={(draft) => setView(stage.id, { draft })}
+            onAttach={() => recordIntent('F114:attach')}
+            onMention={() => recordIntent('F106:mention')}
+            onOpenModel={() => recordIntent('F107:model')}
+            onSend={() => recordIntent('F114:send')}
           >
-            <div className="sp-ready">
-              <div className="t">{stage.name} stage</div>
-              <p>Status: {stage.text}.</p>
+            {about}
+            <div className="sp-ai">
+              <div className="h">
+                <span className="av">S</span>Spekin
+              </div>
+              <p>
+                {stage.name} stage ({stage.text}). The stage part, Files and Readiness are the same in every project; sample data here.
+              </p>
             </div>
-          </Inspector>
-        </div>
-      </section>
-    </>
+          </ChatPanel>
+        ) : null
+      }
+    />
   );
 }
 
@@ -267,7 +230,29 @@ function ProjectShellView({
   if (loading) return null;
   if (!project || !usage || !isStageId(stages, stage)) return <NotFound />;
   const currentStage = stages.find((s) => s.id === stage)!;
-  const screenId = usageView
+  // Item 91: the stage screens S65-S72 of the shared layout. The demo's own artifact screens (S04-S41) keep
+  // their numbers; ?view=stage opens the shared stage screen of any stage, and Frontend, Integration and
+  // Deployment (no artifact board of their own) open it by default.
+  const stageScreen =
+    !usageView && !designSystemView && !reportView && !exportView && !recordsView && !inboxOpen && !delivery && !ticketId &&
+    (search.get('view') === 'stage' || stage === 'frontend' || stage === 'integration' || stage === 'deploy');
+  const stageTab = search.get('tab') ?? 'part';
+  const stageFile = search.get('file');
+  const stageFolder = search.get('folder') ?? '';
+  const stageHref = (params: Record<string, string>) => '/p/' + projectId + '/' + stage + '?' + new URLSearchParams({ view: 'stage', ...params }).toString();
+  const layoutContext: StageLayoutContext = {
+    kind: 'demo',
+    source: DEMO_SOURCE,
+    stage,
+    stageName: currentStage.name,
+    view: demoStageView(projectId, project.name),
+    reader: demoReader,
+    openFiles: (folder = '') => navigate(stageHref(folder ? { tab: 'files', folder } : { tab: 'files' })),
+    openFile: (path) => navigate(stageHref({ file: path })),
+  };
+  const screenId = stageScreen
+    ? STAGE_SCREEN[stage]
+    : usageView
     ? 'S36'
     : designSystemView
       ? 'S14'
@@ -392,8 +377,11 @@ function ProjectShellView({
   }
 
   return (
-    <div className="ap-root" data-screen={screenId} data-panel={panel ?? undefined}>
-      <div className="sp-app">
+    <StageLayout
+      screen={screenId}
+      panel={panel}
+      context={layoutContext}
+      top={
         <TopBar
           screen={screenId}
           project={displayProject}
@@ -431,6 +419,8 @@ function ProjectShellView({
           lang={lang}
           onLang={setLang}
         />
+      }
+      stageBar={
         <StageBar
           stages={displayStages}
           current={displayStage}
@@ -440,8 +430,21 @@ function ProjectShellView({
           }}
           onReadiness={() => setPanel('readiness')}
         />
-        <div className="sp-body">
-          {usageView ? (
+      }
+    >
+          {stageScreen ? (
+            <DemoStageWorkArea
+              key={stage}
+              stage={currentStage}
+              tab={stageTab}
+              file={stageFile}
+              folder={stageFolder}
+              onTab={(id) => navigate(stageHref(id === 'part' ? {} : { tab: id }))}
+              onCloseFile={() => navigate(stageHref({}))}
+              onOpenDelivery={(s) => openDelivery(s.id)}
+              onOpenTicket={(id) => navigate('/p/' + projectId + '/planning?artifact=ticket-' + id)}
+            />
+          ) : usageView ? (
             <ModelsUsageWorkArea
               key={section + ':' + moment}
               section={section}
@@ -647,14 +650,18 @@ function ProjectShellView({
               }}
             />
           ) : (
-            <StagePlaceholderWorkArea
+            <DemoStageWorkArea
+              key={stage}
               stage={currentStage}
+              tab={stageTab}
+              file={stageFile}
+              folder={stageFolder}
+              onTab={(id) => navigate(stageHref(id === 'part' ? {} : { tab: id }))}
+              onCloseFile={() => navigate(stageHref({}))}
               onOpenDelivery={(s) => openDelivery(s.id)}
               onOpenTicket={(id) => navigate('/p/' + projectId + '/planning?artifact=ticket-' + id)}
             />
           )}
-        </div>
-      </div>
-    </div>
+    </StageLayout>
   );
 }

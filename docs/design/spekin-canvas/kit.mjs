@@ -79,19 +79,31 @@ export const navMark = (f, { touch = false } = {}) => `<div class="isnew sp-nav$
 // this mark; board() puts the board's own chip there (screenChip), or drops it when the view already draws one (S58).
 export const SCR = '<!--screen-chip-->';
 export const screenChip = (code, name) => `<span class="sp-scrg" data-feature="F619"><button type="button" class="sp-scr" data-feature="F624" data-screen-chip="${code}" title="${code} ${name}. Click to copy the link (r=${code})" aria-label="Screen ${code} ${name}: copy its link" data-does="Copies this screen's link with r=${code}; opening it, or a reload, shows this screen"><b>${code}</b></button><button type="button" class="sp-star" aria-pressed="false" aria-label="Add ${code} ${name} to favourites" data-does="Stars this screen: it shows first under Favourites in Cmd/Ctrl+K" data-feature="F620">${ic('star', 14)}</button></span>`;
-export function top({ save = ['ok', 'Saved 12:41'], busy = null } = {}) {
+// Item 91 (S65-S72): every project shows where its data comes from: F686 source badge, F682 path and branch
+// chips, F687 Refresh / Unlink when a folder is linked. Mirrors apps/web/src/stage-layout/SourceParts.tsx.
+export const SOURCE_BADGE = { demo: 'Demo · sample', native: 'Native · live', linked: 'Linked · folder' };
+export function sourceParts({ kind = 'demo', path = null, branch = 'sample · main', link = false } = {}) {
+  return `<span class="sp-chip spk-src" data-source="${kind}" data-feature="F686" title="Where this project's data comes from">${SOURCE_BADGE[kind]}</span>`
+    + (path ? `<button type="button" class="sp-chip spk-path" title="${path} — click to copy" data-does="Copies the linked folder path" data-feature="F682">${ic('link', 12)}<code>${path}</code></button>`
+      : link ? `<button type="button" class="sp-chip spk-path" data-does="Opens Link a folder: link the folder that holds this project's work (S60)" data-feature="F682">${ic('link', 12)}No folder linked</button>` : '')
+    + `<span class="sp-chip spk-branch" data-feature="F682" title="Git branch and uncommitted files">${branch}</span>`;
+}
+export function folderActs(path) {
+  return path ? `<span class="spk-folder-acts" data-feature="F687"><button type="button" class="sp-btn sm" data-does="Reads the folder again: files, task lists, hosting and git" data-feature="F687">${ic('history', 14)}Refresh</button><button type="button" class="sp-btn plain sm" data-does="Removes the link record; the folder on disk is never touched" data-feature="F687">Unlink</button></span>` : '';
+}
+export function top({ save = ['ok', 'Saved 12:41'], busy = null, source = {} } = {}) {
   const [sk, st] = save;
   const pct = Math.round(S.USAGE.used / S.USAGE.cap * 100), sev = pct >= 90 ? ' crit' : pct >= 70 ? ' warn' : '';
   return `<header class="sp-top">
 ${navMark('F103')}
 <div class="isnew" style="display:flex;align-items:center;gap:8px;position:relative" data-feature="F103">${NT}
-<button type="button" class="sp-proj" data-does="Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state" data-feature="F103"><b>${S.PROJECT.name}</b><span>/</span><span>${S.PROJECT.product}</span><kbd class="sp-kbd">⌘K</kbd></button>${SCR}
+<button type="button" class="sp-proj" data-does="Opens the quick project switcher (Cmd/Ctrl+K), most recent first; switching restores only that project's saved state" data-feature="F103"><b>${S.PROJECT.name}</b><span>/</span><span>${S.PROJECT.product}</span><kbd class="sp-kbd">⌘K</kbd></button>${SCR}${sourceParts(source)}
 <span class="sp-sep"></span>
 <button type="button" class="sp-chip" data-does="Opens the increment picker: which feature increment the stages describe" data-feature="F103"><span class="k">Increment</span>${S.PROJECT.increment}${ic('chev', 12)}</button>
 <button type="button" class="sp-chip" data-does="Opens the accepted spec revision and its history (S07); never edits it" data-feature="F103">${ic('lock', 12)}<span class="k">Spec</span><span class="r">${S.PROJECT.spec}</span>accepted</button>
 </div>
 <span class="sp-fill"></span>
-${busy ? `<button type="button" class="sp-busy isnew" data-does="Opens the job list: what is designing, what waits and why; a job never runs without a reserved maximum" data-feature="F109">${NT}<span class="pulse" aria-hidden="true"></span>${busy}</button>` : ''}
+${folderActs(source.path)}${busy ? `<button type="button" class="sp-busy isnew" data-does="Opens the job list: what is designing, what waits and why; a job never runs without a reserved maximum" data-feature="F109">${NT}<span class="pulse" aria-hidden="true"></span>${busy}</button>` : ''}
 <span class="sp-save${sk === 'bad' ? ' conflict' : ''} isnew" data-feature="F112" role="status">${NT}<span class="dot ${sk}"></span>${st}</span>
 <button type="button" class="sp-meter isnew${sev}" data-does="Opens S36 usage: estimate, reservations, actuals, cap and remaining credits; the bar turns amber at 70% and red at 90% of the cap" data-feature="F111">${NT}${S.USAGE.source}<i><u style="width:${Math.round(S.USAGE.used / S.USAGE.cap * 100)}%"></u></i><b>${S.USAGE.used.toLocaleString('en-US')}</b>of ${S.USAGE.cap.toLocaleString('en-US')} cr</button>
 <span class="isnew" style="position:relative;display:inline-flex" data-feature="F109">${NT}${ib('inbox', 'Agent inbox: 2 jobs need approval', { does: 'Opens the Agent Inbox: running jobs and approvals, beside the work, never over it', f: 'F109', badge: 2 })}</span>
@@ -132,7 +144,9 @@ ${composer(ph)}
 </aside>`;
 
 // main panel pieces
-export const tabs = (list, right) => `<div class="sp-tabs isnew" role="tablist" aria-label="Open artifacts" data-feature="F104">${NT}${list.map(([icon, name, sel, dirty]) => `<button type="button" role="tab" class="sp-tab" aria-selected="${sel ? 'true' : 'false'}" data-does="Shows ${name} in the work area; tabs are artifacts, not stages" data-feature="F104">${ic(icon, 14)}${name}${dirty ? '<span class="dot acc" title="Unsaved draft"></span>' : ''}<span class="x">${ic('x', 11)}</span></button>`).join('')}
+// Item 91 F680: every project has a Files tab beside its artifact tabs. Mirrors apps/web/src/stage-layout/FilesTab.tsx.
+export const filesTab = (sel = false, n = null) => `<button type="button" role="tab" class="sp-tab spk-files-tab" aria-selected="${sel ? 'true' : 'false'}" data-does="Shows the project files: folders first, then the files of the folder picked; a file opens in the document viewer" data-feature="F680">${ic('layers', 14)}Files${n === null ? '' : `<span class="lp-tab-n">${n}</span>`}</button>`;
+export const tabs = (list, right) => `<div class="sp-tabs isnew" role="tablist" aria-label="Open artifacts" data-feature="F104">${NT}${list.map(([icon, name, sel, dirty]) => `<button type="button" role="tab" class="sp-tab" aria-selected="${sel ? 'true' : 'false'}" data-does="Shows ${name} in the work area; tabs are artifacts, not stages" data-feature="F104">${ic(icon, 14)}${name}${dirty ? '<span class="dot acc" title="Unsaved draft"></span>' : ''}<span class="x">${ic('x', 11)}</span></button>`).join('')}${filesTab()}
 ${ib('plus', 'Open an artifact', { does: 'Opens another artifact of this project in a new tab', sm: true, f: 'F104' })}<span class="sp-fill"></span>${right}</div>`;
 export const views = (cur) => `<div class="sp-seg isnew" role="group" aria-label="View" data-feature="F105">${NT}${[['Canvas', 'grid'], ['Preview', 'eye'], ['Document', 'doc'], ['Compare', 'cols']].map(([v, i]) => `<button type="button" aria-pressed="${v === cur ? 'true' : 'false'}" data-does="Shows the selected artifact as ${v}" data-feature="F105">${ic(i, 14)}${v}</button>`).join('')}</div>`;
 export const insp = ({ title, pillv, sub, tabsv, body }) => `<aside class="sp-insp isnew" aria-label="Inspector" data-feature="F108">${NT}
