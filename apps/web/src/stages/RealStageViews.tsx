@@ -449,7 +449,7 @@ export function ReleaseTimelineCard({
       </div>
       {releases.length === 0 ? (
         <div className="rea-tlempty">
-          <b>Not deployed yet.</b> A version tag such as <code>v1.0</code> marks a release. Merges to main do not count.{' '}
+          <b>No releases yet.</b> A version tag such as <code>v1.0</code> marks a release. Merges to main do not count.{' '}
           {emptyMergesCount > 0 ? `${emptyMergesCount} merges on main so far.` : ''}
         </div>
       ) : (
@@ -675,7 +675,7 @@ export function SiteStatesShowcase({
       <div className="rea-scard" data-feature="F645">
         <span className="rea-sk">No release yet</span>
         <p>
-          <b>Not deployed yet.</b> A version tag such as <code>v1.0</code> marks a release. Merges to main do not count.
+          <b>No releases yet.</b> A version tag such as <code>v1.0</code> marks a release. Merges to main do not count.
         </p>
         <span className="rea-sk">No folder linked</span>
         <p>

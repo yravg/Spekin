@@ -7,6 +7,8 @@
 .spk-path code{font:500 var(--t11)/1 var(--mono);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .spk-branch{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spk-folder-acts{display:inline-flex;align-items:center;gap:6px}
+.spk-unlink-ask{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:var(--t12);color:var(--ink-dim)}
+.spk-older-tab,.spk-part-tab{white-space:nowrap}
 .spk-stage-main{min-width:0}
 .spk-status{display:flex;align-items:center;gap:8px;padding:6px 14px;border-top:1px solid var(--line);color:var(--ink-dim);font-size:var(--t12);background:var(--surface)}
 .spk-col .spk-about{display:flex;flex-direction:column;gap:6px;min-width:0}

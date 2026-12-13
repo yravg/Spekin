@@ -2,7 +2,7 @@
 // folder (S60 Link) the Files tab shows the engine files of the project; after it, the folder.
 import { useEffect, useMemo, useState } from 'react';
 import { odRunClient } from '../data/od-run';
-import { fetchContracts } from '../data/api';
+import { fetchContracts, setProjectLink, unlinkLink } from '../data/api';
 import type { ContractsResponse } from '@spekin/contracts';
 import { liveLinkedProject, STAGE_LABELS } from '../data/linked-project';
 import { branchLabel, STAGE_ORDER, type StageReader, type StageSourceInfo, type StageView } from './stage-data';
@@ -50,9 +50,12 @@ export function useNativeStageData(
   projectName: string,
   linkId: string | null | undefined,
   onLink: () => void,
+  /** After Unlink: the shell reads the project again. */
+  onUnlinked: () => void = () => undefined,
 ): { view: StageView | null; reader: StageReader; source: StageSourceInfo; refresh: () => void } {
   const [view, setView] = useState<StageView | null>(null);
   const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
   const linked = useMemo(() => (linkId ? liveLinkedProject() : null), [linkId]);
   useEffect(() => {
     let live = true;
@@ -89,7 +92,26 @@ export function useNativeStageData(
   );
   const path = linkId && view?.path ? view.path : null;
   const source: StageSourceInfo = path
-    ? { kind: 'native', path, branch: branchLabel(view?.git ?? null), onRefresh: () => setTick((t) => t + 1) }
+    ? {
+        kind: 'native',
+        path,
+        branch: branchLabel(view?.git ?? null),
+        busy,
+        onRefresh: () => setTick((t) => t + 1),
+        // F722 on a native project (Aside review, 14 Dec): the same Unlink as a linked folder. It takes the folder
+        // off this project and removes the link record, as S60's Unlink on 08 Deployment does; the folder stays.
+        onUnlink: () => {
+          if (!linkId) return;
+          setBusy(true);
+          void setProjectLink(projectId, {})
+            .then(() => unlinkLink(linkId).catch(() => undefined))
+            .then(
+              () => onUnlinked(),
+              () => undefined,
+            )
+            .finally(() => setBusy(false));
+        },
+      }
     : { kind: 'native', path: null, branch: 'No git', onLink };
   return { view, reader, source, refresh: () => setTick((t) => t + 1) };
 }

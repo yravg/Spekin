@@ -1,5 +1,6 @@
 // Item 91 shared top-bar parts, the same on every project type (boards S65-S72).
 // Markup mirrors docs/design/spekin-canvas/kit.mjs sourceParts(): same classes, labels and order.
+import { useState } from 'react';
 import { Icon } from '../ui/Icon';
 import { SOURCE_BADGE, type StageSourceInfo } from './stage-data';
 
@@ -52,8 +53,10 @@ export function SourceParts({ source, onCopied }: { source: StageSourceInfo; onC
   );
 }
 
-/** F722 Refresh / Unlink: shown whenever a folder is linked. */
+/** F722 Refresh / Unlink: shown whenever a folder is linked, on native and linked projects alike. Unlink asks first,
+ * with the same confirm on both types (Aside review, 14 Dec); the folder on disk is never touched. */
 export function FolderActions({ source }: { source: StageSourceInfo }) {
+  const [asking, setAsking] = useState(false);
   if (!source.path || (!source.onRefresh && !source.onUnlink)) return null;
   return (
     <span className="spk-folder-acts" data-feature="F722">
@@ -70,17 +73,38 @@ export function FolderActions({ source }: { source: StageSourceInfo }) {
           Refresh
         </button>
       ) : null}
-      {source.onUnlink ? (
+      {source.onUnlink && !asking ? (
         <button
           type="button"
           className="sp-btn plain sm"
-          data-does="Removes the link record; the folder on disk is never touched"
+          data-does="Asks before it removes the link to this folder; the folder on disk is never touched"
           data-feature="F722"
           disabled={source.busy}
-          onClick={source.onUnlink}
+          onClick={() => setAsking(true)}
         >
           Unlink
         </button>
+      ) : null}
+      {source.onUnlink && asking ? (
+        <span className="spk-unlink-ask" role="alertdialog" aria-label="Unlink this folder?" data-feature="F722">
+          <span>Unlink this folder? The folder on disk is not touched.</span>
+          <button
+            type="button"
+            className="sp-btn sm ink"
+            data-does="Removes the link record; the folder on disk is never touched"
+            data-feature="F722"
+            disabled={source.busy}
+            onClick={() => {
+              setAsking(false);
+              source.onUnlink?.();
+            }}
+          >
+            Unlink
+          </button>
+          <button type="button" className="sp-btn plain sm" data-does="Keeps the folder linked" data-feature="F722" onClick={() => setAsking(false)}>
+            Keep
+          </button>
+        </span>
       ) : null}
     </span>
   );

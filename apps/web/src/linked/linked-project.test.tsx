@@ -73,7 +73,11 @@ describe('S59 Linked project (full 8-stage workspace)', () => {
     expect(text('.spk-path')).toBe('/Users/you/Developer/meranti-site');
     expect($$('.sp-stage')).toHaveLength(8);
     expect($$('.sp-stage .dot').map((d) => d.className)).toEqual(Array(8).fill('dot ok'));
-    expect($$('.lp-rail .int-rp').map((b) => b.textContent)).toEqual(['Meranti site', 'Old site', 'Meranti Yard']);
+    // Aside review (14 Dec): the same left column as demo and native, About then a disabled chat slot.
+    expect($('.sp-chat .spk-about')).not.toBeNull();
+    expect(($('.sp-chat textarea') as HTMLTextAreaElement | null)?.disabled).toBe(true);
+    expect(text('.sp-chat')).toContain('Chat comes when linked folders can run agents');
+    expect($('.int-rp')).toBeNull();
     expect($('.sp-insp')).not.toBeNull();
     expect($('.lp-sum')).not.toBeNull();
   });
@@ -170,8 +174,7 @@ describe('S59 Linked project (full 8-stage workspace)', () => {
   });
 
   it('Folder not found: banner with Relink and Unlink, stages disabled, no automatic search', async () => {
-    await draw('/l/meranti-site');
-    await click($('.lp-rail [data-link-recent="old-site"]'));
+    await draw('/l/old-site');
     expect(text('[data-where]')).toBe('/l/old-site');
     expect(text('.lp-gone')).toContain('Folder not found.');
     expect(text('.lp-gone')).toContain('/Users/you/Developer/old-site');

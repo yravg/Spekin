@@ -34,7 +34,8 @@ import { StageBar } from './StageBar';
 import { InspectorRow } from './Inspector';
 import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
 import { StageColumn, AboutStage, ReadinessInspector } from '../stage-layout/StageMain';
-import { StageHost } from '../stage-layout/StageHost';
+import { StageHost, type OlderView } from '../stage-layout/StageHost';
+import { designPath } from './designPath';
 import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import { STAGE_SCREEN } from '../stage-layout/stage-data';
 import { useNativeStageData } from '../stage-layout/native-stage';
@@ -218,7 +219,14 @@ export function LiveProjectShell({
   const openedId = state.at === 'opened' && state.opened.state === 'ready' ? state.opened.project.id : null;
   const openedProject = state.at === 'opened' && state.opened.state === 'ready' ? state.opened.project : null;
   // Item 91: the native project's files, tasks and folder for the shared stage layout (S65-S72).
-  const nativeStage = useNativeStageData(id, openedProject?.name ?? '', openedProject?.linkId, () => navigate(SPEKIN_HOME, { state: { dialog: 'link' } }));
+  const nativeStage = useNativeStageData(
+    id,
+    openedProject?.name ?? '',
+    openedProject?.linkId,
+    // S60 Link (Aside review, 14 Dec): the chip opens the attach dialog of 08 Deployment, not Home's Link a folder.
+    () => navigate('/p/' + encodeURIComponent(id) + '/deploy?link=1'),
+    () => void read(),
+  );
   useEffect(() => {
     if (openedId === id) void planning.load();
   }, [planning, openedId, id]);
@@ -336,11 +344,20 @@ export function LiveProjectShell({
     />
   );
   const exporting = stage.id === 'spec' && pathname.endsWith('/spec/export');
+  // Item 91 (Aside review, 14 Dec): the stage bar opens Specification and Design in the shared stage view, as on
+  // demo and linked projects; their older views (the spec document, design frames, references, style, design
+  // system) are tabs inside it and keep their own addresses (?artifact=, /design/system).
+  const sharedFirst =
+    view !== 'usage' &&
+    !asked &&
+    ((stage.id === 'spec' && !exporting) || (stage.id === 'design' && !pathname.endsWith('/design/system')));
 
   // Below 1024 px: T01's layouts, over the same stores (card OD-A9).
   // Item 91: below 1024 px the stages without a phone drawing of their own (04-08) open in the shared stage layout,
   // as on the desktop; Planning and Specification (S61 phone tabs, the interview) and Design (T01) keep theirs.
-  const sharedOnPhone = view !== 'usage' && !['planning', 'spec', 'design'].includes(stage.id);
+  // Specification opens the shared layout on a phone too (Aside review, 14 Dec); its older phone tabs stay
+  // behind an explicit ?artifact=. Planning (S61, the interview) and Design (T01) keep their phone screens.
+  const sharedOnPhone = view !== 'usage' && (!['planning', 'spec', 'design'].includes(stage.id) || (sharedFirst && stage.id === 'spec'));
   if (tier !== 'desktop' && !sharedOnPhone) {
     const tab: MobileTab | null =
       view === 'usage' || stage.id !== 'design'
@@ -432,7 +449,18 @@ export function LiveProjectShell({
   }
 
   const screenNo = STAGE_SCREEN[stage.id];
-  const filesAsked = search.get('tab') === 'files' || search.get('tab') === 'part' || Boolean(search.get('file'));
+  const filesAsked = sharedFirst || search.get('tab') === 'files' || search.get('tab') === 'part' || Boolean(search.get('file'));
+  const olderViews: OlderView[] =
+    stage.id === 'spec'
+      ? [{ label: w.spec, icon: 'doc', go: () => navigate(base + 'spec?artifact=spec') }]
+      : stage.id === 'design'
+        ? [
+            { label: 'Design frames', icon: 'frame', go: () => navigate(designPath(project.id, 'frames')) },
+            { label: 'References', icon: 'image', go: () => navigate(designPath(project.id, 'references')) },
+            { label: 'Style', icon: 'spark', go: () => navigate(designPath(project.id, 'style')) },
+            { label: 'Design system', icon: 'grid', go: () => navigate(designPath(project.id, 'system')) },
+          ]
+        : [];
   const layoutContext: StageLayoutContext = {
     kind: 'native',
     source: nativeStage.source,
@@ -492,7 +520,7 @@ export function LiveProjectShell({
               className="sp-chip"
               data-does="Opens the Specification stage: the accepted spec revision, or the draft waiting for review"
               data-feature="F103"
-              onClick={() => navigate(base + 'spec')}
+              onClick={() => navigate(base + 'spec?artifact=spec')}
             >
               <Icon name="lock" size={12} />
               <span className="k">{w.spec}</span>
@@ -578,7 +606,7 @@ export function LiveProjectShell({
           ) : filesAsked ? (
             <>
               <StageColumn>{about}</StageColumn>
-              <StageHost label={w.stageNames[stage.id]} banner={banner} checklist={upstream} />
+              <StageHost label={w.stageNames[stage.id]} banner={banner} checklist={upstream} views={olderViews} />
             </>
           ) : stage.id === 'design' && asked === 'handoff' ? (
             <LiveHandoffScreen key={project.id} projectId={project.id} banner={banner} />

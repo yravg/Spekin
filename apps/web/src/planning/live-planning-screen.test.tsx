@@ -92,9 +92,17 @@ describe('live planning screens (OD-A7)', () => {
 
   it('offers Start planning on the empty Specification stage too', async () => {
     const made = planningWith();
-    await draw('/p/p-1/spec', made);
+    // Aside review (14 Dec): the stage bar opens Specification in the shared stage view (S66); the spec
+    // document, with Start planning, is its older view at ?artifact=spec.
+    await draw('/p/p-1/spec?artifact=spec', made);
     expect(work().getAttribute('data-screen')).toBe('S07');
     expect(button('Start planning')).toBeTruthy();
+  });
+
+  it('opens Specification from the stage bar in the shared stage view, the spec document as a tab', async () => {
+    await draw('/p/p-1/spec', planningWith());
+    expect(document.querySelector('[data-source="native"]')?.getAttribute('data-screen')).toBe('S66');
+    expect([...document.querySelectorAll('.spk-older-tab')].map((t) => t.textContent)).toEqual(['Spec']);
   });
 
   it('shows the four artifacts as drafts, each on its screen, and the stage bar follows', async () => {
@@ -115,7 +123,7 @@ describe('live planning screens (OD-A7)', () => {
     expect(work().getAttribute('data-screen')).toBe('S06');
     expect(work().textContent).toContain('One page of tonnage.');
     await click(tab('Spec'));
-    expect(at).toBe('/p/p-1/spec');
+    expect(at).toBe('/p/p-1/spec?artifact=spec');
     expect(work().getAttribute('data-screen')).toBe('S07');
     expect(work().querySelector('[data-req="R-001"]')).not.toBeNull();
     expect(text()).not.toMatch(/Meranti|Variance|\bRina\b/);

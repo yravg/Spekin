@@ -89,7 +89,7 @@ export function sourceParts({ kind = 'demo', path = null, branch = 'sample · ma
     + `<span class="sp-chip spk-branch" data-feature="F717" title="Git branch and uncommitted files">${branch}</span>`;
 }
 export function folderActs(path) {
-  return path ? `<span class="spk-folder-acts" data-feature="F722"><button type="button" class="sp-btn sm" data-does="Reads the folder again: files, task lists, hosting and git" data-feature="F722">${ic('history', 14)}Refresh</button><button type="button" class="sp-btn plain sm" data-does="Removes the link record; the folder on disk is never touched" data-feature="F722">Unlink</button></span>` : '';
+  return path ? `<span class="spk-folder-acts" data-feature="F722"><button type="button" class="sp-btn sm" data-does="Reads the folder again: files, task lists, hosting and git" data-feature="F722">${ic('history', 14)}Refresh</button><button type="button" class="sp-btn plain sm" data-does="Asks before it removes the link to this folder; the folder on disk is never touched" data-feature="F722">Unlink</button></span>` : '';
 }
 export function top({ save = ['ok', 'Saved 12:41'], busy = null, source = {} } = {}) {
   const [sk, st] = save;

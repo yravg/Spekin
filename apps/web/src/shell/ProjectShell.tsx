@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { DemoProvider } from './demo-design';
+import { DemoProvider, useLocalize } from './demo-design';
 import { sampleData, isStageId, type SampleStage, type StageId } from '../data/source';
 const { MODEL, MODELS_USAGE } = sampleData;
 import { useProjectData, useConnection } from '../data/provider';
@@ -232,6 +232,7 @@ function ProjectShellView({
   const { project, stages, usage, loading } = useProjectData(projectId);
   const connection = useConnection();
   // Loading draws nothing: the boards draw no spinner. In api mode the fetch resolves within the harness wait.
+  const localizeStage = useLocalize();
   if (loading) return null;
   if (!project || !usage || !isStageId(stages, stage)) return <NotFound />;
   const currentStage = stages.find((s) => s.id === stage)!;
@@ -250,7 +251,8 @@ function ProjectShellView({
     source: DEMO_SOURCE,
     stage,
     stageName: currentStage.name,
-    view: demoStageView(projectId, project.name),
+    // A demo card's own words in its stage files and summaries (Meranti Yard maps to itself).
+    view: localizeStage(demoStageView(projectId, project.name)),
     reader: demoReader,
     openFiles: (folder = '') => navigate(stageHref(folder ? { tab: 'files', folder } : { tab: 'files' })),
     openFile: (path) => navigate(stageHref({ file: path })),
@@ -433,7 +435,8 @@ function ProjectShellView({
           current={displayStage}
           onSwitch={(id) => {
             if (id === 'design') setDesignSub('shell');
-            navigate('/p/' + projectId + '/' + id);
+            // Item 91 (Aside review, 14 Dec): from a stage screen the stage bar opens the next stage's stage screen.
+            navigate('/p/' + projectId + '/' + id + (stageScreen ? '?view=stage' : ''));
           }}
           onReadiness={() => setPanel('readiness')}
         />

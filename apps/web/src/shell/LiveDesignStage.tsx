@@ -1,4 +1,4 @@
-import { FilesTab } from '../stage-layout/FilesTab';
+import { FilesTab, StagePartTab } from '../stage-layout/FilesTab';
 import { type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { type LiveChat } from '../data/chat';
@@ -41,6 +41,7 @@ function DesignTabs({ projectId, tab }: { projectId: string; tab: DesignTab }) {
         </button>
       ))}
       <FilesTab />
+      <StagePartTab onClick={() => navigate('/p/' + encodeURIComponent(projectId) + '/design?tab=part')} />
       <span className="sp-fill" />
     </div>
   );

@@ -204,7 +204,7 @@ export function LivePrdInterviewScreen({
               ) : (
                 <HandOffFlowCard
                   revision={iv.accepted_revision ?? iv.prd?.revision ?? 1}
-                  onReviewSpec={() => navigate(base + 'spec')}
+                  onReviewSpec={() => navigate(base + 'spec?artifact=spec')}
                   onOpenPrd={() => setViewingPrdReadOnly(true)}
                 />
               )

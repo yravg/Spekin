@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import type { OutgoingCommit } from '@spekin/contracts';
-import { linkedProjectSource, viewTones, type LinkedProjectSource, type LinkedProjectView, type RailData } from '../data/linked-project';
+import { linkedProjectSource, viewTones, type LinkedProjectSource, type LinkedProjectView } from '../data/linked-project';
 import { SPEKIN_ALL_PROJECTS } from '../home-path';
 import { NavMark } from '../shell/NavMark';
 import { Icon, type IconName } from '../ui/Icon';
@@ -11,7 +11,10 @@ import { ScreenChip } from '../workspace/ScreenChip';
 const STAGE_IDS: readonly string[] = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'];
 import { allStageFiles, BoardsPart, ModulesPart, PlansPart, SpecPart } from '../stage-layout/StageParts';
 import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
-import { AboutStage, StageColumn, StageMain } from '../stage-layout/StageMain';
+import { AboutStage, StageMain } from '../stage-layout/StageMain';
+import { ChatPanel } from '../shell/ChatPanel';
+
+const LINKED_CHAT_LATER = 'Chat comes when linked folders can run agents';
 import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import { STAGE_PART_TAB, STAGE_SCREEN, type StageSourceInfo } from '../stage-layout/stage-data';
 import { StageBar } from '../shell/StageBar';
@@ -89,7 +92,6 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
   const [view, setView] = useState<LinkedProjectView | null | undefined>(undefined);
-  const [rail, setRail] = useState<RailData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [push, setPush] = useState<OutgoingCommit[] | null>(null);
   const [pushNote, setPushNote] = useState<string | null>(null);
@@ -115,7 +117,6 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
     setView(undefined);
     setFilesFilter('');
     void read();
-    void source.rail().then(setRail, () => setRail({ projects: 0, recent: [], deleted: 0 }));
   }, [read, source]);
 
   const stage = search.get('stage') ?? view?.currentStage ?? 'planning';
@@ -168,9 +169,6 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [push, relinking, statusMenu, filePath, go]);
-
-  const openRail = (id: string, isLink: boolean) =>
-    isLink ? navigate('/l/' + encodeURIComponent(id)) : navigate('/p/' + encodeURIComponent(id) + '/planning');
 
   const act = async (run: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -307,7 +305,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
             {v.site.overridden ? ' · set by you' : ''}
           </>
         ) : (
-          'No site address in the folder'
+          'No site address set'
         ),
       )}
       {kv(
@@ -701,7 +699,28 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
 
   return (
     <StageLayout screen={screenNo} context={context} top={top} stageBar={stageBar} rootAttrs={{ 'data-linked-project': 'ready' }}>
-      <StageColumn>
+      {/* Item 91 (Aside review, 14 Dec): the same left column as demo and native projects, the stage's About card in
+          the chat slot; the chat itself waits until linked folders can run agents, so it is shown disabled. */}
+      <ChatPanel
+        className="spk-chat-off"
+        title={open.name + ' chat'}
+        sub="this stage only"
+        placeholder={LINKED_CHAT_LATER}
+        draft=""
+        model={{ source: 'Local', name: 'No agent for folders yet', est: '' }}
+        onResize={() => undefined}
+        onDraftChange={() => undefined}
+        onOpenModel={() => undefined}
+        onSend={() => undefined}
+        sendDisabled
+        composer={
+          <div className="sp-comp" data-feature="F720">
+            <div className="ta ap-ta-wrap">
+              <textarea className="ap-ta-input" aria-label={open.name + ' chat'} placeholder={LINKED_CHAT_LATER} disabled rows={2} />
+            </div>
+          </div>
+        }
+      >
         {organising ? (
           <div className="lp-rsec">
             <div className="lp-rhead">
@@ -734,34 +753,13 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
             onSave={(text) => act(() => source.writeSummary(v, open.id, text))}
           />
         )}
-        <div className="lp-rsec">
-          <div className="lp-rhead">
-            <b>Recent</b>
-            <span>newest first</span>
+        <div className="sp-ai">
+          <div className="h">
+            <span className="av">S</span>Spekin
           </div>
-          {(rail?.recent ?? []).map((r) => (
-            <button
-              key={(r.link ? 'link:' : '') + r.id}
-              type="button"
-              className="int-rp"
-              aria-current={r.link && r.id === v.id ? 'page' : undefined}
-              data-link-recent={r.link ? r.id : undefined}
-              data-does={'Opens ' + r.name}
-              data-feature={r.link ? 'F626' : 'F121'}
-              onClick={() => openRail(r.id, r.link)}
-            >
-              <i className={'dot ' + r.tone} />
-              <span>{r.name}</span>
-            </button>
-          ))}
+          <p>{LINKED_CHAT_LATER}.</p>
         </div>
-        <div className="lp-rfoot">
-          <button type="button" className="int-nav" data-does="Opens All projects" data-feature="F121" onClick={() => navigate(SPEKIN_ALL_PROJECTS)}>
-            <Icon name="list" size={15} />
-            All projects
-          </button>
-        </div>
-      </StageColumn>
+      </ChatPanel>
       <StageMain
         label={v.name}
         tabs={gone ? [] : [{ id: 'overview', ...STAGE_PART_TAB[stageId] }]}

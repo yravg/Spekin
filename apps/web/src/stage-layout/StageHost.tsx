@@ -3,17 +3,25 @@
 // The tab, the open file and the folder live in the link (?tab=, ?file=, ?folder=), as on every type.
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import type { IconName } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { useStageLayout } from './StageLayout';
 import { StageMain } from './StageMain';
 import { StagePart } from './StageWorkspace';
 import { STAGE_PART_TAB } from './stage-data';
+
+/** An older view of the stage (e.g. the spec document, the design frames) shown as a tab that opens its own address. */
+export interface OlderView {
+  label: string;
+  icon: IconName;
+  go: () => void;
+}
 
 export function StageHost({
   label,
   primary,
   banner,
   checklist,
+  views = [],
   children,
 }: {
   label: string;
@@ -22,6 +30,8 @@ export function StageHost({
   checklist?: ReactNode;
   /** The screen's own work, shown under its primary tab. */
   children?: ReactNode;
+  /** Older views of this stage, as tabs after Files (Item 91, Aside review 14 Dec). */
+  views?: OlderView[];
 }) {
   const layout = useStageLayout();
   const [search, setSearch] = useSearchParams();
@@ -49,6 +59,21 @@ export function StageHost({
       onCloseFile={() => set({ file: null })}
       banner={banner}
       checklist={checklist}
+      extraTabs={views.map((v) => (
+        <button
+          key={v.label}
+          type="button"
+          role="tab"
+          className="sp-tab spk-older-tab"
+          aria-selected="false"
+          data-does={'Opens ' + v.label + ' for this stage'}
+          data-feature="F104"
+          onClick={v.go}
+        >
+          <Icon name={v.icon} size={14} />
+          {v.label}
+        </button>
+      ))}
     >
       {active === 'primary' ? children : layout.view ? <StagePart view={layout.view} /> : <p className="lp-empty">Reading the project files…</p>}
     </StageMain>

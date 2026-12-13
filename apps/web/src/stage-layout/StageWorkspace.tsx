@@ -22,7 +22,7 @@ export function StagePart({ view }: { view: StageView }) {
     return (
       <div className="lp-dep" data-feature="F734">
         <DeploymentSummaryCard
-          hostLabel={view.site.url ? view.site.url.replace(/^https?:\/\//, '') : 'No site address yet'}
+          hostLabel={view.site.url ? view.site.url.replace(/^https?:\/\//, '') : 'No site address set'}
           siteState={view.site.status === 'up' || view.site.status === 'slow' || view.site.status === 'down' ? view.site.status : 'checking'}
           version={latest ? latest.tag : 'None yet'}
           versionSub={latest ? latest.commit : 'a version tag is a release'}

@@ -35043,7 +35043,7 @@
   },
   {
     "board": "S60-live-stages.dc.html",
-    "hash": "9da489353cf6735c",
+    "hash": "a4c35d5aa2eace05",
     "screen": "S60",
     "features": [
       "F636",
@@ -37469,7 +37469,7 @@
   },
   {
     "board": "S64-codebase-organiser.dc.html",
-    "hash": "c68412b4f85e7cc1",
+    "hash": "5e0a624f27065329",
     "screen": "S64",
     "features": [
       "F671",
@@ -37486,7 +37486,7 @@
       "F103",
       "F104",
       "F108",
-      "F121",
+      "F114",
       "F619",
       "F620",
       "F624",
@@ -37494,6 +37494,7 @@
       "F628",
       "F715",
       "F717",
+      "F720",
       "F721",
       "F722",
       "F728"
@@ -37551,7 +37552,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -37591,20 +37592,8 @@
         "feature": "F101"
       },
       {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
       },
       {
         "does": "Shows Modules for this stage",
@@ -37679,7 +37668,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -37719,20 +37708,8 @@
         "feature": "F101"
       },
       {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
       },
       {
         "does": "Shows Modules for this stage",
@@ -37783,7 +37760,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -37823,20 +37800,8 @@
         "feature": "F101"
       },
       {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
       },
       {
         "does": "Shows Modules for this stage",
@@ -37895,7 +37860,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -37935,20 +37900,8 @@
         "feature": "F101"
       },
       {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
       },
       {
         "does": "Shows Modules for this stage",
@@ -38003,7 +37956,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -38043,20 +37996,8 @@
         "feature": "F101"
       },
       {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
       },
       {
         "does": "Shows Modules for this stage",
@@ -38091,7 +38032,7 @@
   },
   {
     "board": "S65-stage-planning.dc.html",
-    "hash": "c82b123e32b59d07",
+    "hash": "d52533b0501b6261",
     "screen": "S65",
     "features": [
       "F715",
@@ -38115,7 +38056,6 @@
       "F112",
       "F114",
       "F115",
-      "F121",
       "F619",
       "F620",
       "F624",
@@ -38331,7 +38271,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -38371,24 +38311,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Plans for this stage",
@@ -38463,7 +38391,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -38503,24 +38431,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Plans for this stage",
@@ -38619,7 +38535,7 @@
   },
   {
     "board": "S66-stage-spec.dc.html",
-    "hash": "f24683a0aeed4c03",
+    "hash": "57f6dff2c576a609",
     "screen": "S66",
     "features": [
       "F715",
@@ -38642,7 +38558,6 @@
       "F112",
       "F114",
       "F115",
-      "F121",
       "F619",
       "F620",
       "F624",
@@ -39017,7 +38932,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -39057,24 +38972,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Spec files for this stage",
@@ -39137,7 +39040,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -39177,24 +39080,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Spec files for this stage",
@@ -39289,7 +39180,7 @@
   },
   {
     "board": "S67-stage-design.dc.html",
-    "hash": "16ac29381e59d174",
+    "hash": "6ebd4c197c412f1b",
     "screen": "S67",
     "features": [
       "F715",
@@ -39313,7 +39204,6 @@
       "F112",
       "F114",
       "F115",
-      "F121",
       "F619",
       "F620",
       "F624",
@@ -39683,7 +39573,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -39723,24 +39613,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Boards for this stage",
@@ -39795,7 +39673,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -39835,24 +39713,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Boards for this stage",
@@ -39947,7 +39813,7 @@
   },
   {
     "board": "S68-stage-frontend.dc.html",
-    "hash": "f989637e52c4fa94",
+    "hash": "d65f8c23588f2344",
     "screen": "S68",
     "features": [
       "F715",
@@ -39971,7 +39837,6 @@
       "F112",
       "F114",
       "F115",
-      "F121",
       "F619",
       "F620",
       "F624",
@@ -40340,7 +40205,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -40380,24 +40245,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Modules for this stage",
@@ -40460,7 +40313,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -40500,24 +40353,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Modules for this stage",
@@ -40612,7 +40453,7 @@
   },
   {
     "board": "S69-stage-backend.dc.html",
-    "hash": "fc0e016d679adbe9",
+    "hash": "65b29aceef25b3c8",
     "screen": "S69",
     "features": [
       "F715",
@@ -40636,7 +40477,6 @@
       "F112",
       "F114",
       "F115",
-      "F121",
       "F619",
       "F620",
       "F624",
@@ -40975,7 +40815,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -41015,24 +40855,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Modules for this stage",
@@ -41087,7 +40915,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -41127,24 +40955,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Modules for this stage",
@@ -41239,7 +41055,7 @@
   },
   {
     "board": "S70-stage-integration.dc.html",
-    "hash": "d21d1ace52c89550",
+    "hash": "81df705140243760",
     "screen": "S70",
     "features": [
       "F715",
@@ -41263,7 +41079,6 @@
       "F112",
       "F114",
       "F115",
-      "F121",
       "F619",
       "F620",
       "F624",
@@ -41628,7 +41443,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -41668,24 +41483,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Modules for this stage",
@@ -41736,7 +41539,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -41776,24 +41579,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Modules for this stage",
@@ -41888,7 +41679,7 @@
   },
   {
     "board": "S71-stage-testing.dc.html",
-    "hash": "5acabd328f866e43",
+    "hash": "9c9964da90b80bf5",
     "screen": "S71",
     "features": [
       "F715",
@@ -41912,7 +41703,6 @@
       "F112",
       "F114",
       "F115",
-      "F121",
       "F619",
       "F620",
       "F624",
@@ -42278,7 +42068,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -42318,24 +42108,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Test files for this stage",
@@ -42390,7 +42168,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -42430,24 +42208,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Test files for this stage",
@@ -42542,7 +42308,7 @@
   },
   {
     "board": "S72-stage-deploy.dc.html",
-    "hash": "33417264bbf17805",
+    "hash": "a926e6230f968e02",
     "screen": "S72",
     "features": [
       "F715",
@@ -42565,7 +42331,6 @@
       "F112",
       "F114",
       "F115",
-      "F121",
       "F619",
       "F620",
       "F624",
@@ -42916,7 +42681,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -42956,24 +42721,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Deployment for this stage",
@@ -43036,7 +42789,7 @@
         "feature": "F722"
       },
       {
-        "does": "Removes the link record; the folder on disk is never touched",
+        "does": "Asks before it removes the link to this folder; the folder on disk is never touched",
         "feature": "F722"
       },
       {
@@ -43076,24 +42829,12 @@
         "feature": "F101"
       },
       {
+        "does": "Drag to resize the chat column (300 to 520 px); the width is remembered per project",
+        "feature": "F114"
+      },
+      {
         "does": "Opens a text box for the stage summary; only the record changes, never the files",
         "feature": "F720"
-      },
-      {
-        "does": "Opens Meranti site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Old site",
-        "feature": "F626"
-      },
-      {
-        "does": "Opens Meranti Yard",
-        "feature": "F121"
-      },
-      {
-        "does": "Opens All projects",
-        "feature": "F121"
       },
       {
         "does": "Shows Deployment for this stage",

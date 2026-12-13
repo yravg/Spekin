@@ -236,7 +236,7 @@ describe('the shared stage layout hosts the Organise tab (S64)', () => {
     expect($('.sp-app')?.getAttribute('data-screen')).toBe('S64');
     const tab = $$('.sp-tab').find((t) => t.textContent?.includes('Organise'))!;
     expect(tab.getAttribute('aria-selected')).toBe('true');
-    expect($('.lp-rail .lp-rhead b')?.textContent).toBe('Organiser rules');
+    expect($('.sp-chat .lp-rhead b')?.textContent).toBe('Organiser rules');
     expect($('.sp-insp .sp-ih b')?.textContent).toBe('Organiser audit');
     expect($('.spk-branch')?.textContent).toBe('main · clean · 0 ahead');
     expect($('.sp-tabs .pill')?.textContent).toBe('Plan ready · read-only');
