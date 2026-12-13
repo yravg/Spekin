@@ -112,6 +112,8 @@ await accept(P, "03-design.html", 0, V.design1);
 // ── Helpers for each view ──
 const shots = [];
 async function check(p, name, extra = async () => true) {
+  // The state first (a phone check opens its sheet here), then everything is measured as it is shown.
+  const drawn = await extra();
   await p.waitForTimeout(400);
   const geo = await p.evaluate(() => {
     const r = (s) => document.querySelector(s)?.getBoundingClientRect() ?? null;
@@ -141,7 +143,8 @@ async function check(p, name, extra = async () => true) {
     const low = [];
     for (const el of document.querySelectorAll('[class*="ap-rv-"], [class*="ap-rv-"] *')) {
       const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-      if (!own || !el.getClientRects().length) continue;
+      // A disabled control is exempt from the contrast rule (WCAG 1.4.3).
+      if (!own || !el.getClientRects().length || el.closest(":disabled")) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
       const back = bgOf(el);
@@ -156,7 +159,7 @@ async function check(p, name, extra = async () => true) {
   ok(geo.overlap === 0, name + ": pane and page do not overlap (" + geo.overlap + " px²)");
   ok(geo.clipped === 0, name + ": no frame head is cut off (" + geo.clipped + ")");
   ok(geo.low.length === 0, name + ": Item 94 text contrast >= 4.5:1 (3:1 large)" + (geo.low.length ? ": " + geo.low.slice(0, 4).join(" | ") : ""));
-  ok(await extra(), name + ": state as drawn");
+  ok(drawn, name + ": state as drawn");
   if (OUT) {
     const file = OUT + "/" + name.replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".png";
     await p.screenshot({ path: file });

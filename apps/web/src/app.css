@@ -599,3 +599,5 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-mark-at .ap-rv-pin { touch-action: none; }
 .ap-rv-mark-at.dragging { z-index: 4; opacity: .85; }
 .ap-rv-mark-at.dragging .ap-rv-pin { cursor: grabbing; }
+/* The phone and tablet sheets colour their buttons; a dark Item 94 action keeps light text there too. */
+.ap-rv-acts .sp-btn.ink, .ap-rv-dialog .sp-btn.ink { background: var(--ink); color: var(--on-ink); }
