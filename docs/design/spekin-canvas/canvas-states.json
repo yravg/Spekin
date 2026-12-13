@@ -32134,7 +32134,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "fcf40845eb59b027",
+    "hash": "7f9ca5ca301688ce",
     "screen": "S58",
     "features": [
       "F619",
@@ -33036,6 +33036,14 @@
       },
       {
         "does": "Opens S64 Codebase organiser: audit, move plan, apply and rollback; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S76 Samples-only Home: the demo projects, read only; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -37331,12 +37339,12 @@
     "later": []
   },
   {
-    "board": "S73-samples-home.dc.html",
-    "hash": "ddac4cbd250e8dfd",
-    "screen": "S73",
+    "board": "S76-samples-home.dc.html",
+    "hash": "9368aab8067648e5",
+    "screen": "S76",
     "features": [
-      "F681",
-      "F682",
+      "F713",
+      "F714",
       "F126"
     ],
     "states": [
@@ -37349,7 +37357,7 @@
     "controls": [
       {
         "does": "Opens Home: the demo projects",
-        "feature": "F681"
+        "feature": "F713"
       },
       {
         "does": "Opens Meranti Yard at Design · 3 to review; its tabs, zoom and selection come back",

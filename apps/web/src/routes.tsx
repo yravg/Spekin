@@ -39,7 +39,7 @@ const live = dataMode() === 'api';
 const demoElsewhere = (id: string) =>
   live && id !== SAMPLE_PROJECT_ID && id !== REAL_SAMPLE_PROJECT_ID && !isDemoProjectId(id) && isSampleProjectId(id);
 const DEMO_HOME = '/p/' + SAMPLE_PROJECT_ID + '/design';
-/** S27, or S73 for a samples-only person (item 92): the demo projects only. Sample mode shows S73 at /?as=samples. */
+/** S27, or S76 for a samples-only person (item 92): the demo projects only. Sample mode shows S76 at /?as=samples. */
 function HomeRoute({ view }: { view: LiveHomeView & ('home' | 'all' | 'first') }) {
   const [search] = useSearchParams();
   const scope = useScope();

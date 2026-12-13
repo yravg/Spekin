@@ -294,14 +294,14 @@ ${pastedBar}`, '2 references · 1 pasted preview');
     t2: note('<b>Paste with nothing selected</b> places the preview at the centre of the view; with a frame selected it lands beside it.', 'left:716px;top:800px;max-width:330px'),
   };
 
-  // S73 Samples-only Home (13 Dec 2026, item 92 follow-up): a person with read-only access to the samples sees the
+  // S76 Samples-only Home (13 Dec 2026, item 92 follow-up): a person with read-only access to the samples sees the
   // Demo projects strip only: no composer, no New project, no Link a folder, nothing that names or counts a real
   // project. Each card opens its own demo at /p/<id>/design.
-  const samplesRail = `<nav class="int-rail isnew" aria-label="Spekin" data-feature="F681">${NT}
-<button type="button" class="int-nav" aria-current="page" data-does="Opens Home: the demo projects" data-feature="F681">${gi('home', 16)}Home</button>
+  const samplesRail = `<nav class="int-rail isnew" aria-label="Spekin" data-feature="F713">${NT}
+<button type="button" class="int-nav" aria-current="page" data-does="Opens Home: the demo projects" data-feature="F713">${gi('home', 16)}Home</button>
 <p class="int-rempty">Samples only. You can open the demo projects; nothing you do is saved.</p>
 </nav>`;
-  const samplesMain = `<section class="int-main" aria-label="Home"><div class="int-strip isnew" data-demos="" data-feature="F682">${NT}<div class="int-sh"><b>Demo projects</b></div><div class="int-grid">${P.map((p) => card(p, { demo: true })).join('')}</div></div></section>`;
+  const samplesMain = `<section class="int-main" aria-label="Home"><div class="int-strip isnew" data-demos="" data-feature="F714">${NT}<div class="int-sh"><b>Demo projects</b></div><div class="int-grid">${P.map((p) => card(p, { demo: true })).join('')}</div></div></section>`;
   const vSamples = `<div class="int-app"><header class="sp-top"><span class="sp-mark" aria-hidden="true">S</span><span class="int-crumb">Demo projects</span><span class="sp-fill"></span></header><div class="int-body">${samplesRail}${samplesMain}</div></div>`
     + note('<b>Samples only</b>: the rail has Home and nothing else. No New project, no Link a folder, no recent list and no count of real projects.', 'left:12px;top:560px;max-width:200px')
     + note('<b>Click a demo card</b>: that demo opens at its own /p/&lt;id&gt;/design with its own data in every stage. Real projects answer 403.', 'left:352px;top:792px;max-width:330px');
@@ -445,7 +445,7 @@ ${pastedBar}`, '2 references · 1 pasted preview');
       },
     },
     {
-      file: 'S73-samples-home', code: 'S73', tier: 'START', name: 'Samples-only Home: the demo projects, read only',
+      file: 'S76-samples-home', code: 'S76', tier: 'START', name: 'Samples-only Home: the demo projects, read only',
       ext: 'New (13 Dec 2026, item 92 follow-up). A person whose access is Samples only (S62) lands here instead of S27: the Demo projects strip of S27, all seven cards, and nothing else. Built from the S27 card and strip, no new pattern.',
       lives: 'Spekin live mode · / (and /spekin) for a signed-in samples-only person; sample mode: /?as=samples. Each card opens /p/<id>/design.',
       reuses: [['S27', 'S27-projects'], ['S62', 'S62-sign-in-gate']],
@@ -463,10 +463,10 @@ ${pastedBar}`, '2 references · 1 pasted preview');
           ['Card arrival', 'Same as S27: thumbnails fade in 220 ms, 40 ms apart. Reduce Motion shows them at once.'],
         ],
         stories: [
-          ['F681', 'new', 'Samples-only rail: Home only, with a note that access is read-only (item 92).', 'Item 92'],
-          ['F682', 'new', 'Demo projects strip: the seven demo cards, no card menu; each opens its own demo (item 92, bug 13 Dec 2026).', 'Item 92'],
+          ['F713', 'new', 'Samples-only rail: Home only, with a note that access is read-only (item 92).', 'Item 92'],
+          ['F714', 'new', 'Demo projects strip: the seven demo cards, no card menu; each opens its own demo (item 92, bug 13 Dec 2026).', 'Item 92'],
         ],
-        where: '<span><b>Route:</b> <code>/</code> for a samples-only person (the gate sends <code>/</code> here, not to a project); sample mode <code>/?as=samples</code>.</span><span><b>Gate:</b> <code>apps/web/gateway/tailnet-gate.ts</code> lets the page and the app code through; every <code>/api</code> read of a real project stays 403.</span><span><b>Registry:</b> S73 in <code>screens.ts</code> and <code>screens.lock.json</code>.</span>',
+        where: '<span><b>Route:</b> <code>/</code> for a samples-only person (the gate sends <code>/</code> here, not to a project); sample mode <code>/?as=samples</code>.</span><span><b>Gate:</b> <code>apps/web/gateway/tailnet-gate.ts</code> lets the page and the app code through; every <code>/api</code> read of a real project stays 403.</span><span><b>Registry:</b> S76 in <code>screens.ts</code> and <code>screens.lock.json</code>.</span>',
       },
     },
   ];
