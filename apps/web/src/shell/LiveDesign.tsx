@@ -14,6 +14,7 @@ import { Icon } from '../ui/Icon';
 import { Markdown } from '../ui/Markdown';
 import { Pill } from '../ui/Pill';
 import { ChatPanel } from './ChatPanel';
+import { StageAbout } from '../stage-layout/StageMain';
 import { CELL, PAGE, SANDBOX, ZOOM, pageHeight, sizedSrc } from './live-frame';
 import { LivePreview, type PinPlace } from './LiveElement';
 import { BoardMarks, CommentsPane, elementName, MarksPane, NewMark, OpenCount, PairDialog, PairHealth, PairSwitch, PinLayer } from './LiveFrameNotes';
@@ -436,6 +437,7 @@ export function DesignChat({
         ) : null
       }
     >
+      <StageAbout />
       {state.at === 'loading' ? (
         <p className="ap-live-wait" role="status">
           Reading the conversation…

@@ -63,7 +63,17 @@ function useStageDoc(source: StageReader, linkId: string, path: string | null) {
 }
 
 export function TasksCard({ view }: { view: StageView }) {
-  if (!view.tasks.length) return null;
+  // F719 is the same card on every project; with no task list it says so instead of disappearing.
+  if (!view.tasks.length)
+    return (
+      <div className="lp-card" data-feature="F719">
+        <div className="lp-sh">
+          <b>Tasks</b>
+          <span>none yet</span>
+        </div>
+        <p className="lp-empty">No task list yet: tasks.json in a linked folder, ledger tickets in a native project.</p>
+      </div>
+    );
   return (
     <>
       {view.tasks.map((t) => (

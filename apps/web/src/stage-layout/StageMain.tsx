@@ -83,6 +83,19 @@ export function AboutStage({
   );
 }
 
+/** F720 for a chat column that has no words of its own: the stage's summary from the layout, read-only. */
+export function StageAbout() {
+  const layout = useStageLayout();
+  if (!layout) return null;
+  return (
+    <AboutStage
+      name={layout.stageName}
+      summary={layout.view?.stages.find((st) => st.id === layout.stage)?.summary ?? ''}
+      empty={'Nothing written yet for ' + layout.stageName + '. The chat and the files of this stage are below.'}
+    />
+  );
+}
+
 /** F718 one Readiness inspector for every project: the stage checklist, stage files, task progress, branch, uncommitted, then F719. */
 export function ReadinessInspector({ checklist, pill }: { checklist?: ReactNode; pill?: [string, string] }) {
   const layout = useStageLayout();

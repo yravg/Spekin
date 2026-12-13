@@ -1,5 +1,4 @@
-import { useStageLayout } from '../stage-layout/StageLayout';
-import { AboutStage } from '../stage-layout/StageMain';
+import { StageAbout } from '../stage-layout/StageMain';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
@@ -108,14 +107,7 @@ export function LiveRunChat({
   onResend: (text: string) => void;
 }) {
   // Item 91 F720: inside the shared stage layout the chat column opens with About this stage.
-  const layout = useStageLayout();
-  const about = layout ? (
-    <AboutStage
-      name={layout.stageName}
-      summary={layout.view?.stages.find((st) => st.id === layout.stage)?.summary ?? ''}
-      empty={'Nothing written yet for ' + layout.stageName + '. The chat and the files of this stage are below.'}
-    />
-  ) : null;
+  const about = <StageAbout />;
   const whole = useSyncExternalStore(chat.subscribe, chat.state, chat.state);
   const talk = useMemo(() => (scope ? { ...whole, turns: scopeTurns(whole.turns, scope) } : whole), [whole, scope]);
   const navigate = useNavigate();

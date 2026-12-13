@@ -33,7 +33,7 @@ import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
 import { InspectorRow } from './Inspector';
 import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
-import { StageColumn, AboutStage } from '../stage-layout/StageMain';
+import { StageColumn, AboutStage, ReadinessInspector } from '../stage-layout/StageMain';
 import { StageHost } from '../stage-layout/StageHost';
 import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import { STAGE_SCREEN } from '../stage-layout/stage-data';
@@ -582,11 +582,17 @@ export function LiveProjectShell({
           ) : exporting ? (
             <LiveExportScreen key={project.id} projectId={project.id} banner={banner} />
           ) : stage.id === 'design' ? (
-            <LiveDesignStage key={project.id} project={project} chat={chat} banner={banner} />
+            <>
+              <LiveDesignStage key={project.id} project={project} chat={chat} banner={banner} />
+              <ReadinessInspector checklist={upstream} />
+            </>
           ) : stage.id === 'planning' && artifact === 'interview' && !legacyPlanning ? (
             <LivePrdInterviewScreen key={project.id} project={project} chat={chat} banner={banner} onStagesChanged={() => void read()} />
           ) : planned ? (
-            <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />
+            <>
+              <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />
+              <ReadinessInspector checklist={upstream} />
+            </>
           ) : stage.id === 'deploy' ? (
             <LiveDeploymentStage key={project.id} project={project} chat={chat} banner={banner} onProjectUpdated={() => void read()} />
           ) : stage.id === 'frontend' || stage.id === 'backend' || stage.id === 'integration' || stage.id === 'testing' ? (
