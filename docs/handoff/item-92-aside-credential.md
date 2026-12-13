@@ -3,7 +3,8 @@
 ## Continue prompt
 
 > Repo yravg/Spekin, branch `yravg/item-92-aside-credential`, draft PR #189. Read `AGENTS.md`, then this file.
-> Everything is built and checked; the PR waits for the owner to review, merge and deploy. If main moved, merge
+> Merged (`861c542`, 14 Dec 2026 WIB) and live (bundle `index-B45VuQG9.js`). The live account
+> `aside-spekin@yraveragehub.io` got its one-time set-password link via the owner API; nothing else is open. If main moved, merge
 > `origin/main` into the branch (never force-push), keep screen S76 unless main took it (then take the lock's
 > `next`), and rerun: `npm run gate` (exit 0), `npm run harness S76` and `npm run harness S62` against a sample-mode
 > `npm run dev`, and the shared check (`docs/handoff/gaps-canvas-parity.md` has the command).
@@ -80,3 +81,15 @@ merged and deployed.
 
 - The live service itself (draft PR, no deploy by the worker).
 - Phone width of `/set-password` beyond the shared gate CSS (the page reuses the S62 gate layout).
+
+## Live (merged `861c542`, deployed)
+
+- https://spekin.tail314bf8.ts.net serves `assets/index-B45VuQG9.js` (HTTP 200).
+- Live proof with a temporary Samples only person in fresh contexts (removed afterwards): link once, then 410;
+  unknown link 404; password set; two fresh browsers sign in with it (scope samples); a real project, `/api/projects`,
+  a write, `/api/people`, `/l/milestonium` and `/settings/people` give 403; Remove password gives 401 and the
+  password stops working; five wrong tries lock (429); 0 page errors. The live service has no `SPEKIN_PUBLIC_URL`,
+  so the owner's card shows `/set-password#t=…`; put `https://spekin.tail314bf8.ts.net` in front.
+- The one-time link for `aside-spekin@yraveragehub.io` was made through `POST /api/people/setup` on 127.0.0.1 and
+  passed to the coordinator for the Aside bot. If it expires unused, make a new one with Password link on that row.
+
