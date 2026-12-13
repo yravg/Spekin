@@ -18,6 +18,8 @@
       "status": "checked",
       "steps": [
         { "goto": "/set-password#t=Qm9vdHN0cmFwLWxpbmstZm9yLXRoZS1zYW1wbGU" },
+        { "type": ["#rea-newpassword", "aLongTestPassphrase42abcd"] },
+        { "type": ["#rea-again", "aLongTestPassphrase42abcd"] },
         { "wait": "[data-screen=\"S73\"] .rea-gcard" }
       ]
     }

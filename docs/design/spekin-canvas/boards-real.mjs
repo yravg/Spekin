@@ -230,8 +230,8 @@ ${link ? setLink(S.REAL_SAMPLES_PERSON) : samples ? newCode(S.REAL_SAMPLES_PERSO
     + note('<b>trigger: a Samples only row › Password link.</b> For an automated tester whose browser forgets cookies (item 92): it sets a password once, then signs in with e-mail and password on every run.', 'left:420px;top:700px;width:380px')
     + note('<b>Only the link’s hash is kept.</b> It works once and for 30 minutes; a new link replaces it. Full access people get no button.', 'left:820px;top:700px;width:300px');
   const setForm = gCard(`<div><h2>Set a password</h2><p class="gpa-sub">For a Samples only test account. This link works once, for 30 minutes.</p></div>
-${field('New password', '', 'at least 16 characters', { hint: '16 or more characters, or 10 or more with three of: lower case, upper case, digit, symbol.' })}
-${field('Again', '', 'the same password')}
+${field('New password', '•••••••••••••••••••••••••', 'at least 16 characters', { hint: '16 or more characters, or 10 or more with three of: lower case, upper case, digit, symbol.' })}
+${field('Again', '•••••••••••••••••••••••••', 'the same password', { focus: true })}
 ${btn('Set password', { cls: 'ink', does: 'Sets the password on the server and spends the link; the password then signs in from any browser, sample projects only', f: 'F682' })}
 <p class="gpa-fine">Then sign in with your e-mail and this password in the Code field. Link used or expired? Ask the owner for a new one.</p>`, 'F682');
   const setHero = `<div class="gpa-hero"><h1>Set a password</h1><p>The owner of this Spekin made you a one-time link for a test account that opens the sample projects only.</p></div>`;
