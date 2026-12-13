@@ -32,6 +32,8 @@ export const PEOPLE_COOKIE = 'spk_user';
 const OLD_COOKIES = ['spk_tail'];
 export const SIGN_IN = '/__spekin/sign-in';
 export const SIGN_OUT = '/__spekin/sign-out';
+/** Redeems a one-time set-password link (item 92 follow-up): { token, password } -> the Rust server. */
+export const SET_PASSWORD = '/__spekin/set-password';
 /** Who is asking: { local, signedIn, email, reason }; the app reads it to draw S62 or itself. */
 export const ME = '/__spekin/me';
 /** Sign-in tries per client in TRIES_MS, beside the Rust server's five per e-mail. */
@@ -84,6 +86,8 @@ export type Accounts = {
   session(token: string): Promise<{ email: string; scope: PersonScope } | { reason: string }>;
   signIn(body: { email: string; code: string; stay: boolean; device: string }): Promise<{ status: number; body: Record<string, unknown> }>;
   signOut(token: string): Promise<void>;
+  /** Spend a set-password link: 200 { email }, 404 link_unknown, 410 link_gone, 422 weak_password. */
+  setPassword?(body: { token: string; password: string }): Promise<{ status: number; body: Record<string, unknown> }>;
 };
 
 /** The people routes of the Rust server on this computer (SPK_API_PORT). */
@@ -102,6 +106,7 @@ export function rustAccounts(apiPort: number): Accounts {
         : { reason: typeof body.reason === 'string' ? body.reason : 'unknown' };
     },
     signIn: (body) => send('sign-in', body),
+    setPassword: (body) => send('setup/redeem', body),
     async signOut(token) {
       await send('sign-out', { token });
     },
@@ -225,7 +230,7 @@ function samplesOnly(url: string, reads: boolean): Verdict {
   if (isCode(path)) return { go: true };
   if (path === '/') return { go: false, status: 302, location: SAMPLES_HOME };
   const [p, id] = path.slice(1).split('/');
-  return p === 'p' && isSample(id) ? { go: true } : no;
+  return (p === 'p' && isSample(id)) || (p === 'set-password' && id === undefined) ? { go: true } : no;
 }
 
 export type TailnetOptions = { webPort: number; now?: () => number; front?: FrontAuth | null; accounts?: Accounts | null };
@@ -386,7 +391,7 @@ function ownRoutes(o: TailnetOptions, sessions: Map<string, { who: Who; until: n
       json(res, 200, local ? { local: true, signedIn: true, owner: true, email: null, reason: null, scope: 'full' } : { local: false, owner: false, ...who, scope: who.signedIn ? who.scope : undefined });
       return true;
     }
-    if (path !== SIGN_IN && path !== SIGN_OUT) return false;
+    if (path !== SIGN_IN && path !== SIGN_OUT && path !== SET_PASSWORD) return false;
     if (req.method !== 'POST') {
       json(res, 405, { error: 'POST only' });
       return true;
@@ -405,6 +410,43 @@ function ownRoutes(o: TailnetOptions, sessions: Map<string, { who: Who; until: n
         await o.accounts.signOut(token).catch(() => undefined);
       }
       json(res, 200, { ok: true }, [clearCookie(PEOPLE_COOKIE), ...OLD_COOKIES.map(clearCookie)]);
+      return true;
+    }
+    if (path === SET_PASSWORD) {
+      if (!o.accounts?.setPassword || (!local && !TAILNET_HOST.test(host))) {
+        json(res, 401, { error: 'signed_out', message: 'Setting a password is off here.' });
+        return true;
+      }
+      const client = 'p:' + (String(req.headers['x-forwarded-for'] ?? '').split(',')[0]!.trim() || req.socket.remoteAddress || '?');
+      if (recent(client).length >= TRIES) {
+        json(res, 429, { error: 'locked', message: 'Too many tries from this device. Wait 15 minutes and try again.' });
+        return true;
+      }
+      const raw = await readBody(req);
+      if (raw === null) return true;
+      let given: { token?: unknown; password?: unknown } = {};
+      try {
+        given = JSON.parse(raw);
+      } catch {
+        given = {};
+      }
+      const token = typeof given.token === 'string' ? given.token : '';
+      const password = typeof given.password === 'string' ? given.password : '';
+      if (!TOKEN.test(token)) {
+        fail(client);
+        json(res, 404, { error: 'link_unknown', message: 'This link is not valid. Ask the owner for a new one.' });
+        return true;
+      }
+      let answer: { status: number; body: Record<string, unknown> };
+      try {
+        answer = await o.accounts.setPassword({ token, password });
+      } catch {
+        json(res, 503, { error: 'server', message: 'Spekin’s server is not answering. Try again in a moment.' });
+        return true;
+      }
+      if (answer.status === 404 || answer.status === 410) fail(client);
+      const { error, message, email } = answer.body;
+      json(res, answer.status, answer.status === 200 ? { ok: true, email } : { error, message });
       return true;
     }
     if (local || !o.accounts || !TAILNET_HOST.test(host)) {
@@ -476,7 +518,7 @@ export function guardServer(server: Server, o: TailnetOptions) {
       const [req, res] = args as [IncomingMessage, ServerResponse];
       const local = fromThisComputer(req.headers, req.socket.remoteAddress);
       const path = (req.url ?? '').split('?')[0];
-      if (local && path !== ME && path !== SIGN_IN && path !== SIGN_OUT) return emit(event, ...args);
+      if (local && path !== ME && path !== SIGN_IN && path !== SIGN_OUT && path !== SET_PASSWORD) return emit(event, ...args);
       void (async () => {
         try {
           const who: Who = local ? { signedIn: true, email: null, reason: null, scope: 'full' } : await whoIs(req);
