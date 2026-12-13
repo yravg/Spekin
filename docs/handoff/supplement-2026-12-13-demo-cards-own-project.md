@@ -1,0 +1,52 @@
+# Demo cards open their own project (13 Dec 2026, bug from Enrico via Aside)
+
+## Continue prompt
+
+```
+Repo yravg/Spekin, branch yravg/fix-demo-cards-open (draft PR, do not merge without the owner).
+Read AGENTS.md, then this file. Next step: owner review of the draft PR; then the lead merges.
+Checks that must pass: npm run gate; APP_URL=<dev url> npm run harness (S35 must stay 4/4);
+the 7-card browser proof below at 1440x900.
+```
+
+## The bug
+
+Every demo card opened Meranti Yard. Example: on the live site, Open Kenari Fleet landed on `/p/meranti-yard/design`.
+On 12 Dec the owner approved "all demo projects stay, interactive, next to his own" (PR #178). Sending every demo id to
+Meranti Yard was a shortcut taken in that PR. It was not the owner's rule. The redirect was in three places:
+`LiveProjectsHome.tsx` (onOpen), `ProjectsHome.tsx` (openProject) and `routes.tsx` (demoElsewhere).
+
+## The fix (option B)
+
+| Part | Status | Where |
+|---|---|---|
+| Each demo card opens `/p/<id>/design` (live and sample home) | done | `apps/web/src/projects/LiveProjectsHome.tsx`, `ProjectsHome.tsx` |
+| Router no longer sends demo ids to Meranti Yard. Only the new-project slug `lontar-notices`, which has no data, still goes there | done | `apps/web/src/routes.tsx` |
+| In live mode a demo id is not a "live project", so the server is never asked | done | `apps/web/src/shell/LiveProjectShell.tsx` `isLiveProject` |
+| Own sample data per demo: PROJECT, STAGES, USAGE and the Design board (frames, mini dashboard, chat, requirement cards, inspector) | done | `docs/design/spekin-canvas/sample/parts/demos.mjs` (`DEMO_PROJECTS`), types in `packages/sample/index.d.ts`, fixtures `fixtures/demos/<id>.json` (written by `npm run sync:fixtures`) |
+| Same S35 layout for every demo; only the data differs | done | `apps/web/src/shell/demo-design.tsx` (context, Meranti's default = the board's own text), `DesignWorkArea.tsx`, `MiniDashboard.tsx` |
+| Live "Demo" badge on every demo project's pages | done | `apps/web/src/workspace/DemoBadge.tsx` |
+| Stages other than Design (Planning tickets, Backend contracts, Testing report and so on) | done, part open | They open in each demo's own shell (its name and stage bar), but their work areas still draw Meranti Yard's artifacts. Giving each demo its own artifacts there belongs with the item 91 shared stage layout (S65 to S72). |
+
+Demo ids are the canvas ids in `INTAKE_PROJECTS`. Sagu Field Notes is `sagu-field`, not `sagu-field-notes`.
+
+## Proof (13 Dec)
+
+- `npm run gate`: exit 0. It covers vitest 75 files and 690+ tests, the build, Rust fmt, clippy and test, and the contracts.
+- `npm run harness -- S35` (sample dev server): 4/4. Meranti Yard is still pixel-equal.
+- Browser proof, live mode (`npm run app -- --prod` on ports 5197/8897 with its own `SPEKIN_DATA`), 1440x900, clicking each of the 7 demo
+  cards on `/spekin`: all 7 checks passed for each card. Each card landed on its own `/p/<id>/design` URL. Each page showed the project's own name,
+  its own board and its own first table row, and no Meranti row on the other demos. There were 0 page errors, 0 console errors and
+  `scrollWidth` 1440. The script is in the PR description.
+- Tests: `apps/web/src/sample-in-live.test.tsx` (7 ids, own URL, own name, own board, own data; other stages stay; the
+  slug with no data still goes to Meranti Yard) and `apps/web/src/projects/live-home.test.tsx` (each of the 7 cards opens its own id).
+
+## Not checked
+
+- `npm run e2e:live` (od-a2 was updated to expect `/p/kenari-fleet/design`, but it was not run).
+- The shared `yravg-extensions` canvas check against a live board server was not run. The canvas boards were not changed
+  (`canvas:lint` and `check:sync` are green in the gate).
+
+## How to view locally
+
+`npm run dev`, then open `http://127.0.0.1:5173/p/kenari-fleet/design` (sample mode). For live mode, run `npm run app` and click a demo card on `/spekin`.

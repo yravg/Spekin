@@ -5,7 +5,7 @@ import { ProjectsHome } from './projects/ProjectsHome';
 import { SignInScreen } from './auth/SignInScreen';
 import { InterviewScreen } from './interview/InterviewScreen';
 import { NotFound } from './shell/NotFound';
-import { dataMode, isSampleProjectId, REAL_SAMPLE_PROJECT_ID, SAMPLE_PROJECT_ID, type StageId } from './data/source';
+import { dataMode, isDemoProjectId, isSampleProjectId, REAL_SAMPLE_PROJECT_ID, SAMPLE_PROJECT_ID, type StageId } from './data/source';
 import { RealSampleShell } from './stages/RealSampleShell';
 import { LiveProjectsHome, type LiveHomeView } from './projects/LiveProjectsHome';
 import { odOwnsHome, SPEKIN_HOME } from './home-path';
@@ -29,11 +29,13 @@ function PlanningRoute() {
 
 // Live mode (`npm run app`, card OD-A2): S27 lists the engine's projects and each opens in the live
 // shell. The demo projects stay beside them (owner rule, 12 Dec 2026, replacing OD-A8's "not on this
-// computer"): Meranti Yard opens the sample screens over the Rust server's seeded sample, and any other
-// demo id opens Meranti Yard, the same as its card does in sample mode. Sample mode is unchanged.
+// computer"): Meranti Yard opens the sample screens over the Rust server's seeded sample, and every other
+// demo card opens its own project in the same S35 layout with its own bundled data (owner, 13 Dec 2026).
+// Only a sample id with no data of its own (the new-project slug) still goes to Meranti Yard.
 const live = dataMode() === 'api';
-/** A demo card other than Meranti Yard / Meranti Live: the sample draws only those two. */
-const demoElsewhere = (id: string) => live && id !== SAMPLE_PROJECT_ID && id !== REAL_SAMPLE_PROJECT_ID && isSampleProjectId(id);
+/** A sample id with no project data of its own (not Meranti Yard, Meranti Live or a demo card). */
+const demoElsewhere = (id: string) =>
+  live && id !== SAMPLE_PROJECT_ID && id !== REAL_SAMPLE_PROJECT_ID && !isDemoProjectId(id) && isSampleProjectId(id);
 const DEMO_HOME = '/p/' + SAMPLE_PROJECT_ID + '/design';
 const home = (view: LiveHomeView & ('home' | 'all' | 'first')) =>
   live ? <LiveProjectsHome key={view} initialView={view} /> : <ProjectsHome initialView={view} />;

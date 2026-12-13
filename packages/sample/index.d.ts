@@ -891,3 +891,28 @@ export declare const REAL_ANSWERS: [string, string, string, string][];
 export declare const REAL_IDEA: string;
 /** [n, heading, text] */
 export declare const REAL_PRD: [string, string, string][];
+// The demo projects other than Meranti Yard (13 Dec 2026): sample/parts/demos.mjs. Same S35 layout, own data.
+export interface SampleDemoDesign {
+  board: string;
+  boardSub: string;
+  frames: SampleFrames;
+  mini: {
+    unit: string;
+    cols: [string, string, string, string];
+    kpis: SampleKpi[];
+    rows: SamplePackage[];
+    drawer: { title: string; items: [string, string][] };
+  };
+  reqs: SampleReq[];
+  ctx: ContextItem[];
+  chat: {
+    ask: string;
+    reply: [string, string, string];
+    card: { id: string; t: string; bd: string; rev: string; src: string };
+    gap: { t: string; bd: string };
+  };
+  inspector: { pill: string; edited: string; task: [string, string, string, PillTuple]; ac: [string, string] };
+  ready: { tone: PillTone; label: string; text: string };
+}
+export interface SampleDemoProject { PROJECT: SampleProject; STAGES: SampleStage[]; USAGE: SampleUsage; design: SampleDemoDesign }
+export declare const DEMO_PROJECTS: Record<string, SampleDemoProject>;

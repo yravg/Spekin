@@ -73,15 +73,18 @@ async function readProject(source: DataSource, id: string): Promise<ProjectSnaps
   return { project, stages, usage };
 }
 
+/** A bundled snapshot (the sample, or a demo other than Meranti Yard in live mode) is drawn at once. */
+const bundled = (source: DataSource, id: string) => source.mode === 'sample' || source.snapshot(id) !== null;
+
 /** Project, stages and usage for one id, from whichever source the provider holds. */
 export function useProjectData(id: string): ProjectData {
   const source = useData();
   const [data, setData] = useState<ProjectData>(() =>
-    source.mode === 'sample' ? fromSnapshot(source.snapshot(id), false) : fromLastCopy(id),
+    bundled(source, id) ? fromSnapshot(source.snapshot(id), false) : fromLastCopy(id),
   );
 
   useEffect(() => {
-    if (source.mode === 'sample') {
+    if (bundled(source, id)) {
       setData(fromSnapshot(source.snapshot(id), false));
       return;
     }

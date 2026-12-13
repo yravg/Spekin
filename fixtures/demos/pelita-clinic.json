@@ -1,0 +1,271 @@
+{
+ "id": "pelita-clinic",
+ "PROJECT": {
+  "name": "Pelita Clinic",
+  "product": "Booking portal",
+  "increment": "Inc. 1 · Slots and reminders",
+  "spec": "r4",
+  "user": "Ayu (sample)",
+  "initials": "AY"
+ },
+ "STAGES": [
+  {
+   "id": "planning",
+   "n": "01",
+   "name": "Planning",
+   "st": "ok",
+   "text": "Ready · 4 of 4"
+  },
+  {
+   "id": "spec",
+   "n": "02",
+   "name": "Specification",
+   "st": "ok",
+   "text": "Ready · r4"
+  },
+  {
+   "id": "design",
+   "n": "03",
+   "name": "Design",
+   "st": "half",
+   "text": "In progress · 2 to review"
+  },
+  {
+   "id": "frontend",
+   "n": "04",
+   "name": "Frontend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "backend",
+   "n": "05",
+   "name": "Backend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "integration",
+   "n": "06",
+   "name": "Integration",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "testing",
+   "n": "07",
+   "name": "Testing",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "deploy",
+   "n": "08",
+   "name": "Deployment",
+   "st": "ring",
+   "text": "Not started"
+  }
+ ],
+ "USAGE": {
+  "source": "Hosted",
+  "used": 410,
+  "cap": 5000
+ },
+ "design": {
+  "board": "Booking flows",
+  "boardSub": "5 frames · 1 reference",
+  "frames": {
+   "f01": {
+    "id": "F-01",
+    "name": "Clinic week",
+    "rev": "r2",
+    "st": "accepted"
+   },
+   "f03": {
+    "id": "F-03",
+    "name": "Slot picker",
+    "rev": "r3",
+    "st": "accepted"
+   },
+   "f04": {
+    "id": "F-04",
+    "name": "Reminder drawer",
+    "rev": "r1",
+    "st": "draft"
+   },
+   "alt": {
+    "id": "F-03",
+    "name": "alternatives",
+    "takes": 3
+   },
+   "ref": {
+    "id": "REF-01",
+    "name": "Paper booking book",
+    "kind": "JPEG · imported"
+   }
+  },
+  "mini": {
+   "unit": "slots · sample",
+   "cols": [
+    "Doctor",
+    "Open",
+    "Booked",
+    "Fill"
+   ],
+   "kpis": [
+    [
+     "Slots",
+     "120"
+    ],
+    [
+     "Booked",
+     "94"
+    ],
+    [
+     "No-shows",
+     "7",
+     "neg"
+    ],
+    [
+     "Reminders",
+     "38"
+    ]
+   ],
+   "rows": [
+    [
+     "dr. Sari · General",
+     "32",
+     "30",
+     "94%",
+     "bad"
+    ],
+    [
+     "dr. Budi · Dental",
+     "24",
+     "17",
+     "71%",
+     "ok"
+    ],
+    [
+     "dr. Wulan · Child",
+     "28",
+     "27",
+     "96%",
+     "bad"
+    ],
+    [
+     "Nurse · Vaccines",
+     "36",
+     "20",
+     "56%",
+     "ok"
+    ]
+   ],
+   "drawer": {
+    "title": "Reminders · 2",
+    "items": [
+     [
+      "Tomorrow 08:00",
+      "14 patients · SMS"
+     ],
+     [
+      "Tomorrow 13:00",
+      "9 patients · WhatsApp"
+     ]
+    ]
+   }
+  },
+  "reqs": [
+   {
+    "id": "R-BKG-002",
+    "t": "Patients pick a free slot per doctor",
+    "sub": "Accepted in spec r4",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-BKG-005",
+    "t": "Send a reminder the day before",
+    "sub": "Accepted in spec r4",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-BKG-008",
+    "t": "Offer the next free slot after a no-show",
+    "sub": "Proposal from chat, not in spec",
+    "pill": [
+     "acc",
+     "Proposal"
+    ]
+   }
+  ],
+  "ctx": [
+   [
+    "frame",
+    "F-03 Slot picker",
+    "r3"
+   ],
+   [
+    "doc",
+    "DESIGN.md",
+    "r1"
+   ],
+   [
+    "req",
+    "R-BKG-005",
+    "r4"
+   ],
+   [
+    "image",
+    "REF-01 Paper booking book",
+    "r1"
+   ]
+  ],
+  "chat": {
+   "ask": "Add a reminder drawer to the slot picker for tomorrow’s bookings.",
+   "reply": [
+    "Drew ",
+    "F-04 Reminder drawer",
+    " as a draft. F-03 stays accepted at r3. One gap found."
+   ],
+   "card": {
+    "id": "R-BKG-005",
+    "t": "Send a reminder the day before",
+    "bd": "Remind each booked patient by SMS or WhatsApp the day before the visit.",
+    "rev": "Accepted r4",
+    "src": "Source: brief §2 · REF-01"
+   },
+   "gap": {
+    "t": "No empty state when a day has no bookings",
+    "bd": "Proposed: show “No bookings for tomorrow yet”."
+   }
+  },
+  "inspector": {
+   "pill": "Accepted r3",
+   "edited": "Frame · Design stage · edited 19 Nov by Ayu (sample)",
+   "task": [
+    "T-021",
+    "Build slot picker",
+    "Frontend · not started",
+    [
+     "mute",
+     "Open"
+    ]
+   ],
+   "ac": [
+    "AC-005.1",
+    "Reminder sent the day before"
+   ]
+  },
+  "ready": {
+   "tone": "warn",
+   "label": "2 to review",
+   "text": "F-04 draft and 1 gap card wait for review. Nothing is accepted until you review it."
+  }
+ }
+}

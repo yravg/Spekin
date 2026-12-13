@@ -6,7 +6,7 @@ import { liveChat, type LiveChat } from '../data/chat';
 import { liveProjects, type LiveOpened, type LiveProjects } from '../data/live';
 import { odClient, type OdClient } from '../data/od';
 import { odRunClient, type OdRunClient } from '../data/od-run';
-import { isStageId, REAL_SAMPLE_PROJECT_ID, SAMPLE_PROJECT_ID, type DataMode, type SampleStage, type StageId } from '../data/source';
+import { isDemoProjectId, isStageId, REAL_SAMPLE_PROJECT_ID, SAMPLE_PROJECT_ID, type DataMode, type SampleStage, type StageId } from '../data/source';
 import { LiveContractsStage, LiveDeploymentStage } from '../stages/LiveStageScreen';
 import { LiveHandoffScreen } from '../delivery/LiveHandoffScreen';
 import { LiveExportScreen } from '../export/LiveExportScreen';
@@ -45,9 +45,9 @@ import { ScreenChip } from '../workspace/ScreenChip';
 
 export type LiveView = 'stage' | 'usage';
 
-/** In live mode every project is a real one, except the seeded sample projects. */
+/** In live mode every project is a real one, except the seeded sample projects and the demo cards. */
 export const isLiveProject = (mode: DataMode, id: string) =>
-  mode === 'api' && id !== SAMPLE_PROJECT_ID && id !== REAL_SAMPLE_PROJECT_ID;
+  mode === 'api' && id !== SAMPLE_PROJECT_ID && id !== REAL_SAMPLE_PROJECT_ID && !isDemoProjectId(id);
 
 /** The one sentence for a project with nothing saved in Spekin (audit F-03). */
 export const NOTHING_SAVED = WORDS.en.nothingSaved;

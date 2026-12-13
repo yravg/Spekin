@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { DemoDesignProvider } from './demo-design';
 import { sampleData, isStageId, type SampleStage, type StageId } from '../data/source';
 const { MODEL, MODELS_USAGE } = sampleData;
 import { useProjectData, useConnection } from '../data/provider';
@@ -573,24 +574,26 @@ export function ProjectShell({
                 onOpenUsage={() => navigate('/p/' + projectId + '/usage?section=models')}
               />
             ) : (
-              <DesignWorkArea
-                onOpenCanvas={() => setDesignSub('canvas')}
-                onOpenReview={() => setDesignSub('review')}
-                onOpenTargeted={() => setDesignSub('targeted')}
-                onOpenStyle={() => setDesignSub('style')}
-                onOpenIntake={() => setDesignSub('intake')}
-                onOpenHandoff={() => {
-                  setHandoffInitialMode('select');
-                  setDesignSub('handoff');
-                }}
-                onOpenGenUi={(m) => {
-                  setGenUiInitialMode(m);
-                  setDesignSub('genui');
-                }}
-                onOpenUsage={() => navigate('/p/' + projectId + '/usage?section=models')}
-                onOpenDesignSystem={() => navigate('/p/' + projectId + '/design/system')}
-                onOpenEnhance={() => setDesignSub('enhance')}
-              />
+              <DemoDesignProvider projectId={projectId}>
+                <DesignWorkArea
+                  onOpenCanvas={() => setDesignSub('canvas')}
+                  onOpenReview={() => setDesignSub('review')}
+                  onOpenTargeted={() => setDesignSub('targeted')}
+                  onOpenStyle={() => setDesignSub('style')}
+                  onOpenIntake={() => setDesignSub('intake')}
+                  onOpenHandoff={() => {
+                    setHandoffInitialMode('select');
+                    setDesignSub('handoff');
+                  }}
+                  onOpenGenUi={(m) => {
+                    setGenUiInitialMode(m);
+                    setDesignSub('genui');
+                  }}
+                  onOpenUsage={() => navigate('/p/' + projectId + '/usage?section=models')}
+                  onOpenDesignSystem={() => navigate('/p/' + projectId + '/design/system')}
+                  onOpenEnhance={() => setDesignSub('enhance')}
+                />
+              </DemoDesignProvider>
             )
           ) : ticketId ? (
             <TicketDetailWorkArea

@@ -1,0 +1,271 @@
+{
+ "id": "rawa-warehouse",
+ "PROJECT": {
+  "name": "Rawa Warehouse",
+  "product": "Stock count app",
+  "increment": "Inc. 2 · Cycle counts",
+  "spec": "r11",
+  "user": "Dimas (sample)",
+  "initials": "DM"
+ },
+ "STAGES": [
+  {
+   "id": "planning",
+   "n": "01",
+   "name": "Planning",
+   "st": "ok",
+   "text": "Ready · 6 of 6"
+  },
+  {
+   "id": "spec",
+   "n": "02",
+   "name": "Specification",
+   "st": "ok",
+   "text": "Ready · r11"
+  },
+  {
+   "id": "design",
+   "n": "03",
+   "name": "Design",
+   "st": "ok",
+   "text": "Ready · 5 accepted"
+  },
+  {
+   "id": "frontend",
+   "n": "04",
+   "name": "Frontend",
+   "st": "ok",
+   "text": "Ready · 7 of 7"
+  },
+  {
+   "id": "backend",
+   "n": "05",
+   "name": "Backend",
+   "st": "warn",
+   "text": "Needs review · 1"
+  },
+  {
+   "id": "integration",
+   "n": "06",
+   "name": "Integration",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "testing",
+   "n": "07",
+   "name": "Testing",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "deploy",
+   "n": "08",
+   "name": "Deployment",
+   "st": "ring",
+   "text": "Not started"
+  }
+ ],
+ "USAGE": {
+  "source": "Hosted",
+  "used": 2270,
+  "cap": 5000
+ },
+ "design": {
+  "board": "Count flows",
+  "boardSub": "5 frames · 1 reference",
+  "frames": {
+   "f01": {
+    "id": "F-01",
+    "name": "Bin overview",
+    "rev": "r4",
+    "st": "accepted"
+   },
+   "f03": {
+    "id": "F-03",
+    "name": "Count sheet",
+    "rev": "r6",
+    "st": "accepted"
+   },
+   "f04": {
+    "id": "F-04",
+    "name": "Recount drawer",
+    "rev": "r1",
+    "st": "draft"
+   },
+   "alt": {
+    "id": "F-03",
+    "name": "alternatives",
+    "takes": 3
+   },
+   "ref": {
+    "id": "REF-03",
+    "name": "Bin label photo",
+    "kind": "JPEG · imported"
+   }
+  },
+  "mini": {
+   "unit": "units · sample",
+   "cols": [
+    "Bin",
+    "System",
+    "Counted",
+    "Diff"
+   ],
+   "kpis": [
+    [
+     "Bins",
+     "640"
+    ],
+    [
+     "Counted",
+     "212"
+    ],
+    [
+     "Diff",
+     "−0.8%",
+     "neg"
+    ],
+    [
+     "Recounts",
+     "3"
+    ]
+   ],
+   "rows": [
+    [
+     "A-04 Cement 50 kg",
+     "420",
+     "402",
+     "−18",
+     "bad"
+    ],
+    [
+     "A-07 Rebar 12 mm",
+     "1,200",
+     "1,200",
+     "0",
+     "ok"
+    ],
+    [
+     "B-02 Paint 20 L",
+     "86",
+     "79",
+     "−7",
+     "bad"
+    ],
+    [
+     "C-11 Bolts M16",
+     "3,400",
+     "3,410",
+     "+10",
+     "ok"
+    ]
+   ],
+   "drawer": {
+    "title": "Recounts · 2",
+    "items": [
+     [
+      "A-04 Cement 50 kg",
+      "−18 · 2nd count due"
+     ],
+     [
+      "B-02 Paint 20 L",
+      "−7 · supervisor check"
+     ]
+    ]
+   }
+  },
+  "reqs": [
+   {
+    "id": "R-STK-012",
+    "t": "Count by bin, one line per item",
+    "sub": "Accepted in spec r11",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-STK-014",
+    "t": "Ask for a recount over 2% difference",
+    "sub": "Accepted in spec r11",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-STK-017",
+    "t": "Supervisor signs off each recount",
+    "sub": "Proposal from chat, not in spec",
+    "pill": [
+     "acc",
+     "Proposal"
+    ]
+   }
+  ],
+  "ctx": [
+   [
+    "frame",
+    "F-03 Count sheet",
+    "r6"
+   ],
+   [
+    "doc",
+    "DESIGN.md",
+    "r3"
+   ],
+   [
+    "req",
+    "R-STK-014",
+    "r11"
+   ],
+   [
+    "image",
+    "REF-03 Bin label photo",
+    "r1"
+   ]
+  ],
+  "chat": {
+   "ask": "Add a recount drawer to the count sheet for bins more than 2% off.",
+   "reply": [
+    "Drew ",
+    "F-04 Recount drawer",
+    " as a draft. F-03 stays accepted at r6. One gap found."
+   ],
+   "card": {
+    "id": "R-STK-014",
+    "t": "Ask for a recount over 2% difference",
+    "bd": "Ask for a second count when a bin differs from the system by more than 2%.",
+    "rev": "Accepted r11",
+    "src": "Source: brief §2 · REF-03"
+   },
+   "gap": {
+    "t": "No empty state when every bin matches",
+    "bd": "Proposed: show “Every counted bin matches the system”."
+   }
+  },
+  "inspector": {
+   "pill": "Accepted r6",
+   "edited": "Frame · Design stage · edited 17 Nov by Dimas (sample)",
+   "task": [
+    "T-140",
+    "Build count sheet",
+    "Frontend · done",
+    [
+     "ok",
+     "Done"
+    ]
+   ],
+   "ac": [
+    "AC-014.1",
+    "Recount asked over 2%"
+   ]
+  },
+  "ready": {
+   "tone": "ok",
+   "label": "Ready",
+   "text": "F-04 draft waits for review. The count sheet is built; Backend has one contract to review."
+  }
+ }
+}

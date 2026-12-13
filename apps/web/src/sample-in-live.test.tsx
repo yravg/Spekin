@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Demo projects stay in live mode (owner rule, 12 Dec 2026; replaces OD-A8's "not on this computer").
-// Meranti Yard opens the interactive sample screens, read from the Rust server's seeded sample; the
-// other demo cards open Meranti Yard too, the same as in sample mode.
+// Meranti Yard opens the interactive sample screens, read from the Rust server's seeded sample; every
+// other demo card opens its own project in the same S35 layout with its own bundled data (13 Dec 2026).
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, useLocation, useRoutes } from 'react-router';
@@ -58,14 +58,40 @@ describe('a demo project in live mode (owner, 12 Dec 2026)', () => {
     expect(at).toBe(path.split('?')[0]);
   });
 
-  it.each(['/p/kenari-fleet/frontend', '/p/sagu-field/design', '/p/rawa-warehouse'])(
-    '%s opens Meranti Yard, as its card does',
-    async (path) => {
-      await open(path);
-      expect(at).toBe('/p/meranti-yard/design');
-      expect(container.querySelector('[data-screen="NOTHERE"]')).toBeNull();
-    },
-  );
+  // Bug 13 Dec 2026: every demo opened Meranti Yard. Each demo id now stays on its own URL, draws its own
+  // name, stage marks and Design board, and never asks the server (the fetch stub would answer 500).
+  it.each([
+    ['meranti-yard', 'Meranti Yard', 'Variance flows', 'P-01 Jacket fabrication'],
+    ['kenari-fleet', 'Kenari Fleet', 'Schedule flows', 'KF-01 Kenari Satu'],
+    ['bakau-permits', 'Bakau Permits', 'Renewal flows', 'BP-07 Hot work'],
+    ['pelita-clinic', 'Pelita Clinic', 'Booking flows', 'dr. Sari · General'],
+    ['rawa-warehouse', 'Rawa Warehouse', 'Count flows', 'A-04 Cement 50 kg'],
+    ['tembaga-quote', 'Tembaga Quote', 'Quote flows', 'Cable 4×95 mm²'],
+    ['sagu-field', 'Sagu Field Notes', 'Inspection flows', 'Sagu Utara · Tank 2'],
+  ])('/p/%s/design opens its own project (%s) with its own data', async (id, name, board, row) => {
+    await open('/p/' + id + '/design');
+    expect(at).toBe('/p/' + id + '/design');
+    expect(container.querySelector('[data-screen="S35"]')).not.toBeNull();
+    expect(container.querySelector('[data-screen="NOTHERE"]')).toBeNull();
+    expect(container.querySelector('[data-screen="NOTFOUND"]')).toBeNull();
+    expect(container.textContent).toContain(name);
+    expect(container.querySelector('.sp-cv')?.getAttribute('aria-label')).toBe('Board: ' + board);
+    expect(container.querySelector('.sp-cv')?.textContent).toContain(row);
+    if (id !== 'meranti-yard') expect(container.textContent).not.toContain('P-01 Jacket fabrication');
+  });
+
+  it.each(['/p/kenari-fleet/frontend', '/p/sagu-field/planning', '/p/rawa-warehouse/testing'])('%s stays on its own stage', async (path) => {
+    await open(path);
+    expect(at).toBe(path);
+    expect(container.querySelector('[data-screen="NOTFOUND"]')).toBeNull();
+    expect(container.querySelector('[data-screen="NOTHERE"]')).toBeNull();
+    expect(container.querySelector('[data-screen]')).not.toBeNull();
+  });
+
+  it('still sends the new-project sample slug, which has no data of its own, to Meranti Yard', async () => {
+    await open('/p/lontar-notices/design');
+    expect(at).toBe('/p/meranti-yard/design');
+  });
 
   // S04 (gaps canvas parity, 12 Dec 2026): the add-a-project interview is a demo screen too, so its states
   // (ask, skip, why, cukup, twelve) are reachable on the live site.

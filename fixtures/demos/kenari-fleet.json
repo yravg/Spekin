@@ -1,0 +1,271 @@
+{
+ "id": "kenari-fleet",
+ "PROJECT": {
+  "name": "Kenari Fleet",
+  "product": "Vessel schedule board",
+  "increment": "Inc. 1 · First release",
+  "spec": "r6",
+  "user": "Dimas (sample)",
+  "initials": "DM"
+ },
+ "STAGES": [
+  {
+   "id": "planning",
+   "n": "01",
+   "name": "Planning",
+   "st": "ok",
+   "text": "Ready · 5 of 5"
+  },
+  {
+   "id": "spec",
+   "n": "02",
+   "name": "Specification",
+   "st": "ok",
+   "text": "Ready · r6"
+  },
+  {
+   "id": "design",
+   "n": "03",
+   "name": "Design",
+   "st": "ok",
+   "text": "Ready · 4 accepted"
+  },
+  {
+   "id": "frontend",
+   "n": "04",
+   "name": "Frontend",
+   "st": "half",
+   "text": "In progress · 2 of 6"
+  },
+  {
+   "id": "backend",
+   "n": "05",
+   "name": "Backend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "integration",
+   "n": "06",
+   "name": "Integration",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "testing",
+   "n": "07",
+   "name": "Testing",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "deploy",
+   "n": "08",
+   "name": "Deployment",
+   "st": "ring",
+   "text": "Not started"
+  }
+ ],
+ "USAGE": {
+  "source": "Hosted",
+  "used": 860,
+  "cap": 5000
+ },
+ "design": {
+  "board": "Schedule flows",
+  "boardSub": "5 frames · 1 reference",
+  "frames": {
+   "f01": {
+    "id": "F-01",
+    "name": "Fleet overview",
+    "rev": "r3",
+    "st": "accepted"
+   },
+   "f03": {
+    "id": "F-03",
+    "name": "Voyage timeline",
+    "rev": "r5",
+    "st": "accepted"
+   },
+   "f04": {
+    "id": "F-04",
+    "name": "Clash drawer",
+    "rev": "r1",
+    "st": "draft"
+   },
+   "alt": {
+    "id": "F-03",
+    "name": "alternatives",
+    "takes": 3
+   },
+   "ref": {
+    "id": "REF-01",
+    "name": "Port call sheet",
+    "kind": "PNG · imported"
+   }
+  },
+  "mini": {
+   "unit": "days · sample",
+   "cols": [
+    "Vessel",
+    "Planned",
+    "Actual",
+    "Slip"
+   ],
+   "kpis": [
+    [
+     "Vessels",
+     "9"
+    ],
+    [
+     "Voyages",
+     "23"
+    ],
+    [
+     "Slip",
+     "+1.4 d",
+     "neg"
+    ],
+    [
+     "Clashes",
+     "2"
+    ]
+   ],
+   "rows": [
+    [
+     "KF-01 Kenari Satu",
+     "12",
+     "13",
+     "+1 d",
+     "bad"
+    ],
+    [
+     "KF-02 Kenari Dua",
+     "9",
+     "9",
+     "0 d",
+     "ok"
+    ],
+    [
+     "KF-03 Supply Lima",
+     "6",
+     "8",
+     "+2 d",
+     "bad"
+    ],
+    [
+     "KF-04 Tug Tiga",
+     "4",
+     "4",
+     "0 d",
+     "ok"
+    ]
+   ],
+   "drawer": {
+    "title": "Clashes · 2",
+    "items": [
+     [
+      "KF-03 Supply Lima",
+      "Berth 2 · 14 Dec"
+     ],
+     [
+      "KF-01 Kenari Satu",
+      "Berth 1 · 16 Dec"
+     ]
+    ]
+   }
+  },
+  "reqs": [
+   {
+    "id": "R-FLT-004",
+    "t": "One row per vessel, voyages on a timeline",
+    "sub": "Accepted in spec r6",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-FLT-006",
+    "t": "Flag two vessels on one berth",
+    "sub": "Accepted in spec r6",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-FLT-009",
+    "t": "Warn when a voyage slips more than 1 day",
+    "sub": "Proposal from chat, not in spec",
+    "pill": [
+     "acc",
+     "Proposal"
+    ]
+   }
+  ],
+  "ctx": [
+   [
+    "frame",
+    "F-03 Voyage timeline",
+    "r5"
+   ],
+   [
+    "doc",
+    "DESIGN.md",
+    "r2"
+   ],
+   [
+    "req",
+    "R-FLT-006",
+    "r6"
+   ],
+   [
+    "image",
+    "REF-01 Port call sheet",
+    "r1"
+   ]
+  ],
+  "chat": {
+   "ask": "Add a clash drawer to the voyage timeline for berths booked twice.",
+   "reply": [
+    "Drew ",
+    "F-04 Clash drawer",
+    " as a draft. F-03 stays accepted at r5. One gap found."
+   ],
+   "card": {
+    "id": "R-FLT-006",
+    "t": "Flag two vessels on one berth",
+    "bd": "Mark both voyages when two vessels hold the same berth on the same day.",
+    "rev": "Accepted r6",
+    "src": "Source: brief §1 · REF-01"
+   },
+   "gap": {
+    "t": "No empty state when no berth clashes",
+    "bd": "Proposed: show “No berth clashes this week”."
+   }
+  },
+  "inspector": {
+   "pill": "Accepted r5",
+   "edited": "Frame · Design stage · edited 09:15 by Dimas (sample)",
+   "task": [
+    "T-104",
+    "Build voyage timeline",
+    "Frontend · in progress",
+    [
+     "acc",
+     "Active"
+    ]
+   ],
+   "ac": [
+    "AC-006.1",
+    "Berth clashes flagged"
+   ]
+  },
+  "ready": {
+   "tone": "ok",
+   "label": "Ready",
+   "text": "F-04 draft waits for review. F-01 and F-03 are accepted; Frontend is building from them."
+  }
+ }
+}

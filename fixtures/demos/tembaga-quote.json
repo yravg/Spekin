@@ -1,0 +1,271 @@
+{
+ "id": "tembaga-quote",
+ "PROJECT": {
+  "name": "Tembaga Quote",
+  "product": "Quote builder",
+  "increment": "Inc. 1 · Price lists",
+  "spec": "r3",
+  "user": "Rina (sample)",
+  "initials": "RS"
+ },
+ "STAGES": [
+  {
+   "id": "planning",
+   "n": "01",
+   "name": "Planning",
+   "st": "ok",
+   "text": "Ready · 5 of 5"
+  },
+  {
+   "id": "spec",
+   "n": "02",
+   "name": "Specification",
+   "st": "half",
+   "text": "In progress · r3 draft"
+  },
+  {
+   "id": "design",
+   "n": "03",
+   "name": "Design",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "frontend",
+   "n": "04",
+   "name": "Frontend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "backend",
+   "n": "05",
+   "name": "Backend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "integration",
+   "n": "06",
+   "name": "Integration",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "testing",
+   "n": "07",
+   "name": "Testing",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "deploy",
+   "n": "08",
+   "name": "Deployment",
+   "st": "ring",
+   "text": "Not started"
+  }
+ ],
+ "USAGE": {
+  "source": "Hosted",
+  "used": 190,
+  "cap": 5000
+ },
+ "design": {
+  "board": "Quote flows",
+  "boardSub": "5 frames · 1 reference",
+  "frames": {
+   "f01": {
+    "id": "F-01",
+    "name": "Quote list",
+    "rev": "r1",
+    "st": "accepted"
+   },
+   "f03": {
+    "id": "F-03",
+    "name": "Line items",
+    "rev": "r2",
+    "st": "accepted"
+   },
+   "f04": {
+    "id": "F-04",
+    "name": "Discount drawer",
+    "rev": "r1",
+    "st": "draft"
+   },
+   "alt": {
+    "id": "F-03",
+    "name": "alternatives",
+    "takes": 3
+   },
+   "ref": {
+    "id": "REF-01",
+    "name": "Supplier price list",
+    "kind": "XLSX page · imported"
+   }
+  },
+  "mini": {
+   "unit": "IDR m · sample",
+   "cols": [
+    "Item",
+    "List",
+    "Quoted",
+    "Margin"
+   ],
+   "kpis": [
+    [
+     "Quotes",
+     "14"
+    ],
+    [
+     "Value",
+     "2,480"
+    ],
+    [
+     "Low margin",
+     "2",
+     "neg"
+    ],
+    [
+     "Lists",
+     "3"
+    ]
+   ],
+   "rows": [
+    [
+     "Cable 4×95 mm²",
+     "186",
+     "171",
+     "8%",
+     "bad"
+    ],
+    [
+     "Busbar 1,200 A",
+     "420",
+     "462",
+     "18%",
+     "ok"
+    ],
+    [
+     "Panel MCC-02",
+     "310",
+     "298",
+     "6%",
+     "bad"
+    ],
+    [
+     "Cable tray 300",
+     "64",
+     "72",
+     "21%",
+     "ok"
+    ]
+   ],
+   "drawer": {
+    "title": "Low margin · 2",
+    "items": [
+     [
+      "Panel MCC-02",
+      "6% · below 10% floor"
+     ],
+     [
+      "Cable 4×95 mm²",
+      "8% · below 10% floor"
+     ]
+    ]
+   }
+  },
+  "reqs": [
+   {
+    "id": "R-QTE-003",
+    "t": "Price each line from the current list",
+    "sub": "Accepted in spec r3",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-QTE-005",
+    "t": "Warn below a 10% margin",
+    "sub": "Accepted in spec r3",
+    "pill": [
+     "ok",
+     "Accepted"
+    ]
+   },
+   {
+    "id": "R-QTE-007",
+    "t": "Manager approves any discount over 5%",
+    "sub": "Proposal from chat, not in spec",
+    "pill": [
+     "acc",
+     "Proposal"
+    ]
+   }
+  ],
+  "ctx": [
+   [
+    "frame",
+    "F-03 Line items",
+    "r2"
+   ],
+   [
+    "doc",
+    "DESIGN.md",
+    "r1"
+   ],
+   [
+    "req",
+    "R-QTE-005",
+    "r3"
+   ],
+   [
+    "image",
+    "REF-01 Supplier price list",
+    "r1"
+   ]
+  ],
+  "chat": {
+   "ask": "Add a discount drawer to the line items for lines under a 10% margin.",
+   "reply": [
+    "Drew ",
+    "F-04 Discount drawer",
+    " as a draft. F-03 stays accepted at r2. One gap found."
+   ],
+   "card": {
+    "id": "R-QTE-005",
+    "t": "Warn below a 10% margin",
+    "bd": "Mark a quote line when its margin falls below 10% of the quoted price.",
+    "rev": "Accepted r3",
+    "src": "Source: brief §2 · REF-01"
+   },
+   "gap": {
+    "t": "No empty state when every line clears the floor",
+    "bd": "Proposed: show “Every line is above the 10% floor”."
+   }
+  },
+  "inspector": {
+   "pill": "Accepted r2",
+   "edited": "Frame · Design stage · edited 14 Nov by Rina (sample)",
+   "task": [
+    "T-009",
+    "Build line items",
+    "Frontend · not started",
+    [
+     "mute",
+     "Open"
+    ]
+   ],
+   "ac": [
+    "AC-005.1",
+    "Low-margin lines flagged"
+   ]
+  },
+  "ready": {
+   "tone": "warn",
+   "label": "Waits for spec",
+   "text": "Design waits for spec r3 to be accepted. F-04 draft and 1 gap card wait for review."
+  }
+ }
+}

@@ -1,0 +1,271 @@
+{
+ "id": "sagu-field",
+ "PROJECT": {
+  "name": "Sagu Field Notes",
+  "product": "Inspection forms",
+  "increment": "Inc. 1 · Offline forms",
+  "spec": "r1",
+  "user": "Ayu (sample)",
+  "initials": "AY"
+ },
+ "STAGES": [
+  {
+   "id": "planning",
+   "n": "01",
+   "name": "Planning",
+   "st": "half",
+   "text": "In progress · 3 of 6"
+  },
+  {
+   "id": "spec",
+   "n": "02",
+   "name": "Specification",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "design",
+   "n": "03",
+   "name": "Design",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "frontend",
+   "n": "04",
+   "name": "Frontend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "backend",
+   "n": "05",
+   "name": "Backend",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "integration",
+   "n": "06",
+   "name": "Integration",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "testing",
+   "n": "07",
+   "name": "Testing",
+   "st": "ring",
+   "text": "Not started"
+  },
+  {
+   "id": "deploy",
+   "n": "08",
+   "name": "Deployment",
+   "st": "ring",
+   "text": "Not started"
+  }
+ ],
+ "USAGE": {
+  "source": "Hosted",
+  "used": 60,
+  "cap": 5000
+ },
+ "design": {
+  "board": "Inspection flows",
+  "boardSub": "5 frames · 1 reference",
+  "frames": {
+   "f01": {
+    "id": "F-01",
+    "name": "Site list",
+    "rev": "r1",
+    "st": "accepted"
+   },
+   "f03": {
+    "id": "F-03",
+    "name": "Checklist form",
+    "rev": "r1",
+    "st": "accepted"
+   },
+   "f04": {
+    "id": "F-04",
+    "name": "Sync drawer",
+    "rev": "r1",
+    "st": "draft"
+   },
+   "alt": {
+    "id": "F-03",
+    "name": "alternatives",
+    "takes": 3
+   },
+   "ref": {
+    "id": "REF-01",
+    "name": "Paper checklist scan",
+    "kind": "PNG · imported"
+   }
+  },
+  "mini": {
+   "unit": "checks · sample",
+   "cols": [
+    "Site",
+    "Items",
+    "Done",
+    "Open"
+   ],
+   "kpis": [
+    [
+     "Sites",
+     "12"
+    ],
+    [
+     "Forms",
+     "31"
+    ],
+    [
+     "Not synced",
+     "4",
+     "neg"
+    ],
+    [
+     "Photos",
+     "86"
+    ]
+   ],
+   "rows": [
+    [
+     "Sagu Utara · Tank 2",
+     "24",
+     "19",
+     "5",
+     "bad"
+    ],
+    [
+     "Sagu Utara · Pump 1",
+     "18",
+     "18",
+     "0",
+     "ok"
+    ],
+    [
+     "Sagu Selatan · Jetty",
+     "30",
+     "22",
+     "8",
+     "bad"
+    ],
+    [
+     "Sagu Selatan · Gate",
+     "12",
+     "12",
+     "0",
+     "ok"
+    ]
+   ],
+   "drawer": {
+    "title": "Not synced · 2",
+    "items": [
+     [
+      "Tank 2 checklist",
+      "Saved offline · 09:40"
+     ],
+     [
+      "Jetty checklist",
+      "Saved offline · 11:05"
+     ]
+    ]
+   }
+  },
+  "reqs": [
+   {
+    "id": "R-FLD-001",
+    "t": "Fill a checklist with no signal",
+    "sub": "Draft in planning",
+    "pill": [
+     "acc",
+     "Draft"
+    ]
+   },
+   {
+    "id": "R-FLD-002",
+    "t": "Sync when the phone is back online",
+    "sub": "Draft in planning",
+    "pill": [
+     "acc",
+     "Draft"
+    ]
+   },
+   {
+    "id": "R-FLD-004",
+    "t": "One photo per failed item",
+    "sub": "Proposal from chat, not in spec",
+    "pill": [
+     "acc",
+     "Proposal"
+    ]
+   }
+  ],
+  "ctx": [
+   [
+    "frame",
+    "F-03 Checklist form",
+    "r1"
+   ],
+   [
+    "doc",
+    "DESIGN.md",
+    "r1"
+   ],
+   [
+    "req",
+    "R-FLD-002",
+    "r1"
+   ],
+   [
+    "image",
+    "REF-01 Paper checklist scan",
+    "r1"
+   ]
+  ],
+  "chat": {
+   "ask": "Add a sync drawer to the checklist form for forms saved offline.",
+   "reply": [
+    "Drew ",
+    "F-04 Sync drawer",
+    " as a draft. F-03 stays at r1. One gap found."
+   ],
+   "card": {
+    "id": "R-FLD-002",
+    "t": "Sync when the phone is back online",
+    "bd": "Keep each finished form on the phone and send it when a signal returns.",
+    "rev": "Draft r1",
+    "src": "Source: brief §1 · REF-01"
+   },
+   "gap": {
+    "t": "No empty state when everything is synced",
+    "bd": "Proposed: show “Every form is synced”."
+   }
+  },
+  "inspector": {
+   "pill": "Draft r1",
+   "edited": "Frame · Design stage · edited 11 Nov by Ayu (sample)",
+   "task": [
+    "T-003",
+    "Build checklist form",
+    "Frontend · not started",
+    [
+     "mute",
+     "Open"
+    ]
+   ],
+   "ac": [
+    "AC-002.1",
+    "Offline form syncs later"
+   ]
+  },
+  "ready": {
+   "tone": "warn",
+   "label": "Waits for planning",
+   "text": "Design waits for Planning and the spec. These frames are early sketches; nothing is accepted yet."
+  }
+ }
+}

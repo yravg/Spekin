@@ -1,5 +1,4 @@
-import { sampleData } from '../data/source';
-const { KPIS, PACKAGES } = sampleData;
+import { useDemoDesign } from './demo-design';
 
 const CHART_BARS = [38, 52, 46, 60, 72, 58, 80, 66, 90, 74, 62, 84];
 
@@ -14,17 +13,19 @@ export function MiniDashboard(props: {
   h?: number;
 }) {
   const { title = 'Variance', kpi = true, chart = false, table = true, rows = 4, drawer = false, h } = props;
+  // Meranti Yard's figures, or a demo card's own inside its Design stage (demo-design.tsx).
+  const { unit, cols, kpis, rows: lines, drawer: alerts } = useDemoDesign().mini;
   return (
     <div className="mini" style={{ height: h ? h + 'px' : '100%', position: 'relative' }}>
       <div className="mt">
         <i />
         {title}
-        <span>USD m · sample</span>
+        <span>{unit}</span>
       </div>
       <div className="mb">
         {kpi ? (
           <div className="kp">
-            {KPIS.map(([l, v, c]) => (
+            {kpis.map(([l, v, c]) => (
               <div key={l}>
                 <span>{l}</span>
                 <b className={c}>{v}</b>
@@ -42,12 +43,12 @@ export function MiniDashboard(props: {
         {table ? (
           <div className="tb">
             <div>
-              <span>Package</span>
-              <span>Budget</span>
-              <span>Forecast</span>
-              <span>Var.</span>
+              <span>{cols[0]}</span>
+              <span>{cols[1]}</span>
+              <span>{cols[2]}</span>
+              <span>{cols[3]}</span>
             </div>
-            {PACKAGES.slice(0, rows).map(([n, b, f, v, s]) => (
+            {lines.slice(0, rows).map(([n, b, f, v, s]) => (
               <div key={n}>
                 <span>{n}</span>
                 <em>{b}</em>
@@ -60,15 +61,13 @@ export function MiniDashboard(props: {
       </div>
       {drawer ? (
         <div className="dr">
-          <b className="h">Alerts · 2</b>
-          <div className="it">
-            <b>P-03 Hook-up</b>
-            <span>+6.4% · 2 periods</span>
-          </div>
-          <div className="it">
-            <b>P-01 Jacket</b>
-            <span>+5.6% · 3 periods</span>
-          </div>
+          <b className="h">{alerts.title}</b>
+          {alerts.items.map(([b, s]) => (
+            <div className="it" key={b}>
+              <b>{b}</b>
+              <span>{s}</span>
+            </div>
+          ))}
         </div>
       ) : null}
     </div>
