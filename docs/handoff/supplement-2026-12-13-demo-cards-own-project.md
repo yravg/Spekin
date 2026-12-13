@@ -26,6 +26,7 @@ Meranti Yard was a shortcut taken in that PR. It was not the owner's rule. The r
 | Own sample data per demo: PROJECT, STAGES, USAGE and the Design board (frames, mini dashboard, chat, requirement cards, inspector) | done | `docs/design/spekin-canvas/sample/parts/demos.mjs` (`DEMO_PROJECTS`), types in `packages/sample/index.d.ts`, fixtures `fixtures/demos/<id>.json` (written by `npm run sync:fixtures`) |
 | Same S35 layout for every demo; only the data differs | done | `apps/web/src/shell/demo-design.tsx` (context, Meranti's default = the board's own text), `DesignWorkArea.tsx`, `MiniDashboard.tsx` |
 | Live "Demo" badge on every demo project's pages | done | `apps/web/src/workspace/DemoBadge.tsx` |
+| Samples-only scope (item 92) covers all 7 demo ids from one list: `SAMPLE_PROJECT_IDS` in `sample/parts/demos.mjs`; the tailnet gate imports it, spekin-core's `SAMPLE_PROJECTS` is tested equal to the fixture | done | `apps/web/gateway/tailnet-gate.ts`, `crates/spekin-core/src/people.rs`, gate tests in `apps/web/src/tailnet-gate.test.ts` (200 on each demo page and API read, 403 on a write; 403 on real projects unchanged) |
 | Stages other than Design (Planning tickets, Backend contracts, Testing report and so on) | done, part open | They open in each demo's own shell (its name and stage bar), but their work areas still draw Meranti Yard's artifacts. Giving each demo its own artifacts there belongs with the item 91 shared stage layout (S65 to S72). |
 
 Demo ids are the canvas ids in `INTAKE_PROJECTS`. Sagu Field Notes is `sagu-field`, not `sagu-field-notes`.
@@ -40,6 +41,10 @@ Demo ids are the canvas ids in `INTAKE_PROJECTS`. Sagu Field Notes is `sagu-fiel
   `scrollWidth` 1440. The script is in the PR description.
 - Tests: `apps/web/src/sample-in-live.test.tsx` (7 ids, own URL, own name, own board, own data; other stages stay; the
   slug with no data still goes to Meranti Yard) and `apps/web/src/projects/live-home.test.tsx` (each of the 7 cards opens its own id).
+
+## Harness (full run, 13 Dec)
+
+193/199 states pass. S38:fallback timed out once and passes 6/6 alone. The 5 S64 states have no click path in `tools/harness/paths/S64.json`; that gap was already on main, and this PR does not touch S64.
 
 ## Not checked
 

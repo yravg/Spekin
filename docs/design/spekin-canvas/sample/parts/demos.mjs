@@ -278,3 +278,8 @@ export const DEMO_PROJECTS = {
     },
   },
 };
+
+// Every fictional project id the app draws: Meranti Yard first, its live twin, then each demo card. The one list of
+// demo ids (item 92): the tailnet gate's samples-only scope and spekin-core's SAMPLE_PROJECTS (checked against the
+// fixture by a Rust test) both read it.
+export const SAMPLE_PROJECT_IDS = ['meranti-yard', 'meranti-live', ...Object.keys(DEMO_PROJECTS)];

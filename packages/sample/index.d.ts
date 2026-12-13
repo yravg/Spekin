@@ -916,3 +916,5 @@ export interface SampleDemoDesign {
 }
 export interface SampleDemoProject { PROJECT: SampleProject; STAGES: SampleStage[]; USAGE: SampleUsage; design: SampleDemoDesign }
 export declare const DEMO_PROJECTS: Record<string, SampleDemoProject>;
+/** Every fictional project id: meranti-yard first, meranti-live, then each demo card (item 92 samples-only scope). */
+export declare const SAMPLE_PROJECT_IDS: string[];

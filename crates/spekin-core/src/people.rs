@@ -47,7 +47,17 @@ pub struct PeopleFile {
 }
 
 /// The sample projects a `samples` person may read (fictional, never anyone's real work).
-pub const SAMPLE_PROJECTS: &[&str] = &["meranti-yard", "meranti-live"];
+/// The same list as `SAMPLE_PROJECT_IDS` in the sample (fixtures/meranti-yard.json); a test keeps them equal.
+pub const SAMPLE_PROJECTS: &[&str] = &[
+    "meranti-yard",
+    "meranti-live",
+    "kenari-fleet",
+    "bakau-permits",
+    "pelita-clinic",
+    "rawa-warehouse",
+    "tembaga-quote",
+    "sagu-field",
+];
 
 /// What a person may see once signed in.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
@@ -758,6 +768,19 @@ mod tests {
         let f: PeopleFile = serde_json::from_str(text).unwrap();
         assert_eq!(f.users[0].scope, Scope::Samples);
         assert_eq!(f.users[1].scope, Scope::Full);
-        assert_eq!(SAMPLE_PROJECTS, &["meranti-yard", "meranti-live"]);
+    }
+
+    #[test]
+    fn sample_projects_are_the_samples_own_list_of_demo_ids() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../fixtures/meranti-yard.json")).unwrap();
+        let ids: Vec<&str> = fixture["SAMPLE_PROJECT_IDS"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        assert_eq!(SAMPLE_PROJECTS, ids.as_slice());
+        assert_eq!(SAMPLE_PROJECTS[0], "meranti-yard");
     }
 }

@@ -496,6 +496,20 @@ describe('a person added as "Samples only" (item 92)', () => {
     expect(me).toMatchObject({ signedIn: true, email: 'bot@meranti.example', scope: 'samples' });
   });
 
+  // Every demo card opens its own project since 13 Dec 2026: a samples person reads each of the 7 demos.
+  it.each(['meranti-yard', 'kenari-fleet', 'bakau-permits', 'pelita-clinic', 'rawa-warehouse', 'tembaga-quote', 'sagu-field'])(
+    'reads demo %s, its pages and its API (200), and still not a write (403)',
+    async (id) => {
+      const cookie = await signInBot();
+      for (const path of ['/p/' + id, '/p/' + id + '/design', '/api/projects/' + id, '/api/projects/' + id + '/stages']) {
+        const r = await ask(path, path.startsWith('/api') ? read(cookie) : page(cookie));
+        expect([path, r.status]).toEqual([path, 200]);
+      }
+      const write = await ask('/api/projects/' + id + '/stages', read(cookie), 'POST', '{}');
+      expect(write.status).toBe(403);
+    },
+  );
+
   it('opens the first sample from /', async () => {
     const cookie = await signInBot();
     const home = await ask('/', page(cookie));

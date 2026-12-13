@@ -21,6 +21,7 @@
 // projects and the app's code that draws them, and nothing else: every change, every other page
 // (/l/*, /spekin, /settings, a real /p/*), every list, /api/people and every socket get 403, and /
 // opens the first sample's Planning.
+import { SAMPLE_PROJECT_IDS } from '@spekin/sample';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -73,8 +74,9 @@ const clearCookie = (name: string) => name + '=; Path=/; Max-Age=0; HttpOnly; Se
 
 /** What a signed-in person may see: everything but People and access, or the sample projects only. */
 export type PersonScope = 'full' | 'samples';
-/** The sample projects a "samples" person may read; the same list as SAMPLE_PROJECTS in crates/spekin-core/src/people.rs. */
-export const SAMPLE_PROJECTS = ['meranti-yard', 'meranti-live'] as const;
+/** The sample projects a "samples" person may read: Meranti Yard, Meranti Live and every demo card (13 Dec 2026).
+ *  One list, SAMPLE_PROJECT_IDS in @spekin/sample; SAMPLE_PROJECTS in crates/spekin-core/src/people.rs is tested against it. */
+export const SAMPLE_PROJECTS: readonly string[] = SAMPLE_PROJECT_IDS;
 /** Where / takes a "samples" person: the first sample's first stage (a bare /p/{id} has no page of its own). */
 export const SAMPLES_HOME = '/p/' + SAMPLE_PROJECTS[0] + '/planning';
 const isSample = (id: string | null | undefined) => (SAMPLE_PROJECTS as readonly string[]).includes(id ?? '');
