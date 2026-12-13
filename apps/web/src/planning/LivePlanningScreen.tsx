@@ -102,6 +102,7 @@ export function LivePlanningScreen({
   return (
     <>
       <LiveRunChat
+        scope="planning"
         chat={chat}
         projectId={project.id}
         title="Planning chat"

@@ -66,6 +66,7 @@ export function LiveStyleScreen({
   return (
     <>
       <LiveRunChat
+        scope="design"
         chat={chat}
         projectId={project.id}
         title="Style chat"

@@ -145,6 +145,7 @@ export function LiveReferencesScreen({
   return (
     <>
       <LiveRunChat
+        scope="design"
         chat={chat}
         projectId={project.id}
         title="Design chat"

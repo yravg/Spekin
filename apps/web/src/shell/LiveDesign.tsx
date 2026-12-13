@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { takeAutoSend, type ChatFrame, type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
 import { frameWork, type FrameWork, type PendingEdit } from '../data/frame-edit';
@@ -18,6 +18,7 @@ import { LivePreview } from './LiveElement';
 import { LiveReview } from './LiveReview';
 import { LiveTakes } from './LiveTakes';
 import { ViewSwitch } from './ViewSwitch';
+import { scopeTurns } from './chat-scope';
 
 // The Design stage of a real project (card OD-A3): the S35 chat that runs a local agent through the
 // engine, and the S29 canvas with one live frame per HTML file the agent wrote. A frame runs the
@@ -268,7 +269,9 @@ function Source({ frame, accepted, read }: { frame: ChatFrame; accepted: Accepte
  *  the tablet and phone shell (card OD-A9) both use it, so the Home composer's first message is sent
  *  on whichever is showing. */
 export function useDesignChat(project: LiveProject, chat: LiveChat) {
-  const state = useSyncExternalStore(chat.subscribe, chat.state, chat.state);
+  const whole = useSyncExternalStore(chat.subscribe, chat.state, chat.state);
+  // Design's chat shows Design's talk only, never the Planning runs (audit F-16).
+  const state = useMemo(() => ({ ...whole, turns: scopeTurns(whole.turns, 'design') }), [whole]);
   const [draft, setDraft] = useState('');
   const [allSteps, setAllSteps] = useState(false);
   const now = useClock(state.run !== null);

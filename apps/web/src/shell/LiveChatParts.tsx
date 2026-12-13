@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
 import { useWorkspace } from '../state/workspace';
 import { spekinLabel } from '../style/style-prompts';
 import { Btn } from '../ui/Button';
 import { ChatPanel } from './ChatPanel';
+import { scopeTurns, type ChatScope } from './chat-scope';
 
 // The project's chat beside a live screen other than the Design frames: the same runs as there
 // (data/chat.ts), shown on Planning, Specification (card OD-A7) and the style screens (OD-A5).
@@ -86,7 +87,10 @@ export function LiveRunChat({
   disabled = false,
   onSubmit,
   onResend,
+  scope,
 }: {
+  /** Only this stage's talk (audit F-16); all of it when left out. */
+  scope?: ChatScope;
   chat: LiveChat;
   projectId: string;
   title: string;
@@ -101,7 +105,8 @@ export function LiveRunChat({
   /** Sends the last message again. */
   onResend: (text: string) => void;
 }) {
-  const talk = useSyncExternalStore(chat.subscribe, chat.state, chat.state);
+  const whole = useSyncExternalStore(chat.subscribe, chat.state, chat.state);
+  const talk = useMemo(() => (scope ? { ...whole, turns: scopeTurns(whole.turns, scope) } : whole), [whole, scope]);
   const navigate = useNavigate();
   const chatWidth = useWorkspace((s) => s.chatWidth);
   const setChatWidth = useWorkspace((s) => s.setChatWidth);

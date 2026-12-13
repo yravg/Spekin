@@ -35,6 +35,7 @@ export function LiveDesignSystemScreen({ project, chat, style, banner }: { proje
   return (
     <>
       <LiveRunChat
+        scope="design"
         chat={chat}
         projectId={project.id}
         title="Design chat"
