@@ -5,7 +5,7 @@
       "status": "checked",
       "screen": "S05",
       "steps": [
-        { "goto": "/p/meranti-yard/planning" },
+        { "goto": "/p/meranti-yard/planning?artifact=feature" },
         { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
         { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
         { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
@@ -17,7 +17,7 @@
       "status": "checked",
       "screen": "S05",
       "steps": [
-        { "goto": "/p/meranti-yard/planning" },
+        { "goto": "/p/meranti-yard/planning?artifact=feature" },
         { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
         { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
         { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
@@ -29,7 +29,7 @@
       "status": "checked",
       "screen": "S05",
       "steps": [
-        { "goto": "/p/meranti-yard/planning" },
+        { "goto": "/p/meranti-yard/planning?artifact=feature" },
         { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
         { "press": "ControlOrMeta+k" },
         { "wait": "[aria-label=\"Command palette\"] input" },
@@ -59,7 +59,7 @@
       "status": "checked",
       "screen": "S05",
       "steps": [
-        { "goto": "/p/meranti-yard/planning" },
+        { "goto": "/p/meranti-yard/planning?artifact=feature" },
         { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
         { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
         { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
@@ -77,7 +77,7 @@
       "status": "checked",
       "screen": "S05",
       "steps": [
-        { "goto": "/p/meranti-yard/planning" },
+        { "goto": "/p/meranti-yard/planning?artifact=feature" },
         { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
         { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
         { "wait": ".sp-top [data-screen-chip=\"S05\"]" },
@@ -97,7 +97,7 @@
       "status": "checked",
       "screen": "S05",
       "steps": [
-        { "goto": "/p/meranti-yard/planning" },
+        { "goto": "/p/meranti-yard/planning?artifact=feature" },
         { "wait": "[data-screen=\"S04\"] [data-feature=\"F540\"]" },
         { "click": "[data-feature=\"F540\"] button:has-text(\"Decision log\")" },
         { "wait": ".sp-top [data-screen-chip=\"S05\"]" },

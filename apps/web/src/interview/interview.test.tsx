@@ -100,17 +100,17 @@ describe('S04 Interview (IMP-55)', () => {
     expect(el.querySelector('.gpa-why')).toBeNull();
   });
 
-  it('opens Cukup, buat pitch confirmation dialog and closes on Keep asking or Escape (F415)', async () => {
+  it('opens Enough, write the pitch (Cukup, buat pitch) confirmation dialog and closes on Keep asking or Escape (F415)', async () => {
     const el = await renderInterview('/new/interview');
-    await clickBtn(el, 'Cukup, buat pitch');
-    const dialog = el.querySelector('[role="dialog"][aria-label="Cukup, buat pitch"]');
+    await clickBtn(el, 'Enough, write the pitch (Cukup, buat pitch)');
+    const dialog = el.querySelector('[role="dialog"][aria-label="Enough, write the pitch (Cukup, buat pitch)"]');
     expect(dialog).not.toBeNull();
-    expect(dialog?.textContent).toContain('Cukup, buat pitch?');
+    expect(dialog?.textContent).toContain('Enough, write the pitch (Cukup, buat pitch)?');
     expect(dialog?.textContent).toContain('Will be proposed as an open question');
     await clickBtn(el, 'Keep asking');
     expect(el.querySelector('[role="dialog"]')).toBeNull();
 
-    await clickBtn(el, 'Cukup, buat pitch');
+    await clickBtn(el, 'Enough, write the pitch (Cukup, buat pitch)');
     expect(el.querySelector('[role="dialog"]')).not.toBeNull();
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

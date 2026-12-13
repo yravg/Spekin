@@ -117,13 +117,13 @@ ${en ? `<div class="gpa-bn warn">${ic('alert', 16)}<p><b>English text is not ava
   // =====================================================================  S04 Interview
   const Q = D.GAPA_Q5, A = D.GAPA_ANSWERED, SK = D.GAPA_SKIPPED;
   const seg = (marks) => `<span class="gpa-seg12" aria-hidden="true">${marks.map((m) => `<i class="${m}"></i>`).join('')}</span>`;
-  const ivHead = (label, marks, idea = D.GAPA_IDEA) => `<header class="gpa-ih">${K.navMark('F542')}<b class="gpa-brand">New project</b><span class="gpa-idea" title="${idea}">${idea}</span><span class="sp-fill"></span>${nw('F412', `<span class="c">${label}</span>${seg(marks)}`, 'gpa-prog')}${btn('Cukup, buat pitch', { cls: 'ink', does: 'Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided', f: 'F415' })}<span class="sp-av" aria-label="${D.PROJECT.user}">${D.PROJECT.initials}</span></header>`;
+  const ivHead = (label, marks, idea = D.GAPA_IDEA) => `<header class="gpa-ih">${K.navMark('F542')}<b class="gpa-brand">New project</b><span class="gpa-idea" title="${idea}">${idea}</span><span class="sp-fill"></span>${nw('F412', `<span class="c">${label}</span>${seg(marks)}`, 'gpa-prog')}${btn('Enough, write the pitch (Cukup, buat pitch)', { cls: 'ink', does: 'Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided', f: 'F415' })}<span class="sp-av" aria-label="${D.PROJECT.user}">${D.PROJECT.initials}</span></header>`;
   const doneRow = ([id, q, a, d]) => `<div class="gpa-done">${dots('ok')}<span class="id">${id}</span><span class="q">${q}</span><b>${a}</b>${idb(d, `Opens the decision log (S05) at ${d}`, 'F419')}</div>`;
   const skipRow = (fresh) => `<div class="gpa-done skipped">${dots('warn')}<span class="id">${SK[0]}</span><span class="q">${SK[1]}</span><b>${fresh ? 'Skipped just now' : 'Skipped'}</b>${idb('OQ-01', 'Opens the open question OQ-01 in the spec document, section 2', 'F413')}</div>`;
   const hist = (compact) => compact
     ? `<div class="gpa-done">${dots('ok')}<span class="id">Q-01</span><span class="q">3 decided and 1 skipped so far</span>${idb('D-001', 'Opens the decision log (S05) at D-001', 'F419')}${idb('D-003', 'Opens the decision log (S05) at D-003', 'F419')}${idb('OQ-01', 'Opens the open question OQ-01 in the spec document, section 2', 'F413')}</div>`
     : A.map(doneRow).join('') + skipRow(false);
-  const intro = `<div class="sp-ub">${D.GAPA_IDEA}</div><div class="sp-ai"><div class="h"><span class="av">S</span>Spekin<em>Sonnet 5.5 · interview</em></div><p>I will ask one question at a time. Each has a recommended answer you can accept, edit or skip. I stop after 12 questions or when you press Cukup, buat pitch.</p></div>`;
+  const intro = `<div class="sp-ub">${D.GAPA_IDEA}</div><div class="sp-ai"><div class="h"><span class="av">S</span>Spekin<em>Sonnet 5.5 · interview</em></div><p>I will ask one question at a time. Each has a recommended answer you can accept, edit or skip. I stop after 12 questions or when you press Enough, write the pitch (Cukup, buat pitch).</p></div>`;
   const qCard = (extra = '', n = Q.n, label = `Question ${Q.n} of 12 at most`, text = Q.text, rec = Q.rec, alts = Q.alts, foot = 'Accepting writes the decision to the log.') => nw('F411', `<div class="k">${label}<span class="sp-fill"></span>${pill(['mute', 'One question at a time'])}</div><h3>${text}</h3>
 <div class="gpa-rec"><div class="t">${ic('spark', 12)}Recommended answer<span class="sp-fill"></span>${rb('Why this?', 'Opens the plain-language explanation of this recommendation, read from accepted artifacts, with no model call', 'F417', 'gpa-idb')}</div><p>${rec}</p></div>
 <div class="gpa-alts">Other answers: ${alts.map((a) => rb(a, `Uses “${a}” as the answer instead of the recommendation`, 'F411', 'gpa-ch')).join('')}</div>${extra}
@@ -132,7 +132,7 @@ ${en ? `<div class="gpa-bn warn">${ic('alert', 16)}<p><b>English text is not ava
   const fldRows = D.GAPA_PITCH_FIELDS.map(([n, k, t]) => `<div class="gpa-fld">${dots(k)}<span><b>${n}</b><small>${t}</small></span>${pill([k === 'ok' ? 'ok' : k === 'half' ? 'warn' : 'mute', k === 'ok' ? 'Filled' : k === 'half' ? 'Part' : 'Empty'])}</div>`).join('');
   const sideAsk = `<aside class="gpa-sidecol">${nw('F412', `<h4>Pitch so far<span>2 of 5 filled</span></h4>${fldRows}`, 'gpa-pc')}
 ${nw('F419', `<h4>Decision log<span>3 decisions · 1 open</span></h4><div class="gpa-acts">${btn('Open log', { sm: true, icon: 'list', does: 'Opens the decision log (S05) beside the interview', f: 'F419' })}${btn('Open questions', { sm: true, cls: 'plain', does: 'Opens the open questions in the spec document, section 2', f: 'F413' })}</div>`, 'gpa-pc')}
-<div class="gpa-pc"><h4>The interview stops when</h4><div class="gpa-need">${dots('ring')}<span>All five pitch fields are filled</span><span></span></div><div class="gpa-need">${dots('ring')}<span>You press Cukup, buat pitch</span><span></span></div><div class="gpa-need">${dots('ring')}<span>12 questions have been asked</span><span></span></div></div></aside>`;
+<div class="gpa-pc"><h4>The interview stops when</h4><div class="gpa-need">${dots('ring')}<span>All five pitch fields are filled</span><span></span></div><div class="gpa-need">${dots('ring')}<span>You press Enough, write the pitch (Cukup, buat pitch)</span><span></span></div><div class="gpa-need">${dots('ring')}<span>12 questions have been asked</span><span></span></div></div></aside>`;
   const iv = (head, thread, side, scrim = '') => `<div class="gpa-iv">${head}<div class="gpa-ivb"><section class="gpa-chatcol" aria-label="Interview"><div class="gpa-th">${thread}</div>${comp}${scrim}</section>${side}</div></div>`;
   const marksAsk = ['on', 'on', 'on', 'skip', 'cur', '', '', '', '', '', '', ''];
 
@@ -152,13 +152,13 @@ ${nw('F418', `<h4>Reviews and outside actions</h4><p class="gpa-hint">Changing a
 <div class="gpa-acts">${pill(['ok', 'Read from accepted artifacts · no model call · 0 cr'])}<span class="sp-fill"></span>${btn('Deeper view', { sm: true, does: 'Expands the evidence table with the exact lines from D-003 and F-04', f: 'F417' })}${btn('Close', { sm: true, cls: 'plain', does: 'Closes the explanation; focus returns to the recommendation', f: 'F417' })}</div>`, 'gpa-why');
   const vWhy = iv(ivHead('Question 5 of 12', marksAsk), hist(true) + qCard(whyCard), sideAsk);
   const cukupRows = [['Problem', 'ok', 'Filled from Q-01'], ['Appetite', 'ok', 'Filled from Q-02'], ['Solution', 'half', 'Part: the empty state is not decided'], ['Rabbit holes', 'ring', 'Will be proposed as an open question'], ['No-gos', 'ring', 'Will be proposed as an open question']];
-  const dlg = `<div class="gpa-scrim"><div class="gpa-dlg isnew gpa-nw" role="dialog" aria-label="Cukup, buat pitch" data-feature="F415">${NT}<h3>Cukup, buat pitch?</h3><p>Spekin proposes the pitch now from 3 decisions and 1 open question. You review it before anything is accepted.</p>${cukupRows.map(([n, k, t]) => `<div class="gpa-fld">${dots(k)}<span><b>${n}</b><small>${t}</small></span>${pill([k === 'ok' ? 'ok' : k === 'half' ? 'warn' : 'mute', k === 'ok' ? 'Filled' : k === 'half' ? 'Part' : 'Empty'])}</div>`).join('')}
-<div class="gpa-acts">${btn('Keep asking', { does: 'Closes the dialog and returns to question 5; nothing changes', f: 'F415' })}${btn('Cukup, buat pitch', { cls: 'ink', does: 'Proposes the pitch as a Proposal with open questions for the empty fields, then opens S06 to review it', f: 'F415' })}</div></div></div>`;
+  const dlg = `<div class="gpa-scrim"><div class="gpa-dlg isnew gpa-nw" role="dialog" aria-label="Enough, write the pitch (Cukup, buat pitch)" data-feature="F415">${NT}<h3>Enough, write the pitch (Cukup, buat pitch)?</h3><p>Spekin proposes the pitch now from 3 decisions and 1 open question. You review it before anything is accepted.</p>${cukupRows.map(([n, k, t]) => `<div class="gpa-fld">${dots(k)}<span><b>${n}</b><small>${t}</small></span>${pill([k === 'ok' ? 'ok' : k === 'half' ? 'warn' : 'mute', k === 'ok' ? 'Filled' : k === 'half' ? 'Part' : 'Empty'])}</div>`).join('')}
+<div class="gpa-acts">${btn('Keep asking', { does: 'Closes the dialog and returns to question 5; nothing changes', f: 'F415' })}${btn('Enough, write the pitch (Cukup, buat pitch)', { cls: 'ink', does: 'Proposes the pitch as a Proposal with open questions for the empty fields, then opens S06 to review it', f: 'F415' })}</div></div></div>`;
   const vCukup = iv(ivHead('Question 5 of 12', marksAsk), intro + hist(false) + qCard(), sideAsk, dlg);
   const pitchCard = nw('F416', `<div class="k">${ic('doc', 12)}Pitch proposal r1<span class="tag">${pill(['acc', 'Proposal'])}</span></div><div class="tt">Variance alerts for Meranti Yard</div>${D.GAPA_PITCH.map(([n, t]) => `<div class="gpa-fld"><span></span><span><b>${n}</b><small>${t.length > 96 ? t.slice(0, 94) + '…' : t}</small></span><span></span></div>`).join('')}<div class="ft"><span class="s">Not accepted · 2 open questions stay open</span>${btn('Review pitch proposal', { sm: true, cls: 'ink', does: 'Opens S06 with the pitch proposal and its diff; accepting is a separate step', f: 'F416' })}</div>`, 'sp-gc prop', 'width:720px');
   const sideTwelve = `<aside class="gpa-sidecol">${nw('F412', `<h4>Pitch so far<span>4 of 5 filled</span></h4>${[['Problem', 'ok', 'From Q-01'], ['Appetite', 'ok', 'From Q-02'], ['Solution', 'ok', 'From Q-03, Q-05'], ['Rabbit holes', 'ok', 'From Q-09, one part open'], ['No-gos', 'ring', 'Proposed by Spekin, no decision']].map(([n, k, t]) => `<div class="gpa-fld">${dots(k)}<span><b>${n}</b><small>${t}</small></span>${pill([k === 'ok' ? 'ok' : 'mute', k === 'ok' ? 'Filled' : 'Empty'])}</div>`).join('')}`, 'gpa-pc')}
 ${nw('F419', `<h4>Decision log<span>9 decisions · 2 open</span></h4><div class="gpa-acts">${btn('Open log', { sm: true, icon: 'list', does: 'Opens the decision log (S05) beside the interview', f: 'F419' })}</div>`, 'gpa-pc')}
-<div class="gpa-pc"><h4>The interview stops when</h4><div class="gpa-need">${dots('ok')}<span>12 questions have been asked</span>${pill(['ok', 'Reached'])}</div><div class="gpa-need">${dots('ring')}<span>All five pitch fields are filled</span><span></span></div><div class="gpa-need">${dots('ring')}<span>You press Cukup, buat pitch</span><span></span></div></div></aside>`;
+<div class="gpa-pc"><h4>The interview stops when</h4><div class="gpa-need">${dots('ok')}<span>12 questions have been asked</span>${pill(['ok', 'Reached'])}</div><div class="gpa-need">${dots('ring')}<span>All five pitch fields are filled</span><span></span></div><div class="gpa-need">${dots('ring')}<span>You press Enough, write the pitch (Cukup, buat pitch)</span><span></span></div></div></aside>`;
   const vTwelve = iv(ivHead('Question 12 of 12', ['on', 'on', 'on', 'skip', 'on', 'on', 'on', 'on', 'on', 'on', 'skip', 'on']), hist(true) + `<div class="sp-ai"><div class="h"><span class="av">S</span>Spekin<em>Sonnet 5.5 · interview</em></div><p>That was question 12, the limit for a first pitch. I stopped asking and wrote the pitch as a proposal from your 9 decisions.</p></div>` + pitchCard
     + nw('F416', `${ic('alert', 16)}<p><b>Stopping is not approval.</b> OQ-01 and OQ-02 stay on the open list and the pitch is a Proposal until you accept it.</p>`, 'gpa-bn warn', 'width:720px'), sideTwelve);
   const NI = {
@@ -170,7 +170,7 @@ ${nw('F419', `<h4>Decision log<span>9 decisions · 2 open</span></h4><div class=
     ground2: note('<b>Evidence labels</b>: verified fact, owner report, assumption, contradiction or decision. A contradiction is asked, never resolved silently.', 'left:1110px;top:700px;max-width:300px'),
     why1: note('<b>Why this?</b> opens in place. It is read from accepted artifacts, so no model call and no credits.', 'left:1110px;top:610px;max-width:300px'),
     why2: note('<b>Plain words first</b>, then evidence, then trade-offs. The deeper view adds the exact lines; it never says a thing is accepted.', 'left:1110px;top:700px;max-width:300px'),
-    cukup1: note('<b>Cukup, buat pitch</b>: stops the interview early. Empty fields turn into open questions instead of guesses.', 'left:1110px;top:620px;max-width:300px'),
+    cukup1: note('<b>Enough, write the pitch (Cukup, buat pitch)</b>: stops the interview early. Empty fields turn into open questions instead of guesses.', 'left:1110px;top:620px;max-width:300px'),
     cukup2: note('<b>Keep asking</b> returns to question 5 with every answer kept.', 'left:1110px;top:710px;max-width:300px'),
     tw1: note('<b>Question 12</b>: the interview stops by itself and proposes the pitch. The user can still change it in S06.', 'left:1090px;top:700px;max-width:300px'),
     tw2: note('<b>Open items stay visible</b> on the proposal card; ending the interview never erases a blocker.', 'left:420px;top:640px;max-width:300px'),
@@ -184,7 +184,7 @@ ${nw('F419', `<h4>Decision log<span>9 decisions · 2 open</span></h4><div class=
       { id: 'skip', label: 'Skipped', html: vSkip, entry: 'Interview question 4 > Skip.', data: 'sample/parts/gap-a.mjs → GAPA_SKIPPED, GAPA_OPEN.' },
       { id: 'ground', label: 'Grounded (add feature)', html: vGround, entry: 'Projects > Meranti Yard > Planning > Add feature > describe it.', data: 'sample/parts/gap-a.mjs → GAPA_GROUND.' },
       { id: 'why', label: 'Why this answer', html: vWhy, entry: 'Interview question 5 > Why this?', data: 'sample/parts/gap-a.mjs → GAPA_WHY.' },
-      { id: 'cukup', label: 'Cukup, buat pitch', html: vCukup, entry: 'Interview question 5 > Cukup, buat pitch in the top bar.', data: 'sample/parts/gap-a.mjs → GAPA_PITCH_FIELDS.' },
+      { id: 'cukup', label: 'Enough, write the pitch (Cukup, buat pitch)', html: vCukup, entry: 'Interview question 5 > Enough, write the pitch (Cukup, buat pitch) in the top bar.', data: 'sample/parts/gap-a.mjs → GAPA_PITCH_FIELDS.' },
       { id: 'twelve', label: 'Question 12', html: vTwelve, entry: 'Interview > answer or skip until question 12.', data: 'sample/parts/gap-a.mjs → GAPA_PITCH.' },
     ],
     side: {
@@ -193,7 +193,7 @@ ${nw('F419', `<h4>Decision log<span>9 decisions · 2 open</span></h4><div class=
         'A progress tracker shows the question count out of 12 and which of the five pitch fields are filled, empty or partly filled.',
         'Skip records an open question in the spec document and says so. Skipping or stopping never counts as approval.',
         'For an add-feature increment Spekin reads the selected artifacts and revisions first and labels each item: verified fact, owner report, assumption, contradiction or decision.',
-        'Cukup, buat pitch asks first, lists the fields still empty and what happens to them, then proposes the pitch.',
+        'Enough, write the pitch (Cukup, buat pitch) asks first, lists the fields still empty and what happens to them, then proposes the pitch.',
         'At question 12 the interview stops and proposes the pitch as a Proposal; unresolved blockers stay on the open list.',
         'Why this? gives a plain-language explanation with evidence and trade-offs, read from accepted artifacts with no model call.',
       ],
@@ -201,7 +201,7 @@ ${nw('F419', `<h4>Decision log<span>9 decisions · 2 open</span></h4><div class=
         ['Next question', 'The answered card collapses to a one-line row (180 ms) and the new card rises 8 px and fades in (240 ms, spring-ui).'],
         ['Progress', 'A segment fills over 160 ms when a question is answered; a skipped segment turns amber the same way.'],
         ['Why this?', 'The explanation opens in place, height 180 ms; focus moves to its first line and returns on Close.'],
-        ['Dialog', 'Cukup, buat pitch fades the scrim in 120 ms and scales the dialog from 98%; Esc closes it.'],
+        ['Dialog', 'Enough, write the pitch (Cukup, buat pitch) fades the scrim in 120 ms and scales the dialog from 98%; Esc closes it.'],
         ['Streaming', 'A question streams in with a visible Stop. Cancelling keeps the answered rows and asks nothing new.'],
         ['Reduce Motion', 'All of these swap instantly. Count and state changes are still announced to screen readers.'],
       ],
@@ -211,7 +211,7 @@ ${nw('F419', `<h4>Decision log<span>9 decisions · 2 open</span></h4><div class=
         ['F412', 'new', 'Progress tracker: question count out of 12 and the five pitch fields, filled, part or empty (R-ONB-6, AC-5).', 'PRD'],
         ['F413', 'new', 'Skip writes an open question into the spec document, section 2, with undo; skipping is not approval (R-ONB-5, R-STD-1, AC-4).', 'PRD'],
         ['F414', 'new', 'Grounding: reads selected artifacts and revisions first; labels verified fact, owner report, assumption, contradiction, decision (R-STD-1).', 'PRD'],
-        ['F415', 'new', 'Cukup, buat pitch with a confirmation listing empty fields; empty fields become open questions (R-ONB-6, AC-5).', 'PRD'],
+        ['F415', 'new', 'Enough, write the pitch (Cukup, buat pitch) with a confirmation listing empty fields; empty fields become open questions (R-ONB-6, AC-5).', 'PRD'],
         ['F416', 'new', 'At 12 questions the pitch is proposed as a Proposal; blockers stay open and nothing is approved (R-ONB-6, R-STD-1).', 'PRD'],
         ['F417', 'new', 'Why this? plain-language explanation with evidence, trade-offs and a deeper view; no model call or credits (R-STD-8).', 'OpenDesign'],
         ['F418', 'new', 'Canonical changes need S08 review; outside actions need a separate OK; the interview infers neither (R-STD-1).', 'PRD'],
@@ -369,7 +369,7 @@ ${secKV('Open questions', '1', row('OQ-01', 'Actual costs source', 'Skipped at Q
     ext: 'New. Spekin has no pitch builder and no ticket model (req-map). Follows PRD screen S06 (GAP-06, decision-inbox) and the propose, diff, accept pattern of §6.4; the diff itself is the S08 review pattern.',
     lives: 'Spekin web app · /p/meranti-yard/planning, tab Pitch; depth in the query (<code>?depth=simple</code>). The pitch text is project data; the URL carries no draft text.',
     views: [
-      { id: 'proposal', label: 'Pitch proposal', html: vProposal, entry: 'Interview > Cukup, buat pitch, or answer question 12 > Review pitch proposal.', data: 'sample/parts/gap-a.mjs → GAPA_PITCH, GAPA_LOG.' },
+      { id: 'proposal', label: 'Pitch proposal', html: vProposal, entry: 'Interview > Enough, write the pitch (Cukup, buat pitch), or answer question 12 > Review pitch proposal.', data: 'sample/parts/gap-a.mjs → GAPA_PITCH, GAPA_LOG.' },
       { id: 'accepted', label: 'Accepted, Simple', html: vAccepted, entry: 'Pitch proposal > Accept pitch.', data: 'sample/parts/gap-a.mjs → GAPA_PITCH.' },
       { id: 'guard', label: 'Tickets locked', html: vGuard, entry: 'Pitch accepted > type “make the tickets” in the chat.', data: 'sample/parts/gap-a.mjs → GAPA_PITCH (no tickets).' },
       { id: 'breakdown', label: 'Breakdown proposal', html: vBreak, entry: 'Pitch accepted > Lanjut ke Detail.', data: 'sample/parts/gap-a.mjs → GAPA_SLICES.' },

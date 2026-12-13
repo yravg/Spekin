@@ -292,7 +292,7 @@
   },
   {
     "board": "S04-interview.dc.html",
-    "hash": "444002b3a165f925",
+    "hash": "21140f44f5d49155",
     "screen": "S04",
     "features": [
       "F542",
@@ -330,7 +330,7 @@
       },
       {
         "state": "cukup",
-        "entry": "Interview question 5 > Cukup, buat pitch in the top bar.",
+        "entry": "Interview question 5 > Enough, write the pitch (Cukup, buat pitch) in the top bar.",
         "data": "sample/parts/gap-a.mjs → GAPA_PITCH_FIELDS."
       },
       {
@@ -1686,7 +1686,7 @@
   },
   {
     "board": "S06-pitch.dc.html",
-    "hash": "74264e518ffb1c09",
+    "hash": "4153d71f4e7b5e4a",
     "screen": "S06",
     "features": [
       "F431",
@@ -1717,7 +1717,7 @@
     "states": [
       {
         "state": "proposal",
-        "entry": "Interview > Cukup, buat pitch, or answer question 12 > Review pitch proposal.",
+        "entry": "Interview > Enough, write the pitch (Cukup, buat pitch), or answer question 12 > Review pitch proposal.",
         "data": "sample/parts/gap-a.mjs → GAPA_PITCH, GAPA_LOG."
       },
       {

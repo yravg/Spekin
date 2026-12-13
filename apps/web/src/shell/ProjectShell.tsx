@@ -213,7 +213,7 @@ export function ProjectShell({
   // S21 Canvas step lives at /p/:project/design?artifact=canvas-step (frame id in the query; never comment text).
   const isCanvasStep = stage === 'design' && search.get('artifact') === 'canvas-step';
   // Planning artifacts live in the query (never prompt text): ?artifact=decisions (S05), pitch (S06), tickets (S15),
-  // ticket-T-05 (S16). The bare /p/:project/planning URL is the S04 interview (routes.tsx PlanningRoute).
+  // ticket-T-05 (S16). The bare /p/:project/planning URL is Decisions here; S04 is ?artifact=feature (routes.tsx PlanningRoute).
   const artifactParam = search.get('artifact');
   const ticketId = stage === 'planning' && artifactParam?.startsWith('ticket-') ? artifactParam.slice('ticket-'.length) : null;
   const planningArtifact =

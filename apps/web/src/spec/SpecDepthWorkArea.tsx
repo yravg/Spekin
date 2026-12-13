@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import {
   sampleData,
   type ContextItem,
@@ -87,6 +88,8 @@ export function SpecDepthWorkArea(props: {
   }
 
   const isImpact = mode === 'impact';
+  const navigate = useNavigate();
+  const { project: projectId = 'meranti-yard' } = useParams();
   const isDirty = mode === 'deeper' || mode === 'principles';
   const activeDepth: 'Simple' | 'Detailed' | 'Expert' =
     mode === 'simple' ? 'Simple' : mode === 'expert' ? 'Expert' : 'Detailed';
@@ -114,9 +117,9 @@ export function SpecDepthWorkArea(props: {
       label="Add feature"
       cls="ink"
       icon="plus"
-      does="Starts another increment in this project, not a new project"
+      does="Starts another increment in this project, not a new project: opens the add-feature interview"
       feature="F447"
-      onClick={() => recordIntent('F447:add-feature')}
+      onClick={() => navigate('/p/' + encodeURIComponent(projectId) + '/planning?artifact=feature')}
     />
   ) : (
     <Btn

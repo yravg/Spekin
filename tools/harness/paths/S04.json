@@ -21,9 +21,8 @@
     "ground": {
       "status": "checked",
       "steps": [
-        { "goto": "/" },
-        { "click": "button.int-cn:has-text(\"Meranti Yard\")" },
-        { "click": "button.sp-stage:has-text(\"Planning\")" },
+        { "goto": "/p/meranti-yard/spec?depth=impact" },
+        { "click": "button[data-feature=\"F447\"]:has-text(\"Add feature\")" },
         { "wait": "[data-screen=\"S04\"] [data-feature=\"F414\"]" }
       ]
     },
@@ -42,7 +41,7 @@
         { "goto": "/new/interview" },
         { "wait": "[data-screen=\"S04\"] .gpa-q" },
         { "click": "header.gpa-ih button:has-text(\"Cukup, buat pitch\")" },
-        { "wait": "[role=\"dialog\"][aria-label=\"Cukup, buat pitch\"]" }
+        { "wait": "[role=\"dialog\"][aria-label=\"Enough, write the pitch (Cukup, buat pitch)\"]" }
       ]
     },
     "twelve": {

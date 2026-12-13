@@ -14,11 +14,13 @@ import { LinkedProjectScreen } from './linked/LinkedProjectScreen';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
-// Planning holds five boards on one route ("Where it lives" cards): the bare URL is the S04 add-feature interview;
-// ?artifact=decisions (S05), pitch (S06), tickets (S15) and ticket-<id> (S16) open that artifact in the project shell.
+// Planning holds five boards on one route ("Where it lives" cards). The bare URL opens the project shell with its
+// stage bar (audit F-08, owner 13 Dec 2026); ?artifact=decisions (S05), pitch (S06), tickets (S15) and ticket-<id>
+// (S16) open that artifact there. The S04 add-feature interview opens only from "Add feature" (?artifact=feature).
+export const ADD_FEATURE = 'feature';
 function PlanningRoute() {
   const [search] = useSearchParams();
-  return search.get('artifact') ? <ProjectShell planningView /> : <InterviewScreen mode="ground" />;
+  return search.get('artifact') === ADD_FEATURE ? <InterviewScreen mode="ground" /> : <ProjectShell planningView />;
 }
 
 // Live mode (`npm run app`, card OD-A2): S27 lists the engine's projects and each opens in the live

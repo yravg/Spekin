@@ -356,7 +356,7 @@ export function InterviewScreen({ mode = 'new' }: { mode?: InterviewMode }) {
             </span>
           </div>
           <Btn
-            label="Cukup, buat pitch"
+            label="Enough, write the pitch (Cukup, buat pitch)"
             cls="ink"
             does="Opens a confirmation that lists the pitch fields still empty, then proposes the pitch from what is decided"
             feature="F415"
@@ -430,7 +430,7 @@ export function InterviewScreen({ mode = 'new' }: { mode?: InterviewMode }) {
                     </div>
                     <p>
                       I will ask one question at a time. Each has a recommended answer you can accept, edit or skip. I
-                      stop after 12 questions or when you press Cukup, buat pitch.
+                      stop after 12 questions or when you press Enough, write the pitch (Cukup, buat pitch).
                     </p>
                   </div>
                   {answered.map((row) => (
@@ -711,8 +711,8 @@ export function InterviewScreen({ mode = 'new' }: { mode?: InterviewMode }) {
 
             {cukupOpen ? (
               <div className="gpa-scrim">
-                <div className="gpa-dlg" role="dialog" aria-label="Cukup, buat pitch" data-feature="F415">
-                  <h3>Cukup, buat pitch?</h3>
+                <div className="gpa-dlg" role="dialog" aria-label="Enough, write the pitch (Cukup, buat pitch)" data-feature="F415">
+                  <h3>Enough, write the pitch (Cukup, buat pitch)?</h3>
                   <p>
                     Spekin proposes the pitch now from {decisionCount} decisions and {openCount} open question. You
                     review it before anything is accepted.
@@ -738,7 +738,7 @@ export function InterviewScreen({ mode = 'new' }: { mode?: InterviewMode }) {
                       onClick={() => setCukupOpen(false)}
                     />
                     <Btn
-                      label="Cukup, buat pitch"
+                      label="Enough, write the pitch (Cukup, buat pitch)"
                       cls="ink"
                       does="Proposes the pitch as a Proposal with open questions for the empty fields, then opens S06 to review it"
                       feature="F415"
@@ -869,7 +869,7 @@ export function InterviewScreen({ mode = 'new' }: { mode?: InterviewMode }) {
                       </div>
                       <div className="gpa-need">
                         <span className="dot ring" />
-                        <span>You press Cukup, buat pitch</span>
+                        <span>You press Enough, write the pitch (Cukup, buat pitch)</span>
                         <span />
                       </div>
                     </>
@@ -882,7 +882,7 @@ export function InterviewScreen({ mode = 'new' }: { mode?: InterviewMode }) {
                       </div>
                       <div className="gpa-need">
                         <span className="dot ring" />
-                        <span>You press Cukup, buat pitch</span>
+                        <span>You press Enough, write the pitch (Cukup, buat pitch)</span>
                         <span />
                       </div>
                       <div className="gpa-need">
