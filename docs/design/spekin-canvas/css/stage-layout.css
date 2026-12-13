@@ -22,6 +22,9 @@
 .sp-top > div:has(> .sp-proj) > .sp-proj > *,.sp-top > div:has(> .sp-proj) > .sp-chip > *{flex-shrink:0;white-space:nowrap}
 .sp-top > div:has(> .sp-proj) > .sp-proj > span:last-of-type{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .sp-top > div:has(> .sp-proj) > .sp-proj b{white-space:nowrap}
+/* A long linked path ends in an ellipsis inside its chip; it never pushes the bar wider (390 px, long throwaway path). */
+.sp-top > div:has(> .sp-proj) > .spk-path{overflow:hidden}
+.sp-top > div:has(> .sp-proj) > .spk-path > code{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 
 /* Phone width (390 px): nothing may scroll sideways. The top bar wraps, the stage bar scrolls inside
    itself, the column stacks above the work and the inspector goes under it. */
