@@ -459,3 +459,4 @@ button.mod-agr.mod-live:disabled { cursor: default; }
 .ap-demo-badge { position: fixed; left: var(--s1); bottom: var(--s1); z-index: var(--z-note); margin: 0; display: inline-flex; align-items: center; gap: var(--s1); max-width: calc(100vw - var(--s2)); padding: 4px 10px 4px 4px; border: 1px solid var(--warn); border-radius: var(--r-chip); background: var(--warn-soft); color: var(--warn-ink); font-family: var(--font); font-size: var(--t12); box-shadow: var(--shadow-1); pointer-events: none; }
 .ap-demo-badge b { padding: 1px 8px; border-radius: var(--r-chip); background: var(--warn-ink); color: var(--on-ink); }
 .ap-demo-badge span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-live-name { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font-family: var(--font); font-size: var(--t13); }

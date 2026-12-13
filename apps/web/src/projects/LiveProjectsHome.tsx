@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { liveProjects, type LiveList, type LiveProject, type LiveProjects } from '../data/live';
+import { nameProblem, NAME_MAX, liveProjects, type LiveList, type LiveProject, type LiveProjects } from '../data/live';
 import { useLayoutTier } from '../mobile/layoutTier';
 import { LiveMobileHome } from '../mobile/LiveMobileHome';
 import { Icon } from '../ui/Icon';
@@ -51,8 +51,9 @@ function LiveCard(props: {
   onMenu: () => void;
   onDelete: () => void;
   onRestore: () => void;
+  onRename: () => void;
 }) {
-  const { project: p, gone, menuOpen, onOpen, onMenu, onDelete, onRestore } = props;
+  const { project: p, gone, menuOpen, onOpen, onMenu, onDelete, onRestore, onRename } = props;
   const marks = STAGE_NAMES.map((name, i) => ({ name: p.stages[i]?.name ?? name, tone: p.stages[i]?.st ?? ('ring' as const) }));
   const ready = marks.filter((m) => m.tone === 'ok').length;
   return (
@@ -70,12 +71,15 @@ function LiveCard(props: {
             ) : null}
           </div>
         ) : (
-          <IntakeIconBtn icon="more" label={'Actions for ' + p.name} does="Opens the card menu: Open or Delete" feature="F135" onClick={onMenu} />
+          <IntakeIconBtn icon="more" label={'Actions for ' + p.name} does="Opens the card menu: Open, Rename or Delete" feature="F135" onClick={onMenu} />
         )}
         {menuOpen ? (
           <div className="ap-menu ap-live-menu" role="menu" aria-label={'Actions for ' + p.name} data-feature="F135">
             <button type="button" role="menuitem" className="ap-menu-it" data-does={'Opens ' + p.name} data-feature="F135" onClick={onOpen}>
               Open
+            </button>
+            <button type="button" role="menuitem" className="ap-menu-it" data-does={'Opens Rename: give ' + p.name + ' a new name'} data-feature="F135" onClick={onRename}>
+              Rename
             </button>
             <button
               type="button"
@@ -136,6 +140,10 @@ export function LiveProjectsHome({
   const [idea, setIdea] = useState('');
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
+  // Rename (audit F-15): the project being renamed and the name typed so far.
+  const [renaming, setRenaming] = useState<LiveProject | null>(null);
+  const [newName, setNewName] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
   // Link an existing folder (wireframe link-existing-folder.html, owner approved 12 Dec 2026).
   const [linkDialog, setLinkDialog] = useState(asked.dialog === 'link');
   const [linked, setLinked] = useState<LinkedFolder[] | null>(null);
@@ -281,8 +289,26 @@ export function LiveProjectsHome({
       onMenu={() => setMenu(menu === p.id ? null : p.id)}
       onDelete={() => void write('The project was not deleted', () => projects.remove(p))}
       onRestore={() => void write('The project was not restored', () => projects.restore(p.id))}
+      onRename={() => {
+        setMenu(null);
+        setRenameError(null);
+        setNewName(p.name);
+        setRenaming(p);
+      }}
     />
   );
+  async function saveName() {
+    if (!renaming) return;
+    const problem = nameProblem(newName);
+    if (problem) return setRenameError(problem);
+    try {
+      await projects.rename(renaming.id, newName);
+      setRenaming(null);
+      await read();
+    } catch (error) {
+      setRenameError(said(error));
+    }
+  }
   const domainChips = (
     <div className="int-chips" data-feature="F123">
       <span className="lb">Start from</span>
@@ -549,6 +575,44 @@ export function LiveProjectsHome({
               openLink(id);
             }}
           />
+        ) : null}
+        {renaming ? <div className="int-scrim" onClick={() => setRenaming(null)} /> : null}
+        {renaming ? (
+          <div className="int-mod" role="dialog" aria-label="Rename project" data-feature="F135">
+            <div className="int-mh">
+              <b>Rename project</b>
+              <span>{renaming.name}</span>
+              <span className="sp-fill" />
+              <IntakeIconBtn icon="x" label="Close" does="Closes Rename without changing the name" feature="F135" onClick={() => setRenaming(null)} />
+            </div>
+            <div className="int-mb">
+              <div className="int-fl">
+                <div className="lb">
+                  Name<span>1 to {NAME_MAX} characters</span>
+                </div>
+                <div className="int-fi">
+                  <input
+                    className="ap-live-name"
+                    aria-label="Project name"
+                    value={newName}
+                    maxLength={NAME_MAX}
+                    autoFocus
+                    onChange={(e) => setNewName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void saveName();
+                      if (e.key === 'Escape') setRenaming(null);
+                    }}
+                  />
+                </div>
+              </div>
+              {renameError ? <Alert title="The name was not changed" detail={renameError} /> : null}
+            </div>
+            <div className="int-mf">
+              <span className="sp-fill" />
+              <IntakeBtn label="Cancel" cls="plain" does="Closes Rename without changing the name" feature="F135" onClick={() => setRenaming(null)} />
+              <IntakeBtn label="Save name" cls="ink" does="Saves the new name; the project's stages and history stay as they are" feature="F135" onClick={() => void saveName()} />
+            </div>
+          </div>
         ) : null}
         {dialog ? <div className="int-scrim" onClick={() => setDialog(false)} /> : null}
         {dialog ? (

@@ -32,6 +32,7 @@ const yard: LiveProject = {
 const projects: LiveProjects = {
   list: vi.fn(async () => ({ live: [yard], deleted: [{ ...yard, id: 'p-2', name: 'Old yard', daysLeft: 12 }] })),
   create: vi.fn(async () => 'p-9'),
+  rename: vi.fn(async () => {}),
   remove: vi.fn(async () => {}),
   restore: vi.fn(async () => {}),
   open: vi.fn(async () => ({ state: 'ready' as const, project: yard, usage: { used: 0, reserved: 0, pending: 0, committed: 0, cap: 5000, left: 5000, severity: 'calm' as const } })),

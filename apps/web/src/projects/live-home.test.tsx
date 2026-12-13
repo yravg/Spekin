@@ -31,6 +31,9 @@ function fake(start: LiveList) {
   const projects: LiveProjects = {
     list: vi.fn(async () => ({ live: [...state.live], deleted: [...state.deleted] })),
     create: vi.fn(async () => 'made-1'),
+    rename: vi.fn(async (id: string, name: string) => {
+      state.live = state.live.map((x) => (x.id === id ? { ...x, name: name.trim() } : x));
+    }),
     open: vi.fn(async () => ({ state: 'missing' as const })),
     remove: vi.fn(async ({ id }) => {
       const p = state.live.find((x) => x.id === id)!;
@@ -223,6 +226,29 @@ describe('S27 Projects home, live (OD-A2)', () => {
     expect(container.querySelector('[data-demos] .int-card [aria-label^="Actions for"]')).toBeNull();
     await click(all('[data-demos] .int-card .int-cn')[1]!);
     expect(container.querySelector('[data-where]')?.textContent).toBe('/p/meranti-yard/design');
+  });
+
+  it('renames a project from its card menu, and refuses an empty name (audit F-15)', async () => {
+    const projects = fake({ live: [project('p-9', 'A shift handover log for the', 1)], deleted: [] });
+    await draw(projects, 'all');
+    await click(container.querySelector('[aria-label="Actions for A shift handover log for the"]')!);
+    await click(all('[role="menuitem"]').find((b) => b.textContent === 'Rename')!);
+    const input = container.querySelector<HTMLInputElement>('[role="dialog"][aria-label="Rename project"] input')!;
+    expect(input.value).toBe('A shift handover log for the');
+    const set = async (v: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    await set('   ');
+    await click(button('Save name'));
+    expect(container.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain('A project needs a name.');
+    expect(projects.rename).not.toHaveBeenCalled();
+    await set('Shift handover log');
+    await click(button('Save name'));
+    expect(projects.rename).toHaveBeenCalledWith('p-9', 'Shift handover log');
+    expect(container.querySelector('[aria-label="Rename project"]')).toBeNull();
+    expect(cards()).toEqual(['Shift handover log']);
   });
 
   it('opens a project at its planning stage', async () => {

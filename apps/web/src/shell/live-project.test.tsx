@@ -35,6 +35,7 @@ function fake(answers: LiveOpened[]) {
   const projects: LiveProjects = {
     list: vi.fn(),
     create: vi.fn(),
+    rename: vi.fn(),
     remove: vi.fn(),
     restore: vi.fn(async () => {}),
     open: vi.fn(async () => (answers.length > 1 ? answers.shift()! : answers[0]!)),

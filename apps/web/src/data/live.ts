@@ -51,6 +51,17 @@ export interface LiveProjects {
   open(id: string): Promise<LiveOpened>;
   remove(project: Pick<LiveProject, 'id' | 'name'>): Promise<void>;
   restore(id: string): Promise<void>;
+  /** Rename (audit F-15): 1 to 80 characters, trimmed. */
+  rename(id: string, name: string): Promise<void>;
+}
+
+export const NAME_MAX = 80;
+/** Why a new name cannot be used, or null when it can. */
+export function nameProblem(name: string): string | null {
+  const n = name.trim();
+  if (!n) return 'A project needs a name.';
+  if ([...n].length > NAME_MAX) return 'A name has at most ' + NAME_MAX + ' characters.';
+  return null;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -108,6 +119,11 @@ export function createLiveProjects({ engine, server, newId = () => crypto.random
     },
     async restore(id) {
       await server.restore(id);
+    },
+    async rename(id, name) {
+      const problem = nameProblem(name);
+      if (problem) throw new Error(problem);
+      await engine.renameProject(id, name.trim());
     },
   };
 }

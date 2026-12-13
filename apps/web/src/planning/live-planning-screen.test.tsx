@@ -18,6 +18,7 @@ const yard: LiveProject = { id: 'p-1', name: 'Steel tonnage', idea, domain: 'con
 const projects: LiveProjects = {
   list: vi.fn(),
   create: vi.fn(),
+  rename: vi.fn(),
   remove: vi.fn(),
   restore: vi.fn(),
   open: vi.fn(async () => ({ state: 'ready' as const, project: yard, usage: null })),

@@ -24,6 +24,12 @@ function fakes() {
     engine: {
       projects: async () => (asked.push('engine list'), [...engine.values()]),
       project: async (id) => (asked.push('engine read ' + id), engine.get(id) ?? null),
+      renameProject: async (id, name) => {
+        asked.push('engine rename ' + id);
+        const p: OdProject = { ...engine.get(id)!, name };
+        engine.set(id, p);
+        return p;
+      },
       createProject: async ({ id, name, pendingPrompt }) => {
         asked.push('engine create ' + id);
         const p: OdProject = { id, name, pendingPrompt, createdAt: (clock += 1), updatedAt: clock };

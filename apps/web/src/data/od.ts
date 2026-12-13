@@ -48,6 +48,8 @@ export interface OdProjectClient {
   /** `null`: the engine has no project with this id. */
   project(id: string): Promise<OdProject | null>;
   createProject(input: { id: string; name: string; pendingPrompt: string }): Promise<OdProject>;
+  /** A new name for a project (audit F-15). */
+  renameProject(id: string, name: string): Promise<OdProject>;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -88,7 +90,7 @@ export function odFailure(status: number, text: string): OdError {
 
 /** One JSON request to the engine; `send` adds a method and a JSON body. */
 export function createOdCall(fetchImpl: Fetch, base: string) {
-  return async function call(path: string, send?: { method: 'POST' | 'PUT'; body: unknown }): Promise<unknown> {
+  return async function call(path: string, send?: { method: 'POST' | 'PUT' | 'PATCH'; body: unknown }): Promise<unknown> {
     let res: Response;
     let text: string;
     const headers: Record<string, string> = { Accept: 'application/json' };
@@ -148,6 +150,12 @@ export function createOdClient(fetchImpl: Fetch = (url, init) => fetch(url, init
       }
       if (!isObject(body) || !isProject(body.project)) throw invalid(path);
       return (body as unknown as OdProjectResponse).project;
+    },
+    async renameProject(id, name) {
+      const path = '/api/projects/' + encodeURIComponent(id);
+      const body = await call(path, { method: 'PATCH', body: { name } });
+      if (!isObject(body) || !isProject(body.project)) throw invalid(path);
+      return body.project as OdProject;
     },
     async createProject({ id, name, pendingPrompt }) {
       // `prototype` is the engine's plain design project. `skipDiscoveryBrief` (the engine's own
