@@ -17,7 +17,7 @@ use axum::{Json, Router};
 use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::json;
-use spekin_core::people::{PeopleError, PeopleFile, SignInRefused, new_code};
+use spekin_core::people::{PeopleError, PeopleFile, Scope, SignInRefused, new_code};
 
 use crate::AppState;
 
@@ -104,7 +104,7 @@ fn broken(e: &std::io::Error) -> Response {
 
 fn refused(e: &PeopleError) -> Response {
     let status = match e {
-        PeopleError::BadEmail => StatusCode::UNPROCESSABLE_ENTITY,
+        PeopleError::BadEmail | PeopleError::BadScope(_) => StatusCode::UNPROCESSABLE_ENTITY,
         PeopleError::Exists(_) => StatusCode::CONFLICT,
         PeopleError::Missing(_) => StatusCode::NOT_FOUND,
     };
@@ -161,14 +161,26 @@ struct Email {
     email: String,
 }
 
-async fn add(State(s): State<AppState>, Json(b): Json<Email>) -> Response {
+#[derive(Deserialize)]
+struct Add {
+    email: String,
+    /// `samples` for read-only sample projects; absent or `full` for everything (item 92).
+    #[serde(default)]
+    scope: Option<String>,
+}
+
+async fn add(State(s): State<AppState>, Json(b): Json<Add>) -> Response {
+    let scope = match Scope::parse(b.scope.as_deref()) {
+        Ok(scope) => scope,
+        Err(e) => return refused(&e),
+    };
     let code = new_code(&random::<20>());
     let id = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(random::<6>());
     let shown = code.clone();
-    match change(&s, |d, now| d.add(&b.email, &code, id, now)).await {
+    match change(&s, |d, now| d.add(&b.email, &code, id, scope, now)).await {
         Ok(()) => answer(
             StatusCode::OK,
-            json!({ "email": b.email.trim().to_lowercase(), "code": shown }),
+            json!({ "email": b.email.trim().to_lowercase(), "code": shown, "scope": scope }),
         ),
         Err(f) => f.answer(),
     }
@@ -256,7 +268,10 @@ async fn session(State(s): State<AppState>, Json(b): Json<Token>) -> Response {
         Err(e) => return broken(&e),
     };
     match data.session(&b.token, s.live_now()) {
-        Ok(email) => answer(StatusCode::OK, json!({ "email": email })),
+        Ok(who) => answer(
+            StatusCode::OK,
+            json!({ "email": who.email, "scope": who.scope }),
+        ),
         Err(reason) => answer(
             StatusCode::UNAUTHORIZED,
             json!({ "error": "signed_out", "reason": reason }),

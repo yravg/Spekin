@@ -130,6 +130,7 @@ export type { OwnerLane } from './generated/OwnerLane';
 export type { EndReason } from './generated/EndReason';
 export type { PersonStatus } from './generated/PersonStatus';
 export type { PersonView } from './generated/PersonView';
+export type { Scope as PersonScope } from './generated/Scope';
 export type { PinnedSource } from './generated/PinnedSource';
 export type { PricePerUnit } from './generated/PricePerUnit';
 export type { Project } from './generated/Project';

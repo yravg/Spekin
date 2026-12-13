@@ -10,19 +10,24 @@ import { ScreenChip, copyText } from '../workspace/ScreenChip';
 // with Clausarium's actions: add, new code, pause, remove. Codes show once and are stored as a hash by the
 // Rust server (crates/spekin-server/src/people.rs). Spekin sends no e-mail and makes no unlock link.
 // Only this computer reaches /api/people: the web gate refuses it from any other device.
+// Item 92: each person has an access scope, chosen when adding: Full, or Samples only (read-only, the two
+// sample projects; the gate in apps/web/gateway/tailnet-gate.ts enforces it).
 
-/** One drawn row: who, last sign-in, status pill, owner or not. */
-export type PersonRow = { email: string; last: string; tone: PillTone; status: string; owner?: boolean; paused?: boolean };
+/** What a person may see: everything but this page, or the sample projects only, read-only. */
+export type PersonScope = 'full' | 'samples';
+
+/** One drawn row: who, access, last sign-in, status pill, owner or not. */
+export type PersonRow = { email: string; last: string; tone: PillTone; status: string; scope: PersonScope; owner?: boolean; paused?: boolean };
 
 export type PeopleSource = {
   list: () => Promise<PersonRow[]>;
-  add: (email: string) => Promise<{ ok: true; code: string; email: string } | { ok: false; message: string }>;
+  add: (email: string, scope: PersonScope) => Promise<{ ok: true; code: string; email: string; scope: PersonScope } | { ok: false; message: string }>;
   renew: (email: string) => Promise<{ ok: true; code: string; email: string } | { ok: false; message: string }>;
   pause: (email: string, paused: boolean) => Promise<{ ok: true } | { ok: false; message: string }>;
   remove: (email: string) => Promise<{ ok: true } | { ok: false; message: string }>;
 };
 
-const OWNER: PersonRow = { email: 'You (owner)', last: 'This computer · now', tone: 'ok', status: 'Owner', owner: true };
+const OWNER: PersonRow = { email: 'You (owner)', last: 'This computer · now', tone: 'ok', status: 'Owner', scope: 'full', owner: true };
 
 const when = (secs: number) =>
   new Date(secs * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -30,6 +35,11 @@ const day = (secs: number) => new Date(secs * 1000).toLocaleDateString('en-GB', 
 
 /** A server row as S62 draws it. */
 export function rowOf(p: PersonView, now: number): PersonRow {
+  // Only "full" is full: anything else is drawn as the narrower access the gate gives it.
+  return { ...statusOf(p, now), scope: p.scope === 'full' ? 'full' : 'samples' };
+}
+
+function statusOf(p: PersonView, now: number): Omit<PersonRow, 'scope'> {
   switch (p.status) {
     case 'active':
       return { email: p.email, last: `${p.last_device || 'A device'} · ${p.last_sign_in ? when(p.last_sign_in) : 'now'}`, tone: 'ok', status: 'Active' };
@@ -63,9 +73,9 @@ export const livePeople: PeopleSource = {
     const now = Math.floor(Date.now() / 1000);
     return [OWNER, ...((r.data.people as PersonView[] | undefined) ?? []).map((p) => rowOf(p, now))];
   },
-  add: async (email) => {
-    const r = await call('/api/people', { email });
-    return r.ok ? { ok: true, code: String(r.data.code), email: String(r.data.email) } : { ok: false, message: msg(r.data) };
+  add: async (email, scope) => {
+    const r = await call('/api/people', { email, scope });
+    return r.ok ? { ok: true, code: String(r.data.code), email: String(r.data.email), scope: r.data.scope === 'full' ? 'full' : 'samples' } : { ok: false, message: msg(r.data) };
   },
   renew: async (email) => {
     const r = await call('/api/people/code', { email });
@@ -83,18 +93,18 @@ export const livePeople: PeopleSource = {
 
 /** The sample list (sample/parts/real.mjs REAL_PEOPLE); codes come from a fixed list so states repeat. */
 export function samplePeople(): PeopleSource {
-  let rows: PersonRow[] = sampleData.REAL_PEOPLE.map(([email, role, last, tone, status]) => ({ email, last, tone, status, owner: role === 'owner', paused: status === 'Paused' }));
+  let rows: PersonRow[] = sampleData.REAL_PEOPLE.map(([email, role, last, tone, status, scope]) => ({ email, last, tone, status, scope, owner: role === 'owner', paused: status === 'Paused' }));
   const codes = ['h4tmw-8qzpe-r2kcn-5xvda', 'p9dke-3wqab-t7hmc-x2nrf', 'm5gzr-k8vtn-c3pwe-q6yhb'];
   let next = 0;
   const code = () => codes[next++ % codes.length] ?? codes[0]!;
   return {
     list: async () => rows,
-    add: async (raw) => {
+    add: async (raw, scope) => {
       const email = raw.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: 'That is not an e-mail address.' };
       if (rows.some((r) => r.email === email)) return { ok: false, message: `${email} is already on the list.` };
-      rows = [...rows, { email, last: 'never signed in', tone: 'mute', status: 'Code not used yet' }];
-      return { ok: true, code: code(), email };
+      rows = [...rows, { email, last: 'never signed in', tone: 'mute', status: 'Code not used yet', scope }];
+      return { ok: true, code: code(), email, scope };
     },
     renew: async (email) => {
       rows = rows.map((r) => (r.email === email ? { ...r, last: 'never signed in', tone: 'mute', status: 'Code not used yet', paused: false } : r));
@@ -115,7 +125,8 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState('');
-  const [shown, setShown] = useState<{ email: string; code: string } | null>(null);
+  const [scope, setScope] = useState<PersonScope>('full');
+  const [shown, setShown] = useState<{ email: string; code: string; samples: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(() => {
@@ -126,9 +137,10 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
   }, [source]);
   useEffect(load, [load]);
 
-  const show = (a: { ok: true; code: string; email: string } | { ok: false; message: string }) => {
+  const show = (a: { ok: true; code: string; email: string; scope?: PersonScope } | { ok: false; message: string }) => {
     if (a.ok) {
-      setShown({ email: a.email, code: a.code });
+      const scopeNow = a.scope ?? (rows ?? []).find((r) => r.email === a.email)?.scope ?? 'full';
+      setShown({ email: a.email, code: a.code, samples: scopeNow === 'samples' });
       setCopied(false);
       setError('');
     } else setError(a.message);
@@ -140,7 +152,7 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
     load();
   };
   const add = async () => {
-    const a = await source.add(adding);
+    const a = await source.add(adding, scope);
     if (a.ok) setAdding('');
     show(a);
   };
@@ -182,8 +194,33 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
                     <input className="ap-gpa-input" type="email" autoComplete="off" spellCheck={false} aria-label="Add a person" value={adding} onChange={(e) => setAdding(e.target.value)} />
                   </span>
                 </label>
-                <Btn sm cls="ink" icon="plus" label="Add and make a code" does="Adds the e-mail to the list and shows their code once" feature="F657" onClick={() => void add()} />
+                <Btn sm cls="ink" icon="plus" label="Add and make a code" does="Adds the e-mail to the list with the access you chose and shows their code once" feature="F657" onClick={() => void add()} />
               </form>
+            </div>
+            <div className="rea-addscope" data-feature="F680">
+              <span className="rea-sk" id="rea-scope-l">
+                Access
+              </span>
+              <div className="rea-seg" role="radiogroup" aria-labelledby="rea-scope-l">
+                <button type="button" role="radio" aria-checked={scope === 'full'} data-does="The person sees everything you see, except People and access" data-feature="F680" onClick={() => setScope('full')}>
+                  Full access
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={scope === 'samples'}
+                  data-does="The person opens the two sample projects only and can change nothing; your own and linked projects stay hidden"
+                  data-feature="F680"
+                  onClick={() => setScope('samples')}
+                >
+                  Samples only (read-only)
+                </button>
+              </div>
+              <p className="rea-fine">
+                {scope === 'samples'
+                  ? 'Samples only: the sample projects Meranti Yard and Meranti Live, read-only. Your own and linked projects, lists and changes answer 403.'
+                  : 'Full access: everything you see, except this page.'}
+              </p>
             </div>
             {error ? (
               <p className="gpa-hint err" role="alert">
@@ -195,6 +232,11 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
                 <div className="rea-sumh">
                   <b>Code for {shown.email}</b>
                   <span>{copied ? 'copied · give it to them yourself' : 'shown once · copy it now'}</span>
+                  {shown.samples ? (
+                    <span className="rea-acc" data-feature="F680">
+                      <Pill tone="acc" label="Samples only · read-only" />
+                    </span>
+                  ) : null}
                 </div>
                 <code className="rea-code">{shown.code}</code>
                 <div className="rea-acts">
@@ -217,6 +259,7 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
             <div className="rea-ppl" role="table" aria-label="People" data-feature="F658">
               <div className="rea-thd2" role="row">
                 <span>Person</span>
+                <span>Access</span>
                 <span>Last sign-in</span>
                 <span>Status</span>
                 <span />
@@ -224,6 +267,15 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
               {list.map((p) => (
                 <div className="rea-prow2" role="row" key={p.email}>
                   <b>{p.email}</b>
+                  {p.owner ? (
+                    <span className="rea-acc">Everything</span>
+                  ) : p.scope === 'samples' ? (
+                    <span className="rea-acc" data-feature="F680">
+                      <Pill tone="acc" label="Samples only" />
+                    </span>
+                  ) : (
+                    <span className="rea-acc">Full</span>
+                  )}
                   <span>{p.last}</span>
                   <Pill tone={p.tone} label={p.status} />
                   <span className="rea-acts">

@@ -142,6 +142,8 @@ async fn people_and_access_over_http() {
         (st, who["email"].clone()),
         (StatusCode::OK, json!("budi@meranti.example"))
     );
+    // Added without a scope: full, as before item 92.
+    assert_eq!(who["scope"], json!("full"));
 
     // Five wrong tries lock that e-mail, even for the right code.
     for left in [4, 3, 2, 1] {
@@ -240,4 +242,56 @@ async fn people_and_access_over_http() {
         .await
         .unwrap();
     assert_eq!(list["people"], json!([]));
+}
+
+/// Item 92: a samples-only person (read-only sample projects), kept apart from full people.
+#[tokio::test]
+async fn a_samples_only_person_over_http() {
+    let data = tempfile::tempdir().unwrap();
+    let (_g, c, base) = start(data.path()).await;
+    let (st, bad) = post(
+        &c,
+        format!("{base}/api/people"),
+        json!({ "email": "bot@meranti.example", "scope": "admin" }),
+    )
+    .await;
+    assert_eq!(
+        (st, bad["error"].clone()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("bad_scope"))
+    );
+    let (st, added) = post(
+        &c,
+        format!("{base}/api/people"),
+        json!({ "email": "bot@meranti.example", "scope": "samples" }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(added["scope"], json!("samples"));
+    let code = added["code"].as_str().unwrap().to_owned();
+    let list: Value = c
+        .get(format!("{base}/api/people"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(list["people"][0]["scope"], json!("samples"));
+    let (st, ok) = post(
+        &c,
+        format!("{base}/api/people/sign-in"),
+        json!({ "email": "bot@meranti.example", "code": code, "device": "Mac", "stay": true }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let (st, who) = post(
+        &c,
+        format!("{base}/api/people/session"),
+        json!({ "token": ok["token"] }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(who["scope"], json!("samples"));
+    let text = std::fs::read_to_string(data.path().join("people.json")).unwrap();
+    assert!(text.contains("\"scope\": \"samples\"") || text.contains("\"scope\":\"samples\""));
 }

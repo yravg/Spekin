@@ -39,6 +39,16 @@
         { "wait": "[data-screen=\"S62\"] .rea-newcode" }
       ]
     },
+    "samples": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/people" },
+        { "click": "[role=\"radio\"]:has-text(\"Samples only (read-only)\")" },
+        { "type": ["input[aria-label=\"Add a person\"]", "review@meranti.example"] },
+        { "click": "button:has-text(\"Add and make a code\")" },
+        { "wait": "[data-screen=\"S62\"] .rea-newcode" }
+      ]
+    },
     "phone": {
       "status": "checked",
       "viewport": { "width": 390, "height": 844 },

@@ -24,23 +24,26 @@ const away = (more: Record<string, string> = {}) => ({ host: HOST, 'x-forwarded-
 function fakeAccounts() {
   const a = {
     code: 'abcde-fghjk-mnpqr-stuvw',
+    /** Item 92: a second person, added as "Samples only". */
+    botCode: 'zzzzz-yyyyy-xxxxx-wwwww',
     tries: 0,
-    sessions: new Map<string, string>(),
+    sessions: new Map<string, { email: string; scope: string }>(),
     ended: new Map<string, string>(),
     asked: 0,
     async session(token: string) {
       a.asked++;
-      const email = a.sessions.get(token);
-      return email ? { email } : { reason: a.ended.get(token) ?? 'unknown' };
+      const who = a.sessions.get(token);
+      return who ? { ...who } : { reason: a.ended.get(token) ?? 'unknown' };
     },
     async signIn(b: { email: string; code: string; stay: boolean; device: string }) {
       if (a.tries >= 5) return { status: 429, body: { error: 'locked', until: 1 } };
-      if (b.email.trim().toLowerCase() !== 'rina@meranti.example' || b.code !== a.code) {
+      const bot = b.email.trim().toLowerCase() === 'bot@meranti.example' && b.code === a.botCode;
+      if (!bot && (b.email.trim().toLowerCase() !== 'rina@meranti.example' || b.code !== a.code)) {
         a.tries++;
         return a.tries >= 5 ? { status: 429, body: { error: 'locked', until: 1 } } : { status: 401, body: { error: 'mismatch', tries_left: 5 - a.tries, message: 'That e-mail and code do not match.' } };
       }
       const token = randomBytes(32).toString('base64url');
-      a.sessions.set(token, 'rina@meranti.example');
+      a.sessions.set(token, bot ? { email: 'bot@meranti.example', scope: 'samples' } : { email: 'rina@meranti.example', scope: 'full' });
       a.device = b.device;
       return { status: 200, body: { token, expires: Math.floor(now / 1000) + 3600 } };
     },
@@ -472,3 +475,82 @@ describe('behind a sign-in proxy (SPEKIN_FRONT_*)', () => {
   });
 });
 
+describe('a person added as "Samples only" (item 92)', () => {
+  async function signInBot(): Promise<string> {
+    const answer = await send({ email: 'bot@meranti.example', code: accounts.botCode, stay: true });
+    expect(answer.status).toBe(200);
+    return (answer.headers['set-cookie']?.[0] ?? '').split(';')[0]!;
+  }
+  const page = (cookie: string, more: Record<string, string> = {}) => away({ cookie, 'sec-fetch-site': 'same-origin', ...more });
+  const read = (cookie: string) => page(cookie, { origin: SELF });
+
+  it('reads the sample projects, their pages and the app code (200)', async () => {
+    const cookie = await signInBot();
+    for (const path of ['/api/projects/meranti-yard', '/api/projects/meranti-yard/stages', '/od/api/projects/meranti-live/files', '/api/projects/meranti-live/preview-url']) {
+      expect([path, (await ask(path, read(cookie))).status]).toEqual([path, 200]);
+    }
+    for (const path of ['/p/meranti-yard', '/p/meranti-live/planning', '/assets/index-abc.js', '/src/main.tsx', '/@vite/client', '/favicon.svg']) {
+      expect([path, (await ask(path, page(cookie))).status]).toEqual([path, 200]);
+    }
+    const me = JSON.parse((await ask(ME, page(cookie))).body);
+    expect(me).toMatchObject({ signedIn: true, email: 'bot@meranti.example', scope: 'samples' });
+  });
+
+  it('opens the first sample from /', async () => {
+    const cookie = await signInBot();
+    const home = await ask('/', page(cookie));
+    expect(home.status).toBe(302);
+    expect(home.headers.location).toBe('/p/meranti-yard');
+  });
+
+  it('gets 403 on a write, /l/milestonium, a real project, every list and /api/people, and nothing reaches the app', async () => {
+    const cookie = await signInBot();
+    const uuid = '0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b';
+    const write = await ask('/api/projects/meranti-yard/stages', read(cookie), 'POST', '{}');
+    expect(write.status).toBe(403);
+    expect(JSON.parse(write.body).error).toBe('samples_only');
+    for (const [path, method] of [
+      ['/api/projects/meranti-live/interview', 'POST'],
+      ['/od/api/runs', 'POST'],
+      ['/l/milestonium', 'GET'],
+      ['/l/milestonium/deploy', 'GET'],
+      ['/api/links/milestonium/summary', 'GET'],
+      ['/api/links', 'GET'],
+      ['/p/' + uuid, 'GET'],
+      ['/api/projects/' + uuid, 'GET'],
+      ['/od/api/projects/' + uuid + '/files', 'GET'],
+      ['/api/projects', 'GET'],
+      ['/od/api/projects', 'GET'],
+      ['/api/projects/meranti-yard-x', 'GET'],
+      ['/api/skills', 'GET'],
+      ['/spekin', 'GET'],
+      ['/settings/people', 'GET'],
+      ['/api/people', 'GET'],
+      ['/api/people', 'POST'],
+      ['/api/people/code', 'POST'],
+    ]) {
+      const headers = method === 'GET' && !path.includes('api') ? page(cookie) : read(cookie);
+      expect([method, path, (await ask(path, headers, method, method === 'POST' ? '{}' : undefined)).status]).toEqual([method, path, 403]);
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it('gets no socket and no preview of a real project', async () => {
+    const cookie = await signInBot();
+    expect(await upgrade(away({ cookie, origin: SELF }))).toContain('403');
+    expect(upgraded).toEqual([]);
+    const scope = '11111111-2222-4333-8444-555555555555';
+    expect((await ask('/od/api/projects/p1/preview/' + scope + '/index.html', page(cookie))).status).toBe(403);
+    expect((await ask('/od/api/projects/meranti-live/preview/' + scope + '/index.html', page(cookie))).status).toBe(200);
+  });
+
+  it('leaves a full person exactly as before', async () => {
+    const cookie = await signIn();
+    for (const path of ['/l/milestonium', '/spekin', '/p/0f8b2c1e-9a4d-4e7f-8b3a-2d6c5e1f0a9b']) expect((await ask(path, page(cookie))).status).toBe(200);
+    expect((await ask('/', page(cookie))).status).toBe(200);
+    expect((await ask('/api/projects', read(cookie))).status).toBe(200);
+    expect((await ask('/od/api/runs', read(cookie), 'POST', '{}')).status).toBe(200);
+    expect((await ask('/api/people', read(cookie))).status).toBe(403);
+    expect(JSON.parse((await ask(ME, page(cookie))).body).scope).toBe('full');
+  });
+});
