@@ -29,11 +29,13 @@ node tools/e2e/live/design-canvas-defects-proof.mjs <local base url> (ALL PASS, 
 - `cargo clippy --release --all-targets -- -D warnings`: clean. `cargo test --release`: 869 passed, 0 failed.
 - New Rust tests: `engine_files.rs` (`the_list_names_a_page_by_its_own_title`, upload refusal messages on both routes, page-size script on the preview route). New vitest: thumbnail height from the frame's own message, preview fit, frame titles, image list and viewer.
 - Browser proof `tools/e2e/live/design-canvas-defects-proof.mjs` on a local `--prod` build (ports 5273/8887, its own `SPEKIN_DATA`), at 1440x900 and 390x844: **29 PASS, 0 FAIL**, 0 page errors, 0 console errors (the two deliberate upload 400s excepted), no sideways scroll. Key numbers: Preview page 344..1430 inside work area 344..1430 (scale 0.848); thumbnail of a 2400 px page 320x600; picker 12 buttons, 1 row, 42 px high; image viewer on top, clipboard = `before/review-board.png`.
-- Shared yravg-extensions canvas check (57b593e): see the PR comment for the result of the run on this branch.
+- Shared yravg-extensions canvas check (57b593e, ports 5280/5281): `lock: 60 screens, PASS`; `board-diff: 194 PASS, 0 FAIL`; `canvas-states: 35 boards, 194 states, 194 PASS, 0 FAIL, 88 SKIP`.
+- Proof log in the PR: https://github.com/yravg/Spekin/pull/188#issuecomment-7674813281
 
 ## Preview for re-testing
 
 - `https://enricos-mac-mini.tail314bf8.ts.net:8471/` (tailnet only, `tailscale serve --https=8471` → `127.0.0.1:5273`). It is a **separate** branch build with throwaway data, not the live service. Other devices **must sign in** (S62 e-mail + code); add a person on the Mac with `SPEKIN_DATA=<that data dir> npm run people -- add <email>`. On the Mac itself, `http://127.0.0.1:5273` needs no sign-in.
+- On the owner's Mac it runs in the Orca terminal "Spekin PR188 preview :5273" (kept open). Processes started from an agent shell get a SIGTERM after a while; use a kept-open terminal.
 - Rebuild it: `SPEKIN_DATA=$(mktemp -d) SPK_API_PORT=8887 SPK_WEB_PORT=5273 SPEKIN_CLOUD=off npm run app -- --prod`; stop with Ctrl+C and `tailscale serve --https=8471 off`.
 
 ## Not checked
