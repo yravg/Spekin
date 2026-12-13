@@ -163,6 +163,20 @@ fn find_project(state: &AppState, id: &str) -> Result<Option<Project>, Refusal> 
     }))
 }
 
+/// How many frame pages the agent drew in a project's folder (audit F-02): HTML pages that are
+/// not takes and not hidden. None when the project has no engine folder.
+pub(crate) fn drafted_frames(state: &AppState, id: &str) -> Option<usize> {
+    let project = find_project(state, id).ok()??;
+    let files = disk::list(&project.dir, None).ok()?;
+    Some(
+        files
+            .iter()
+            .filter_map(|f| f.get("name").and_then(Value::as_str))
+            .filter(|name| spekin_core::frame_key(name).is_ok())
+            .count(),
+    )
+}
+
 fn project(state: &AppState, id: &str) -> Result<Project, Refusal> {
     find_project(state, id)?.ok_or_else(|| {
         refuse(

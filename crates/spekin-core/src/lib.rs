@@ -117,7 +117,7 @@ pub use model_source::{
 };
 pub use planning::{
     ARTIFACT_MAX_BYTES, AcceptArtifactRequest, AcceptedArtifact, PlanningArtifact, PlanningError,
-    PlanningReport, PlanningView, accept_artifact, planning_stages,
+    PlanningReport, PlanningView, accept_artifact, design_stage, planning_stages,
 };
 pub use project::{Fixture, FixtureError, Project};
 pub use proposal::{Hunk, Proposal, ProposalError, Rejection, accept, reject, revert};

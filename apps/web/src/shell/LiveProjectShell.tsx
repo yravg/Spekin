@@ -40,18 +40,31 @@ export type LiveView = 'stage' | 'usage';
 /** In live mode every project is a real one, except the sample the Rust server is seeded with. */
 export const isLiveProject = (mode: DataMode, id: string) => mode === 'api' && id !== SAMPLE_PROJECT_ID;
 
-/** What each stage will hold, and the honest next step today. */
-const EMPTY: Record<StageId, { what: string; next: string }> = {
+/** What each stage will hold. Stages 04 to 08 also name what they are missing (audit F-01). */
+const EMPTY: Record<StageId, { what: string; missing: string }> = {
   // Planning, Specification and Design have their own views; these stay for the type.
-  planning: { what: 'The planning artifacts appear here.', next: 'Start planning.' },
-  spec: { what: 'The specification appears here.', next: 'Start planning.' },
-  design: { what: 'Frames appear here.', next: 'Describe a screen in the Design chat.' },
-  frontend: { what: 'Frontend build contracts and their evidence appear here.', next: 'Planning comes first.' },
-  backend: { what: 'Backend build contracts and their evidence appear here.', next: 'Planning comes first.' },
-  integration: { what: 'Integration checks and release readiness appear here.', next: 'Planning comes first.' },
-  testing: { what: 'Verification results and the review report appear here.', next: 'Planning comes first.' },
-  deploy: { what: 'Release readiness and deployments appear here.', next: 'Planning comes first.' },
+  planning: { what: 'The planning artifacts appear here.', missing: 'Planning artifacts' },
+  spec: { what: 'The specification appears here.', missing: 'A specification' },
+  design: { what: 'Frames appear here.', missing: 'Frames' },
+  frontend: { what: 'Frontend build contracts and their evidence appear here.', missing: 'Frontend build contracts and their evidence' },
+  backend: { what: 'Backend build contracts and their evidence appear here.', missing: 'Backend build contracts and their evidence' },
+  integration: { what: 'Integration checks and release readiness appear here.', missing: 'Integration checks and release readiness' },
+  testing: { what: 'Verification results and the review report appear here.', missing: 'Verification results and the review report' },
+  deploy: { what: 'Release readiness and deployments appear here.', missing: 'A release and its deployment' },
 };
+
+/** The one sentence for a project with nothing saved in Spekin (audit F-03). */
+export const NOTHING_SAVED = 'Nothing saved in Spekin yet: plan it or link its folder.';
+
+/** What a stage after Design waits for, in the order the work happens (audit F-01, F-02). */
+export type StageGap = 'nothing' | 'spec' | 'frame' | 'results';
+
+export function stageGap(facts: { nothing: boolean; specAccepted: boolean; frameAccepted: boolean }): StageGap {
+  if (facts.nothing) return 'nothing';
+  if (!facts.specAccepted) return 'spec';
+  if (!facts.frameAccepted) return 'frame';
+  return 'results';
+}
 
 type State = { at: 'loading' } | { at: 'failed'; detail: string } | { at: 'opened'; opened: LiveOpened };
 
@@ -71,10 +84,28 @@ function Message({ screen, title, children }: { screen: string; title: string; c
   );
 }
 
-function Stage({ stage, onPlanning, onAgents }: { stage: SampleStage; onPlanning: () => void; onAgents: () => void }) {
+function Stage({
+  stage,
+  gap,
+  go,
+  onAgents,
+}: {
+  stage: SampleStage;
+  gap: StageGap;
+  go: (to: 'planning' | 'spec' | 'design' | 'handoff' | 'link') => void;
+  onAgents: () => void;
+}) {
   const empty = EMPTY[stage.id];
+  const missing =
+    gap === 'nothing'
+      ? NOTHING_SAVED
+      : gap === 'spec'
+        ? 'An accepted specification. Accept spec.md in Specification first.'
+        : gap === 'frame'
+          ? 'An accepted Design frame. Accept a frame in Design first.'
+          : empty.missing + ' for this project. Your agent builds from the Design hand-off; its results are not read back into this stage.';
   return (
-    <div className="sp-doc ap-live-doc">
+    <div className="sp-doc ap-live-doc" data-gap={gap}>
       <div className="meta">
         <Pill tone="mute" label={stage.text} />
         <span>
@@ -83,12 +114,23 @@ function Stage({ stage, onPlanning, onAgents }: { stage: SampleStage; onPlanning
       </div>
       <h2>{stage.name}</h2>
       <p>
-        <b>Nothing here yet.</b> {empty.what}
+        <b>Nothing saved for this stage.</b> {empty.what}
       </p>
-      <h3>Next</h3>
-      <p>{empty.next}</p>
+      <h3>What is missing</h3>
+      <p>{missing}</p>
       <div className="ap-live-actions">
-        <Btn label="Go to Planning" cls="ink" does="Opens the Planning stage of this project" feature="F102" onClick={onPlanning} />
+        {gap === 'nothing' ? (
+          <>
+            <Btn label="Go to Planning" cls="ink" does="Opens the Planning stage of this project" feature="F102" onClick={() => go('planning')} />
+            <Btn label="Link its folder" cls="ghost" does="Opens Link a folder on Projects home, to link the folder that holds this project's work" feature="LINK" onClick={() => go('link')} />
+          </>
+        ) : gap === 'spec' ? (
+          <Btn label="Go to Specification" cls="ink" does="Opens the Specification stage of this project" feature="F102" onClick={() => go('spec')} />
+        ) : gap === 'frame' ? (
+          <Btn label="Go to Design" cls="ink" does="Opens the Design stage of this project" feature="F102" onClick={() => go('design')} />
+        ) : (
+          <Btn label="Open Hand-off" cls="ink" does="Opens the Design hand-off: the accepted frames and spec your agent builds from" feature="F102" onClick={() => go('handoff')} />
+        )}
         <Btn
           label="See the agents on this computer"
           cls="ghost"
@@ -217,11 +259,27 @@ export function LiveProjectShell({
   const outside = usage?.outside;
   const tokens = outside ? outside.input_tokens + outside.output_tokens : 0;
   const domain = DOMAINS.find((d) => d.id === project.domain)?.name ?? 'Project';
+  const designStage = stages.find((s) => s.id === 'design');
+  const frameAccepted = designStage?.st === 'ok' || designStage?.st === 'half';
+  // Nothing saved in Spekin: no idea, no planning draft or revision, no frame and no run (audit F-03).
+  const nothing =
+    !project.idea.trim() && drafts === 0 && acceptedCount === 0 && designStage?.st === 'ring' && !(usage?.used ?? 0) && !(usage?.outside?.input_tokens ?? 0);
+  const gap = stageGap({ nothing, specAccepted: Boolean(plan.accepted.spec), frameAccepted });
   const banner = readiness ? (
     <div className="sp-banner" role="status" data-feature="F101">
       <p>
         <b>{stage.name} readiness: {stage.text.toLowerCase()}.</b>{' '}
-        {planned && (drafts || acceptedCount) ? drafts + ' of 4 planning drafts written, ' + acceptedCount + ' accepted.' : 'No artifacts, approvals or evidence yet.'}
+        {nothing
+          ? NOTHING_SAVED
+          : planned && (drafts || acceptedCount)
+            ? drafts + ' of 4 planning drafts written, ' + acceptedCount + ' accepted.'
+            : stage.id === 'design'
+              ? stage.st === 'ring'
+                ? 'No frames yet.'
+                : 'Frames: ' + stage.text + '.'
+              : planned
+                ? 'No planning drafts yet.'
+                : 'Missing: ' + EMPTY[stage.id].missing.charAt(0).toLowerCase() + EMPTY[stage.id].missing.slice(1) + '.'}
       </p>
     </div>
   ) : null;
@@ -238,7 +296,18 @@ export function LiveProjectShell({
       <LiveCliUsageCard usage={outside} />
     </div>
   );
-  const empty = <Stage stage={stage} onPlanning={() => navigate(base + 'planning')} onAgents={() => navigate(base + 'usage')} />;
+  const empty = (
+    <Stage
+      stage={stage}
+      gap={gap}
+      go={(to) =>
+        to === 'link'
+          ? navigate(SPEKIN_HOME, { state: { dialog: 'link' } })
+          : navigate(base + (to === 'handoff' ? 'design?artifact=handoff' : to))
+      }
+      onAgents={() => navigate(base + 'usage')}
+    />
+  );
   const exporting = stage.id === 'spec' && pathname.endsWith('/spec/export');
 
   // Below 1024 px: T01's layouts, over the same stores (card OD-A9).

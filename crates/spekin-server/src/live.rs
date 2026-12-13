@@ -11,7 +11,8 @@ use spekin_core::{
     AcceptArtifactRequest, AcceptedArtifact, AuditAction, CheckProjectRequest, InitProjectRequest,
     LiveProjectError, LiveProjectView, PlanningArtifact, PlanningError, PlanningReport,
     PlanningView, ProjectDraft, ProjectEntry, ProjectRecord, Revision, Store, accept_artifact,
-    check_project, days_left, new_project_record, new_project_state, planning_stages,
+    check_project, days_left, design_stage, frame_path, new_project_record, new_project_state,
+    planning_stages,
 };
 use spekin_store_fs::FsStore;
 
@@ -126,6 +127,23 @@ fn accepted(store: &FsStore, id: &str) -> Result<Vec<AcceptedArtifact>, ServerEr
         .collect())
 }
 
+/// The stages with Design computed from the frames drawn and accepted (audit F-02).
+fn with_design(
+    s: &AppState,
+    store: &FsStore,
+    id: &str,
+    stages: &[spekin_core::Stage],
+) -> Result<Vec<spekin_core::Stage>, ServerError> {
+    let accepted = store
+        .revision_histories(id)
+        .map_err(map_store_error)?
+        .into_iter()
+        .filter(|(key, revisions)| frame_path(key).is_some() && !revisions.is_empty())
+        .count();
+    let drafted = crate::files::drafted_frames(s, id).unwrap_or(0);
+    Ok(design_stage(stages, drafted, accepted))
+}
+
 /// The stages and the accepted planning revisions of a real project.
 pub(crate) async fn planning(
     State(s): State<AppState>,
@@ -134,7 +152,7 @@ pub(crate) async fn planning(
     let store = projects(&s)?;
     let record = real_project(store, &id)?;
     Ok(Json(PlanningView {
-        stages: record.stages,
+        stages: with_design(&s, store, &id, &record.stages)?,
         accepted: accepted(store, &id)?,
     }))
 }
@@ -151,6 +169,7 @@ pub(crate) async fn report_planning(
     let accepted = accepted(store, &id)?;
     let numbers: Vec<_> = accepted.iter().map(|a| (a.artifact, a.n)).collect();
     let stages = planning_stages(&record.stages, &report, &numbers);
+    let stages = with_design(&s, store, &id, &stages)?;
     let record = store.set_stages(&id, stages).map_err(map_store_error)?;
     Ok(Json(PlanningView {
         stages: record.stages,

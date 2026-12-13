@@ -187,6 +187,29 @@ pub fn planning_stages(
         .collect()
 }
 
+/// What exists in Design, from the pages the agent drew and the frames a person accepted (audit F-02).
+/// `drafted` counts the frame pages in the project folder (takes and hidden files are not frames);
+/// `accepted` counts the frames with at least one accepted revision. Other stages are untouched.
+pub fn design_stage(stages: &[Stage], drafted: usize, accepted: usize) -> Vec<Stage> {
+    let (tone, text) = match (drafted, accepted) {
+        (0, 0) => (StageTone::Ring, "Not started".to_owned()),
+        (n, 0) => (StageTone::Warn, format!("{n} to review")),
+        (n, a) if a < n => (StageTone::Half, format!("{a} of {n} accepted")),
+        (_, a) => (StageTone::Ok, format!("{a} accepted")),
+    };
+    stages
+        .iter()
+        .cloned()
+        .map(|mut stage| {
+            if stage.id == StageId::Design {
+                stage.st = tone;
+                stage.text.clone_from(&text);
+            }
+            stage
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,5 +362,29 @@ mod tests {
             Err(PlanningError::Unchanged { n: 1 })
         );
         assert_eq!(PlanningError::Empty.code(), "empty_artifact");
+    }
+
+    #[test]
+    fn design_says_what_was_drawn_and_accepted() {
+        let at = |d: usize, a: usize| {
+            design_stage(&stages(), d, a)
+                .into_iter()
+                .find(|s| s.id == StageId::Design)
+                .map(|s| (s.st, s.text))
+                .unwrap()
+        };
+        assert_eq!(at(0, 0), (StageTone::Ring, "Not started".into()));
+        assert_eq!(at(1, 0), (StageTone::Warn, "1 to review".into()));
+        assert_eq!(at(3, 1), (StageTone::Half, "1 of 3 accepted".into()));
+        assert_eq!(at(2, 2), (StageTone::Ok, "2 accepted".into()));
+        // A frame accepted and then deleted from the folder still counts as accepted work.
+        assert_eq!(at(0, 1), (StageTone::Ok, "1 accepted".into()));
+        let before = stages();
+        let after = design_stage(&before, 4, 1);
+        for (a, b) in after.iter().zip(before.iter()) {
+            if a.id != StageId::Design {
+                assert_eq!(a, b);
+            }
+        }
     }
 }

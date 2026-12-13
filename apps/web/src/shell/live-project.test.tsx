@@ -140,14 +140,28 @@ describe('S35 live project (OD-A2)', () => {
     await click(stageButtons()[3]);
     expect(at).toBe('/p/p-1/frontend');
     expect(container.querySelector('.sp-doc h2')?.textContent).toBe('Frontend');
-    expect(text()).toContain('Nothing here yet');
-    await click(button('Go to Planning'));
+    expect(text()).toContain('Nothing saved for this stage');
+    // Audit F-01: never "Planning comes first"; it names what is missing, in the order work happens.
+    expect(text()).not.toContain('Planning comes first');
+    expect(text()).toContain('An accepted specification. Accept spec.md in Specification first.');
+    await click(button('Go to Specification'));
+    expect(at).toBe('/p/p-1/spec');
+    await click(stageButtons()[0]);
     expect(at).toBe('/p/p-1/planning');
     await click(button('Go to Design'));
     expect(at).toBe('/p/p-1/design');
     await click(stageButtons()[0]);
     await click(button('See the agents on this computer'));
     expect(at).toBe('/p/p-1/usage');
+  });
+
+  it('says nothing is saved in Spekin for a project with no idea, draft, frame or run (audit F-03)', async () => {
+    const bare: LiveOpened = { ...ready, project: { ...yard, idea: '' } } as LiveOpened;
+    await draw('/p/p-1/frontend', fake([bare]));
+    expect(container.querySelector('[data-gap]')?.getAttribute('data-gap')).toBe('nothing');
+    expect(text()).toContain('Nothing saved in Spekin yet: plan it or link its folder.');
+    await click(button('Link its folder'));
+    expect(at).toBe('/');
   });
 
   it('draws the chat and the frames on Design, and the meter follows the credits of each run', async () => {
