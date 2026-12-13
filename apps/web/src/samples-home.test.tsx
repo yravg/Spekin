@@ -88,3 +88,13 @@ describe('S73 samples-only Home', () => {
     expect(container.querySelector('[data-screen="S73"]')).toBeNull();
   });
 });
+
+describe('the Specification stage for a samples-only person', () => {
+  it('draws the sample skills library and never asks for the owner library', async () => {
+    fetched.mockClear();
+    await open('/p/kenari-fleet/spec', 'samples');
+    expect(container.querySelector('[data-screen="S40"]')).not.toBeNull();
+    expect(container.textContent).toContain('Kenari fleet words');
+    expect(fetched.mock.calls.filter(([u]) => String(u).startsWith('/api/skills'))).toEqual([]);
+  });
+});

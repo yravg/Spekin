@@ -160,7 +160,13 @@ try {
     await home.waitFor();
   };
   const noSample = async (where) => {
-    const text = (await page.locator('body').innerText()) ?? '';
+    // The Demo projects strip is the owner's rule (12 Dec 2026): demos stay beside your own. Everything else on the
+    // page must still be free of sample data.
+    const text = (await page.evaluate(() => {
+      const body = document.body.cloneNode(true);
+      body.querySelectorAll('[data-demos]').forEach((n) => n.remove());
+      return body.innerText ?? body.textContent ?? '';
+    })) ?? '';
     const found = SAMPLE.exec(text);
     check(!found, where + ' shows no sample data' + (found ? ' (found "' + found[0] + '")' : ''));
   };

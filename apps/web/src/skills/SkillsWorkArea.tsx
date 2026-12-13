@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react';
 import type { SkillHistoryEntry, StageId } from '@spekin/contracts';
 import { sampleData, type ContextItem, type SampleDemoStageText, type SampleSkillRow } from '../data/source';
 import { useDemo, useSample, useStageText } from '../shell/demo-design';
+import { useScope } from '../auth/scope';
 import { useData, useDataRead } from '../data/provider';
 const { MODEL, SKL_DETAIL, SKL_DIFF, SKL_EDIT, SKL_GH, SKL_UPDATES } = sampleData;
 
@@ -66,8 +67,12 @@ export function SkillsWorkArea(props: {
 }) {
   // IMP-37: the library and one skill's history come through the data door.
   const data = useData();
-  const skills = useDataRead('skills', data.sample.SKL_SKILLS, (s) => s.skills(), []).value ?? [];
-  const history = useDataRead<SkillHistoryEntry[]>('skills:history:grill', [], (s) => s.skillHistory('grill'), []).value ?? [];
+  // A samples-only person (item 92) may not read the owner's library: they see the sample library, and nothing is fetched.
+  const samplesOnly = useScope() === 'samples';
+  const skills =
+    useDataRead('skills', data.sample.SKL_SKILLS, (s) => (samplesOnly ? Promise.resolve(s.sample.SKL_SKILLS) : s.skills()), [samplesOnly]).value ?? [];
+  const history =
+    useDataRead<SkillHistoryEntry[]>('skills:history:grill', [], (s) => (samplesOnly ? Promise.resolve([]) : s.skillHistory('grill')), [samplesOnly]).value ?? [];
   const view = useWorkspace((s) => s.view('spec'));
   const setView = useWorkspace((s) => s.setView);
   const chatWidth = useWorkspace((s) => s.chatWidth);

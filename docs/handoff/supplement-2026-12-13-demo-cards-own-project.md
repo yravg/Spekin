@@ -27,7 +27,9 @@ Meranti Yard was a shortcut taken in that PR. It was not the owner's rule. The r
 | Same S35 layout for every demo; only the data differs | done | `apps/web/src/shell/demo-design.tsx` (context, Meranti's default = the board's own text), `DesignWorkArea.tsx`, `MiniDashboard.tsx` |
 | Live "Demo" badge on every demo project's pages | done | `apps/web/src/workspace/DemoBadge.tsx` |
 | Samples-only scope (item 92) covers all 7 demo ids from one list: `SAMPLE_PROJECT_IDS` in `sample/parts/demos.mjs`; the tailnet gate imports it, spekin-core's `SAMPLE_PROJECTS` is tested equal to the fixture | done | `apps/web/gateway/tailnet-gate.ts`, `crates/spekin-core/src/people.rs`, gate tests in `apps/web/src/tailnet-gate.test.ts` (200 on each demo page and API read, 403 on a write; 403 on real projects unchanged) |
-| Stages other than Design (Planning tickets, Backend contracts, Testing report and so on) | done, part open | They open in each demo's own shell (its name and stage bar), but their work areas still draw Meranti Yard's artifacts. Giving each demo its own artifacts there belongs with the item 91 shared stage layout (S65 to S72). |
+| All 8 stages of each demo draw its own data (follow-up) | done | One `DemoProvider` around S35 (`apps/web/src/shell/demo-design.tsx`). Planning (S05 decision log), Specification (S40 chat and the workspace skill), Backend (contract, entity and checks) and Testing (S18 report) read the demo's `sample` (GAPA_*, BACKEND, CTX_BACKEND, GAPD_REVIEW, GAPD_CTX, SKL_GLOSS) and `text`, in Meranti Yard's shapes, from `sample/parts/demos.mjs` (`stageData` builder). Frontend, Integration and Deployment were already generic. Test: `apps/web/src/demo-stages.test.tsx` fails if any stage of a non-Meranti demo draws a Meranti artifact name. |
+| Sub-views inside a stage (Planning pitch, tickets and ticket detail, Spec depth, records and export, Backend contracts view, Design canvas step, design system and other Design sub-views, Usage) | done, part open | They open with the demo's own name and shell, but their work areas still draw Meranti Yard's artifacts. Recommendation: do them with the item 91 shared stage layout (S65 to S72), or as a follow-up card per sub-view in the same `useSample` / `useStageText` pattern. |
+| S73 Samples-only Home (new board, drawn first) | done | Board `docs/design/spekin-canvas/project/S73-samples-home.dc.html` (generator `boards-intake.mjs`); built as `apps/web/src/projects/SamplesHome.tsx`; the gate serves `/` and `/spekin` to a samples person; `SessionGate` passes the scope (`auth/scope.ts`). Sample mode: `/?as=samples`. A samples person's Spec stage draws the sample skills library without fetching `/api/skills`, which is refused with 403. Tests: `samples-home.test.tsx`, `tailnet-gate.test.ts`, `gate.test.tsx`. |
 
 Demo ids are the canvas ids in `INTAKE_PROJECTS`. Sagu Field Notes is `sagu-field`, not `sagu-field-notes`.
 
@@ -45,6 +47,20 @@ Demo ids are the canvas ids in `INTAKE_PROJECTS`. Sagu Field Notes is `sagu-fiel
 ## Harness (full run, 13 Dec)
 
 193/199 states pass. S38:fallback timed out once and passes 6/6 alone. The 5 S64 states have no click path in `tools/harness/paths/S64.json`; that gap was already on main, and this PR does not touch S64.
+
+## Follow-up proof (13 Dec, head after this commit)
+
+- The gate passes. One Rust test (`links_deployed`) failed once because its server never became healthy (the same flake as `organise` earlier). It passes 13/13 on rerun, and `rust:check` exits 0.
+- State gate: S35 4/4, S05 5/5, S40 6/6, S18 5/5, S27 6/6 and S73 1/1. Meranti Yard is pixel-equal on every board it touches.
+- Browser, live preview, 1440x900: 7 demos x 8 stages = 56/56 pages pass. Each page has the right URL, the demo's name, its own data and no Meranti artifact, with 0 page or console errors and `scrollWidth` 1440.
+- Samples person through the tailnet, using a throwaway account that is removed afterwards:
+  - Home shows exactly the 7 cards, with no New project and no Link a folder.
+  - Every card lands on its own `/p/<id>/design` with its own board.
+  - The page makes no 4xx request and logs 0 errors.
+- `npm run e2e:live` no longer exists; it was removed with OpenDesign in `d58d1ab`. Running `tools/e2e/live/od-a2.mjs` directly:
+  - The proof's home check now skips the Demo projects strip, because demos on Home are the owner's rule from 12 Dec.
+  - 11 checks pass.
+  - It then stops on `.ap-live-quote`. S63 (on main) replaced that empty Planning view with the PRD interview, so the proof is stale on main and is not touched by this PR.
 
 ## Not checked
 
