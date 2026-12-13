@@ -173,8 +173,8 @@ const esc = (t: string) => t.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) +
 const signInPage = (message?: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Sign in to Spekin</title>
 <style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;max-width:22rem;margin:4rem auto;padding:0 1.25rem;line-height:1.5}label{display:block;margin:.75rem 0 .25rem;font-size:.9rem}input{box-sizing:border-box;width:100%;padding:.55rem .6rem;font:inherit;border:1px solid #8888;border-radius:6px}button{margin-top:1rem;width:100%;padding:.6rem;font:inherit;border:0;border-radius:6px;background:#1b1d1f;color:#fff;cursor:pointer}p.err{color:#b3261e}small{color:#888}</style></head>
 <body><h1>Sign in to Spekin</h1>${message ? '<p class="err" role="alert">' + esc(message) + '</p>' : ''}
-<form method="post" action="${SIGN_IN}"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="username" required autofocus>
-<label for="passcode">Passcode</label><input id="passcode" name="passcode" type="password" autocomplete="current-password" required><button type="submit">Sign in</button></form>
+<form method="post" action="${SIGN_IN}"><label for="email">E-mail</label><input id="email" aria-label="E-mail" name="email" type="email" autocomplete="username" required autofocus>
+<label for="passcode">Passcode</label><input id="passcode" aria-label="Passcode" name="passcode" type="password" autocomplete="current-password" required><button type="submit">Sign in</button></form>
 <p><small>No passcode? Ask the owner of this Spekin.</small></p></body></html>`;
 
 type Verdict = { go: true } | { go: false; status: 302 | 303 | 401 | 403 | 429; location?: string; cookie?: string | string[]; form?: boolean; message?: string };

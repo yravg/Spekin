@@ -141,7 +141,8 @@ async fn suggest_name_reads_package_json_the_git_remote_and_the_folder() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(names(&body), vec![("notes".into(), "folder".into())]);
 
-    // Not a folder, or not an absolute path: refused the way Link refuses it.
+    // Not a folder, or not an absolute path: no suggestion, and no error in the console (audit F-25).
+    // Link itself still refuses it (links.rs).
     for bad in ["/no/such/folder/anywhere", "relative/path", ""] {
         let (status, body) = json_of(
             client
@@ -152,8 +153,8 @@ async fn suggest_name_reads_package_json_the_git_remote_and_the_folder() {
                 .expect("send"),
         )
         .await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{bad}: {body}");
-        assert_eq!(body["code"], json!("folder_not_found"));
+        assert_eq!(status, StatusCode::OK, "{bad}: {body}");
+        assert_eq!(body["candidates"], json!([]), "{bad}: {body}");
     }
 }
 

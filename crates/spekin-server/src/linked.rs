@@ -808,11 +808,13 @@ pub(crate) async fn suggest_name(
 ) -> Result<Json<NameSuggestion>, ServerError> {
     let path = query.path.trim().to_string();
     let folder = PathBuf::from(&path);
+    // A path still being typed is not an error (audit F-25: every keystroke logged a 422 in the console):
+    // it has no suggestions. Link itself still refuses a path that is not a folder.
     if path.is_empty() || !folder.is_absolute() || !folder.is_dir() {
-        return Err(ServerError::unprocessable(
-            "folder_not_found",
-            format!("`{path}` is not a folder on this computer"),
-        ));
+        return Ok(Json(NameSuggestion {
+            path,
+            candidates: Vec::new(),
+        }));
     }
     let text = |name: &str| {
         let (bytes, _, binary) = read_limited(&folder.join(name));

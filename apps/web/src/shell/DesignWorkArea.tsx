@@ -1,4 +1,5 @@
 import { sampleData } from '../data/source';
+import { keyClick } from '../ui/keyClick';
 const { CTX_DESIGN, FRAMES, MODEL, REQS } = sampleData;
 import type { PillTuple, SampleConflict, SampleFrame } from '../data/source';
 import { useConnection } from '../data/provider';
@@ -37,7 +38,7 @@ function CanvasFrame(props: {
   const { frame, x, y, w, h, selected, draft, pill, onSelect, children } = props;
   const cls = ['sp-fr', selected ? 'sel' : '', draft ? 'draft' : ''].filter(Boolean).join(' ');
   return (
-    <div className={cls} style={{ left: x + 'px', top: y + 'px', width: w + 'px' }} onClick={onSelect}>
+    <div className={cls} style={{ left: x + 'px', top: y + 'px', width: w + 'px' }} onClick={onSelect} {...keyClick(onSelect, 'Select ' + frame.id + ' ' + frame.name)}>
       <div className="sp-frl">
         <b>{frame.id}</b>
         {frame.name}

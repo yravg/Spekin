@@ -59,7 +59,7 @@ function LiveCard(props: {
   return (
     <article className={'int-card' + (gone ? ' gone' : '')} data-project={p.id}>
       <div className="int-thw">
-        <button type="button" className="int-th" data-does={'Opens ' + p.name} data-feature="F126" onClick={onOpen}>
+        <button type="button" className="int-th" aria-label={'Open ' + p.name} data-does={'Opens ' + p.name} data-feature="F126" onClick={onOpen}>
           <ProjectThumb thumb="empty" />
         </button>
         {gone ? (
@@ -244,6 +244,9 @@ export function LiveProjectsHome({
     .sort((a, b) => b.at - a.at)
     .slice(0, 5);
   const deleted = list?.deleted ?? [];
+  // Your projects and the folders linked in place both count (audit F-26).
+  const linkedCount = linked?.length ?? 0;
+  const total = live.length + linkedCount;
   const isFirst = list !== null && (view === 'first' || view === 'home') && live.length === 0;
   const showDeleted = view === 'restore';
   const shown = showDeleted ? deleted : live;
@@ -406,7 +409,7 @@ export function LiveProjectsHome({
             >
               <IntakeIcon name="folder" size={16} />
               Projects
-              {list ? <span className="n">{live.length}</span> : null}
+              {list ? <span className="n">{total}</span> : null}
             </button>
             <div className="int-rl">
               Recent<span>newest first</span>
@@ -526,7 +529,7 @@ export function LiveProjectsHome({
                 <div className="int-strip" data-feature="F124">
                   <div className="int-sh">
                     <b>Recent projects</b>
-                    <IntakeBtn label={'View all ' + live.length} sm cls="plain" does="Opens All projects" feature="F125" onClick={() => setView('all')} />
+                    <IntakeBtn label={'View all ' + total} sm cls="plain" does="Opens All projects" feature="F125" onClick={() => setView('all')} />
                   </div>
                   <div className="int-grid">{live.slice(0, 4).map(card)}</div>
                 </div>
@@ -540,7 +543,10 @@ export function LiveProjectsHome({
                     <p>
                       {showDeleted
                         ? 'Kept for 30 days, each with Restore'
-                        : live.length + (live.length === 1 ? ' project' : ' projects') + ', newest first'}
+                        : live.length +
+                          (live.length === 1 ? ' project' : ' projects') +
+                          (linkedCount ? ' and ' + linkedCount + (linkedCount === 1 ? ' linked folder' : ' linked folders') : '') +
+                          ', newest first'}
                     </p>
                   </div>
                   <span className="sp-fill" />

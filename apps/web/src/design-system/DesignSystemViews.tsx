@@ -2,6 +2,7 @@ import { gapBDesignSystem, type SampleGapBGap } from '../data/source';
 import { Icon } from '../ui/Icon';
 import { Btn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
+import { keyClick } from '../ui/keyClick';
 
 export type DesignSystemState = 'kit' | 'tokens' | 'gap' | 'register' | 'reuse' | 'policy';
 export type GapStatusFilter = 'all' | 'open' | 'proposal' | 'closed';
@@ -57,6 +58,7 @@ export function KitView(props: { onChangeKit: () => void; onOpenGap: () => void 
                   key={p[0]}
                   className={p[3] === 'gap' ? 'gpb-pick gap' : 'gpb-pick'}
                   onClick={p[3] === 'gap' ? onOpenGap : undefined}
+                  {...keyClick(p[3] === 'gap' ? onOpenGap : undefined)}
                 >
                   <code>{p[0]}</code>
                   <span>

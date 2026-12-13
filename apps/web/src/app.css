@@ -460,3 +460,13 @@ button.mod-agr.mod-live:disabled { cursor: default; }
 .ap-demo-badge b { padding: 1px 8px; border-radius: var(--r-chip); background: var(--warn-ink); color: var(--on-ink); }
 .ap-demo-badge span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap-live-name { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font-family: var(--font); font-size: var(--t13); }
+/* Audit F-17: S02 sign-in and the legal pages on a phone. The boards draw them at desktop width only; below 720 px the
+   hero and the card stack, and the card takes the screen's width instead of a fixed 440 px. */
+@media (max-width: 719px) {
+  .gpa-pb { flex-direction: column; gap: var(--s3); padding: var(--s2); }
+  .gpa-hero { padding-top: 0; }
+  .gpa-hero h1 { font-size: var(--t26); }
+  .gpa-card { width: 100%; padding: var(--s3) var(--s2); }
+  .gpa-legal { flex-direction: column; padding: var(--s1) var(--s2) var(--s3); }
+  .gpa-ph { padding: 0 var(--s2); }
+}

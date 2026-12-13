@@ -59,7 +59,7 @@ const rows = () => [...container.querySelectorAll('[data-agent]')].map((r) => [r
 const text = () => container.textContent ?? '';
 
 describe('S36 Local CLI in live mode (OD-A1)', () => {
-  it('lists the detected agents, found ones first, with version, path and sign-in state', async () => {
+  it('lists the detected agents, found ones first, with version and sign-in state, never the install path', async () => {
     await draw(live);
     expect(rows().map(([id, found]) => [id, found])).toEqual([
       ['claude', 'yes'],
@@ -69,7 +69,8 @@ describe('S36 Local CLI in live mode (OD-A1)', () => {
     const [claude, cursor, codex] = rows().map((r) => r[2]);
     expect(claude).toContain('2.1.332 (Claude Code)');
     expect(claude).toContain('Signed in');
-    expect(claude).toContain('/opt/bin/claude');
+    // Audit F-24: no install path on the page.
+    expect(text()).not.toContain('/opt/bin');
     expect(cursor).toContain('Needs a sign-in');
     expect(codex).toContain('Not found on this computer');
     expect(text()).toContain('2 of 3 found');

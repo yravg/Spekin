@@ -38,6 +38,14 @@ export function ArtifactTabs(props: {
           data-does={'Shows ' + name + ' in the work area; tabs are artifacts, not stages'}
           data-feature="F104"
           onClick={() => onSelect(name)}
+          // The close mark sits inside the tab, so the keyboard closes a tab with Delete (audit F-22).
+          onKeyDown={(e) => {
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+              e.preventDefault();
+              onClose(name);
+            }
+          }}
+          aria-keyshortcuts="Delete"
         >
           <Icon name={icon} size={14} />
           {name}

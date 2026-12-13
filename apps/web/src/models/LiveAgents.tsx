@@ -31,7 +31,8 @@ function AgentRow({ agent, picked, onPick }: { agent: AgentInfo; picked: boolean
   const dot = !agent.available ? 'ring' : agent.authStatus === 'ok' ? 'ok' : agent.authStatus === 'missing' ? 'warn' : 'half';
   const about = !agent.available
     ? 'Not found on this computer'
-    : SIGN_IN[agent.authStatus ?? 'unknown'] + (agent.path ? ' · ' + agent.path : '');
+    : // The install path stays off the page (audit F-24): anyone signed in on the tailnet can read it.
+      SIGN_IN[agent.authStatus ?? 'unknown'];
   const blocked = !agent.available || agent.authStatus === 'missing';
   const does = !agent.available
     ? agent.name + ' is not found on this computer, so it cannot be used'

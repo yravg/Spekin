@@ -176,6 +176,7 @@ export function ProjectCard(props: {
         <button
           type="button"
           className="int-th"
+          aria-label={'Open ' + p.name}
           data-does={'Opens ' + p.name + ' at ' + p.now + '; its tabs, zoom and selection come back'}
           data-feature="F126"
           onClick={() => onOpen(p.id)}
