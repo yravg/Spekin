@@ -6,7 +6,7 @@ import { DeploymentSummaryCard } from '../stages/RealStageViews';
 import { BoardsPart, ModulesPart, PlansPart, SpecPart, allStageFiles } from './StageParts';
 import { useStageLayout } from './StageLayout';
 import { AboutStage, StageMain } from './StageMain';
-import { STAGE_PART_TAB, type StageView } from './stage-data';
+import { branchLabel, STAGE_PART_TAB, type StageView } from './stage-data';
 
 /** The stage's own part (F723-F734) over the project's files, the same component for every type. */
 export function StagePart({ view }: { view: StageView }) {
@@ -30,7 +30,8 @@ export function StagePart({ view }: { view: StageView }) {
           mergesSub="commits not pushed"
           linked={Boolean(view.path)}
           folderText={view.path || 'No folder linked'}
-          folderSub={view.git ? view.git.branch : 'No git'}
+          {...(view.path ? { folderPath: view.path } : {})}
+          folderSub={view.git ? branchLabel(view.git) : 'No git'}
         />
       </div>
     );

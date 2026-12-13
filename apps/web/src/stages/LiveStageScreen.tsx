@@ -635,7 +635,8 @@ export function LiveDeploymentStage({
         onSubmit={(text) => chat.send(text)}
         onResend={(text) => void chat.send(text)}
       />
-      <StageHost label="Deployment" primary={{ label: 'Deployment', icon: 'globe', feature: 'F734' }}>
+      {/* Its own tab is Releases (status, releases, push); the shared part beside it is Deployment (Aside re-test, 14 Dec). */}
+      <StageHost label="Deployment" primary={{ label: 'Releases', icon: 'flag', feature: 'F734' }}>
         {banner}
         <div className="rea">
           {folderMissing && detail ? (

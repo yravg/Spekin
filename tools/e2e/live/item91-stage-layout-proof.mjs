@@ -62,6 +62,8 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
           unlink: [...document.querySelectorAll('[data-feature="F722"] button')].some((b) => b.textContent.trim() === 'Unlink'),
           linked: Boolean(document.querySelector('.spk-path code')),
           shared: Boolean(document.querySelector('[data-source] .spk-stage-main')),
+          // Each view tab has its own name (no "Deployment | Deployment").
+          tabNames: [...document.querySelectorAll('[data-source] .spk-stage-main .sp-tabs [role="tab"]')].map((t) => t.textContent.replace(/\d+$/, '').trim()),
           // One left column on every type: the stage chat holding About this stage (F720), above the work at 390.
           column: Boolean(document.querySelector('[data-source] .sp-chat [data-feature="F720"]')),
           columnFirst: (() => {
@@ -86,6 +88,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
       if (!phoneOwn && m.missing.length) fail(`${tag}: missing parts ${m.missing.join(', ')}`);
       if (!phoneOwn && t.kind === 'linked' && !m.refresh) fail(`${tag}: no Refresh / Unlink (F722)`);
       if (!phoneOwn && !m.shared) fail(`${tag}: not the shared stage view (no .spk-stage-main)`);
+      if (new Set(m.tabNames).size !== m.tabNames.length) fail(`${tag}: two view tabs share a name: ${m.tabNames.join(' | ')}`);
       if (!phoneOwn && !m.column) fail(`${tag}: the left column is not the stage chat with About (F720)`);
       if (!phoneOwn && !m.columnFirst) fail(`${tag}: the left column is not before the work`);
       if (!phoneOwn && t.kind !== 'demo' && m.linked && !m.unlink) fail(`${tag}: a folder is linked but there is no Unlink (F722)`);
@@ -104,6 +107,24 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
       await page.waitForSelector('[data-feature="F716"]', { timeout: 10000 }).catch(() => fail(`${w} ${t.kind}: viewer F716 did not open`));
     } else if (t.kind !== 'native') fail(`${w} ${t.kind}: no file in the Files tab`);
     checked++;
+    // 08 Deployment's status card: the folder path on one line with an ellipsis, the whole path as its tooltip, the branch under it.
+    if (t.kind !== 'demo') {
+      await page.goto(base + t.url('deploy') + (t.url('deploy').includes('?') ? '&' : '?') + 'tab=part', { waitUntil: 'networkidle' });
+      await page.waitForTimeout(300);
+      const card = await page.evaluate(() => {
+        const c = document.querySelector('.rea-kv code.rea-path');
+        if (!c) return null;
+        const r = c.getBoundingClientRect();
+        return { title: c.getAttribute('title'), text: c.textContent, height: r.height, line: parseFloat(getComputedStyle(c).lineHeight) || 16, sub: c.closest('.rea-kv')?.querySelector('em')?.textContent ?? '' };
+      });
+      if (!card) fail(`${w} ${t.kind}: 08 Deployment status card has no folder path cell`);
+      else {
+        if (card.title !== card.text) fail(`${w} ${t.kind}: the folder path has no full-path tooltip`);
+        if (card.height > card.line * 1.5) fail(`${w} ${t.kind}: the folder path wraps (${card.height}px)`);
+        if (!card.sub.trim() || card.sub.trim() === 'No git') fail(`${w} ${t.kind}: no branch under the folder path (${card.sub})`);
+      }
+      checked++;
+    }
     // Unlink asks first, the same on native and linked: open the confirm, press Keep, nothing changes.
     if (t.kind !== 'demo') {
       await page.goto(base + t.url('frontend'), { waitUntil: 'networkidle' });
