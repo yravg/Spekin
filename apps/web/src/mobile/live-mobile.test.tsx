@@ -208,7 +208,7 @@ describe('a real project on a phone', () => {
     const f = await draw('/p/p-1/design');
     await click(q('[data-frame="index.html"] button.go'));
     const preview = q<HTMLIFrameElement>('.mod-pvw iframe')!;
-    expect([preview.getAttribute('sandbox'), preview.getAttribute('src')]).toEqual(['allow-scripts', frame.src]);
+    expect([preview.getAttribute('sandbox'), preview.getAttribute('src')]).toEqual(['allow-scripts', frame.src + (frame.src.includes('?') ? '&' : '?') + 'spkPageSize=1']);
     await click(named('Send a change'));
     expect(q('[role="dialog"][aria-label="Design chat"] .sp-chat')).toBeTruthy();
     await type('Make the heading bigger');
@@ -333,6 +333,19 @@ describe('the other review controls on a phone', () => {
     await draw('/p/p-1/design', f);
     await click(named('Apply'));
     expect(f.work.apply).toHaveBeenCalledWith('index.html');
+  });
+
+  it('lists the uploaded images under the frames, and opens one with its path (finding 14)', async () => {
+    const f = fakes();
+    f.chats.set({ images: [{ path: 'before/review-board.png', name: 'review-board.png', folder: 'before', size: 2048, mtime: 3 }] });
+    await draw('/p/p-1/design', f);
+    const tile = q('.mod-pb .ap-live-images.in-list .ap-live-image')!;
+    expect(tile.getAttribute('data-image')).toBe('before/review-board.png');
+    expect(tile.querySelector('.fd')?.textContent).toBe('before/');
+    await click(tile);
+    const view = document.body.querySelector('[role="dialog"][aria-label="Image before/review-board.png"]');
+    expect(view?.querySelector('code')?.textContent).toBe('before/review-board.png');
+    expect(unexplained()).toEqual([]);
   });
 
   it('searches and filters the frame list', async () => {

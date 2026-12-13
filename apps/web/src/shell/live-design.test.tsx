@@ -208,7 +208,7 @@ describe('the frames', () => {
       expect(iframe.getAttribute('sandbox')).toBe('allow-scripts');
     }
     expect(frames[0]!.querySelector('.r')?.textContent).toBe('r2');
-    expect(frames[0]!.querySelector('iframe')!.getAttribute('src')).toBe('/od/preview/index.html?v=5');
+    expect(frames[0]!.querySelector('iframe')!.getAttribute('src')).toBe('/od/preview/index.html?v=5&spkPageSize=1');
     expect(text()).not.toMatch(/Accepted/);
   });
 
@@ -218,7 +218,7 @@ describe('the frames', () => {
     await click(button('Select About'));
     await click(button('Preview'));
     const preview = q<HTMLIFrameElement>('.ap-live-preview iframe')!;
-    expect(preview.getAttribute('src')).toBe('/od/preview/pages/about.html?v=6');
+    expect(preview.getAttribute('src')).toBe('/od/preview/pages/about.html?v=6&spkPageSize=1');
     expect(preview.getAttribute('sandbox')).toBe('allow-scripts');
     await click(button('Document'));
     expect(source).toHaveBeenCalledWith('pages/about.html');
@@ -228,12 +228,109 @@ describe('the frames', () => {
     expect(container.querySelectorAll('.can-fr')).toHaveLength(2);
   });
 
+  it('draws each thumbnail as tall as its page says, only from its own frame (finding 8)', async () => {
+    await draw(fake().chat);
+    const [first, second] = [...container.querySelectorAll<HTMLElement>('.can-fr')];
+    const page = first!.querySelector('iframe')!;
+    const tell = (data: unknown, source: Window | null) => act(async () => void window.dispatchEvent(new MessageEvent('message', { data, source })));
+    expect(first!.getAttribute('data-page-height')).toBe('900');
+    // Another window's word does not count.
+    await tell({ type: 'spk:page-size', height: 3600 }, window);
+    expect(first!.getAttribute('data-page-height')).toBe('900');
+    await tell({ type: 'spk:page-size', height: 3600 }, page.contentWindow);
+    expect(first!.getAttribute('data-page-height')).toBe('3600');
+    expect(first!.querySelector<HTMLElement>('.can-fb')!.style.height).toBe('900px');
+    expect(page.style.height).toBe('3600px');
+    expect(second!.getAttribute('data-page-height')).toBe('900');
+    // Eight screens at most; never less than one; other messages are ignored.
+    await tell({ type: 'spk:page-size', height: 1e9 }, page.contentWindow);
+    expect(first!.getAttribute('data-page-height')).toBe('7200');
+    await tell({ type: 'spk:page-size', height: 10 }, page.contentWindow);
+    expect(first!.getAttribute('data-page-height')).toBe('900');
+    await tell({ type: 'other', height: 2000 }, page.contentWindow);
+    expect(first!.getAttribute('data-page-height')).toBe('900');
+  });
+
+  it('fits a 1280 px page to a narrower Preview, as tall as the page, with a 100 % choice (finding 7)', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const room = (name: string, size: number) =>
+      function (this: HTMLElement) {
+        return this.classList.contains(name) ? size : 0;
+      };
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(room('ap-live-scroll', 960));
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(room('ap-live-scroll', 600));
+    try {
+      await draw(fake().chat);
+      await click(button('Preview'));
+      const preview = q<HTMLIFrameElement>('.ap-live-preview iframe')!;
+      expect(q('.ap-live-preview')!.getAttribute('data-scale')).toBe('0.7500');
+      expect(preview.style.width).toBe('1280px');
+      expect(preview.style.height).toBe('800px');
+      expect(preview.style.transform).toBe('scale(0.75)');
+      expect(q<HTMLElement>('.ap-live-sizer')!.style.width).toBe('960px');
+      // The page says it is 2400 px tall: the frame takes all of it, so the page never scrolls inside.
+      await act(async () => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'spk:page-size', height: 2400, width: 1280, view: 1280 }, source: preview.contentWindow })));
+      expect(preview.style.height).toBe('2400px');
+      expect(q<HTMLElement>('.ap-live-sizer')!.style.height).toBe('1800px');
+      expect(q('.ap-live-preview')!.getAttribute('data-page-width')).toBe('1280');
+      // 100 %: the page at its own size; the work area scrolls sideways.
+      await click(button('100 %'));
+      expect(q('.ap-live-preview')!.getAttribute('data-scale')).toBe('1.0000');
+      expect(preview.style.transform).toBe('');
+      expect(q<HTMLElement>('.ap-live-sizer')!.style.width).toBe('1280px');
+      await click(button('Fit width'));
+      expect(preview.style.transform).toBe('scale(0.75)');
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('lists the uploaded images of the project under the board, and opens one with its path to copy (finding 14)', async () => {
+    const images = [
+      { path: 'before/review-board.png', name: 'review-board.png', folder: 'before', size: 2048, mtime: 3 },
+      { path: 'logo.png', name: 'logo.png', folder: '', size: 512, mtime: 4 },
+    ];
+    await draw(fake({ ...idle, images }).chat);
+    const tiles = [...container.querySelectorAll('.ap-live-image')];
+    expect(tiles.map((t) => t.getAttribute('data-image'))).toEqual(['before/review-board.png', 'logo.png']);
+    expect(tiles[0]!.querySelector('.fd')?.textContent).toBe('before/');
+    expect(tiles[1]!.querySelector('.fd')?.textContent).toBe('project top');
+    expect(tiles[0]!.querySelector('img')!.getAttribute('src')).toBe('/od/api/projects/p-1/raw/before/review-board.png?v=3');
+    // Images are not frames.
+    expect(container.querySelectorAll('.can-fr')).toHaveLength(2);
+    await click(button('Open image before/review-board.png'));
+    // The viewer sits over the whole window, outside the board.
+    const view = document.body.querySelector('[role="dialog"][aria-label="Image before/review-board.png"]')!;
+    const inView = (label: string) => [...view.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+    expect(view.querySelector('code')?.textContent).toBe('before/review-board.png');
+    const copy = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: copy, configurable: true });
+    await click(inView('Copy path'));
+    expect(copy).toHaveBeenCalledWith('copy');
+    expect(inView('Path copied')).toBeTruthy();
+    await click(inView('Close'));
+    expect(document.body.querySelector('.ap-live-imgview')).toBeNull();
+  });
+
+  it('shows no image section when the project has none', async () => {
+    await draw(fake().chat);
+    expect(q('.ap-live-images')).toBeNull();
+  });
+
   it('a changed file shows its new version', async () => {
     const { chat, change } = fake();
     await draw(chat);
     await change({ frames: [{ ...idle.frames[0]!, mtime: 9, revision: 3, src: '/od/preview/index.html?v=9' }] });
     expect(q('.can-fr .r')?.textContent).toBe('r3');
-    expect(q('.can-fr iframe')?.getAttribute('src')).toBe('/od/preview/index.html?v=9');
+    expect(q('.can-fr iframe')?.getAttribute('src')).toBe('/od/preview/index.html?v=9&spkPageSize=1');
   });
 
   it('says there is nothing yet, and when the conversation cannot be read', async () => {

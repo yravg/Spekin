@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { takeAutoSend, type ChatFrame, type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
+import { takeAutoSend, type ChatFrame, type ChatImage, type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
 import { frameWork, type FrameWork, type PendingEdit } from '../data/frame-edit';
 import { frameReview, type FrameReview } from '../data/frame-review';
 import type { LiveProject } from '../data/live';
@@ -13,10 +13,11 @@ import { Icon } from '../ui/Icon';
 import { Markdown } from '../ui/Markdown';
 import { Pill } from '../ui/Pill';
 import { ChatPanel } from './ChatPanel';
-import { CELL, PAGE, SANDBOX, ZOOM } from './live-frame';
+import { CELL, PAGE, SANDBOX, ZOOM, pageHeight, sizedSrc } from './live-frame';
 import { LivePreview } from './LiveElement';
 import { LiveReview } from './LiveReview';
 import { LiveTakes } from './LiveTakes';
+import { ProjectImages } from './ProjectImages';
 import { ViewSwitch } from './ViewSwitch';
 import { scopeTurns } from './chat-scope';
 
@@ -156,6 +157,8 @@ export function Pending({ edit, busy, running, onApply, onDismiss }: { edit: Pen
 
 function Frames({
   frames,
+  images,
+  projectId,
   accepted,
   takes,
   selected,
@@ -164,6 +167,8 @@ function Frames({
   onTakes,
 }: {
   frames: ChatFrame[];
+  images: ChatImage[];
+  projectId: string;
   accepted: Accepted;
   takes: Map<string, number>;
   selected: string;
@@ -182,16 +187,43 @@ function Frames({
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const rows = Math.ceil(frames.length / columns);
+  // Each page says how tall it is, so its thumbnail shows the whole page (finding 8). A height
+  // counts only from that frame's own window, and only for the address it was sent for.
+  const pages = useRef(new Map<string, HTMLIFrameElement>());
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const heard = (e: MessageEvent) => {
+      const height = pageHeight(e.data);
+      if (height === null) return;
+      for (const [src, page] of pages.current) {
+        if (page.contentWindow && e.source === page.contentWindow) {
+          setHeights((had) => (had[src] === height ? had : { ...had, [src]: height }));
+          return;
+        }
+      }
+    };
+    window.addEventListener('message', heard);
+    return () => window.removeEventListener('message', heard);
+  }, []);
+  const pageH = (f: ChatFrame) => heights[f.src] ?? PAGE.h;
+  // A row is as tall as its tallest frame.
+  const tops: number[] = [];
+  let top = GAP.top;
+  for (let i = 0; i < frames.length; i += columns) {
+    const row = frames.slice(i, i + columns);
+    row.forEach(() => tops.push(top));
+    top += Math.round(Math.max(...row.map(pageH)) * ZOOM) + GAP.head + GAP.y;
+  }
   return (
     <div className="ap-live-frames" ref={box}>
-      <div className="can-world" style={{ minHeight: GAP.top + rows * (CELL.h + GAP.head + GAP.y) + 'px' }}>
+      <div className="can-world" style={{ minHeight: top + 'px' }}>
         {frames.map((f, i) => (
           <div
             key={f.path}
             className={'can-fr draft' + (f.path === selected ? ' sel' : '')}
             data-frame={f.path}
-            style={{ left: GAP.left + (i % columns) * (CELL.w + GAP.x) + 'px', top: GAP.top + Math.floor(i / columns) * (CELL.h + GAP.head + GAP.y) + 'px', width: CELL.w + 'px' }}
+            data-page-height={pageH(f)}
+            style={{ left: GAP.left + (i % columns) * (CELL.w + GAP.x) + 'px', top: tops[i] + 'px', width: CELL.w + 'px' }}
           >
             <div className="can-fh">
               <b>{f.title}</b>
@@ -207,8 +239,20 @@ function Frames({
               ) : null}
               <IconBtn icon="eye" label={'Open ' + f.title} sm does={'Opens ' + f.path + ' in the Preview view'} feature="F105" onClick={() => onOpen(f.path)} />
             </div>
-            <div className="can-fb" style={{ width: CELL.w + 'px', height: CELL.h + 'px' }}>
-              <iframe key={f.src} className="ap-live-page" title={'Preview of ' + f.title} sandbox={SANDBOX} src={f.src} tabIndex={-1} style={{ width: PAGE.w + 'px', height: PAGE.h + 'px', transform: 'scale(' + ZOOM + ')' }} />
+            <div className="can-fb" style={{ width: CELL.w + 'px', height: Math.round(pageH(f) * ZOOM) + 'px' }}>
+              <iframe
+                key={f.src}
+                ref={(page) => {
+                  if (page) pages.current.set(f.src, page);
+                  else pages.current.delete(f.src);
+                }}
+                className="ap-live-page"
+                title={'Preview of ' + f.title}
+                sandbox={SANDBOX}
+                src={sizedSrc(f.src)}
+                tabIndex={-1}
+                style={{ width: PAGE.w + 'px', height: pageH(f) + 'px', transform: 'scale(' + ZOOM + ')' }}
+              />
               <button
                 type="button"
                 className="ap-live-hit"
@@ -223,6 +267,7 @@ function Frames({
           </div>
         ))}
       </div>
+      {images.length ? <ProjectImages images={images} projectId={projectId} /> : null}
     </div>
   );
 }
@@ -432,6 +477,13 @@ export function LiveDesign({
     setPicking(false);
     setTakesOpen(true);
   };
+  // The frame picker is one row that scrolls sideways (finding 13); the chosen frame stays in view.
+  const pickRow = useRef<HTMLDivElement>(null);
+  const pickedPath = frame?.path;
+  useEffect(() => {
+    const on = pickRow.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on && typeof on.scrollIntoView === 'function') on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [pickedPath, view, takesOpen]);
   const accepted = useAccepted(state.frames, reviewed.view.frames, read);
   const acceptedNow = state.frames.filter((f) => accepted[f.path]?.current).length;
   const takes = new Map<string, number>();
@@ -532,7 +584,7 @@ export function LiveDesign({
           </div>
         ) : null}
         {(view !== 'Canvas' || takesOpen) && state.frames.length > 1 ? (
-          <div className="ap-live-pick" role="group" aria-label="Frame">
+          <div className="ap-live-pick" role="group" aria-label="Frame" ref={pickRow}>
             {state.frames.map((f) => (
               <button
                 key={f.path}
@@ -563,8 +615,8 @@ export function LiveDesign({
               <div className="sp-cvt">
                 Design frames<span>{boardLine}</span>
               </div>
-              {frame ? (
-                <Frames frames={state.frames} accepted={accepted} takes={takes} selected={frame.path} onSelect={setPicked} onOpen={open} onTakes={openTakes} />
+              {frame || state.images?.length ? (
+                <Frames frames={state.frames} images={state.images ?? []} projectId={project.id} accepted={accepted} takes={takes} selected={frame?.path ?? ''} onSelect={setPicked} onOpen={open} onTakes={openTakes} />
               ) : (
                 <div className="ap-live-none">
                   <b>No frames yet.</b>

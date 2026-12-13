@@ -236,6 +236,58 @@ fn safe_title(text: &str) -> String {
     safe.trim_matches(is_js_space).to_owned()
 }
 
+/// Spekin's own script (not the engine's): it tells the board how tall the page is, so a frame
+/// thumbnail shows the whole page, not its first 900 px (finding 8, 13 Dec 2026). It only posts
+/// one number to the parent; the page stays sandboxed with no origin.
+const PAGE_SIZE: &str = include_str!("page-size.html");
+const PAGE_SIZE_MARKER: &str = "data-spk-page-size";
+
+/// The page with the page-size script at the top of its head.
+pub(crate) fn with_page_size(page: String) -> String {
+    after_head_open(page, PAGE_SIZE_MARKER, PAGE_SIZE)
+}
+
+/// Named references a page title often has that the engine's table does not.
+const TITLE_MARKS: [(&str, &str); 7] = [
+    ("&middot;", "\u{b7}"),
+    ("&nbsp;", " "),
+    ("&bull;", "\u{2022}"),
+    ("&laquo;", "\u{ab}"),
+    ("&raquo;", "\u{bb}"),
+    ("&rarr;", "\u{2192}"),
+    ("&larr;", "\u{2190}"),
+];
+
+/// The most characters of a page title a frame shows.
+const MOST_TITLE_CHARS: usize = 120;
+
+/// The text of a page's own `<title>` in its head, decoded and on one line, for the frame's
+/// name on the Design board (finding 9, 13 Dec 2026). `None` when the page has none, or an
+/// empty one: the board then shows the file name.
+pub(crate) fn page_title(page: &str) -> Option<String> {
+    let limit = html::find_tag(page, Tag::HeadClose)
+        .or_else(|| html::find_tag(page, Tag::BodyOpen))
+        .unwrap_or(page.len());
+    let (start, content, content_end, _) = html::title_range(page)?;
+    if start >= limit {
+        return None;
+    }
+    let text = decode_title(page.get(content..content_end)?);
+    // The engine's table leaves out a few marks titles often use; they are read here only.
+    let text = TITLE_MARKS
+        .iter()
+        .fold(text, |text, (name, mark)| text.replace(name, mark));
+    let line = text
+        .split(|c: char| c.is_whitespace() || is_js_space(c))
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if line.is_empty() {
+        return None;
+    }
+    Some(line.chars().take(MOST_TITLE_CHARS).collect())
+}
+
 /// Rewrite the head's own `<title>`.
 fn sanitize_title(page: String) -> String {
     let limit = html::find_tag(&page, Tag::HeadClose)
