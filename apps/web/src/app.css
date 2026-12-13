@@ -545,7 +545,7 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-row { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .ap-rv-tag { display: inline-block; padding: 1px 6px; border-radius: var(--r-chip); font-family: var(--mono); font-size: var(--t11); }
 .ap-rv-tag.new { background: var(--mk-new); color: var(--mk-new-ink); }
-.ap-rv-tag.partial { color: var(--mk-part); box-shadow: inset 0 0 0 1px var(--mk-part); }
+.ap-rv-tag.partial { color: var(--mk-new-soft-ink); box-shadow: inset 0 0 0 1px var(--mk-part); }
 .ap-rv-tag.nt { background: var(--mk-note); color: var(--on-ink); }
 .ap-rv-lost { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: var(--r-input); box-shadow: inset 0 0 0 1px var(--mk-part); font-size: var(--t12); }
 .ap-rv-layer { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
@@ -557,7 +557,7 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-mark-at { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 4px; }
 .ap-rv-mark-at .ap-rv-pin { position: static; transform: none; padding: 2px 8px; border-radius: var(--r-chip); font-family: var(--mono); font-size: var(--t11); white-space: nowrap; }
 .ap-rv-pin.mk.new { background: var(--mk-new); color: var(--mk-new-ink); }
-.ap-rv-pin.mk.partial { background: var(--surface); color: var(--mk-part); box-shadow: inset 0 0 0 1.5px var(--mk-part); }
+.ap-rv-pin.mk.partial { background: var(--surface); color: var(--mk-new-soft-ink); box-shadow: inset 0 0 0 1.5px var(--mk-part); }
 .ap-rv-pin.mk.note { background: var(--mk-note); color: var(--on-ink); }
 .ap-rv-more { padding: 2px 6px; border-radius: 10px; background: var(--ink); color: var(--on-ink); font-size: var(--t11); font-weight: 600; }
 .ap-rv-at { position: absolute; z-index: 3; }
@@ -592,7 +592,7 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-count.mk { box-shadow: inset 0 0 0 1px var(--mk-part); color: var(--mk-new-soft-ink); background: var(--mk-new-soft); }
 .ap-rv-bubble { position: absolute; transform: translate(-50%, -50%); min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; display: grid; place-items: center; font-size: var(--t11); font-weight: 600; background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-1); }
 .ap-rv-bubble.new { background: var(--mk-new); color: var(--mk-new-ink); }
-.ap-rv-bubble.partial { background: var(--surface); color: var(--mk-part); box-shadow: inset 0 0 0 1.5px var(--mk-part); }
+.ap-rv-bubble.partial { background: var(--surface); color: var(--mk-new-soft-ink); box-shadow: inset 0 0 0 1.5px var(--mk-part); }
 .ap-rv-bubble.note { background: var(--mk-note); color: var(--on-ink); }
 .ap-rv-health { position: absolute; z-index: 3; left: 6px; top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
 .can-fh > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

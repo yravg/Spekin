@@ -120,7 +120,13 @@ async function check(p, name, extra = async () => true) {
     const overlap = pv && side ? Math.max(0, Math.min(pv.right, side.right) - Math.max(pv.left, side.left)) * Math.max(0, Math.min(pv.bottom, side.bottom) - Math.max(pv.top, side.top)) : 0;
     const clipped = [...document.querySelectorAll(".can-fh")].filter((h) => h.scrollWidth > h.clientWidth + 1).length;
     // WCAG contrast of every Item 94 text: 4.5:1, or 3:1 for bold text of 14 px and up.
-    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+    // rgb(…)/rgba(…) in 0-255, or color(srgb r g b / a) in 0-1 (what color-mix resolves to).
+    const rgb = (c) => {
+      const n = (c.match(/[\d.]+/g) || []).map(Number);
+      if (!c.startsWith("color(")) return n;
+      return [n[0] * 255, n[1] * 255, n[2] * 255, ...(n.length > 3 ? [n[3]] : [])];
+    };
+    const over = (fg, bg) => (fg.length > 3 && fg[3] < 1 ? [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3])) : fg);
     const lum = ([r, g, b]) => {
       const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
       return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
@@ -138,7 +144,8 @@ async function check(p, name, extra = async () => true) {
       if (!own || !el.getClientRects().length) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
-      const a = lum(rgb(cs.color)), b = lum(bgOf(el));
+      const back = bgOf(el);
+      const a = lum(over(rgb(cs.color), back)), b = lum(back);
       const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       const big = parseFloat(cs.fontSize) >= 18.66 || (parseFloat(cs.fontSize) >= 14 && Number(cs.fontWeight) >= 700);
       if (ratio < (big ? 3 : 4.5)) low.push(el.className + " " + ratio.toFixed(2) + ' "' + el.textContent.trim().slice(0, 20) + '"');
