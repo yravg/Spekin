@@ -420,3 +420,29 @@ describe('Phone (rule 5)', () => {
     expect(q<HTMLImageElement>('.ap-rv-phone-before')!.alt).toBe('Before: before/03-design.png');
   });
 });
+
+describe('S74 on the board and S73 Compare', () => {
+  it('On the board: the Marks toggle on Canvas shows n marks on heads and grouped counts on thumbnails', async () => {
+    const w = world({ marks: [mark('m1', 'new', 'F686'), mark('m2', 'new', 'F687'), mark('m3', 'partial', 'F690')] });
+    await draw(w);
+    expect(q('.ap-rv-count.mk')).toBeNull();
+    await click(button('◈ Marks'));
+    expect(q('.can-fr[data-frame="03-design.html"] .ap-rv-count.mk')!.textContent).toBe('3 marks');
+    expect(q('.can-fr[data-frame="03-design.html"] .ap-rv-bubble')!.textContent).toBe('+3');
+  });
+
+  it('Compare: the pair Before (an image) is a side; View r2 starts Compare at r2', async () => {
+    const pair: FramePair = { id: 'p1', after: '03-design.html', before: { kind: 'image', path: 'before/03-design.png' }, labels: { before: 'Today', after: 'With' }, after_rev_at_pair: 3, before_rev_at_pair: null, made_by: 'owner', made_at: 1 };
+    const w = world({ pairs: [pair], threads: [thread('t1', 2, 'open', 'Old')] });
+    await draw(w);
+    await click(container.querySelector('[aria-label="Open 03-design.html"]'));
+    await click(button('Compare'));
+    expect(q<HTMLSelectElement>('select[aria-label="Left side"]')!.value).toBe('p:before');
+    expect(q<HTMLImageElement>('.ap-rv-cmp-img')!.alt).toBe('Before: before/03-design.png');
+    expect(text()).toContain('An image side has no lines to compare.');
+    await click(button('Preview'));
+    await click(button('✉ Comments 1'));
+    await click(button('View r2'));
+    expect(q<HTMLSelectElement>('select[aria-label="Left side"]')!.value).toBe('a:2');
+  });
+});

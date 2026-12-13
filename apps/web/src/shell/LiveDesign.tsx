@@ -4,7 +4,7 @@ import { takeAutoSend, type ChatFrame, type ChatImage, type ChatProblem, type Ch
 import { frameWork, type FrameWork, type PendingEdit } from '../data/frame-edit';
 import { frameReview, type FrameReview } from '../data/frame-review';
 import type { LiveProject } from '../data/live';
-import { carryPlan, finds, frameNotes, pairHealth, writeAccess, type Anchor, type FrameNotes, type FramePair } from '../data/frame-notes';
+import { carryPlan, finds, frameNotes, pairHealth, writeAccess, type Anchor, type FrameNotes, type FramePair, type Mark } from '../data/frame-notes';
 import { odRawUrl, odRunClient } from '../data/od-run';
 import { takeName } from '../data/takes';
 import { useWorkspace } from '../state/workspace';
@@ -16,8 +16,8 @@ import { Pill } from '../ui/Pill';
 import { ChatPanel } from './ChatPanel';
 import { CELL, PAGE, SANDBOX, ZOOM, pageHeight, sizedSrc } from './live-frame';
 import { LivePreview, type PinPlace } from './LiveElement';
-import { CommentsPane, MarksPane, NewMark, OpenCount, PairDialog, PairSwitch, PinLayer } from './LiveFrameNotes';
-import { LiveReview } from './LiveReview';
+import { BoardMarks, CommentsPane, MarksPane, NewMark, OpenCount, PairDialog, PairSwitch, PinLayer } from './LiveFrameNotes';
+import { LiveReview, type PairBefore } from './LiveReview';
 import { LiveTakes } from './LiveTakes';
 import { ProjectImages } from './ProjectImages';
 import { ViewSwitch } from './ViewSwitch';
@@ -37,6 +37,9 @@ export type Accepted = Record<string, { n: number; current: boolean }>;
 /** What the board shows of Item 94 on each frame head: open threads (F710) and pairs (S73). */
 interface BoardNotes {
   canWrite: boolean;
+  /** S74: the marks layer is on; heads show "n marks" and thumbnails grouped counts. */
+  marksOn: boolean;
+  marks: (path: string) => Mark[];
   open: (path: string) => number;
   all: (path: string) => number;
   pairOf: (path: string) => FramePair | undefined;
@@ -261,6 +264,11 @@ function Frames({
                 </button>
               ) : null}
               <OpenCount open={notes.open(f.path)} all={notes.all(f.path)} />
+              {notes.marksOn && notes.marks(f.path).length ? (
+                <span className="ap-rv-count mk" data-feature="F703">
+                  {notes.marks(f.path).length} marks
+                </span>
+              ) : null}
               <span className="can-fill" />
               {takes.get(f.path) ? (
                 <button type="button" className="sp-btn ghost sm" aria-label={'Open takes of ' + f.title} data-does={'Shows the takes of ' + f.path + ' beside its current draft'} data-feature="F201" onClick={() => onTakes(f.path)}>
@@ -271,6 +279,7 @@ function Frames({
             </div>
             <div className="can-fb" style={{ width: CELL.w + 'px', height: Math.round(pageH(f) * ZOOM) + 'px' }}>
               {notes.pairOf(f.path) && notes.side(f.path) === 'before' ? notes.before(f.path) : null}
+              {notes.marksOn ? <BoardMarks marks={notes.marks(f.path)} w={CELL.w} h={Math.round(pageH(f) * ZOOM)} /> : null}
               <iframe
                 hidden={!!notes.pairOf(f.path) && notes.side(f.path) === 'before'}
                 key={f.src}
@@ -616,6 +625,8 @@ export function LiveDesign({
   const pairOf = (path: string) => pairs.find((p) => p.after === path);
   const board: BoardNotes = {
     canWrite,
+    marksOn,
+    marks: (path) => allMarks.filter((m) => m.path === path),
     open: (path) => allThreads.filter((t) => t.path === path && t.status === 'open').length,
     all: (path) => allThreads.filter((t) => t.path === path).length,
     pairOf,
@@ -666,6 +677,31 @@ export function LiveDesign({
     else if ('id' in how) void noteStore.place(how.id, current, anchor);
   };
   const reviewing = commentsOn || marksOn;
+  // S73 Compare: the pair's Before is offered as a side; a frame side is read as text.
+  const framePair = frame ? pairOf(frame.path) : undefined;
+  const [pairText, setPairText] = useState<{ of: string; text: string } | null>(null);
+  const pairFramePath = framePair?.before.kind === 'frame' && filesNow.has(framePair.before.path) ? framePair.before.path : null;
+  useEffect(() => {
+    if (!pairFramePath || view !== 'Compare') return;
+    let live = true;
+    read(pairFramePath).then(
+      (text) => live && setPairText({ of: pairFramePath, text }),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pairFramePath, view]);
+  const pairBefore: PairBefore | null =
+    framePair && filesNow.has(framePair.before.path)
+      ? {
+          path: framePair.before.path,
+          label: framePair.labels.before,
+          image: framePair.before.kind === 'image' ? odRawUrl(project.id, framePair.before.path, (state.images ?? []).find((i) => i.path === framePair.before.path)?.mtime ?? 0) : null,
+          text: pairText?.of === framePair.before.path ? pairText.text : null,
+        }
+      : null;
 
   return (
     <>
@@ -741,6 +777,18 @@ export function LiveDesign({
                 ◈ Marks {marks.length}
               </button>
             </>
+          ) : null}
+          {view === 'Canvas' && !takesOpen && allMarks.length ? (
+            <button
+              type="button"
+              className={'sp-btn ghost sm' + (marksOn ? ' ap-rv-on' : '')}
+              aria-pressed={marksOn}
+              data-does="Shows how many marks each frame has, grouped by area of its thumbnail"
+              data-feature="F703"
+              onClick={() => setMarksOn((on) => !on)}
+            >
+              ◈ Marks
+            </button>
           ) : null}
           {view === 'Canvas' && !takesOpen && allThreads.length ? (
             <button
@@ -952,7 +1000,7 @@ export function LiveDesign({
               ) : null}
             </div>
           ) : view === 'Compare' ? (
-            <LiveReview key={frame.path + '@' + (compareFrom ?? '')} frame={frame} review={review} running={running} openThreads={openHere} />
+            <LiveReview key={frame.path + '@' + (compareFrom ?? '')} frame={frame} review={review} running={running} openThreads={openHere} from={compareFrom} pairBefore={pairBefore} />
           ) : (
             <Source frame={frame} accepted={accepted[frame.path]} read={read} />
           )}

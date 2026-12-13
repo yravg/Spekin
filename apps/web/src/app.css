@@ -588,3 +588,9 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 }
 .ap-rv-phone { align-items: center; }
 .ap-rv-phone-before { height: auto; border-radius: var(--r-input); box-shadow: 0 0 0 1px var(--line); }
+.ap-rv-cmp-img { display: block; width: 100%; height: auto; border-radius: var(--r-input); box-shadow: 0 0 0 1px var(--line); }
+.ap-rv-count.mk { box-shadow: inset 0 0 0 1px var(--mk-part); color: var(--mk-new-soft-ink); background: var(--mk-new-soft); }
+.ap-rv-bubble { position: absolute; transform: translate(-50%, -50%); min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; display: grid; place-items: center; font-size: var(--t11); font-weight: 600; background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-1); }
+.ap-rv-bubble.new { background: var(--mk-new); color: var(--mk-new-ink); }
+.ap-rv-bubble.partial { background: var(--surface); color: var(--mk-part); box-shadow: inset 0 0 0 1.5px var(--mk-part); }
+.ap-rv-bubble.note { background: var(--mk-note); color: var(--on-ink); }

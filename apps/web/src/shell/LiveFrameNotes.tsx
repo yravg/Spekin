@@ -586,6 +586,28 @@ export function PairSwitch({
   );
 }
 
+/** S74 on the board: small boards show counts, not labels; pins group by area of the thumbnail. */
+export function BoardMarks({ marks, w, h }: { marks: Mark[]; w: number; h: number }) {
+  const cells = new Map<string, { x: number; y: number; n: number; kind: MarkKind }>();
+  for (const m of marks) {
+    if (m.lost_on !== null && m.lost_on !== undefined) continue;
+    const cx = Math.min(2, Math.floor(m.anchor.x_pct / 33.34));
+    const cy = Math.min(2, Math.floor(m.anchor.y_pct / 33.34));
+    const key = cx + ':' + cy;
+    const had = cells.get(key);
+    cells.set(key, had ? { ...had, n: had.n + 1 } : { x: (cx + 0.5) / 3, y: (cy + 0.5) / 3, n: 1, kind: m.kind });
+  }
+  return (
+    <span className="ap-rv-layer" style={{ width: w + 'px', height: h + 'px' }} aria-hidden="true" data-feature="F703">
+      {[...cells.values()].map((c) => (
+        <span key={c.x + ':' + c.y} className={'ap-rv-bubble ' + c.kind} style={{ left: Math.round(c.x * w) + 'px', top: Math.round(c.y * h) + 'px' }}>
+          {c.n > 1 ? '+' + c.n : 1}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Open-thread count on a frame head (F710). */
 export function OpenCount({ open, all }: { open: number; all: number }) {
   if (!all) return null;
