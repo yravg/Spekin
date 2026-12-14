@@ -1046,7 +1046,7 @@ export function DesignWorkArea(
         <ArtifactTabs
           tabs={tabsWithDirty}
           activeTab={activeTab}
-          openItems={openItems}
+          openItems={isMerantiSample ? undefined : openItems}
           onSelect={(label) => {
             const tab = tabKey(label);
             if (isMerantiSample) {
