@@ -385,10 +385,12 @@ export function BoardsPart({
   files,
   allFiles,
   onOpenFile,
+  onOpenBoard,
 }: {
   files: string[];
   allFiles: string[];
   onOpenFile: (path: string) => void;
+  onOpenBoard?: (path: string) => void;
 }) {
   // Also surface root-level .dc.html boards even if keyword classifier placed them elsewhere.
   const combined = useMemo(() => {
@@ -429,20 +431,39 @@ export function BoardsPart({
               <div className="lp-dgrid">
                 {buckets.boards.slice(0, 16).map((b) => (
                   <div key={b} className="lp-dcard">
-                    <div className="lp-dthumb">
-                      <Icon name="frame" size={16} />
-                      <span>{b.toLowerCase().endsWith('.dc.html') ? 'Canvas board' : 'HTML wireframe'}</span>
-                    </div>
                     <button
                       type="button"
-                      className="lp-file"
-                      data-does={'Opens ' + b + ' read-only, from the folder itself'}
-                      data-feature="F628"
-                      onClick={() => onOpenFile(b)}
+                      className="lp-dthumb lp-dthumb-btn"
+                      data-does={'Opens ' + b + ' on the infinite canvas board'}
+                      data-feature="F726"
+                      onClick={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
                     >
-                      <Icon name="doc" size={14} />
-                      <span>{baseName(b)}</span>
+                      <Icon name="frame" size={16} />
+                      <span>{b.toLowerCase().endsWith('.dc.html') ? 'Canvas board' : 'HTML wireframe'}</span>
                     </button>
+                    <div className="lp-dcard-acts">
+                      <button
+                        type="button"
+                        className="lp-file"
+                        data-does={'Opens ' + b + ' on the infinite canvas board'}
+                        data-feature="F726"
+                        onClick={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
+                      >
+                        <Icon name="grid" size={14} />
+                        <span>{baseName(b)}</span>
+                      </button>
+                      {onOpenBoard ? (
+                        <button
+                          type="button"
+                          className="sp-btn plain sm"
+                          data-does={'Opens ' + b + ' read-only in the source viewer'}
+                          data-feature="F628"
+                          onClick={() => onOpenFile(b)}
+                        >
+                          Source
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 ))}
               </div>

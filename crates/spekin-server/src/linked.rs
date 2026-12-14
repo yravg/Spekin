@@ -40,6 +40,8 @@ const LINKS_DIR: &str = "links";
 const SCAN_MAX_FILES: usize = 20_000;
 /// One read never carries more than this many bytes into memory.
 const READ_MAX_BYTES: u64 = 256 * 1024;
+/// Raw board / asset reads for the canvas viewer (read-only, capped for safety).
+const RAW_MAX_BYTES: u64 = 8 * 1024 * 1024;
 /// A git command that runs longer than this is killed.
 const GIT_TIMEOUT: Duration = Duration::from_secs(60);
 /// A live site check that has no answer after this long is down (owner decision, 12 Dec 2026:
@@ -421,6 +423,123 @@ pub(crate) async fn content(
         truncated,
         binary,
     }))
+}
+
+fn mime_for(path: &Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("html" | "htm") => "text/html; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("js" | "mjs") => "application/javascript; charset=utf-8",
+        Some("json") => "application/json; charset=utf-8",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("ico") => "image/x-icon",
+        Some("woff2") => "font/woff2",
+        Some("woff") => "font/woff",
+        Some("ttf") => "font/ttf",
+        Some("md" | "txt") => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Bundled Design Canvas runtime (`support.js`) used as a read-only fallback when an archived
+/// `.dc.html` board references `./support.js` that is no longer sitting beside it.
+const DC_SUPPORT_JS: &str = include_str!("../../../docs/design/spekin-canvas/project/support.js");
+
+/// Read-only raw bytes of a file inside the linked folder, for rendering HTML boards and their
+/// relative stylesheets, scripts and images inside a sandboxed canvas frame. Never writes.
+pub(crate) async fn raw(
+    State(s): State<AppState>,
+    PathParam((id, path)): PathParam<(String, String)>,
+) -> Result<Response, ServerError> {
+    if path.trim().is_empty() {
+        return Err(ServerError::bad_request(
+            "path_required",
+            "a position inside the folder is required",
+        ));
+    }
+    let folder = folder_of(&s, &id)?;
+    let mut full = match resolve_inside(&folder, &path) {
+        Some(resolved) => resolved,
+        None => {
+            return Err(ServerError::bad_request(
+                "invalid_path",
+                "a position inside the folder is required",
+            ));
+        }
+    };
+    // If an archived board (e.g. ARCHIVE/Pricing.dc.html) references ./assets/... that lives at
+    // the repo root, try stripping the leading folder segment while staying strictly inside `folder`.
+    if !full.is_file()
+        && let Some((_, rest)) = path.split_once('/')
+        && let Some(alt) = resolve_inside(&folder, rest)
+        && alt.is_file()
+    {
+        full = alt;
+    }
+    if !full.is_file() {
+        let lower = path.trim().to_ascii_lowercase();
+        if lower == "support.js" || lower.ends_with("/support.js") {
+            return Ok((
+                StatusCode::OK,
+                [
+                    (
+                        axum::http::header::CONTENT_TYPE,
+                        "application/javascript; charset=utf-8",
+                    ),
+                    (axum::http::header::CACHE_CONTROL, "no-store"),
+                ],
+                DC_SUPPORT_JS,
+            )
+                .into_response());
+        }
+        return Ok((
+            StatusCode::NOT_FOUND,
+            [(axum::http::header::CONTENT_TYPE, mime_for(&full))],
+            "",
+        )
+            .into_response());
+    }
+    let meta = std::fs::metadata(&full).map_err(|err| {
+        ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "file_read_failed",
+            format!("could not inspect file: {err}"),
+        )
+    })?;
+    if meta.len() > RAW_MAX_BYTES {
+        return Err(ServerError::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "file_too_large",
+            "this file is larger than the 8 MB canvas preview limit",
+        ));
+    }
+    let bytes = std::fs::read(&full).map_err(|err| {
+        ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "file_read_failed",
+            format!("could not read file: {err}"),
+        )
+    })?;
+    let mime = mime_for(&full);
+    Ok((
+        StatusCode::OK,
+        [
+            (axum::http::header::CONTENT_TYPE, mime),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+            (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        bytes,
+    )
+        .into_response())
 }
 
 /// What the folder's own git reports, read through the folder's own git.

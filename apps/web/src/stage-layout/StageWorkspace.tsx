@@ -12,11 +12,11 @@ import { branchLabel, STAGE_PART_TAB, type StageView } from './stage-data';
 export function StagePart({ view }: { view: StageView }) {
   const layout = useStageLayout();
   if (!layout || !layout.reader) return null;
-  const { stage, stageName, reader, openFile, openFiles } = layout;
+  const { stage, stageName, reader, openFile, openFiles, openBoard } = layout;
   const files = cleanFiles(view.stages.find((s) => s.id === stage)?.files ?? []);
   if (stage === 'planning') return <PlansPart view={view} files={files} source={reader} onOpenFile={openFile} onShowFiles={openFiles} />;
   if (stage === 'spec') return <SpecPart view={view} files={files} source={reader} onOpenFile={openFile} onShowFiles={() => openFiles('')} />;
-  if (stage === 'design') return <BoardsPart files={files} allFiles={allStageFiles(view)} onOpenFile={openFile} />;
+  if (stage === 'design') return <BoardsPart files={files} allFiles={allStageFiles(view)} onOpenFile={openFile} onOpenBoard={openBoard} />;
   if (stage === 'deploy') {
     const latest = view.releases[0];
     return (

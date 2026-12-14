@@ -16,8 +16,9 @@ export function ContextBasket(props: {
   foot: string;
   onRemove: (name: string) => void;
   onAdd: () => void;
+  onSelect?: (name: string) => void;
 }) {
-  const { items, foot, onRemove, onAdd } = props;
+  const { items, foot, onRemove, onAdd, onSelect } = props;
   return (
     <div className="sp-ctx" data-feature="F106">
       <div className="t">
@@ -25,7 +26,12 @@ export function ContextBasket(props: {
       </div>
       <div className="sp-cc">
         {items.map(([k, n, r]) => (
-          <span key={n} className="sp-cchip">
+          <span
+            key={n}
+            className={onSelect ? 'sp-cchip ap-cchip-click' : 'sp-cchip'}
+            onClick={onSelect ? () => onSelect(n) : undefined}
+            title={onSelect ? 'Click to open ' + n + ' in a tab' : undefined}
+          >
             <Icon name={CI[k] ?? 'doc'} size={12} />
             {n}
             <span className="r">{r}</span>
@@ -34,7 +40,10 @@ export function ContextBasket(props: {
               aria-label={'Remove ' + n + ' from context'}
               data-does={'Removes ' + n + " from the next run's context"}
               data-feature="F106"
-              onClick={() => onRemove(n)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemove(n);
+              }}
             >
               <Icon name="x" size={11} />
             </button>

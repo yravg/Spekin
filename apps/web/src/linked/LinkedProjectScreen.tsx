@@ -10,6 +10,8 @@ import { ScreenChip } from '../workspace/ScreenChip';
 
 const STAGE_IDS: readonly string[] = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'];
 import { allStageFiles, BoardsPart, ModulesPart, PlansPart, SpecPart } from '../stage-layout/StageParts';
+import { LinkedCanvasBoard } from '../stage-layout/LinkedCanvasBoard';
+import { encodeRelPath } from '../stage-layout/parse-board-html';
 import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
 import { AboutStage, StageMain } from '../stage-layout/StageMain';
 import { ChatPanel } from '../shell/ChatPanel';
@@ -19,7 +21,7 @@ import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import { STAGE_PART_TAB, STAGE_SCREEN, type StageSourceInfo } from '../stage-layout/stage-data';
 import { StageBar } from '../shell/StageBar';
 import type { SampleStage, StageId } from '../data/source';
-import { cleanFiles, plural, STAGES_META, stageShortStatus } from './linked-helpers';
+import { classifyDesignFiles, cleanFiles, plural, STAGES_META, stageShortStatus } from './linked-helpers';
 import { OPill, OrganiseView, type OrganiseStatus } from '../organise/OrganiseView';
 import { organiseSource } from '../organise/organise-source';
 
@@ -123,22 +125,34 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   const tabParam = search.get('tab');
   const activeTab: 'overview' | 'files' | 'organise' = tabParam === 'files' ? 'files' : tabParam === 'organise' ? 'organise' : 'overview';
   const filePath = search.get('file');
+  const boardPath = search.get('board');
 
   const go = useCallback(
-    (next: { stage?: string; tab?: 'overview' | 'files' | 'organise'; file?: string | null }) => {
+    (next: { stage?: string; tab?: 'overview' | 'files' | 'organise'; file?: string | null; board?: string | null }) => {
       const p = new URLSearchParams(search);
       if (next.stage !== undefined) {
         p.set('stage', next.stage);
         p.delete('tab');
         p.delete('file');
+        p.delete('board');
       }
       if (next.tab !== undefined) {
         if (next.tab === 'overview') p.delete('tab');
         else p.set('tab', next.tab);
         p.delete('file');
+        p.delete('board');
       }
       if (next.file === null) p.delete('file');
-      else if (next.file) p.set('file', next.file);
+      else if (next.file) {
+        p.set('file', next.file);
+        p.delete('board');
+      }
+      if (next.board === null) p.delete('board');
+      else if (next.board) {
+        p.set('board', next.board);
+        p.delete('file');
+        p.delete('tab');
+      }
       setSearch(p);
     },
     [search, setSearch],
@@ -164,11 +178,12 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
       if (push) setPush(null);
       else if (relinking !== null) setRelinking(null);
       else if (statusMenu) setStatusMenu(false);
+      else if (boardPath) go({ board: null });
       else if (filePath) go({ file: null });
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [push, relinking, statusMenu, filePath, go]);
+  }, [push, relinking, statusMenu, boardPath, filePath, go]);
 
   const act = async (run: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -603,7 +618,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
   } else if (open.id === 'spec') {
     stageBody = <SpecPart view={v} files={stageFiles} source={source} onOpenFile={(f) => go({ file: f })} onShowFiles={() => showFiles('')} />;
   } else if (open.id === 'design') {
-    stageBody = <BoardsPart files={stageFiles} allFiles={allFiles} onOpenFile={(f) => go({ file: f })} />;
+    stageBody = <BoardsPart files={stageFiles} allFiles={allFiles} onOpenFile={(f) => go({ file: f })} onOpenBoard={(f) => go({ board: f })} />;
   } else if (open.id === 'deploy') {
     // F734 deploy cards: the folder's live site, releases and safe push, inside the shared stage layout.
     stageBody = (
@@ -638,6 +653,8 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
     ...(gone ? {} : { onRefresh: () => void act(() => source.refresh(v.path), 'Read again.') }),
     onUnlink: () => doUnlink(v.id),
   };
+  const linkRawUrl = (p: string) => '/api/links/' + encodeURIComponent(v.id) + '/raw/' + encodeRelPath(p);
+  const detectedBoards = gone ? [] : classifyDesignFiles(allFiles).boards;
   const context: StageLayoutContext = {
     kind: 'linked',
     source: sourceInfo,
@@ -647,6 +664,8 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
     reader: source,
     openFiles: (folder = '') => showFiles(folder),
     openFile: (f) => go({ file: f }),
+    openBoard: (f) => go({ board: f }),
+    rawUrl: linkRawUrl,
   };
   const top = (
     <header className="sp-top">
@@ -699,9 +718,23 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
 
   return (
     <StageLayout screen={screenNo} context={context} top={top} stageBar={stageBar} rootAttrs={{ 'data-linked-project': 'ready' }}>
-      {/* Item 91 (Aside review, 14 Dec): the same left column as demo and native projects, the stage's About card in
-          the chat slot; the chat itself waits until linked folders can run agents, so it is shown disabled. */}
-      <ChatPanel
+      {boardPath && !gone ? (
+        <LinkedCanvasBoard
+          projectId={v.id}
+          projectName={v.name}
+          initialBoard={boardPath}
+          allBoards={detectedBoards}
+          reader={source}
+          rawUrl={linkRawUrl}
+          onCloseAll={() => go({ board: null })}
+          onOpenFiles={() => showFiles('')}
+          onOpenRawFile={(f) => go({ file: f })}
+        />
+      ) : (
+        <>
+          {/* Item 91 (Aside review, 14 Dec): the same left column as demo and native projects, the stage's About card in
+              the chat slot; the chat itself waits until linked folders can run agents, so it is shown disabled. */}
+          <ChatPanel
         className="spk-chat-off"
         title={open.name + ' chat'}
         sub="this stage only"
@@ -799,6 +832,8 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
       >
         {stageBody}
       </StageMain>
+        </>
+      )}
       {pushDialog}
       {relinkDialog}
     </StageLayout>

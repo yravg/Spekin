@@ -1,0 +1,245 @@
+//! Stage chat runner (`POST /api/chat/stage`): answers a Design or stage chat message
+//! through the local Claude CLI on this computer without writing to any project or linked folder.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use axum::{Json, http::StatusCode};
+use serde::{Deserialize, Serialize};
+use tokio::process::Command;
+use tokio::time::timeout;
+
+use crate::ServerError;
+
+const CHAT_TIMEOUT: Duration = Duration::from_secs(90);
+const MAX_MESSAGE_CHARS: usize = 8_000;
+const MAX_HISTORY_TURNS: usize = 12;
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct ChatHistoryTurn {
+    pub role: String,
+    pub text: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct StageChatRequest {
+    #[serde(default)]
+    pub project_id: String,
+    #[serde(default)]
+    pub project_name: String,
+    #[serde(default)]
+    pub stage: String,
+    pub message: String,
+    #[serde(default)]
+    pub context: Vec<String>,
+    #[serde(default)]
+    pub history: Vec<ChatHistoryTurn>,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct StageChatResponse {
+    pub reply: String,
+    pub model: String,
+    pub elapsed_ms: u64,
+}
+
+/// Find the local `claude` CLI binary without spawning anything.
+fn resolve_claude_bin() -> Option<PathBuf> {
+    for var in ["SPEKIN_CHAT_BIN", "CLAUDE_BIN"] {
+        if let Ok(val) = std::env::var(var) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                let p = PathBuf::from(trimmed);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    if let Ok(path_var) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let candidate = dir.join("claude");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let local = PathBuf::from(home).join(".local/bin/claude");
+        if local.is_file() {
+            return Some(local);
+        }
+    }
+    for fixed in ["/opt/homebrew/bin/claude", "/usr/local/bin/claude"] {
+        let p = PathBuf::from(fixed);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// Assemble a concise, grounded prompt from the stage chat request.
+pub(crate) fn build_prompt(req: &StageChatRequest) -> String {
+    let mut out = String::new();
+    let project = if req.project_name.trim().is_empty() {
+        req.project_id.trim()
+    } else {
+        req.project_name.trim()
+    };
+    let stage = if req.stage.trim().is_empty() {
+        "Design"
+    } else {
+        req.stage.trim()
+    };
+    out.push_str("You are Spekin, a concise product and UI design assistant.\n");
+    if !project.is_empty() {
+        out.push_str(&format!("Project: {project} · Stage: {stage}\n"));
+    }
+    if !req.context.is_empty() {
+        let items: Vec<&str> = req
+            .context
+            .iter()
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .take(20)
+            .collect();
+        if !items.is_empty() {
+            out.push_str(&format!("Active context: {}\n", items.join(", ")));
+        }
+    }
+    if !req.history.is_empty() {
+        out.push_str("\nEarlier messages:\n");
+        let start = req.history.len().saturating_sub(MAX_HISTORY_TURNS);
+        for turn in &req.history[start..] {
+            let role = if turn.role == "user" {
+                "User"
+            } else {
+                "Spekin"
+            };
+            let text: String = turn.text.trim().chars().take(1_500).collect();
+            if !text.is_empty() {
+                out.push_str(&format!("{role}: {text}\n"));
+            }
+        }
+    }
+    out.push_str("\nUser message:\n");
+    out.push_str(req.message.trim());
+    out.push_str("\n\nReply directly and concisely in plain Markdown. Do not claim to have edited files on disk.");
+    out
+}
+
+pub(crate) async fn stage_chat(
+    Json(req): Json<StageChatRequest>,
+) -> Result<Json<StageChatResponse>, ServerError> {
+    let message = req.message.trim();
+    if message.is_empty() {
+        return Err(ServerError::bad_request(
+            "message_required",
+            "Write a message before sending.",
+        ));
+    }
+    if message.chars().count() > MAX_MESSAGE_CHARS {
+        return Err(ServerError::bad_request(
+            "message_too_long",
+            format!("Message is too long (maximum {MAX_MESSAGE_CHARS} characters)."),
+        ));
+    }
+    let bin = resolve_claude_bin().ok_or_else(|| {
+        ServerError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "agent_unavailable",
+            "No local Claude CLI was found on this computer.",
+        )
+    })?;
+
+    let prompt = build_prompt(&req);
+    let started = Instant::now();
+    let mut cmd = Command::new(&bin);
+    cmd.current_dir(std::env::temp_dir())
+        .arg("-p")
+        .arg(&prompt)
+        .arg("--output-format")
+        .arg("text")
+        .arg("--no-session-persistence")
+        .arg("--tools")
+        .arg("")
+        .kill_on_drop(true);
+
+    let output = match timeout(CHAT_TIMEOUT, cmd.output()).await {
+        Ok(Ok(out)) => out,
+        Ok(Err(err)) => {
+            return Err(ServerError::new(
+                StatusCode::BAD_GATEWAY,
+                "agent_failed",
+                format!("Could not start the local agent: {err}"),
+            ));
+        }
+        Err(_) => {
+            return Err(ServerError::new(
+                StatusCode::GATEWAY_TIMEOUT,
+                "agent_timeout",
+                "The local agent did not answer in time.",
+            ));
+        }
+    };
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        let detail = if !stderr.is_empty() {
+            stderr
+        } else if !stdout.is_empty() {
+            stdout
+        } else {
+            format!("exit status {}", output.status)
+        };
+        let snippet: String = detail.chars().take(400).collect();
+        return Err(ServerError::new(
+            StatusCode::BAD_GATEWAY,
+            "agent_failed",
+            format!("The local agent returned an error: {snippet}"),
+        ));
+    }
+
+    let reply = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if reply.is_empty() {
+        return Err(ServerError::new(
+            StatusCode::BAD_GATEWAY,
+            "agent_empty",
+            "The local agent returned an empty reply.",
+        ));
+    }
+
+    let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    Ok(Json(StageChatResponse {
+        reply,
+        model: "Claude".to_string(),
+        elapsed_ms,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_prompt_includes_project_context_and_history() {
+        let req = StageChatRequest {
+            project_id: "bakau-permits".into(),
+            project_name: "Bakau Permits".into(),
+            stage: "Design".into(),
+            message: "How should we highlight expiring permits?".into(),
+            context: vec!["F-03 Permit list".into(), "DESIGN.md".into()],
+            history: vec![ChatHistoryTurn {
+                role: "user".into(),
+                text: "Earlier question".into(),
+            }],
+        };
+        let prompt = build_prompt(&req);
+        assert!(prompt.contains("Bakau Permits"));
+        assert!(prompt.contains("F-03 Permit list, DESIGN.md"));
+        assert!(prompt.contains("User: Earlier question"));
+        assert!(prompt.contains("How should we highlight expiring permits?"));
+    }
+}

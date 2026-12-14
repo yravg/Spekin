@@ -27,6 +27,9 @@ export function ChatPanel(props: {
   onCollapse?: () => void;
   onRemoveCtx?: (name: string) => void;
   onAddCtx?: () => void;
+  onSelectCtx?: (name: string) => void;
+  afterCtx?: ReactNode;
+  afterHeader?: ReactNode;
   sendDisabled?: boolean;
   onJump?: () => void;
   onShowSteps?: () => void;
@@ -59,6 +62,9 @@ export function ChatPanel(props: {
     onCollapse,
     onRemoveCtx,
     onAddCtx,
+    onSelectCtx,
+    afterCtx,
+    afterHeader,
     onJump,
     onShowSteps,
     onStopRun,
@@ -85,6 +91,25 @@ export function ChatPanel(props: {
         data-does="Drag to resize the chat column (300 to 520 px); the width is remembered per project"
         data-feature="F114"
         onClick={() => onResize(0)}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          const startX = e.clientX;
+          let lastX = startX;
+          const onMove = (ev: PointerEvent) => {
+            const dx = ev.clientX - lastX;
+            if (dx !== 0) {
+              lastX = ev.clientX;
+              onResize(dx);
+            }
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') onResize(16);
           else if (e.key === 'ArrowLeft') onResize(-16);
@@ -116,7 +141,11 @@ export function ChatPanel(props: {
           />
         ) : null}
       </div>
-      {ctxItems && onRemoveCtx && onAddCtx ? <ContextBasket items={ctxItems} foot={ctxFoot ?? ''} onRemove={onRemoveCtx} onAdd={onAddCtx} /> : null}
+      {afterHeader}
+      {ctxItems && onRemoveCtx && onAddCtx ? (
+        <ContextBasket items={ctxItems} foot={ctxFoot ?? ''} onRemove={onRemoveCtx} onAdd={onAddCtx} onSelect={onSelectCtx} />
+      ) : null}
+      {afterCtx}
       <div className="sp-msgs">{children}</div>
       {jump ? (
         <button

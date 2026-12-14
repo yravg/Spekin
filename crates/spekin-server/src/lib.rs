@@ -10,6 +10,7 @@
 //! writes that store with the real clock.
 
 pub mod agents;
+mod chat;
 mod conversations;
 mod design;
 mod files;
@@ -844,8 +845,10 @@ pub fn router(state: AppState) -> Router {
                 .patch(linked::update)
                 .delete(linked::remove),
         )
+        .route("/api/chat/stage", post(chat::stage_chat))
         .route("/api/links/{id}/files", get(linked::files))
         .route("/api/links/{id}/content", get(linked::content))
+        .route("/api/links/{id}/raw/{*path}", get(linked::raw))
         .route("/api/links/{id}/git", get(linked::git))
         .route("/api/links/{id}/git/commit", post(linked::commit))
         .route("/api/links/{id}/git/push", post(linked::push))

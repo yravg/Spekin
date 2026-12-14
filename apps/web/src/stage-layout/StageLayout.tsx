@@ -19,6 +19,10 @@ export interface StageLayoutContext {
   openFiles: (folder?: string) => void;
   /** Opens a file in the document viewer (F716). */
   openFile: (path: string) => void;
+  /** Opens a .dc.html or .html design board in the infinite-canvas board viewer. */
+  openBoard?: (path: string) => void;
+  /** Returns a read-only raw URL for a file inside the project folder, if served. */
+  rawUrl?: (path: string) => string;
 }
 
 const Ctx = createContext<StageLayoutContext | null>(null);

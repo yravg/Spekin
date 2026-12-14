@@ -613,3 +613,39 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-rv-mark-at.dragging .ap-rv-pin { cursor: grabbing; }
 /* The phone and tablet sheets colour their buttons; a dark Item 94 action keeps light text there too. */
 .ap-rv-acts .sp-btn.ink, .ap-rv-dialog .sp-btn.ink { background: var(--ink); color: var(--on-ink); }
+
+/* 14-Dec Design feedback: interactive infinite canvas, chat history/context pickers, tab views, linked canvas boards */
+.ap-cv-stage { position: absolute; inset: 0; will-change: transform; }
+.sp-fr[data-canvas-frame] { user-select: none; touch-action: none; }
+.sp-fr .hdl { touch-action: none; }
+.ap-cchip-click { cursor: pointer; }
+.ap-cchip-click:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.ap-chat-pop { margin: 6px 12px 0; padding: 8px 10px; border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 6px; }
+.ap-chat-poph { display: flex; align-items: center; justify-content: space-between; font-size: var(--t12); color: var(--ink); }
+.ap-chat-empty { margin: 0; font-size: var(--t12); color: var(--ink-dim); line-height: 1.4; }
+.ap-chat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 180px; overflow-y: auto; }
+.ap-chat-item { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px; border: 0; border-radius: 7px; background: var(--canvas); text-align: left; font: 500 12px/1.3 var(--font); color: var(--ink); cursor: pointer; }
+.ap-chat-item:hover { background: var(--accent-soft); }
+.ap-chat-item span { font-size: var(--t11); color: var(--ink-dim); font-weight: 400; }
+.ap-chat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ap-empty-tabs { display: grid; place-items: center; }
+.ap-empty-card { padding: 20px 24px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; max-width: 340px; }
+.ap-empty-card p { margin: 0; font-size: var(--t13); color: var(--ink-dim); }
+.ap-tab-doc { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 24px; }
+.ap-tab-frame-preview { margin-top: 12px; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); background: var(--surface); }
+.ap-cmp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 12px; }
+.ap-cvb-frb { position: relative; overflow: hidden; background: var(--surface); }
+.ap-cvb-iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--surface); }
+.ap-cvb-shield { position: absolute; inset: 0; z-index: 2; }
+.ap-cvb-loading { height: 100%; display: grid; place-items: center; font-size: var(--t12); color: var(--ink-dim); }
+.ap-cvb-preview { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--canvas); overflow: hidden; }
+.ap-cvb-preview-iframe { flex: 1; width: 100%; height: 100%; min-height: 520px; border: 0; background: var(--surface); }
+.lp-dthumb-btn { width: 100%; border: 0; cursor: pointer; text-align: left; }
+.lp-dthumb-btn:hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.lp-dcard-acts { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lp-dcard-acts .lp-file { flex: 1; min-width: 0; }
+@media (max-width: 760px) {
+  .sp-cv { min-height: 420px; overflow: hidden; }
+  .ap-cvb-preview-iframe { min-height: 360px; }
+  .ap-tab-doc { padding: 14px; }
+}

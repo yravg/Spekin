@@ -33,6 +33,10 @@ import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
 import { InspectorRow } from './Inspector';
 import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
+import { LinkedCanvasBoard } from '../stage-layout/LinkedCanvasBoard';
+import { encodeRelPath } from '../stage-layout/parse-board-html';
+import { allStageFiles } from '../stage-layout/StageParts';
+import { classifyDesignFiles } from '../linked/linked-helpers';
 import { StageColumn, AboutStage, ReadinessInspector } from '../stage-layout/StageMain';
 import { StageHost, type OlderView } from '../stage-layout/StageHost';
 import { LiveRunChat } from './LiveChatParts';
@@ -450,7 +454,13 @@ export function LiveProjectShell({
   }
 
   const screenNo = STAGE_SCREEN[stage.id];
+  const boardPath = search.get('board');
   const filesAsked = sharedFirst || search.get('tab') === 'files' || search.get('tab') === 'part' || Boolean(search.get('file'));
+  const nativeRawUrl = (p: string) =>
+    project.linkId
+      ? '/api/links/' + encodeURIComponent(project.linkId) + '/raw/' + encodeRelPath(p)
+      : '/od/api/projects/' + encodeURIComponent(project.id) + '/raw/' + encodeRelPath(p);
+  const nativeBoards = nativeStage.view ? classifyDesignFiles(allStageFiles(nativeStage.view)).boards : [];
   const olderViews: OlderView[] =
     stage.id === 'spec'
       ? [{ label: w.spec, icon: 'doc', go: () => navigate(base + 'spec?artifact=spec') }]
@@ -471,6 +481,8 @@ export function LiveProjectShell({
     reader: nativeStage.reader,
     openFiles: (folder = '') => navigate(base + stage.id + '?tab=files' + (folder ? '&folder=' + encodeURIComponent(folder) : '')),
     openFile: (path) => navigate(base + stage.id + '?file=' + encodeURIComponent(path)),
+    openBoard: (path) => navigate(base + stage.id + '?board=' + encodeURIComponent(path)),
+    rawUrl: nativeRawUrl,
   };
   const about = <AboutStage name={w.stageNames[stage.id]} summary={w.stages[stage.id].what} />;
   const upstream = (
@@ -604,6 +616,18 @@ export function LiveProjectShell({
             <section className="sp-main" aria-label="Models and usage">
               {usageView}
             </section>
+          ) : boardPath ? (
+            <LinkedCanvasBoard
+              projectId={project.linkId ?? project.id}
+              projectName={project.name}
+              initialBoard={boardPath}
+              allBoards={nativeBoards}
+              reader={nativeStage.reader}
+              rawUrl={nativeRawUrl}
+              onCloseAll={() => navigate(base + stage.id)}
+              onOpenFiles={() => navigate(base + stage.id + '?tab=files')}
+              onOpenRawFile={(p) => navigate(base + stage.id + '?file=' + encodeURIComponent(p))}
+            />
           ) : filesAsked ? (
             <>
               {/* The same left column as every stage: About this stage, then the stage chat (Aside review, 14 Dec). */}
