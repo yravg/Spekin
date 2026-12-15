@@ -29,12 +29,29 @@ const yard: LiveProject = {
   stages: IDS.map((id, i) => ({ id, n: '0' + (i + 1), name: NAMES[i]!, st: 'ring', text: 'Not started' })),
   daysLeft: 0,
 };
+const rowsState: { live: LiveProject[]; deleted: LiveProject[] } = {
+  live: [yard],
+  deleted: [{ ...yard, id: 'p-2', name: 'Old yard', daysLeft: 12 }],
+};
 const projects: LiveProjects = {
-  list: vi.fn(async () => ({ live: [yard], deleted: [{ ...yard, id: 'p-2', name: 'Old yard', daysLeft: 12 }] })),
+  list: vi.fn(async () => ({ live: [...rowsState.live], deleted: [...rowsState.deleted] })),
   create: vi.fn(async () => 'p-9'),
   rename: vi.fn(async () => {}),
-  remove: vi.fn(async () => {}),
-  restore: vi.fn(async () => {}),
+  remove: vi.fn(async (p: LiveProject) => {
+    rowsState.live = rowsState.live.filter((x) => x.id !== p.id);
+    rowsState.deleted = [...rowsState.deleted, { ...p, daysLeft: 30 }];
+  }),
+  restore: vi.fn(async (id: string) => {
+    const found = rowsState.deleted.find((x) => x.id === id);
+    if (!found) return;
+    rowsState.deleted = rowsState.deleted.filter((x) => x.id !== id);
+    rowsState.live = [{ ...found, daysLeft: 0 }, ...rowsState.live];
+  }),
+  duplicate: vi.fn(async (p: LiveProject) => {
+    const id = 'copy-' + p.id;
+    rowsState.live = [{ ...p, id, name: p.name + ' (copy)', idea: p.idea, domain: p.domain, createdAt: Date.now(), stages: p.stages, daysLeft: 0 }, ...rowsState.live];
+    return id;
+  }),
   open: vi.fn(async () => ({ state: 'ready' as const, project: yard, usage: { used: 0, reserved: 0, pending: 0, committed: 0, cap: 5000, left: 5000, severity: 'calm' as const } })),
 };
 const engine: OdClient = {
@@ -123,6 +140,8 @@ let root: Root;
 const width = (w: number) => Object.defineProperty(window, 'innerWidth', { value: w, configurable: true, writable: true });
 beforeEach(() => {
   sessionStorage.clear();
+  rowsState.live = [yard];
+  rowsState.deleted = [{ ...yard, id: 'p-2', name: 'Old yard', daysLeft: 12 }];
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -420,6 +439,31 @@ describe('Projects home on a phone', () => {
     await click(named('Create project'));
     expect(projects.create).toHaveBeenCalledWith('control', 'A tracker for the weekly cost review.');
     expect(at).toBe('/p/p-9/planning');
+    expect(unexplained()).toEqual([]);
+  });
+
+  it('duplicates a project from the action sheet, shows the copy among the rows, and deletes the copy again', async () => {
+    width(390);
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/']}>
+          <Where />
+          <LiveProjectsHome projects={projects} />
+        </MemoryRouter>,
+      ),
+    );
+    await settle();
+    await click(named('Actions for Steel tonnage'));
+    expect(all('.mod-sa').map((b) => b.textContent?.trim())).toEqual(['Open', 'Duplicate', 'Delete']);
+    await click(all('.mod-sa').find((b) => b.textContent?.trim() === 'Duplicate'));
+    expect(projects.duplicate).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('Steel tonnage (copy)');
+    // The copy leaves through its own sheet, exactly like the desktop menu.
+    await click(named('Actions for Steel tonnage (copy)'));
+    expect(all('.mod-sa').map((b) => b.textContent?.trim())).toEqual(['Open', 'Duplicate', 'Delete']);
+    await click([...all('.mod-sa')].find((b) => b.textContent?.trim() === 'Delete'));
+    expect(projects.remove).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain('(copy)');
     expect(unexplained()).toEqual([]);
   });
 });

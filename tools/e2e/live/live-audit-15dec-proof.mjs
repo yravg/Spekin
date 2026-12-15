@@ -1,6 +1,14 @@
-// Live Playwright proof for the 15-Dec-2026 live-app audit (5 fixes) at 1440x900 and 390x844.
-// Saves screenshots under /tmp/spekin-live-audit-15dec-proof/.
-// Usage: SPEKIN_URL=http://127.0.0.1:5173 node tools/e2e/live/live-audit-15dec-proof.mjs
+// Live Playwright proof for the 15-Dec-2026 live-app audit (5 fixes), regenerated for the
+// follow-up spec: both review gaps closed with honest captures.
+//   Gap 1: the composer capture must show the ENABLED composer and the script must prove a
+//          successful send (user turn recorded, run bar shows the agent working). Before the
+//          send the script selects Claude Code on the usage screen — the only agentId the Rust
+//          run-start port accepts — so the send is genuinely accepted, not refused with 501.
+//   Gap 2: the card-menu capture must show the OPEN menu with the Duplicate item visible at
+//          both 1440x900 and 390x844, then perform the duplicate, capture the resulting
+//          card/row, and clean up.
+// Saves screenshots under /tmp/spekin-live-audit-15dec-proof/ (NN-name-<viewport>.png).
+// Usage: SPEKIN_URL=<origin of the running app> node tools/e2e/live/live-audit-15dec-proof.mjs
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 
@@ -25,10 +33,27 @@ async function noOverflow(page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2);
 }
 
+// Poll a page-side predicate until truthy or the timeout expires; returns the last boolean.
+// An optional fifth argument is passed through to page.evaluate as the predicate's parameter.
+async function waitFor(page, predicate, timeout = 20000, interval = 250, arg = undefined) {
+  const t0 = Date.now();
+  for (;;) {
+    let hit = false;
+    try {
+      hit = Boolean(await page.evaluate(predicate, arg));
+    } catch {
+      hit = false;
+    }
+    if (hit) return true;
+    if (Date.now() - t0 >= timeout) return false;
+    await new Promise((r) => setTimeout(r, interval));
+  }
+}
+
 const browser = await chromium.launch({ headless: true });
 
 try {
-  // ── 1440x900 Desktop proof ──
+  // ══ 1440x900 Desktop proof ══
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const pageErrors = [];
@@ -65,20 +90,6 @@ try {
     `heading="${readyHeading}" cards=${readyCards}`,
   );
   await page.getByRole('button', { name: 'Clear filters' }).click();
-
-  // Fix 5: Duplicate/copy project action in native card menu
-  const firstMenuBtn = page.locator('[data-recent-grid] .int-card button[aria-label^="Actions for "]').first();
-  if ((await firstMenuBtn.count()) > 0) {
-    await firstMenuBtn.click();
-    const menuItems = await page.locator('[role="menu"] [role="menuitem"]').allTextContents();
-    const hasDuplicate = menuItems.map((t) => t.trim()).includes('Duplicate');
-    check('Fix 5 (1440): Native project card menu includes Duplicate', hasDuplicate, `items=${JSON.stringify(menuItems)}`);
-    await page.screenshot({ path: `${SHOT_DIR}/05-card-menu-duplicate-1440.png` });
-    // Close menu by clicking the same trigger
-    await firstMenuBtn.click();
-  } else {
-    check('Fix 5 (1440): Native project card present to verify Duplicate menu', false, 'no native project card found');
-  }
 
   // Fix 3 & Fix 2 (Settings): Current model lineup, live model fetch endpoint, save refreshes agent detection
   await page.goto(BASE + '/settings', { waitUntil: 'networkidle' });
@@ -117,15 +128,45 @@ try {
   );
   await page.screenshot({ path: `${SHOT_DIR}/02-03-settings-models-1440.png` });
 
-  // Fix 2 (Composer in live project): agent detected, Send disabled reason shown, enables on typing
-  const liveProjects = await page.evaluate(async () => {
-    const r = await fetch('/od/api/projects');
+  // ══ Gap 1: the composer capture must show the ENABLED composer, and the send must be proven ══
+  // Pick the subject from the LIVE set only: /api/projects wraps every record with its deletion
+  // state (the same flag the home grid uses to split the Projects / Recently deleted tabs), while
+  // the engine listing /od/api/projects still includes recently deleted projects — navigating to
+  // one of those renders the "is in Recently deleted" tombstone instead of the agent picker.
+  const liveProjects = (await page.evaluate(async () => {
+    const r = await fetch('/api/projects');
     if (!r.ok) return [];
     const j = await r.json();
-    return j.projects || [];
-  });
+    const rows = Array.isArray(j) ? j : Array.isArray(j.projects) ? j.projects : [];
+    return rows.filter((x) => x && x.deleted === false && x.record && x.record.id).map((x) => x.record);
+  }));
   if (liveProjects.length > 0) {
     const pid = liveProjects[0].id;
+
+    // What enables Send on this machine: a detected local agent the run-start port accepts.
+    // Select Claude Code explicitly — the only agentId POST /od/api/runs accepts — so the send
+    // below is genuinely accepted instead of refused with 501 NOT_IMPLEMENTED.
+    await page.goto(`${BASE}/p/${encodeURIComponent(pid)}/usage`, { waitUntil: 'networkidle' });
+    const pickerReady = await waitFor(page, () => document.querySelectorAll('[data-feature="F296"]').length > 0, 10000);
+    let agentPicked = false;
+    if (pickerReady) {
+      await page.locator('[data-feature="F296"] button[role="radio"]', { hasText: 'Claude Code' }).first().click();
+      agentPicked = await waitFor(
+        page,
+        () => {
+          const rows = [...document.querySelectorAll('[data-feature="F296"] button[role="radio"]')];
+          const row = rows.find((b) => (b.textContent || '').includes('Claude Code'));
+          return Boolean(row && row.getAttribute('aria-checked') === 'true');
+        },
+        10000,
+      );
+    }
+    check(
+      'Gap 1 (1440): selecting Claude Code persists the agent choice',
+      agentPicked,
+      pickerReady ? '' : 'the usage screen renders no agent picker (subject may be a recently deleted tombstone)',
+    );
+
     await page.goto(`${BASE}/p/${encodeURIComponent(pid)}/design`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.sp-comp', { timeout: 15000 });
     await page.waitForFunction(
@@ -135,20 +176,119 @@ try {
       },
       { timeout: 15000 },
     );
-    const modelLabel = (await page.locator('.sp-model').first().textContent())?.trim() || '';
-    const sendBtn = page.locator('.sp-comp .sp-send').first();
+    const sendBtn = page.locator('.sp-comp button[aria-label="Send"]').first();
+    const srcText = ((await page.locator('.sp-comp .sp-model .src').first().textContent()) || '').trim();
+    const estText = ((await page.locator('.sp-comp .sp-est').first().textContent()) || '').trim();
+
+    // Document the blocked state exactly as the code defines it: an empty draft disables Send
+    // and carries the reason on the button itself (title / data-send-blocked).
     const disabledBefore = await sendBtn.isDisabled();
-    const blockedReason = (await sendBtn.getAttribute('data-send-blocked')) || (await sendBtn.getAttribute('title')) || '';
-    await page.locator('.sp-comp textarea').first().fill('Check composer readiness');
-    const disabledAfter = await sendBtn.isDisabled();
+    const blockedAttr = (await sendBtn.getAttribute('data-send-blocked')) || (await sendBtn.getAttribute('title')) || '';
     check(
-      'Fix 2 (1440): Live project composer resolves agent, explains why Send is disabled, and enables on input',
-      !modelLabel.includes('Looking for an agent') && disabledBefore && blockedReason.length > 0 && !disabledAfter,
-      `model="${modelLabel}" reason="${blockedReason}" disabledAfter=${disabledAfter}`,
+      'Gap 1 (1440): empty draft disables Send and the button carries the reason',
+      disabledBefore && blockedAttr === 'Type a message to send.',
+      `disabled=${disabledBefore} reason="${blockedAttr}"`,
+    );
+
+    // Type → Send enables; capture the enabled composer the filename promises.
+    const PROOF_TEXT = 'Composer proof ' + Math.random().toString(36).slice(2, 8) + ' readiness check';
+    await page.locator('.sp-comp textarea').first().fill(PROOF_TEXT);
+    const disabledAfter = await sendBtn.isDisabled();
+    const hintCount = await page.locator('.sp-send-hint').count();
+    const modelText = ((await page.locator('.sp-comp .sp-model').first().textContent()) || '').trim();
+    check(
+      'Gap 1 (1440): typing enables Send and clears the blocked reason',
+      !disabledAfter && hintCount === 0 && srcText === 'Local' && modelText.includes('Claude Code') && estText.includes('Spekin credits'),
+      `disabled=${disabledAfter} hints=${hintCount} model="${modelText.slice(0, 60)}"`,
     );
     await page.screenshot({ path: `${SHOT_DIR}/02-composer-ready-1440.png` });
+
+    // Click Send → the send must be accepted: the typed turn itself appears in the transcript,
+    // and the run bar shows the agent working.
+    await sendBtn.click();
+    const turnSeen = await waitFor(
+      page,
+      (text) => [...document.querySelectorAll('.sp-msgs .sp-ub')].some((e) => e.textContent.includes(text)),
+      20000,
+      250,
+      PROOF_TEXT,
+    );
+    const runSeen = await waitFor(page, () => Boolean(document.querySelector('.sp-run')), 20000);
+    const runText = ((await page.locator('.sp-run').first().textContent().catch(() => '')) || '').trim();
+    const runHint = ((await page.locator('.sp-send-hint').first().textContent().catch(() => '')) || '').trim();
+    check(
+      'Gap 1 (1440): Send was accepted — user turn recorded and the run bar names the working agent',
+      turnSeen && runSeen && /Recording the run|Starting|is working|Stopping/.test(runText),
+      `turns=${turnSeen} run="${runText.slice(0, 90)}" hint="${runHint.slice(0, 90)}"`,
+    );
+    await page.screenshot({ path: `${SHOT_DIR}/06-composer-sending-1440.png` });
+
+    // Deterministic cleanup: stop the run so no agent turn lingers after the script exits.
+    const stopBtn = page.locator('button[aria-label="Stop run"]');
+    if ((await stopBtn.count()) > 0 && (await stopBtn.isEnabled().catch(() => false))) await stopBtn.click();
+    const runCleared = await waitFor(page, () => !document.querySelector('.sp-run'), 15000);
+    check('Gap 1 (1440): Stop run clears the run bar (no lingering run)', runCleared, '');
   } else {
-    check('Fix 2 (1440): Live project exists to verify composer', false, 'no live projects found');
+    check('Gap 1 (1440): live project exists to verify composer', false, 'no live projects found');
+  }
+
+  // ══ Gap 2: the card-menu capture must show the OPEN menu with Duplicate, then perform the duplicate ══
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.waitForSelector('[data-live-home="ready"]', { timeout: 15000 });
+  const firstMenuBtn = page.locator('[data-recent-grid] .int-card button[aria-label^="Actions for "]').first();
+  if ((await firstMenuBtn.count()) > 0) {
+    const cardsBefore = await page.locator('[data-recent-grid] .int-card').count();
+    const firstName = (((await firstMenuBtn.getAttribute('aria-label')) || '').replace(/^Actions for /, '')).trim();
+    await firstMenuBtn.click();
+    const menuOpen = await waitFor(page, () => {
+      const m = document.querySelector('[role="menu"]');
+      if (!m) return false;
+      const r = m.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    }, 5000);
+    const menuItems = (await page.locator('[role="menu"] [role="menuitem"]').allTextContents()).map((t) => t.trim());
+    check(
+      'Gap 2 (1440): three-dot menu opens with Open / Rename / Duplicate / Delete visible',
+      menuOpen &&
+        menuItems.includes('Open') &&
+        menuItems.includes('Rename') &&
+        menuItems.includes('Duplicate') &&
+        menuItems.includes('Delete'),
+      `items=${JSON.stringify(menuItems)}`,
+    );
+    await page.screenshot({ path: `${SHOT_DIR}/05-card-menu-duplicate-1440.png` });
+
+    // Perform the duplicate from the open menu, then prove the copy card landed in the grid.
+    await page.locator('[role="menu"] [role="menuitem"]', { hasText: 'Duplicate' }).first().click();
+    const copyLanded = await waitFor(
+      page,
+      () => [...document.querySelectorAll('[data-recent-grid] .int-card')].some((c) => (c.textContent || '').includes('(copy)')),
+      20000,
+    );
+    const cardsAfter = await page.locator('[data-recent-grid] .int-card').count();
+    check(
+      'Gap 2 (1440): duplicate created the "(copy)" card in the grid',
+      copyLanded && cardsAfter === cardsBefore + 1,
+      `cards ${cardsBefore}→${cardsAfter} firstName="${firstName}"`,
+    );
+    await page.screenshot({ path: `${SHOT_DIR}/06-duplicate-result-1440.png` });
+
+    // Clean up: delete the copy through its own menu so the workspace returns to baseline.
+    await page
+      .locator('[data-recent-grid] .int-card', { hasText: '(copy)' })
+      .first()
+      .locator('button[aria-label^="Actions for "]')
+      .click();
+    await page.waitForSelector('[role="menu"]', { state: 'visible', timeout: 5000 });
+    await page.locator('[role="menu"] [role="menuitem"]', { hasText: 'Delete' }).first().click();
+    const copyGone = await waitFor(
+      page,
+      () => ![...document.querySelectorAll('[data-recent-grid] .int-card')].some((c) => (c.textContent || '').includes('(copy)')),
+      20000,
+    );
+    check('Gap 2 (1440): cleanup deleted the copy; grid back to baseline', copyGone, '');
+  } else {
+    check('Gap 2 (1440): native project card present to verify Duplicate menu', false, 'no native project card found');
   }
 
   // Fix 4: People & access page — localhost (200) AND simulated remote (403 owner_only)
@@ -189,7 +329,7 @@ try {
   check('1440 Desktop: 0 console errors', consoleErrors.length === 0, consoleErrors.join('; '));
   await ctx.close();
 
-  // ── 390x844 Mobile proof ──
+  // ══ 390x844 Mobile proof ══
   const mctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const mpage = await mctx.newPage();
   const mPageErrors = [];
@@ -203,6 +343,75 @@ try {
   await mpage.waitForSelector('[data-live-home="ready"], .sp-m-home', { timeout: 15000 });
   check('390 Home: zero horizontal overflow', await noOverflow(mpage));
   await mpage.screenshot({ path: `${SHOT_DIR}/01-home-390.png` });
+
+  // Gap 2 (mobile): the action sheet must expose the working Duplicate item (F135 parity with desktop).
+  const mTrigger = mpage.locator('.mod-pl button[aria-label^="Actions for "]').first();
+  if ((await mTrigger.count()) > 0) {
+    const mRowsBefore = await mpage.locator('.mod-pl [data-project]').count();
+    await mTrigger.click();
+    // The sheet mounts instantly but slides up over 220ms (ap-t01-rise), so a DOM-only presence
+    // check passes on the first frame while the panel is still below the fold and the capture would
+    // show a plain list. Wait until the dialog and every row are genuinely on screen, then let the
+    // entrance animations finish, so the assertion and the pixels describe the same settled state.
+    const sheetSettled = await waitFor(
+      mpage,
+      () => {
+        const sh = document.querySelector('.mod-sh[role="dialog"]');
+        if (!sh) return false;
+        const r = sh.getBoundingClientRect();
+        if (!(r.height > 0 && r.top < window.innerHeight - 8 && r.bottom > 8)) return false;
+        const rows = [...document.querySelectorAll('.mod-sa')];
+        return (
+          rows.length >= 3 &&
+          rows.every((b) => {
+            const br = b.getBoundingClientRect();
+            return br.height > 0 && br.top < window.innerHeight - 4 && br.bottom > 4;
+          })
+        );
+      },
+      8000,
+    );
+    await mpage.waitForTimeout(350);
+    const sheetButtons = (await mpage.locator('.mod-sa').allTextContents()).map((t) => t.trim());
+    check(
+      'Gap 2 (390): action sheet opens with Open / Duplicate / Delete visible',
+      sheetSettled && JSON.stringify(sheetButtons) === JSON.stringify(['Open', 'Duplicate', 'Delete']),
+      `buttons=${JSON.stringify(sheetButtons)}`,
+    );
+    await mpage.screenshot({ path: `${SHOT_DIR}/05-card-menu-duplicate-390.png` });
+
+    // Perform the duplicate from the open sheet, then prove the copy row landed in the list.
+    await mpage.locator('.mod-sa', { hasText: 'Duplicate' }).first().click();
+    const mCopyLanded = await waitFor(
+      mpage,
+      () => [...document.querySelectorAll('.mod-pl [data-project]')].some((c) => (c.textContent || '').includes('(copy)')),
+      20000,
+    );
+    await mpage.waitForTimeout(350);
+    const mRowsAfter = await mpage.locator('.mod-pl [data-project]').count();
+    check(
+      'Gap 2 (390): duplicate created the "(copy)" row in the list',
+      mCopyLanded && mRowsAfter === mRowsBefore + 1,
+      `rows ${mRowsBefore}→${mRowsAfter}`,
+    );
+    await mpage.screenshot({ path: `${SHOT_DIR}/06-duplicate-result-390.png` });
+
+    // Clean up: delete the copy through its own sheet so the workspace returns to baseline.
+    await mpage
+      .locator('.mod-pl [data-project]', { hasText: '(copy)' })
+      .locator('button[aria-label^="Actions for "]')
+      .click();
+    await waitFor(mpage, () => [...document.querySelectorAll('.mod-sa')].some((b) => b.textContent.trim() === 'Delete'), 5000);
+    await mpage.locator('.mod-sa', { hasText: 'Delete' }).first().click();
+    const mCopyGone = await waitFor(
+      mpage,
+      () => ![...document.querySelectorAll('.mod-pl [data-project]')].some((c) => (c.textContent || '').includes('(copy)')),
+      20000,
+    );
+    check('Gap 2 (390): cleanup deleted the copy; list back to baseline', mCopyGone, '');
+  } else {
+    check('Gap 2 (390): mobile project row exists to verify the action sheet', false, 'no mobile project rows found');
+  }
 
   await mpage.goto(BASE + '/settings', { waitUntil: 'networkidle' });
   await mpage.waitForSelector('[data-screen="S79"]', { timeout: 10000 });

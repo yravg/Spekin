@@ -609,6 +609,14 @@ export function LiveProjectsHome({
         onOpen={open}
         onDelete={(p) => void write('The project was not deleted', () => projects.remove(p))}
         onRestore={(p) => void write('The project was not restored', () => projects.restore(p.id))}
+        {...(projects.duplicate
+          ? {
+              onDuplicate: (p: LiveProject) =>
+                void write('The project was not duplicated', async () => {
+                  await projects.duplicate!(p);
+                }),
+            }
+          : {})}
       />
     );
   }

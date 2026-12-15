@@ -632,7 +632,7 @@ export function LiveProjectShell({
             <>
               {/* The same left column as every stage: About this stage, then the stage chat (Aside review, 14 Dec). */}
               <LiveRunChat
-                scope="planning"
+                scope={stage.id === 'planning' ? 'planning' : 'design'}
                 chat={chat}
                 projectId={project.id}
                 title={w.stageNames[stage.id] + ' chat'}

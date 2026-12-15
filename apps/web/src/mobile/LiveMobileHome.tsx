@@ -38,6 +38,8 @@ export interface MobileHomeProps {
   onOpen: (id: string) => void;
   onDelete: (project: LiveProject) => void;
   onRestore: (project: LiveProject) => void;
+  /** Present only when the data layer can duplicate; the sheet then offers it between Open and Delete. */
+  onDuplicate?: (project: LiveProject) => void;
 }
 
 export function LiveMobileHome(p: MobileHomeProps) {
@@ -122,7 +124,7 @@ export function LiveMobileHome(p: MobileHomeProps) {
                       </button>
                     ) : null
                   ) : (
-                    <button type="button" className="mo" aria-label={'Actions for ' + project.name} data-does="Opens a bottom sheet: Open or Delete" data-feature="F135" onClick={() => p.onMenu(project.id)}>
+                    <button type="button" className="mo" aria-label={'Actions for ' + project.name} data-does="Opens a bottom sheet: Open, Duplicate or Delete" data-feature="F135" onClick={() => p.onMenu(project.id)}>
                       <DeviceIcon name="more" size={22} />
                     </button>
                   )}
@@ -139,6 +141,12 @@ export function LiveMobileHome(p: MobileHomeProps) {
               <DeviceIcon name="arrowR" size={22} />
               Open
             </button>
+            {p.onDuplicate ? (
+              <button type="button" className="mod-sa" data-does={'Creates a copy of ' + picked.name} data-feature="F135" onClick={() => p.onDuplicate?.(picked)}>
+                <DeviceIcon name="copy" size={22} />
+                Duplicate
+              </button>
+            ) : null}
             <button type="button" className="mod-sa" data-does={'Moves ' + picked.name + ' to Recently deleted; it can be restored for 30 days'} data-feature="F135" onClick={() => p.onDelete(picked)}>
               <DeviceIcon name="x" size={22} />
               Delete

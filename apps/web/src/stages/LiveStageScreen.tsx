@@ -241,7 +241,7 @@ export function LiveContractsStage({
   return (
     <>
       <LiveRunChat
-        scope="planning"
+        scope="design"
         chat={chat}
         projectId={project.id}
         title={`${meta.label} chat`}
@@ -625,7 +625,7 @@ export function LiveDeploymentStage({
   return (
     <>
       <LiveRunChat
-        scope="planning"
+        scope="design"
         chat={chat}
         projectId={project.id}
         title="Deployment chat"
