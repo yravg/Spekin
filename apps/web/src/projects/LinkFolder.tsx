@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { NameCandidate } from '@spekin/contracts';
 import { folderName, type LinkedFolder, type LinkedFolders, type LinkOutcome, type PickerState } from '../data/links';
 import { Pill } from '../ui/Pill';
-import { IntakeBtn, IntakeIconBtn, ProjectThumb, TXT } from './ProjectsHome';
+import { IntakeBtn, IntakeIconBtn, ProjectThumb } from './ProjectsHome';
+import { STAGE_NAMES, StageProgress } from './StageProgress';
 
-const STAGE_NAMES = ['Planning', 'Specification', 'Design', 'Frontend', 'Backend', 'Integration', 'Testing', 'Deployment'];
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** The page was opened on the computer that runs Spekin, where the folder dialog will show. */
 const onThisComputer = () => ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(window.location.hostname);
@@ -306,8 +306,7 @@ export function LinkedStrip({ folders, onOpen }: { folders: LinkedFolder[] | nul
 /** One linked folder, drawn as a project card (ProjectCard): thumb, name, path, git, the eight stage
  *  dots from the summary's current stage with "n of 8 ready", time and owner. */
 export function LinkedCard({ folder: f, onOpen }: { folder: LinkedFolder; onOpen: () => void }) {
-  const ready = f.stages.filter((t) => t === 'ok').length;
-  const aria = 'Stages: ' + STAGE_NAMES.map((n, i) => n + ' ' + TXT[f.stages[i] ?? 'ring']).join(', ');
+  const marks = STAGE_NAMES.map((name, i) => ({ name, tone: f.stages[i] ?? ('ring' as const) }));
   return (
     <article className="int-card ap-link-card" data-link={f.id} data-stage={f.currentStage} tabIndex={-1}>
       <div className="int-thw">
@@ -324,14 +323,7 @@ export function LinkedCard({ folder: f, onOpen }: { folder: LinkedFolder; onOpen
           {f.path}
         </span>
         <span className="int-cp">{f.present ? f.git : 'Folder not found'}</span>
-        <div className="int-cm">
-          <span className="int-mk" role="img" aria-label={aria}>
-            {f.stages.map((t, i) => (
-              <i key={i} className={'dot ' + t} title={(STAGE_NAMES[i] ?? '') + ': ' + TXT[t]} />
-            ))}
-          </span>
-          <em>{ready} of 8 ready</em>
-        </div>
+        <StageProgress marks={marks} />
         <div className="int-cf">
           <span>{f.lastPush ? 'Pushed ' + day(f.lastPush) : 'Updated ' + day(f.updatedAt)}</span>
           <span className="o">

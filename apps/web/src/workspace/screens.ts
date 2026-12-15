@@ -99,6 +99,8 @@ export const SCREENS: Screen[] = [
   { n: 'S75', name: 'Design canvas: comment threads on a frame', kw: 'design canvas comments threads reply resolve revision review', open: null, after: true },
   { n: 'S76', name: 'Test sign-in: password link and set-password page', kw: 'test sign in password link set password samples only bot tester aside one-time', open: '/set-password', after: true },
   { n: 'S77', name: 'Samples-only Home: the demo projects, read only', kw: 'samples only home demo projects read only access aside bot', open: '/?as=samples', after: true, sample: true },
+  { n: 'S78', name: 'Home workspace: unified recent grid, stage dots, search, linked status, attachments & polish', kw: 'home workspace recent grid stage dots tooltips search filter linked status attachments resume template', open: '/', live: true, after: true },
+  { n: 'S79', name: 'Workspace settings: AI models, coding hand-off & storage', kw: 'settings workspace ai model provider api key local endpoint handoff cursor claude storage path', open: '/settings', after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];

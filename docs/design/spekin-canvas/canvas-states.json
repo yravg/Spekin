@@ -32729,7 +32729,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "f551b8534b3cf15f",
+    "hash": "65abb4ef20741516",
     "screen": "S58",
     "features": [
       "F619",
@@ -33726,6 +33726,14 @@
       },
       {
         "does": "Opens S77 Samples-only Home: the demo projects, read only; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S79 Workspace settings: AI models, coding hand-off & storage; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -43138,6 +43146,791 @@
       {
         "does": "Opens Sagu Field Notes at Planning · in progress",
         "feature": "F126"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S78-home-workspace.dc.html",
+    "hash": "2ffa90bac7b7caec",
+    "screen": "S78",
+    "features": [
+      "F735",
+      "F736",
+      "F737",
+      "F738",
+      "F739",
+      "F740",
+      "F741",
+      "F742",
+      "F130",
+      "F134",
+      "F743"
+    ],
+    "states": [
+      {
+        "state": "home",
+        "entry": "Open / in live mode.",
+        "data": "liveProjects.list() + liveLinks.list() merged newest first."
+      },
+      {
+        "state": "search",
+        "entry": "Home > press Cmd/Ctrl+K or type in Search projects bar.",
+        "data": "Filtered live + linked projects by query, domain, and status."
+      },
+      {
+        "state": "attach",
+        "entry": "Home > click Project control chip > click Attach files.",
+        "data": "Starter prompt + attached file chips passed into New project."
+      },
+      {
+        "state": "missing",
+        "entry": "Home when a linked folder path no longer exists on disk.",
+        "data": "LinkedFolder with present=false showing Relink/Unlink banner."
+      },
+      {
+        "state": "all",
+        "entry": "Home > click Projects in left sidebar or View all.",
+        "data": "Unified All projects list with search and filters."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens linked folder status: open, change or unlink",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens file picker to attach images, wireframes, PRDs, Markdown or code snippets",
+        "feature": "F740"
+      },
+      {
+        "does": "Opens New project with idea and attached context files",
+        "feature": "F740"
+      },
+      {
+        "does": "Selects Dashboard domain and pre-fills a starter prompt if the box is empty",
+        "feature": "F742"
+      },
+      {
+        "does": "Selects Engineering domain and pre-fills a starter prompt if the box is empty",
+        "feature": "F742"
+      },
+      {
+        "does": "Selects Project control domain and pre-fills a starter prompt if the box is empty",
+        "feature": "F742"
+      },
+      {
+        "does": "Selects Finance and stock domain and pre-fills a starter prompt if the box is empty",
+        "feature": "F742"
+      },
+      {
+        "does": "Filters projects to all domains",
+        "feature": "F738"
+      },
+      {
+        "does": "Filters projects to Project control",
+        "feature": "F738"
+      },
+      {
+        "does": "Filters projects currently in progress",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens All projects",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens linked project Meranti Site (S59)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Site",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk to continue setup",
+        "feature": "F741"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F741"
+      },
+      {
+        "does": "Opens Harbor Desk directly in Planning to resume setup",
+        "feature": "F741"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens linked folder status: open, change or unlink",
+        "feature": "F739"
+      },
+      {
+        "does": "Filters projects to all domains",
+        "feature": "F738"
+      },
+      {
+        "does": "Filters projects to Project control",
+        "feature": "F738"
+      },
+      {
+        "does": "Filters projects currently in progress",
+        "feature": "F738"
+      },
+      {
+        "does": "Clears search text and domain/status filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens linked project Meranti Site (S59)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Site",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens linked folder status: open, change or unlink",
+        "feature": "F739"
+      },
+      {
+        "does": "Removes attachment wireframe-home.png from the prompt",
+        "feature": "F740"
+      },
+      {
+        "does": "Removes attachment project-prd.md from the prompt",
+        "feature": "F740"
+      },
+      {
+        "does": "Opens file picker to attach images, wireframes, PRDs, Markdown or code snippets",
+        "feature": "F740"
+      },
+      {
+        "does": "Opens New project with idea and attached context files",
+        "feature": "F740"
+      },
+      {
+        "does": "Selects Dashboard domain and pre-fills a starter prompt if the box is empty",
+        "feature": "F742"
+      },
+      {
+        "does": "Selects Engineering domain and pre-fills a starter prompt if the box is empty",
+        "feature": "F742"
+      },
+      {
+        "does": "Selects Project control domain and pre-fills a starter prompt if the box is empty",
+        "feature": "F742"
+      },
+      {
+        "does": "Selects Finance and stock domain and pre-fills a starter prompt if the box is empty",
+        "feature": "F742"
+      },
+      {
+        "does": "Opens linked project Meranti Site (S59)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Site",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens Relink for the missing folder; never auto-searches disk",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Relink dialog for the missing folder",
+        "feature": "F739"
+      },
+      {
+        "does": "Unlinks the missing folder record without touching disk",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens linked project Meranti Site (S59)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Site",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk to continue setup",
+        "feature": "F741"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F741"
+      },
+      {
+        "does": "Opens Harbor Desk directly in Planning to resume setup",
+        "feature": "F741"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens linked folder status: open, change or unlink",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Link a folder dialog",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Filters projects to all domains",
+        "feature": "F738"
+      },
+      {
+        "does": "Filters projects to Project control",
+        "feature": "F738"
+      },
+      {
+        "does": "Filters projects currently in progress",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens linked project Meranti Site (S59)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Site",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk to continue setup",
+        "feature": "F741"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F741"
+      },
+      {
+        "does": "Opens Harbor Desk directly in Planning to resume setup",
+        "feature": "F741"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S79-workspace-settings.dc.html",
+    "hash": "59208ffe35a9a567",
+    "screen": "S79",
+    "features": [
+      "F743",
+      "F744",
+      "F745",
+      "F130",
+      "F134",
+      "F735",
+      "F737",
+      "F738",
+      "F739"
+    ],
+    "states": [
+      {
+        "state": "models",
+        "entry": "Home > click Settings in bottom-left sidebar.",
+        "data": "GET /api/settings (provider, model, masked key hint, local endpoint)."
+      },
+      {
+        "state": "handoff",
+        "entry": "Settings > click Coding hand-off tab.",
+        "data": "GET /api/settings (handoff_format, include_cursor_rules, include_claude_rules, repo_structure)."
+      },
+      {
+        "state": "storage",
+        "entry": "Settings > click Storage tab.",
+        "data": "GET /api/settings (default_storage_path)."
+      },
+      {
+        "state": "saved",
+        "entry": "Settings > edit fields > click Save settings.",
+        "data": "PUT /api/settings returning masked settings confirmation."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens linked folder status: open, change or unlink",
+        "feature": "F739"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F743"
+      },
+      {
+        "does": "Shows LLM provider, API key and local endpoint settings",
+        "feature": "F744"
+      },
+      {
+        "does": "Shows coding hand-off export preferences",
+        "feature": "F745"
+      },
+      {
+        "does": "Shows default local storage path settings",
+        "feature": "F745"
+      },
+      {
+        "does": "Selects Anthropic Claude provider",
+        "feature": "F744"
+      },
+      {
+        "does": "Selects OpenAI provider",
+        "feature": "F744"
+      },
+      {
+        "does": "Selects OpenAI-compatible local endpoint",
+        "feature": "F744"
+      },
+      {
+        "does": "Removes the stored API key from server settings",
+        "feature": "F744"
+      },
+      {
+        "does": "Saves provider, model, key and endpoint via PUT /api/settings",
+        "feature": "F744"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens linked folder status: open, change or unlink",
+        "feature": "F739"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F743"
+      },
+      {
+        "does": "Shows LLM provider, API key and local endpoint settings",
+        "feature": "F744"
+      },
+      {
+        "does": "Shows coding hand-off export preferences",
+        "feature": "F745"
+      },
+      {
+        "does": "Shows default local storage path settings",
+        "feature": "F745"
+      },
+      {
+        "does": "Exports Markdown spec and tickets",
+        "feature": "F745"
+      },
+      {
+        "does": "Exports Cursor rules (.cursor/rules)",
+        "feature": "F745"
+      },
+      {
+        "does": "Exports Claude rules (CLAUDE.md + AGENTS.md)",
+        "feature": "F745"
+      },
+      {
+        "does": "Saves coding hand-off preferences via PUT /api/settings",
+        "feature": "F745"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens linked folder status: open, change or unlink",
+        "feature": "F739"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F743"
+      },
+      {
+        "does": "Shows LLM provider, API key and local endpoint settings",
+        "feature": "F744"
+      },
+      {
+        "does": "Shows coding hand-off export preferences",
+        "feature": "F745"
+      },
+      {
+        "does": "Shows default local storage path settings",
+        "feature": "F745"
+      },
+      {
+        "does": "Saves default local storage path via PUT /api/settings",
+        "feature": "F745"
+      },
+      {
+        "does": "Opens the Create project dialog",
+        "feature": "F130"
+      },
+      {
+        "does": "Opens the Link a folder dialog to link an existing folder in place",
+        "feature": "F739"
+      },
+      {
+        "does": "Opens Home: the composer and unified recent projects",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens All projects with search and filters",
+        "feature": "F738"
+      },
+      {
+        "does": "Opens Meranti Site (linked folder)",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Meranti Yard",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Harbor Desk",
+        "feature": "F735"
+      },
+      {
+        "does": "Opens Workspace Settings: LLM provider, API keys, hand-off export and storage path (S79)",
+        "feature": "F743"
+      },
+      {
+        "does": "Opens projects deleted in the last 30 days, each with Restore",
+        "feature": "F134"
+      },
+      {
+        "does": "Opens linked folder status: open, change or unlink",
+        "feature": "F739"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F743"
+      },
+      {
+        "does": "Shows LLM provider, API key and local endpoint settings",
+        "feature": "F744"
+      },
+      {
+        "does": "Shows coding hand-off export preferences",
+        "feature": "F745"
+      },
+      {
+        "does": "Shows default local storage path settings",
+        "feature": "F745"
       }
     ],
     "later": []

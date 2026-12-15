@@ -28,6 +28,7 @@ mod people;
 mod projects;
 mod runs;
 pub mod seed;
+mod settings;
 pub mod skills;
 pub mod stars;
 
@@ -289,6 +290,7 @@ pub struct AppState {
     design: Arc<tokio::sync::Mutex<()>>,
     /// S62: who may sign in from another device (`None` without a data folder).
     people: Option<Arc<people::People>>,
+    settings: Arc<settings::SettingsStore>,
 }
 
 impl AppState {
@@ -313,6 +315,7 @@ impl AppState {
             projects: None,
             live_now: None,
             people: None,
+            settings: settings::SettingsStore::memory(),
             engine_projects: None,
             engine_files: Arc::default(),
             config: HardeningConfig::from_env(),
@@ -442,6 +445,11 @@ impl AppState {
     #[must_use]
     pub fn with_people(mut self, path: std::path::PathBuf) -> Self {
         self.people = Some(people::People::at(path));
+        self
+    }
+
+    pub fn with_settings(mut self, path: std::path::PathBuf) -> Self {
+        self.settings = settings::SettingsStore::at(path);
         self
     }
 
@@ -645,6 +653,7 @@ pub fn router(state: AppState) -> Router {
         .merge(conversations::routes(&state))
         .merge(runs::routes(&state))
         .merge(people::routes())
+        .merge(settings::routes())
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))

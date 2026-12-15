@@ -82,6 +82,7 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
     for (const p of mine) t.push({ entry: { id: 'prj:' + p.id, kind: 'project', label: p.name, sub: p.idea || 'Your project' }, to: '/p/' + encodeURIComponent(p.id) + '/planning' });
     const usageAt = live && project ? '/p/' + encodeURIComponent(project) + '/usage' : '/p/' + SAMPLE_PROJECT_ID + '/usage?section=models';
     t.push({ entry: { id: 'set:usage', kind: 'setting', label: 'Models and usage', kw: 'settings models agents credits api key' }, to: usageAt });
+    t.push({ entry: { id: 'set:workspace', kind: 'setting', label: 'Workspace settings', kw: 'settings provider api key local endpoint handoff storage' }, to: '/settings' });
     return t;
   }, [demo, favs, live, mine, project]);
 

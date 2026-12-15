@@ -424,9 +424,25 @@
    "title": "S57 · Live: tablet and phone",
    "is_interactive": true
   },
-  "S60-live-stages.dc.html": {
+  "S78-home-workspace.dc.html": {
    "x": 0,
    "y": 115381,
+   "w": 1900,
+   "h": 1500,
+   "title": "S78 · Home workspace: unified recent grid, stage dots, search, linked status, attachments & polish",
+   "is_interactive": true
+  },
+  "S79-workspace-settings.dc.html": {
+   "x": 2020,
+   "y": 115381,
+   "w": 1900,
+   "h": 1500,
+   "title": "S79 · Workspace settings: AI models, coding hand-off & storage",
+   "is_interactive": true
+  },
+  "S60-live-stages.dc.html": {
+   "x": 0,
+   "y": 117301,
    "w": 1900,
    "h": 2524,
    "title": "S60 · Live stages 04 to 08 for real projects",
@@ -434,7 +450,7 @@
   },
   "S61-phone-tabs.dc.html": {
    "x": 2020,
-   "y": 115381,
+   "y": 117301,
    "w": 1900,
    "h": 1645,
    "title": "S61 · Phone tabs: Spec, Tickets and Export",
@@ -442,7 +458,7 @@
   },
   "S62-sign-in-gate.dc.html": {
    "x": 0,
-   "y": 118025,
+   "y": 119945,
    "w": 1900,
    "h": 1814,
    "title": "S62 · Sign-in gate: e-mail and code, people and access",
@@ -450,7 +466,7 @@
   },
   "S76-test-sign-in.dc.html": {
    "x": 2020,
-   "y": 118025,
+   "y": 119945,
    "w": 1900,
    "h": 1500,
    "title": "S76 · Test sign-in: password link and set-password page",
@@ -458,7 +474,7 @@
   },
   "S63-planning-interview.dc.html": {
    "x": 0,
-   "y": 119959,
+   "y": 121879,
    "w": 1900,
    "h": 2199,
    "title": "S63 · Planning for real projects: the PRD interview",
@@ -466,7 +482,7 @@
   },
   "S65-stage-planning.dc.html": {
    "x": 0,
-   "y": 122578,
+   "y": 124498,
    "w": 1900,
    "h": 1500,
    "title": "S65 · Shared stage layout: 01 Planning",
@@ -474,7 +490,7 @@
   },
   "S66-stage-spec.dc.html": {
    "x": 2020,
-   "y": 122578,
+   "y": 124498,
    "w": 1900,
    "h": 1500,
    "title": "S66 · Shared stage layout: 02 Specification",
@@ -482,7 +498,7 @@
   },
   "S67-stage-design.dc.html": {
    "x": 0,
-   "y": 124198,
+   "y": 126118,
    "w": 1900,
    "h": 1500,
    "title": "S67 · Shared stage layout: 03 Design",
@@ -490,7 +506,7 @@
   },
   "S68-stage-frontend.dc.html": {
    "x": 2020,
-   "y": 124198,
+   "y": 126118,
    "w": 1900,
    "h": 1500,
    "title": "S68 · Shared stage layout: 04 Frontend",
@@ -498,7 +514,7 @@
   },
   "S69-stage-backend.dc.html": {
    "x": 0,
-   "y": 125818,
+   "y": 127738,
    "w": 1900,
    "h": 1500,
    "title": "S69 · Shared stage layout: 05 Backend",
@@ -506,7 +522,7 @@
   },
   "S70-stage-integration.dc.html": {
    "x": 2020,
-   "y": 125818,
+   "y": 127738,
    "w": 1900,
    "h": 1500,
    "title": "S70 · Shared stage layout: 06 Integration",
@@ -514,7 +530,7 @@
   },
   "S71-stage-testing.dc.html": {
    "x": 0,
-   "y": 127438,
+   "y": 129358,
    "w": 1900,
    "h": 1500,
    "title": "S71 · Shared stage layout: 07 Testing",
@@ -522,7 +538,7 @@
   },
   "S72-stage-deploy.dc.html": {
    "x": 2020,
-   "y": 127438,
+   "y": 129358,
    "w": 1900,
    "h": 1500,
    "title": "S72 · Shared stage layout: 08 Deployment",
@@ -582,6 +598,8 @@
   "S55-live-style.dc.html",
   "S56-live-handoff.dc.html",
   "S57-live-devices.dc.html",
+  "S78-home-workspace.dc.html",
+  "S79-workspace-settings.dc.html",
   "S60-live-stages.dc.html",
   "S61-phone-tabs.dc.html",
   "S62-sign-in-gate.dc.html",
@@ -719,13 +737,20 @@
   "t17": {
    "x": 0,
    "y": 115081,
-   "text": "Real projects: stages, phone tabs, sign-in and the PRD interview",
+   "text": "Home & Workspace",
    "kind": "title1",
    "maxW": 1600
   },
   "t18": {
    "x": 0,
-   "y": 122278,
+   "y": 117001,
+   "text": "Real projects: stages, phone tabs, sign-in and the PRD interview",
+   "kind": "title1",
+   "maxW": 1600
+  },
+  "t19": {
+   "x": 0,
+   "y": 124198,
    "text": "Shared stage layout",
    "kind": "title1",
    "maxW": 1600

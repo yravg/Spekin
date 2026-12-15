@@ -3,7 +3,7 @@
 // folder (`crates/spekin-server/src/linked.rs`); this only asks it and names the outcome the panel shows.
 // A plain folder without git may be linked (owner, 12 Dec): Releases, Commit and Push stay off for it.
 import type { FolderPick, FolderPicker, LinkDetail, LinkedEntry, LinkSummary, NameCandidate, StageTone } from '@spekin/contracts';
-import { ApiError, createLink, fetchFolderPicker, fetchLinkGit, fetchLinks, fetchLinkSummary, pickFolder, suggestFolderName } from './api';
+import { ApiError, createLink, fetchFolderPicker, fetchLinkGit, fetchLinks, fetchLinkSummary, pickFolder, relinkLink, suggestFolderName, unlinkLink } from './api';
 
 /** The eight stages in canonical order (spekin-core LINKED_STAGE_ORDER). */
 export const LINKED_STAGES = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'] as const;
@@ -53,6 +53,10 @@ export interface LinkedFolders {
   picker(): Promise<PickerState>;
   /** Opens the folder dialog; the chosen path, or null when it was closed. */
   pick(): Promise<string | null>;
+  /** Removes the link record without touching files on disk. */
+  unlink?(id: string): Promise<void>;
+  /** Updates a linked folder's path in place (manual Relink, never auto-searches). */
+  relink?(id: string, path: string): Promise<void>;
 }
 
 export interface LinkBackends {
@@ -63,6 +67,8 @@ export interface LinkBackends {
   suggest: typeof suggestFolderName;
   picker: typeof fetchFolderPicker;
   pick: typeof pickFolder;
+  unlink?: typeof unlinkLink;
+  relink?: typeof relinkLink;
 }
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -129,6 +135,8 @@ const BACKENDS: LinkBackends = {
   suggest: suggestFolderName,
   picker: fetchFolderPicker,
   pick: pickFolder,
+  unlink: unlinkLink,
+  relink: relinkLink,
 };
 
 export function linkedFolders(api: LinkBackends = BACKENDS): LinkedFolders {
@@ -177,6 +185,12 @@ export function linkedFolders(api: LinkBackends = BACKENDS): LinkedFolders {
       } catch (error) {
         return refusal(error, trimmed);
       }
+    },
+    async unlink(id) {
+      if (api.unlink) await api.unlink(id);
+    },
+    async relink(id, path) {
+      if (api.relink) await api.relink(id, path.trim());
     },
   };
 }

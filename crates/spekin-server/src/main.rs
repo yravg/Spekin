@@ -63,10 +63,11 @@ async fn main() {
     let mut state = AppState::with_store(store);
     // Real projects (OD-A2, `npm run app`) are files under SPEKIN_DATA, beside the sample.
     if let Some(data) = std::env::var_os("SPEKIN_DATA").filter(|v| !v.is_empty()) {
+        let settings_file = std::path::PathBuf::from(&data).join("settings.json");
         let projects = FsStore::open(data)
             .unwrap_or_else(|e| panic!("cannot open the SPEKIN_DATA folder: {e}"));
         println!("real projects are kept under {}", projects.root().display());
-        state = state.with_projects(projects);
+        state = state.with_projects(projects).with_settings(settings_file);
     }
     // S62: people and access, beside the projects.
     if let Some(file) = std::env::var_os("SPEKIN_PEOPLE_FILE")

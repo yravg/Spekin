@@ -140,7 +140,7 @@ describe('S27 Projects home, live (OD-A2)', () => {
     const marks = all('.int-card .int-mk');
     expect(marks[0]!.getAttribute('aria-label')).toBe('Stages: ' + NAMES.map((n) => n + ' not started').join(', '));
     expect(marks[0]!.querySelectorAll('.dot.ring')).toHaveLength(8);
-    expect(all('.int-card .int-cm em')[0]!.textContent).toBe('0 of 8 ready');
+    expect(all('.int-card .int-cm em')[0]!.textContent).toBe('0 of 8 ready · Not started');
     expect(ownText()).not.toMatch(NO_SAMPLE);
   });
 
@@ -415,7 +415,7 @@ describe('Linked cards, Recent and the folder dialog (owner feedback, 12 Dec)', 
     expect([...card.querySelectorAll('.int-mk .dot')].map((d) => d.className)).toEqual([
       'dot ok', 'dot ok', 'dot ok', 'dot half', 'dot ring', 'dot ring', 'dot ring', 'dot ring',
     ]);
-    expect(card.querySelector('.int-cm em')?.textContent).toBe('3 of 8 ready');
+    expect(card.querySelector('.int-cm em')?.textContent).toBe('3 of 8 ready · Frontend in progress');
     expect(card.querySelector('.int-mk')?.getAttribute('aria-label')).toContain('Frontend in progress');
     expect(card.querySelector('.int-cf')?.textContent).toBe('Pushed 10 Dec 2026YYou');
     expect(card.querySelector('.int-th')?.getAttribute('data-later')).toBeNull();

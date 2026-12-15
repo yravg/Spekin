@@ -19,6 +19,8 @@ import { liveSetPassword, sampleSetPassword, SetPasswordScreen } from './auth/Se
 import { SamplesHome } from './projects/SamplesHome';
 import { useScope } from './auth/scope';
 import { ShareRoute } from './shell/ShareRoute';
+import { WorkspaceSettingsScreen } from './settings/WorkspaceSettingsScreen';
+import { liveSettings, sampleSettings } from './data/settings';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -82,6 +84,11 @@ function PeopleRoute() {
   const [source] = useState(() => (live ? livePeople : samplePeople()));
   return <PeopleScreen source={source} />;
 }
+/** S79 Workspace settings: LLM provider, API keys (write-only), coding hand-off and storage path. */
+function SettingsRoute() {
+  const [client] = useState(() => (live ? liveSettings : sampleSettings()));
+  return <WorkspaceSettingsScreen client={client} />;
+}
 /** S76 Set a password: spends a one-time link (item 92 follow-up); outside the sign-in gate in live mode. */
 function SetPasswordRoute() {
   const [submit] = useState(() => (live ? liveSetPassword : sampleSetPassword()));
@@ -109,6 +116,7 @@ export const routes: RouteObject[] = [
   { path: '/masuk', element: live ? <Navigate to="/sign-in" replace /> : <SignInScreen page="signin" /> },
   // S62: in live mode a device that is signed in has nothing to do here; a device that is not sees the gate on any path.
   { path: '/sign-in', element: live ? <Navigate to={SPEKIN_HOME} replace /> : <SampleGate /> },
+  { path: '/settings', element: <SettingsRoute /> },
   { path: '/settings/people', element: <PeopleRoute /> },
   { path: '/syarat', element: <SignInScreen page="terms" /> },
   { path: '/privasi', element: <SignInScreen page="privacy" /> },
