@@ -31,6 +31,8 @@ export function ChatPanel(props: {
   afterCtx?: ReactNode;
   afterHeader?: ReactNode;
   sendDisabled?: boolean;
+  sendReason?: string | undefined;
+  showSendReason?: boolean | undefined;
   onJump?: () => void;
   onShowSteps?: () => void;
   onStopRun?: () => void;
@@ -75,6 +77,8 @@ export function ChatPanel(props: {
     onOpenModel,
     onSend,
     sendDisabled,
+    sendReason,
+    showSendReason,
     children,
   } = props;
 
@@ -198,6 +202,8 @@ export function ChatPanel(props: {
           onOpenModel={onOpenModel}
           onSend={onSend}
           sendDisabled={sendDisabled}
+          sendReason={sendReason}
+          showSendReason={showSendReason}
         />
       )}
     </aside>

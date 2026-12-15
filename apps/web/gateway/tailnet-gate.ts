@@ -322,7 +322,7 @@ function gate(o: TailnetOptions) {
       return locked;
     }
     // People and access is the owner's, on this computer only.
-    if (/^\/api\/people(\/|$|\?)/i.test(url)) return { go: false, status: 403 };
+    if (/^\/api\/people(\/|$|\?)/i.test(url)) return { go: false, status: 403, reason: 'owner_only' };
     // Other hosts of a tailnet are the "same site" to a browser, so SameSite alone does not keep them out.
     const site = req.headers['sec-fetch-site'];
     const foreign = origin === undefined ? !reads : origin !== self;
@@ -380,6 +380,9 @@ function refuse(res: ServerResponse, v: Extract<Verdict, { go: false }>, req?: I
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.end(SAMPLES_REFUSED_HTML);
+  }
+  if (v.status === 403 && v.reason === 'owner_only') {
+    return json(res, 403, { error: 'owner_only', message: 'People and access can only be managed on the computer running Spekin.' });
   }
   if (v.status === 403 && v.reason === 'samples_only') return json(res, 403, { error: 'samples_only', message: 'This sign-in opens the sample projects only, read-only.' });
   if (v.status === 403) return json(res, 403, { error: 'Cross-origin requests are not allowed' });

@@ -16,6 +16,7 @@ import {
   combineIdeaWithAttachments,
   formatBytes,
   IDEA_MAX,
+  matchesDemoFilter,
   matchesProjectFilter,
   mergeRecentProjects,
   type ProjectStatusFilter,
@@ -68,8 +69,9 @@ function LiveCard(props: {
   onDelete: () => void;
   onRestore: () => void;
   onRename: () => void;
+  onDuplicate?: () => void;
 }) {
-  const { project: p, gone, menuOpen, onOpen, onMenu, onDelete, onRestore, onRename } = props;
+  const { project: p, gone, menuOpen, onOpen, onMenu, onDelete, onRestore, onRename, onDuplicate } = props;
   const marks = STAGE_NAMES.map((name, i) => ({ name: p.stages[i]?.name ?? name, tone: p.stages[i]?.st ?? ('ring' as const) }));
   const isEmpty = !p.idea.trim() || marks.every((m) => m.tone === 'ring');
   const primaryLabel = !p.idea.trim() ? 'Continue setup' : 'Resume';
@@ -88,7 +90,7 @@ function LiveCard(props: {
             ) : null}
           </div>
         ) : (
-          <IntakeIconBtn icon="more" label={'Actions for ' + p.name} does="Opens the card menu: Open, Rename or Delete" feature="F135" onClick={onMenu} />
+          <IntakeIconBtn icon="more" label={'Actions for ' + p.name} does="Opens the card menu: Open, Rename, Duplicate or Delete" feature="F135" onClick={onMenu} />
         )}
         {menuOpen ? (
           <div className="ap-menu ap-live-menu" role="menu" aria-label={'Actions for ' + p.name} data-feature="F135">
@@ -98,6 +100,11 @@ function LiveCard(props: {
             <button type="button" role="menuitem" className="ap-menu-it" data-does={'Opens Rename: give ' + p.name + ' a new name'} data-feature="F135" onClick={onRename}>
               Rename
             </button>
+            {onDuplicate ? (
+              <button type="button" role="menuitem" className="ap-menu-it" data-does={'Creates a copy of ' + p.name} data-feature="F135" onClick={onDuplicate}>
+                Duplicate
+              </button>
+            ) : null}
             <button
               type="button"
               role="menuitem"
@@ -372,6 +379,13 @@ export function LiveProjectsHome({
     () => merged.filter((item) => matchesProjectFilter(item, searchQuery, domainFilter, statusFilter)),
     [merged, searchQuery, domainFilter, statusFilter],
   );
+  const filteredDemos = useMemo(
+    () =>
+      hasActiveFilter
+        ? sampleData.INTAKE_PROJECTS.filter((d) => matchesDemoFilter(d, searchQuery, domainFilter, statusFilter))
+        : sampleData.INTAKE_PROJECTS,
+    [hasActiveFilter, searchQuery, domainFilter, statusFilter],
+  );
   const filteredDeleted = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return deleted;
@@ -379,6 +393,7 @@ export function LiveProjectsHome({
   }, [deleted, searchQuery]);
 
   const recentGridItems = hasActiveFilter ? filteredMerged : recent;
+  const matchingCount = recentGridItems.length + filteredDemos.length;
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -431,18 +446,18 @@ export function LiveProjectsHome({
     </div>
   ) : null;
 
-  const demoStrip = (
+  const demoStrip = filteredDemos.length ? (
     <div className="int-strip" data-demos="" data-feature="F124">
       <div className="int-sh">
-        <b>Demo projects</b>
+        <b>{hasActiveFilter ? `Demo projects (${filteredDemos.length})` : 'Demo projects'}</b>
       </div>
       <div className="int-grid">
-        {sampleData.INTAKE_PROJECTS.map((p) => (
+        {filteredDemos.map((p) => (
           <ProjectCard key={p.id} project={p} onOpen={() => navigate('/p/' + encodeURIComponent(p.id) + '/design')} onRestore={() => undefined} />
         ))}
       </div>
     </div>
-  );
+  ) : null;
 
   const card = (p: LiveProject) => (
     <LiveCard
@@ -460,6 +475,14 @@ export function LiveProjectsHome({
         setNewName(p.name);
         setRenaming(p);
       }}
+      {...(projects.duplicate
+        ? {
+            onDuplicate: () =>
+              void write('The project was not duplicated', async () => {
+                await projects.duplicate!(p);
+              }),
+          }
+        : {})}
     />
   );
 
@@ -848,19 +871,30 @@ export function LiveProjectsHome({
                 </div>
                 <div className="int-strip" data-feature="F735">
                   <div className="int-sh">
-                    <b>{hasActiveFilter ? `Matching projects (${recentGridItems.length})` : 'Recent projects'}</b>
+                    <b>{hasActiveFilter ? `Matching projects (${matchingCount})` : 'Recent projects'}</b>
                     <IntakeBtn label={'View all ' + total} sm cls="plain" does="Opens All projects" feature="F125" onClick={() => setView('all')} />
                   </div>
                   {searchFilterBar}
                   <div className="int-grid" data-recent-grid="">
-                    {recentGridItems.length ? (
+                    {hasActiveFilter ? (
+                      matchingCount ? (
+                        <>
+                          {recentGridItems.map(renderUnifiedCard)}
+                          {filteredDemos.map((p) => (
+                            <ProjectCard key={'demo:' + p.id} project={p} onOpen={() => navigate('/p/' + encodeURIComponent(p.id) + '/design')} onRestore={() => undefined} />
+                          ))}
+                        </>
+                      ) : (
+                        <p className="ap-live-hint">No projects match your search or filter.</p>
+                      )
+                    ) : recentGridItems.length ? (
                       recentGridItems.map(renderUnifiedCard)
                     ) : (
                       <p className="ap-live-hint">No projects match your search or filter.</p>
                     )}
                   </div>
                 </div>
-                {demoStrip}
+                {hasActiveFilter ? null : demoStrip}
               </div>
             ) : (
               <div className="ap-live-scroll">

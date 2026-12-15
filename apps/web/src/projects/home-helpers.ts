@@ -1,6 +1,7 @@
 import type { StageTone } from '@spekin/contracts';
 import type { LinkedFolder } from '../data/links';
 import type { LiveProject } from '../data/live';
+import type { SampleIntakeProject } from '../data/source';
 import { DOMAINS, type CreateDomain } from './ProjectsHome';
 import { STAGE_NAMES, summaryDotTone } from './StageProgress';
 
@@ -116,5 +117,42 @@ export function matchesProjectFilter(
     return hay.includes(q);
   }
   const hay = `${item.name} ${item.folder.path} ${item.folder.git} linked ${item.folder.currentStage} ${item.tone}`.toLowerCase();
+  return hay.includes(q);
+}
+
+/** Matches a Demo project against the Home search query, domain filter, and status filter. */
+export function matchesDemoFilter(
+  demo: SampleIntakeProject,
+  query: string,
+  domainFilter: CreateDomain | 'all',
+  statusFilter: ProjectStatusFilter,
+): boolean {
+  const tone = summaryDotTone(demo.stages);
+  if (domainFilter !== 'all') {
+    const dom = DOMAINS.find((d) => d.id === domainFilter);
+    const domainHay = `${demo.name} ${demo.idea} ${demo.now} ${demo.at}`.toLowerCase();
+    const keywords: Record<CreateDomain, string[]> = {
+      dashboard: ['dashboard', 'kpi', 'report', 'metric', 'board', 'analytics'],
+      engineering: ['engineering', 'yard', 'permit', 'inspection', 'vessel', 'plant', 'marine', 'design', 'maintenance'],
+      control: ['control', 'schedule', 'tracking', 'dispatch', 'project', 'milestone', 'site', 'operations'],
+      finance: ['finance', 'stock', 'invoice', 'cost', 'budget', 'order', 'inventory', 'billing', 'pay'],
+    };
+    const tokens = [dom?.name.toLowerCase() ?? '', ...(keywords[domainFilter] ?? [])].filter(Boolean);
+    if (!tokens.some((kw) => domainHay.includes(kw))) return false;
+  }
+  if (statusFilter !== 'all') {
+    if (statusFilter === 'linked') return false;
+    if (statusFilter === 'ready') {
+      if (!demo.stages.every((t) => t === 'ok')) return false;
+    } else if (statusFilter === 'progress') {
+      if (tone !== 'half' && tone !== 'warn' && tone !== 'bad') return false;
+    } else if (statusFilter === 'not_started') {
+      if (tone !== 'ring') return false;
+    }
+  }
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const statusWord = demo.stages.every((t) => t === 'ok') ? 'ready' : tone === 'ring' ? 'not started' : 'in progress';
+  const hay = `${demo.name} ${demo.idea} ${demo.now} ${demo.at} demo ${statusWord} ${tone}`.toLowerCase();
   return hay.includes(q);
 }

@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { GATE_SAMPLE, GateScreen, liveSignIn, sampleSignIn } from './GateScreen';
-import { PeopleScreen, rowOf, samplePeople } from './PeopleScreen';
+import { OwnerOnlyError, PeopleScreen, rowOf, samplePeople } from './PeopleScreen';
 import { readMe } from './SessionGate';
 import { SetPasswordScreen } from './SetPasswordScreen';
 
@@ -197,6 +197,19 @@ describe('S76 password link and set-password page (item 92 follow-up)', () => {
     act(() => m.host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     await flush();
     expect(submit).not.toHaveBeenCalled();
+    m.done();
+  });
+
+  it('PeopleScreen shows a calm owner-only notice instead of a red alert when /api/people returns 403', async () => {
+    const src = samplePeople();
+    src.list = async () => {
+      throw new OwnerOnlyError('People and access can only be managed on the computer running Spekin.');
+    };
+    const m = mount(<PeopleScreen source={src} />);
+    await flush();
+    expect(m.host.querySelector('[role="alert"]')).toBeNull();
+    expect(m.host.querySelector('[data-owner-only]')?.textContent).toContain('Managed on the host computer.');
+    expect(m.host.querySelector('[role="table"]')).toBeNull();
     m.done();
   });
 });

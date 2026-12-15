@@ -81,6 +81,13 @@ impl AgentHost {
         }
     }
 
+    /// Drop any cached agent list so the next `/api/agents` call re-probes immediately.
+    pub(crate) fn clear_list_cache(&self) {
+        if let Ok(mut cache) = self.list_cache.lock() {
+            *cache = None;
+        }
+    }
+
     pub(crate) fn data_dir(&self) -> Option<&Path> {
         self.data_dir.as_deref()
     }

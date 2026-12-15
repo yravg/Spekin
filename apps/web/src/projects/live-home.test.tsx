@@ -34,6 +34,19 @@ function fake(start: LiveList) {
     rename: vi.fn(async (id: string, name: string) => {
       state.live = state.live.map((x) => (x.id === id ? { ...x, name: name.trim() } : x));
     }),
+    duplicate: vi.fn(async (p) => {
+      const id = 'copy-' + p.id;
+      state.live.unshift({
+        id,
+        name: p.name + ' (copy)',
+        idea: p.idea,
+        domain: p.domain,
+        createdAt: Date.now(),
+        stages,
+        daysLeft: 0,
+      });
+      return id;
+    }),
     open: vi.fn(async () => ({ state: 'missing' as const })),
     remove: vi.fn(async ({ id }) => {
       const p = state.live.find((x) => x.id === id)!;
@@ -470,5 +483,28 @@ describe('Linked cards, Recent and the folder dialog (owner feedback, 12 Dec)', 
     );
     await fill('Folder on this computer', MILE);
     expect((linkBtn() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('includes Demo projects in search results (e.g. searching "Meranti") without a duplicate unfiltered strip', async () => {
+    await draw(fake({ live: [project('p1', 'Yard Tracker', 1000)], deleted: [] }), 'home');
+    const search = container.querySelector<HTMLInputElement>('input[aria-label="Search projects"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'Meranti');
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(container.textContent).toContain('Matching projects (1)');
+    expect(container.querySelector('[data-recent-grid]')?.textContent).toContain('Meranti Yard');
+    expect(container.querySelector('[data-demos]')).toBeNull();
+  });
+
+  it('duplicates a native project from the card menu', async () => {
+    const p = fake({ live: [project('p1', 'Steel Board', 1000)], deleted: [] });
+    await draw(p, 'home');
+    await click(container.querySelector('button[aria-label="Actions for Steel Board"]')!);
+    const dup = all('[role="menuitem"]').find((b) => b.textContent === 'Duplicate');
+    expect(dup).toBeTruthy();
+    await click(dup!);
+    expect(p.duplicate).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('Steel Board (copy)');
   });
 });

@@ -120,10 +120,27 @@ export function LiveRunChat({
   const end = useRef<HTMLDivElement>(null);
   const last = talk.turns.at(-1);
   useEffect(() => {
+    void chat.load();
+  }, [chat]);
+  useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [talk.turns.length, last?.text, last?.steps.length]);
 
   const busy = disabled || talk.run !== null;
+  const agentBlocked = talk.problem?.kind === 'agent-missing' || talk.problem?.kind === 'agent-signin';
+  const sendReason =
+    talk.run !== null
+      ? 'A run is already in progress — wait for it to finish or press Stop.'
+      : disabled
+        ? 'Waiting for this stage to finish loading.'
+        : agentBlocked && talk.problem
+          ? talk.problem.title + ' — click the agent selector to configure.'
+          : !talk.agent && talk.at === 'loading'
+            ? 'Detecting local agent…'
+            : !draft.trim()
+              ? 'Type a message to send.'
+              : undefined;
+  const showSendReason = Boolean(sendReason && (talk.run !== null || disabled || agentBlocked || (!talk.agent && talk.at === 'loading')));
   const models = () => navigate('/p/' + encodeURIComponent(projectId) + '/usage');
   const submit = async () => {
     const asked = draft.trim();
@@ -155,6 +172,8 @@ export function LiveRunChat({
       onOpenModel={models}
       onSend={() => void submit()}
       sendDisabled={busy || !draft.trim()}
+      sendReason={sendReason}
+      showSendReason={showSendReason}
       beforeComposer={
         talk.problem ? (
           <Problem problem={talk.problem} onModels={models} onCheck={() => void chat.checkAgent()} onResend={lastAsked && !busy ? () => onResend(lastAsked) : null} />

@@ -143,6 +143,8 @@ export interface LiveChatOptions {
    * itself (planning, style) start with `[spekin:` and do not get it.
    */
   instructions?: () => Promise<string | null>;
+  /** Last detected agent from this session, so switching projects never flashes "Looking for an agent…". */
+  initialAgent?: AgentInfo | null;
 }
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -256,7 +258,18 @@ interface Ended {
 
 export function createLiveChat(projectId: string, options: LiveChatOptions): LiveChat {
   const { engine, ledger, newId = () => crypto.randomUUID(), now = () => Date.now(), wait = (ms) => new Promise<void>((r) => setTimeout(r, ms)) } = options;
-  let state: ChatState = { at: 'loading', failure: null, turns: [], run: null, problem: null, frames: [], takes: [], framesProblem: null, agent: null, usage: null };
+  let state: ChatState = {
+    at: 'loading',
+    failure: null,
+    turns: [],
+    run: null,
+    problem: null,
+    frames: [],
+    takes: [],
+    framesProblem: null,
+    agent: options.initialAgent ?? null,
+    usage: null,
+  };
   const listeners = new Set<() => void>();
   const set = (patch: Partial<ChatState>) => {
     state = { ...state, ...patch };
@@ -276,10 +289,21 @@ export function createLiveChat(projectId: string, options: LiveChatOptions): Liv
 
   // ── The agent ──
   async function agentFor(fresh: boolean) {
-    if (fresh || !agents) agents = Promise.all([engine.agents(), engine.agentChoice().catch(() => null)]);
+    if (fresh || !agents) agents = Promise.all([engine.agents(fresh ? { fresh: true } : undefined), engine.agentChoice().catch(() => null)]);
     try {
       const picked = pickAgent(...(await agents));
-      set({ agent: picked.agent });
+      if (picked.agent) lastKnownAgent = picked.agent;
+      set({
+        agent: picked.agent,
+        // Surface agent detection problems immediately, or clear stale ones when an agent is ready.
+        ...(picked.problem
+          ? !state.problem || state.problem.kind.startsWith('agent-')
+            ? { problem: picked.problem }
+            : {}
+          : state.problem?.kind.startsWith('agent-')
+            ? { problem: null }
+            : {}),
+      });
       return picked;
     } catch (error) {
       agents = null;
@@ -728,18 +752,40 @@ const ledger: ChatLedger = {
 };
 
 const chats = new Map<string, LiveChat>();
+let lastKnownAgent: AgentInfo | null = null;
+
 /** One chat per project for as long as the page lives, so a run goes on across screens. */
 export function liveChat(projectId: string): LiveChat {
   let chat = chats.get(projectId);
   if (!chat) {
     chat = createLiveChat(projectId, {
-      engine: { ...odRunClient, agents: () => odClient.agents() },
+      engine: { ...odRunClient, agents: (opts) => odClient.agents(opts) },
       ledger,
       instructions: async () => designInstructions(await fetchDesignSystem(projectId)),
+      initialAgent: lastKnownAgent,
     });
     chats.set(projectId, chat);
   }
   return chat;
+}
+
+/**
+ * Re-runs agent detection after Settings > AI & Models is saved (audit 15 Dec, Issue 2):
+ * forces a fresh probe on the server and updates every active project chat.
+ */
+export async function refreshAllLiveChats(): Promise<AgentInfo[] | null> {
+  lastKnownAgent = null;
+  let detected: AgentInfo[] | null = null;
+  try {
+    detected = await odClient.agents({ fresh: true });
+    const choice = await odRunClient.agentChoice().catch(() => null);
+    const picked = pickAgent(detected, choice);
+    if (picked.agent) lastKnownAgent = picked.agent;
+  } catch {
+    // Individual chats report engine errors if it is offline.
+  }
+  await Promise.all([...chats.values()].map((c) => c.checkAgent().catch(() => undefined)));
+  return detected;
 }
 
 // OpenDesign's Home hands its request to the project screen this way (`od:auto-send-first:<id>`).

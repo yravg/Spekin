@@ -31,14 +31,54 @@ export interface WorkspaceSettingsUpdate {
   default_storage_path?: string;
 }
 
+export interface ProviderModelOption {
+  id: string;
+  label: string;
+}
+
+export interface ProviderModelsResponse {
+  provider: SettingsProvider;
+  source: 'live' | 'fallback';
+  models: ProviderModelOption[];
+  note: string | null;
+}
+
+export const DEFAULT_MODEL_BY_PROVIDER: Record<SettingsProvider, string> = {
+  anthropic: 'claude-sonnet-5-5',
+  openai: 'gpt-5.4',
+  openrouter: 'anthropic/claude-sonnet-5-5',
+  local: 'Qwen4-35B-A3B-4bit',
+};
+
+const SAMPLE_MODELS_BY_PROVIDER: Record<SettingsProvider, ProviderModelOption[]> = {
+  anthropic: [
+    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+    { id: 'claude-opus-5', label: 'Claude Opus 5' },
+    { id: 'claude-fable-5', label: 'Claude Fable 5' },
+    { id: 'claude-haiku-5', label: 'Claude Haiku 5' },
+  ],
+  openai: [
+    { id: 'gpt-5.4', label: 'GPT-5.4' },
+    { id: 'gpt-5.4-mini', label: 'GPT-5.4 mini' },
+    { id: 'o3', label: 'o3' },
+  ],
+  openrouter: [
+    { id: 'anthropic/claude-sonnet-5-5', label: 'Anthropic: Claude Sonnet 5.5' },
+    { id: 'anthropic/claude-opus-5', label: 'Anthropic: Claude Opus 5' },
+    { id: 'openai/gpt-5.4', label: 'OpenAI: GPT-5.4' },
+  ],
+  local: [{ id: 'Qwen4-35B-A3B-4bit', label: 'Qwen4-35B-A3B-4bit (local)' }],
+};
+
 export interface WorkspaceSettingsClient {
   get(): Promise<WorkspaceSettings>;
   save(patch: WorkspaceSettingsUpdate): Promise<WorkspaceSettings>;
+  models?(provider?: SettingsProvider, localEndpoint?: string): Promise<ProviderModelsResponse>;
 }
 
 export const DEFAULT_SETTINGS: WorkspaceSettings = {
   provider: 'anthropic',
-  model_id: 'claude-sonnet-4-6',
+  model_id: DEFAULT_MODEL_BY_PROVIDER.anthropic,
   has_api_key: false,
   api_key_hint: null,
   local_endpoint: '',
@@ -75,6 +115,15 @@ export const liveSettings: WorkspaceSettingsClient = {
     if (!res.ok) throw new Error(await readError(res));
     return (await res.json()) as WorkspaceSettings;
   },
+  async models(provider, localEndpoint) {
+    const qs = new URLSearchParams();
+    if (provider) qs.set('provider', provider);
+    if (localEndpoint?.trim()) qs.set('local_endpoint', localEndpoint.trim());
+    const url = '/api/settings/models' + (qs.toString() ? '?' + qs.toString() : '');
+    const res = await fetch(url, { headers: { accept: 'application/json' } });
+    if (!res.ok) throw new Error(await readError(res));
+    return (await res.json()) as ProviderModelsResponse;
+  },
 };
 
 export function sampleSettings(initial: Partial<WorkspaceSettings> = {}): WorkspaceSettingsClient {
@@ -82,6 +131,15 @@ export function sampleSettings(initial: Partial<WorkspaceSettings> = {}): Worksp
   return {
     async get() {
       return { ...state };
+    },
+    async models(provider) {
+      const p = provider ?? state.provider;
+      return {
+        provider: p,
+        source: 'fallback',
+        models: SAMPLE_MODELS_BY_PROVIDER[p] ?? [],
+        note: null,
+      };
     },
     async save(patch) {
       const next: WorkspaceSettings = {

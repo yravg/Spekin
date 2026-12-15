@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import type { PersonView } from '@spekin/contracts';
 import { sampleData, type PillTone } from '../data/source';
 import { NavMark } from '../shell/NavMark';
@@ -61,22 +62,41 @@ function statusOf(p: PersonView, now: number): Omit<PersonRow, 'scope'> {
   }
 }
 
-async function call(path: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+export class OwnerOnlyError extends Error {
+  constructor(message = 'People and access can only be managed on the computer running Spekin.') {
+    super(message);
+    this.name = 'OwnerOnlyError';
+  }
+}
+
+async function call(path: string, body?: unknown): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   try {
     const r = await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-    return { ok: r.ok, data };
+    return { ok: r.ok, status: r.status, data };
   } catch {
-    return { ok: false, data: { message: 'Spekin’s server is not answering. Try again in a moment.' } };
+    return { ok: false, status: 0, data: { message: 'Spekin’s server is not answering. Try again in a moment.' } };
   }
 }
-const msg = (d: Record<string, unknown>) => (typeof d.message === 'string' ? d.message : 'That did not work. Try again.');
+const msg = (d: Record<string, unknown>) => {
+  if (typeof d.message === 'string' && d.message.trim()) return d.message;
+  if (typeof d.error === 'string' && d.error.trim()) return d.error;
+  if (d.error && typeof d.error === 'object' && typeof (d.error as { message?: unknown }).message === 'string') {
+    return (d.error as { message: string }).message;
+  }
+  return 'That did not work. Try again.';
+};
 
 /** The live list: the Rust server's /api/people. */
 export const livePeople: PeopleSource = {
   list: async () => {
     const r = await call('/api/people');
-    if (!r.ok) throw new Error(msg(r.data));
+    if (!r.ok) {
+      if (r.status === 403 || r.data.error === 'owner_only') {
+        throw new OwnerOnlyError(typeof r.data.message === 'string' ? r.data.message : undefined);
+      }
+      throw new Error(msg(r.data));
+    }
     const now = Math.floor(Date.now() / 1000);
     return [OWNER, ...((r.data.people as PersonView[] | undefined) ?? []).map((p) => rowOf(p, now))];
   },
@@ -144,8 +164,10 @@ export function samplePeople(): PeopleSource {
 }
 
 export function PeopleScreen({ source }: { source: PeopleSource }) {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [error, setError] = useState('');
+  const [ownerOnly, setOwnerOnly] = useState<string | null>(null);
   const [adding, setAdding] = useState('');
   const [scope, setScope] = useState<PersonScope>('full');
   const [shown, setShown] = useState<{ email: string; code: string; samples: boolean } | null>(null);
@@ -154,8 +176,19 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
 
   const load = useCallback(() => {
     source.list().then(
-      (r) => setRows(r),
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      (r) => {
+        setOwnerOnly(null);
+        setError('');
+        setRows(r);
+      },
+      (e: unknown) => {
+        if (e instanceof OwnerOnlyError) {
+          setOwnerOnly(e.message);
+          setError('');
+        } else {
+          setError(e instanceof Error ? e.message : String(e));
+        }
+      },
     );
   }, [source]);
   useEffect(load, [load]);
@@ -201,27 +234,38 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
             <div className="rea-h" data-feature="F657">
               <div className="rea-ht">
                 <h2>People and access</h2>
-                <Pill tone="mute" label={`${count} ${count === 1 ? 'person' : 'people'}`} />
+                {!ownerOnly ? <Pill tone="mute" label={`${count} ${count === 1 ? 'person' : 'people'}`} /> : null}
               </div>
               <p>Who may sign in to this Spekin from another device. Only you, the owner, see this page. Codes are stored as a hash; nobody can read them back.</p>
-              <form
-                className="rea-acts"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void add();
-                }}
-              >
-                <label className="gpa-fl">
-                  <span className="l">Add a person</span>
-                  <span className="gpa-in ap-ta-wrap">
-                    {adding ? <span>{adding}</span> : <span className="ph">name@company.com</span>}
-                    <input className="ap-gpa-input" type="email" autoComplete="off" spellCheck={false} aria-label="Add a person" value={adding} onChange={(e) => setAdding(e.target.value)} />
-                  </span>
-                </label>
-                <Btn sm cls="ink" icon="plus" label="Add and make a code" does="Adds the e-mail to the list with the access you chose and shows their code once" feature="F657" onClick={() => void add()} />
-              </form>
+              {ownerOnly ? (
+                <div className="sp-banner" role="status" data-owner-only="">
+                  <p>
+                    <b>Managed on the host computer.</b> {ownerOnly} Open Spekin directly on the Mac running it to add, pause, or remove people.
+                  </p>
+                  <Btn sm cls="ghost" label="Back to Settings" does="Returns to Workspace settings" feature="F743" onClick={() => navigate('/settings')} />
+                </div>
+              ) : (
+                <form
+                  className="rea-acts"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void add();
+                  }}
+                >
+                  <label className="gpa-fl">
+                    <span className="l">Add a person</span>
+                    <span className="gpa-in ap-ta-wrap">
+                      {adding ? <span>{adding}</span> : <span className="ph">name@company.com</span>}
+                      <input className="ap-gpa-input" type="email" autoComplete="off" spellCheck={false} aria-label="Add a person" value={adding} onChange={(e) => setAdding(e.target.value)} />
+                    </span>
+                  </label>
+                  <Btn sm cls="ink" icon="plus" label="Add and make a code" does="Adds the e-mail to the list with the access you chose and shows their code once" feature="F657" onClick={() => void add()} />
+                </form>
+              )}
             </div>
-            <div className="rea-addscope" data-feature="F680">
+            {!ownerOnly ? (
+              <>
+                <div className="rea-addscope" data-feature="F680">
               <span className="rea-sk" id="rea-scope-l">
                 Access
               </span>
@@ -395,6 +439,8 @@ export function PeopleScreen({ source }: { source: PeopleSource }) {
             <p className="rea-fine">
               {rows && count <= 1 ? 'Only you so far. Add a person to let them sign in from another device. ' : ''}This computer itself never needs a code.
             </p>
+              </>
+            ) : null}
           </div>
         </section>
       </div>

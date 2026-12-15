@@ -6,7 +6,7 @@
 use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -38,7 +38,7 @@ impl Default for StoredSettings {
     fn default() -> Self {
         Self {
             provider: "anthropic".to_string(),
-            model_id: "claude-sonnet-4-6".to_string(),
+            model_id: "claude-sonnet-5-5".to_string(),
             api_key: String::new(),
             local_endpoint: String::new(),
             handoff_format: "markdown".to_string(),
@@ -260,7 +260,9 @@ fn save_private(path: &FsPath, text: &str) -> std::io::Result<()> {
 }
 
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route("/api/settings", get(get_settings).put(put_settings))
+    Router::new()
+        .route("/api/settings", get(get_settings).put(put_settings))
+        .route("/api/settings/models", get(list_models))
 }
 
 async fn get_settings(State(state): State<AppState>) -> Response {
@@ -273,10 +275,216 @@ async fn put_settings(
     Json(req): Json<UpdateSettingsRequest>,
 ) -> Response {
     match state.settings.update(req).await {
-        Ok(saved) => (StatusCode::OK, Json(WorkspaceSettingsView::from(&saved))).into_response(),
+        Ok(saved) => {
+            // Re-run agent detection on the next read after provider/model changes.
+            state.agents.clear_list_cache();
+            (StatusCode::OK, Json(WorkspaceSettingsView::from(&saved))).into_response()
+        }
         Err((status, msg)) => (
             status,
             Json(json!({ "error": { "code": "invalid_settings", "message": msg } })),
+        )
+            .into_response(),
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct ModelsQuery {
+    provider: Option<String>,
+    local_endpoint: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ProviderModelOption {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ProviderModelsResponse {
+    pub provider: String,
+    /// `"live"` when fetched from the provider API, `"fallback"` otherwise.
+    pub source: String,
+    pub models: Vec<ProviderModelOption>,
+    pub note: Option<String>,
+}
+
+fn fallback_models(provider: &str) -> Vec<ProviderModelOption> {
+    let pairs: &[(&str, &str)] = match provider {
+        "anthropic" => &[
+            ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+            ("claude-opus-5", "Claude Opus 5"),
+            ("claude-fable-5", "Claude Fable 5"),
+            ("claude-haiku-5", "Claude Haiku 5"),
+        ],
+        "openai" => &[
+            ("gpt-5.4", "GPT-5.4"),
+            ("gpt-5.4-mini", "GPT-5.4 mini"),
+            ("o3", "o3"),
+        ],
+        "openrouter" => &[
+            (
+                "anthropic/claude-sonnet-5-5",
+                "Anthropic: Claude Sonnet 5.5",
+            ),
+            ("anthropic/claude-opus-5", "Anthropic: Claude Opus 5"),
+            ("openai/gpt-5.4", "OpenAI: GPT-5.4"),
+        ],
+        "local" => &[("Qwen4-35B-A3B-4bit", "Qwen4-35B-A3B-4bit (local)")],
+        _ => &[],
+    };
+    pairs
+        .iter()
+        .map(|(id, label)| ProviderModelOption {
+            id: (*id).to_string(),
+            label: (*label).to_string(),
+        })
+        .collect()
+}
+
+fn parse_models_json(body: &serde_json::Value) -> Vec<ProviderModelOption> {
+    let Some(arr) = body.get("data").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in arr {
+        let Some(id) = item.get("id").and_then(|v| v.as_str()).map(str::trim) else {
+            continue;
+        };
+        if id.is_empty() {
+            continue;
+        }
+        let label = item
+            .get("display_name")
+            .or_else(|| item.get("name"))
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(id);
+        out.push(ProviderModelOption {
+            id: id.to_string(),
+            label: label.to_string(),
+        });
+        if out.len() >= 100 {
+            break;
+        }
+    }
+    out
+}
+
+async fn fetch_provider_models(
+    provider: &str,
+    api_key: &str,
+    local_endpoint: &str,
+) -> Result<Vec<ProviderModelOption>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(4))
+        .build()
+        .map_err(|e| format!("HTTP client error: {e}"))?;
+
+    let req = match provider {
+        "anthropic" => {
+            if api_key.trim().is_empty() {
+                return Err("Save an Anthropic API key to fetch live models.".to_string());
+            }
+            client
+                .get("https://api.anthropic.com/v1/models")
+                .header("x-api-key", api_key.trim())
+                .header("anthropic-version", "2023-06-01")
+        }
+        "openai" => {
+            if api_key.trim().is_empty() {
+                return Err("Save an OpenAI API key to fetch live models.".to_string());
+            }
+            client
+                .get("https://api.openai.com/v1/models")
+                .bearer_auth(api_key.trim())
+        }
+        "openrouter" => {
+            let mut r = client.get("https://openrouter.ai/api/v1/models");
+            if !api_key.trim().is_empty() {
+                r = r.bearer_auth(api_key.trim());
+            }
+            r
+        }
+        "local" => {
+            let base = local_endpoint.trim().trim_end_matches('/');
+            if base.is_empty() || (!base.starts_with("http://") && !base.starts_with("https://")) {
+                return Err("Enter a local endpoint URL (http://…) to fetch models.".to_string());
+            }
+            let url = format!("{base}/models");
+            let mut r = client.get(url);
+            if !api_key.trim().is_empty() {
+                r = r.bearer_auth(api_key.trim());
+            }
+            r
+        }
+        other => return Err(format!("Unsupported provider '{other}'.")),
+    };
+
+    let res = req
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach {provider} models endpoint: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!(
+            "{provider} models endpoint answered HTTP {}.",
+            res.status().as_u16()
+        ));
+    }
+    let body: serde_json::Value = res
+        .json()
+        .await
+        .map_err(|e| format!("Invalid JSON from {provider} models endpoint: {e}"))?;
+    let models = parse_models_json(&body);
+    if models.is_empty() {
+        return Err(format!("{provider} returned an empty model list."));
+    }
+    Ok(models)
+}
+
+async fn list_models(State(state): State<AppState>, Query(q): Query<ModelsQuery>) -> Response {
+    let saved = state.settings.read().await;
+    let provider = q
+        .provider
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&saved.provider)
+        .to_lowercase();
+    if !ALLOWED_PROVIDERS.contains(&provider.as_str()) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": { "code": "invalid_provider", "message": format!("Unsupported provider '{provider}'.") } })),
+        )
+            .into_response();
+    }
+    let local_endpoint = q
+        .local_endpoint
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&saved.local_endpoint);
+
+    match fetch_provider_models(&provider, &saved.api_key, local_endpoint).await {
+        Ok(models) => (
+            StatusCode::OK,
+            Json(ProviderModelsResponse {
+                provider,
+                source: "live".to_string(),
+                models,
+                note: None,
+            }),
+        )
+            .into_response(),
+        Err(note) => (
+            StatusCode::OK,
+            Json(ProviderModelsResponse {
+                models: fallback_models(&provider),
+                provider,
+                source: "fallback".to_string(),
+                note: Some(note),
+            }),
         )
             .into_response(),
     }
@@ -375,6 +583,7 @@ mod tests {
 
         // Invalid endpoint -> 400
         let res = app
+            .clone()
             .oneshot(
                 Request::put("/api/settings")
                     .header("content-type", "application/json")
@@ -386,5 +595,68 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+        // Fallback models for anthropic when no API key is saved
+        let res = app
+            .clone()
+            .oneshot(
+                Request::get("/api/settings/models?provider=anthropic")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let models: ProviderModelsResponse = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(models.provider, "anthropic");
+        assert_eq!(models.source, "fallback");
+        assert!(models.models.iter().any(|m| m.id == "claude-sonnet-5-5"));
+        assert!(!models.models.iter().any(|m| m.id == "claude-sonnet-4-6"));
+    }
+
+    #[tokio::test]
+    async fn settings_models_fetches_live_from_local_endpoint() {
+        let mock_app = Router::new().route(
+            "/v1/models",
+            get(|| async {
+                Json(json!({
+                    "data": [
+                        { "id": "Qwen4-35B-A3B-4bit", "name": "Qwen4 35B" },
+                        { "id": "claude-sonnet-5-5" }
+                    ]
+                }))
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let srv = tokio::spawn(async move {
+            let _ = axum::serve(listener, mock_app).await;
+        });
+
+        let state =
+            AppState::from_fixture_json(include_str!("../../../fixtures/meranti-yard.json"))
+                .unwrap();
+        let app = crate::router(state);
+        let uri = format!(
+            "/api/settings/models?provider=local&local_endpoint=http://127.0.0.1:{}/v1",
+            addr.port()
+        );
+        let res = app
+            .oneshot(Request::get(&uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let models: ProviderModelsResponse = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(models.source, "live");
+        assert_eq!(models.models.len(), 2);
+        assert_eq!(models.models[0].id, "Qwen4-35B-A3B-4bit");
+        assert_eq!(models.models[1].id, "claude-sonnet-5-5");
+        srv.abort();
     }
 }

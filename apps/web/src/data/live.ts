@@ -55,6 +55,8 @@ export interface LiveProjects {
   restore(id: string): Promise<void>;
   /** Rename (audit F-15): 1 to 80 characters, trimmed. */
   rename(id: string, name: string): Promise<void>;
+  /** Duplicate an existing project into a new project with the same domain and idea. */
+  duplicate?(project: Pick<LiveProject, 'id' | 'name' | 'idea' | 'domain'>, name?: string): Promise<string>;
 }
 
 export const NAME_MAX = 80;
@@ -127,6 +129,25 @@ export function createLiveProjects({ engine, server, newId = () => crypto.random
       const problem = nameProblem(name);
       if (problem) throw new Error(problem);
       await engine.renameProject(id, name.trim());
+    },
+    async duplicate(project, customName) {
+      const suffix = ' (copy)';
+      const base = project.name.trim() || 'Untitled project';
+      const fallback = [...(base + suffix)].length <= NAME_MAX ? base + suffix : [...base].slice(0, NAME_MAX - suffix.length).join('').trimEnd() + suffix;
+      const copyName = (customName ?? fallback).trim();
+      const problem = nameProblem(copyName);
+      if (problem) throw new Error(problem);
+      const created = await engine.createProject({ id: newId(), name: copyName, pendingPrompt: project.idea });
+      try {
+        await server.init(created.id, {
+          name: copyName,
+          ...(project.domain ? { domain: project.domain } : {}),
+          ...(project.idea.trim() ? { idea: project.idea.trim() } : {}),
+        });
+      } catch (error) {
+        throw new Error('The engine created "' + created.name + '", but its stages were not saved: ' + message(error) + '. Open it from the list to try again.');
+      }
+      return created.id;
     },
   };
 }

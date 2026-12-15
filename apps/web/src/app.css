@@ -723,3 +723,4 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-set-checks { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .ap-set-chk { display: flex; align-items: center; gap: 8px; font: 400 var(--t13)/1.4 var(--font); color: var(--ink); cursor: pointer; }
 .ap-set-foot { padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 4px; }
+.sp-send-hint { padding: 4px 10px 6px; font: 400 var(--t11)/1.35 var(--font); color: var(--ink-dim); border-top: 1px solid var(--line); }

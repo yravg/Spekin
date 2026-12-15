@@ -413,6 +413,17 @@ export function DesignChat({
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [state.turns.length, last?.text, last?.steps.length]);
+  const agentBlocked = state.problem?.kind === 'agent-missing' || state.problem?.kind === 'agent-signin';
+  const sendReason = running
+    ? 'A run is already in progress — wait for it to finish or press Stop.'
+    : agentBlocked && state.problem
+      ? state.problem.title + ' — click the agent selector to configure.'
+      : !state.agent && state.at === 'loading'
+        ? 'Detecting local agent…'
+        : !draft.trim()
+          ? 'Type a message to send.'
+          : undefined;
+  const showSendReason = Boolean(sendReason && (running || agentBlocked || (!state.agent && state.at === 'loading')));
   return (
     <ChatPanel
       title="Design chat"
@@ -435,6 +446,8 @@ export function DesignChat({
       onOpenModel={usage}
       onSend={() => void submit(draft)}
       sendDisabled={running || !draft.trim()}
+      sendReason={sendReason}
+      showSendReason={showSendReason}
       beforeComposer={
         state.problem ? (
           <Problem problem={state.problem} onModels={usage} onCheck={() => void chat.checkAgent()} onResend={lastAsked && !running ? () => void chat.send(lastAsked) : null} />

@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { refreshAllLiveChats } from '../data/chat';
 import {
+  DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_SETTINGS,
   liveSettings,
   type HandoffFormat,
+  type ProviderModelOption,
   type RepoStructure,
   type SettingsProvider,
   type WorkspaceSettings,
@@ -36,7 +39,13 @@ const REPO_STRUCTURES: { id: RepoStructure; label: string }[] = [
   { id: 'custom', label: 'Custom (match linked folder)' },
 ];
 
-export function WorkspaceSettingsScreen({ client = liveSettings }: { client?: WorkspaceSettingsClient }) {
+export function WorkspaceSettingsScreen({
+  client = liveSettings,
+  onAgentRefresh,
+}: {
+  client?: WorkspaceSettingsClient;
+  onAgentRefresh?: () => Promise<unknown>;
+}) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<SettingsTab>('models');
   const [form, setForm] = useState<WorkspaceSettings>(DEFAULT_SETTINGS);
@@ -45,6 +54,29 @@ export function WorkspaceSettingsScreen({ client = liveSettings }: { client?: Wo
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [modelOptions, setModelOptions] = useState<ProviderModelOption[]>([]);
+  const [modelSource, setModelSource] = useState<'live' | 'fallback' | null>(null);
+  const [modelNote, setModelNote] = useState<string | null>(null);
+  const [loadingModels, setLoadingModels] = useState(false);
+
+  const loadModels = useCallback(
+    async (provider: SettingsProvider, endpoint: string) => {
+      if (!client.models) return;
+      setLoadingModels(true);
+      try {
+        const res = await client.models(provider, endpoint);
+        setModelOptions(res.models);
+        setModelSource(res.source);
+        setModelNote(res.note);
+      } catch (err: unknown) {
+        setModelSource('fallback');
+        setModelNote(err instanceof Error ? err.message : String(err));
+      } finally {
+        setLoadingModels(false);
+      }
+    },
+    [client],
+  );
 
   useEffect(() => {
     let active = true;
@@ -54,6 +86,7 @@ export function WorkspaceSettingsScreen({ client = liveSettings }: { client?: Wo
         if (!active) return;
         setForm(data);
         setLoading(false);
+        void loadModels(data.provider, data.local_endpoint);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -63,7 +96,7 @@ export function WorkspaceSettingsScreen({ client = liveSettings }: { client?: Wo
     return () => {
       active = false;
     };
-  }, [client]);
+  }, [client, loadModels]);
 
   async function save(extra: { clear_api_key?: boolean } = {}) {
     if (saving) return;
@@ -84,7 +117,24 @@ export function WorkspaceSettingsScreen({ client = liveSettings }: { client?: Wo
       });
       setForm(updated);
       setApiKeyDraft('');
-      setSavedMsg(extra.clear_api_key ? 'Saved API key cleared.' : 'Settings saved on this computer.');
+      // Re-fetch provider models and re-run agent detection immediately after saving.
+      void loadModels(updated.provider, updated.local_endpoint);
+      let agentNote = '';
+      if (onAgentRefresh) {
+        await onAgentRefresh();
+        agentNote = ' Agent detection refreshed.';
+      } else if (client === liveSettings) {
+        const agents = await refreshAllLiveChats();
+        if (agents) {
+          const found = agents.filter((a) => a.available).length;
+          agentNote = ` Agent detection refreshed (${found} ${found === 1 ? 'agent' : 'agents'} ready).`;
+        }
+      }
+      setSavedMsg(
+        extra.clear_api_key
+          ? 'Saved API key cleared.' + agentNote
+          : 'Settings saved on this computer.' + agentNote,
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -219,7 +269,10 @@ export function WorkspaceSettingsScreen({ client = liveSettings }: { client?: Wo
                               aria-pressed={form.provider === p.id}
                               data-does={'Selects ' + p.label + ' as the active LLM provider'}
                               data-feature="F744"
-                              onClick={() => setForm((f) => ({ ...f, provider: p.id }))}
+                              onClick={() => {
+                                setForm((f) => ({ ...f, provider: p.id }));
+                                void loadModels(p.id, form.local_endpoint);
+                              }}
                             >
                               {p.label}
                             </button>
@@ -227,20 +280,60 @@ export function WorkspaceSettingsScreen({ client = liveSettings }: { client?: Wo
                         </div>
                       </div>
 
-                      <label className="int-fl">
+                      <div className="int-fl">
                         <span className="lb">
-                          Model ID<span>Default model name</span>
+                          Model ID
+                          <span>
+                            {loadingModels
+                              ? 'Fetching available models from provider…'
+                              : modelSource === 'live'
+                                ? `Fetched ${modelOptions.length} live models from ${form.provider}`
+                                : modelNote || 'Pick from the current lineup or type any model ID'}
+                          </span>
                         </span>
                         <span className="int-fi">
                           <input
                             className="ap-live-name"
                             aria-label="Model ID"
-                            placeholder="claude-sonnet-4-6"
+                            list="spk-provider-models"
+                            placeholder={DEFAULT_MODEL_BY_PROVIDER[form.provider]}
                             value={form.model_id}
                             onChange={(e) => setForm((f) => ({ ...f, model_id: e.target.value }))}
                           />
+                          <datalist id="spk-provider-models">
+                            {modelOptions.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.label}
+                              </option>
+                            ))}
+                          </datalist>
+                          <div className="int-chips ap-set-chips" role="group" aria-label="Available models" data-models-source={modelSource ?? 'idle'}>
+                            {modelOptions.slice(0, 6).map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                className="int-chip"
+                                aria-pressed={form.model_id === m.id}
+                                data-does={'Uses ' + m.id + ' as the default model ID'}
+                                data-feature="F744"
+                                onClick={() => setForm((f) => ({ ...f, model_id: m.id }))}
+                              >
+                                {m.id}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              className="int-chip"
+                              disabled={loadingModels}
+                              data-does="Fetches available model IDs from the selected provider"
+                              data-feature="F744"
+                              onClick={() => void loadModels(form.provider, form.local_endpoint)}
+                            >
+                              {loadingModels ? 'Fetching…' : 'Fetch models'}
+                            </button>
+                          </div>
                         </span>
-                      </label>
+                      </div>
 
                       <label className="int-fl">
                         <span className="lb">

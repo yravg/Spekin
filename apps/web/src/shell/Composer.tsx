@@ -17,8 +17,12 @@ export function Composer(props: {
   onSend: () => void;
   /** While a run goes on, or with nothing to send. */
   sendDisabled?: boolean | undefined;
+  /** Human-readable explanation when Send is disabled (live mode). */
+  sendReason?: string | undefined;
+  /** Shows `sendReason` visibly below the composer row when Send is blocked by a condition other than an empty draft. */
+  showSendReason?: boolean | undefined;
 }) {
-  const { placeholder, draft, model, onDraftChange, onKeyDown, onAttach, onMention, onOpenModel, onSend, sendDisabled } = props;
+  const { placeholder, draft, model, onDraftChange, onKeyDown, onAttach, onMention, onOpenModel, onSend, sendDisabled, sendReason, showSendReason } = props;
   return (
     <div className="sp-comp">
       <div className="ta ap-ta-wrap">
@@ -67,13 +71,15 @@ export function Composer(props: {
           {model.name}
           <Icon name="chev" size={12} />
         </button>
-        <span className="sp-est" title="Estimated cost range for this run">
+        <span className="sp-est" title={model.source === 'Local' ? "Local CLI runs use your agent's own plan — 0 Spekin credits charged" : 'Estimated cost range for this run'}>
           {model.est}
         </span>
         <button
           type="button"
           className="sp-send"
           aria-label="Send"
+          title={sendDisabled && sendReason ? sendReason : undefined}
+          data-send-blocked={sendDisabled && sendReason ? sendReason : undefined}
           data-does="Sends the message with exactly the listed context; a paid run reserves its maximum first"
           data-feature="F114"
           disabled={sendDisabled || undefined}
@@ -82,6 +88,11 @@ export function Composer(props: {
           <Icon name="up" size={15} stroke={2} />
         </button>
       </div>
+      {sendDisabled && showSendReason && sendReason ? (
+        <div className="sp-send-hint" role="status" data-send-reason="">
+          {sendReason}
+        </div>
+      ) : null}
     </div>
   );
 }
