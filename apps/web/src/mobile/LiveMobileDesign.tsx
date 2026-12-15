@@ -1,5 +1,8 @@
 import { ProjectImages } from '../shell/ProjectImages';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+import { installShareHeader } from '../data/frame-board';
+import { GapBatch } from '../shell/GapBatch';
 import type { ChatFrame, LiveChat } from '../data/chat';
 import { diffLines } from '../data/diff';
 import { frameWork, type FrameWork } from '../data/frame-edit';
@@ -165,12 +168,18 @@ export function LiveMobileDesign({
   const frame = state.frames.find((f) => f.path === picked) ?? (tab === 'review' ? queue[0] : newest) ?? null;
   // Item 94 (rule 5): threads to read, reply and resolve; marks and pairs read-only.
   const noteStore = givenNotes ?? frameNotes(project.id);
-  const [canWrite, setCanWrite] = useState(true);
+  const [shareParams] = useSearchParams();
+  const shared = shareParams.get('share');
+  useEffect(() => {
+    if (!shared) return;
+    return installShareHeader(shared);
+  }, [shared]);
+  const [canWrite, setCanWrite] = useState(!shared);
   useEffect(() => {
     void noteStore.load();
     const unwatch = noteStore.watch();
     let live = true;
-    void writeAccess().then((ok) => live && setCanWrite(ok));
+    void writeAccess().then((ok) => live && setCanWrite(ok && !shared));
     return () => {
       live = false;
       unwatch();
@@ -610,6 +619,17 @@ export function LiveMobileDesign({
       )}
     </div>
   );
+  const gap = (
+    <GapBatch
+      projectId={project.id}
+      frames={state.frames.map((f) => ({ path: f.path, title: f.title }))}
+      selected={frame?.path ?? ''}
+      canWrite={canWrite}
+      readSource={read}
+      writeFile={(name, content) => odRunClient.writeFile(project.id, name, content)}
+      onRefresh={() => void chat.refresh()}
+    />
+  );
   const frameTools = (
     <div className="mod-sr">
       <div className="mod-sf ap-sf-wrap">
@@ -684,6 +704,7 @@ export function LiveMobileDesign({
                   Frames<span>{state.frames.length}</span>
                 </div>
                 {frameTools}
+                {gap}
                 {listed.map((f) => row(f, true))}
                 {state.images?.length ? <ProjectImages images={state.images} projectId={project.id} inList /> : null}
                 <button type="button" className="mod-add" data-does="Opens the Design chat in place of the list: describe a screen or a change" data-feature="F114" onClick={openChat}>
@@ -855,6 +876,7 @@ export function LiveMobileDesign({
           {tab === 'frames' && state.frames.length ? (
             <>
               {frameTools}
+              {gap}
               <div className="mod-pl mod-r" data-feature="F345">
                 {listed.map((f) => row(f, false))}
               </div>

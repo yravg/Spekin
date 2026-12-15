@@ -19,6 +19,7 @@ mod health;
 mod linked;
 mod live;
 mod live_bundle;
+mod live_frame_board;
 mod live_frames;
 mod live_frames_review;
 mod local;
@@ -38,6 +39,7 @@ use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Path, State},
     http::StatusCode,
+    middleware,
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
@@ -767,6 +769,44 @@ pub fn router(state: AppState) -> Router {
             "/api/projects/{id}/frames/pairs/{p}",
             axum::routing::delete(live_frames_review::delete_pair),
         )
+        // Item 103: screen capture, frame groups, read-only share.
+        .route(
+            "/api/projects/{id}/frames/board",
+            get(live_frame_board::board),
+        )
+        .route(
+            "/api/projects/{id}/frames/board/groups",
+            post(live_frame_board::new_group),
+        )
+        .route(
+            "/api/projects/{id}/frames/board/groups/{gid}/rename",
+            post(live_frame_board::rename),
+        )
+        .route(
+            "/api/projects/{id}/frames/board/groups/{gid}/collapse",
+            post(live_frame_board::collapse),
+        )
+        .route(
+            "/api/projects/{id}/frames/board/groups/{gid}/move",
+            post(live_frame_board::move_by),
+        )
+        .route(
+            "/api/projects/{id}/frames/board/capture",
+            post(live_frame_board::capture),
+        )
+        .route(
+            "/api/projects/{id}/frames/board/captured",
+            post(live_frame_board::captured),
+        )
+        .route(
+            "/api/projects/{id}/frames/board/context",
+            post(live_frame_board::take),
+        )
+        .route(
+            "/api/projects/{id}/frames/board/share",
+            post(live_frame_board::share),
+        )
+        .route("/api/share/{token}", get(live_frame_board::open_share))
         .route("/api/projects/{id}/handoff", post(live_bundle::handoff))
         .route(
             "/api/projects/{id}/handoff/zip",
@@ -870,6 +910,7 @@ pub fn router(state: AppState) -> Router {
             "/api/links/{id}/live/override",
             put(linked::set_override).delete(linked::clear_override),
         )
+        .layer(middleware::from_fn(live_frame_board::share_is_read_only))
         .with_state(state);
     apply_hardening(app, hardening)
 }

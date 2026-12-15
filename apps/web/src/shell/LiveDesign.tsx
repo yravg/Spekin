@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { takeAutoSend, type ChatFrame, type ChatImage, type ChatProblem, type ChatState, type ChatTurn, type LiveChat } from '../data/chat';
+import { takeQueuedContext } from '../data/frame-board';
 import { frameWork, type FrameWork, type PendingEdit } from '../data/frame-edit';
 import { frameReview, type FrameReview } from '../data/frame-review';
 import type { LiveProject } from '../data/live';
@@ -21,6 +22,7 @@ import { BoardMarks, CommentsPane, elementName, MarksPane, NewMark, OpenCount, P
 import { LiveReview, type PairBefore } from './LiveReview';
 import { LiveTakes } from './LiveTakes';
 import { ProjectImages } from './ProjectImages';
+import { GapBatch } from './GapBatch';
 import { ViewSwitch } from './ViewSwitch';
 import { scopeTurns } from './chat-scope';
 
@@ -380,7 +382,9 @@ export function useDesignChat(project: LiveProject, chat: LiveChat) {
   const submit = async (text: string) => {
     if (running || !text.trim()) return;
     setDraft('');
-    if (!(await chat.send(text))) setDraft((now) => now || text);
+    const context = takeQueuedContext();
+    const sent = context ? await chat.send(text, { context }) : await chat.send(text);
+    if (!sent) setDraft((now) => now || text);
   };
   const lastAsked = [...state.turns].reverse().find((t) => t.role === 'user')?.text;
   return { state, draft, setDraft, allSteps, setAllSteps, now, loaded, running, submit, lastAsked };
@@ -902,6 +906,16 @@ export function LiveDesign({
               onPick={(take) => void work.pickTake(take)}
             />
           ) : view === 'Canvas' || !frame ? (
+            <>
+            <GapBatch
+              projectId={project.id}
+              frames={state.frames.map((f) => ({ path: f.path, title: f.title }))}
+              selected={frame?.path ?? ''}
+              canWrite={canWrite}
+              readSource={read}
+              writeFile={(name, content) => odRunClient.writeFile(project.id, name, content)}
+              onRefresh={() => void chat.refresh()}
+            />
             <div className="sp-cv" aria-label="Board: Design frames">
               <div className="sp-cvt">
                 Design frames<span>{boardLine}</span>
@@ -915,6 +929,7 @@ export function LiveDesign({
                 </div>
               )}
             </div>
+            </>
           ) : view === 'Preview' ? (
             <div className={reviewing ? 'ap-rv-wrap' : 'ap-rv-solo'}>
               {pinFor ? (
