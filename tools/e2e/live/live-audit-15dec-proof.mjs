@@ -56,8 +56,7 @@ try {
   await page.screenshot({ path: `${SHOT_DIR}/01-search-meranti-1440.png` });
 
   await page.getByRole('button', { name: 'Clear filters' }).click();
-  const statusSelect = page.locator('select[aria-label="Filter by status"]');
-  await statusSelect.selectOption('ready');
+  await page.locator('[data-feature="F738"] .int-chip', { hasText: 'Ready' }).first().click();
   const readyHeading = (await page.locator('[data-feature="F735"] .int-sh b').first().textContent())?.trim() || '';
   const readyCards = await page.locator('[data-recent-grid] .int-card').count();
   check(
