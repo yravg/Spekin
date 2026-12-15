@@ -39,9 +39,9 @@ use async_trait::async_trait;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use spekin_core::{
-    AuditLog, DraftMark, GENESIS_HASH, InterviewState, Project, ProjectEntry, ProjectRecord,
-    ProjectState, Reference, Revision, SkillLibrary, Stage, Store, StoreError, StoreSeed,
-    StoredContracts, is_project_id,
+    AuditLog, DesignBoard, DraftMark, GENESIS_HASH, InterviewState, Project, ProjectEntry,
+    ProjectRecord, ProjectState, Reference, Revision, SkillLibrary, Stage, Store, StoreError,
+    StoreSeed, StoredContracts, is_project_id,
 };
 
 mod docs;
@@ -75,6 +75,7 @@ impl ReviewList {
     }
 }
 const INTERVIEW_FILE: &str = "interview.json";
+const DESIGN_BOARD_FILE: &str = "design-board.json";
 
 /// `state.json`: one file, so a revision and the state commit together.
 #[derive(Serialize, Deserialize)]
@@ -277,6 +278,33 @@ impl FsStore {
         match change(&mut items) {
             Ok(done) => {
                 self.write(&path, &items)?;
+                Ok(Ok(done))
+            }
+            Err(refused) => Ok(Err(refused)),
+        }
+    }
+
+    /// Groups, share links and the next-run frame list (item 103). Empty when none was kept.
+    pub fn design_board(&self, id: &str) -> Result<DesignBoard, StoreError> {
+        let _guard = self.guard();
+        Ok(self.read_in(id, DESIGN_BOARD_FILE)?.unwrap_or_default())
+    }
+
+    /// Read, change and write the design board under the lock.
+    pub fn update_design_board<R, E>(
+        &self,
+        id: &str,
+        change: impl FnOnce(&mut DesignBoard) -> Result<R, E>,
+    ) -> Result<Result<R, E>, StoreError> {
+        let _guard = self.guard();
+        if self.read_record(id)?.is_none() {
+            return Err(StoreError::NotFound(format!("project: {id}")));
+        }
+        let path = self.writable_dir(id)?.join(DESIGN_BOARD_FILE);
+        let mut board: DesignBoard = self.read(&path)?.unwrap_or_default();
+        match change(&mut board) {
+            Ok(done) => {
+                self.write(&path, &board)?;
                 Ok(Ok(done))
             }
             Err(refused) => Ok(Err(refused)),

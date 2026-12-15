@@ -13,6 +13,7 @@ pub mod cloud;
 pub mod context;
 pub mod contracts;
 pub mod design_system;
+pub mod frame_board;
 pub mod frames;
 pub mod frames_review;
 pub mod genui;
@@ -67,6 +68,11 @@ pub use design_system::{
     AcceptDesignRequest, AcceptedDesign, ChooseTokenRequest, DESIGN_ARTIFACT, DESIGN_FILE,
     DesignError, DesignRequest, DesignToken, DesignTokenView, DesignView, DraftChoice, DraftMark,
     TokenState, accept_design, choose_token, design_view, parse_tokens,
+};
+pub use frame_board::{
+    BoardError, Capture, DesignBoard, FrameGroup, ShareGrant, ShareScope, capture_page,
+    context_block, find_share, group_frames, issue_share, move_group, remember_capture,
+    rename_group, set_collapsed, take_context,
 };
 pub use frames::{
     AcceptFrameRequest, FRAME_MAX_BYTES, FRAME_PATH_MAX, FrameError, FrameRevisions, FramesView,

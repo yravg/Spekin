@@ -1,6 +1,8 @@
 import { FilesTab, StagePartTab } from '../stage-layout/FilesTab';
 import { type ReactNode } from 'react';
+import { useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { installShareHeader } from '../data/frame-board';
 import { type LiveChat } from '../data/chat';
 import type { LiveProject } from '../data/live';
 import { LiveDesignSystemScreen } from '../design-system/LiveDesignSystemScreen';
@@ -64,6 +66,11 @@ export function LiveDesignStage({
   const location = useLocation();
   const [search] = useSearchParams();
   const asked = search.get('artifact');
+  const share = search.get('share');
+  useEffect(() => {
+    if (!share) return;
+    return installShareHeader(share);
+  }, [share]);
   const tab: DesignTab = location.pathname.endsWith('/design/system') ? 'system' : asked === 'references' || asked === 'style' ? asked : 'frames';
   const top = (
     <>
@@ -71,7 +78,7 @@ export function LiveDesignStage({
       {banner}
     </>
   );
-  if (tab === 'frames') return <LiveDesign project={project} chat={chat} banner={top} />;
+  if (tab === 'frames') return <LiveDesign project={project} chat={chat} banner={top} canWrite={share ? false : undefined} />;
   const props = { project, chat, banner: top };
   if (tab === 'references') return <LiveReferencesScreen {...props} references={references(project.id)} style={styles(project.id)} />;
   if (tab === 'style') return <LiveStyleScreen {...props} references={references(project.id)} style={styles(project.id)} />;

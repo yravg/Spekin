@@ -18,6 +18,7 @@ import { SessionGate } from './auth/SessionGate';
 import { liveSetPassword, sampleSetPassword, SetPasswordScreen } from './auth/SetPasswordScreen';
 import { SamplesHome } from './projects/SamplesHome';
 import { useScope } from './auth/scope';
+import { ShareRoute } from './shell/ShareRoute';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -136,6 +137,7 @@ export const routes: RouteObject[] = [
 export const router = createBrowserRouter(
   [
     { path: '/set-password', element: <SetPasswordRoute /> },
+    { path: '/share/:token', element: <ShareRoute /> },
     ...(live ? [{ element: <SessionGate />, children: [{ element: <AppFrame />, children: routes }] }] : [{ element: <AppFrame />, children: routes }]),
   ],
 );

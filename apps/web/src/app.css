@@ -210,6 +210,9 @@ body { background: var(--ground); }
 .ap-live-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
 .ap-live-steps li { color: var(--ink-dim); font: 500 11.5px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap-live-problem { flex-direction: column; align-items: flex-start; }
+.ap-gap-batch { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
+.ap-gap-actions, .ap-gap-pick, .ap-gap-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ap-gap-pick label { font-size: 12px; }
 .ap-live-frames { position: absolute; inset: 0; overflow: auto; }
 .ap-live-frames .can-world { position: relative; }
 .ap-live-page { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--surface); }
