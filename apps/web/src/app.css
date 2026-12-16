@@ -211,8 +211,21 @@ body { background: var(--ground); }
 .ap-live-steps li { color: var(--ink-dim); font: 500 11.5px/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ap-live-problem { flex-direction: column; align-items: flex-start; }
 .ap-gap-batch { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
-.ap-gap-actions, .ap-gap-pick, .ap-gap-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ap-gap-actions, .ap-gap-pick, .ap-gap-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
 .ap-gap-pick label { font-size: 12px; }
+.ap-cap-wrap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
+.ap-cap-panel { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md, 8px); background: var(--surface, var(--bg)); max-width: 100%; box-sizing: border-box; }
+.ap-cap-panel textarea { width: 100%; min-height: 76px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm, 6px); background: var(--bg); color: var(--ink); font: inherit; font-size: 12px; box-sizing: border-box; resize: vertical; }
+.ap-cap-row, .ap-cap-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
+.ap-cap-targets { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.ap-cap-target { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ap-cap-target span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ap-cap-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.ap-cap-item:last-child { border-bottom: 0; }
+.ap-cap-item-body { flex: 1 1 180px; min-width: 0; }
+.ap-cap-item-body p { margin: 2px 0 0; word-break: break-word; }
+.ap-cap-draw { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md, 8px); background: var(--surface, var(--bg)); max-width: 100%; box-sizing: border-box; }
+.ap-cap-canvas { width: 100%; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-sm, 6px); cursor: crosshair; touch-action: none; display: block; }
 .ap-live-frames { position: absolute; inset: 0; overflow: auto; }
 .ap-live-frames .can-world { position: relative; }
 .ap-live-page { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--surface); }

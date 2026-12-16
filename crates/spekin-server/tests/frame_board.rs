@@ -195,10 +195,47 @@ async fn capture_is_the_next_run_groups_move_together_and_a_share_cannot_write()
     let (status, denied) = call(
         &state,
         Method::POST,
-        &(base + "/groups"),
+        &(base.clone() + "/groups"),
         Some(json!({ "paths": ["c.html"] })),
         true,
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
+
+    let raw = r#"<web-capture>[{"id":"cap_1","selector":".hero","label":"Hero banner","tag":"section","url":"https://example.com","title":"Landing","outerHTML":"<section class=\"hero\"><h1>Hello</h1></section>","rect":{"x":0,"y":0,"width":1200,"height":420},"cssRules":[".hero { padding: 24px; }"]}]</web-capture>"#;
+    let (status, wc) = call(
+        &state,
+        Method::POST,
+        &(base.clone() + "/web-capture"),
+        Some(json!({ "raw": raw })),
+        false,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{wc}");
+    assert_eq!(wc["path"], "capture-1.html");
+    assert_eq!(wc["items_count"], 1);
+    assert!(
+        wc["html"].as_str().unwrap().contains("Hero")
+            || wc["html"].as_str().unwrap().contains("Hello")
+    );
+
+    let (status, bad_wc) = call(
+        &state,
+        Method::POST,
+        &(base.clone() + "/web-capture"),
+        Some(json!({ "raw": "not valid web-capture" })),
+        false,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{bad_wc}");
+
+    let (status, denied_wc) = call(
+        &state,
+        Method::POST,
+        &(base + "/web-capture"),
+        Some(json!({ "raw": raw })),
+        true,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{denied_wc}");
 }

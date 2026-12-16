@@ -70,9 +70,10 @@ pub use design_system::{
     TokenState, accept_design, choose_token, design_view, parse_tokens,
 };
 pub use frame_board::{
-    BoardError, Capture, DesignBoard, FrameGroup, ShareGrant, ShareScope, capture_page,
-    context_block, find_share, group_frames, issue_share, move_group, remember_capture,
-    rename_group, set_collapsed, take_context,
+    BoardError, Capture, DesignBoard, FrameGroup, ShareGrant, ShareScope, WebCaptureFrame,
+    WebCaptureItem, WebCaptureRect, capture_page, context_block, find_share, group_frames,
+    issue_share, move_group, parse_web_capture, remember_capture, rename_group, set_collapsed,
+    take_context, web_capture_to_frame,
 };
 pub use frames::{
     AcceptFrameRequest, FRAME_MAX_BYTES, FRAME_PATH_MAX, FrameError, FrameRevisions, FramesView,

@@ -62,6 +62,42 @@ export async function captureViewport(
   return made.path;
 }
 
+/** Parse and store a yravgCapture `<web-capture>` JSON block as a design frame, then queue it for the next run. */
+export async function intakeWebCapture(
+  projectId: string,
+  raw: string,
+  writeFile: (name: string, content: string) => Promise<void>,
+  title?: string,
+): Promise<{ path: string; itemsCount: number; labels: string[] } | null> {
+  const r = await send(API + encodeURIComponent(projectId) + '/frames/board/web-capture', {
+    raw,
+    title: title?.trim() || null,
+  });
+  if (!r.ok) return null;
+  const made = (await r.json()) as { path: string; html: string; items_count: number; labels: string[] };
+  await writeFile(made.path, made.html);
+  const kept = await send(API + encodeURIComponent(projectId) + '/frames/board/captured', { path: made.path });
+  if (!kept.ok) return null;
+  const summary = made.labels.length ? ` (${made.labels.slice(0, 4).join(', ')})` : '';
+  queueContext('Web-capture frame imported via yravgCapture. Include it in this run:\n- ' + made.path + summary + '\n');
+  return { path: made.path, itemsCount: made.items_count, labels: made.labels };
+}
+
+/** Store a drawn screenshot (PNG data URL) as a design frame and queue it for the next run. */
+export async function captureDrawFrame(
+  projectId: string,
+  title: string,
+  dataUrl: string,
+  width: number,
+  height: number,
+  writeFile: (name: string, content: string) => Promise<void>,
+): Promise<string | null> {
+  const safeUrl = dataUrl.startsWith('data:image/png;base64,') ? dataUrl : '';
+  if (!safeUrl) return null;
+  const html = `<figure data-draw-capture="1"><img src="${safeUrl}" alt="${title.replace(/"/g, '')}" width="${Math.round(width)}" height="${Math.round(height)}" style="max-width:100%;height:auto;display:block" /></figure>`;
+  return captureViewport(projectId, title, html, writeFile);
+}
+
 let queued = '';
 export function queueContext(text: string) {
   queued = queued ? queued + text : text;

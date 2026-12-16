@@ -61,6 +61,7 @@ pub enum BoardError {
     AlreadyGrouped,
     Token,
     UnknownShare,
+    InvalidCapture,
 }
 
 impl BoardError {
@@ -80,6 +81,7 @@ impl BoardError {
             BoardError::AlreadyGrouped => "already_grouped",
             BoardError::Token => "bad_token",
             BoardError::UnknownShare => "unknown_share",
+            BoardError::InvalidCapture => "invalid_capture",
         }
     }
 }
@@ -95,6 +97,7 @@ impl std::fmt::Display for BoardError {
             BoardError::AlreadyGrouped => "A frame is already in a group",
             BoardError::Token => "That share token is not valid",
             BoardError::UnknownShare => "That share link does not exist",
+            BoardError::InvalidCapture => "Paste a valid <web-capture> JSON block",
         })
     }
 }
@@ -211,6 +214,189 @@ pub fn capture_page(
     }
     check_path(&path)?;
     Ok(Capture { path, html: page })
+}
+
+/// One element captured by yravgCapture Robo mode (`<web-capture>[...]</web-capture>`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct WebCaptureRect {
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub y: f64,
+    #[serde(default)]
+    pub width: f64,
+    #[serde(default)]
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct WebCaptureItem {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub selector: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub tag: String,
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub inner_text: String,
+    #[serde(default, alias = "outerHTML")]
+    pub outer_html: String,
+    #[serde(default)]
+    pub rect: WebCaptureRect,
+    #[serde(default)]
+    pub computed_styles: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub css_rules: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebCaptureFrame {
+    pub path: String,
+    pub html: String,
+    pub items_count: usize,
+    pub labels: Vec<String>,
+}
+
+fn escape_attr(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+/// Extract and parse a `<web-capture>[...]</web-capture>` JSON block (or raw JSON array).
+pub fn parse_web_capture(raw: &str) -> Result<Vec<WebCaptureItem>, BoardError> {
+    if raw.len() > FRAME_MAX_BYTES {
+        return Err(BoardError::Size);
+    }
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(BoardError::InvalidCapture);
+    }
+    let json_slice = if let Some(start) = trimmed.find("<web-capture>") {
+        let rest = &trimmed[start + "<web-capture>".len()..];
+        let end = rest
+            .find("</web-capture>")
+            .ok_or(BoardError::InvalidCapture)?;
+        rest[..end].trim()
+    } else {
+        trimmed
+    };
+    let items: Vec<WebCaptureItem> =
+        serde_json::from_str(json_slice).map_err(|_| BoardError::InvalidCapture)?;
+    if items.is_empty() || items.len() > 64 {
+        return Err(BoardError::InvalidCapture);
+    }
+    if items.iter().all(|it| {
+        it.outer_html.trim().is_empty()
+            && it.inner_text.trim().is_empty()
+            && it.selector.trim().is_empty()
+    }) {
+        return Err(BoardError::InvalidCapture);
+    }
+    Ok(items)
+}
+
+/// Convert a yravgCapture `<web-capture>` payload into a renderable HTML frame (`capture-N.html`).
+pub fn web_capture_to_frame(
+    board: &DesignBoard,
+    raw: &str,
+    title: Option<&str>,
+) -> Result<WebCaptureFrame, BoardError> {
+    let items = parse_web_capture(raw)?;
+    let n = board.pending.len() + 1;
+    let mut path = format!("capture-{n}.html");
+    let mut suffix = 1usize;
+    while board.pending.iter().any(|p| p == &path) {
+        suffix += 1;
+        path = format!("capture-{n}-{suffix}.html");
+    }
+    let chosen_title = title
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            items
+                .first()
+                .map(|i| i.title.trim())
+                .filter(|s| !s.is_empty())
+        })
+        .or_else(|| {
+            items
+                .first()
+                .map(|i| i.label.trim())
+                .filter(|s| !s.is_empty())
+        })
+        .unwrap_or("Web capture");
+    let safe_title = escape_attr(&chosen_title.chars().take(NAME_MAX).collect::<String>());
+
+    let mut rules = Vec::new();
+    for item in &items {
+        for rule in &item.css_rules {
+            if !rules.contains(rule) {
+                rules.push(rule.clone());
+            }
+        }
+    }
+    let mut labels = Vec::with_capacity(items.len());
+    let mut sections = String::new();
+    for item in &items {
+        let lbl = if !item.label.trim().is_empty() {
+            item.label.trim().to_owned()
+        } else if !item.selector.trim().is_empty() {
+            item.selector.trim().to_owned()
+        } else if !item.tag.trim().is_empty() {
+            item.tag.trim().to_owned()
+        } else {
+            "element".to_owned()
+        };
+        labels.push(lbl.clone());
+        let body_html = if !item.outer_html.trim().is_empty() {
+            item.outer_html.clone()
+        } else {
+            format!(
+                "<div data-captured-text>{}</div>",
+                escape_attr(&item.inner_text)
+            )
+        };
+        sections.push_str(&format!(
+            "<section class=\"spk-web-capture-item\" data-capture-selector=\"{}\" data-capture-url=\"{}\" data-capture-rect=\"{}x{}\">\n{}\n</section>\n",
+            escape_attr(&item.selector),
+            escape_attr(&item.url),
+            item.rect.width.round() as i64,
+            item.rect.height.round() as i64,
+            body_html
+        ));
+    }
+
+    let style_block = if rules.is_empty() {
+        String::new()
+    } else {
+        format!("<style>\n{}\n</style>\n", rules.join("\n"))
+    };
+    let page = format!(
+        "<!doctype html><html><head><meta charset=\"utf-8\"><title>{safe_title}</title>\
+<meta name=\"spekin-capture\" content=\"web-capture\">\n{style_block}</head><body>\n\
+<!-- yravgCapture web-capture intake ({} item(s)) -->\n{sections}</body></html>\n",
+        items.len()
+    );
+    if page.len() > FRAME_MAX_BYTES {
+        return Err(BoardError::Size);
+    }
+    check_path(&path)?;
+    Ok(WebCaptureFrame {
+        path,
+        html: page,
+        items_count: items.len(),
+        labels,
+    })
 }
 
 /// After the page is stored, the next design run includes it.
@@ -330,5 +516,20 @@ mod tests {
         assert_eq!(frame.frame.as_deref(), Some("a.html"));
         assert!(find_share(&board, "nope").is_err());
         assert!(issue_share(&mut board, ShareScope::Frame, None, "ijklmnop").is_err());
+    }
+
+    #[test]
+    fn web_capture_parses_robo_block_into_frame() {
+        let board = DesignBoard::default();
+        let raw = r#"<web-capture>[{"id":"cap_1","selector":"button.cta","label":"Submit","tag":"button","url":"https://example.com","title":"Checkout","outerHTML":"<button class=\"cta\">Submit</button>","rect":{"x":10,"y":20,"width":120,"height":40},"cssRules":[".cta { font-weight: 600; }"]}]</web-capture>"#;
+        let made = web_capture_to_frame(&board, raw, None).unwrap();
+        assert_eq!(made.path, "capture-1.html");
+        assert_eq!(made.items_count, 1);
+        assert_eq!(made.labels, vec!["Submit"]);
+        assert!(made.html.contains("button.cta"));
+        assert!(made.html.contains(".cta { font-weight: 600; }"));
+        assert!(made.html.contains("<title>Checkout</title>"));
+        assert!(parse_web_capture("not json").is_err());
+        assert!(parse_web_capture("<web-capture>[]</web-capture>").is_err());
     }
 }

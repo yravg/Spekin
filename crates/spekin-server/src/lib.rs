@@ -804,6 +804,10 @@ pub fn router(state: AppState) -> Router {
             post(live_frame_board::capture),
         )
         .route(
+            "/api/projects/{id}/frames/board/web-capture",
+            post(live_frame_board::web_capture),
+        )
+        .route(
             "/api/projects/{id}/frames/board/captured",
             post(live_frame_board::captured),
         )

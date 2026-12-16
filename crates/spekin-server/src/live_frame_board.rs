@@ -9,8 +9,8 @@ use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use spekin_core::{
     AuditAction, AuditEvent, BoardError, DesignBoard, FrameGroup, ShareGrant, ShareScope, Store,
-    capture_page, find_share, frame_key, group_frames, issue_share, move_group, remember_capture,
-    rename_group, set_collapsed, take_context,
+    WebCaptureFrame, capture_page, find_share, frame_key, group_frames, issue_share, move_group,
+    remember_capture, rename_group, set_collapsed, take_context, web_capture_to_frame,
 };
 use spekin_store_fs::FsStore;
 
@@ -191,6 +191,32 @@ pub(crate) async fn capture(
         path: page.path,
         html: page.html,
     }))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct WebCaptureBody {
+    raw: String,
+    title: Option<String>,
+}
+
+pub(crate) async fn web_capture(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(body): Json<WebCaptureBody>,
+) -> Result<Json<WebCaptureFrame>, ServerError> {
+    let store = open(&s, &id)?;
+    let board = store.design_board(&id).map_err(map_store_error)?;
+    let made = web_capture_to_frame(&board, &body.raw, body.title.as_deref()).map_err(refused)?;
+    audit(
+        &s,
+        &store,
+        &id,
+        &person(&headers),
+        format!("web-capture {} ({} items)", made.path, made.items_count),
+    )
+    .await?;
+    Ok(Json(made))
 }
 
 #[derive(Deserialize)]

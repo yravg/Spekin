@@ -1,7 +1,6 @@
 // Item 103 on the Design board: add a frame from the screen, group frames, share read-only.
 import { useEffect, useState } from 'react';
 import {
-  captureViewport,
   collapseGroup,
   groupFrames,
   loadBoard,
@@ -11,6 +10,7 @@ import {
   type DesignBoard,
   type FrameGroup,
 } from '../data/frame-board';
+import { CaptureBar } from './CaptureBar';
 
 type FrameRef = { path: string; title: string };
 
@@ -48,7 +48,6 @@ export function GapBatch({
   const [board, setBoard] = useState<DesignBoard | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
 
   const reload = () => {
     void loadBoard(projectId).then(setBoard);
@@ -69,23 +68,6 @@ export function GapBatch({
   });
 
   const say = (text: string) => setNote(text);
-
-  const capture = async () => {
-    setBusy(true);
-    try {
-      const path = selected || frames[0]?.path || '';
-      const html = path
-        ? await readSource(path)
-        : '<p>Viewport ' + window.innerWidth + '×' + window.innerHeight + '</p>';
-      const title = (frames.find((f) => f.path === path)?.title || 'Screen') + ' from screen';
-      const made = await captureViewport(projectId, title, html, writeFile);
-      say(made ? made + ' is in the next run.' : 'The screen could not be captured.');
-      if (made) onRefresh();
-      reload();
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const group = async () => {
     const paths = picked.length ? picked : frames.map((f) => f.path);
@@ -114,9 +96,16 @@ export function GapBatch({
     <div className="ap-gap-batch" data-feature="F103">
       {canWrite ? (
         <div className="ap-gap-actions">
-          <button type="button" className="sp-btn ghost sm" disabled={busy} data-does="Captures the live viewport into a new design frame and includes it in the next run" onClick={() => void capture()}>
-            Add frame from screen
-          </button>
+          <CaptureBar
+            projectId={projectId}
+            frames={frames}
+            selected={selected}
+            readSource={readSource}
+            writeFile={writeFile}
+            onRefresh={onRefresh}
+            onReload={reload}
+            onStatus={say}
+          />
           <button type="button" className="sp-btn ghost sm" disabled={!frames.length} data-does="Groups the ticked frames so they rename, collapse and move together" onClick={() => void group()}>
             Group frames
           </button>
