@@ -13,6 +13,7 @@ pub mod agents;
 mod autodeploy;
 mod chat;
 mod conversations;
+pub mod crypto;
 mod design;
 mod files;
 pub mod hardening;
@@ -23,6 +24,7 @@ mod live_bundle;
 mod live_frame_board;
 mod live_frames;
 mod live_frames_review;
+pub mod live_store;
 mod live_vision;
 pub mod llm;
 mod local;
@@ -300,6 +302,9 @@ pub struct AppState {
     pub(crate) llm: llm::LlmService,
     pub(crate) mcp_tokens: Arc<mcp::McpTokenStore>,
     pub(crate) allowed_roots: Vec<std::path::PathBuf>,
+    pub(crate) master_key: Option<crypto::MasterKey>,
+    pub(crate) static_dist: Option<std::path::PathBuf>,
+    pub(crate) enterprise_mem: live_store::MemoryLiveStore,
 }
 
 impl AppState {
@@ -335,6 +340,11 @@ impl AppState {
                         .collect()
                 })
                 .unwrap_or_default(),
+            master_key: crypto::MasterKey::from_env(),
+            static_dist: std::env::var_os("SPEKIN_SERVE_DIST")
+                .filter(|v| !v.is_empty())
+                .map(std::path::PathBuf::from),
+            enterprise_mem: live_store::MemoryLiveStore::default(),
             engine_projects: None,
             engine_files: Arc::default(),
             config: HardeningConfig::from_env(),
@@ -471,8 +481,93 @@ impl AppState {
         if let Some(dir) = path.parent() {
             self.mcp_tokens = mcp::McpTokenStore::at(dir.join("mcp_token.json"));
         }
-        self.settings = settings::SettingsStore::at(path);
+        self.settings = settings::SettingsStore::at_with_key(path, self.master_key.clone());
         self
+    }
+
+    #[must_use]
+    pub fn with_master_key(mut self, secret: impl AsRef<str>) -> Self {
+        self.master_key = crypto::MasterKey::from_secret(secret.as_ref());
+        self.settings.set_master_key(self.master_key.clone());
+        self
+    }
+
+    #[must_use]
+    pub fn with_static_dist(mut self, dist_dir: std::path::PathBuf) -> Self {
+        self.static_dist = Some(dist_dir);
+        self
+    }
+
+    pub(crate) async fn enterprise_put(
+        &self,
+        collection: &str,
+        key: &str,
+        doc: &serde_json::Value,
+    ) -> Result<(), ServerError> {
+        use live_store::LiveStore;
+        if let Backend::Pg(pg) = &self.store {
+            return pg.put_doc(collection, key, doc).await.map_err(map_store_error);
+        }
+        if let Some(fs) = &self.projects {
+            return fs.put_doc(collection, key, doc).await.map_err(map_store_error);
+        }
+        self.enterprise_mem
+            .put_doc(collection, key, doc)
+            .await
+            .map_err(map_store_error)
+    }
+
+    pub(crate) async fn enterprise_get(
+        &self,
+        collection: &str,
+        key: &str,
+    ) -> Result<Option<serde_json::Value>, ServerError> {
+        use live_store::LiveStore;
+        if let Backend::Pg(pg) = &self.store {
+            return pg.get_doc(collection, key).await.map_err(map_store_error);
+        }
+        if let Some(fs) = &self.projects {
+            return fs.get_doc(collection, key).await.map_err(map_store_error);
+        }
+        self.enterprise_mem
+            .get_doc(collection, key)
+            .await
+            .map_err(map_store_error)
+    }
+
+    pub(crate) async fn enterprise_list(
+        &self,
+        collection: &str,
+    ) -> Result<Vec<serde_json::Value>, ServerError> {
+        use live_store::LiveStore;
+        if let Backend::Pg(pg) = &self.store {
+            return pg.list_docs(collection).await.map_err(map_store_error);
+        }
+        if let Some(fs) = &self.projects {
+            return fs.list_docs(collection).await.map_err(map_store_error);
+        }
+        self.enterprise_mem
+            .list_docs(collection)
+            .await
+            .map_err(map_store_error)
+    }
+
+    pub(crate) async fn enterprise_delete(
+        &self,
+        collection: &str,
+        key: &str,
+    ) -> Result<bool, ServerError> {
+        use live_store::LiveStore;
+        if let Backend::Pg(pg) = &self.store {
+            return pg.delete_doc(collection, key).await.map_err(map_store_error);
+        }
+        if let Some(fs) = &self.projects {
+            return fs.delete_doc(collection, key).await.map_err(map_store_error);
+        }
+        self.enterprise_mem
+            .delete_doc(collection, key)
+            .await
+            .map_err(map_store_error)
     }
 
     pub fn with_llm_transport<T: llm::LlmTransport + 'static>(mut self, transport: T) -> Self {
@@ -1039,9 +1134,87 @@ pub fn router(state: AppState) -> Router {
             "/api/links/{id}/live/override",
             put(linked::set_override).delete(linked::clear_override),
         )
+        .fallback(static_spa_fallback)
         .layer(middleware::from_fn(live_frame_board::share_is_read_only))
         .with_state(state);
     apply_hardening(app, hardening)
+}
+
+fn dist_mime(path: &std::path::Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("html" | "htm") => "text/html; charset=utf-8",
+        Some("js" | "mjs") => "application/javascript; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("json") => "application/json; charset=utf-8",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("ico") => "image/x-icon",
+        Some("woff2") => "font/woff2",
+        Some("woff") => "font/woff",
+        Some("wasm") => "application/wasm",
+        _ => "application/octet-stream",
+    }
+}
+
+async fn static_spa_fallback(
+    State(s): State<AppState>,
+    req: axum::extract::Request,
+) -> Response {
+    let path = req.uri().path();
+    if path.starts_with("/api/") || path == "/api" || path.starts_with("/od/") || path == "/od" {
+        return ServerError::not_found("route_not_found", format!("unknown API route: {path}"))
+            .into_response();
+    }
+    let Some(dist) = &s.static_dist else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if *req.method() != axum::http::Method::GET && *req.method() != axum::http::Method::HEAD {
+        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+    }
+    let mut rel = std::path::PathBuf::new();
+    let mut safe = true;
+    for seg in path.trim_start_matches('/').split('/') {
+        if seg.is_empty() || seg == "." {
+            continue;
+        }
+        if seg == ".." || seg.contains('\\') {
+            safe = false;
+            break;
+        }
+        rel.push(seg);
+    }
+    if safe && !rel.as_os_str().is_empty() {
+        let candidate = dist.join(&rel);
+        if candidate.is_file()
+            && let Ok(bytes) = tokio::fs::read(&candidate).await
+        {
+            return (
+                StatusCode::OK,
+                [(axum::http::header::CONTENT_TYPE, dist_mime(&candidate))],
+                bytes,
+            )
+                .into_response();
+        }
+    }
+    let index = dist.join("index.html");
+    if index.is_file()
+        && let Ok(bytes) = tokio::fs::read(&index).await
+    {
+        return (
+            StatusCode::OK,
+            [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
+            bytes,
+        )
+            .into_response();
+    }
+    StatusCode::NOT_FOUND.into_response()
 }
 
 /// Load a project's mutable state, or a 404 for an unknown project.

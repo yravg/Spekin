@@ -17,6 +17,8 @@ use sqlx::Row;
 
 /// The plain SQL migrations (ADR 0008), applied directly on connect.
 const MIGRATIONS: &str = include_str!("../migrations/0001_init.sql");
+/// Enterprise multi-tenant governance, live workspace, brand kit, and billing migrations (ENT-05 F771).
+pub const ENTERPRISE_MIGRATIONS: &str = include_str!("../migrations/0002_enterprise.sql");
 
 /// A transaction-scoped advisory lock key ("SPEKIN"), so concurrent `connect`
 /// calls (for example several test binaries, or a multi-instance deploy)
@@ -60,6 +62,10 @@ impl PgStore {
             .await
             .map_err(backend)?;
         sqlx::raw_sql(MIGRATIONS)
+            .execute(&mut *tx)
+            .await
+            .map_err(backend)?;
+        sqlx::raw_sql(ENTERPRISE_MIGRATIONS)
             .execute(&mut *tx)
             .await
             .map_err(backend)?;
@@ -137,12 +143,82 @@ impl PgStore {
     pub async fn truncate(&self) -> Result<(), StoreError> {
         sqlx::query(
             "TRUNCATE spekin_projects, spekin_revisions, spekin_states, \
-             spekin_entries, spekin_library, spekin_skills_audit",
+             spekin_entries, spekin_library, spekin_skills_audit, spekin_enterprise_docs",
         )
         .execute(&self.pool)
         .await
         .map_err(backend)?;
         Ok(())
+    }
+
+    pub async fn put_enterprise_doc(
+        &self,
+        collection: &str,
+        doc_key: &str,
+        doc: &str,
+    ) -> Result<(), StoreError> {
+        sqlx::query(
+            "INSERT INTO spekin_enterprise_docs (collection, doc_key, doc, updated_at) \
+             VALUES ($1, $2, $3, EXTRACT(EPOCH FROM NOW())::BIGINT) \
+             ON CONFLICT (collection, doc_key) DO UPDATE SET doc = EXCLUDED.doc, updated_at = EXCLUDED.updated_at",
+        )
+        .bind(collection)
+        .bind(doc_key)
+        .bind(doc)
+        .execute(&self.pool)
+        .await
+        .map_err(backend)?;
+        Ok(())
+    }
+
+    pub async fn get_enterprise_doc(
+        &self,
+        collection: &str,
+        doc_key: &str,
+    ) -> Result<Option<String>, StoreError> {
+        let row = sqlx::query(
+            "SELECT doc FROM spekin_enterprise_docs WHERE collection = $1 AND doc_key = $2",
+        )
+        .bind(collection)
+        .bind(doc_key)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(backend)?;
+        match row {
+            Some(r) => Ok(Some(r.try_get("doc").map_err(backend)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub async fn list_enterprise_docs(&self, collection: &str) -> Result<Vec<String>, StoreError> {
+        let rows = sqlx::query(
+            "SELECT doc FROM spekin_enterprise_docs WHERE collection = $1 ORDER BY doc_key",
+        )
+        .bind(collection)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(backend)?;
+        let mut out = Vec::with_capacity(rows.len());
+        for r in rows {
+            out.push(r.try_get("doc").map_err(backend)?);
+        }
+        Ok(out)
+    }
+
+    pub async fn delete_enterprise_doc(
+        &self,
+        collection: &str,
+        doc_key: &str,
+    ) -> Result<bool, StoreError> {
+        let done = sqlx::query(
+            "DELETE FROM spekin_enterprise_docs WHERE collection = $1 AND doc_key = $2",
+        )
+        .bind(collection)
+        .bind(doc_key)
+        .execute(&self.pool)
+        .await
+        .map_err(backend)?;
+        Ok(done.rows_affected() > 0)
     }
 }
 

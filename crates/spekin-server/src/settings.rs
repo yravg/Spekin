@@ -107,6 +107,7 @@ pub struct UpdateSettingsRequest {
 
 pub struct SettingsStore {
     path: Option<PathBuf>,
+    master_key: std::sync::Mutex<Option<crate::crypto::MasterKey>>,
     mem: tokio::sync::Mutex<StoredSettings>,
 }
 
@@ -114,19 +115,36 @@ impl SettingsStore {
     pub fn memory() -> Arc<Self> {
         Arc::new(Self {
             path: None,
+            master_key: std::sync::Mutex::new(crate::crypto::MasterKey::from_env()),
             mem: tokio::sync::Mutex::new(StoredSettings::default()),
         })
     }
 
     pub fn at(path: PathBuf) -> Arc<Self> {
-        let initial = match std::fs::read_to_string(&path) {
+        Self::at_with_key(path, crate::crypto::MasterKey::from_env())
+    }
+
+    pub fn at_with_key(path: PathBuf, key: Option<crate::crypto::MasterKey>) -> Arc<Self> {
+        let mut initial = match std::fs::read_to_string(&path) {
             Ok(text) => serde_json::from_str::<StoredSettings>(&text).unwrap_or_default(),
             Err(_) => StoredSettings::default(),
         };
+        if let Some(k) = &key
+            && let Ok(plain) = k.decrypt(&initial.api_key)
+        {
+            initial.api_key = plain;
+        }
         Arc::new(Self {
             path: Some(path),
+            master_key: std::sync::Mutex::new(key),
             mem: tokio::sync::Mutex::new(initial),
         })
+    }
+
+    pub fn set_master_key(&self, key: Option<crate::crypto::MasterKey>) {
+        if let Ok(mut guard) = self.master_key.lock() {
+            *guard = key;
+        }
     }
 
     pub(crate) async fn read(&self) -> StoredSettings {
@@ -229,7 +247,16 @@ impl SettingsStore {
         }
 
         if let Some(file) = &self.path {
-            let body = serde_json::to_string_pretty(&next)
+            let mut disk_copy = next.clone();
+            let active_key = self.master_key.lock().ok().and_then(|g| g.clone());
+            if let Some(k) = active_key
+                && !disk_copy.api_key.is_empty()
+            {
+                disk_copy.api_key = k
+                    .encrypt(&disk_copy.api_key)
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            }
+            let body = serde_json::to_string_pretty(&disk_copy)
                 .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
                 + "\n";
             save_private(file, &body).map_err(|e| {

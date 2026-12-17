@@ -61,6 +61,37 @@ impl Log {
     }
 }
 
+pub struct TokenBucket {
+    capacity: f64,
+    refill_per_sec: f64,
+    state: Mutex<(f64, std::time::Instant)>,
+}
+
+impl TokenBucket {
+    pub fn new(burst: u32, refill_per_sec: u32) -> Self {
+        let cap = f64::from(burst.max(1));
+        Self {
+            capacity: cap,
+            refill_per_sec: f64::from(refill_per_sec),
+            state: Mutex::new((cap, std::time::Instant::now())),
+        }
+    }
+
+    pub fn try_acquire(&self) -> bool {
+        let mut guard = self.state.lock().expect("rate limiter lock");
+        let now = std::time::Instant::now();
+        let elapsed = now.duration_since(guard.1).as_secs_f64();
+        guard.0 = (guard.0 + elapsed * self.refill_per_sec).min(self.capacity);
+        guard.1 = now;
+        if guard.0 >= 1.0 {
+            guard.0 -= 1.0;
+            true
+        } else {
+            false
+        }
+    }
+}
+
 /// Values behind [`apply_hardening`]. Tests can narrow the timeout or change
 /// the web origin without touching process environment.
 #[derive(Clone)]
@@ -70,6 +101,8 @@ pub struct HardeningConfig {
     /// The longer limit for `GET /api/agents`.
     pub detection_timeout: Duration,
     pub web_origin: String,
+    pub enable_hsts: bool,
+    pub rate_limit: Option<Arc<TokenBucket>>,
     pub log: Log,
 }
 
@@ -80,6 +113,8 @@ impl Default for HardeningConfig {
             timeout: REQUEST_TIMEOUT,
             detection_timeout: DETECTION_TIMEOUT,
             web_origin: DEFAULT_WEB_ORIGIN.to_owned(),
+            enable_hsts: false,
+            rate_limit: None,
             log: Log::default(),
         }
     }
@@ -87,9 +122,25 @@ impl Default for HardeningConfig {
 
 impl HardeningConfig {
     pub fn from_env() -> Self {
+        let enable_hsts = std::env::var("SPEKIN_HSTS")
+            .ok()
+            .is_some_and(|v| matches!(v.trim(), "1" | "true" | "yes"));
+        let rate_limit = std::env::var("SPEKIN_RATE_LIMIT_BURST")
+            .ok()
+            .and_then(|v| v.trim().parse::<u32>().ok())
+            .filter(|b| *b > 0)
+            .map(|burst| {
+                let refill = std::env::var("SPEKIN_RATE_LIMIT_PER_SEC")
+                    .ok()
+                    .and_then(|v| v.trim().parse::<u32>().ok())
+                    .unwrap_or(burst);
+                Arc::new(TokenBucket::new(burst, refill))
+            });
         Self {
             web_origin: std::env::var("SPEKIN_WEB_ORIGIN")
                 .unwrap_or_else(|_| DEFAULT_WEB_ORIGIN.to_owned()),
+            enable_hsts,
+            rate_limit,
             ..Self::default()
         }
     }
@@ -101,6 +152,18 @@ impl HardeningConfig {
 
     pub fn with_web_origin(mut self, origin: impl Into<String>) -> Self {
         self.web_origin = origin.into();
+        self
+    }
+
+    #[must_use]
+    pub fn with_hsts(mut self, enabled: bool) -> Self {
+        self.enable_hsts = enabled;
+        self
+    }
+
+    #[must_use]
+    pub fn with_rate_limit(mut self, burst: u32, refill_per_sec: u32) -> Self {
+        self.rate_limit = Some(Arc::new(TokenBucket::new(burst, refill_per_sec)));
         self
     }
 }
@@ -316,13 +379,38 @@ async fn request_timeout(State(cfg): State<HardeningConfig>, req: Request, next:
     }
 }
 
+async fn rate_limiter(State(cfg): State<HardeningConfig>, req: Request, next: Next) -> Response {
+    if let Some(bucket) = &cfg.rate_limit
+        && !bucket.try_acquire()
+    {
+        cfg.log.record("request rejected: rate limit exceeded");
+        let mut res = typed_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rate_limited",
+            "too many requests; retry shortly",
+        );
+        res.headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+        return res;
+    }
+    next.run(req).await
+}
+
 /// Security headers on every response. `no-store` is scoped to the API paths, where
 /// living-spec, audit and project data are served.
-async fn security_headers(req: Request, next: Next) -> Response {
-    let path = req.uri().path();
+async fn security_headers(State(cfg): State<HardeningConfig>, req: Request, next: Next) -> Response {
+    let path = req.uri().path().to_owned();
+    let forwarded_https = req
+        .headers()
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|p| p.eq_ignore_ascii_case("https"));
     // `/od/api` is the engine's contract, served here once a group is ported (OD-B2).
     let is_api = path.starts_with("/api") || path.starts_with("/od/api");
     let is_engine = path.starts_with("/od/api");
+    let is_frameable_preview = (path.starts_with("/api/links/") && path.contains("/raw/"))
+        || (path.starts_with("/api/projects/") && path.contains("/preview/"))
+        || (path.starts_with("/od/api/projects/") && path.contains("/preview/"));
     let mut res = next.run(req).await;
     let headers: &mut HeaderMap = res.headers_mut();
     // OD-B5: which server answered. The engine sets nothing like it.
@@ -337,6 +425,24 @@ async fn security_headers(req: Request, next: Next) -> Response {
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
     );
+    headers.insert(
+        header::X_FRAME_OPTIONS,
+        HeaderValue::from_static(if is_frameable_preview { "SAMEORIGIN" } else { "DENY" }),
+    );
+    if !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
+        headers.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http: https: ws: wss:; frame-src 'self' blob: data:; frame-ancestors 'self'",
+            ),
+        );
+    }
+    if cfg.enable_hsts || forwarded_https {
+        headers.insert(
+            header::STRICT_TRANSPORT_SECURITY,
+            HeaderValue::from_static("max-age=31536000; includeSubDomains"),
+        );
+    }
     // The engine's file routes say how a copy may be kept (OD-B3); the rest keep nothing.
     if is_api && !(is_engine && headers.contains_key(header::CACHE_CONTROL)) {
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -389,7 +495,8 @@ pub fn apply_hardening(app: Router, cfg: HardeningConfig) -> Router {
         streaming_body_limit,
     ))
     .layer(middleware::from_fn_with_state(cfg.clone(), json_only))
-    .layer(middleware::from_fn_with_state(cfg, request_timeout))
+    .layer(middleware::from_fn_with_state(cfg.clone(), request_timeout))
+    .layer(middleware::from_fn_with_state(cfg.clone(), rate_limiter))
     .layer(cors)
-    .layer(middleware::from_fn(security_headers))
+    .layer(middleware::from_fn_with_state(cfg, security_headers))
 }
