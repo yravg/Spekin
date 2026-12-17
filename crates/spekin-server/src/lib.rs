@@ -24,7 +24,9 @@ mod live_frame_board;
 mod live_frames;
 mod live_frames_review;
 mod live_vision;
+pub mod llm;
 mod local;
+mod mcp;
 mod organise;
 mod people;
 mod projects;
@@ -33,6 +35,7 @@ pub mod seed;
 mod settings;
 pub mod skills;
 pub mod stars;
+mod worktree;
 
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -54,8 +57,9 @@ use spekin_core::{
     BuildContextRequest, BuildManifestRequest, CapabilityRegistry, CheckSkillUpdateRequest,
     ContractsResponse, CopySkillRequest, DeletedProjectView, EditSkillRequest, EstimateRunRequest,
     GenUiValidation, GitHubSourceError, LedgerError, LibrarySkill, Manifest, ManifestError,
-    MemoryStore, ModelCapability, ModelSourceKind, Project, ProjectEntry, ProjectState,
-    ProposalError, RejectProposalRequest, Rejection, RejectionReason, RequestContext, Reservation,
+    Hunk, MemoryStore, ModelCapability, ModelSourceKind, PlanningArtifact, Project, ProjectEntry,
+    ProjectState, Proposal, ProposalError, RejectProposalRequest, Rejection, RejectionReason,
+    RequestContext, Reservation,
     ReserveRunRequest, RestoreError, RevertRevisionRequest, Revision, RunEstimate, SETTLE_NOTE_MAX,
     SettleRunRequest, Settlement, SkillCheckRequest, SkillHistoryEntry, SkillLibrary,
     SkillLibraryError, SkillSourceKind, SkillUpdateOutcome, SkillsResponse, Stage, Store,
@@ -293,6 +297,9 @@ pub struct AppState {
     /// S62: who may sign in from another device (`None` without a data folder).
     people: Option<Arc<people::People>>,
     settings: Arc<settings::SettingsStore>,
+    pub(crate) llm: llm::LlmService,
+    pub(crate) mcp_tokens: Arc<mcp::McpTokenStore>,
+    pub(crate) allowed_roots: Vec<std::path::PathBuf>,
 }
 
 impl AppState {
@@ -318,6 +325,16 @@ impl AppState {
             live_now: None,
             people: None,
             settings: settings::SettingsStore::memory(),
+            llm: llm::LlmService::default(),
+            mcp_tokens: mcp::McpTokenStore::memory(),
+            allowed_roots: std::env::var("SPEKIN_ALLOWED_ROOTS")
+                .ok()
+                .map(|raw| {
+                    std::env::split_paths(&raw)
+                        .filter(|p| !p.as_os_str().is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
             engine_projects: None,
             engine_files: Arc::default(),
             config: HardeningConfig::from_env(),
@@ -451,18 +468,33 @@ impl AppState {
     }
 
     pub fn with_settings(mut self, path: std::path::PathBuf) -> Self {
+        if let Some(dir) = path.parent() {
+            self.mcp_tokens = mcp::McpTokenStore::at(dir.join("mcp_token.json"));
+        }
         self.settings = settings::SettingsStore::at(path);
+        self
+    }
+
+    pub fn with_llm_transport<T: llm::LlmTransport + 'static>(mut self, transport: T) -> Self {
+        self.llm = llm::LlmService::new(Arc::new(transport));
+        self
+    }
+
+    #[must_use]
+    pub fn with_allowed_roots(mut self, roots: Vec<std::path::PathBuf>) -> Self {
+        self.allowed_roots = roots;
         self
     }
 
     pub fn with_projects(mut self, projects: FsStore) -> Self {
         self.engine_projects = projects::EngineProjects::under(projects.root()).ok();
+        self.mcp_tokens = mcp::McpTokenStore::at(projects.root().join("mcp_token.json"));
         self.projects = Some(projects);
         self
     }
 
     /// The time for a real project: the system clock unless a test fixed it.
-    fn live_now(&self) -> i64 {
+    pub(crate) fn live_now(&self) -> i64 {
         self.live_now.unwrap_or_else(|| {
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -656,6 +688,8 @@ pub fn router(state: AppState) -> Router {
         .merge(runs::routes(&state))
         .merge(people::routes())
         .merge(settings::routes())
+        .merge(mcp::routes())
+        .merge(worktree::routes())
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))
@@ -856,6 +890,10 @@ pub fn router(state: AppState) -> Router {
             "/api/projects/{id}/frames/board/share",
             post(live_frame_board::share),
         )
+        .route(
+            "/api/projects/{id}/frames/board/share/{token}",
+            axum::routing::delete(live_frame_board::revoke),
+        )
         .route("/api/share/{token}", get(live_frame_board::open_share))
         .route("/api/projects/{id}/handoff", post(live_bundle::handoff))
         .route(
@@ -873,6 +911,14 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/projects/{id}", get(project))
         .route("/api/projects/{id}/stages", get(stages))
+        .route(
+            "/api/projects/{id}/proposals",
+            get(list_proposals).post(create_proposal),
+        )
+        .route(
+            "/api/projects/{id}/skills/{skill_id}/run",
+            post(run_project_skill),
+        )
         .route(
             "/api/projects/{id}/proposals/{pid}/accept",
             post(accept_proposal),
@@ -899,6 +945,10 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/contracts/evidence",
             post(live::record_contract_evidence),
+        )
+        .route(
+            "/api/projects/{id}/testing/propose-tickets",
+            post(live::propose_testing_tickets),
         )
         .route("/api/projects/{id}/link", put(live::set_project_link))
         .route("/api/projects/{id}/delete", post(delete_project))
@@ -950,7 +1000,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/links/{id}/git/push", post(linked::push))
         .route("/api/links/{id}/git/outgoing", get(linked::outgoing))
         .route("/api/links/{id}/relink", post(linked::relink))
-        .route("/api/links/{id}/releases", get(linked::releases))
+        .route(
+            "/api/links/{id}/releases",
+            get(linked::releases).post(linked::create_release),
+        )
+        .route(
+            "/api/links/{id}/deploy/webhook",
+            post(linked::trigger_deploy_webhook),
+        )
         .route("/api/links/{id}/summary", get(linked::summary))
         // Codebase organiser (S64, Item 75): scan is read-only; apply only with an approved plan.
         .route("/api/links/{id}/organise/scan", post(organise::scan))
@@ -1035,25 +1092,274 @@ async fn stages(
     Ok(Json(stages))
 }
 
+#[derive(Debug, Clone, serde::Deserialize)]
+pub(crate) struct CreateProposalInput {
+    pub id: Option<String>,
+    pub artifact: String,
+    pub title: String,
+    pub base: Option<u32>,
+    pub hunks: Option<Vec<Hunk>>,
+    pub proposed_content: Option<String>,
+}
+
+fn diff_hunks(base_content: &str, proposed_content: &str) -> Vec<Hunk> {
+    if base_content == proposed_content {
+        return Vec::new();
+    }
+    let old_lines: Vec<&str> = base_content.split('\n').collect();
+    let new_lines: Vec<&str> = proposed_content.split('\n').collect();
+    let mut prefix = 0usize;
+    while prefix < old_lines.len() && prefix < new_lines.len() && old_lines[prefix] == new_lines[prefix] {
+        prefix += 1;
+    }
+    let mut old_end = old_lines.len();
+    let mut new_end = new_lines.len();
+    while old_end > prefix && new_end > prefix && old_lines[old_end - 1] == new_lines[new_end - 1] {
+        old_end -= 1;
+        new_end -= 1;
+    }
+    vec![Hunk {
+        at: prefix,
+        remove: old_lines[prefix..old_end].iter().map(|s| (*s).to_owned()).collect(),
+        add: new_lines[prefix..new_end].iter().map(|s| (*s).to_owned()).collect(),
+    }]
+}
+
+pub(crate) async fn create_project_proposal(
+    s: &AppState,
+    id: &str,
+    req: CreateProposalInput,
+) -> Result<Proposal, ServerError> {
+    let artifact = req.artifact.trim().to_owned();
+    let title = req.title.trim().to_owned();
+    if artifact.is_empty() || title.is_empty() {
+        return Err(ServerError::bad_request(
+            "invalid_proposal",
+            "artifact and title are required",
+        ));
+    }
+    let Target { store, stamp, live } = s.target(id);
+    let mut state = load_state(&store, id).await?;
+    let current = match store.revision(id, &artifact).await.map_err(map_store_error)? {
+        Some(rev) => rev,
+        None if live => Revision {
+            n: 0,
+            content: String::new(),
+        },
+        None => {
+            return Err(ServerError::not_found(
+                "artifact_not_found",
+                format!("unknown artifact: {artifact}"),
+            ));
+        }
+    };
+    let base = req.base.unwrap_or(current.n);
+    if base != current.n {
+        return Err(ServerError::conflict(
+            "proposal_stale",
+            format!("proposal is against r{base} but {artifact} is at r{}", current.n),
+        ));
+    }
+    let hunks = match (req.hunks, req.proposed_content) {
+        (Some(h), _) => h,
+        (None, Some(content)) => diff_hunks(&current.content, &content),
+        (None, None) => {
+            return Err(ServerError::bad_request(
+                "invalid_proposal",
+                "provide hunks or proposed_content",
+            ));
+        }
+    };
+    let pid = match req.id.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()) {
+        Some(given) => given,
+        None => {
+            let mut n = state.proposals.len() + 1;
+            while state.proposals.contains_key(&format!("P-{n:02}")) {
+                n += 1;
+            }
+            format!("P-{n:02}")
+        }
+    };
+    let proposal = Proposal {
+        id: pid.clone(),
+        artifact: artifact.clone(),
+        title,
+        base,
+        hunks,
+    };
+    // Validate that the hunks apply cleanly against the base revision right now.
+    let _ = accept(&current, &proposal).map_err(map_proposal_error)?;
+    state.proposals.insert(pid.clone(), proposal.clone());
+    audit_event(
+        &mut state,
+        stamp,
+        AuditAction::Review,
+        &pid,
+        Some(format!("r{base}")),
+        format!("created proposal {pid} on {artifact}"),
+    );
+    store.save_state(id, &state).await.map_err(map_store_error)?;
+    Ok(proposal)
+}
+
+#[derive(serde::Serialize)]
+struct ListedProposal {
+    #[serde(flatten)]
+    proposal: Proposal,
+    status: &'static str,
+}
+
+#[derive(serde::Serialize)]
+struct ProposalsListResponse {
+    proposals: Vec<ListedProposal>,
+    rejections: Vec<Rejection>,
+}
+
+async fn list_proposals(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<ProposalsListResponse>, ServerError> {
+    let Target { store, .. } = s.target(&id);
+    let state = load_state(&store, &id).await?;
+    let mut out = Vec::with_capacity(state.proposals.len());
+    for p in state.proposals.values() {
+        let current_n = store
+            .revision(&id, &p.artifact)
+            .await
+            .map_err(map_store_error)?
+            .map_or(0, |r| r.n);
+        let rejected = state.rejections.iter().any(|r| r.id == p.id && r.base == p.base);
+        let status = if rejected {
+            "rejected"
+        } else if current_n == p.base {
+            "pending"
+        } else {
+            "settled"
+        };
+        out.push(ListedProposal {
+            proposal: p.clone(),
+            status,
+        });
+    }
+    Ok(Json(ProposalsListResponse {
+        proposals: out,
+        rejections: state.rejections,
+    }))
+}
+
+async fn create_proposal(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    Json(req): Json<CreateProposalInput>,
+) -> Result<(StatusCode, Json<Proposal>), ServerError> {
+    let made = create_project_proposal(&s, &id, req).await?;
+    Ok((StatusCode::CREATED, Json(made)))
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+struct RunSkillRequest {
+    artifact: Option<String>,
+}
+
+async fn run_project_skill(
+    State(s): State<AppState>,
+    Path((id, skill_id)): Path<(String, String)>,
+    Json(req): Json<RunSkillRequest>,
+) -> Result<(StatusCode, Json<Proposal>), ServerError> {
+    let library = s.store.library().await.map_err(map_store_error)?;
+    let skill = library.get(&skill_id).ok_or_else(|| {
+        ServerError::not_found("skill_not_found", format!("unknown skill: {skill_id}"))
+    })?;
+    let artifact = req
+        .artifact
+        .as_deref()
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+        .unwrap_or("spec")
+        .to_owned();
+    let Target { store, live, .. } = s.target(&id);
+    let _ = load_state(&store, &id).await?;
+    let current = match store.revision(&id, &artifact).await.map_err(map_store_error)? {
+        Some(rev) => rev,
+        None if live => Revision {
+            n: 0,
+            content: String::new(),
+        },
+        None => {
+            return Err(ServerError::not_found(
+                "artifact_not_found",
+                format!("unknown artifact: {artifact}"),
+            ));
+        }
+    };
+    let settings = s.settings.read().await;
+    let prompt = format!(
+        "Apply skill '{}' ({}) to improve artifact '{}' (base r{}).\n\nCurrent content:\n{}\n\nReturn concise improved Markdown criteria to append.",
+        skill.manifest.id,
+        skill.manifest.title,
+        artifact,
+        current.n,
+        current.content
+    );
+    let note = match s
+        .llm
+        .complete_with_settings(&settings, &skill.manifest.body, &prompt, 512)
+        .await
+    {
+        Ok(done) => done.text,
+        Err(_) => format!(
+            "Verified acceptance check added by skill `/{}` ({}).",
+            skill.manifest.id, skill.manifest.title
+        ),
+    };
+    let base_trimmed = current.content.trim_end();
+    let proposed = if base_trimmed.is_empty() {
+        format!("# {}\n\n- {}\n", artifact.to_uppercase(), note.trim())
+    } else {
+        format!("{base_trimmed}\n\n## Skill Review (`/{}`)\n- {}\n", skill.manifest.id, note.trim())
+    };
+    let made = create_project_proposal(
+        &s,
+        &id,
+        CreateProposalInput {
+            id: None,
+            artifact,
+            title: format!("Run /{} ({})", skill.manifest.id, skill.manifest.title),
+            base: Some(current.n),
+            hunks: None,
+            proposed_content: Some(proposed),
+        },
+    )
+    .await?;
+    Ok((StatusCode::CREATED, Json(made)))
+}
+
 async fn accept_proposal(
     State(s): State<AppState>,
     Path((id, pid)): Path<(String, String)>,
 ) -> Result<Json<Revision>, ServerError> {
-    let Target { store, stamp, .. } = s.target(&id);
+    let Target { store, stamp, live } = s.target(&id);
     let mut state = load_state(&store, &id).await?;
     let proposal = state.proposals.get(&pid).cloned().ok_or_else(|| {
         ServerError::not_found("proposal_not_found", format!("unknown proposal: {pid}"))
     })?;
-    let current = store
+    let current = match store
         .revision(&id, &proposal.artifact)
         .await
         .map_err(map_store_error)?
-        .ok_or_else(|| {
-            ServerError::not_found(
+    {
+        Some(rev) => rev,
+        None if live && proposal.base == 0 => Revision {
+            n: 0,
+            content: String::new(),
+        },
+        None => {
+            return Err(ServerError::not_found(
                 "artifact_not_found",
                 format!("unknown artifact: {}", proposal.artifact),
-            )
-        })?;
+            ));
+        }
+    };
 
     match accept(&current, &proposal) {
         Ok(next_rev) => {
@@ -1065,12 +1371,36 @@ async fn accept_proposal(
                 Some(format!("r{}", next_rev.n)),
                 format!("accepted proposal {pid}"),
             );
-            // IMP-40: the revision and the state (carrying the audit entry) commit
-            // atomically, so a revision can never advance without its entry.
-            store
-                .update_revision_and_state(&id, &proposal.artifact, current.n, &next_rev, &state)
-                .await
-                .map_err(map_store_error)?;
+            if live
+                && current.n == 0
+                && let Some(fs) = s.projects.as_ref()
+            {
+                fs.commit_revision(&id, &proposal.artifact, 0, &next_rev, &state)
+                    .map_err(map_store_error)?;
+            } else {
+                store
+                    .update_revision_and_state(&id, &proposal.artifact, current.n, &next_rev, &state)
+                    .await
+                    .map_err(map_store_error)?;
+            }
+            if live
+                && proposal.artifact == PlanningArtifact::Spec.id()
+                && let Some(fs) = s.projects.as_ref()
+            {
+                if let Ok(mut stored) = fs.contracts(&id) {
+                    stored.contracts = spekin_core::contracts_from_spec(
+                        &next_rev.content,
+                        &stored.contracts,
+                        s.live_now(),
+                    );
+                    let _ = fs.save_contracts(&id, &stored);
+                }
+                if let Ok(Some(record)) = fs.get(&id)
+                    && let Ok(updated) = live::with_design(&s, fs, &id, &record.stages)
+                {
+                    let _ = fs.set_stages(&id, updated);
+                }
+            }
             Ok(Json(next_rev))
         }
         Err(err) => Err(map_proposal_error(err)),

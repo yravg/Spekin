@@ -254,9 +254,60 @@ const QUESTION_BANK: [(&str, &str, &str, [&str; 2]); 12] = [
     ),
 ];
 
+/// Extract attached file names from an idea block containing `Attached references:`.
+pub fn extract_attached_references(idea: &str) -> Vec<String> {
+    let Some((_, tail)) = idea.split_once("Attached references:") else {
+        return Vec::new();
+    };
+    tail.lines()
+        .filter_map(|line| {
+            let trimmed = line.trim().strip_prefix("-")?.trim();
+            let name = trimmed
+                .split_once(" (")
+                .map_or(trimmed, |(n, _)| n)
+                .trim();
+            (!name.is_empty()).then(|| name.to_owned())
+        })
+        .collect()
+}
+
+/// Domain-specific question + recommendation overrides for opening questions (Users Q-01),
+/// combined with domain-aware recommendations on Alerts (Q-03), Sign-off (Q-04), Data source (Q-07),
+/// and Non-goals (Q-11).
+fn domain_override(
+    domain: Option<ProjectDomain>,
+    idx: usize,
+) -> Option<(&'static str, &'static str, [&'static str; 2])> {
+    match (domain?, idx) {
+        (ProjectDomain::Control, 0) => Some((
+            "Who reviews WBS schedule milestones and cost variance first?",
+            "The project controls manager reviews WBS schedule/cost variance first; package leads update progress weekly.",
+            [
+                "Offshore construction manager only",
+                "Consortium PMO and client read-only shares",
+            ],
+        )),
+        (ProjectDomain::Finance, 0) => Some((
+            "Who approves purchase orders, AP three-way matches, and stock reorders first?",
+            "Finance controllers review three-way invoice matches daily while warehouse leads confirm stock reorder alerts.",
+            ["CFO / controller solo sign-off", "Department budget holders with finance audit"],
+        )),
+        (ProjectDomain::Engineering, 0) => Some((
+            "Which engineering disciplines review drawings, specs, and revision registers first?",
+            "Lead discipline engineers review AFC/IFC drawing revisions and technical queries before package issue.",
+            ["Single package engineer", "Multi-discipline IDC squad check"],
+        )),
+        (ProjectDomain::Dashboard, 0) => Some((
+            "Which executive KPIs and drill-down filters must appear above the fold?",
+            "Operational leadership reads top-line KPI variance cards first and drills down by site, period, and owner.",
+            ["Single-team daily operational board", "Board-level monthly executive summary"],
+        )),
+        _ => None,
+    }
+}
+
 /// Domain-aware recommended answer + alternatives for one bank index.
-/// Control keeps the stock bank copy; other domains get fitting defaults so a Finance
-/// project is not offered "actuals exceed 3% of the baseline budget".
+/// Control keeps the stock bank copy on Alerts/Sign-off/Data/Non-goals; other domains get fitting defaults.
 fn domain_recommendation(
     domain: Option<ProjectDomain>,
     idx: usize,
@@ -330,9 +381,9 @@ fn domain_recommendation(
     )
 }
 
-/// Pick the next interview question (1..=12), or `None` once all 12 have been answered/skipped.
+/// Pick the next interview question (1..=12), grounded in the idea, domain, and attached files.
 pub fn next_question_for(
-    _idea: &str,
+    idea: &str,
     domain: Option<ProjectDomain>,
     answers: &[InterviewAnswer],
 ) -> Option<InterviewQuestion> {
@@ -340,14 +391,30 @@ pub fn next_question_for(
     if idx >= MAX_INTERVIEW_QUESTIONS {
         return None;
     }
-    let (topic, question, recommended, alts) = QUESTION_BANK[idx];
-    let (recommended, alternatives) = domain_recommendation(domain, idx, (recommended, alts));
+    let (topic, base_q, base_rec, base_alts) = QUESTION_BANK[idx];
+    let (mut question, mut recommended, alternatives) =
+        if let Some((dq, drec, dalts)) = domain_override(domain, idx) {
+            (
+                dq.to_owned(),
+                drec.to_owned(),
+                dalts.iter().map(|s| (*s).to_owned()).collect(),
+            )
+        } else {
+            let (drec, dalts) = domain_recommendation(domain, idx, (base_rec, base_alts));
+            (base_q.to_owned(), drec, dalts)
+        };
+    let attached = extract_attached_references(idea);
+    if !attached.is_empty() && (idx == 0 || idx == 6) {
+        let refs = attached.join(", ");
+        question = format!("{question} (grounded in attached: {refs})");
+        recommended = format!("{recommended} Align structure with {refs}.");
+    }
     let n = (idx + 1) as u32;
     Some(InterviewQuestion {
         id: format!("Q-{n:02}"),
         index: n,
         topic: topic.to_owned(),
-        question: question.to_owned(),
+        question,
         recommended,
         alternatives,
     })
@@ -536,6 +603,40 @@ pub fn build_prd(state: &mut InterviewState, note: Option<&str>, now: i64) -> Pr
     state.prd = Some(draft.clone());
     state.phase = InterviewPhase::PrdDraft;
     draft
+}
+
+/// Generate a live Pitch (`planning/pitch.md`) artifact from an accepted PRD (ENT-02 F759).
+pub fn build_pitch_from_prd(state: &InterviewState, prd: &PrdDraft, project_name: &str) -> String {
+    let idea = state.idea.trim();
+    format!(
+        "# Pitch — {project_name}\n\nDerived from accepted PRD r{}.\n\n## Problem & Appetite\n\n{}\n\n## Solution Scope\n\n{} decisions locked, {} open questions tracked.\n",
+        prd.revision,
+        if idea.is_empty() { "Deliver a verifiable, review-first workflow." } else { idea },
+        prd.decided_count,
+        prd.open_count
+    )
+}
+
+/// Generate a live Decision log (`planning/decisions.md`) artifact from recorded interview answers (ENT-02 F759).
+pub fn build_decisions_from_interview(state: &InterviewState, project_name: &str) -> String {
+    let mut md = format!("# Decision Log — {project_name}\n\n");
+    if state.answers.is_empty() {
+        md.push_str("- D-001: Initial PRD baseline accepted.\n");
+        return md;
+    }
+    for ans in &state.answers {
+        if ans.skipped {
+            md.push_str(&format!("- **{}** ({} · Open): {}\n", ans.decision_id, ans.topic, ans.question));
+        } else {
+            md.push_str(&format!(
+                "- **{}** ({}): {}\n",
+                ans.decision_id,
+                ans.topic,
+                ans.answer.as_deref().unwrap_or("Accepted recommendation")
+            ));
+        }
+    }
+    md
 }
 
 /// Generate a structured Specification draft from an accepted PRD.

@@ -939,6 +939,57 @@ a.sp-mark{text-decoration:none}
 .enh-vr p{margin:0;color:var(--ink-dim)}
 .enh-vr .acts{display:flex;gap:6px;margin-top:2px}
 
+/* ---- css/enterprise.css */
+/* Enterprise & end-to-end builder screens (S81–S84, 17 Dec 2026). Tokens only; synced to @spekin/design. */
+.ent-wrap{display:flex;flex-direction:column;gap:14px;padding:18px 24px 22px;height:100%;overflow-y:auto;background:var(--canvas)}
+.ent-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.ent-head h1{margin:0;font:600 22px/1.2 var(--font);letter-spacing:-.015em;color:var(--ink)}
+.ent-head p{margin:4px 0 0;font:400 13px/1.45 var(--font);color:var(--ink-dim);max-width:760px}
+.ent-head-acts{display:flex;align-items:center;gap:8px;flex:none}
+.ent-tabs{display:flex;align-items:center;gap:4px;padding:3px;border-radius:10px;background:var(--track);align-self:flex-start;position:relative}
+.ent-tab{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0;border-radius:7px;background:transparent;font:500 12.5px/1 var(--font);color:var(--ink-dim);cursor:pointer;position:relative}
+.ent-tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-1)}
+.ent-grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+.ent-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:stretch}
+.ent-grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}
+.ent-card{background:var(--surface);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line),var(--shadow-1);padding:14px 16px;display:flex;flex-direction:column;gap:10px;position:relative}
+.ent-card.hi{box-shadow:inset 0 0 0 1.5px var(--accent),var(--shadow-1)}
+.ent-ch{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ent-ch b{font:600 14px/1.25 var(--font);color:var(--ink)}
+.ent-sub{margin:0;font:400 12.5px/1.45 var(--font);color:var(--ink-dim)}
+.ent-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ent-kpi{background:var(--surface);border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);padding:11px 13px;display:flex;flex-direction:column;gap:4px;position:relative}
+.ent-kpi span{font:600 10.5px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-dim)}
+.ent-kpi b{font:600 20px/1.15 var(--font);color:var(--ink)}
+.ent-kpi em{font:400 11.5px/1.3 var(--font);font-style:normal;color:var(--ink-dim)}
+.ent-list{display:flex;flex-direction:column;gap:8px}
+.ent-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:8px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line);position:relative}
+.ent-row-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ent-row-main b{font:600 12.5px/1.3 var(--font);color:var(--ink)}
+.ent-row-main span{font:400 11.5px/1.35 var(--font);color:var(--ink-dim)}
+.ent-code{margin:0;padding:10px 12px;border-radius:8px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line);font:500 11.5px/1.5 var(--mono);color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.ent-diff{display:flex;flex-direction:column;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;font:500 11.5px/1.5 var(--mono)}
+.ent-diff-h{padding:6px 10px;background:var(--track);color:var(--ink-dim);border-bottom:1px solid var(--line)}
+.ent-diff-del{padding:4px 10px;background:var(--danger-soft);color:var(--danger)}
+.ent-diff-add{padding:4px 10px;background:var(--ok-soft);color:var(--ok-ink)}
+.ent-diff-ctx{padding:4px 10px;background:var(--surface);color:var(--ink-dim)}
+.ent-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ent-field{display:flex;flex-direction:column;gap:5px}
+.ent-field label,.ent-flbl{font:600 11.5px/1.2 var(--font);color:var(--ink)}
+.ent-fbox{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;padding:0 10px;border-radius:8px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line-strong);font:400 12.5px/1.3 var(--font);color:var(--ink)}
+.ent-input{width:100%;height:34px;padding:0 10px;border:0;border-radius:8px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line-strong);font:400 12.5px/1.3 var(--font);color:var(--ink)}
+.ent-plan-price{font:600 24px/1.1 var(--font);letter-spacing:-.02em;color:var(--ink)}
+.ent-plan-price small{font:400 12px/1 var(--font);color:var(--ink-dim);margin-left:4px}
+.ent-ul{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px;font:400 12px/1.4 var(--font);color:var(--ink-dim)}
+.ent-legal{display:flex;flex-direction:column;gap:10px;max-width:880px}
+.ent-legal h2{margin:0;font:600 17px/1.25 var(--font);color:var(--ink)}
+.ent-legal h3{margin:4px 0 0;font:600 13px/1.3 var(--font);color:var(--ink)}
+.ent-legal p{margin:0;font:400 12.5px/1.55 var(--font);color:var(--ink-dim)}
+.ent-swatch-row{display:flex;align-items:center;gap:8px}
+.ent-swatch{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:999px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line-strong);font:500 12px/1 var(--font);color:var(--ink);cursor:pointer}
+.ent-swatch[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);box-shadow:none}
+.ent-wm-preview{padding:12px 14px;border-radius:10px;background:var(--canvas);box-shadow:inset 0 0 0 1px var(--line-strong);display:flex;align-items:center;justify-content:space-between;gap:12px}
+
 /* ---- css/fonts.css */
 /* Inter and JetBrains Mono from this computer (OD-A12): no page asks Google for them. The files in ../fonts are
    the ones Google Fonts served for weights 400 to 700, latin and latin-ext, with the same ranges and

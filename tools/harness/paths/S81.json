@@ -1,0 +1,52 @@
+{
+  "board": "S81-live-ai-planning-skills.dc.html",
+  "states": {
+    "interview": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/ai" },
+        { "wait": "[data-screen=\"S81\"] [data-feature=\"F758\"]" }
+      ]
+    },
+    "artifacts": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/ai" },
+        { "click": "[data-screen=\"S81\"] [role=\"tab\"]:has-text(\"Live artifacts\")" },
+        { "wait": "[data-screen=\"S81\"] [data-feature=\"F759\"]" }
+      ]
+    },
+    "proposal": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/ai" },
+        { "click": "[data-screen=\"S81\"] [role=\"tab\"]:has-text(\"Spec proposal\")" },
+        { "wait": "[data-screen=\"S81\"] [data-feature=\"F760\"]" }
+      ]
+    },
+    "skills": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/ai" },
+        { "click": "[data-screen=\"S81\"] [role=\"tab\"]:has-text(\"Skills library\")" },
+        { "wait": "[data-screen=\"S81\"] [data-feature=\"F761\"]" }
+      ]
+    },
+    "mcp": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/ai" },
+        { "click": "[data-screen=\"S81\"] [role=\"tab\"]:has-text(\"Spekin MCP\")" },
+        { "wait": "[data-screen=\"S81\"] [data-feature=\"F762\"]" }
+      ]
+    },
+    "provider": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/ai" },
+        { "click": "[data-screen=\"S81\"] [role=\"tab\"]:has-text(\"Provider probe\")" },
+        { "wait": "[data-screen=\"S81\"] [data-feature=\"F763\"]" }
+      ]
+    }
+  }
+}

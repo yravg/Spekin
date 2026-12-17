@@ -41,6 +41,9 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 http-body-util = "0.1"
 # Linked-folder scan honours .gitignore (audit F-09), as ripgrep does. Licence: Unlicense OR MIT.
 ignore = "0.4"
+# Pre-locked workspace cryptography (AES-256-GCM, ECDSA P-256, HMAC-SHA256) and constant-time comparison.
+ring = "0.17"
+subtle = "2"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

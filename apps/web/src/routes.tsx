@@ -22,6 +22,8 @@ import { ShareRoute } from './shell/ShareRoute';
 import { WorkspaceSettingsScreen } from './settings/WorkspaceSettingsScreen';
 import { liveSettings, sampleSettings } from './data/settings';
 import { LivingVisionScreen } from './vision/LivingVisionScreen';
+import { AiPlanningSkillsScreen } from './enterprise/AiPlanningSkillsScreen';
+import { WorktreeGateScreen } from './enterprise/WorktreeGateScreen';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -60,9 +62,6 @@ function LoadOdPage() {
   window.location.replace(path);
   return null;
 }
-/** Screens that only exist for the sample: live mode goes home instead. */
-const sampleOnly = (element: ReactElement) => (live ? <Navigate to={SPEKIN_HOME} replace /> : element);
-
 function ProjectRoute({ view, stage, children }: { view?: LiveView; stage?: StageId; children: ReactElement }) {
   const { project = '' } = useParams();
   if (project === REAL_SAMPLE_PROJECT_ID) return <RealSampleShell stage={stage} />;
@@ -118,6 +117,8 @@ export const routes: RouteObject[] = [
   // S62: in live mode a device that is signed in has nothing to do here; a device that is not sees the gate on any path.
   { path: '/sign-in', element: live ? <Navigate to={SPEKIN_HOME} replace /> : <SampleGate /> },
   { path: '/settings', element: <SettingsRoute /> },
+  { path: '/settings/ai', element: <AiPlanningSkillsScreen /> },
+  { path: '/settings/worktree', element: <WorktreeGateScreen /> },
   { path: '/settings/people', element: <PeopleRoute /> },
   { path: '/syarat', element: <SignInScreen page="terms" /> },
   { path: '/privasi', element: <SignInScreen page="privacy" /> },
@@ -126,7 +127,7 @@ export const routes: RouteObject[] = [
   // S59 Linked project (approved 12 Dec 2026): a folder linked in place; ?stage= and ?file= pick the view.
   { path: '/l/:link', element: <LinkedProjectScreen /> },
   { path: '/p/:project/planning', element: project(<PlanningRoute />, { stage: 'planning' }) },
-  { path: '/skills', element: sampleOnly(<Navigate to={'/p/' + SAMPLE_PROJECT_ID + '/spec'} replace />) },
+  { path: '/skills', element: live ? <AiPlanningSkillsScreen initialTab="skills" /> : <Navigate to={'/p/' + SAMPLE_PROJECT_ID + '/spec'} replace /> },
   { path: '/p/:project/testing/report', element: project(<ProjectShell reportView />, { stage: 'testing' }) },
   // S90-S93 Cross-Session Living Vision & Multi-Agent Artifact Sync (/p/:project/vision?tab=hub|sessions|canvas|mobile)
   { path: '/p/:project/vision', element: <LivingVisionScreen /> },

@@ -102,14 +102,43 @@ impl GitOutput {
     }
 }
 
+pub(crate) fn data_root(s: &AppState) -> Option<PathBuf> {
+    s.projects
+        .as_ref()
+        .map(|p| p.root().to_path_buf())
+        .or_else(|| {
+            std::env::var_os("SPEKIN_DATA")
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        })
+}
+
+pub(crate) fn check_allowed_root(s: &AppState, canonical_folder: &Path) -> Result<(), ServerError> {
+    if s.allowed_roots.is_empty() {
+        return Ok(());
+    }
+    let allowed = s.allowed_roots.iter().any(|root| {
+        let canon_root = root.canonicalize().unwrap_or_else(|_| root.clone());
+        canonical_folder.starts_with(&canon_root)
+    });
+    if !allowed {
+        return Err(ServerError::new(
+            StatusCode::FORBIDDEN,
+            "path_outside_allowed_roots",
+            format!(
+                "`{}` is outside SPEKIN_ALLOWED_ROOTS",
+                canonical_folder.display()
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// The link records themselves: one JSON file per id under `$SPEKIN_DATA/links/`, opened the way
 /// the real-project store is opened from `SPEKIN_DATA`. Without it there is no registry and every
 /// route refuses, the way the real-projects routes do.
-fn registry(_: &AppState) -> Result<DocStore, ServerError> {
-    let root = std::env::var_os("SPEKIN_DATA")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .ok_or_else(unavailable)?;
+fn registry(s: &AppState) -> Result<DocStore, ServerError> {
+    let root = data_root(s).ok_or_else(unavailable)?;
     DocStore::open(root.join(LINKS_DIR)).map_err(map_store_error)
 }
 
@@ -159,6 +188,7 @@ pub(crate) async fn create(
     let folder = folder.canonicalize().map_err(|_| {
         ServerError::unprocessable("folder_not_found", format!("`{path}` cannot be read"))
     })?;
+    check_allowed_root(&s, &folder)?;
     let folder_name = folder
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -673,6 +703,150 @@ pub(crate) async fn releases(
     }))
 }
 
+#[derive(Deserialize)]
+pub(crate) struct CreateReleaseRequest {
+    pub tag: String,
+    #[serde(default)]
+    pub notes: String,
+}
+
+/// ENT-04 F768: Cut an annotated semver release tag (`vX.Y` or `vX.Y.Z`) inside the linked folder.
+pub(crate) async fn create_release(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    Json(req): Json<CreateReleaseRequest>,
+) -> Result<(StatusCode, Json<LinkedRelease>), ServerError> {
+    let tag = req.tag.trim().to_owned();
+    if spekin_core::release_version(&tag).is_none() {
+        return Err(ServerError::unprocessable(
+            "invalid_release_tag",
+            format!("`{tag}` must be a semantic version tag shaped vX.Y or vX.Y.Z"),
+        ));
+    }
+    let folder = folder_of(&s, &params.id)?;
+    let notes = if req.notes.trim().is_empty() {
+        format!("Release {tag}")
+    } else {
+        req.notes.trim().to_owned()
+    };
+    let tag_out = run(&folder, &["tag", "-a", &tag, "-m", &notes]).await?;
+    if !tag_out.success() {
+        return Err(ServerError::conflict(
+            "release_tag_failed",
+            format!("git tag failed: {}", tag_out.text.trim()),
+        ));
+    }
+    let all = git_releases(&folder).await;
+    if let Ok(store) = registry(&s)
+        && let Ok(mut link) = load(&store, &params.id)
+        && move_to_deploy_on_release(&mut link, all.first(), unix_now_u64())
+    {
+        link.updated_at = unix_now();
+        let _ = save(&store, &link);
+    }
+    let created = all
+        .into_iter()
+        .find(|r| r.tag == tag)
+        .unwrap_or(LinkedRelease {
+            tag,
+            commit: git_line(&folder, &["rev-parse", "HEAD"]).await,
+            date: unix_now(),
+            notes,
+        });
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct DeployWebhookRequest {
+    pub tag: String,
+    pub secret: Option<String>,
+    pub url: Option<String>,
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct DeployWebhookResponse {
+    pub link_id: String,
+    pub tag: String,
+    pub commit: String,
+    pub signature: String,
+    pub algorithm: &'static str,
+    pub dispatched: bool,
+    pub delivery_status: Option<u16>,
+}
+
+/// ENT-04 F769: Sign a release deployment event with HMAC-SHA256 and optionally dispatch to CI/CD.
+pub(crate) async fn trigger_deploy_webhook(
+    State(s): State<AppState>,
+    PathParam(params): PathParam<IdPath>,
+    Json(req): Json<DeployWebhookRequest>,
+) -> Result<Json<DeployWebhookResponse>, ServerError> {
+    let tag = req.tag.trim().to_owned();
+    if tag.is_empty() {
+        return Err(ServerError::bad_request(
+            "tag_required",
+            "Deploy webhook requires a release tag.",
+        ));
+    }
+    let folder = folder_of(&s, &params.id)?;
+    let commit = git_line(&folder, &["rev-parse", "HEAD"]).await;
+    let secret = req
+        .secret
+        .or_else(|| std::env::var("SPEKIN_DEPLOY_WEBHOOK_SECRET").ok())
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| {
+            ServerError::bad_request(
+                "webhook_secret_required",
+                "Provide a signing secret or set SPEKIN_DEPLOY_WEBHOOK_SECRET.",
+            )
+        })?;
+    let payload = serde_json::json!({
+        "event": "spekin.release.deploy",
+        "link_id": params.id,
+        "tag": tag,
+        "commit": commit,
+        "timestamp": s.live_now(),
+    });
+    let body_bytes = serde_json::to_vec(&payload).unwrap_or_default();
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, secret.as_bytes());
+    let digest = ring::hmac::sign(&key, &body_bytes);
+    let hex: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    let signature = format!("sha256={hex}");
+
+    let mut dispatched = false;
+    let mut delivery_status = None;
+    if let Some(url) = req.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        if !(url.starts_with("http://") || url.starts_with("https://")) {
+            return Err(ServerError::bad_request(
+                "invalid_webhook_url",
+                "Webhook destination must start with http:// or https://.",
+            ));
+        }
+        if let Ok(client) = reqwest::Client::builder().timeout(LIVE_TIMEOUT).build()
+            && let Ok(resp) = client
+                .post(url)
+                .header(axum::http::header::CONTENT_TYPE, "application/json")
+                .header("X-Spekin-Signature-256", &signature)
+                .body(body_bytes)
+                .send()
+                .await
+        {
+            dispatched = true;
+            delivery_status = Some(resp.status().as_u16());
+        }
+    }
+
+    Ok(Json(DeployWebhookResponse {
+        link_id: params.id,
+        tag,
+        commit,
+        signature,
+        algorithm: "HMAC-SHA256",
+        dispatched,
+        delivery_status,
+    }))
+}
+
 /// Check the live site once, now, because the owner asked (the Live tab opened, or a re-check):
 /// one request to the stored address, no redirect followed, no background timer anywhere. The
 /// result is stored on the record and returned. A blank address is `not_set` and requests nothing.
@@ -725,6 +899,7 @@ pub(crate) async fn relink(
     let folder = folder.canonicalize().map_err(|_| {
         ServerError::unprocessable("folder_not_found", format!("`{path}` cannot be read"))
     })?;
+    check_allowed_root(&s, &folder)?;
     let new_path = folder.to_string_lossy().into_owned();
     let others = store.list::<LinkedProject>().map_err(map_store_error)?;
     if let Some(other) = others
@@ -1097,7 +1272,9 @@ pub(crate) fn folder_for_stage_chat(
             format!("the folder `{}` is no longer on this computer", link.path),
         ));
     }
-    Ok(Some(folder))
+    let canonical = folder.canonicalize().unwrap_or(folder);
+    check_allowed_root(s, &canonical)?;
+    Ok(Some(canonical))
 }
 
 pub(crate) fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> {

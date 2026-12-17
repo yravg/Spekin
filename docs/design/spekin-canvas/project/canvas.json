@@ -543,6 +543,38 @@
    "h": 1500,
    "title": "S72 · Shared stage layout: 08 Deployment",
    "is_interactive": true
+  },
+  "S81-live-ai-planning-skills.dc.html": {
+   "x": 0,
+   "y": 131278,
+   "w": 1900,
+   "h": 1500,
+   "title": "S81 · Live AI runner, grounded PRD interview, proposals, skills & MCP",
+   "is_interactive": true
+  },
+  "S82-live-builder-worktree-gate.dc.html": {
+   "x": 2020,
+   "y": 131278,
+   "w": 1900,
+   "h": 1500,
+   "title": "S82 · Worktree coding proposals, real check gate, review report & releases",
+   "is_interactive": true
+  },
+  "S83-enterprise-governance-brand.dc.html": {
+   "x": 0,
+   "y": 132898,
+   "w": 1900,
+   "h": 1500,
+   "title": "S83 · Enterprise organisations, RBAC, OIDC SSO, baseline freeze & brand kit",
+   "is_interactive": true
+  },
+  "S84-enterprise-billing-legal.dc.html": {
+   "x": 2020,
+   "y": 132898,
+   "w": 1900,
+   "h": 1500,
+   "title": "S84 · Commercial plans, SPK1 offline license engine & bilingual legal pages",
+   "is_interactive": true
   }
  },
  "order": [
@@ -612,7 +644,11 @@
   "S69-stage-backend.dc.html",
   "S70-stage-integration.dc.html",
   "S71-stage-testing.dc.html",
-  "S72-stage-deploy.dc.html"
+  "S72-stage-deploy.dc.html",
+  "S81-live-ai-planning-skills.dc.html",
+  "S82-live-builder-worktree-gate.dc.html",
+  "S83-enterprise-governance-brand.dc.html",
+  "S84-enterprise-billing-legal.dc.html"
  ],
  "notes": {
   "t0": {
@@ -752,6 +788,13 @@
    "x": 0,
    "y": 124198,
    "text": "Shared stage layout",
+   "kind": "title1",
+   "maxW": 1600
+  },
+  "t20": {
+   "x": 0,
+   "y": 130978,
+   "text": "Enterprise & End-to-End Builder",
    "kind": "title1",
    "maxW": 1600
   }

@@ -51,11 +51,21 @@ export interface LiveBackends {
   newId?: () => string;
 }
 
+export interface UploadedAttachmentInput {
+  name: string;
+  kind: string;
+  mime?: string;
+  base64?: string;
+  text?: string;
+}
+
 export interface LiveProjects {
   /** The engine's projects, newest first. */
   list(): Promise<LiveList>;
   /** Check, create in the engine, then save the stages. Resolves the new project's id. */
   create(domain: ProjectDomain, idea: string): Promise<string>;
+  /** Upload attached images to /references and docs/code/PDFs to engine project files. */
+  uploadAttachments?(projectId: string, files: UploadedAttachmentInput[]): Promise<void>;
   open(id: string): Promise<LiveOpened>;
   remove(project: Pick<LiveProject, 'id' | 'name'>): Promise<void>;
   restore(id: string): Promise<void>;
@@ -115,6 +125,28 @@ export function createLiveProjects({ engine, server, newId = () => crypto.random
         throw new Error('The engine created "' + created.name + '", but its stages were not saved: ' + message(error) + '. Open it from the list to try again.');
       }
       return created.id;
+    },
+    async uploadAttachments(projectId, files) {
+      const pid = encodeURIComponent(projectId);
+      for (const file of files) {
+        if (file.kind === 'image' && file.base64) {
+          await fetch(`/api/projects/${pid}/references`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ name: file.name, data_base64: file.base64 }),
+          }).catch(() => undefined);
+        } else if (file.text !== undefined || file.base64 !== undefined) {
+          const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+          await fetch(`/od/api/projects/${pid}/files`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({
+              path: `attachments/${safeName}`,
+              content: file.text ?? file.base64 ?? '',
+            }),
+          }).catch(() => undefined);
+        }
+      }
     },
     async open(id) {
       const found = await engine.project(id);

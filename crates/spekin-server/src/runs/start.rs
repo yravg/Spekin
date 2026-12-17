@@ -2519,7 +2519,9 @@ impl Job {
             ("OD_WORKSPACE_ID".to_owned(), String::new()),
             ("OD_WORKSPACE_MEMBER_ID".to_owned(), String::new()),
         ];
-        if let Some(url) = &self.engine_url {
+        if let Some(url) = &self.engine_url
+            && !url.trim().is_empty()
+        {
             env.push(("OD_DAEMON_URL".into(), url.clone()));
         }
         if let Some(node) = on_path("node") {
@@ -2527,7 +2529,9 @@ impl Job {
         }
         if let Some(root) = &self.od_root {
             let cli = root.join("apps").join("daemon").join("dist").join("cli.js");
-            env.push(("OD_BIN".into(), cli.to_string_lossy().into_owned()));
+            if cli.is_file() {
+                env.push(("OD_BIN".into(), cli.to_string_lossy().into_owned()));
+            }
         }
         if std::env::var_os("CLAUDE_CODE_ENABLE_TODO_TOOLS").is_none() {
             env.push(("CLAUDE_CODE_ENABLE_TODO_TOOLS".into(), "1".into()));

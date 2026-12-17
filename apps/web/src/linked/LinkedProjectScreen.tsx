@@ -18,7 +18,7 @@ import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayou
 import { AboutStage, StageMain } from '../stage-layout/StageMain';
 import { ChatPanel } from '../shell/ChatPanel';
 
-const LINKED_CHAT_LATER = 'Chat comes when linked folders can run agents';
+const LINKED_CHAT_LATER = 'Folder not found — relink to resume stage chat & worktree runs';
 import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import { STAGE_PART_TAB, STAGE_SCREEN, type StageSourceInfo } from '../stage-layout/stage-data';
 import { StageBar } from '../shell/StageBar';
@@ -104,6 +104,9 @@ export function LinkedProjectScreen({ source: given, autodeploy }: { source?: Li
   const [relinking, setRelinking] = useState<string | null>(null);
   const [readinessOpen, setReadinessOpen] = useState(true);
   const [filesFilter, setFilesFilter] = useState('');
+  const [chatDraft, setChatDraft] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  const [chatTurns, setChatTurns] = useState<{ role: 'user' | 'ai'; text: string }[]>([]);
 
   const read = useCallback(async () => {
     try {
@@ -742,27 +745,37 @@ export function LinkedProjectScreen({ source: given, autodeploy }: { source?: Li
         />
       ) : (
         <>
-          {/* Item 91 (Aside review, 14 Dec): the same left column as demo and native projects, the stage's About card in
-              the chat slot; the chat itself waits until linked folders can run agents, so it is shown disabled. */}
+          {/* ENT-04 F765: Active stage chat & isolated git-worktree proposal launcher on linked folders. */}
           <ChatPanel
-        className="spk-chat-off"
+        className={gone ? 'spk-chat-off' : undefined}
         title={open.name + ' chat'}
-        sub="this stage only"
-        placeholder={LINKED_CHAT_LATER}
-        draft=""
-        model={{ source: 'Local', name: 'No agent for folders yet', est: '' }}
+        sub="isolated worktree"
+        placeholder={gone ? LINKED_CHAT_LATER : 'Ask about ' + open.name + ' or propose a worktree diff…'}
+        draft={chatDraft}
+        model={{ source: 'Local', name: gone ? 'Folder missing' : 'Worktree Agent', est: '~1 cr' }}
         onResize={() => undefined}
-        onDraftChange={() => undefined}
-        onOpenModel={() => undefined}
-        onSend={() => undefined}
-        sendDisabled
-        composer={
-          <div className="sp-comp" data-feature="F720">
-            <div className="ta ap-ta-wrap">
-              <textarea className="ap-ta-input" aria-label={open.name + ' chat'} placeholder={LINKED_CHAT_LATER} disabled rows={2} />
-            </div>
-          </div>
-        }
+        onDraftChange={setChatDraft}
+        onOpenModel={() => navigate('/settings/worktree')}
+        onSend={() => {
+          const text = chatDraft.trim();
+          if (!text || gone || chatSending) return;
+          setChatDraft('');
+          setChatSending(true);
+          setChatTurns((prev) => [...prev, { role: 'user', text }]);
+          void fetch('/api/chat/stage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ project: v.name, stage: open.id, message: text, files: stageFiles.slice(0, 12) }),
+          })
+            .then(async (r) => {
+              const body = (await r.json().catch(() => null)) as { reply?: string; message?: string } | null;
+              const reply = body?.reply ?? body?.message ?? 'Ready to run in an isolated git worktree.';
+              setChatTurns((prev) => [...prev, { role: 'ai', text: reply }]);
+            })
+            .catch((e) => setChatTurns((prev) => [...prev, { role: 'ai', text: said(e) }]))
+            .finally(() => setChatSending(false));
+        }}
+        sendDisabled={gone || chatSending || !chatDraft.trim()}
       >
         {organising ? (
           <div className="lp-rsec">
@@ -796,12 +809,66 @@ export function LinkedProjectScreen({ source: given, autodeploy }: { source?: Li
             onSave={(text) => act(() => source.writeSummary(v, open.id, text))}
           />
         )}
-        <div className="sp-ai">
-          <div className="h">
-            <span className="av">S</span>Spekin
+        {!gone ? (
+          <div className="lp-rsec" data-feature="F764">
+            <div className="lp-rhead">
+              <b>Isolated worktree</b>
+              <span>dirty tree safe</span>
+            </div>
+            <div className="lp-rbox">
+              <Btn
+                label="Propose worktree diff"
+                sm
+                icon="spark"
+                does="Generates a reviewable git diff proposal inside an isolated worktree without touching uncommitted local edits"
+                f="F764"
+                disabled={busy || chatSending}
+                onClick={() => {
+                  const title = chatDraft.trim() || `Update ${open.name} stage`;
+                  void act(
+                    () =>
+                      fetch('/api/links/' + encodeURIComponent(v.id) + '/worktree/propose', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title, prompt: title }),
+                      }).then(async (r) => {
+                        const body = (await r.json().catch(() => null)) as { id?: string; message?: string } | null;
+                        if (!r.ok) throw new Error(body?.message ?? 'Worktree proposal failed');
+                        return body;
+                      }),
+                    'Created isolated worktree diff proposal.',
+                  );
+                }}
+              />
+              <Btn
+                label="Worktree console"
+                sm
+                cls="plain"
+                does="Opens the S82 Worktree proposals, real check gate and releases screen"
+                f="F764"
+                onClick={() => navigate('/settings/worktree')}
+              />
+            </div>
           </div>
-          <p>{LINKED_CHAT_LATER}.</p>
-        </div>
+        ) : null}
+        {chatTurns.map((turn, idx) => (
+          <div key={idx} className={turn.role === 'user' ? 'sp-usr' : 'sp-ai'} data-feature="F765">
+            {turn.role === 'ai' ? (
+              <div className="h">
+                <span className="av">S</span>Spekin
+              </div>
+            ) : null}
+            <p>{turn.text}</p>
+          </div>
+        ))}
+        {gone ? (
+          <div className="sp-ai">
+            <div className="h">
+              <span className="av">S</span>Spekin
+            </div>
+            <p>{LINKED_CHAT_LATER}.</p>
+          </div>
+        ) : null}
       </ChatPanel>
       <StageMain
         label={v.name}

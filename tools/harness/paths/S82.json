@@ -1,0 +1,52 @@
+{
+  "board": "S82-live-builder-worktree-gate.dc.html",
+  "states": {
+    "chat": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/worktree" },
+        { "wait": "[data-screen=\"S82\"] [data-feature=\"F765\"]" }
+      ]
+    },
+    "diff": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/worktree" },
+        { "click": "[data-screen=\"S82\"] [role=\"tab\"]:has-text(\"Worktree proposal\")" },
+        { "wait": "[data-screen=\"S82\"] [data-feature=\"F764\"]" }
+      ]
+    },
+    "checks": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/worktree" },
+        { "click": "[data-screen=\"S82\"] [role=\"tab\"]:has-text(\"Real check gate\")" },
+        { "wait": "[data-screen=\"S82\"] [data-feature=\"F766\"]" }
+      ]
+    },
+    "failing": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/worktree" },
+        { "click": "[data-screen=\"S82\"] [role=\"tab\"]:has-text(\"Failing check log\")" },
+        { "wait": "[data-screen=\"S82\"] [data-feature=\"F766\"]" }
+      ]
+    },
+    "report": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/worktree" },
+        { "click": "[data-screen=\"S82\"] [role=\"tab\"]:has-text(\"Review report\")" },
+        { "wait": "[data-screen=\"S82\"] [data-feature=\"F767\"]" }
+      ]
+    },
+    "release": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/worktree" },
+        { "click": "[data-screen=\"S82\"] [role=\"tab\"]:has-text(\"Release & webhook\")" },
+        { "wait": "[data-screen=\"S82\"] [data-feature=\"F768\"]" }
+      ]
+    }
+  }
+}

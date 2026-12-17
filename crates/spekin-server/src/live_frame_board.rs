@@ -1,22 +1,29 @@
-//! Item 103: capture a frame from the screen, group frames, and open a read-only share.
-//! The page bytes go through the engine (`writeFile`). This file keeps the board record.
+//! Item 103 & ENT-01 F752: capture a frame from the screen, group frames, and issue/revoke
+//! 256-bit random TTL-bounded read-only shares with server-enforced cookie/header protection.
 
 use axum::Json;
 use axum::extract::{Path, Request, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use spekin_core::{
     AuditAction, AuditEvent, BoardError, DesignBoard, FrameGroup, ShareGrant, ShareScope, Store,
-    WebCaptureFrame, capture_page, find_share, frame_key, group_frames, issue_share, move_group,
-    remember_capture, rename_group, set_collapsed, take_context, web_capture_to_frame,
+    WebCaptureFrame, capture_page, find_active_share, frame_key, group_frames,
+    issue_share_with_expiry, move_group, remember_capture, rename_group, revoke_share,
+    set_collapsed, take_context, web_capture_to_frame,
 };
 use spekin_store_fs::FsStore;
 
 use crate::live::{projects, real_project};
 use crate::live_frames_review::{OWNER, PERSON_HEADER};
 use crate::{AppState, ServerError, map_store_error};
+
+pub const SHARE_COOKIE: &str = "spk_share";
+const DEFAULT_SHARE_TTL_SECONDS: i64 = 7 * 86_400;
+const MIN_SHARE_TTL_SECONDS: i64 = 60;
+const MAX_SHARE_TTL_SECONDS: i64 = 30 * 86_400;
 
 fn person(headers: &HeaderMap) -> String {
     headers
@@ -260,6 +267,7 @@ pub(crate) async fn take(
 pub(crate) struct ShareBody {
     scope: String,
     path: Option<String>,
+    ttl_seconds: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -269,14 +277,20 @@ pub(crate) struct ShareOut {
     href: String,
     project_id: String,
     frame: Option<String>,
+    expires_at: Option<i64>,
 }
 
-fn token_now() -> String {
-    let n = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(1);
-    format!("s{n:x}")
+/// 256-bit cryptographically random URL-safe share token (43 chars, no padding).
+fn random_share_token() -> Result<String, ServerError> {
+    let mut bytes = [0_u8; 32];
+    getrandom::fill(&mut bytes).map_err(|_| {
+        ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "entropy_error",
+            "Could not generate random share token",
+        )
+    })?;
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
 pub(crate) async fn share(
@@ -296,19 +310,44 @@ pub(crate) async fn share(
             ));
         }
     };
-    let token = token_now();
+    let ttl = body
+        .ttl_seconds
+        .unwrap_or(DEFAULT_SHARE_TTL_SECONDS)
+        .clamp(MIN_SHARE_TTL_SECONDS, MAX_SHARE_TTL_SECONDS);
+    let expires_at = Some(s.live_now().saturating_add(ttl));
+    let token = random_share_token()?;
     let grant = change(&store, &id, |board| {
-        issue_share(board, scope, body.path.clone(), &token)
+        issue_share_with_expiry(board, scope, body.path.clone(), &token, expires_at)
     })?;
+    let hint = &grant.token[..grant.token.len().min(8)];
     audit(
         &s,
         &store,
         &id,
         &person(&headers),
-        format!("shared {}", grant.token),
+        format!("shared {hint}…"),
     )
     .await?;
     Ok(Json(share_out(&id, &grant)))
+}
+
+pub(crate) async fn revoke(
+    State(s): State<AppState>,
+    Path((id, token)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Result<StatusCode, ServerError> {
+    let store = open(&s, &id)?;
+    change(&store, &id, |board| revoke_share(board, &token))?;
+    let hint = &token[..token.len().min(8)];
+    audit(
+        &s,
+        &store,
+        &id,
+        &person(&headers),
+        format!("revoked share {hint}…"),
+    )
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 fn share_out(project_id: &str, grant: &ShareGrant) -> ShareOut {
@@ -318,6 +357,7 @@ fn share_out(project_id: &str, grant: &ShareGrant) -> ShareOut {
         href: format!("/share/{}", grant.token),
         project_id: project_id.to_owned(),
         frame: grant.frame.clone(),
+        expires_at: grant.expires_at,
     }
 }
 
@@ -327,22 +367,42 @@ pub(crate) struct OpenedShare {
     scope: ShareScope,
     frame: Option<String>,
     read_only: bool,
+    expires_at: Option<i64>,
 }
 
 pub(crate) async fn open_share(
     State(s): State<AppState>,
     Path(token): Path<String>,
-) -> Result<Json<OpenedShare>, ServerError> {
+) -> Result<Response, ServerError> {
     let store = projects(&s)?;
+    let now = s.live_now();
     for record in store.list().map_err(map_store_error)? {
         let board = store.design_board(&record.id).map_err(map_store_error)?;
-        if let Ok(grant) = find_share(&board, &token) {
-            return Ok(Json(OpenedShare {
-                project_id: record.id,
-                scope: grant.scope,
-                frame: grant.frame,
-                read_only: true,
-            }));
+        match find_active_share(&board, &token, Some(now)) {
+            Ok(grant) => {
+                let max_age = grant
+                    .expires_at
+                    .map(|exp| (exp - now).max(0))
+                    .unwrap_or(DEFAULT_SHARE_TTL_SECONDS);
+                let cookie = format!(
+                    "{SHARE_COOKIE}={}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Lax",
+                    grant.token
+                );
+                let mut res = Json(OpenedShare {
+                    project_id: record.id,
+                    scope: grant.scope,
+                    frame: grant.frame,
+                    read_only: true,
+                    expires_at: grant.expires_at,
+                })
+                .into_response();
+                if let Ok(val) = HeaderValue::from_str(&cookie) {
+                    res.headers_mut().insert(header::SET_COOKIE, val);
+                }
+                return Ok(res);
+            }
+            Err(BoardError::UnknownShare) => continue,
+            Err(err) => return Err(refused(err)),
         }
     }
     Err(ServerError::not_found(
@@ -351,13 +411,32 @@ pub(crate) async fn open_share(
     ))
 }
 
-/// A request that carries a share token cannot change anything.
+fn has_share_cookie(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|raw| raw.split(';'))
+        .map(str::trim)
+        .any(|pair| {
+            pair.strip_prefix("spk_share=")
+                .is_some_and(|val| !val.trim().is_empty())
+        })
+}
+
+/// Any request carrying a share session cookie or share header is strictly read-only on the server.
 pub async fn share_is_read_only(req: Request, next: Next) -> Response {
-    let shared = req
+    let by_header = req
         .headers()
         .get("x-spekin-share")
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| !v.trim().is_empty());
+    let by_auth = req
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim().starts_with("Share "));
+    let shared = by_header || by_auth || has_share_cookie(req.headers());
     let write = !matches!(
         *req.method(),
         axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS

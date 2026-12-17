@@ -449,6 +449,7 @@ export function Thumb({
           <iframe
             className={'lp-dthumb-frame' + (loaded ? ' is-ready' : '')}
             src={src}
+            data-board-peek={path}
             title={'Preview of ' + name}
             sandbox="allow-scripts allow-same-origin"
             loading="lazy"
@@ -595,6 +596,7 @@ export function Thumb({
           aria-label={label}
           aria-describedby={zoomOpen ? zoomId : undefined}
           data-thumb-mode={mode}
+          data-asset-thumb={mode === 'image' ? path : undefined}
           data-does={does ?? `Opens ${path} read-only`}
           data-feature={feature}
           onClick={onOpen}

@@ -32729,7 +32729,7 @@
   },
   {
     "board": "S58-screen-chip-windows.dc.html",
-    "hash": "65abb4ef20741516",
+    "hash": "106a490441e197db",
     "screen": "S58",
     "features": [
       "F619",
@@ -33734,6 +33734,38 @@
       },
       {
         "does": "Opens S79 Workspace settings: AI models, coding hand-off & storage; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S81 Live AI runner, grounded PRD interview, proposals, skills & MCP; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S82 Worktree coding proposals, real check gate, review report & releases; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S83 Enterprise organisations, RBAC, OIDC SSO, baseline freeze & brand kit; Enter opens its page, Shift+Enter opens it in a Floating window",
+        "feature": "F621"
+      },
+      {
+        "does": "Stars the screen: starred screens show first under Favourites",
+        "feature": "F620"
+      },
+      {
+        "does": "Opens S84 Commercial plans, SPK1 offline license engine & bilingual legal pages; Enter opens its page, Shift+Enter opens it in a Floating window",
         "feature": "F621"
       },
       {
@@ -43931,6 +43963,1663 @@
       {
         "does": "Shows default local storage path settings",
         "feature": "F745"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S81-live-ai-planning-skills.dc.html",
+    "hash": "de9f9122454d652d",
+    "screen": "S81",
+    "features": [
+      "F757",
+      "F758",
+      "F759",
+      "F760",
+      "F761",
+      "F762",
+      "F763"
+    ],
+    "states": [
+      {
+        "state": "interview",
+        "entry": "Open /settings/ai on the PRD interview tab.",
+        "data": "GET /api/projects/{id}/planning/interview + active StoredSettings provider."
+      },
+      {
+        "state": "artifacts",
+        "entry": "AI Runner & MCP > click Live artifacts tab.",
+        "data": "GET /api/projects/{id}/planning accepted & draft revisions."
+      },
+      {
+        "state": "proposal",
+        "entry": "AI Runner & MCP > click Spec proposal tab.",
+        "data": "POST /api/projects/{id}/proposals exact diff Proposal record."
+      },
+      {
+        "state": "skills",
+        "entry": "AI Runner & MCP > click Skills library tab.",
+        "data": "GET /api/skills templates and workspace copies."
+      },
+      {
+        "state": "mcp",
+        "entry": "AI Runner & MCP > click Spekin MCP tab.",
+        "data": "POST /api/mcp JSON-RPC 2.0 tools/list and token metadata."
+      },
+      {
+        "state": "provider",
+        "entry": "AI Runner & MCP > click Provider probe tab.",
+        "data": "POST /api/settings/test latency and model readiness report."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F757"
+      },
+      {
+        "does": "Switches view to PRD interview",
+        "feature": "F758"
+      },
+      {
+        "does": "Switches view to Live artifacts",
+        "feature": "F759"
+      },
+      {
+        "does": "Switches view to Spec proposal",
+        "feature": "F760"
+      },
+      {
+        "does": "Switches view to Skills library",
+        "feature": "F761"
+      },
+      {
+        "does": "Switches view to Spekin MCP",
+        "feature": "F762"
+      },
+      {
+        "does": "Switches view to Provider probe",
+        "feature": "F763"
+      },
+      {
+        "does": "Records decision D-003 and generates the next domain-grounded question via the configured LLM provider",
+        "feature": "F758"
+      },
+      {
+        "does": "Marks Q-03 as OQ-03 in the PRD and advances",
+        "feature": "F758"
+      },
+      {
+        "does": "Compiles prd.md revision from recorded decisions and attachments",
+        "feature": "F758"
+      },
+      {
+        "does": "Opens provider connection probe tab",
+        "feature": "F757"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F757"
+      },
+      {
+        "does": "Switches view to PRD interview",
+        "feature": "F758"
+      },
+      {
+        "does": "Switches view to Live artifacts",
+        "feature": "F759"
+      },
+      {
+        "does": "Switches view to Spec proposal",
+        "feature": "F760"
+      },
+      {
+        "does": "Switches view to Skills library",
+        "feature": "F761"
+      },
+      {
+        "does": "Switches view to Spekin MCP",
+        "feature": "F762"
+      },
+      {
+        "does": "Switches view to Provider probe",
+        "feature": "F763"
+      },
+      {
+        "does": "Opens live Pitch artifact reader for the current project",
+        "feature": "F759"
+      },
+      {
+        "does": "Opens live Decision log reader",
+        "feature": "F759"
+      },
+      {
+        "does": "Opens live Ticket board derived from accepted breakdown",
+        "feature": "F759"
+      },
+      {
+        "does": "Opens live ADRs and Glossary records",
+        "feature": "F759"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F757"
+      },
+      {
+        "does": "Switches view to PRD interview",
+        "feature": "F758"
+      },
+      {
+        "does": "Switches view to Live artifacts",
+        "feature": "F759"
+      },
+      {
+        "does": "Switches view to Spec proposal",
+        "feature": "F760"
+      },
+      {
+        "does": "Switches view to Skills library",
+        "feature": "F761"
+      },
+      {
+        "does": "Switches view to Spekin MCP",
+        "feature": "F762"
+      },
+      {
+        "does": "Switches view to Provider probe",
+        "feature": "F763"
+      },
+      {
+        "does": "Commits proposed diff as Specification r4 and appends an audit event",
+        "feature": "F760"
+      },
+      {
+        "does": "Marks proposal P-104 dismissed without changing Specification r3",
+        "feature": "F760"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F757"
+      },
+      {
+        "does": "Switches view to PRD interview",
+        "feature": "F758"
+      },
+      {
+        "does": "Switches view to Live artifacts",
+        "feature": "F759"
+      },
+      {
+        "does": "Switches view to Spec proposal",
+        "feature": "F760"
+      },
+      {
+        "does": "Switches view to Skills library",
+        "feature": "F761"
+      },
+      {
+        "does": "Switches view to Spekin MCP",
+        "feature": "F762"
+      },
+      {
+        "does": "Switches view to Provider probe",
+        "feature": "F763"
+      },
+      {
+        "does": "Runs /grill-spec against the active project and creates a reviewable Proposal",
+        "feature": "F761"
+      },
+      {
+        "does": "Runs /slice-tickets to propose vertical-slice tickets",
+        "feature": "F761"
+      },
+      {
+        "does": "Creates an editable workspace copy of /security-audit",
+        "feature": "F761"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F757"
+      },
+      {
+        "does": "Switches view to PRD interview",
+        "feature": "F758"
+      },
+      {
+        "does": "Switches view to Live artifacts",
+        "feature": "F759"
+      },
+      {
+        "does": "Switches view to Spec proposal",
+        "feature": "F760"
+      },
+      {
+        "does": "Switches view to Skills library",
+        "feature": "F761"
+      },
+      {
+        "does": "Switches view to Spekin MCP",
+        "feature": "F762"
+      },
+      {
+        "does": "Switches view to Provider probe",
+        "feature": "F763"
+      },
+      {
+        "does": "Issues a new 256-bit scoped MCP bearer token and revokes the previous token",
+        "feature": "F762"
+      },
+      {
+        "does": "Revokes active MCP bearer access immediately",
+        "feature": "F762"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F757"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F757"
+      },
+      {
+        "does": "Switches view to PRD interview",
+        "feature": "F758"
+      },
+      {
+        "does": "Switches view to Live artifacts",
+        "feature": "F759"
+      },
+      {
+        "does": "Switches view to Spec proposal",
+        "feature": "F760"
+      },
+      {
+        "does": "Switches view to Skills library",
+        "feature": "F761"
+      },
+      {
+        "does": "Switches view to Spekin MCP",
+        "feature": "F762"
+      },
+      {
+        "does": "Switches view to Provider probe",
+        "feature": "F763"
+      },
+      {
+        "does": "Probes the configured LLM provider via POST /api/settings/test and reports latency and model readiness",
+        "feature": "F763"
+      },
+      {
+        "does": "Opens S79 Workspace settings to edit provider keys or local endpoint",
+        "feature": "F763"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S82-live-builder-worktree-gate.dc.html",
+    "hash": "aae2c55cef124549",
+    "screen": "S82",
+    "features": [
+      "F764",
+      "F765",
+      "F766",
+      "F767",
+      "F768",
+      "F769",
+      "F770"
+    ],
+    "states": [
+      {
+        "state": "chat",
+        "entry": "Open /settings/worktree on the Linked stage chat tab.",
+        "data": "POST /api/links/{id}/worktree/propose + SPEKIN_ALLOWED_ROOTS check."
+      },
+      {
+        "state": "diff",
+        "entry": "Worktree & Gate > click Worktree proposal tab.",
+        "data": "GET/POST /api/links/{id}/worktree/proposals/{pid}/apply."
+      },
+      {
+        "state": "checks",
+        "entry": "Worktree & Gate > click Real check gate tab.",
+        "data": "POST /api/projects/{id}/contracts/run real command exit codes and logs."
+      },
+      {
+        "state": "failing",
+        "entry": "Worktree & Gate > click Failing check log tab.",
+        "data": "Recorded Evidence stdout/stderr log on failed contract check."
+      },
+      {
+        "state": "report",
+        "entry": "Worktree & Gate > click Review report tab.",
+        "data": "GET /api/projects/{id}/contracts verification matrix (live S18)."
+      },
+      {
+        "state": "release",
+        "entry": "Worktree & Gate > click Release & webhook tab.",
+        "data": "POST /api/links/{id}/releases + POST /api/links/{id}/deploy/webhook."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Linked stage chat",
+        "feature": "F765"
+      },
+      {
+        "does": "Switches view to Worktree proposal",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Real check gate",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Failing check log",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Review report",
+        "feature": "F767"
+      },
+      {
+        "does": "Switches view to Release & webhook",
+        "feature": "F768"
+      },
+      {
+        "does": "Runs the coding prompt inside an isolated git worktree and captures a reviewable diff proposal",
+        "feature": "F765"
+      },
+      {
+        "does": "Opens the generated Worktree proposal diff view",
+        "feature": "F764"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Linked stage chat",
+        "feature": "F765"
+      },
+      {
+        "does": "Switches view to Worktree proposal",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Real check gate",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Failing check log",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Review report",
+        "feature": "F767"
+      },
+      {
+        "does": "Switches view to Release & webhook",
+        "feature": "F768"
+      },
+      {
+        "does": "Applies the verified patch cleanly to the linked git repository and creates a local commit",
+        "feature": "F764"
+      },
+      {
+        "does": "Discards WP-08 without touching the linked repository",
+        "feature": "F764"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Linked stage chat",
+        "feature": "F765"
+      },
+      {
+        "does": "Switches view to Worktree proposal",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Real check gate",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Failing check log",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Review report",
+        "feature": "F767"
+      },
+      {
+        "does": "Switches view to Release & webhook",
+        "feature": "F768"
+      },
+      {
+        "does": "Executes real contract checks via POST /api/projects/{id}/contracts/run and records live evidence",
+        "feature": "F766"
+      },
+      {
+        "does": "Opens the captured stdout/stderr log for failing contract C-04",
+        "feature": "F766"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Linked stage chat",
+        "feature": "F765"
+      },
+      {
+        "does": "Switches view to Worktree proposal",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Real check gate",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Failing check log",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Review report",
+        "feature": "F767"
+      },
+      {
+        "does": "Switches view to Release & webhook",
+        "feature": "F768"
+      },
+      {
+        "does": "Launches an isolated worktree agent seeded with the failing check log to propose a fix",
+        "feature": "F764"
+      },
+      {
+        "does": "Re-runs contract C-04 check command on current HEAD",
+        "feature": "F766"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Linked stage chat",
+        "feature": "F765"
+      },
+      {
+        "does": "Switches view to Worktree proposal",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Real check gate",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Failing check log",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Review report",
+        "feature": "F767"
+      },
+      {
+        "does": "Switches view to Release & webhook",
+        "feature": "F768"
+      },
+      {
+        "does": "Creates a follow-up ticket proposal in Specification from selected unmet findings",
+        "feature": "F767"
+      },
+      {
+        "does": "Downloads the Markdown verification matrix with commit SHAs and check timestamps",
+        "feature": "F767"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F764"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Linked stage chat",
+        "feature": "F765"
+      },
+      {
+        "does": "Switches view to Worktree proposal",
+        "feature": "F764"
+      },
+      {
+        "does": "Switches view to Real check gate",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Failing check log",
+        "feature": "F766"
+      },
+      {
+        "does": "Switches view to Review report",
+        "feature": "F767"
+      },
+      {
+        "does": "Switches view to Release & webhook",
+        "feature": "F768"
+      },
+      {
+        "does": "Creates annotated git tag v1.3.0 in the linked repository via POST /api/links/{id}/releases",
+        "feature": "F768"
+      },
+      {
+        "does": "Dispatches signed HMAC-SHA256 deployment webhook for the confirmed release tag",
+        "feature": "F769"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S83-enterprise-governance-brand.dc.html",
+    "hash": "907896e1d4581268",
+    "screen": "S83",
+    "features": [
+      "F775",
+      "F776",
+      "F777",
+      "F778",
+      "F779",
+      "F780"
+    ],
+    "states": [
+      {
+        "state": "orgs",
+        "entry": "Open /settings/enterprise on the Organisations tab.",
+        "data": "GET/POST /api/orgs tenant workspaces."
+      },
+      {
+        "state": "rbac",
+        "entry": "Governance & Brand > click RBAC roles tab.",
+        "data": "GET/PATCH /api/orgs/{id}/members five-role RBAC assignments."
+      },
+      {
+        "state": "sso",
+        "entry": "Governance & Brand > click OIDC SSO tab.",
+        "data": "GET/PUT /api/auth/sso/config + GET /api/auth/sso/start."
+      },
+      {
+        "state": "freeze",
+        "entry": "Governance & Brand > click Baseline freeze tab.",
+        "data": "POST/DELETE /api/projects/{id}/freeze baseline lock record."
+      },
+      {
+        "state": "audit",
+        "entry": "Governance & Brand > click Audit export tab.",
+        "data": "GET /api/projects/{id}/audit/export (json or csv SHA-256 chain)."
+      },
+      {
+        "state": "brand",
+        "entry": "Governance & Brand > click Brand kit tab.",
+        "data": "GET/PUT /api/settings/brand org display name, accent preset, and watermark."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to Organisations",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to RBAC roles",
+        "feature": "F776"
+      },
+      {
+        "does": "Switches view to OIDC SSO",
+        "feature": "F777"
+      },
+      {
+        "does": "Switches view to Baseline freeze",
+        "feature": "F778"
+      },
+      {
+        "does": "Switches view to Audit export",
+        "feature": "F779"
+      },
+      {
+        "does": "Switches view to Brand kit",
+        "feature": "F780"
+      },
+      {
+        "does": "Creates an isolated organisation workspace via POST /api/orgs",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches active tenant context to Harbor Fabrication JV",
+        "feature": "F775"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to Organisations",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to RBAC roles",
+        "feature": "F776"
+      },
+      {
+        "does": "Switches view to OIDC SSO",
+        "feature": "F777"
+      },
+      {
+        "does": "Switches view to Baseline freeze",
+        "feature": "F778"
+      },
+      {
+        "does": "Switches view to Audit export",
+        "feature": "F779"
+      },
+      {
+        "does": "Switches view to Brand kit",
+        "feature": "F780"
+      },
+      {
+        "does": "Invites an organisation member with a scoped RBAC role",
+        "feature": "F776"
+      },
+      {
+        "does": "Updates RBAC role for rina@meranti.example via PATCH /api/orgs/{id}/members",
+        "feature": "F776"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to Organisations",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to RBAC roles",
+        "feature": "F776"
+      },
+      {
+        "does": "Switches view to OIDC SSO",
+        "feature": "F777"
+      },
+      {
+        "does": "Switches view to Baseline freeze",
+        "feature": "F778"
+      },
+      {
+        "does": "Switches view to Audit export",
+        "feature": "F779"
+      },
+      {
+        "does": "Switches view to Brand kit",
+        "feature": "F780"
+      },
+      {
+        "does": "Saves OIDC issuer, client ID and encrypted secret via PUT /api/auth/sso/config",
+        "feature": "F777"
+      },
+      {
+        "does": "Initiates signed state/nonce OIDC authorization check via GET /api/auth/sso/start",
+        "feature": "F777"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to Organisations",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to RBAC roles",
+        "feature": "F776"
+      },
+      {
+        "does": "Switches view to OIDC SSO",
+        "feature": "F777"
+      },
+      {
+        "does": "Switches view to Baseline freeze",
+        "feature": "F778"
+      },
+      {
+        "does": "Switches view to Audit export",
+        "feature": "F779"
+      },
+      {
+        "does": "Switches view to Brand kit",
+        "feature": "F780"
+      },
+      {
+        "does": "Unfreezes baseline r4 after recording a mandatory actor and reason in the hash-chained audit log",
+        "feature": "F778"
+      },
+      {
+        "does": "Places an Approved Baseline Freeze lock on the latest accepted revision",
+        "feature": "F778"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to Organisations",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to RBAC roles",
+        "feature": "F776"
+      },
+      {
+        "does": "Switches view to OIDC SSO",
+        "feature": "F777"
+      },
+      {
+        "does": "Switches view to Baseline freeze",
+        "feature": "F778"
+      },
+      {
+        "does": "Switches view to Audit export",
+        "feature": "F779"
+      },
+      {
+        "does": "Switches view to Brand kit",
+        "feature": "F780"
+      },
+      {
+        "does": "Downloads the full SHA-256 hash-chained audit ledger and verification head as .audit.json",
+        "feature": "F779"
+      },
+      {
+        "does": "Downloads the compliance audit trail and security events as .audit.csv",
+        "feature": "F779"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F775"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to Organisations",
+        "feature": "F775"
+      },
+      {
+        "does": "Switches view to RBAC roles",
+        "feature": "F776"
+      },
+      {
+        "does": "Switches view to OIDC SSO",
+        "feature": "F777"
+      },
+      {
+        "does": "Switches view to Baseline freeze",
+        "feature": "F778"
+      },
+      {
+        "does": "Switches view to Audit export",
+        "feature": "F779"
+      },
+      {
+        "does": "Switches view to Brand kit",
+        "feature": "F780"
+      },
+      {
+        "does": "Selects yravg Terracotta brand accent preset",
+        "feature": "F780"
+      },
+      {
+        "does": "Selects Deep Slate brand accent preset",
+        "feature": "F780"
+      },
+      {
+        "does": "Selects Forest Pine brand accent preset",
+        "feature": "F780"
+      },
+      {
+        "does": "Saves workspace brand kit and export watermark via PUT /api/settings/brand",
+        "feature": "F780"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S84-enterprise-billing-legal.dc.html",
+    "hash": "20ea10f126b08ef3",
+    "screen": "S84",
+    "features": [
+      "F781",
+      "F782",
+      "F783",
+      "F784",
+      "F785"
+    ],
+    "states": [
+      {
+        "state": "plans",
+        "entry": "Open /settings/billing on the Plans & pricing tab.",
+        "data": "GET /api/billing/config USD & IDR plan tiers and active quotas."
+      },
+      {
+        "state": "trial",
+        "entry": "Billing & Legal > click 14-day evaluation tab.",
+        "data": "POST /api/billing/trial + POST /api/billing/checkout (Midtrans QRIS / Stripe)."
+      },
+      {
+        "state": "quote",
+        "entry": "Billing & Legal > click Enterprise quote tab.",
+        "data": "POST /api/billing/quote itemized USD/IDR proforma quote."
+      },
+      {
+        "state": "license",
+        "entry": "Billing & Legal > click SPK1 license key tab.",
+        "data": "POST /api/billing/license offline ECDSA P-256 verification + GET /api/health."
+      },
+      {
+        "state": "terms",
+        "entry": "Billing & Legal > click Terms & Refund tab.",
+        "data": "Bilingual EN/ID Terms of Service and 14-Day Refund policy."
+      },
+      {
+        "state": "privacy",
+        "entry": "Billing & Legal > click Privacy, DPA & SLA tab.",
+        "data": "Bilingual EN/ID UU PDP & GDPR Privacy Policy, DPA, and 99.9% SLA."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Plans & pricing",
+        "feature": "F783"
+      },
+      {
+        "does": "Switches view to 14-day evaluation",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to Enterprise quote",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to SPK1 license key",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Terms & Refund",
+        "feature": "F784"
+      },
+      {
+        "does": "Switches view to Privacy, DPA & SLA",
+        "feature": "F784"
+      },
+      {
+        "does": "Confirms Local Free self-hosted tier",
+        "feature": "F783"
+      },
+      {
+        "does": "Opens 14-day Pro evaluation activation",
+        "feature": "F782"
+      },
+      {
+        "does": "Creates Midtrans QRIS or Stripe checkout session for Team tier",
+        "feature": "F782"
+      },
+      {
+        "does": "Opens Enterprise proforma quote generator",
+        "feature": "F782"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Plans & pricing",
+        "feature": "F783"
+      },
+      {
+        "does": "Switches view to 14-day evaluation",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to Enterprise quote",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to SPK1 license key",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Terms & Refund",
+        "feature": "F784"
+      },
+      {
+        "does": "Switches view to Privacy, DPA & SLA",
+        "feature": "F784"
+      },
+      {
+        "does": "Activates a 14-day evaluation grant via POST /api/billing/trial",
+        "feature": "F782"
+      },
+      {
+        "does": "Requests Midtrans QRIS checkout session via POST /api/billing/checkout",
+        "feature": "F782"
+      },
+      {
+        "does": "Requests Stripe checkout session via POST /api/billing/checkout",
+        "feature": "F782"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Plans & pricing",
+        "feature": "F783"
+      },
+      {
+        "does": "Switches view to 14-day evaluation",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to Enterprise quote",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to SPK1 license key",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Terms & Refund",
+        "feature": "F784"
+      },
+      {
+        "does": "Switches view to Privacy, DPA & SLA",
+        "feature": "F784"
+      },
+      {
+        "does": "Generates an itemized USD/IDR Enterprise proforma quote via POST /api/billing/quote",
+        "feature": "F782"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Plans & pricing",
+        "feature": "F783"
+      },
+      {
+        "does": "Switches view to 14-day evaluation",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to Enterprise quote",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to SPK1 license key",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Terms & Refund",
+        "feature": "F784"
+      },
+      {
+        "does": "Switches view to Privacy, DPA & SLA",
+        "feature": "F784"
+      },
+      {
+        "does": "Verifies ECDSA P-256 signature and activates license via POST /api/billing/license",
+        "feature": "F781"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Plans & pricing",
+        "feature": "F783"
+      },
+      {
+        "does": "Switches view to 14-day evaluation",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to Enterprise quote",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to SPK1 license key",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Terms & Refund",
+        "feature": "F784"
+      },
+      {
+        "does": "Switches view to Privacy, DPA & SLA",
+        "feature": "F784"
+      },
+      {
+        "does": "Switches legal document language between English and Bahasa Indonesia",
+        "feature": "F784"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Returns to Projects home",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens AI Runner, live planning artifacts, skills library and MCP connector (S81)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Worktree coding proposals, real check runner and release tags (S82)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Organisation workspaces, RBAC, OIDC SSO, baseline freeze and brand kit (S83)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Plans, 14-day evaluation, SPK1 license verification and bilingual legal pages (S84)",
+        "feature": "F781"
+      },
+      {
+        "does": "Opens Workspace Settings (S79)",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Plans & pricing",
+        "feature": "F783"
+      },
+      {
+        "does": "Switches view to 14-day evaluation",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to Enterprise quote",
+        "feature": "F782"
+      },
+      {
+        "does": "Switches view to SPK1 license key",
+        "feature": "F781"
+      },
+      {
+        "does": "Switches view to Terms & Refund",
+        "feature": "F784"
+      },
+      {
+        "does": "Switches view to Privacy, DPA & SLA",
+        "feature": "F784"
+      },
+      {
+        "does": "Cycles Privacy (UU PDP & GDPR), Data Processing Addendum, and 99.9% SLA sections",
+        "feature": "F784"
       }
     ],
     "later": []

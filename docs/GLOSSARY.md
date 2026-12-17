@@ -28,6 +28,10 @@ Each term is defined once, here. Use these words the same way in code, boards, d
 | **Build contract** | The frontend, backend, integration and release contracts that link a requirement to its task, test, build and release (S37). |
 | **Domain pack** | A set of domain rules and fixtures (dashboard, CAD/BIM, project control, finance and stock). |
 | **Clean-room** | Learning from a reference product's behaviour without copying its code, text or assets. |
+| **Worktree proposal** | (*usulan cabang kerja*) A code, test or spec change produced by an agent inside an isolated git worktree and reviewed as an exact diff proposal before any change reaches the linked branch. |
+| **Baseline freeze** | (*pembekuan acuan*) An audited lock placed on an accepted Specification or Build Contract revision that blocks silent changes until an admin or reviewer explicitly unfreezes or supersedes it. |
+| **Organisation workspace** | (*ruang kerja organisasi*) A tenant boundary owning projects, member roles (`owner`, `admin`, `editor`, `reviewer`, `viewer`), brand kit, compliance exports and plan quotas. |
+| **License key (`SPK1`)** | (*kunci lisensi*) An offline-verifiable ECDSA P-256 signed capability token encoding organisation plan tier, seat cap and expiry for self-hosted enterprise installs. |
 
 ## Skills
 

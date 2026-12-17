@@ -142,7 +142,7 @@ pub struct StoredContracts {
     pub evidence: Vec<Evidence>,
 }
 
-/// Request body for `POST /api/projects/{id}/contracts/run` (S60).
+/// Request body for `POST /api/projects/{id}/contracts/run` (S60 & ENT-04 F766).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct RunChecksRequest {
@@ -153,6 +153,14 @@ pub struct RunChecksRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub stage: Option<StageId>,
+    /// Optional explicit shell check command to execute inside the linked folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub command: Option<String>,
+    /// When true, unlinked projects with no configured runner record Skipped (`NotRun`) instead of spec-only smoke checks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub strict: Option<bool>,
 }
 
 /// Request body for `POST /api/projects/{id}/contracts/evidence` (S60).

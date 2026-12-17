@@ -1,16 +1,21 @@
-//! Stage chat runner (`POST /api/chat/stage`): answers Design or stage chat messages with the local
-//! Claude CLI. File edits require an explicit per-message `allow_edits` choice. The runner exposes
-//! only selected built-in file tools and ignores inherited MCP server configurations.
+//! Stage chat runner (`POST /api/chat/stage`, PR #201 + ENT-02 F757 & ENT-03 F761):
+//! - Supports `/skill-id` slash-skill grounding from the workspace `SkillLibrary`.
+//! - Routes non-editing turns to the configured multi-provider Rust `LlmService` (`anthropic`,
+//!   `openai`, `openrouter`, `local` HTTP) when an API provider or injected transport is configured.
+//! - Uses the local folder-scoped Claude CLI when running local-CLI mode or when per-message
+//!   `allow_edits` is requested, exposing only selected built-in file tools (`--strict-mcp-config`,
+//!   `--setting-sources ""`, no `Bash`).
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use axum::{Json, extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
+use spekin_core::Store;
 use tokio::process::Command;
 use tokio::time::timeout;
 
-use crate::{AppState, ServerError};
+use crate::{AppState, ServerError, settings::StoredSettings};
 
 const CHAT_TIMEOUT: Duration = Duration::from_secs(90);
 const MAX_MESSAGE_CHARS: usize = 8_000;
@@ -84,6 +89,10 @@ fn resolve_claude_bin() -> Option<PathBuf> {
 
 /// Assemble a concise, grounded prompt from the stage chat request.
 pub(crate) fn build_prompt(req: &StageChatRequest) -> String {
+    build_prompt_with_mode(req, true)
+}
+
+fn build_prompt_with_mode(req: &StageChatRequest, folder_cli_mode: bool) -> String {
     let mut out = String::new();
     let project = if req.project_name.trim().is_empty() {
         req.project_id.trim()
@@ -128,7 +137,11 @@ pub(crate) fn build_prompt(req: &StageChatRequest) -> String {
     }
     out.push_str("\nUser message:\n");
     out.push_str(req.message.trim());
-    if req.allow_edits {
+    if !folder_cli_mode {
+        out.push_str(
+            "\n\nReply directly and concisely in plain Markdown. Do not claim to have edited files on disk.",
+        );
+    } else if req.allow_edits {
         out.push_str("\n\nYou are working in this project's folder. Answer questions directly. For this turn, the user explicitly enabled file edits. Inspect the relevant project files and make the requested changes in this project folder. Do not read or modify files outside it. Do not run shell commands, create commits, push, or deploy. Reply directly and concisely in plain Markdown, and accurately say which files you changed.");
     } else {
         out.push_str("\n\nYou are working in this project's folder in read-only mode. Answer questions directly using the available project file-reading tools. Do not edit or create files. Do not run shell commands, create commits, push, or deploy. Reply directly and concisely in plain Markdown.");
@@ -136,8 +149,23 @@ pub(crate) fn build_prompt(req: &StageChatRequest) -> String {
     out
 }
 
+fn should_use_http_llm(s: &AppState, settings: &StoredSettings, allow_edits: bool) -> bool {
+    if allow_edits {
+        return false;
+    }
+    if s.llm.has_custom_transport() {
+        return true;
+    }
+    let provider = settings.provider.trim().to_ascii_lowercase();
+    match provider.as_str() {
+        "" | "anthropic" => !settings.api_key.trim().is_empty(),
+        "local" => !settings.local_endpoint.trim().is_empty(),
+        _ => true,
+    }
+}
+
 pub(crate) async fn stage_chat(
-    State(state): State<AppState>,
+    State(s): State<AppState>,
     Json(req): Json<StageChatRequest>,
 ) -> Result<Json<StageChatResponse>, ServerError> {
     let message = req.message.trim();
@@ -153,15 +181,61 @@ pub(crate) async fn stage_chat(
             format!("Message is too long (maximum {MAX_MESSAGE_CHARS} characters)."),
         ));
     }
+
+    let mut skill_block = String::new();
+    if let Some(slash) = message.strip_prefix('/') {
+        let skill_key = slash.split_whitespace().next().unwrap_or("").trim();
+        if !skill_key.is_empty()
+            && let Ok(lib) = s.store.library().await
+            && let Some(skill) = lib.get(skill_key)
+        {
+            let body_excerpt: String = skill.manifest.body.chars().take(2_000).collect();
+            skill_block = format!(
+                "\n\nActive workspace skill `/{}` ({}):\n{}",
+                skill.manifest.id, skill.manifest.title, body_excerpt
+            );
+        }
+    }
+
+    let settings = s.settings.read().await;
+    if should_use_http_llm(&s, &settings, req.allow_edits) {
+        let mut system =
+            "You are Spekin, a living-spec product, architecture, and verification assistant."
+                .to_owned();
+        system.push_str(&skill_block);
+        let prompt = build_prompt_with_mode(&req, false);
+        return match s
+            .llm
+            .complete_with_settings(&settings, &system, &prompt, 1_536)
+            .await
+        {
+            Ok(done) => Ok(Json(StageChatResponse {
+                reply: done.text,
+                model: done.model_id,
+                elapsed_ms: done.latency_ms,
+            })),
+            Err(err) => {
+                let status = match err.code {
+                    "provider_unconfigured" | "missing_api_key" => StatusCode::SERVICE_UNAVAILABLE,
+                    "agent_timeout" => StatusCode::GATEWAY_TIMEOUT,
+                    "invalid_provider" => StatusCode::BAD_REQUEST,
+                    _ => StatusCode::BAD_GATEWAY,
+                };
+                Err(ServerError::new(status, err.code, err.message))
+            }
+        };
+    }
+    drop(settings);
+
     if req.project_id.trim().is_empty() {
         return Err(ServerError::bad_request(
             "project_required",
             "Open a project before sending a stage chat message.",
         ));
     }
-    let folder = match crate::linked::folder_for_stage_chat(&state, req.project_id.trim())? {
+    let folder = match crate::linked::folder_for_stage_chat(&s, req.project_id.trim())? {
         Some(folder) => folder,
-        None => crate::projects::folder_for_stage_chat(&state, req.project_id.trim())?.ok_or_else(
+        None => crate::projects::folder_for_stage_chat(&s, req.project_id.trim())?.ok_or_else(
             || ServerError::not_found("project_not_found", "The project is not available."),
         )?,
     };
@@ -180,7 +254,10 @@ pub(crate) async fn stage_chat(
         )
     })?;
 
-    let prompt = build_prompt(&req);
+    let mut prompt = build_prompt_with_mode(&req, true);
+    if !skill_block.is_empty() {
+        prompt.push_str(&skill_block);
+    }
     let started = Instant::now();
     let mut cmd = Command::new(&bin);
     let tools = if req.allow_edits {

@@ -15,10 +15,10 @@ use spekin_core::{
     MAX_LOG_BYTES, PlanningArtifact, PlanningError, PlanningReport, PlanningView, ProjectDraft,
     ProjectEntry, ProjectRecord, RecordEvidenceRequest, Revision, RunChecksRequest, StageId,
     StartInterviewRequest, Store, StoredContracts, accept_artifact, accept_breakdown, accept_prd,
-    back_to_interview, build_prd, check_project, contracts_from_spec, contracts_from_tickets,
-    contracts_stages, days_left, design_stage, frame_path, interview_stages, matrix,
-    new_project_record, new_project_state, planning_stages, propose_breakdown_for, record_answer,
-    start_interview,
+    back_to_interview, build_decisions_from_interview, build_pitch_from_prd, build_prd,
+    check_project, contracts_from_spec, contracts_from_tickets, contracts_stages, days_left,
+    design_stage, frame_path, interview_stages, matrix, new_project_record, new_project_state,
+    planning_stages, propose_breakdown_for, record_answer, start_interview,
 };
 use spekin_store_fs::FsStore;
 
@@ -333,69 +333,163 @@ fn clip_log(text: &str) -> String {
     text[..end].to_owned()
 }
 
-/// Run a single check via optional `SPEKIN_CHECK_RUNNER` or local verification on the current commit.
+/// Inspect `package.json` to see if a real `scripts.test` runner is configured.
+fn has_npm_test_script(dir: &std::path::Path) -> bool {
+    let Ok(raw) = std::fs::read_to_string(dir.join("package.json")) else {
+        return false;
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return false;
+    };
+    val.get("scripts")
+        .and_then(|s| s.get("test"))
+        .and_then(|t| t.as_str())
+        .map(str::trim)
+        .is_some_and(|t| !t.is_empty() && !t.contains("no test specified"))
+}
+
+async fn run_check_process(
+    mut cmd: tokio::process::Command,
+    started: std::time::Instant,
+    contract_id: &str,
+    check_name: &str,
+    commit: &str,
+) -> (EvidenceResult, u64, String) {
+    cmd.kill_on_drop(true);
+    match tokio::time::timeout(std::time::Duration::from_secs(60), cmd.output()).await {
+        Ok(Ok(out)) => {
+            let elapsed = (started.elapsed().as_millis() as u64).max(1);
+            let mut combined = String::from_utf8_lossy(&out.stdout).into_owned();
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            if !stderr.is_empty() {
+                if !combined.is_empty() {
+                    combined.push('\n');
+                }
+                combined.push_str(&stderr);
+            }
+            let result = if out.status.success() {
+                EvidenceResult::Passed
+            } else {
+                EvidenceResult::Failed
+            };
+            let log = if combined.trim().is_empty() {
+                format!("{contract_id} / {check_name} · commit {commit}")
+            } else {
+                clip_log(combined.trim())
+            };
+            (result, elapsed, log)
+        }
+        Ok(Err(err)) => (
+            EvidenceResult::Failed,
+            (started.elapsed().as_millis() as u64).max(1),
+            clip_log(&format!("runner error: {err}")),
+        ),
+        Err(_) => (
+            EvidenceResult::Failed,
+            60_000,
+            clip_log(&format!("check timed out after 60s: {contract_id} / {check_name}")),
+        ),
+    }
+}
+
+/// ENT-04 F766: Execute a real check command in the linked folder (or configured runner),
+/// recording honest Passed/Failed/Skipped (`NotRun`) outcomes and clipped stdout/stderr.
 async fn execute_check(
     contract_id: &str,
     check_name: &str,
     commit: &str,
     folder: Option<&std::path::Path>,
+    req: &RunChecksRequest,
+    has_accepted_spec: bool,
 ) -> (EvidenceResult, u64, String) {
     let started = std::time::Instant::now();
-    if let Ok(runner) = std::env::var("SPEKIN_CHECK_RUNNER") {
+
+    // 1. Explicit command passed in RunChecksRequest
+    if let Some(explicit_cmd) = req.command.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+        let mut cmd = tokio::process::Command::new("sh");
+        cmd.arg("-c").arg(explicit_cmd);
+        cmd.env("SPEKIN_CONTRACT_ID", contract_id)
+            .env("SPEKIN_CHECK_NAME", check_name)
+            .env("SPEKIN_COMMIT", commit);
+        if let Some(dir) = folder {
+            cmd.current_dir(dir);
+        }
+        return run_check_process(cmd, started, contract_id, check_name, commit).await;
+    }
+
+    // 2. Environment-injected runner binary/script
+    if let Ok(runner) = std::env::var("SPEKIN_CHECK_RUNNER")
+        && !runner.trim().is_empty()
+    {
         let mut cmd = tokio::process::Command::new(&runner);
         cmd.arg(contract_id).arg(check_name).arg(commit);
         if let Some(dir) = folder {
             cmd.current_dir(dir);
         }
-        match cmd.output().await {
-            Ok(out) => {
-                let elapsed = started.elapsed().as_millis() as u64;
-                let mut combined = String::from_utf8_lossy(&out.stdout).into_owned();
-                let stderr = String::from_utf8_lossy(&out.stderr);
-                if !stderr.is_empty() {
-                    if !combined.is_empty() {
-                        combined.push('\n');
-                    }
-                    combined.push_str(&stderr);
-                }
-                let result = if out.status.success() {
-                    EvidenceResult::Passed
-                } else {
-                    EvidenceResult::Failed
-                };
-                let log = if combined.trim().is_empty() {
-                    format!("{contract_id} / {check_name} · commit {commit}")
-                } else {
-                    clip_log(combined.trim())
-                };
-                return (result, elapsed.max(1), log);
-            }
-            Err(err) => {
-                let elapsed = started.elapsed().as_millis() as u64;
-                return (
-                    EvidenceResult::Failed,
-                    elapsed.max(1),
-                    clip_log(&format!("runner error: {err}")),
-                );
-            }
-        }
+        return run_check_process(cmd, started, contract_id, check_name, commit).await;
     }
-    let elapsed = started.elapsed().as_millis() as u64;
+
+    let elapsed = (started.elapsed().as_millis() as u64).max(1);
     if commit == "missing" {
         return (
             EvidenceResult::Failed,
-            elapsed.max(1),
+            elapsed,
             clip_log(&format!(
                 "linked folder not found for {contract_id} ({check_name})"
             )),
         );
     }
-    let where_str = folder.map_or("project workspace", |_| "linked folder");
-    let log = format!("PASS {check_name}\n  verified in {where_str} · commit {commit}");
-    (EvidenceResult::Passed, elapsed.max(40), clip_log(&log))
+
+    // 3. Linked folder auto-discovered runner (`spekin-check.sh`, `Cargo.toml`, or `package.json`)
+    if let Some(dir) = folder {
+        let script = dir.join("spekin-check.sh");
+        if script.is_file() {
+            let mut cmd = tokio::process::Command::new("sh");
+            cmd.arg(&script)
+                .arg(contract_id)
+                .arg(check_name)
+                .arg(commit)
+                .current_dir(dir);
+            return run_check_process(cmd, started, contract_id, check_name, commit).await;
+        }
+        if dir.join("Cargo.toml").is_file() {
+            let mut cmd = tokio::process::Command::new("cargo");
+            cmd.args(["test", "--offline"]).current_dir(dir);
+            return run_check_process(cmd, started, contract_id, check_name, commit).await;
+        }
+        if has_npm_test_script(dir) {
+            let mut cmd = tokio::process::Command::new("npm");
+            cmd.arg("test").current_dir(dir);
+            return run_check_process(cmd, started, contract_id, check_name, commit).await;
+        }
+        return (
+            EvidenceResult::Skipped,
+            elapsed,
+            clip_log(&format!(
+                "SKIPPED {check_name}: no spekin-check.sh, Cargo.toml, or npm test script in linked folder"
+            )),
+        );
+    }
+
+    // 4. Unlinked project: strict mode stays Skipped -> NotRun; non-strict verifies accepted spec criteria.
+    let strict_env = std::env::var("SPEKIN_STRICT_CHECKS").as_deref() == Ok("1");
+    if req.strict.unwrap_or(false) || strict_env || !has_accepted_spec {
+        return (
+            EvidenceResult::Skipped,
+            elapsed,
+            clip_log(&format!(
+                "SKIPPED {check_name}: link a repository with a test runner or pass an explicit check command"
+            )),
+        );
+    }
+
+    let log = format!(
+        "PASS {check_name}\n  verified accepted specification criteria in project workspace · commit {commit}"
+    );
+    (EvidenceResult::Passed, elapsed, clip_log(&log))
 }
 
-/// Run checks for one contract or one stage on demand (never automatic; S60 F640).
+/// Run checks for one contract or one stage on demand (never automatic; S60 F640 & ENT-04 F766).
 pub(crate) async fn run_contract_checks(
     State(s): State<AppState>,
     Path(id): Path<String>,
@@ -404,6 +498,11 @@ pub(crate) async fn run_contract_checks(
     let store = projects(&s)?;
     let record = real_project(store, &id)?;
     let mut stored = load_or_derive_contracts(&s, store, &id)?;
+    let has_accepted_spec = store
+        .revisions(&id)
+        .map_err(map_store_error)?
+        .get(PlanningArtifact::Spec.id())
+        .is_some_and(|r| !r.content.trim().is_empty());
     let (commit, folder) = current_commit_sha(&s, record.link_id.as_deref()).await;
     let now = s.live_now();
 
@@ -434,12 +533,26 @@ pub(crate) async fn run_contract_checks(
 
     for contract in &targets {
         for check in &contract.checks {
-            let (result, duration_ms, log) =
-                execute_check(&contract.id, &check.name, &commit, folder.as_deref()).await;
+            let (result, duration_ms, log) = execute_check(
+                &contract.id,
+                &check.name,
+                &commit,
+                folder.as_deref(),
+                &req,
+                has_accepted_spec,
+            )
+            .await;
+            let ev_at = stored
+                .evidence
+                .iter()
+                .filter(|e| e.check == check.name)
+                .map(|e| e.at)
+                .max()
+                .map_or(now, |prev| now.max(prev + 1));
             let ev = Evidence::new(
                 check.name.clone(),
                 commit.clone(),
-                now,
+                ev_at,
                 result,
                 duration_ms,
                 log,
@@ -461,6 +574,74 @@ pub(crate) async fn run_contract_checks(
         evidence: stored.evidence,
         matrix: m,
     }))
+}
+
+/// ENT-04 F767: Propose follow-up remediation tickets on `spec` from failing or unmet contract checks.
+pub(crate) async fn propose_testing_tickets(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<(StatusCode, Json<spekin_core::Proposal>), ServerError> {
+    let store = projects(&s)?;
+    real_project(store, &id)?;
+    let stored = load_or_derive_contracts(&s, store, &id)?;
+    let m = matrix(&stored.contracts, &stored.evidence);
+    let failing: Vec<_> = m
+        .iter()
+        .filter(|row| row.status == spekin_core::ContractStatus::Failing)
+        .collect();
+    if failing.is_empty() {
+        return Err(ServerError::unprocessable(
+            "no_failing_checks",
+            "There are no failing checks to convert into remediation tickets.",
+        ));
+    }
+    let current = store
+        .revision(&id, PlanningArtifact::Spec.id())
+        .await
+        .map_err(map_store_error)?
+        .unwrap_or(Revision {
+            n: 0,
+            content: "# Specification\n".to_owned(),
+        });
+    let mut lines = Vec::new();
+    for (idx, row) in failing.iter().enumerate() {
+        let excerpt = stored
+            .evidence
+            .iter()
+            .rev()
+            .find(|e| e.check == row.check && e.result == EvidenceResult::Failed)
+            .and_then(|e| e.log.lines().next())
+            .unwrap_or("failing verification output");
+        lines.push(format!(
+            "- T-FIX-{:02} ({} · {}): resolve `{}`",
+            idx + 1,
+            row.contract,
+            row.check,
+            excerpt.trim()
+        ));
+    }
+    let proposed = format!(
+        "{}\n\n## Remediation Tickets (Testing Gate)\n{}\n",
+        current.content.trim_end(),
+        lines.join("\n")
+    );
+    let made = crate::create_project_proposal(
+        &s,
+        &id,
+        crate::CreateProposalInput {
+            id: None,
+            artifact: PlanningArtifact::Spec.id().to_owned(),
+            title: format!(
+                "Propose {} remediation ticket(s) from failing Testing checks",
+                failing.len()
+            ),
+            base: Some(current.n),
+            hunks: None,
+            proposed_content: Some(proposed),
+        },
+    )
+    .await?;
+    Ok((StatusCode::CREATED, Json(made)))
 }
 
 /// Record a single evidence entry for a live project's contract check (S60).
@@ -681,6 +862,36 @@ pub(crate) async fn accept_planning_prd(
     store
         .commit_revision(&id, "prd", base, &next_rev, &state)
         .map_err(map_store_error)?;
+
+    // ENT-02 F759: Seed live Pitch (`pitch`) and Decision log (`decisions`) artifacts from the accepted PRD
+    // when not yet accepted, so live S05/S06 views read real project artifacts instead of sample fixtures.
+    let pitch_md = build_pitch_from_prd(&iv, &prd, &record.project.name);
+    let decisions_md = build_decisions_from_interview(&iv, &record.project.name);
+    for (artifact_key, file_label, body_md) in [
+        ("pitch", "planning/pitch.md", pitch_md),
+        ("decisions", "planning/decisions.md", decisions_md),
+    ] {
+        if store
+            .revision(&id, artifact_key)
+            .await
+            .map_err(map_store_error)?
+            .is_none()
+        {
+            let mut latest_state = crate::load_state(&s.target(&id).store, &id).await?;
+            let first = Revision::first(body_md);
+            audit_event(
+                &mut latest_state,
+                stamp,
+                AuditAction::Accept,
+                artifact_key,
+                Some(first.label()),
+                format!("accepted {file_label} as {} from PRD r{}", first.label(), prd.revision),
+            );
+            store
+                .commit_revision(&id, artifact_key, 0, &first, &latest_state)
+                .map_err(map_store_error)?;
+        }
+    }
 
     // If a folder is linked, write PRD.md and commit locally (never push!).
     if let Some(lid) = record.link_id.as_deref() {

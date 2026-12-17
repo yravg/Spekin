@@ -34,8 +34,25 @@ export interface PromptAttachment {
   name: string;
   size: number;
   kind: 'image' | 'doc' | 'code';
+  mime?: string;
   previewUrl?: string;
   excerpt?: string;
+  base64?: string;
+  text?: string;
+}
+
+/** Rejects PDF streams, NUL-containing bytes, or binary blobs so they never leak into idea text. */
+export function isBinaryTextExcerpt(text: string): boolean {
+  const trimmed = text.trimStart();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('%PDF')) return true;
+  let bad = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code === 0) return true;
+    if ((code < 9 || (code > 13 && code < 32)) || code === 0xfffd) bad += 1;
+  }
+  return bad / text.length > 0.05;
 }
 
 export function attachmentKind(name: string, mime = ''): PromptAttachment['kind'] {
@@ -55,7 +72,8 @@ export function combineIdeaWithAttachments(idea: string, attachments: PromptAtta
   const base = idea.trim();
   if (!attachments.length) return base;
   const lines = attachments.map((a) => {
-    const snippet = a.excerpt?.trim() ? ` — ${a.excerpt.trim().replace(/\s+/g, ' ').slice(0, 180)}` : '';
+    const clean = a.excerpt?.trim() && !isBinaryTextExcerpt(a.excerpt) ? a.excerpt.trim().replace(/\s+/g, ' ').slice(0, 180) : '';
+    const snippet = clean ? ` — ${clean}` : '';
     return `- ${a.name} (${a.kind})${snippet}`;
   });
   const block = `\n\nAttached references:\n${lines.join('\n')}`;

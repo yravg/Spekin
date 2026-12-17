@@ -173,7 +173,9 @@ const OPEN_FS = ['packages/', 'node_modules/', 'docs/design/spekin-canvas/sample
  * the dev page loads), a dot-file, the editor hook, or one of the gate's own routes other than sign-in and "me".
  */
 export function openToAll(url: string, repoFs = REPO_FS): boolean {
-  let path = (url.split('?')[0] ?? '/').toLowerCase();
+  const rawPath = url.split('?')[0] ?? '/';
+  if (/^\/api\/share\/[A-Za-z0-9_-]{43}$/.test(rawPath)) return true;
+  let path = rawPath.toLowerCase();
   if (!path.startsWith('/') || path.includes('\\') || path.includes('%') || path.split('/').includes('..')) return false;
   if (path.startsWith('/@fs/')) {
     const rest = path.startsWith(repoFs) ? path.slice(repoFs.length) : null;

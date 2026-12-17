@@ -269,14 +269,40 @@ async fn json_only(State(cfg): State<HardeningConfig>, req: Request, next: Next)
     next.run(req).await
 }
 
+fn route_timeout(cfg: &HardeningConfig, method: &Method, path: &str) -> Duration {
+    if ["/api/agents", "/od/api/agents"].contains(&path) {
+        return cfg.detection_timeout;
+    }
+    if (path.starts_with("/od/api/runs/") && path.ends_with("/events")) || path == "/api/mcp/sse" {
+        return Duration::from_secs(600);
+    }
+    let is_long_post = *method == Method::POST
+        && (path == "/api/chat/stage"
+            || path == "/api/folders/pick"
+            || path == "/api/mcp"
+            || path == "/api/settings/test"
+            || (path.starts_with("/api/projects/")
+                && (path.ends_with("/contracts/run")
+                    || path.ends_with("/planning/prd")
+                    || path.ends_with("/planning/start")
+                    || path.ends_with("/planning/answer")
+                    || path.ends_with("/proposals")))
+            || (path.starts_with("/api/links/")
+                && (path.contains("/git/")
+                    || path.contains("/organise/")
+                    || path.contains("/worktree/")
+                    || path.ends_with("/releases")
+                    || path.ends_with("/deploy/webhook"))));
+    if is_long_post {
+        return cfg.detection_timeout.max(Duration::from_secs(120));
+    }
+    cfg.timeout
+}
+
 /// A request that runs too long gets a typed 504, and the handler future is
 /// dropped with it.
 async fn request_timeout(State(cfg): State<HardeningConfig>, req: Request, next: Next) -> Response {
-    let limit = if ["/api/agents", "/od/api/agents"].contains(&req.uri().path()) {
-        cfg.detection_timeout
-    } else {
-        cfg.timeout
-    };
+    let limit = route_timeout(&cfg, req.method(), req.uri().path());
     match tokio::time::timeout(limit, next.run(req)).await {
         Ok(res) => res,
         Err(_) => {
@@ -340,8 +366,23 @@ pub fn apply_hardening(app: Router, cfg: HardeningConfig) -> Router {
         // value to everyone, so a different origin gets no CORS permission.
         // It also refuses `*`, which this server must never send.
         .allow_origin(AllowOrigin::list([origin]))
-        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
-        .allow_headers([header::CONTENT_TYPE, header::ACCEPT, header::AUTHORIZATION]);
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([
+            header::CONTENT_TYPE,
+            header::ACCEPT,
+            header::AUTHORIZATION,
+            header::HeaderName::from_static("x-spekin-person"),
+            header::HeaderName::from_static("x-spekin-share"),
+            header::HeaderName::from_static("x-spekin-org"),
+            header::HeaderName::from_static("x-spekin-signature"),
+        ]);
 
     app.layer(middleware::from_fn_with_state(
         cfg.clone(),

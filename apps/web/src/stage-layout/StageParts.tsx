@@ -2,7 +2,7 @@
 // Design (boards & assets), 04-07 Build stages (grouped modules), grouped searchable Files tab,
 // and read-only File viewer. All backed by the linked folder's real files via StageReader.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useInRouterContext, useNavigate } from 'react-router';
 import type { FileContentView } from '@spekin/contracts';
 import type { StageReader, StageView } from './stage-data';
 import { useStageLayout } from './StageLayout';
@@ -68,6 +68,44 @@ function useStageDoc(source: StageReader, linkId: string, path: string | null) {
   return { doc: doc?.path === path ? doc.data : null, loading };
 }
 
+const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'ico']);
+function isImageAsset(path: string): boolean {
+  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  return IMAGE_EXTS.has(ext);
+}
+
+function usePeekSnippets(reader: StageReader | null, projectId: string | undefined, paths: string[], enabled: boolean) {
+  const [snippets, setSnippets] = useState<Record<string, string>>({});
+  const key = enabled ? paths.slice(0, 36).join('\n') : '';
+  useEffect(() => {
+    if (!enabled || !reader || !projectId || !key) return;
+    let live = true;
+    const targets = key.split('\n').filter(Boolean);
+    for (const p of targets) {
+      reader.content(projectId, p).then(
+        (res) => {
+          if (!live) return;
+          const line = res.binary
+            ? 'Binary asset'
+            : res.content
+                .split('\n')
+                .map((l) => l.trim())
+                .filter(Boolean)
+                .slice(0, 2)
+                .join(' · ')
+                .slice(0, 140) || '(empty file)';
+          setSnippets((prev) => (prev[p] === line ? prev : { ...prev, [p]: line }));
+        },
+        () => undefined,
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [enabled, reader, projectId, key]);
+  return snippets;
+}
+
 export function TasksCard({ view }: { view: StageView }) {
   // F719 is the same card on every project; with no task list it says so instead of disappearing.
   if (!view.tasks.length)
@@ -130,6 +168,11 @@ export function PlansPart({
   const activePath = selectedDoc && mdFiles.includes(selectedDoc) ? selectedDoc : primary;
   const { doc, loading } = useStageDoc(source, view.id, activePath);
   const groups = useMemo(() => groupByDir(files), [files]);
+  const [showAllGroups, setShowAllGroups] = useState(false);
+  const [peekPlans, setPeekPlans] = useState(false);
+  const visibleGroups = showAllGroups ? groups : groups.slice(0, 6);
+  const visiblePlanFiles = useMemo(() => visibleGroups.flatMap(([, list]) => list.slice(0, 4)), [visibleGroups]);
+  const planSnippets = usePeekSnippets(source, view.id, visiblePlanFiles, peekPlans);
 
   return (
     <>
@@ -214,43 +257,75 @@ export function PlansPart({
       )}
 
       {groups.length > 1 ? (
-        <div className="lp-mgrid">
-          {groups.slice(0, 6).map(([dir, list]) => (
-            <div key={dir} className="lp-mcard">
-              <div className="lp-sh">
-                <b>{dir}</b>
-                <span>{plural(list.length, 'file')}</span>
+        <>
+          <div className="lp-sh">
+            <b>Planning folders</b>
+            <span>{plural(groups.length, 'folder')}</span>
+            <span className="sp-fill" />
+            <button
+              type="button"
+              className="sp-btn plain sm"
+              aria-pressed={peekPlans}
+              data-peek-toggle="plans"
+              data-does="Toggles inline peek previews for planning files"
+              data-feature="F723"
+              onClick={() => setPeekPlans((v) => !v)}
+            >
+              {peekPlans ? 'Peek: On' : 'Peek: Off'}
+            </button>
+            {groups.length > 6 ? (
+              <button
+                type="button"
+                className="sp-btn plain sm"
+                data-does={showAllGroups ? 'Collapses planning folders to the first 6' : 'Shows all ' + groups.length + ' planning folders'}
+                data-feature="F628"
+                onClick={() => setShowAllGroups((v) => !v)}
+              >
+                {showAllGroups ? 'Show fewer' : 'Show all ' + groups.length + ' folders'}
+              </button>
+            ) : null}
+          </div>
+          <div className="lp-mgrid">
+            {visibleGroups.map(([dir, list]) => (
+              <div key={dir} className="lp-mcard">
+                <div className="lp-sh">
+                  <b>{dir}</b>
+                  <span>{plural(list.length, 'file')}</span>
+                </div>
+                <ul role="list" className="lp-flist">
+                  {list.slice(0, 4).map((f) => (
+                    <li key={f}>
+                      <button
+                        type="button"
+                        className="lp-file"
+                        data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                        data-feature="F628"
+                        onClick={() => onOpenFile(f)}
+                      >
+                        <Icon name="doc" size={14} />
+                        <span>{baseName(f)}</span>
+                      </button>
+                      {peekPlans && planSnippets[f] ? (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)', paddingLeft: 22, paddingBottom: 4 }}>{planSnippets[f]}</div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                {list.length > 4 ? (
+                  <button
+                    type="button"
+                    className="sp-btn plain sm"
+                    data-does={'Filters the Files tab to ' + dir}
+                    data-feature="F628"
+                    onClick={() => onShowFiles(dir === '(root)' ? '' : dir)}
+                  >
+                    +{list.length - 4} more in {dir}
+                  </button>
+                ) : null}
               </div>
-              <ul role="list" className="lp-flist">
-                {list.slice(0, 4).map((f) => (
-                  <li key={f}>
-                    <button
-                      type="button"
-                      className="lp-file"
-                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
-                      data-feature="F628"
-                      onClick={() => onOpenFile(f)}
-                    >
-                      <Icon name="doc" size={14} />
-                      <span>{baseName(f)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {list.length > 4 ? (
-                <button
-                  type="button"
-                  className="sp-btn plain sm"
-                  data-does={'Filters the Files tab to ' + dir}
-                  data-feature="F628"
-                  onClick={() => onShowFiles(dir === '(root)' ? '' : dir)}
-                >
-                  +{list.length - 4} more in {dir}
-                </button>
-              ) : null}
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       ) : null}
     </>
   );
@@ -524,6 +599,9 @@ function DesignCollectionCard({
   listLabel,
   resetKey,
   dataCollection,
+  peek,
+  peekIcon,
+  onTogglePeek,
   renderItem,
 }: {
   title: string;
@@ -534,6 +612,9 @@ function DesignCollectionCard({
   listLabel: string;
   resetKey: string;
   dataCollection: 'boards' | 'assets';
+  peek: boolean;
+  peekIcon: 'frame' | 'image';
+  onTogglePeek: () => void;
   renderItem: (path: string) => React.ReactNode;
 }) {
   const [query, setQuery] = useState('');
@@ -575,6 +656,30 @@ function DesignCollectionCard({
           <span className="lp-dcount" aria-live="polite">
             {statusText}
           </span>
+        ) : null}
+        <span className="sp-fill" />
+        <button
+          type="button"
+          className="sp-btn ghost sm"
+          aria-pressed={peek}
+          data-peek-toggle={dataCollection}
+          data-does={'Toggles live miniature ' + unit + ' peek previews on and off'}
+          data-feature="F726"
+          onClick={onTogglePeek}
+        >
+          <Icon name={peekIcon} size={13} />
+          {peek ? 'Peek: On' : 'Peek: Off'}
+        </button>
+        {hasOverflow && remaining > 0 ? (
+          <button
+            type="button"
+            className="sp-btn plain sm"
+            data-does={'Shows all ' + filtered.length + ' ' + unit + 's'}
+            data-feature="F726"
+            onClick={() => setLimit(filtered.length)}
+          >
+            Show all {filtered.length} {unit}s
+          </button>
         ) : null}
       </div>
 
@@ -671,6 +776,37 @@ function DesignCollectionCard({
   );
 }
 
+function OpenDesignFramesNavButton({ projectId }: { projectId: string }) {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      className="sp-btn plain sm"
+      data-does="Opens Design frames where the agent draws page boards for this project"
+      data-feature="F726"
+      onClick={() => navigate(designPath(projectId, 'frames'))}
+    >
+      Open Design frames
+    </button>
+  );
+}
+
+function OpenDesignFramesButton({ projectId }: { projectId: string }) {
+  const inRouter = useInRouterContext();
+  if (inRouter) return <OpenDesignFramesNavButton projectId={projectId} />;
+  return (
+    <button
+      type="button"
+      className="sp-btn plain sm"
+      data-does="Opens Design frames where the agent draws page boards for this project"
+      data-feature="F726"
+      onClick={() => window.location.assign(designPath(projectId, 'frames'))}
+    >
+      Open Design frames
+    </button>
+  );
+}
+
 /** 03 Design: detected design boards, HTML canvases/wireframes, tokens and visual assets. */
 export function BoardsPart({
   files,
@@ -686,12 +822,14 @@ export function BoardsPart({
   rawUrl?: (path: string) => string;
 }) {
   const layout = useStageLayout();
-  const navigate = useNavigate();
   const resolveRawUrl = rawUrl ?? layout?.rawUrl;
   const resetKey = layout?.view?.id ?? '';
   const projectId = layout?.view?.id ?? null;
   const onLink = layout?.source.onLink;
   const isNativeUnlinked = layout?.source.kind === 'native' && !layout?.source.path;
+  const [peekBoards, setPeekBoards] = useState(true);
+  const [peekTokens, setPeekTokens] = useState(false);
+  const [peekAssets, setPeekAssets] = useState(true);
 
   // Also surface root-level .dc.html boards even if keyword classifier placed them elsewhere.
   const combined = useMemo(() => {
@@ -712,6 +850,7 @@ export function BoardsPart({
 
   const visibleTokens = showAllTokens ? buckets.tokens : buckets.tokens.slice(0, TOKENS_INITIAL);
   const tokensHasOverflow = buckets.tokens.length > TOKENS_INITIAL;
+  const tokenSnippets = usePeekSnippets(layout?.reader ?? null, layout?.view?.id, visibleTokens, peekTokens);
 
   return (
     <>
@@ -744,17 +883,7 @@ export function BoardsPart({
                 Link a folder
               </button>
             ) : null}
-            {projectId ? (
-              <button
-                type="button"
-                className="sp-btn plain sm"
-                data-does="Opens Design frames where the agent draws page boards for this project"
-                data-feature="F726"
-                onClick={() => navigate(designPath(projectId, 'frames'))}
-              >
-                Open Design frames
-              </button>
-            ) : null}
+            {projectId ? <OpenDesignFramesButton projectId={projectId} /> : null}
           </div>
         </div>
       ) : (
@@ -769,11 +898,14 @@ export function BoardsPart({
               listLabel="Design boards & HTML canvases list"
               resetKey={resetKey}
               dataCollection="boards"
+              peek={peekBoards}
+              peekIcon="frame"
+              onTogglePeek={() => setPeekBoards((v) => !v)}
               renderItem={(b) => (
                 <div key={b} className="lp-dcard" data-path={b}>
                   <BoardThumb
                     path={b}
-                    src={resolveRawUrl ? resolveRawUrl(b) : null}
+                    src={peekBoards && resolveRawUrl ? resolveRawUrl(b) : null}
                     onOpen={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
                   />
                   <div className="lp-dcard-acts">
@@ -817,6 +949,18 @@ export function BoardsPart({
                       : 'Showing ' + visibleTokens.length + ' of ' + buckets.tokens.length}
                   </span>
                 ) : null}
+                <span className="sp-fill" />
+                <button
+                  type="button"
+                  className="sp-btn plain sm"
+                  aria-pressed={peekTokens}
+                  data-peek-toggle="tokens"
+                  data-does="Toggles inline peek snippets for design system and token files"
+                  data-feature="F726"
+                  onClick={() => setPeekTokens((v) => !v)}
+                >
+                  {peekTokens ? 'Peek: On' : 'Peek: Off'}
+                </button>
               </div>
               <ul
                 role="list"
@@ -836,6 +980,11 @@ export function BoardsPart({
                       <Icon name="layers" size={14} />
                       <span>{f}</span>
                     </button>
+                    {peekTokens && tokenSnippets[f] ? (
+                      <div style={{ fontSize: 11, color: 'var(--ink-3)', paddingLeft: 22, paddingBottom: 4 }}>
+                        {tokenSnippets[f]}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -876,11 +1025,14 @@ export function BoardsPart({
               listLabel="Visual assets list"
               resetKey={resetKey}
               dataCollection="assets"
+              peek={peekAssets}
+              peekIcon="image"
+              onTogglePeek={() => setPeekAssets((v) => !v)}
               renderItem={(f) => (
                 <div key={f} className="lp-dcard" data-path={f}>
                   <AssetThumb
                     path={f}
-                    src={resolveRawUrl ? resolveRawUrl(f) : null}
+                    src={peekAssets && resolveRawUrl ? resolveRawUrl(f) : null}
                     onOpen={() => onOpenFile(f)}
                   />
                   <button
@@ -908,7 +1060,7 @@ const MODULE_FEATURE: Record<string, string> = { frontend: 'F728', backend: 'F73
 
 /** 04 Frontend, 05 Backend, 06 Integration, 07 Testing: S60-aligned grouped module workspace. */
 export function ModulesPart({
-  view: _view,
+  view,
   stageId,
   stageName,
   files,
@@ -922,13 +1074,22 @@ export function ModulesPart({
   onOpenFile: (path: string) => void;
   onShowFiles: (filter?: string) => void;
 }) {
+  const layout = useStageLayout();
   const num = stageNumber(stageId);
   const groups = useMemo(() => groupByDir(files), [files]);
+  const [showAllGroups, setShowAllGroups] = useState(false);
+  const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>({});
+  const [peekModules, setPeekModules] = useState(false);
   // F728 Frontend, F730 Backend, F731 Integration, F733 Testing (test files): one part, the stage picks the id.
   const feature = MODULE_FEATURE[stageId] ?? 'F728';
-  const layout = useStageLayout();
   const onLink = layout?.source.onLink;
   const isNativeUnlinked = layout?.source.kind === 'native' && !layout?.source.path;
+  const visibleGroups = showAllGroups ? groups : groups.slice(0, 12);
+  const visibleModuleFiles = useMemo(
+    () => visibleGroups.flatMap(([dir, list]) => (expandedDirs[dir] ? list : list.slice(0, 6))),
+    [visibleGroups, expandedDirs],
+  );
+  const snippets = usePeekSnippets(layout?.reader ?? null, view.id, visibleModuleFiles, peekModules);
 
   return (
     <>
@@ -942,45 +1103,89 @@ export function ModulesPart({
           </div>
           <p>Grouped modules and entrypoints read in place from the project files.</p>
         </div>
+        {groups.length > 0 ? (
+          <div className="lp-shd-acts" style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className="sp-btn ghost sm"
+              aria-pressed={peekModules}
+              data-peek-toggle="modules"
+              data-does={'Toggles inline peek code snippets for ' + stageName + ' files'}
+              data-feature={feature}
+              onClick={() => setPeekModules((v) => !v)}
+            >
+              {peekModules ? 'Peek: On' : 'Peek: Off'}
+            </button>
+            {groups.length > 12 ? (
+              <button
+                type="button"
+                className="sp-btn ghost sm"
+                data-does={showAllGroups ? 'Collapses folders back to the first 12' : 'Shows all ' + groups.length + ' folders inline'}
+                data-feature="F628"
+                onClick={() => setShowAllGroups((v) => !v)}
+              >
+                {showAllGroups ? 'Show fewer' : 'Show all ' + groups.length + ' folders'}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {groups.length > 0 ? (
         <div className="lp-mgrid" data-feature={feature}>
-          {groups.slice(0, 12).map(([dir, list]) => (
-            <div key={dir} className="lp-mcard">
-              <div className="lp-sh">
-                <b>{dir}</b>
-                <span>{plural(list.length, 'file')}</span>
-              </div>
-              <ul role="list" className="lp-flist">
-                {list.slice(0, 6).map((f) => (
-                  <li key={f}>
+          {visibleGroups.map(([dir, list]) => {
+            const dirOpen = Boolean(expandedDirs[dir]);
+            const shown = dirOpen ? list : list.slice(0, 6);
+            return (
+              <div key={dir} className="lp-mcard">
+                <div className="lp-sh">
+                  <b>{dir}</b>
+                  <span>{plural(list.length, 'file')}</span>
+                </div>
+                <ul role="list" className="lp-flist">
+                  {shown.map((f) => (
+                    <li key={f}>
+                      <button
+                        type="button"
+                        className="lp-file"
+                        data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                        data-feature="F628"
+                        onClick={() => onOpenFile(f)}
+                      >
+                        <Icon name="doc" size={14} />
+                        <span>{baseName(f)}</span>
+                      </button>
+                      {peekModules && snippets[f] ? (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)', paddingLeft: 22, paddingBottom: 4 }}>{snippets[f]}</div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                {list.length > 6 ? (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <button
                       type="button"
-                      className="lp-file"
-                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                      className="sp-btn plain sm"
+                      data-does={dirOpen ? 'Collapses ' + dir + ' to 6 files' : 'Shows all ' + list.length + ' files in ' + dir + ' inline'}
                       data-feature="F628"
-                      onClick={() => onOpenFile(f)}
+                      onClick={() => setExpandedDirs((prev) => ({ ...prev, [dir]: !dirOpen }))}
                     >
-                      <Icon name="doc" size={14} />
-                      <span>{baseName(f)}</span>
+                      {dirOpen ? 'Show fewer' : 'Show all ' + list.length + ' files'}
                     </button>
-                  </li>
-                ))}
-              </ul>
-              {list.length > 6 ? (
-                <button
-                  type="button"
-                  className="sp-btn plain sm"
-                  data-does={'Shows all ' + list.length + ' files in ' + dir}
-                  data-feature="F628"
-                  onClick={() => onShowFiles(dir === '(root)' ? '' : dir)}
-                >
-                  +{list.length - 6} more
-                </button>
-              ) : null}
-            </div>
-          ))}
+                    <button
+                      type="button"
+                      className="sp-btn plain sm"
+                      data-does={'Filters the Files tab to ' + dir}
+                      data-feature="F628"
+                      onClick={() => onShowFiles(dir === '(root)' ? '' : dir)}
+                    >
+                      In Files
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="lp-card">
@@ -1017,7 +1222,7 @@ export function ModulesPart({
       {groups.length > 12 ? (
         <button
           type="button"
-          className="sp-btn ghost sm"
+          className="sp-btn plain sm"
           data-does={'Opens the searchable Files tab for all ' + files.length + ' files in ' + stageName}
           data-feature="F628"
           onClick={() => onShowFiles()}
@@ -1534,6 +1739,8 @@ export function DocViewer({
   file: FileContentView | null;
   onClose: () => void;
 }) {
+  const layout = useStageLayout();
+  const imageSrc = layout?.rawUrl && isImageAsset(filePath) ? layout.rawUrl(filePath) : null;
   const md = isMarkdown(filePath);
   const [asMarkdown, setAsMarkdown] = useState(md);
   useEffect(() => {
@@ -1547,11 +1754,13 @@ export function DocViewer({
       <div className="lp-sh">
         <b>{filePath}</b>
         <span>
-          {!file
-            ? 'reading…'
-            : file.binary
-              ? 'read-only · binary file, not shown'
-              : 'read-only · ' + (file.truncated ? 'first 256 KB' : plural(lines.length, 'line')) + ' · from the folder'}
+          {imageSrc
+            ? 'read-only · visual asset preview · from the folder'
+            : !file
+              ? 'reading…'
+              : file.binary
+                ? 'read-only · binary file, not shown'
+                : 'read-only · ' + (file.truncated ? 'first 256 KB' : plural(lines.length, 'line')) + ' · from the folder'}
         </span>
         <span className="sp-fill" />
         {md && file && !file.binary ? (
@@ -1577,7 +1786,11 @@ export function DocViewer({
           <Icon name="x" size={16} />
         </button>
       </div>
-      {file && !file.binary ? (
+      {imageSrc ? (
+        <div className="sp-doc" style={{ display: 'flex', justifyContent: 'center', padding: 16 }}>
+          <img src={imageSrc} alt={filePath} style={{ maxWidth: '100%', height: 'auto', display: 'block' }} />
+        </div>
+      ) : file && !file.binary ? (
         asMarkdown ? (
           <div className="sp-doc">
             <Markdown text={file.content} />

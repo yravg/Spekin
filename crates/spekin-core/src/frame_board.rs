@@ -43,6 +43,10 @@ pub struct ShareGrant {
     pub frame: Option<String>,
     /// A share never writes. Kept on the record so a reader can see it.
     pub read_only: bool,
+    #[serde(default)]
+    pub expires_at: Option<i64>,
+    #[serde(default)]
+    pub revoked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +65,8 @@ pub enum BoardError {
     AlreadyGrouped,
     Token,
     UnknownShare,
+    ShareRevoked,
+    ShareExpired,
     InvalidCapture,
 }
 
@@ -68,6 +74,7 @@ impl BoardError {
     pub fn status(&self) -> u16 {
         match self {
             BoardError::UnknownGroup | BoardError::UnknownShare => 404,
+            BoardError::ShareRevoked | BoardError::ShareExpired => 410,
             _ => 422,
         }
     }
@@ -81,6 +88,8 @@ impl BoardError {
             BoardError::AlreadyGrouped => "already_grouped",
             BoardError::Token => "bad_token",
             BoardError::UnknownShare => "unknown_share",
+            BoardError::ShareRevoked => "share_revoked",
+            BoardError::ShareExpired => "share_expired",
             BoardError::InvalidCapture => "invalid_capture",
         }
     }
@@ -97,6 +106,8 @@ impl std::fmt::Display for BoardError {
             BoardError::AlreadyGrouped => "A frame is already in a group",
             BoardError::Token => "That share token is not valid",
             BoardError::UnknownShare => "That share link does not exist",
+            BoardError::ShareRevoked => "That share link was revoked",
+            BoardError::ShareExpired => "That share link has expired",
             BoardError::InvalidCapture => "Paste a valid <web-capture> JSON block",
         })
     }
@@ -434,7 +445,22 @@ pub fn issue_share(
     frame: Option<String>,
     token: &str,
 ) -> Result<ShareGrant, BoardError> {
-    if token.len() < 8 || token.len() > 80 || !token.chars().all(|c| c.is_ascii_alphanumeric()) {
+    issue_share_with_expiry(board, scope, frame, token, None)
+}
+
+pub fn issue_share_with_expiry(
+    board: &mut DesignBoard,
+    scope: ShareScope,
+    frame: Option<String>,
+    token: &str,
+    expires_at: Option<i64>,
+) -> Result<ShareGrant, BoardError> {
+    if token.len() < 8
+        || token.len() > 80
+        || !token
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
         return Err(BoardError::Token);
     }
     let frame = match scope {
@@ -453,18 +479,46 @@ pub fn issue_share(
         scope,
         frame,
         read_only: true,
+        expires_at,
+        revoked: false,
     };
     board.shares.push(grant.clone());
     Ok(grant)
 }
 
+pub fn revoke_share(board: &mut DesignBoard, token: &str) -> Result<(), BoardError> {
+    let grant = board
+        .shares
+        .iter_mut()
+        .find(|s| s.token == token)
+        .ok_or(BoardError::UnknownShare)?;
+    grant.revoked = true;
+    Ok(())
+}
+
 pub fn find_share(board: &DesignBoard, token: &str) -> Result<ShareGrant, BoardError> {
-    board
+    find_active_share(board, token, None)
+}
+
+pub fn find_active_share(
+    board: &DesignBoard,
+    token: &str,
+    now: Option<i64>,
+) -> Result<ShareGrant, BoardError> {
+    let grant = board
         .shares
         .iter()
         .find(|s| s.token == token)
-        .cloned()
-        .ok_or(BoardError::UnknownShare)
+        .ok_or(BoardError::UnknownShare)?;
+    if grant.revoked {
+        return Err(BoardError::ShareRevoked);
+    }
+    if let (Some(exp), Some(current)) = (grant.expires_at, now)
+        && current >= exp
+    {
+        return Err(BoardError::ShareExpired);
+    }
+    Ok(grant.clone())
 }
 
 #[cfg(test)]

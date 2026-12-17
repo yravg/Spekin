@@ -171,6 +171,90 @@ async fn read_linked(
     }
 }
 
+fn inject_bundle_file(bundle: &mut Bundle, path: &str, content: String) {
+    let data = content.into_bytes();
+    let entry = spekin_core::BundleEntry {
+        path: path.to_owned(),
+        bytes: u32::try_from(data.len()).unwrap_or(u32::MAX),
+        sha256: spekin_core::sha256_hex(&data),
+    };
+    if let Some(prompt) = bundle.view.prompt.as_mut() {
+        prompt.push_str(&format!(
+            "\n===== file: {path} (sha256 {}) =====\n{}\n===== end of {path} =====\n",
+            entry.sha256,
+            String::from_utf8_lossy(&data).trim_end()
+        ));
+    }
+    bundle.view.files.push(entry);
+    bundle.files.push((path.to_owned(), data));
+}
+
+async fn apply_workspace_bundle_rules(s: &AppState, project_id: &str, bundle: &mut Bundle) {
+    if bundle.view.manifest.is_none() {
+        return;
+    }
+    let cfg = s.settings.read().await;
+    let structure_body = match cfg.repo_structure.as_str() {
+        "monorepo" => {
+            "# Repository Structure (monorepo)\n\n\
+             - `apps/web/` — web client and UI screens\n\
+             - `crates/spekin-core/` — pure domain model and acceptance rules\n\
+             - `crates/spekin-server/` — HTTP API and storage adapters\n\
+             - `packages/contracts/` — shared TypeScript contract types\n\
+             - `packages/design/` — shared CSS custom property tokens\n"
+        }
+        "standard" => {
+            "# Repository Structure (standard)\n\n\
+             - `src/` — application source modules\n\
+             - `tests/` — unit and integration test suites\n\
+             - `docs/` — accepted specification and architecture notes\n\
+             - `public/` — static assets\n"
+        }
+        _ => {
+            "# Repository Structure (custom)\n\n\
+             Follow the existing workspace layout and keep pure domain logic separate from UI adapters.\n"
+        }
+    };
+    inject_bundle_file(bundle, "REPO_STRUCTURE.md", structure_body.to_owned());
+
+    let want_cursor =
+        cfg.include_cursor_rules || cfg.handoff_format == "cursor" || cfg.handoff_format == "all";
+    if want_cursor {
+        let cursor_mdc = format!(
+            "---\ndescription: Spekin living-spec rules for project {project_id}\nglobs: **/*\nalwaysApply: true\n---\n\n\
+             # Spekin Project Rules\n\n\
+             - Build strictly against the accepted artifacts in `MANIFEST.json`.\n\
+             - Repository layout: `{}` (see `REPO_STRUCTURE.md`).\n\
+             - Write a failing test before implementing each requirement.\n",
+            cfg.repo_structure
+        );
+        inject_bundle_file(bundle, ".cursor/rules/spekin.mdc", cursor_mdc);
+    }
+
+    let want_claude =
+        cfg.include_claude_rules || cfg.handoff_format == "claude" || cfg.handoff_format == "all";
+    if want_claude {
+        let claude_md = format!(
+            "# CLAUDE.md — Spekin Hand-off ({project_id})\n\n\
+             - Target layout: `{}` (see `REPO_STRUCTURE.md`).\n\
+             - Treat `SPEC.md` and `DESIGN.md` as the contract; do not build excluded drafts.\n\
+             - Keep design tokens in CSS custom properties without raw hex literals.\n",
+            cfg.repo_structure
+        );
+        let agents_md = format!(
+            "# AGENTS.md — Spekin Workspace Rules ({project_id})\n\n\
+             1. Verify every requirement in `MANIFEST.json` with automated tests.\n\
+             2. Follow the `{}` folder boundaries documented in `REPO_STRUCTURE.md`.\n",
+            cfg.repo_structure
+        );
+        inject_bundle_file(bundle, "CLAUDE.md", claude_md);
+        inject_bundle_file(bundle, "AGENTS.md", agents_md);
+    }
+
+    bundle.files.sort_by(|a, b| a.0.cmp(&b.0));
+    bundle.view.files.sort_by(|a, b| a.path.cmp(&b.path));
+}
+
 async fn handoff_of(
     s: &AppState,
     store: &FsStore,
@@ -182,11 +266,19 @@ async fn handoff_of(
     let mut bundle = handoff_bundle(&held, req).map_err(map_bundle_error)?;
     // Item 94, rule 4: marks and open threads as text beside the pages, never in them.
     crate::live_frames_review::with_notes(s, store, id, &mut bundle)?;
+    apply_workspace_bundle_rules(s, id, &mut bundle).await;
     Ok(bundle)
 }
 
-fn export_of(store: &FsStore, id: &str, req: &ExportRequest) -> Result<Bundle, ServerError> {
-    export_bundle(&source(store, id)?, &req.drafts).map_err(map_bundle_error)
+async fn export_of(
+    s: &AppState,
+    store: &FsStore,
+    id: &str,
+    req: &ExportRequest,
+) -> Result<Bundle, ServerError> {
+    let mut bundle = export_bundle(&source(store, id)?, &req.drafts).map_err(map_bundle_error)?;
+    apply_workspace_bundle_rules(s, id, &mut bundle).await;
+    Ok(bundle)
 }
 
 /// S34: what the hand-off would hold.
@@ -242,7 +334,7 @@ pub(crate) async fn export(
     Path(id): Path<String>,
     Json(req): Json<ExportRequest>,
 ) -> Result<Json<BundleView>, ServerError> {
-    let bundle = export_of(projects(&s)?, &id, &req)?;
+    let bundle = export_of(&s, projects(&s)?, &id, &req).await?;
     Ok(Json(shown(&s, &id, ExportOf::Export, bundle).await?))
 }
 
@@ -253,7 +345,7 @@ pub(crate) async fn export_zip(
     Json(req): Json<SealExportRequest>,
 ) -> Result<impl IntoResponse, ServerError> {
     let store = projects(&s)?;
-    let bundle = export_of(store, &id, &req.request)?;
+    let bundle = export_of(&s, store, &id, &req.request).await?;
     let made = same_manifest(&bundle, &req.manifest_id)?;
     let of = ExportOf::Export;
     record(&s, store, &id, of, &made, &bundle, "downloaded the zip of").await?;

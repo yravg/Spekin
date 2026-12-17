@@ -129,7 +129,7 @@ impl SettingsStore {
         })
     }
 
-    async fn read(&self) -> StoredSettings {
+    pub(crate) async fn read(&self) -> StoredSettings {
         let guard = self.mem.lock().await;
         guard.clone()
     }
@@ -263,6 +263,83 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/settings", get(get_settings).put(put_settings))
         .route("/api/settings/models", get(list_models))
+        .route("/api/settings/test", axum::routing::post(test_connection))
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct TestConnectionRequest {
+    provider: Option<String>,
+    model_id: Option<String>,
+    local_endpoint: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TestConnectionResponse {
+    pub ok: bool,
+    pub provider: String,
+    pub model_id: String,
+    pub latency_ms: u64,
+    pub message: String,
+}
+
+async fn test_connection(
+    State(state): State<AppState>,
+    Json(req): Json<TestConnectionRequest>,
+) -> Response {
+    let mut effective = state.settings.read().await;
+    if let Some(p) = req
+        .provider
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+    {
+        if !ALLOWED_PROVIDERS.contains(&p.as_str()) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": { "code": "invalid_provider", "message": format!("Unsupported provider '{p}'.") } })),
+            )
+                .into_response();
+        }
+        effective.provider = p;
+    }
+    if let Some(m) = req
+        .model_id
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+    {
+        effective.model_id = m;
+    }
+    if let Some(ep) = req
+        .local_endpoint
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+    {
+        effective.local_endpoint = ep;
+    }
+
+    match state.llm.probe(&effective).await {
+        Ok(done) => (
+            StatusCode::OK,
+            Json(TestConnectionResponse {
+                ok: true,
+                provider: done.provider,
+                model_id: done.model_id,
+                latency_ms: done.latency_ms,
+                message: "Connection verified.".to_owned(),
+            }),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::OK,
+            Json(TestConnectionResponse {
+                ok: false,
+                provider: effective.provider,
+                model_id: effective.model_id,
+                latency_ms: 0,
+                message: err.message,
+            }),
+        )
+            .into_response(),
+    }
 }
 
 async fn get_settings(State(state): State<AppState>) -> Response {

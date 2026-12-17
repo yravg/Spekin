@@ -66,9 +66,15 @@ function Message({ outcome }: { outcome: LinkOutcome }) {
   }
 }
 
-export function LinkFolderDialog(props: { links: LinkedFolders; onClose: () => void; onLinked: () => void; onOpen: (id: string) => void }) {
-  const { links, onClose, onLinked, onOpen } = props;
-  const [path, setPath] = useState('');
+export function LinkFolderDialog(props: {
+  links: LinkedFolders;
+  defaultStoragePath?: string;
+  onClose: () => void;
+  onLinked: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const { links, defaultStoragePath, onClose, onLinked, onOpen } = props;
+  const [path, setPath] = useState(defaultStoragePath ?? '');
   const [name, setName] = useState('');
   const [linking, setLinking] = useState(false);
   const [outcome, setOutcome] = useState<LinkOutcome | null>(null);
@@ -80,6 +86,11 @@ export function LinkFolderDialog(props: { links: LinkedFolders; onClose: () => v
   const [nameTouched, setNameTouched] = useState(false);
   const pathBox = useRef<HTMLInputElement>(null);
   useEffect(() => pathBox.current?.focus(), []);
+  useEffect(() => {
+    if (defaultStoragePath && !path) {
+      setPath(defaultStoragePath);
+    }
+  }, [defaultStoragePath]);
   useEffect(() => {
     let live = true;
     void links.picker().then((p) => live && setPicker(p));

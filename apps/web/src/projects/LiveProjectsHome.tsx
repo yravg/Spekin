@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon';
 import { IntakeIcon } from './IntakeIcon';
 import { sampleData } from '../data/source';
 import { liveLinks, type LinkedFolder, type LinkedFolders } from '../data/links';
+import { liveSettings } from '../data/settings';
 import { LinkedCard, LinkedStrip, LinkFolderDialog } from './LinkFolder';
 import { DOMAINS, IntakeBtn, IntakeIconBtn, ProjectCard, ProjectThumb, type CreateDomain } from './ProjectsHome';
 import { STAGE_NAMES, StageProgress } from './StageProgress';
@@ -17,6 +18,7 @@ import {
   combineIdeaWithAttachments,
   formatBytes,
   IDEA_MAX,
+  isBinaryTextExcerpt,
   matchesDemoFilter,
   matchesProjectFilter,
   mergeRecentProjects,
@@ -24,6 +26,15 @@ import {
   type PromptAttachment,
   type UnifiedProjectItem,
 } from './home-helpers';
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
 
 // S27 / S78 Projects home in live mode (Item 105): unified Recent projects (native + linked folders,
 // newest first), reconciled stage progress dots with hover/focus tooltips, S Spekin brand header,
@@ -178,6 +189,21 @@ export function LiveProjectsHome({
   const [relinking, setRelinking] = useState<LinkedFolder | null>(null);
   const [relinkPath, setRelinkPath] = useState('');
   const [relinkError, setRelinkError] = useState<string | null>(null);
+  const [defaultStoragePath, setDefaultStoragePath] = useState('');
+  useEffect(() => {
+    let active = true;
+    if (typeof fetch === 'function') {
+      void liveSettings
+        .get()
+        .then((s) => {
+          if (active && s.default_storage_path) setDefaultStoragePath(s.default_storage_path);
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
   // P1.5 Search & Filtering state
   const [searchQuery, setSearchQuery] = useState('');
   const [domainFilter, setDomainFilter] = useState<CreateDomain | 'all'>('all');
@@ -273,6 +299,18 @@ export function LiveProjectsHome({
     try {
       const submittedIdea = combineIdeaWithAttachments(idea, attachments);
       const id = await projects.create(domain, submittedIdea);
+      if (attachments.length > 0 && projects.uploadAttachments) {
+        await projects.uploadAttachments(
+          id,
+          attachments.map((a) => ({
+            name: a.name,
+            kind: a.kind,
+            ...(a.mime ? { mime: a.mime } : {}),
+            ...(a.base64 ? { base64: a.base64 } : {}),
+            ...(a.text ? { text: a.text } : {}),
+          })),
+        );
+      }
       for (const a of attachments) {
         if (a.previewUrl) URL.revokeObjectURL(a.previewUrl);
       }
@@ -303,13 +341,28 @@ export function LiveProjectsHome({
     const added: PromptAttachment[] = await Promise.all(
       files.slice(0, 6).map(async (f, idx) => {
         const kind = attachmentKind(f.name, f.type);
+        const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
         let previewUrl: string | undefined;
         let excerpt: string | undefined;
+        let base64: string | undefined;
+        let text: string | undefined;
         if (kind === 'image' && typeof URL.createObjectURL === 'function') {
           previewUrl = URL.createObjectURL(f);
-        } else if (kind !== 'image' && f.size <= 512 * 1024 && typeof f.text === 'function') {
+        }
+        if (f.size <= 10 * 1024 * 1024 && typeof f.arrayBuffer === 'function') {
           try {
-            excerpt = (await f.text()).slice(0, 400);
+            base64 = bytesToBase64(new Uint8Array(await f.arrayBuffer()));
+          } catch {
+            // ignore unreadable binary
+          }
+        }
+        if (kind !== 'image' && !isPdf && f.size <= 512 * 1024 && typeof f.text === 'function') {
+          try {
+            const full = await f.text();
+            if (!isBinaryTextExcerpt(full)) {
+              text = full;
+              excerpt = full.slice(0, 400);
+            }
           } catch {
             // ignore unreadable binary
           }
@@ -319,8 +372,11 @@ export function LiveProjectsHome({
           name: f.name,
           size: f.size,
           kind,
-          previewUrl,
-          excerpt,
+          ...(f.type ? { mime: f.type } : {}),
+          ...(previewUrl ? { previewUrl } : {}),
+          ...(excerpt ? { excerpt } : {}),
+          ...(base64 ? { base64 } : {}),
+          ...(text !== undefined ? { text } : {}),
         };
       }),
     );
@@ -961,6 +1017,7 @@ export function LiveProjectsHome({
         {linkDialog ? (
           <LinkFolderDialog
             links={links}
+            defaultStoragePath={defaultStoragePath}
             onClose={() => setLinkDialog(false)}
             onLinked={() => void readLinks()}
             onOpen={(id) => {

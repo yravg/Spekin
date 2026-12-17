@@ -2,10 +2,18 @@
 import type { StageId } from "./StageId";
 
 /**
- * Request body for `POST /api/projects/{id}/contracts/run` (S60).
+ * Request body for `POST /api/projects/{id}/contracts/run` (S60 & ENT-04 F766).
  */
 export type RunChecksRequest = { 
 /**
  * Run one contract by id; when omitted, runs all contracts in `stage` (or all contracts).
  */
-contract_id?: string, stage?: StageId, };
+contract_id?: string, stage?: StageId, 
+/**
+ * Optional explicit shell check command to execute inside the linked folder.
+ */
+command?: string, 
+/**
+ * When true, unlinked projects with no configured runner record Skipped (`NotRun`) instead of spec-only smoke checks.
+ */
+strict?: boolean, };

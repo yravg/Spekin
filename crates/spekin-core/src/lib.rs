@@ -78,9 +78,10 @@ pub use design_system::{
 };
 pub use frame_board::{
     BoardError, Capture, DesignBoard, FrameGroup, ShareGrant, ShareScope, WebCaptureFrame,
-    WebCaptureItem, WebCaptureRect, capture_page, context_block, find_share, group_frames,
-    issue_share, move_group, parse_web_capture, remember_capture, rename_group, set_collapsed,
-    take_context, web_capture_to_frame,
+    WebCaptureItem, WebCaptureRect, capture_page, context_block, find_active_share, find_share,
+    group_frames, issue_share, issue_share_with_expiry, move_group, parse_web_capture,
+    remember_capture, rename_group, revoke_share, set_collapsed, take_context,
+    web_capture_to_frame,
 };
 pub use frames::{
     AcceptFrameRequest, FRAME_MAX_BYTES, FRAME_PATH_MAX, FrameError, FrameRevisions, FramesView,
@@ -113,8 +114,10 @@ pub use handoff::{
 pub use interview::{
     AcceptPrdRequest, AnswerInterviewRequest, GeneratePrdRequest, InterviewAnswer, InterviewError,
     InterviewPhase, InterviewQuestion, InterviewState, MAX_INTERVIEW_QUESTIONS, PrdDraft,
-    PrdSection, StartInterviewRequest, accept_prd, back_to_interview, build_prd,
-    build_spec_draft_from_prd, interview_stages, next_question_for, record_answer, start_interview,
+    PrdSection, StartInterviewRequest, accept_prd, back_to_interview,
+    build_decisions_from_interview, build_pitch_from_prd, build_prd, build_spec_draft_from_prd,
+    extract_attached_references, interview_stages, next_question_for, record_answer,
+    start_interview,
 };
 pub use ledger::{
     CRIT_THRESHOLD_PCT, Ledger, LedgerCaps, LedgerEntry, LedgerEntryKind, LedgerError,
