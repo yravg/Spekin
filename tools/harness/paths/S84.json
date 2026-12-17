@@ -1,0 +1,52 @@
+{
+  "board": "S84-enterprise-billing-legal.dc.html",
+  "states": {
+    "plans": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/billing" },
+        { "wait": "[data-screen=\"S84\"] [data-feature=\"F783\"]" }
+      ]
+    },
+    "trial": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/billing" },
+        { "click": "[data-screen=\"S84\"] [role=\"tab\"]:has-text(\"14-day evaluation\")" },
+        { "wait": "[data-screen=\"S84\"] [data-feature=\"F782\"]" }
+      ]
+    },
+    "quote": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/billing" },
+        { "click": "[data-screen=\"S84\"] [role=\"tab\"]:has-text(\"Enterprise quote\")" },
+        { "wait": "[data-screen=\"S84\"] [data-feature=\"F782\"]" }
+      ]
+    },
+    "license": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/billing" },
+        { "click": "[data-screen=\"S84\"] [role=\"tab\"]:has-text(\"SPK1 license key\")" },
+        { "wait": "[data-screen=\"S84\"] [data-feature=\"F781\"]" }
+      ]
+    },
+    "terms": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/billing" },
+        { "click": "[data-screen=\"S84\"] [role=\"tab\"]:has-text(\"Terms & Refund\")" },
+        { "wait": "[data-screen=\"S84\"] [data-feature=\"F784\"]" }
+      ]
+    },
+    "privacy": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/billing" },
+        { "click": "[data-screen=\"S84\"] [role=\"tab\"]:has-text(\"Privacy, DPA & SLA\")" },
+        { "wait": "[data-screen=\"S84\"] [data-feature=\"F784\"]" }
+      ]
+    }
+  }
+}

@@ -120,6 +120,7 @@ impl SettingsStore {
         })
     }
 
+    #[cfg(test)]
     pub fn at(path: PathBuf) -> Arc<Self> {
         Self::at_with_key(path, crate::crypto::MasterKey::from_env())
     }

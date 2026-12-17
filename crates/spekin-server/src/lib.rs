@@ -11,6 +11,7 @@
 
 pub mod agents;
 mod autodeploy;
+pub mod billing;
 mod chat;
 mod conversations;
 pub mod crypto;
@@ -306,6 +307,8 @@ pub struct AppState {
     pub(crate) master_key: Option<crypto::MasterKey>,
     pub(crate) static_dist: Option<std::path::PathBuf>,
     pub(crate) enterprise_mem: live_store::MemoryLiveStore,
+    pub(crate) license_pubkey: Vec<u8>,
+    pub(crate) billing_webhook_secret: Option<String>,
 }
 
 impl AppState {
@@ -346,6 +349,8 @@ impl AppState {
                 .filter(|v| !v.is_empty())
                 .map(std::path::PathBuf::from),
             enterprise_mem: live_store::MemoryLiveStore::default(),
+            license_pubkey: Vec::new(),
+            billing_webhook_secret: None,
             engine_projects: None,
             engine_files: Arc::default(),
             config: HardeningConfig::from_env(),
@@ -496,6 +501,18 @@ impl AppState {
     #[must_use]
     pub fn with_static_dist(mut self, dist_dir: std::path::PathBuf) -> Self {
         self.static_dist = Some(dist_dir);
+        self
+    }
+
+    #[must_use]
+    pub fn with_license_public_key(mut self, pubkey: Vec<u8>) -> Self {
+        self.license_pubkey = pubkey;
+        self
+    }
+
+    #[must_use]
+    pub fn with_billing_webhook_secret(mut self, secret: impl Into<String>) -> Self {
+        self.billing_webhook_secret = Some(secret.into());
         self
     }
 
@@ -789,6 +806,7 @@ pub fn router(state: AppState) -> Router {
     let hardening = state.config.clone();
     let app = Router::new()
         .route("/api/health", get(health::health))
+        .route("/api/health/ready", get(health::ready))
         .merge(agents::routes(&state))
         .merge(projects::routes(&state))
         .merge(files::routes(&state))
@@ -799,6 +817,7 @@ pub fn router(state: AppState) -> Router {
         .merge(mcp::routes())
         .merge(worktree::routes())
         .merge(enterprise::routes())
+        .merge(billing::routes())
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))

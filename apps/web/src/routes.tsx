@@ -25,6 +25,7 @@ import { LivingVisionScreen } from './vision/LivingVisionScreen';
 import { AiPlanningSkillsScreen } from './enterprise/AiPlanningSkillsScreen';
 import { WorktreeGateScreen } from './enterprise/WorktreeGateScreen';
 import { EnterpriseGovernanceScreen } from './enterprise/EnterpriseGovernanceScreen';
+import { EnterpriseBillingLegalScreen } from './enterprise/EnterpriseBillingLegalScreen';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -95,6 +96,11 @@ function SetPasswordRoute() {
   const [submit] = useState(() => (live ? liveSetPassword : sampleSetPassword()));
   return <SetPasswordScreen submit={submit} host={live ? window.location.host : GATE_SAMPLE.host} />;
 }
+function LegalRoute() {
+  const [search] = useSearchParams();
+  const doc = search.get('doc') === 'privacy' ? 'privacy' : 'terms';
+  return <EnterpriseBillingLegalScreen key={doc} initialTab={doc} />;
+}
 const project = (element: ReactElement, options: { view?: LiveView; stage?: StageId } = {}) => <ProjectRoute {...options}>{element}</ProjectRoute>;
 
 export const routes: RouteObject[] = [
@@ -122,9 +128,12 @@ export const routes: RouteObject[] = [
   { path: '/settings/worktree', element: <WorktreeGateScreen /> },
   { path: '/settings/enterprise', element: <EnterpriseGovernanceScreen /> },
   { path: '/settings/brand', element: <EnterpriseGovernanceScreen initialTab="brand" /> },
+  { path: '/settings/billing', element: <EnterpriseBillingLegalScreen /> },
+  { path: '/pricing', element: <EnterpriseBillingLegalScreen /> },
+  { path: '/legal', element: <LegalRoute /> },
   { path: '/settings/people', element: <PeopleRoute /> },
-  { path: '/syarat', element: <SignInScreen page="terms" /> },
-  { path: '/privasi', element: <SignInScreen page="privacy" /> },
+  { path: '/syarat', element: live ? <EnterpriseBillingLegalScreen initialTab="terms" /> : <SignInScreen page="terms" /> },
+  { path: '/privasi', element: live ? <EnterpriseBillingLegalScreen initialTab="privacy" /> : <SignInScreen page="privacy" /> },
   // S04 is a demo screen in live mode too (gaps canvas parity, 12 Dec 2026): its states read the sample only.
   { path: '/new/interview', element: <InterviewScreen mode="new" /> },
   // S59 Linked project (approved 12 Dec 2026): a folder linked in place; ?stage= and ?file= pick the view.

@@ -454,6 +454,7 @@ async fn upsert_member(
     if let Some(existing) = org.members.iter_mut().find(|m| m.email == email) {
         existing.role = role;
     } else {
+        crate::billing::check_org_seat_quota(&s, &org.slug, org.members.len()).await?;
         org.members.push(OrgMember {
             email,
             role,

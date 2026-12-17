@@ -1,0 +1,44 @@
+# ENT-07 (F785): Self-hosted Spekin Enterprise stack (Axum native static server + PostgreSQL 16)
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: spekin
+      POSTGRES_PASSWORD: ${SPEKIN_PG_PASSWORD:?set SPEKIN_PG_PASSWORD}
+      POSTGRES_DB: spekin_enterprise
+    volumes:
+      - spekin_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spekin -d spekin_enterprise"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  spekin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${SPEKIN_HTTP_PORT:-8787}:8787"
+    environment:
+      SPEKIN_HOST: 0.0.0.0
+      SPEKIN_PORT: 8787
+      SPEKIN_DATA: /var/lib/spekin
+      SPEKIN_SERVE_DIST: /app/dist
+      DATABASE_URL: postgres://spekin:${SPEKIN_PG_PASSWORD}@postgres:5432/spekin_enterprise
+      SPEKIN_MASTER_KEY: ${SPEKIN_MASTER_KEY:?set 32-byte hex SPEKIN_MASTER_KEY}
+      SPEKIN_LICENSE_PUBKEY_HEX: ${SPEKIN_LICENSE_PUBKEY_HEX:-}
+      SPEKIN_BILLING_WEBHOOK_SECRET: ${SPEKIN_BILLING_WEBHOOK_SECRET:-}
+      SPEKIN_SSO_STATE_SECRET: ${SPEKIN_SSO_STATE_SECRET:-}
+      SPEKIN_HSTS: ${SPEKIN_HSTS:-1}
+    volumes:
+      - spekin_data:/var/lib/spekin
+
+volumes:
+  spekin_pgdata:
+  spekin_data:
