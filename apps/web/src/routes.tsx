@@ -24,6 +24,7 @@ import { liveSettings, sampleSettings } from './data/settings';
 import { LivingVisionScreen } from './vision/LivingVisionScreen';
 import { AiPlanningSkillsScreen } from './enterprise/AiPlanningSkillsScreen';
 import { WorktreeGateScreen } from './enterprise/WorktreeGateScreen';
+import { EnterpriseGovernanceScreen } from './enterprise/EnterpriseGovernanceScreen';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -119,6 +120,8 @@ export const routes: RouteObject[] = [
   { path: '/settings', element: <SettingsRoute /> },
   { path: '/settings/ai', element: <AiPlanningSkillsScreen /> },
   { path: '/settings/worktree', element: <WorktreeGateScreen /> },
+  { path: '/settings/enterprise', element: <EnterpriseGovernanceScreen /> },
+  { path: '/settings/brand', element: <EnterpriseGovernanceScreen initialTab="brand" /> },
   { path: '/settings/people', element: <PeopleRoute /> },
   { path: '/syarat', element: <SignInScreen page="terms" /> },
   { path: '/privasi', element: <SignInScreen page="privacy" /> },

@@ -1,0 +1,52 @@
+{
+  "board": "S83-enterprise-governance-brand.dc.html",
+  "states": {
+    "orgs": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/enterprise" },
+        { "wait": "[data-screen=\"S83\"] [data-feature=\"F775\"]" }
+      ]
+    },
+    "rbac": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/enterprise" },
+        { "click": "[data-screen=\"S83\"] [role=\"tab\"]:has-text(\"RBAC roles\")" },
+        { "wait": "[data-screen=\"S83\"] [data-feature=\"F776\"]" }
+      ]
+    },
+    "sso": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/enterprise" },
+        { "click": "[data-screen=\"S83\"] [role=\"tab\"]:has-text(\"OIDC SSO\")" },
+        { "wait": "[data-screen=\"S83\"] [data-feature=\"F777\"]" }
+      ]
+    },
+    "freeze": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/enterprise" },
+        { "click": "[data-screen=\"S83\"] [role=\"tab\"]:has-text(\"Baseline freeze\")" },
+        { "wait": "[data-screen=\"S83\"] [data-feature=\"F778\"]" }
+      ]
+    },
+    "audit": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/enterprise" },
+        { "click": "[data-screen=\"S83\"] [role=\"tab\"]:has-text(\"Audit export\")" },
+        { "wait": "[data-screen=\"S83\"] [data-feature=\"F779\"]" }
+      ]
+    },
+    "brand": {
+      "status": "checked",
+      "steps": [
+        { "goto": "/settings/enterprise" },
+        { "click": "[data-screen=\"S83\"] [role=\"tab\"]:has-text(\"Brand kit\")" },
+        { "wait": "[data-screen=\"S83\"] [data-feature=\"F780\"]" }
+      ]
+    }
+  }
+}

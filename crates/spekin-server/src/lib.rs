@@ -15,6 +15,7 @@ mod chat;
 mod conversations;
 pub mod crypto;
 mod design;
+mod enterprise;
 mod files;
 pub mod hardening;
 mod health;
@@ -683,6 +684,18 @@ fn audit_event(
     reason: impl Into<String>,
 ) {
     let Stamp { now, actor } = stamp.into();
+    audit_event_with_actor(state, now, actor, action, target_id, revision, reason);
+}
+
+pub(crate) fn audit_event_with_actor(
+    state: &mut ProjectState,
+    now: i64,
+    actor: &str,
+    action: AuditAction,
+    target_id: impl Into<String>,
+    revision: Option<String>,
+    reason: impl Into<String>,
+) {
     let entry = state.audit.append(
         AuditEvent {
             actor: actor.to_owned(),
@@ -785,6 +798,7 @@ pub fn router(state: AppState) -> Router {
         .merge(settings::routes())
         .merge(mcp::routes())
         .merge(worktree::routes())
+        .merge(enterprise::routes())
         .route("/api/projects", get(live::list))
         .route("/api/projects/check", post(live::check))
         .route("/api/projects/{id}/init", post(live::init))
@@ -1303,6 +1317,15 @@ pub(crate) async fn create_project_proposal(
     id: &str,
     req: CreateProposalInput,
 ) -> Result<Proposal, ServerError> {
+    create_project_proposal_as(s, id, req, None).await
+}
+
+pub(crate) async fn create_project_proposal_as(
+    s: &AppState,
+    id: &str,
+    req: CreateProposalInput,
+    actor_override: Option<&str>,
+) -> Result<Proposal, ServerError> {
     let artifact = req.artifact.trim().to_owned();
     let title = req.title.trim().to_owned();
     if artifact.is_empty() || title.is_empty() {
@@ -1363,9 +1386,11 @@ pub(crate) async fn create_project_proposal(
     // Validate that the hunks apply cleanly against the base revision right now.
     let _ = accept(&current, &proposal).map_err(map_proposal_error)?;
     state.proposals.insert(pid.clone(), proposal.clone());
-    audit_event(
+    let actor = actor_override.unwrap_or(stamp.actor);
+    audit_event_with_actor(
         &mut state,
-        stamp,
+        stamp.now,
+        actor,
         AuditAction::Review,
         &pid,
         Some(format!("r{base}")),
@@ -1422,10 +1447,13 @@ async fn list_proposals(
 
 async fn create_proposal(
     State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path(id): Path<String>,
     Json(req): Json<CreateProposalInput>,
 ) -> Result<(StatusCode, Json<Proposal>), ServerError> {
-    let made = create_project_proposal(&s, &id, req).await?;
+    enterprise::ensure_not_frozen(&s, &id).await?;
+    let actor = enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Editor).await?;
+    let made = create_project_proposal_as(&s, &id, req, actor.as_deref()).await?;
     Ok((StatusCode::CREATED, Json(made)))
 }
 
@@ -1509,8 +1537,11 @@ async fn run_project_skill(
 
 async fn accept_proposal(
     State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path((id, pid)): Path<(String, String)>,
 ) -> Result<Json<Revision>, ServerError> {
+    enterprise::ensure_not_frozen(&s, &id).await?;
+    let actor = enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
     let Target { store, stamp, live } = s.target(&id);
     let mut state = load_state(&store, &id).await?;
     let proposal = state.proposals.get(&pid).cloned().ok_or_else(|| {
@@ -1536,9 +1567,10 @@ async fn accept_proposal(
 
     match accept(&current, &proposal) {
         Ok(next_rev) => {
-            audit_event(
+            audit_event_with_actor(
                 &mut state,
-                stamp,
+                stamp.now,
+                actor.as_deref().unwrap_or(stamp.actor),
                 AuditAction::Accept,
                 &pid,
                 Some(format!("r{}", next_rev.n)),
@@ -1582,9 +1614,11 @@ async fn accept_proposal(
 
 async fn reject_proposal(
     State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path((id, pid)): Path<(String, String)>,
     Json(req): Json<RejectProposalRequest>,
 ) -> Result<Json<Rejection>, ServerError> {
+    let actor = enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
     let reason = req.reason.trim();
     if reason.is_empty() {
         return Err(ServerError::bad_request(
@@ -1599,9 +1633,10 @@ async fn reject_proposal(
     })?;
     let rejection = reject(&proposal, reason);
     state.rejections.push(rejection.clone());
-    audit_event(
+    audit_event_with_actor(
         &mut state,
-        stamp,
+        stamp.now,
+        actor.as_deref().unwrap_or(stamp.actor),
         AuditAction::Reject,
         &pid,
         Some(format!("r{}", proposal.base)),
@@ -1618,9 +1653,12 @@ async fn reject_proposal(
 /// and exactly one audit entry (IMP-31, C-03).
 async fn revert_revision(
     State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path((id, artifact)): Path<(String, String)>,
     Json(req): Json<RevertRevisionRequest>,
 ) -> Result<Json<Revision>, ServerError> {
+    enterprise::ensure_not_frozen(&s, &id).await?;
+    let _ = enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
     let Target { store, stamp, .. } = s.target(&id);
     revert_revision_store(&store, stamp, &id, &artifact, req).await
 }

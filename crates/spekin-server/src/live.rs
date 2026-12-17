@@ -209,9 +209,18 @@ fn map_planning_error(err: PlanningError) -> ServerError {
 /// A person accepts a draft: one new revision and exactly one audit entry, in one write.
 pub(crate) async fn accept_revision(
     State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
     Path((id, artifact)): Path<(String, String)>,
     Json(req): Json<AcceptArtifactRequest>,
 ) -> Result<Json<Revision>, ServerError> {
+    crate::enterprise::ensure_not_frozen(&s, &id).await?;
+    let actor = crate::enterprise::check_project_rbac(
+        &s,
+        &headers,
+        &id,
+        crate::enterprise::RbacRole::Reviewer,
+    )
+    .await?;
     let store = projects(&s)?;
     real_project(store, &id)?;
     let artifact = PlanningArtifact::from_id(&artifact).ok_or_else(|| {
@@ -227,9 +236,10 @@ pub(crate) async fn accept_revision(
         .await
         .map_err(map_store_error)?;
     let next = accept_artifact(current.as_ref(), &req).map_err(map_planning_error)?;
-    audit_event(
+    crate::audit_event_with_actor(
         &mut state,
-        stamp,
+        stamp.now,
+        actor.as_deref().unwrap_or(stamp.actor),
         AuditAction::Accept,
         artifact.id(),
         Some(next.label()),

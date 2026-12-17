@@ -251,6 +251,28 @@ async fn apply_workspace_bundle_rules(s: &AppState, project_id: &str, bundle: &m
         inject_bundle_file(bundle, "AGENTS.md", agents_md);
     }
 
+    let brand = crate::enterprise::current_brand(s).await;
+    if !brand.watermark.is_empty() || !brand.org_display_name.is_empty() {
+        let wm_body = format!(
+            "# Brand & Confidentiality Notice\n\n\
+             - Organisation: {}\n\
+             - Accent preset: `{}`\n\
+             - Watermark: {}\n",
+            if brand.org_display_name.is_empty() {
+                "Workspace"
+            } else {
+                &brand.org_display_name
+            },
+            brand.accent_preset,
+            if brand.watermark.is_empty() {
+                "INTERNAL WORKSPACE EXPORT"
+            } else {
+                &brand.watermark
+            },
+        );
+        inject_bundle_file(bundle, "BRAND_WATERMARK.md", wm_body);
+    }
+
     bundle.files.sort_by(|a, b| a.0.cmp(&b.0));
     bundle.view.files.sort_by(|a, b| a.path.cmp(&b.path));
 }
