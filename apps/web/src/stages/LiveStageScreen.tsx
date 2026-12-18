@@ -338,7 +338,7 @@ export function LiveContractsStage({
                   cls="ink"
                   does="Opens Specification to review and accept the spec"
                   feature="F642"
-                  onClick={() => navigate(base + '/spec?artifact=spec')}
+                  onClick={() => navigate(base + '/spec')}
                 />
                 <Btn
                   label="Open Planning"

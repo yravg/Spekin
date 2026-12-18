@@ -311,6 +311,8 @@ export function PrdDocumentCard({
   onAskChange,
   onBackToInterview,
   busy,
+  accepted,
+  onClose,
 }: {
   revision: number;
   decidedCount: number;
@@ -321,12 +323,15 @@ export function PrdDocumentCard({
   onAskChange: () => void;
   onBackToInterview: () => void;
   busy?: boolean;
+  /** Read-only view of an already-accepted PRD revision (no Accept action). */
+  accepted?: boolean;
+  onClose?: () => void;
 }) {
   return (
     <div className="rea-prd" data-feature="F668">
       <div className="rea-prdh">
         <b>prd.md</b>
-        <Pill tone="warn" label={`r${revision} · to accept`} />
+        <Pill tone={accepted ? 'ok' : 'warn'} label={accepted ? `r${revision} · accepted` : `r${revision} · to accept`} />
         <span>
           written from {decidedCount} {decidedCount === 1 ? 'decision' : 'decisions'} and {openCount} open{' '}
           {openCount === 1 ? 'question' : 'questions'} · saved in this project
@@ -342,33 +347,45 @@ export function PrdDocumentCard({
         </section>
       ))}
       <div className="rea-acts">
-        {busy ? (
-          <button type="button" className="sp-btn ink" disabled data-does="Accepting this PRD revision" data-feature="F668">
-            Accepting…
-          </button>
-        ) : (
+        {accepted ? (
           <Btn
-            label={`Accept PRD r${revision}`}
-            cls="ink"
-            icon="check"
-            does={`Accepts r${revision}: Planning becomes Ready and Specification gets a draft from it to review`}
+            label="Back to next steps"
+            cls="plain"
+            does="Returns to the Planning hand-off steps"
             feature="F668"
-            onClick={onAccept}
+            onClick={onClose ?? onBackToInterview}
           />
+        ) : (
+          <>
+            {busy ? (
+              <button type="button" className="sp-btn ink" disabled data-does="Accepting this PRD revision" data-feature="F668">
+                Accepting…
+              </button>
+            ) : (
+              <Btn
+                label={`Accept PRD r${revision}`}
+                cls="ink"
+                icon="check"
+                does={`Accepts r${revision}: Planning becomes Ready and Specification gets a draft from it to review`}
+                feature="F668"
+                onClick={onAccept}
+              />
+            )}
+            <Btn
+              label="Ask for a change"
+              does={`Puts the PRD into the chat as context; the change becomes r${revision + 1} for you to accept`}
+              feature="F668"
+              onClick={onAskChange}
+            />
+            <Btn
+              label="Back to the interview"
+              cls="plain"
+              does={`Reopens the interview at question ${nextQuestionNum}; the PRD is written again when you stop`}
+              feature="F668"
+              onClick={onBackToInterview}
+            />
+          </>
         )}
-        <Btn
-          label="Ask for a change"
-          does={`Puts the PRD into the chat as context; the change becomes r${revision + 1} for you to accept`}
-          feature="F668"
-          onClick={onAskChange}
-        />
-        <Btn
-          label="Back to the interview"
-          cls="plain"
-          does={`Reopens the interview at question ${nextQuestionNum}; the PRD is written again when you stop`}
-          feature="F668"
-          onClick={onBackToInterview}
-        />
       </div>
     </div>
   );
@@ -376,23 +393,43 @@ export function PrdDocumentCard({
 
 export function HandOffFlowCard({
   revision,
+  specAcceptedRevision,
   onReviewSpec,
   onOpenPrd,
+  onOpenContracts,
 }: {
   revision: number;
+  /** When set, Specification is accepted at this revision and step 03 becomes the next step. */
+  specAcceptedRevision?: number | null;
   onReviewSpec: () => void;
   onOpenPrd: () => void;
+  onOpenContracts?: () => void;
 }) {
+  const specDone = Boolean(specAcceptedRevision);
   const steps: [string, string, string, string, 'done' | 'now' | 'next'][] = [
     ['01', `PRD r${revision} accepted`, 'Planning is Ready. The PRD is the source for everything below.', 'done', 'done'],
+    specDone
+      ? [
+          '02',
+          `Spec r${specAcceptedRevision} accepted`,
+          'Specification is accepted and its requirements now drive stages 04 to 07.',
+          'done',
+          'done',
+        ]
+      : [
+          '02',
+          `Spec draft from PRD r${revision}`,
+          'Specification gets a draft spec with requirement ids, for you to review and accept.',
+          'to review',
+          'now',
+        ],
     [
-      '02',
-      `Spec draft from PRD r${revision}`,
-      'Specification gets a draft spec with requirement ids, for you to review and accept.',
-      'to review',
-      'now',
+      '03',
+      'Ticket breakdown',
+      'A proposal of tickets with acceptance criteria. No ticket exists before you accept it.',
+      specDone ? 'next' : 'waits',
+      specDone ? 'now' : 'next',
     ],
-    ['03', 'Ticket breakdown', 'A proposal of tickets with acceptance criteria. No ticket exists before you accept it.', 'waits', 'next'],
     ['04', 'Contracts per ticket', 'Each accepted ticket writes its contract and checks into 04 to 07 (S60).', 'waits', 'next'],
     ['05', 'Build, test, release', 'Evidence fills the stages; a version tag moves the project into Deployment.', 'waits', 'next'],
   ];
@@ -415,13 +452,31 @@ export function HandOffFlowCard({
         ))}
       </ol>
       <div className="rea-acts">
-        <Btn
-          label="Review the spec draft"
-          cls="ink"
-          does={`Opens 02 Specification on the draft made from PRD r${revision}`}
-          feature="F670"
-          onClick={onReviewSpec}
-        />
+        {specDone && onOpenContracts ? (
+          <>
+            <Btn
+              label="Open 04 Frontend contracts"
+              cls="ink"
+              does="Opens 04 Frontend to inspect and run the contracts derived from the accepted specification"
+              feature="F670"
+              onClick={onOpenContracts}
+            />
+            <Btn
+              label={`Open accepted spec r${specAcceptedRevision}`}
+              does={`Opens 02 Specification on accepted spec r${specAcceptedRevision}`}
+              feature="F670"
+              onClick={onReviewSpec}
+            />
+          </>
+        ) : (
+          <Btn
+            label="Review the spec draft"
+            cls="ink"
+            does={`Opens 02 Specification on the draft made from PRD r${revision}`}
+            feature="F670"
+            onClick={onReviewSpec}
+          />
+        )}
         <Btn
           label="Open the PRD"
           does={`Opens prd.md r${revision}, read-only, with its decisions`}

@@ -67,7 +67,7 @@ export function LiveExportScreen({
           <b>Export</b>
         </span>
         <span className="sp-fill" />
-        <Btn label="Back to the specification" sm cls="plain" does="Closes the export without building anything" feature="F521" onClick={() => navigate(base + 'spec?artifact=spec')} />
+        <Btn label="Back to the specification" sm cls="plain" does="Closes the export without building anything" feature="F521" onClick={() => navigate(base + 'spec')} />
         <Btn label="Hand off" sm icon="download" does="Opens the coding hand-off of the accepted frames, which is different from export" feature="F104" onClick={() => navigate(base + 'design?artifact=handoff')} />
       </div>
 

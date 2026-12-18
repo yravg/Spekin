@@ -6,6 +6,19 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { StageId } from '../data/source';
 import type { StageKind, StageReader, StageSourceInfo, StageView } from './stage-data';
 
+/** Native 02 Specification review state for PRD-interview projects. */
+export interface NativeSpecReview {
+  status: 'none' | 'draft' | 'accepted' | 'changed';
+  prdRevision: number | null;
+  acceptedRevision: number | null;
+  requirementCount: number;
+  busy: boolean;
+  error: string | null;
+  onAccept: () => void;
+  onOpenPlanning: () => void;
+  onOpenContracts?: () => void;
+}
+
 /** What the shared parts (Files tab, viewer, Readiness, Tasks, About) read from the layout. */
 export interface StageLayoutContext {
   kind: StageKind;
@@ -23,6 +36,8 @@ export interface StageLayoutContext {
   openBoard?: (path: string) => void;
   /** Returns a read-only raw URL for a file inside the project folder, if served. */
   rawUrl?: (path: string) => string;
+  /** Native project Specification draft/accept state (from PRD interview + accepted spec revision). */
+  specReview?: NativeSpecReview;
 }
 
 const Ctx = createContext<StageLayoutContext | null>(null);
