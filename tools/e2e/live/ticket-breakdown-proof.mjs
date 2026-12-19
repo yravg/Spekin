@@ -56,6 +56,18 @@ async function api(path, init = {}) {
 
 // 1. Seed a real project through the live API up to an unaccepted breakdown proposal.
 {
+  // The project must exist in the engine as well: the app shell resolves a project through the
+  // engine, so a Spekin-only record renders "This page does not exist".
+  const odRes = await api('/od/api/projects', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: PROJECT_ID,
+      name: 'Harbour Ops',
+      pendingPrompt: 'Daily berth schedule for harbour pilots',
+    }),
+  });
+  ok(odRes.status === 200, `API created the project in the engine (${odRes.status})`);
+
   const initRes = await api(`/api/projects/${PROJECT_ID}/init`, {
     method: 'POST',
     body: JSON.stringify({ name: 'Harbour Ops', idea: 'Daily berth schedule for harbour pilots' }),
@@ -119,8 +131,8 @@ const browser = await chromium.launch();
   };
 
   await page.goto(`${BASE}/p/${PROJECT_ID}/planning?artifact=tickets`);
-  await page.waitForSelector('[data-feature="F746"]', { timeout: 15000 });
-  const proposalText = await page.locator('[data-feature="F746"]').innerText();
+  await page.waitForSelector('div.rea[data-feature="F746"]', { timeout: 15000 });
+  const proposalText = await page.locator('div.rea[data-feature="F746"]').innerText();
   ok(proposalText.includes('from spec r1'), 'breakdown header shows "from spec r1"');
   ok(proposalText.includes('4 tickets'), 'breakdown header shows "4 tickets"');
   ok(proposalText.includes('Daily berth schedule view'), 'proposal lists T-01 title');
@@ -133,13 +145,13 @@ const browser = await chromium.launch();
   await acceptBtn.click();
   await page.waitForSelector('[data-feature="F749"]', { timeout: 15000 });
 
-  const acceptedText = await page.locator('[data-feature="F746"]').innerText();
+  const acceptedText = await page.locator('div.rea[data-feature="F746"]').innerText();
   ok(acceptedText.includes('r1 · accepted'), 'accepted header shows r1 · accepted');
   ok(acceptedText.includes('C-01'), 'accepted ticket shows contract C-01');
   await checkOverflow('desktop /planning?artifact=tickets (accepted)');
 
   // Open 04 Frontend contracts via the contract link.
-  await page.locator('[data-feature="F749"] a').first().click();
+  await page.getByRole('button', { name: 'Open 04 Frontend contracts' }).first().click();
   await page.waitForURL(new RegExp(`/p/${PROJECT_ID}/frontend`), { timeout: 10000 });
   await page.waitForTimeout(500);
   const feText = await page.locator('body').innerText();
@@ -150,7 +162,7 @@ const browser = await chromium.launch();
   const openTicketsBtn = page.locator('button:has-text("Open tickets"), a:has-text("Open tickets")').first();
   if (await openTicketsBtn.isVisible().catch(() => false)) {
     await openTicketsBtn.click();
-    await page.waitForSelector('[data-feature="F746"]', { timeout: 10000 });
+    await page.waitForSelector('div.rea[data-feature="F746"]', { timeout: 10000 });
     ok(page.url().includes('artifact=tickets'), '"Open tickets" from 04 Frontend lands on /planning?artifact=tickets');
   }
 
@@ -175,9 +187,8 @@ const browser = await chromium.launch();
     ok(sw <= w + 1, `0 sideways overflow on ${where} (${sw} <= ${w})`);
   };
 
-  await page.goto(`${BASE}/p/${PROJECT_ID}/planning`);
-  await page.waitForSelector('.rea-ptabs', { timeout: 15000 });
-  await page.locator('.rea-ptabs button', { hasText: 'Tickets' }).click();
+  // The phone opens the Tickets tab directly through the route (?artifact=).
+  await page.goto(`${BASE}/p/${PROJECT_ID}/planning?artifact=tickets`);
   await page.waitForSelector('button.rea-prow', { timeout: 15000 });
 
   const tabText = await page.locator('body').innerText();
