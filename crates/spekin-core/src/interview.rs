@@ -254,17 +254,37 @@ const QUESTION_BANK: [(&str, &str, &str, [&str; 2]); 12] = [
     ),
 ];
 
+const BOOKING_RECOMMENDED: [&str; 12] = [
+    "Customers booking time slots on mobile first; venue owners and staff managing schedules and revenue.",
+    "Real time: slot availability, holds, bookings and payments update immediately across customers and staff.",
+    "Flag expired payment holds (15 min), slot clashes, maintenance blocks, repeated no-shows and pending refunds.",
+    "Automatic refunds below threshold; the venue owner signs off larger refunds, price changes and manual blocks.",
+    "CSV and XLSX for filtered booking, member and revenue reports, plus PDF receipts for customers.",
+    "Customers sign in with mobile number and WhatsApp/SMS OTP; owners and staff sign in with e-mail and password.",
+    "Owners configure venues, courts/rooms, opening hours and prices in the app, with optional CSV member import.",
+    "Append-only history on every booking recording bookings, payments, cancellations, refunds and who made them.",
+    "Full customer booking, payment and cancellation flow at 390 px mobile width; owner schedule view on phone.",
+    "Booking confirmations via WhatsApp/SMS and payment gateway webhooks for QRIS/e-wallet/card callbacks.",
+    "Multi-branch franchise accounting, native iOS/Android store builds (mobile web first), and loyalty points.",
+    "One real pilot venue live: a customer books and pays on a phone, owner sees it on the dashboard, all checks pass.",
+];
+
 /// Pick the next interview question (1..=12), or `None` once all 12 have been answered/skipped.
 pub fn next_question_for(
     _idea: &str,
-    _domain: Option<ProjectDomain>,
+    domain: Option<ProjectDomain>,
     answers: &[InterviewAnswer],
 ) -> Option<InterviewQuestion> {
     let idx = answers.len();
     if idx >= MAX_INTERVIEW_QUESTIONS {
         return None;
     }
-    let (topic, question, recommended, alts) = QUESTION_BANK[idx];
+    let (topic, question, default_rec, alts) = QUESTION_BANK[idx];
+    let recommended = if domain == Some(ProjectDomain::Booking) {
+        BOOKING_RECOMMENDED[idx]
+    } else {
+        default_rec
+    };
     let n = (idx + 1) as u32;
     Some(InterviewQuestion {
         id: format!("Q-{n:02}"),

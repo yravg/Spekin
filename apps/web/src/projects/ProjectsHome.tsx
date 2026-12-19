@@ -341,13 +341,20 @@ export function SwitchPalette(props: {
 }
 
 export type CreateDomain = 'dashboard' | 'engineering' | 'control' | 'finance';
+export type LiveDomain = CreateDomain | 'booking';
 
-// The four domain choices (R-ONB-1, C-01), as DOMAINS in boards-intake.mjs: create dialog, first-run cards and Home chips.
+// The four domain choices (R-ONB-1, C-01), as DOMAINS in boards-intake.mjs: sample S27 create dialog, first-run cards and Home chips.
 export const DOMAINS: { id: CreateDomain; icon: 'grid' | 'layers' | 'flag' | 'db'; name: string; sub: string; go: string }[] = [
   { id: 'dashboard', icon: 'grid', name: 'Dashboard', sub: 'Reports and KPIs from your own data', go: 'Start a dashboard' },
   { id: 'engineering', icon: 'layers', name: 'Engineering', sub: 'Drawings, models and IFC (CAD/BIM)', go: 'Start in Engineering' },
   { id: 'control', icon: 'flag', name: 'Project control', sub: 'Schedule, cost, progress and EAC', go: 'Start in Project control' },
   { id: 'finance', icon: 'db', name: 'Finance and stock', sub: 'Budgets, invoices and stock levels', go: 'Start in Finance and stock' },
+];
+
+// Live New-project domain picker choices: adds Consumer booking alongside the four enterprise domains.
+export const LIVE_DOMAINS: { id: LiveDomain; icon: 'grid' | 'layers' | 'flag' | 'db' | 'clock'; name: string; sub: string; go: string }[] = [
+  ...DOMAINS,
+  { id: 'booking', icon: 'clock', name: 'Consumer booking', sub: 'Bookings, schedules, payments and customer portals', go: 'Start in Consumer booking' },
 ];
 
 // Mirrors boards-intake.mjs createModal (S27:create, C-01).

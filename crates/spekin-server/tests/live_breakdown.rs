@@ -288,3 +288,105 @@ async fn breakdown_propose_accept_contracts_stages_refusal_and_restart() {
         Some("T-01")
     );
 }
+
+#[tokio::test]
+async fn booking_domain_and_stale_breakdown_proposal_refusal() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let app = router(state_for(tmp.path()));
+
+    // Init a Consumer booking project ("booking" domain).
+    let (st, created) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/init",
+        Some(json!({
+            "name": "Court Booker",
+            "domain": "booking",
+            "idea": "Hourly court booking with 15-minute holds, QRIS payments, and club schedule controls"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(created["record"]["domain"], "booking");
+
+    // Accept spec r1 -> propose r1 -> accept r1 -> accept spec r2 -> propose r2.
+    let (st, _) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/revisions/spec/accept",
+        Some(json!({ "base": 0, "content": SPEC_MD })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/breakdown/propose",
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/breakdown/accept",
+        Some(json!({ "revision": 1 })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let spec_v2 = format!("{SPEC_MD}\n## R-05: Refund rules\nAutomatic refund under cap.\n");
+    let (st, _) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/revisions/spec/accept",
+        Some(json!({ "base": 1, "content": spec_v2 })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, prop2) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/breakdown/propose",
+        None,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(prop2["proposal"]["revision"], 2);
+
+    // Accepting stale revision 1 while proposal is at revision 2 must fail with 409 stale_proposal.
+    let (st, stale_err) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/breakdown/accept",
+        Some(json!({ "revision": 1 })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    assert_eq!(stale_err["code"], "stale_proposal");
+
+    // Accepting current revision 2 succeeds, and a second accept of revision 2 fails with 409 already_accepted.
+    let (st, acc2) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/breakdown/accept",
+        Some(json!({ "revision": 2 })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(acc2["accepted"]["revision"], 2);
+    assert_eq!(acc2["tickets"].as_array().unwrap().len(), 5);
+
+    let (st, dup_err) = call(
+        &app,
+        Method::POST,
+        "/api/projects/court-booker/breakdown/accept",
+        Some(json!({ "revision": 2 })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    assert_eq!(dup_err["code"], "already_accepted");
+}

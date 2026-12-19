@@ -175,10 +175,10 @@ try {
     check(g.scrollWidth <= g.innerWidth + 2, where + ' has no sideways scroll at 1440x900 ' + JSON.stringify(g));
   };
 
-  // 1. An empty data folder: S27 offers the four domain choices.
+  // 1. An empty data folder: S27 offers the domain choices (including Consumer booking).
   await goHome();
   check((await page.locator('.int-first h1').textContent()) === 'Start your first project', 'an empty install shows the first-project start');
-  check((await page.locator('.int-sc b').allTextContents()).join('|') === 'Dashboard|Engineering|Project control|Finance and stock', 'with the four domain choices');
+  check((await page.locator('.int-sc b').allTextContents()).join('|') === 'Dashboard|Engineering|Project control|Finance and stock|Consumer booking', 'with the five domain choices');
   await noSample('the empty home');
   await noSideways('the empty home');
   await page.screenshot({ path: join(OUT, 'od-a2-first.png') });

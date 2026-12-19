@@ -8,7 +8,7 @@ import { IntakeIcon } from './IntakeIcon';
 import { sampleData } from '../data/source';
 import { liveLinks, type LinkedFolder, type LinkedFolders } from '../data/links';
 import { LinkedCard, LinkedStrip, LinkFolderDialog } from './LinkFolder';
-import { DOMAINS, IntakeBtn, IntakeIconBtn, ProjectCard, ProjectThumb, type CreateDomain } from './ProjectsHome';
+import { LIVE_DOMAINS, IntakeBtn, IntakeIconBtn, ProjectCard, ProjectThumb, type LiveDomain } from './ProjectsHome';
 import { STAGE_NAMES, StageProgress } from './StageProgress';
 import {
   applyDomainStarter,
@@ -36,7 +36,7 @@ const ideaLength = (idea: string) => [...idea.trim()].length;
 const ideaFits = (idea: string) => ideaLength(idea) >= IDEA_MIN && ideaLength(idea) <= IDEA_MAX;
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const domainName = (p: LiveProject) => DOMAINS.find((d) => d.id === p.domain)?.name ?? 'No domain chosen';
+const domainName = (p: LiveProject) => LIVE_DOMAINS.find((d) => d.id === p.domain)?.name ?? 'No domain chosen';
 
 const STATUS_FILTERS: { id: ProjectStatusFilter; label: string }[] = [
   { id: 'all', label: 'All statuses' },
@@ -161,7 +161,7 @@ export function LiveProjectsHome({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<{ title: string; detail: string } | null>(null);
   const [dialog, setDialog] = useState(asked.dialog === 'new');
-  const [domain, setDomain] = useState<CreateDomain | null>(null);
+  const [domain, setDomain] = useState<LiveDomain | null>(null);
   const [idea, setIdea] = useState('');
   const [attachments, setAttachments] = useState<PromptAttachment[]>([]);
   const [creating, setCreating] = useState(false);
@@ -178,7 +178,7 @@ export function LiveProjectsHome({
   const [relinkError, setRelinkError] = useState<string | null>(null);
   // P1.5 Search & Filtering state
   const [searchQuery, setSearchQuery] = useState('');
-  const [domainFilter, setDomainFilter] = useState<CreateDomain | 'all'>('all');
+  const [domainFilter, setDomainFilter] = useState<LiveDomain | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>('all');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -333,7 +333,7 @@ export function LiveProjectsHome({
     });
   }
 
-  function pickDomainChip(next: CreateDomain) {
+  function pickDomainChip(next: LiveDomain) {
     setDomain(next);
     setIdea((cur) => applyDomainStarter(cur, next));
   }
@@ -505,7 +505,7 @@ export function LiveProjectsHome({
   const domainChips = (
     <div className="int-chips" data-feature="F742">
       <span className="lb">Start from</span>
-      {DOMAINS.map((d) => (
+      {LIVE_DOMAINS.map((d) => (
         <button
           key={d.id}
           type="button"
@@ -521,7 +521,7 @@ export function LiveProjectsHome({
       ))}
       {domain ? (
         <span className="int-chip-sel" data-selected-domain={domain}>
-          Selected: {DOMAINS.find((d) => d.id === domain)?.name}
+          Selected: {LIVE_DOMAINS.find((d) => d.id === domain)?.name}
         </span>
       ) : null}
     </div>
@@ -547,10 +547,10 @@ export function LiveProjectsHome({
           className="int-sselect"
           aria-label="Filter by domain"
           value={domainFilter}
-          onChange={(e) => setDomainFilter(e.target.value as CreateDomain | 'all')}
+          onChange={(e) => setDomainFilter(e.target.value as LiveDomain | 'all')}
         >
           <option value="all">All domains</option>
-          {DOMAINS.map((d) => (
+          {LIVE_DOMAINS.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
             </option>
@@ -811,7 +811,7 @@ export function LiveProjectsHome({
                 <h1 className="int-h1">Start your first project</h1>
                 <p className="int-sub">Pick what it is for, then describe what you want to build.</p>
                 <div className="int-st3 d4">
-                  {DOMAINS.map((d) => (
+                  {LIVE_DOMAINS.map((d) => (
                     <button
                       key={d.id}
                       type="button"
@@ -1128,7 +1128,7 @@ export function LiveProjectsHome({
                   What is it for?<span>Kept with the project</span>
                 </div>
                 <div className="int-rcs d4" role="radiogroup" aria-label="What is it for">
-                  {DOMAINS.map((d) => (
+                  {LIVE_DOMAINS.map((d) => (
                     <button
                       key={d.id}
                       type="button"

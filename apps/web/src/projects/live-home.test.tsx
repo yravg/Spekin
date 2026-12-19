@@ -163,11 +163,17 @@ describe('S27 Projects home, live (OD-A2)', () => {
     expect(text()).toContain('0 of 8 ready');
   });
 
-  it('starts with the four domain choices when there is no project, and creates one from the idea', async () => {
+  it('starts with the five live domain choices (including Consumer booking) when there is no project, and creates one from the idea', async () => {
     const projects = fake({ live: [], deleted: [] });
     await draw(projects);
     expect(text()).toContain('Start your first project');
-    expect(all('.int-sc b').map((b) => b.textContent)).toEqual(['Dashboard', 'Engineering', 'Project control', 'Finance and stock']);
+    expect(all('.int-sc b').map((b) => b.textContent)).toEqual([
+      'Dashboard',
+      'Engineering',
+      'Project control',
+      'Finance and stock',
+      'Consumer booking',
+    ]);
     expect(ownText()).not.toMatch(NO_SAMPLE);
     expect(demos()).toEqual(DEMO_NAMES);
 
@@ -185,6 +191,23 @@ describe('S27 Projects home, live (OD-A2)', () => {
     expect(container.querySelector('[data-where]')?.textContent).toBe('/p/made-1/planning');
     // The dialog creates only: "Creating it costs no credits".
     expect(takeAutoSend('made-1')).toBe(false);
+  });
+
+  it('creates a Consumer booking project when the booking domain chip is chosen', async () => {
+    const projects = fake({ live: [project('a', 'Yard', 1)], deleted: [] });
+    await draw(projects);
+    await click(all('.int-chip').find((c) => c.textContent === 'Consumer booking'));
+    await type('Court booking with hourly availability, 15-minute holds and instant payment.');
+    await click(button('Start'));
+    expect(all('.int-rc[aria-checked="true"]').map((b) => b.textContent)).toEqual([
+      expect.stringContaining('Consumer booking'),
+    ]);
+    await click(createBtn());
+    expect(projects.create).toHaveBeenCalledWith(
+      'booking',
+      'Court booking with hourly availability, 15-minute holds and instant payment.',
+    );
+    expect(container.querySelector('[data-where]')?.textContent).toBe('/p/made-1/planning');
   });
 
   it('one door (audit F-06): Start opens New project with the idea filled in; it creates there and opens Planning', async () => {

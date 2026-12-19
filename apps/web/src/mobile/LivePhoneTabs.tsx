@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
-import type { BreakdownView, Contract, PlanningArtifact, TicketLane } from '@spekin/contracts';
+import type { AcceptedArtifact, BreakdownView, Contract, PlanningArtifact, TicketLane } from '@spekin/contracts';
 import { acceptBreakdown, fetchBreakdown, fetchContracts } from '../data/api';
 import { liveBundle } from '../delivery/live-bundle';
 import type { LiveBundle } from '../delivery/live-bundle';
@@ -65,8 +65,11 @@ export function LivePhoneTabs(props: {
   stages: PhoneStageRow[];
   planning: LivePlanning;
   bundle?: LiveBundle;
+  acceptedSpecFallback?: AcceptedArtifact | null;
+  specDraftFallback?: string | null;
+  onStagesChanged?: () => void;
 }) {
-  const { projectId, projectName, stage, tab, stages, planning } = props;
+  const { projectId, projectName, stage, tab, stages, planning, acceptedSpecFallback, specDraftFallback, onStagesChanged } = props;
   const navigate = useNavigate();
   const plan = useSyncExternalStore(planning.subscribe, planning.state, planning.state);
   const [bundle] = useState(() => props.bundle ?? liveBundle(projectId, 'export'));
@@ -79,6 +82,10 @@ export function LivePhoneTabs(props: {
   const [ticketsError, setTicketsError] = useState<string | null>(null);
   const [openTicket, setOpenTicket] = useState<string | null>(null);
   const [acceptBusy, setAcceptBusy] = useState(false);
+
+  useEffect(() => {
+    void planning.load();
+  }, [planning]);
 
   useEffect(() => {
     if (tab === 'Export') void bundle.load();
@@ -116,6 +123,8 @@ export function LivePhoneTabs(props: {
   };
   const switchStage = (id: StageId) => {
     const kept = id === 'planning' || id === 'spec' ? lastPhoneTab(projectId, id) : null;
+    void planning.load();
+    onStagesChanged?.();
     navigate(base + (kept ?? id));
   };
 
@@ -128,7 +137,8 @@ export function LivePhoneTabs(props: {
       setBreakdown(next);
       const cr = await fetchContracts(projectId).catch(() => null);
       setContracts(cr?.contracts ?? []);
-      void planning.load();
+      await planning.load();
+      onStagesChanged?.();
     } catch (err) {
       setTicketsError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -254,10 +264,11 @@ export function LivePhoneTabs(props: {
     }
     const artifact = FILE[tab];
     if (!artifact) return null;
-    if (plan.at === 'loading') return <PhoneLoading title={tab} />;
-    const accepted = plan.accepted[artifact];
+    const accepted = plan.accepted[artifact] ?? (artifact === 'spec' ? (acceptedSpecFallback ?? undefined) : undefined);
     const draft = plan.drafts[artifact];
-    const text = draft?.text ?? accepted?.content ?? '';
+    const fallbackText = artifact === 'spec' && !draft && !accepted ? (specDraftFallback ?? '') : '';
+    const text = draft?.text ?? accepted?.content ?? fallbackText;
+    if (plan.at === 'loading' && !text) return <PhoneLoading title={tab} />;
     if (!text) {
       if (plan.at === 'failed')
         return <PhoneState error title={'Could not load ' + tab} text="The Spekin server did not answer. Nothing was changed." action={<Btn label="Try again" cls="ink" icon="history" does={'Loads the ' + tab.toLowerCase() + ' again'} feature="F652" onClick={() => void planning.load()} />} />;

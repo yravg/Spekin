@@ -2,12 +2,12 @@ import type { StageTone } from '@spekin/contracts';
 import type { LinkedFolder } from '../data/links';
 import type { LiveProject } from '../data/live';
 import type { SampleIntakeProject } from '../data/source';
-import { DOMAINS, type CreateDomain } from './ProjectsHome';
+import { LIVE_DOMAINS, type LiveDomain } from './ProjectsHome';
 import { STAGE_NAMES, summaryDotTone } from './StageProgress';
 
 export const IDEA_MAX = 4000;
 
-export const STARTER_PROMPTS: Record<CreateDomain, string> = {
+export const STARTER_PROMPTS: Record<LiveDomain, string> = {
   dashboard:
     'Build an executive KPI dashboard with real-time variance cards, filterable tables, and drill-down trend charts from our operational data.',
   engineering:
@@ -16,12 +16,14 @@ export const STARTER_PROMPTS: Record<CreateDomain, string> = {
     'Build a project control workspace tracking schedule milestones, cost variance, progress S-curves, and EAC forecasts by work package.',
   finance:
     'Build a finance and stock workspace managing budgets, purchase orders, invoice approvals, and inventory reorder alerts.',
+  booking:
+    'Build a consumer booking app with real-time venue and slot availability, hourly reservations, mobile OTP sign-in, instant payments, and an operator dashboard.',
 };
 
 const STARTER_SET = new Set<string>(Object.values(STARTER_PROMPTS));
 
 /** Applies a domain starter prompt only when the box is empty or holds another unmodified starter. */
-export function applyDomainStarter(currentIdea: string, nextDomain: CreateDomain): string {
+export function applyDomainStarter(currentIdea: string, nextDomain: LiveDomain): string {
   const trimmed = currentIdea.trim();
   if (!trimmed || STARTER_SET.has(trimmed)) {
     return STARTER_PROMPTS[nextDomain];
@@ -91,7 +93,7 @@ export type ProjectStatusFilter = 'all' | 'progress' | 'ready' | 'not_started' |
 export function matchesProjectFilter(
   item: UnifiedProjectItem,
   query: string,
-  domainFilter: CreateDomain | 'all',
+  domainFilter: LiveDomain | 'all',
   statusFilter: ProjectStatusFilter,
 ): boolean {
   if (domainFilter !== 'all') {
@@ -112,7 +114,7 @@ export function matchesProjectFilter(
   const q = query.trim().toLowerCase();
   if (!q) return true;
   if (item.kind === 'live') {
-    const dom = DOMAINS.find((d) => d.id === item.project.domain)?.name ?? '';
+    const dom = LIVE_DOMAINS.find((d) => d.id === item.project.domain)?.name ?? '';
     const hay = `${item.name} ${item.project.idea} ${dom} ${item.tone}`.toLowerCase();
     return hay.includes(q);
   }
@@ -124,18 +126,19 @@ export function matchesProjectFilter(
 export function matchesDemoFilter(
   demo: SampleIntakeProject,
   query: string,
-  domainFilter: CreateDomain | 'all',
+  domainFilter: LiveDomain | 'all',
   statusFilter: ProjectStatusFilter,
 ): boolean {
   const tone = summaryDotTone(demo.stages);
   if (domainFilter !== 'all') {
-    const dom = DOMAINS.find((d) => d.id === domainFilter);
+    const dom = LIVE_DOMAINS.find((d) => d.id === domainFilter);
     const domainHay = `${demo.name} ${demo.idea} ${demo.now} ${demo.at}`.toLowerCase();
-    const keywords: Record<CreateDomain, string[]> = {
+    const keywords: Record<LiveDomain, string[]> = {
       dashboard: ['dashboard', 'kpi', 'report', 'metric', 'board', 'analytics'],
       engineering: ['engineering', 'yard', 'permit', 'inspection', 'vessel', 'plant', 'marine', 'design', 'maintenance'],
       control: ['control', 'schedule', 'tracking', 'dispatch', 'project', 'milestone', 'site', 'operations'],
       finance: ['finance', 'stock', 'invoice', 'cost', 'budget', 'order', 'inventory', 'billing', 'pay'],
+      booking: ['booking', 'appointment', 'clinic', 'reservation', 'slot', 'court', 'rental', 'patient', 'customer'],
     };
     const tokens = [dom?.name.toLowerCase() ?? '', ...(keywords[domainFilter] ?? [])].filter(Boolean);
     if (!tokens.some((kw) => domainHay.includes(kw))) return false;

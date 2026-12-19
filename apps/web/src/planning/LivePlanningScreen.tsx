@@ -1,14 +1,14 @@
 import { FilesTab, StagePartTab } from '../stage-layout/FilesTab';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import type { PlanningArtifact } from '@spekin/contracts';
+import type { AcceptedArtifact, PlanningArtifact } from '@spekin/contracts';
 import type { LiveChat } from '../data/chat';
 import type { LiveProject } from '../data/live';
-import { DOMAINS } from '../projects/ProjectsHome';
+import { LIVE_DOMAINS } from '../projects/ProjectsHome';
 import { LiveRunChat } from '../shell/LiveChatParts';
 import { Btn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
-import { ARTIFACTS, draftState, type LivePlanning, type PlanningState } from './live-planning';
+import { ARTIFACTS, draftState, type DraftState, type LivePlanning, type PlanningState } from './live-planning';
 import { changePrompt, isAnswersPrompt, parseInterview, revisePrompt, startPrompt, type ChangedAnswer, type PlanningBrief } from './live-prompts';
 import { Markdown } from './Markdown';
 
@@ -18,13 +18,11 @@ import { Markdown } from './Markdown';
 
 const changedWords = (n: number) => n + (n === 1 ? ' changed answer' : ' changed answers');
 
-function status(state: PlanningState, artifact: PlanningArtifact): ['mute' | 'warn' | 'ok', string] {
-  const n = state.accepted[artifact]?.n;
-  const kind = draftState(state, artifact);
+function statusFor(kind: DraftState, acceptedRev: number | undefined): ['mute' | 'warn' | 'ok', string] {
   if (kind === 'missing') return ['mute', 'Not written'];
   if (kind === 'draft') return ['warn', 'Draft'];
-  if (kind === 'accepted') return ['ok', 'Accepted r' + n];
-  return ['warn', 'Draft changed since r' + n];
+  if (kind === 'accepted') return ['ok', 'Accepted r' + acceptedRev];
+  return ['warn', 'Draft changed since r' + acceptedRev];
 }
 
 function Interview({ text, edits, onAnswer }: { text: string; edits: PlanningState['edits']; onAnswer: (id: string, value: string, proposed: string) => void }) {
@@ -66,6 +64,9 @@ export function LivePlanningScreen({
   planning,
   artifact,
   banner,
+  acceptedFallback,
+  draftFallback,
+  onAcceptFallbackDraft,
 }: {
   project: LiveProject;
   chat: LiveChat;
@@ -73,6 +74,12 @@ export function LivePlanningScreen({
   artifact: PlanningArtifact;
   /** The shell's own banner for the work area (stage readiness). */
   banner?: ReactNode;
+  /** Accepted revision from the project store (prevents `?artifact=spec` from showing "Not written spec.md" against an accepted revision). */
+  acceptedFallback?: AcceptedArtifact | null;
+  /** Specification draft compiled from an accepted PRD when no OpenDesign `spec.md` draft exists. */
+  draftFallback?: string | null;
+  /** Accepts `draftFallback` as the next spec revision when clicked from `?artifact=spec`. */
+  onAcceptFallbackDraft?: () => void;
 }) {
   const talk = useSyncExternalStore(chat.subscribe, chat.state, chat.state);
   const state = useSyncExternalStore(planning.subscribe, planning.state, planning.state);
@@ -83,16 +90,37 @@ export function LivePlanningScreen({
 
   const base = '/p/' + encodeURIComponent(project.id) + '/';
   const here = ARTIFACTS.find((a) => a.id === artifact)!;
-  const brief: PlanningBrief = { idea: project.idea, domain: DOMAINS.find((d) => d.id === project.domain)?.name ?? null };
+  const brief: PlanningBrief = { idea: project.idea, domain: LIVE_DOMAINS.find((d) => d.id === project.domain)?.name ?? null };
   const busy = state.running || talk.run !== null;
   const ready = state.at === 'ready';
-  const written = ARTIFACTS.filter((a) => state.drafts[a.id] || state.accepted[a.id]);
-  const text = state.drafts[artifact]?.text ?? state.accepted[artifact]?.content;
-  const [tone, words] = status(state, artifact);
-  const kind = draftState(state, artifact);
+  const effectiveAccepted = state.accepted[artifact] ?? (artifact === 'spec' ? (acceptedFallback ?? undefined) : undefined);
+  const engineDraft = state.drafts[artifact];
+  const fallbackDraftText =
+    artifact === 'spec' && !engineDraft && draftFallback
+      ? !effectiveAccepted || draftFallback.trim() !== effectiveAccepted.content.trim()
+        ? draftFallback
+        : undefined
+      : undefined;
+  const effectiveState: Pick<PlanningState, 'drafts' | 'accepted'> = {
+    drafts: {
+      ...state.drafts,
+      ...(artifact === 'spec' && fallbackDraftText
+        ? { spec: { text: fallbackDraftText, mtime: 0, size: fallbackDraftText.length } }
+        : {}),
+    },
+    accepted: {
+      ...state.accepted,
+      ...(artifact === 'spec' && effectiveAccepted ? { spec: effectiveAccepted } : {}),
+    },
+  };
+  const written = ARTIFACTS.filter((a) => effectiveState.drafts[a.id] || effectiveState.accepted[a.id]);
+  const text = engineDraft?.text ?? fallbackDraftText ?? effectiveAccepted?.content;
+  const kind = draftState(effectiveState, artifact);
+  const [tone, words] = statusFor(kind, effectiveAccepted?.n);
   const changed = changedAnswers(state);
   const unsent = artifact === 'interview' && changed.length > 0;
-  const accepted = state.accepted[artifact];
+  const accepted = effectiveAccepted;
+  const hasAcceptableDraft = Boolean((engineDraft || (fallbackDraftText && onAcceptFallbackDraft)) && kind !== 'accepted');
   const requirements = artifact === 'spec' && text ? new Set(text.match(/^#{2,4}\s+R-\d+\b/gm)?.map((m) => m.replace(/^#+\s+/, ''))).size : 0;
 
   const models = () => navigate(base + 'usage');
@@ -152,11 +180,11 @@ export function LivePlanningScreen({
         ) : null}
         <div className="sp-work">
           <div className="sp-doc ap-live-doc">
-            {state.at === 'loading' ? (
+            {state.at === 'loading' && text === undefined ? (
               <p className="ap-live-wait" role="status">
                 Reading the planning files…
               </p>
-            ) : state.at === 'failed' ? (
+            ) : state.at === 'failed' && text === undefined ? (
               <>
                 <p role="alert">The planning of this project could not be read: {state.failure} Check that npm run app is still running.</p>
                 <div className="ap-live-actions">
@@ -173,14 +201,17 @@ export function LivePlanningScreen({
                 {text !== undefined ? (
                   <>
                     <div className="ap-live-actions">
-                      {state.drafts[artifact] && kind !== 'accepted' ? (
+                      {hasAcceptableDraft ? (
                         <button
                           type="button"
                           className="sp-btn ink"
                           disabled={busy || unsent || state.accepting !== null}
                           data-does={'Accepts ' + here.file + ' exactly as shown and records it as ' + 'r' + ((accepted?.n ?? 0) + 1)}
                           data-feature="F432"
-                          onClick={() => void planning.accept(artifact)}
+                          onClick={() => {
+                            if (engineDraft) void planning.accept(artifact);
+                            else onAcceptFallbackDraft?.();
+                          }}
                         >
                           {accepted ? 'Accept as r' + (accepted.n + 1) : 'Accept draft'}
                         </button>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
-import { DOMAINS, type CreateDomain } from '../projects/ProjectsHome';
+import { LIVE_DOMAINS, type LiveDomain } from '../projects/ProjectsHome';
 import type { LiveProject } from '../data/live';
 import { DeviceIcon } from './DeviceIcon';
 import type { MobileTier } from './LiveMobileShell';
@@ -25,12 +25,12 @@ export interface MobileHomeProps {
   ideaCount: string;
   canCreate: boolean;
   /** Null until the person picks one: no domain is chosen for them (audit F-06). */
-  domain: CreateDomain | null;
+  domain: LiveDomain | null;
   dialog: boolean;
   menu: string | null;
   ideaBox: (rows: number, run?: boolean) => ReactNode;
   domainName: (p: LiveProject) => string;
-  onDomain: (domain: CreateDomain) => void;
+  onDomain: (domain: LiveDomain) => void;
   onDialog: (open: boolean) => void;
   onMenu: (id: string | null) => void;
   onShowDeleted: (show: boolean) => void;
@@ -53,7 +53,7 @@ export function LiveMobileHome(p: MobileHomeProps) {
   );
   const domains = (
     <div className="ap-t01-row" role="radiogroup" aria-label="What is it for" data-feature="F123">
-      {DOMAINS.map((d) => (
+      {LIVE_DOMAINS.map((d) => (
         <button key={d.id} type="button" role="radio" aria-checked={p.domain === d.id} className="mod-chb" data-does={'Sets the domain of the new project to ' + d.name} data-feature="F123" onClick={() => p.onDomain(d.id)}>
           <Icon name={d.icon} size={16} />
           {d.name}

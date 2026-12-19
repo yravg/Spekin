@@ -25,7 +25,7 @@ const DERIVED_NAME_CHARS: usize = 40;
 /// Words the API routes already use under `/api/projects/`.
 const RESERVED_IDS: [&str; 3] = ["check", "deleted", "new"];
 
-/// The four domain choices of the S27 create flow (F130).
+/// The domain choices of the create flow (F130), including consumer booking apps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
@@ -34,16 +34,18 @@ pub enum ProjectDomain {
     Engineering,
     Control,
     Finance,
+    Booking,
 }
 
 impl ProjectDomain {
-    /// The words the S27 choice cards use.
+    /// The words the choice cards use.
     pub const fn label(self) -> &'static str {
         match self {
             ProjectDomain::Dashboard => "Dashboard",
             ProjectDomain::Engineering => "Engineering",
             ProjectDomain::Control => "Project control",
             ProjectDomain::Finance => "Finance and stock",
+            ProjectDomain::Booking => "Consumer booking",
         }
     }
 }

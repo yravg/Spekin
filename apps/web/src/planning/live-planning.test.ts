@@ -165,4 +165,16 @@ describe('live planning (OD-A7)', () => {
     await planning.load();
     expect(planning.state().at).toBe('ready');
   });
+
+  it('re-fetches server stages and accepted artifacts on subsequent load() calls after a clean first load', async () => {
+    const { planning, server } = planningWith();
+    await planning.load();
+    expect(planning.state().accepted.spec).toBeUndefined();
+    const initialReports = server.reports.length;
+
+    server.accepted.push({ artifact: 'spec', n: 1, content: '# Spec\n\n## R-01: Court grid\n' });
+    await planning.load();
+    expect(planning.state().accepted.spec).toMatchObject({ artifact: 'spec', n: 1 });
+    expect(server.reports.length).toBeGreaterThan(initialReports);
+  });
 });

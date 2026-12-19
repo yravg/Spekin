@@ -241,6 +241,16 @@ fn classify_lane_in(text: &str) -> Option<TicketLane> {
         || low.contains("connector")
         || low.contains("bridge")
         || low.contains("handoff")
+        || low.contains("payment provider")
+        || low.contains("notification provider")
+        || low.contains("local-first provider")
+        || low.contains("whatsapp")
+        || low.contains("qris")
+        || low.contains("callback")
+        || low.contains("gateway")
+        || low.contains("import")
+        || low.contains("export")
+        || low.contains("xlsx")
     {
         return Some(TicketLane::Integration);
     }
@@ -258,11 +268,25 @@ fn classify_lane_in(text: &str) -> Option<TicketLane> {
         || low.contains("data")
         || low.contains("store")
         || low.contains("ledger")
+        || low.contains("refund")
+        || low.contains("no-show")
+        || low.contains("opening hours")
+        || low.contains("price change")
+        || low.contains("change history")
+        || low.contains("cannot be edited or deleted")
     {
         return Some(TicketLane::Backend);
     }
+    let has_design_token = low.contains("design token")
+        || low.contains("color token")
+        || low.contains("token palette")
+        || (low.contains("token")
+            && !low.contains("secret")
+            && !low.contains("key, token")
+            && !low.contains("auth")
+            && !low.contains("session"));
     if low.contains("design")
-        || low.contains("token")
+        || has_design_token
         || low.contains("mockup")
         || low.contains("wireframe")
         || low.contains("typography")
@@ -286,6 +310,9 @@ fn classify_lane_in(text: &str) -> Option<TicketLane> {
         || low.contains("panel")
         || low.contains("dialog")
         || low.contains("component")
+        || low.contains("dashboard")
+        || low.contains("catalogue")
+        || low.contains("slot grid")
     {
         return Some(TicketLane::Frontend);
     }
@@ -922,5 +949,65 @@ list clubs, search them by name or area, and open one club to see its courts.
         assert_eq!(stored.tickets.len(), 5);
         let second = accept_breakdown(&mut stored, &AcceptBreakdownRequest::default(), 600);
         assert_eq!(second, Err(BreakdownError::AlreadyAccepted { revision: 1 }));
+    }
+
+    #[test]
+    fn realistic_booking_spec_distributes_across_all_four_build_stages_and_refuses_stale_proposal()
+    {
+        let booking_spec = "\
+# Booking specification
+
+## R-01: Club and court catalogue
+A player lists clubs and courts with hourly pricing.
+
+## R-02: Refund and cancellation rules
+A refund up to threshold is automatic while larger refunds wait for owner sign-off.
+
+## R-03: WhatsApp OTP and QRIS payment provider
+Sends OTP via notification provider and confirms payment via QRIS callback.
+
+## R-04: Single-slot lock verification
+No check is done only in the browser; concurrent bookings leave one winner.
+";
+        let p2 = propose_breakdown_for(booking_spec, "PadelKita", 2, 2);
+        assert_eq!(p2.tickets.len(), 4);
+        let lanes: Vec<TicketLane> = p2.tickets.iter().map(|t| t.lane).collect();
+        assert_eq!(
+            lanes,
+            vec![
+                TicketLane::Frontend,
+                TicketLane::Backend,
+                TicketLane::Integration,
+                TicketLane::Testing,
+            ]
+        );
+        let mut stored = StoredBreakdown {
+            proposal: Some(p2),
+            accepted: Some(AcceptedBreakdown {
+                revision: 1,
+                spec_revision: 1,
+                accepted_at: 100,
+            }),
+            tickets: Vec::new(),
+        };
+        let stale = accept_breakdown(
+            &mut stored,
+            &AcceptBreakdownRequest { revision: Some(1) },
+            200,
+        );
+        assert_eq!(
+            stale,
+            Err(BreakdownError::StaleProposal {
+                expected: 1,
+                current: 2
+            })
+        );
+        let accepted = accept_breakdown(
+            &mut stored,
+            &AcceptBreakdownRequest { revision: Some(2) },
+            205,
+        )
+        .expect("current proposal accepts");
+        assert_eq!(accepted.revision, 2);
     }
 }

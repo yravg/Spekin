@@ -165,8 +165,9 @@ export function createLivePlanning(projectId: string, { engine, server, chat }: 
       await refresh();
       set({ at: 'ready', failure: null });
     } catch (error) {
-      loading = null;
       set({ at: 'failed', failure: said(error) });
+    } finally {
+      loading = null;
     }
   }
 

@@ -193,7 +193,7 @@ describe('Findings 1, 2, 3, 4: LiveProjectShell native PRD-interview flow', () =
         specAccepted = { n: 1, content: body.content };
         return new Response(JSON.stringify(specAccepted), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
-      if (url.endsWith('/planning')) {
+      if (url.endsWith('/planning') || url.endsWith('/planning/report')) {
         const pv: PlanningView = {
           stages: makeStages(),
           accepted: specAccepted ? [{ artifact: 'spec', n: specAccepted.n, content: specAccepted.content }] : [],
@@ -276,10 +276,93 @@ describe('Findings 1, 2, 3, 4: LiveProjectShell native PRD-interview flow', () =
     // Finding 4: About Specification does NOT say "Nothing written yet for Specification"
     expect(container.textContent).not.toContain('Nothing written yet for Specification');
 
-    // Finding 1: Accept spec r1 calls POST /revisions/spec/accept and updates UI + stage bar
+    // Finding 1: Accept spec r1 calls POST /revisions/spec/accept and updates UI + stage bar immediately
     await click(button('Accept spec r1'));
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/revisions/spec/accept'), expect.objectContaining({ method: 'POST' }));
     expect(container.textContent).toContain('Accepted r1');
     expect(button('Accept spec r1')).toBeUndefined();
+
+    // UX Gap (a): StageBar updates immediately without manual reload, including right after navigating to 04 Frontend
+    const stageBarBeforeNav = container.querySelector('.sp-stagebar')?.textContent ?? '';
+    expect(stageBarBeforeNav).toContain('Accepted r1');
+    expect(stageBarBeforeNav).toContain('0 of 3 contracts met');
+
+    await click(button('Open 04 Frontend contracts'));
+    expect(at).toBe('/p/padel-1/frontend');
+    const stageBarAfterNav = container.querySelector('.sp-stagebar')?.textContent ?? '';
+    expect(stageBarAfterNav).toContain('Accepted r1');
+    expect(stageBarAfterNav).toContain('0 of 3 contracts met');
+    expect(stageBarAfterNav).not.toContain('Draft from PRD r1');
+  });
+
+  it('UX Gap (c): legacy ?artifact=spec view shows Accepted r1 (never "Not written spec.md") against an accepted r1', async () => {
+    const iv = acceptedInterview();
+    const s = stages().map((st) => {
+      if (st.id === 'planning') return { ...st, st: 'ok' as const, text: 'Ready · PRD r1' };
+      if (st.id === 'spec') return { ...st, st: 'ok' as const, text: 'Accepted r1' };
+      return st;
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/planning/interview')) {
+        return new Response(JSON.stringify(iv), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.endsWith('/planning') || url.endsWith('/planning/report')) {
+        const pv: PlanningView = {
+          stages: s,
+          accepted: [{ artifact: 'spec', n: 1, content: SPEC_DRAFT }],
+        };
+        return new Response(JSON.stringify(pv), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('/od/api/projects/') && url.endsWith('/files')) {
+        // Engine has interview.md draft (drafts > 0 -> legacy LivePlanningScreen S07 renders at ?artifact=spec), but NO spec.md draft
+        return new Response(
+          JSON.stringify({ files: [{ name: 'interview.md', kind: 'text', size: 42, mtime: 1 }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/od/api/projects/') && url.includes('interview.md')) {
+        return new Response('# Interview\n\n### Q1. Who?\nPlayers.\n', { status: 200, headers: { 'Content-Type': 'text/plain' } });
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+
+    const projects: LiveProjects = {
+      list: vi.fn(),
+      create: vi.fn(),
+      rename: vi.fn(),
+      remove: vi.fn(),
+      restore: vi.fn(),
+      open: vi.fn(async () => ({
+        state: 'ready' as const,
+        project: { id: 'padel-legacy-1', name: 'PadelKita', idea: iv.idea, domain: 'booking' as const, createdAt: 1, stages: s, daysLeft: 0 },
+        usage: null,
+      })),
+    };
+    const engine: OdClient = {
+      health: async () => ({ ok: true, version: '0.27.3' }),
+      version: async () => ({ version: '0.27.3', channel: 'development', packaged: false, platform: 'darwin', arch: 'arm64' }),
+      agents: async () => [],
+    };
+    const chat = fakeChat();
+
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/p/padel-legacy-1/spec?artifact=spec']}>
+          <Routes>
+            <Route path="/p/:project/:stage" element={<LiveProjectShell projects={projects} engine={engine} chats={() => chat.chat} />} />
+          </Routes>
+        </MemoryRouter>,
+      ),
+    );
+    await wait();
+
+    expect(container.querySelector('[data-screen="S07"]')).not.toBeNull();
+    expect(container.textContent).toContain('Accepted r1');
+    expect(container.textContent).toContain('3 requirements');
+    expect(container.textContent).toContain('R-01: Problem');
+    expect(container.textContent).not.toContain('Not written');
+    expect(container.textContent).not.toContain('spec.md is not written yet');
   });
 });
