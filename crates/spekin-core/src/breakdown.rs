@@ -430,12 +430,28 @@ pub fn propose_breakdown_for(
     let mut parsed: Vec<ParsedRequirement> = Vec::new();
     let mut seq = 1usize;
     let mut active_idx: Option<usize> = None;
+    // A Markdown paragraph is one body: its wrapped lines belong to the same sentence, so they are
+    // joined here instead of being read as separate acceptance criteria.
+    let mut paragraph = String::new();
+
+    /// Put the paragraph collected so far into the active requirement as one body line.
+    fn flush_paragraph(parsed: &mut [ParsedRequirement], active_idx: Option<usize>, paragraph: &mut String) {
+        let text = paragraph.trim().to_owned();
+        paragraph.clear();
+        if text.is_empty() {
+            return;
+        }
+        if let Some(idx) = active_idx {
+            parsed[idx].body_lines.push(text);
+        }
+    }
 
     for line in spec_markdown.lines() {
         let trimmed = line.trim();
 
         // Top-level document title (`# ...`) ends any active requirement section.
         if trimmed.starts_with("# ") {
+            flush_paragraph(&mut parsed, active_idx, &mut paragraph);
             active_idx = None;
             continue;
         }
@@ -445,6 +461,7 @@ pub fn propose_breakdown_for(
         let is_bullet = trimmed.starts_with("- ");
 
         if is_h3 || is_h2 {
+            flush_paragraph(&mut parsed, active_idx, &mut paragraph);
             let body = trimmed
                 .strip_prefix("### ")
                 .or_else(|| trimmed.strip_prefix("## "))
@@ -508,12 +525,24 @@ pub fn propose_breakdown_for(
         }
 
         // Non-heading line: append to the active requirement's body if we are inside one.
-        if let Some(idx) = active_idx
-            && !trimmed.is_empty()
-        {
-            parsed[idx].body_lines.push(trimmed.to_owned());
+        if let Some(idx) = active_idx {
+            if trimmed.is_empty() {
+                // A blank line ends the paragraph.
+                flush_paragraph(&mut parsed, active_idx, &mut paragraph);
+            } else if trimmed.starts_with("- ") || trimmed.starts_with("* ") || trimmed.starts_with("+ ") {
+                // A list item is its own acceptance criterion.
+                flush_paragraph(&mut parsed, active_idx, &mut paragraph);
+                parsed[idx].body_lines.push(trimmed.to_owned());
+            } else {
+                // A wrapped line continues the paragraph.
+                if !paragraph.is_empty() {
+                    paragraph.push(' ');
+                }
+                paragraph.push_str(trimmed);
+            }
         }
     }
+    flush_paragraph(&mut parsed, active_idx, &mut paragraph);
 
     if parsed.is_empty() && !spec_markdown.trim().is_empty() {
         let label = if project_name.trim().is_empty() {
@@ -790,6 +819,42 @@ No billing integration in v1.
         assert_eq!(a.tickets.len(), 2);
         assert_eq!(a.tickets[0].lane, TicketLane::Frontend);
         assert_eq!(a.tickets[1].lane, TicketLane::Backend);
+    }
+
+    #[test]
+    fn wrapped_paragraph_lines_stay_one_sentence() {
+        // A spec writer wraps long lines: the criteria must not break in the middle of a sentence.
+        let spec = "\
+# Spec
+
+## R-01: Club and court catalogue
+A club owner can add and edit a club with its name, area in the city,
+address, opening hours and its courts.
+Each court has a name, surface type and an hourly price in IDR. A player can
+list clubs, search them by name or area, and open one club to see its courts.
+
+## R-02: Booking a court
+- The player picks a court and the slots
+- The app shows the total in IDR
+";
+        let prop = propose_breakdown(spec, "PadelKita");
+        let first: Vec<&str> = prop.tickets[0].acceptance.iter().map(String::as_str).collect();
+        assert_eq!(
+            first,
+            vec![
+                "A club owner can add and edit a club with its name, area in the city, address, opening hours and its courts",
+                "Each court has a name, surface type and an hourly price in IDR",
+                "A player can list clubs, search them by name or area, and open one club to see its courts",
+            ]
+        );
+        let second: Vec<&str> = prop.tickets[1].acceptance.iter().map(String::as_str).collect();
+        assert_eq!(
+            second,
+            vec![
+                "The player picks a court and the slots",
+                "The app shows the total in IDR",
+            ]
+        );
     }
 
     #[test]
