@@ -394,18 +394,29 @@ export function PrdDocumentCard({
 export function HandOffFlowCard({
   revision,
   specAcceptedRevision,
+  breakdownAcceptedRevision,
+  ticketCount = 0,
+  contractCount = 0,
   onReviewSpec,
   onOpenPrd,
+  onOpenBreakdown,
   onOpenContracts,
 }: {
   revision: number;
-  /** When set, Specification is accepted at this revision and step 03 becomes the next step. */
+  /** When set, Specification is accepted at this revision and step 03 becomes actionable. */
   specAcceptedRevision?: number | null;
+  /** When set, the ticket breakdown is accepted at this revision and steps 03 & 04 are done. */
+  breakdownAcceptedRevision?: number | null;
+  ticketCount?: number;
+  contractCount?: number;
   onReviewSpec: () => void;
   onOpenPrd: () => void;
+  onOpenBreakdown?: () => void;
   onOpenContracts?: () => void;
 }) {
   const specDone = Boolean(specAcceptedRevision);
+  const breakdownDone = Boolean(breakdownAcceptedRevision && ticketCount > 0);
+  const contractsCount = contractCount > 0 ? contractCount : ticketCount;
   const steps: [string, string, string, string, 'done' | 'now' | 'next'][] = [
     ['01', `PRD r${revision} accepted`, 'Planning is Ready. The PRD is the source for everything below.', 'done', 'done'],
     specDone
@@ -423,14 +434,30 @@ export function HandOffFlowCard({
           'to review',
           'now',
         ],
-    [
-      '03',
-      'Ticket breakdown',
-      'A proposal of tickets with acceptance criteria. No ticket exists before you accept it.',
-      specDone ? 'next' : 'waits',
-      specDone ? 'now' : 'next',
-    ],
-    ['04', 'Contracts per ticket', 'Each accepted ticket writes its contract and checks into 04 to 07 (S60).', 'waits', 'next'],
+    breakdownDone
+      ? [
+          '03',
+          `Ticket breakdown r${breakdownAcceptedRevision} accepted`,
+          `${ticketCount} ${ticketCount === 1 ? 'ticket' : 'tickets'} with acceptance criteria accepted from spec r${specAcceptedRevision ?? 1}.`,
+          `done · ${ticketCount} ${ticketCount === 1 ? 'ticket' : 'tickets'}`,
+          'done',
+        ]
+      : [
+          '03',
+          'Ticket breakdown',
+          'A proposal of tickets with acceptance criteria. No ticket exists before you accept it.',
+          specDone ? 'to review' : 'waits',
+          specDone ? 'now' : 'next',
+        ],
+    breakdownDone
+      ? [
+          '04',
+          'Contracts per ticket',
+          `${contractsCount} ${contractsCount === 1 ? 'contract' : 'contracts'} derived from the accepted tickets into 04 to 07 (S60).`,
+          `done · ${contractsCount} ${contractsCount === 1 ? 'contract' : 'contracts'}`,
+          'done',
+        ]
+      : ['04', 'Contracts per ticket', 'Each accepted ticket writes its contract and checks into 04 to 07 (S60).', 'waits', 'next'],
     ['05', 'Build, test, release', 'Evidence fills the stages; a version tag moves the project into Deployment.', 'waits', 'next'],
   ];
   return (
@@ -452,7 +479,43 @@ export function HandOffFlowCard({
         ))}
       </ol>
       <div className="rea-acts">
-        {specDone && onOpenContracts ? (
+        {breakdownDone && onOpenContracts ? (
+          <>
+            <Btn
+              label="Open 04 Frontend contracts"
+              cls="ink"
+              does="Opens 04 Frontend to inspect and run the contracts derived from the accepted tickets"
+              feature="F670"
+              onClick={onOpenContracts}
+            />
+            {onOpenBreakdown ? (
+              <Btn
+                label="Review the ticket breakdown"
+                does="Opens the accepted ticket breakdown and its contract links"
+                feature="F750"
+                onClick={onOpenBreakdown}
+              />
+            ) : null}
+          </>
+        ) : specDone && onOpenBreakdown ? (
+          <>
+            <Btn
+              label="Review the ticket breakdown"
+              cls="ink"
+              does="Opens the ticket breakdown proposal derived from the accepted specification"
+              feature="F750"
+              onClick={onOpenBreakdown}
+            />
+            {onOpenContracts ? (
+              <Btn
+                label="Open 04 Frontend contracts"
+                does="Opens 04 Frontend to inspect and run the contracts derived from the accepted specification"
+                feature="F670"
+                onClick={onOpenContracts}
+              />
+            ) : null}
+          </>
+        ) : specDone && onOpenContracts ? (
           <>
             <Btn
               label="Open 04 Frontend contracts"

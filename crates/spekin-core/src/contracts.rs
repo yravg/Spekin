@@ -127,6 +127,10 @@ pub struct Contract {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub stage: Option<StageId>,
+    /// Ticket ID that produced this contract when derived from an accepted breakdown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ticket_id: Option<String>,
 }
 
 /// Persisted contracts and evidence for a real project (`projects/<id>/contracts.json`, S60).
@@ -320,6 +324,7 @@ pub fn sample_contracts() -> Vec<Contract> {
             changed_at: S37_CHANGED_AT,
             checks: numbered("variance table behaviour", 4, CheckKind::Unit),
             stage: Some(StageId::Frontend),
+            ticket_id: None,
         },
         Contract {
             id: "R-DASH-014, 015, 019".into(),
@@ -337,6 +342,7 @@ pub fn sample_contracts() -> Vec<Contract> {
                 s37_check("No breaking change against r1", CheckKind::Harness),
             ],
             stage: Some(StageId::Backend),
+            ticket_id: None,
         },
         Contract {
             id: "R-DASH-014-entity".into(),
@@ -344,6 +350,7 @@ pub fn sample_contracts() -> Vec<Contract> {
             changed_at: S37_CHANGED_AT,
             checks: numbered("VarianceAlert", 4, CheckKind::Property),
             stage: Some(StageId::Backend),
+            ticket_id: None,
         },
         Contract {
             id: "R-DASH-019".into(),
@@ -351,6 +358,7 @@ pub fn sample_contracts() -> Vec<Contract> {
             changed_at: S37_CHANGED_AT,
             checks: numbered("migration 0007", 3, CheckKind::Unit),
             stage: Some(StageId::Backend),
+            ticket_id: None,
         },
         Contract {
             id: "AC-DASH-014".into(),
@@ -358,6 +366,7 @@ pub fn sample_contracts() -> Vec<Contract> {
             changed_at: S37_CHANGED_AT,
             checks: numbered("AC-DASH-014 alert rules", 3, CheckKind::E2e),
             stage: Some(StageId::Integration),
+            ticket_id: None,
         },
         Contract {
             id: "R-DASH-014-integration".into(),
@@ -365,6 +374,7 @@ pub fn sample_contracts() -> Vec<Contract> {
             changed_at: S37_CHANGED_AT,
             checks: numbered("contract fixtures", 1, CheckKind::E2e),
             stage: Some(StageId::Integration),
+            ticket_id: None,
         },
         Contract {
             id: "R-DASH-*".into(),
@@ -372,6 +382,7 @@ pub fn sample_contracts() -> Vec<Contract> {
             changed_at: S37_CHANGED_AT,
             checks: numbered("acceptance criterion", 11, CheckKind::E2e),
             stage: Some(StageId::Testing),
+            ticket_id: None,
         },
         Contract {
             id: "Build b4a1f9c".into(),
@@ -379,6 +390,7 @@ pub fn sample_contracts() -> Vec<Contract> {
             changed_at: S37_CHANGED_AT,
             checks: numbered("release checklist", 6, CheckKind::Harness),
             stage: Some(StageId::Deploy),
+            ticket_id: None,
         },
     ]
 }
@@ -495,6 +507,12 @@ fn check_slug(title: &str) -> String {
     out.trim().to_owned()
 }
 
+/// Maximum number of contracts derived from one specification.
+///
+/// Every requirement of the accepted specification becomes a contract: the cap is only a safety
+/// valve against a pathological document, never a quiet way to drop requirements.
+const MAX_CONTRACTS: usize = 200;
+
 /// Derive build contracts from an accepted specification Markdown document (S60).
 /// Extracts explicit requirement/acceptance headings (`R-…`, `AC-…`, `T-…`, `C-…`) or
 /// `##`/`###` section headings, and assigns deterministic checks per contract.
@@ -557,7 +575,7 @@ pub fn contracts_from_spec(spec_text: &str, existing: &[Contract], now: i64) -> 
                 raw.push((id, title.chars().take(90).collect()));
             }
         }
-        if raw.len() >= 12 {
+        if raw.len() >= MAX_CONTRACTS {
             break;
         }
     }
@@ -605,6 +623,7 @@ pub fn contracts_from_spec(spec_text: &str, existing: &[Contract], now: i64) -> 
                 changed_at,
                 checks,
                 stage: Some(stage),
+                ticket_id: None,
             }
         })
         .collect()

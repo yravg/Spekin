@@ -23,4 +23,8 @@ changed_at: bigint, checks: Array<Check>,
  * Stage this contract belongs to (`frontend`, `backend`, `integration`).
  * `None` defaults to `backend` for legacy S37 records.
  */
-stage?: StageId, };
+stage?: StageId, 
+/**
+ * Ticket ID that produced this contract when derived from an accepted breakdown.
+ */
+ticket_id?: string, };

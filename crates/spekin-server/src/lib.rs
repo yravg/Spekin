@@ -689,6 +689,15 @@ pub fn router(state: AppState) -> Router {
             "/api/projects/{id}/revisions/{artifact}/accept",
             post(live::accept_revision),
         )
+        .route("/api/projects/{id}/breakdown", get(live::get_breakdown))
+        .route(
+            "/api/projects/{id}/breakdown/propose",
+            post(live::propose_breakdown_route),
+        )
+        .route(
+            "/api/projects/{id}/breakdown/accept",
+            post(live::accept_breakdown_route),
+        )
         .route(
             "/api/projects/{id}/references",
             get(design::references)

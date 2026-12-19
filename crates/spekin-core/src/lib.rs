@@ -8,6 +8,7 @@
 pub mod api;
 pub mod assets;
 pub mod audit;
+pub mod breakdown;
 pub mod bundle;
 pub mod cloud;
 pub mod context;
@@ -47,6 +48,11 @@ pub use assets::{ASSET_MAX_BYTES, ASSETS_MAX_BYTES, ASSETS_MAX_FILES, AssetFile}
 pub use audit::{
     AuditAction, AuditEntry, AuditError, AuditEvent, AuditLog, GENESIS_HASH, head_hash, verify,
     verify_with_head,
+};
+pub use breakdown::{
+    AcceptBreakdownRequest, AcceptedBreakdown, BreakdownError, BreakdownProposal, BreakdownView,
+    StoredBreakdown, Ticket, TicketLane, accept_breakdown, contracts_from_tickets,
+    propose_breakdown, propose_breakdown_for,
 };
 pub use bundle::{
     Bundle, BundleEntry, BundleError, BundleItem, BundleSource, BundleView, DESIGN_KEY, ExportOf,

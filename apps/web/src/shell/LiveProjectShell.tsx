@@ -23,6 +23,7 @@ import type { MobileTab } from '../mobile/T01Parts';
 import type { LiveStyle } from '../style/live-style';
 import { LiveAgentsCard, LiveCliUsageCard } from '../models/LiveAgents';
 import { ARTIFACTS, livePlanning, type LivePlanning } from '../planning/live-planning';
+import { LiveBreakdownScreen } from '../planning/LiveBreakdownScreen';
 import { LivePlanningScreen } from '../planning/LivePlanningScreen';
 import { LivePrdInterviewScreen } from '../planning/LivePrdInterviewScreen';
 import { DOMAINS } from '../projects/ProjectsHome';
@@ -478,6 +479,23 @@ export function LiveProjectShell({
         )
       ) : exporting ? (
         stacked(chrome, <LiveExportScreen key={project.id} projectId={project.id} banner={banner} />)
+      ) : stage.id === 'planning' && asked === 'tickets' ? (
+        stacked(
+          chrome,
+          <LiveBreakdownScreen
+            key={project.id + ':tickets'}
+            project={project}
+            chat={chat}
+            banner={banner}
+            specAcceptedRevision={specRevision}
+            onStagesChanged={() => {
+              nativeStage.refresh();
+              void planning.load();
+              void read();
+            }}
+          />,
+          true,
+        )
       ) : stage.id === 'planning' && useInterviewFlow ? (
         stacked(
           chrome,
@@ -727,6 +745,19 @@ export function LiveProjectShell({
               <LiveDesignStage key={project.id} project={project} chat={chat} banner={banner} />
               <ReadinessInspector checklist={upstream} />
             </>
+          ) : stage.id === 'planning' && asked === 'tickets' ? (
+            <LiveBreakdownScreen
+              key={project.id + ':tickets'}
+              project={project}
+              chat={chat}
+              banner={banner}
+              specAcceptedRevision={specRevision}
+              onStagesChanged={() => {
+                nativeStage.refresh();
+                void planning.load();
+                void read();
+              }}
+            />
           ) : stage.id === 'planning' && useInterviewFlow ? (
             <LivePrdInterviewScreen
               key={project.id}

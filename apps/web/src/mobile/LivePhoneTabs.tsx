@@ -1,15 +1,36 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
-import type { PlanningArtifact } from '@spekin/contracts';
+import type { BreakdownView, Contract, PlanningArtifact, TicketLane } from '@spekin/contracts';
+import { acceptBreakdown, fetchBreakdown, fetchContracts } from '../data/api';
 import { liveBundle } from '../delivery/live-bundle';
 import type { LiveBundle } from '../delivery/live-bundle';
 import type { LivePlanning } from '../planning/live-planning';
-import type { StageId } from '../data/source';
+import type { PillTone, StageId, StageTone } from '../data/source';
 import { Btn } from '../ui/Button';
-import { PhoneDoc, PhoneExport, PhoneLoading, PhoneShell, PhoneState, type PhoneStage, type PhoneStageRow, type PhoneTab } from './PhoneStageTabs';
+import {
+  PhoneDoc,
+  PhoneExport,
+  PhoneLoading,
+  PhoneShell,
+  PhoneState,
+  PhoneTickets,
+  type PhoneStage,
+  type PhoneStageRow,
+  type PhoneTab,
+  type PhoneTicket,
+  type PhoneTicketDetail,
+} from './PhoneStageTabs';
 import { lastPhoneTab, rememberPhoneTab } from './SamplePhoneTabs';
 
-// S61 for a real project (live mode): the same phone tabs over the project's own planning files and export.
+// S61 for a real project (live mode): the same phone tabs over the project's own planning files, breakdown tickets and export.
+
+const LANE_LABEL: Record<TicketLane, string> = {
+  design: 'Design',
+  frontend: 'Frontend',
+  backend: 'Backend',
+  integration: 'Integration',
+  testing: 'Testing',
+};
 
 /** A Markdown file as numbered sections: each heading and the first paragraph under it. */
 export function sectionsOf(md: string): [string, string, string][] {
@@ -51,9 +72,41 @@ export function LivePhoneTabs(props: {
   const [bundle] = useState(() => props.bundle ?? liveBundle(projectId, 'export'));
   const exp = useSyncExternalStore(bundle.subscribe, bundle.state, bundle.state);
   const [ready, setReady] = useState(false);
+
+  const [breakdown, setBreakdown] = useState<BreakdownView | null>(null);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [ticketsLoading, setTicketsLoading] = useState(false);
+  const [ticketsError, setTicketsError] = useState<string | null>(null);
+  const [openTicket, setOpenTicket] = useState<string | null>(null);
+  const [acceptBusy, setAcceptBusy] = useState(false);
+
   useEffect(() => {
     if (tab === 'Export') void bundle.load();
   }, [bundle, tab]);
+
+  useEffect(() => {
+    if (tab !== 'Tickets') return;
+    let alive = true;
+    setTicketsLoading(true);
+    setTicketsError(null);
+    Promise.all([fetchBreakdown(projectId), fetchContracts(projectId).catch(() => null)])
+      .then(([bd, cr]) => {
+        if (!alive) return;
+        setBreakdown(bd);
+        setContracts(cr?.contracts ?? []);
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        setTicketsError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (alive) setTicketsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [projectId, tab]);
+
   const base = '/p/' + encodeURIComponent(projectId) + '/';
   const go = (path: string) => {
     // The Interview tab of a real project is the interview itself, with its chat.
@@ -66,15 +119,110 @@ export function LivePhoneTabs(props: {
     navigate(base + (kept ?? id));
   };
 
+  const handlePhoneAccept = async () => {
+    const rev = breakdown?.proposal?.revision;
+    setAcceptBusy(true);
+    setTicketsError(null);
+    try {
+      const next = await acceptBreakdown(projectId, rev !== undefined ? { revision: rev } : {});
+      setBreakdown(next);
+      const cr = await fetchContracts(projectId).catch(() => null);
+      setContracts(cr?.contracts ?? []);
+      void planning.load();
+    } catch (err) {
+      setTicketsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAcceptBusy(false);
+    }
+  };
+
   const body = () => {
-    if (tab === 'Tickets')
+    if (tab === 'Tickets') {
+      if (ticketsLoading && !breakdown) return <PhoneLoading title="Tickets" />;
+      if (ticketsError && !breakdown) {
+        return (
+          <PhoneState
+            error
+            title="Could not load Tickets"
+            text="The Spekin server did not answer. Nothing was changed."
+            action={
+              <Btn
+                label="Try again"
+                cls="ink"
+                icon="history"
+                does="Loads the tickets again"
+                feature="F751"
+                onClick={() => {
+                  setTicketsError(null);
+                  setTicketsLoading(true);
+                  void fetchBreakdown(projectId)
+                    .then((bd) => setBreakdown(bd))
+                    .catch((e: unknown) => setTicketsError(e instanceof Error ? e.message : String(e)))
+                    .finally(() => setTicketsLoading(false));
+                }}
+              />
+            }
+          />
+        );
+      }
+      const acceptedTickets = breakdown?.tickets ?? [];
+      if (acceptedTickets.length === 0) {
+        const proposal = breakdown?.proposal ?? null;
+        return (
+          <PhoneState
+            title="No tickets yet"
+            text="Tickets appear after you accept the breakdown proposal in Planning."
+            action={
+              proposal ? (
+                <Btn
+                  label={acceptBusy ? 'Accepting…' : `Accept the breakdown (${proposal.tickets.length})`}
+                  cls="ink"
+                  icon="check"
+                  does="Accepts the current breakdown proposal and creates its tickets and contracts"
+                  feature="F751"
+                  onClick={() => void handlePhoneAccept()}
+                />
+              ) : (
+                <Btn
+                  label="Open the breakdown"
+                  cls="ink"
+                  does="Opens Planning, where the PRD hands into the spec and the ticket breakdown"
+                  feature="F652"
+                  onClick={() => navigate(base + 'planning')}
+                />
+              )
+            }
+          />
+        );
+      }
+      const rows: PhoneTicket[] = acceptedTickets.map((t): PhoneTicket => {
+        const label = `${LANE_LABEL[t.lane]} · accepted`;
+        const tone: PillTone = 'ok';
+        return [t.id, t.title, label, tone];
+      });
+      const details: Record<string, PhoneTicketDetail> = {};
+      for (const t of acceptedTickets) {
+        const contract = contracts.find((c) => c.ticket_id === t.id);
+        const acceptance: [StageTone, string][] = t.acceptance.map((line) => ['ok', line]);
+        details[t.id] = {
+          what: `${t.requirement} · ${LANE_LABEL[t.lane]} lane · Priority P${t.priority}${t.depends_on.length ? ` · depends on ${t.depends_on.join(', ')}` : ''}`,
+          acceptance,
+          contract: contract ? `${contract.id} · ${contract.checks.length} checks` : 'Contract pending',
+        };
+      }
+      const rev = breakdown?.accepted?.revision ?? 1;
+      const specRev = breakdown?.accepted?.spec_revision ?? 1;
       return (
-        <PhoneState
-          title="No tickets yet"
-          text="Tickets appear after you accept the breakdown proposal in Planning."
-          action={<Btn label="Open the breakdown" cls="ink" does="Opens Planning, where the PRD hands into the spec and the ticket breakdown" feature="F652" onClick={() => navigate(base + 'planning')} />}
+        <PhoneTickets
+          tickets={rows}
+          source={`${acceptedTickets.length} from breakdown r${rev} (spec r${specRev})`}
+          details={details}
+          open={openTicket}
+          onOpen={setOpenTicket}
+          onContract={() => navigate(base + 'frontend')}
         />
       );
+    }
     if (tab === 'Records')
       return <PhoneState title="No records yet" text="ADRs and glossary terms appear here when the spec records them." action={<Btn label="Open the spec" cls="ink" does="Opens the Spec tab" feature="F652" onClick={() => go('spec')} />} />;
     if (tab === 'Export') {
@@ -115,7 +263,7 @@ export function LivePhoneTabs(props: {
         return <PhoneState error title={'Could not load ' + tab} text="The Spekin server did not answer. Nothing was changed." action={<Btn label="Try again" cls="ink" icon="history" does={'Loads the ' + tab.toLowerCase() + ' again'} feature="F652" onClick={() => void planning.load()} />} />;
       return <PhoneState title={'No ' + tab.toLowerCase() + ' yet'} text="Planning writes it; accept it there and it shows here." action={<Btn label="Open Planning" cls="ink" does="Opens 01 Planning" feature="F652" onClick={() => navigate(base + 'planning')} />} />;
     }
-    const pill: [ 'ok' | 'warn', string] = accepted && accepted.content === text ? ['ok', 'Accepted r' + accepted.n] : ['warn', 'Draft'];
+    const pill: ['ok' | 'warn', string] = accepted && accepted.content === text ? ['ok', 'Accepted r' + accepted.n] : ['warn', 'Draft'];
     return <PhoneDoc title={tab} pill={pill} sections={sectionsOf(text)} />;
   };
   return (
@@ -124,4 +272,3 @@ export function LivePhoneTabs(props: {
     </PhoneShell>
   );
 }
-

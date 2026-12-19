@@ -8,15 +8,17 @@ use axum::{
     http::StatusCode,
 };
 use spekin_core::{
-    AcceptArtifactRequest, AcceptPrdRequest, AcceptedArtifact, AnswerInterviewRequest, AuditAction,
-    CheckProjectRequest, ContractsResponse, Evidence, EvidenceResult, GeneratePrdRequest,
-    InitProjectRequest, InterviewError, InterviewState, LinkProjectFolderRequest, LiveProjectError,
-    LiveProjectView, MAX_LOG_BYTES, PlanningArtifact, PlanningError, PlanningReport, PlanningView,
-    ProjectDraft, ProjectEntry, ProjectRecord, RecordEvidenceRequest, Revision, RunChecksRequest,
-    StageId, StartInterviewRequest, Store, StoredContracts, accept_artifact, accept_prd,
-    back_to_interview, build_prd, check_project, contracts_from_spec, contracts_stages, days_left,
-    design_stage, frame_path, interview_stages, matrix, new_project_record, new_project_state,
-    planning_stages, record_answer, start_interview,
+    AcceptArtifactRequest, AcceptBreakdownRequest, AcceptPrdRequest, AcceptedArtifact,
+    AnswerInterviewRequest, AuditAction, BreakdownError, BreakdownView, CheckProjectRequest,
+    ContractsResponse, Evidence, EvidenceResult, GeneratePrdRequest, InitProjectRequest,
+    InterviewError, InterviewState, LinkProjectFolderRequest, LiveProjectError, LiveProjectView,
+    MAX_LOG_BYTES, PlanningArtifact, PlanningError, PlanningReport, PlanningView, ProjectDraft,
+    ProjectEntry, ProjectRecord, RecordEvidenceRequest, Revision, RunChecksRequest, StageId,
+    StartInterviewRequest, Store, StoredContracts, accept_artifact, accept_breakdown, accept_prd,
+    back_to_interview, build_prd, check_project, contracts_from_spec, contracts_from_tickets,
+    contracts_stages, days_left, design_stage, frame_path, interview_stages, matrix,
+    new_project_record, new_project_state, planning_stages, propose_breakdown_for, record_answer,
+    start_interview,
 };
 use spekin_store_fs::FsStore;
 
@@ -688,4 +690,107 @@ pub(crate) async fn accept_planning_prd(
 
     save_interview_and_stages(&s, store, &record, &iv)?;
     Ok(Json(iv))
+}
+
+// ── Ticket breakdown proposal & acceptance (03 Ticket breakdown) ──
+
+fn map_breakdown_error(err: BreakdownError) -> ServerError {
+    let (code, msg) = (err.code(), err.to_string());
+    match err {
+        BreakdownError::NoAcceptedSpec => ServerError::unprocessable(code, msg),
+        BreakdownError::NoProposal => ServerError::bad_request(code, msg),
+        BreakdownError::AlreadyAccepted { .. } | BreakdownError::StaleProposal { .. } => {
+            ServerError::conflict(code, msg)
+        }
+    }
+}
+
+/// `GET /api/projects/{id}/breakdown`: return the stored proposal, acceptance state, and tickets.
+pub(crate) async fn get_breakdown(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<BreakdownView>, ServerError> {
+    let store = projects(&s)?;
+    real_project(store, &id)?;
+    let stored = store.breakdown(&id).map_err(map_store_error)?;
+    Ok(Json(stored.into()))
+}
+
+/// `POST /api/projects/{id}/breakdown/propose`: rebuild the deterministic ticket breakdown
+/// proposal from the project's accepted specification revision.
+pub(crate) async fn propose_breakdown_route(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<BreakdownView>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let revisions = store.revisions(&id).map_err(map_store_error)?;
+    let spec = revisions
+        .get(PlanningArtifact::Spec.id())
+        .ok_or_else(|| map_breakdown_error(BreakdownError::NoAcceptedSpec))?;
+    let mut stored = store.breakdown(&id).map_err(map_store_error)?;
+    let next_rev = match &stored.accepted {
+        Some(acc) => acc.revision.saturating_add(1),
+        None => stored.proposal.as_ref().map_or(1, |p| p.revision),
+    };
+    let proposal = propose_breakdown_for(&spec.content, &record.project.name, next_rev, spec.n);
+    stored.proposal = Some(proposal);
+    store
+        .save_breakdown(&id, &stored)
+        .map_err(map_store_error)?;
+    Ok(Json(stored.into()))
+}
+
+/// `POST /api/projects/{id}/breakdown/accept`: accept the current breakdown proposal,
+/// write the tickets, derive one contract per ticket whose checks are its acceptance criteria,
+/// update build stages 04–07, record an audit event, and refuse a second accept of the same revision.
+pub(crate) async fn accept_breakdown_route(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    req: Option<Json<AcceptBreakdownRequest>>,
+) -> Result<Json<BreakdownView>, ServerError> {
+    let store = projects(&s)?;
+    let record = real_project(store, &id)?;
+    let req = req.map_or_else(AcceptBreakdownRequest::default, |Json(r)| r);
+    let now = s.live_now();
+    let mut stored = store.breakdown(&id).map_err(map_store_error)?;
+    let accepted = accept_breakdown(&mut stored, &req, now).map_err(map_breakdown_error)?;
+
+    // Derive one contract per accepted ticket whose checks are that ticket's acceptance criteria.
+    let mut contracts_stored = store.contracts(&id).map_err(map_store_error)?;
+    contracts_stored.contracts =
+        contracts_from_tickets(&stored.tickets, &contracts_stored.contracts, now);
+    store
+        .save_contracts(&id, &contracts_stored)
+        .map_err(map_store_error)?;
+
+    // Record the acceptance in the project's audit chain.
+    let Target { stamp, .. } = s.target(&id);
+    let mut state = crate::load_state(&s.target(&id).store, &id).await?;
+    audit_event(
+        &mut state,
+        stamp,
+        AuditAction::Accept,
+        "breakdown",
+        Some(format!("r{}", accepted.revision)),
+        format!(
+            "accepted ticket breakdown r{} ({} tickets from spec r{})",
+            accepted.revision,
+            stored.tickets.len(),
+            accepted.spec_revision
+        ),
+    );
+    store
+        .save_state(&id, &state)
+        .await
+        .map_err(map_store_error)?;
+
+    store
+        .save_breakdown(&id, &stored)
+        .map_err(map_store_error)?;
+
+    let updated_stages = with_design(&s, store, &id, &record.stages)?;
+    let _ = store.set_stages(&id, updated_stages);
+
+    Ok(Json(stored.into()))
 }
