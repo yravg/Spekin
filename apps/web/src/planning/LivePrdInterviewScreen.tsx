@@ -32,11 +32,13 @@ export function LivePrdInterviewScreen({
   project,
   chat,
   banner,
+  specAcceptedRevision,
   onStagesChanged,
 }: {
   project: LiveProject;
   chat: LiveChat;
   banner?: ReactNode;
+  specAcceptedRevision?: number | null;
   onStagesChanged?: () => void;
 }) {
   const navigate = useNavigate();
@@ -101,6 +103,18 @@ export function LivePrdInterviewScreen({
   const decidedCount = answers.filter((a) => !a.skipped).length;
   const skippedCount = answers.filter((a) => a.skipped).length;
   const nextDecisionId = `D-${String(decidedCount + 1).padStart(3, '0')}`;
+  const prdRev = iv?.accepted_revision ?? iv?.prd?.revision ?? 1;
+
+  const chatIntro =
+    !iv || iv.phase === 'start'
+      ? 'The interview starts when you press Start the interview.'
+      : iv.phase === 'asking'
+        ? 'Answer the current question on the right, or type your own answer below.'
+        : iv.phase === 'prd_draft'
+          ? `PRD r${prdRev} is ready to review. Type a change below to revise it, or accept it on the right.`
+          : specAcceptedRevision
+            ? `PRD r${prdRev} and Spec r${specAcceptedRevision} are accepted. Ask about Planning or continue to the next stage.`
+            : `PRD r${prdRev} is accepted. Review and accept the spec draft in 02 Specification, or ask a question here.`;
 
   return (
     <>
@@ -109,9 +123,9 @@ export function LivePrdInterviewScreen({
         chat={chat}
         projectId={project.id}
         title="Planning chat"
-        sub="the interview"
+        sub={iv?.phase === 'accepted' ? `PRD r${prdRev} accepted` : 'the interview'}
         placeholder="Type your own answer, or ask a question back…"
-        intro="The interview starts when you press Start the interview."
+        intro={chatIntro}
         disabled={busy}
         onSubmit={async (text) => {
           if (iv?.phase === 'asking') {
@@ -197,15 +211,19 @@ export function LivePrdInterviewScreen({
                   openCount={iv.prd.open_count}
                   sections={iv.prd.sections}
                   nextQuestionNum={Math.min(answers.length + 1, 12)}
+                  accepted
+                  onClose={() => setViewingPrdReadOnly(false)}
                   onAccept={() => setViewingPrdReadOnly(false)}
                   onAskChange={() => setViewingPrdReadOnly(false)}
                   onBackToInterview={() => setViewingPrdReadOnly(false)}
                 />
               ) : (
                 <HandOffFlowCard
-                  revision={iv.accepted_revision ?? iv.prd?.revision ?? 1}
-                  onReviewSpec={() => navigate(base + 'spec?artifact=spec')}
+                  revision={prdRev}
+                  specAcceptedRevision={specAcceptedRevision}
+                  onReviewSpec={() => navigate(base + 'spec')}
                   onOpenPrd={() => setViewingPrdReadOnly(true)}
+                  onOpenContracts={() => navigate(base + 'frontend')}
                 />
               )
             ) : null}
@@ -216,7 +234,9 @@ export function LivePrdInterviewScreen({
               decisions={decisions}
               mode={iv.phase === 'asking' ? 'asking' : iv.phase === 'prd_draft' ? 'prd' : 'hand'}
               committedInFolder={iv.committed_in_folder}
-              onSelectDecision={() => navigate(base + 'planning?artifact=decisions')}
+              onSelectDecision={() => {
+                if (iv.phase === 'accepted' && iv.prd) setViewingPrdReadOnly(true);
+              }}
             />
           ) : null}
         </div>

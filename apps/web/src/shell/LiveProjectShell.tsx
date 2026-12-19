@@ -2,6 +2,7 @@ import { SPEKIN_HOME } from '../home-path';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { PlanningArtifact } from '@spekin/contracts';
+import { acceptArtifact } from '../data/api';
 import { liveChat, type LiveChat } from '../data/chat';
 import { liveProjects, type LiveOpened, type LiveProjects } from '../data/live';
 import { odClient, type OdClient } from '../data/od';
@@ -43,7 +44,7 @@ import { LiveRunChat } from './LiveChatParts';
 import { designPath } from './designPath';
 import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import { STAGE_SCREEN } from '../stage-layout/stage-data';
-import { useNativeStageData } from '../stage-layout/native-stage';
+import { countSpecRequirements, useNativeStageData } from '../stage-layout/native-stage';
 import { keepLang, readLang, WORDS, type Lang, type LiveWords } from './live-words';
 import { openPalette } from '../workspace/Palette';
 import { Icon } from '../ui/Icon';
@@ -213,6 +214,8 @@ export function LiveProjectShell({
   }, [read]);
 
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [specAcceptBusy, setSpecAcceptBusy] = useState(false);
+  const [specAcceptError, setSpecAcceptError] = useState<string | null>(null);
   // The project's chat: once it has read the ledger, its numbers are the newest.
   const chat = chats(id);
   const chatUsage = useSyncExternalStore(chat.subscribe, () => chat.state().usage);
@@ -283,6 +286,7 @@ export function LiveProjectShell({
   const artifact: PlanningArtifact = current === 'spec' ? 'spec' : asked === 'decisions' || asked === 'pitch' ? asked : 'interview';
   const drafts = ARTIFACTS.filter((a) => plan.drafts[a.id]).length;
   const acceptedCount = ARTIFACTS.filter((a) => plan.accepted[a.id]).length;
+  const useInterviewFlow = !legacyPlanning && drafts === 0;
   const base = '/p/' + encodeURIComponent(project.id) + '/';
   const used = usage?.used ?? 0;
   const cap = usage?.cap ?? 0;
@@ -295,11 +299,46 @@ export function LiveProjectShell({
   const domain = DOMAINS.find((d) => d.id === project.domain)?.name ?? 'Project';
   const designStage = stages.find((s) => s.id === 'design');
   const frameAccepted = designStage?.st === 'ok' || designStage?.st === 'half';
+  const acceptedSpec = plan.accepted.spec ?? nativeStage.acceptedSpec;
+  const specRevision = acceptedSpec?.n ?? null;
+  const specDraftMarkdown = nativeStage.interview?.spec_draft_markdown ?? null;
+  const prdAcceptedRev = nativeStage.interview?.accepted_revision ?? nativeStage.interview?.prd?.revision ?? null;
+  const specDraftDiffers = Boolean(specDraftMarkdown && acceptedSpec && specDraftMarkdown.trim() !== acceptedSpec.content.trim());
+  const specReviewStatus: 'none' | 'draft' | 'accepted' | 'changed' = acceptedSpec
+    ? specDraftDiffers
+      ? 'changed'
+      : 'accepted'
+    : specDraftMarkdown
+      ? 'draft'
+      : 'none';
+  const activeSpecMarkdown = specReviewStatus === 'accepted' ? acceptedSpec?.content : (specDraftMarkdown ?? acceptedSpec?.content ?? null);
+  const handleAcceptSpec = () => {
+    const content = specDraftMarkdown ?? acceptedSpec?.content;
+    if (!content || specAcceptBusy) return;
+    setSpecAcceptBusy(true);
+    setSpecAcceptError(null);
+    void acceptArtifact(project.id, 'spec', { base: acceptedSpec?.n ?? 0, content })
+      .then(async () => {
+        await planning.load();
+        nativeStage.refresh();
+        await read();
+      })
+      .catch((err: unknown) => {
+        setSpecAcceptError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => setSpecAcceptBusy(false));
+  };
   // Nothing saved in Spekin: no idea, no planning draft or revision, no frame and no run (audit F-03).
   const nothing =
-    !project.idea.trim() && drafts === 0 && acceptedCount === 0 && designStage?.st === 'ring' && !(usage?.used ?? 0) && !(usage?.outside?.input_tokens ?? 0);
-  const specRevision = plan.accepted.spec?.n ?? null;
-  const gap = stageGap({ nothing, specAccepted: Boolean(plan.accepted.spec), frameAccepted });
+    !project.idea.trim() &&
+    drafts === 0 &&
+    acceptedCount === 0 &&
+    !acceptedSpec &&
+    !specDraftMarkdown &&
+    designStage?.st === 'ring' &&
+    !(usage?.used ?? 0) &&
+    !(usage?.outside?.input_tokens ?? 0);
+  const gap = stageGap({ nothing, specAccepted: Boolean(acceptedSpec), frameAccepted });
   const banner = readiness ? (
     <div className="sp-banner" role="status" data-feature="F101">
       <p>
@@ -354,8 +393,8 @@ export function LiveProjectShell({
   // system) are tabs inside it and keep their own addresses (?artifact=, /design/system).
   const sharedFirst =
     view !== 'usage' &&
-    !asked &&
-    ((stage.id === 'spec' && !exporting) || (stage.id === 'design' && !pathname.endsWith('/design/system')));
+    ((stage.id === 'spec' && !exporting && (!asked || useInterviewFlow)) ||
+      (stage.id === 'design' && !asked && !pathname.endsWith('/design/system')));
 
   // Below 1024 px: T01's layouts, over the same stores (card OD-A9).
   // Item 91: below 1024 px the stages without a phone drawing of their own (04-08) open in the shared stage layout,
@@ -439,6 +478,23 @@ export function LiveProjectShell({
         )
       ) : exporting ? (
         stacked(chrome, <LiveExportScreen key={project.id} projectId={project.id} banner={banner} />)
+      ) : stage.id === 'planning' && useInterviewFlow ? (
+        stacked(
+          chrome,
+          <LivePrdInterviewScreen
+            key={project.id}
+            project={project}
+            chat={chat}
+            banner={banner}
+            specAcceptedRevision={specRevision}
+            onStagesChanged={() => {
+              nativeStage.refresh();
+              void planning.load();
+              void read();
+            }}
+          />,
+          true,
+        )
       ) : planned ? (
         stacked(chrome, <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />, true)
       ) : (
@@ -463,7 +519,9 @@ export function LiveProjectShell({
   const nativeBoards = nativeStage.view ? classifyDesignFiles(allStageFiles(nativeStage.view)).boards : [];
   const olderViews: OlderView[] =
     stage.id === 'spec'
-      ? [{ label: w.spec, icon: 'doc', go: () => navigate(base + 'spec?artifact=spec') }]
+      ? useInterviewFlow
+        ? []
+        : [{ label: w.spec, icon: 'doc', go: () => navigate(base + 'spec?artifact=spec') }]
       : stage.id === 'design'
         ? [
             { label: 'Design frames', icon: 'frame', go: () => navigate(designPath(project.id, 'frames')) },
@@ -472,6 +530,19 @@ export function LiveProjectShell({
             { label: 'Design system', icon: 'grid', go: () => navigate(designPath(project.id, 'system')) },
           ]
         : [];
+  const specReview = useInterviewFlow
+    ? {
+        status: specReviewStatus,
+        prdRevision: prdAcceptedRev,
+        acceptedRevision: specRevision,
+        requirementCount: countSpecRequirements(activeSpecMarkdown),
+        busy: specAcceptBusy,
+        error: specAcceptError,
+        onAccept: handleAcceptSpec,
+        onOpenPlanning: () => navigate(base + 'planning'),
+        onOpenContracts: () => navigate(base + 'frontend'),
+      }
+    : undefined;
   const layoutContext: StageLayoutContext = {
     kind: 'native',
     source: nativeStage.source,
@@ -483,6 +554,7 @@ export function LiveProjectShell({
     openFile: (path) => navigate(base + stage.id + '?file=' + encodeURIComponent(path)),
     openBoard: (path) => navigate(base + stage.id + '?board=' + encodeURIComponent(path)),
     rawUrl: nativeRawUrl,
+    ...(specReview ? { specReview } : {}),
   };
   const about = <AboutStage name={w.stageNames[stage.id]} summary={w.stages[stage.id].what} />;
   const upstream = (
@@ -520,9 +592,9 @@ export function LiveProjectShell({
             <button
               type="button"
               className="sp-chip"
-              data-does="Opens the pitch: what this first increment of the project covers"
+              data-does={useInterviewFlow ? 'Opens 01 Planning: the PRD and next steps for this increment' : 'Opens the pitch: what this first increment of the project covers'}
               data-feature="F103"
-              onClick={() => navigate(base + 'planning?artifact=pitch')}
+              onClick={() => navigate(base + (useInterviewFlow ? 'planning' : 'planning?artifact=pitch'))}
             >
               <span className="k">{w.increment}</span>
               <span className="ap-chip-v">{w.firstVersion}</span>
@@ -533,7 +605,7 @@ export function LiveProjectShell({
               className="sp-chip"
               data-does="Opens the Specification stage: the accepted spec revision, or the draft waiting for review"
               data-feature="F103"
-              onClick={() => navigate(base + 'spec?artifact=spec')}
+              onClick={() => navigate(base + (useInterviewFlow ? 'spec' : 'spec?artifact=spec'))}
             >
               <Icon name="lock" size={12} />
               <span className="k">{w.spec}</span>
@@ -542,6 +614,8 @@ export function LiveProjectShell({
                   <span className="r">r{specRevision}</span>
                   {w.accepted}
                 </>
+              ) : specDraftMarkdown ? (
+                'Draft'
               ) : (
                 w.notAccepted
               )}
@@ -653,8 +727,19 @@ export function LiveProjectShell({
               <LiveDesignStage key={project.id} project={project} chat={chat} banner={banner} />
               <ReadinessInspector checklist={upstream} />
             </>
-          ) : stage.id === 'planning' && artifact === 'interview' && !legacyPlanning ? (
-            <LivePrdInterviewScreen key={project.id} project={project} chat={chat} banner={banner} onStagesChanged={() => void read()} />
+          ) : stage.id === 'planning' && useInterviewFlow ? (
+            <LivePrdInterviewScreen
+              key={project.id}
+              project={project}
+              chat={chat}
+              banner={banner}
+              specAcceptedRevision={specRevision}
+              onStagesChanged={() => {
+                nativeStage.refresh();
+                void planning.load();
+                void read();
+              }}
+            />
           ) : planned ? (
             <>
               <LivePlanningScreen key={project.id} project={project} chat={chat} planning={planning} artifact={artifact} banner={banner} />

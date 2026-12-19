@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FileContentView } from '@spekin/contracts';
 import type { StageReader, StageView } from './stage-data';
+import { useStageLayout } from './StageLayout';
 import { Markdown } from '../planning/Markdown';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
@@ -112,6 +113,8 @@ export function PlansPart({
   onOpenFile: (path: string) => void;
   onShowFiles: (filter?: string) => void;
 }) {
+  const layout = useStageLayout();
+  const isUnlinkedNative = layout?.kind === 'native' && !view.path;
   const mdFiles = useMemo(() => files.filter(isMarkdown), [files]);
   const primary = useMemo(() => pickPrimaryPlanDoc(files), [files]);
   const [selectedDoc, setSelectedDoc] = useState<string | null>(primary);
@@ -170,7 +173,7 @@ export function PlansPart({
           <div className="lp-md" data-feature="F628">
             <div className="lp-sh" style={{ marginBottom: 12 }}>
               <b>{activePath}</b>
-              <span>read-only · from the folder</span>
+              <span>{isUnlinkedNative ? 'read-only · saved in Spekin' : 'read-only · from the folder'}</span>
               <span className="sp-fill" />
               {activePath ? (
                 <button
@@ -197,7 +200,11 @@ export function PlansPart({
         </>
       ) : (
         <div className="lp-card">
-          <p className="lp-empty">No planning markdown files found in this folder yet. Switch to the Files tab to browse everything in Planning.</p>
+          <p className="lp-empty">
+            {isUnlinkedNative
+              ? 'No planning documents saved yet. Complete the PRD interview in 01 Planning to generate and accept planning/prd.md.'
+              : 'No planning markdown files found in this folder yet. Switch to the Files tab to browse everything in Planning.'}
+          </p>
         </div>
       )}
 
@@ -258,6 +265,9 @@ export function SpecPart({
   onOpenFile: (path: string) => void;
   onShowFiles: () => void;
 }) {
+  const layout = useStageLayout();
+  const specReview = layout?.specReview;
+  const isUnlinkedNative = layout?.kind === 'native' && !view.path;
   const mdFiles = useMemo(() => files.filter(isMarkdown), [files]);
   const primary = useMemo(() => pickPrimarySpecDoc(files), [files]);
   const [selectedDoc, setSelectedDoc] = useState<string | null>(primary);
@@ -270,6 +280,29 @@ export function SpecPart({
 
   const activePath = selectedDoc && mdFiles.includes(selectedDoc) ? selectedDoc : primary;
   const { doc, loading } = useStageDoc(source, view.id, activePath);
+  const nextSpecRev = (specReview?.acceptedRevision ?? 0) + 1;
+  const headerPill: { tone: 'ok' | 'warn' | 'mute'; label: string } = specReview
+    ? specReview.status === 'accepted'
+      ? { tone: 'ok', label: 'Accepted r' + specReview.acceptedRevision }
+      : specReview.status === 'changed'
+        ? { tone: 'warn', label: 'Updated draft · to accept' }
+        : specReview.status === 'draft'
+          ? { tone: 'warn', label: 'Draft from PRD r' + (specReview.prdRevision ?? 1) }
+          : { tone: 'mute', label: 'No spec draft' }
+    : { tone: mdFiles.length ? 'ok' : 'mute', label: mdFiles.length ? plural(mdFiles.length, 'spec doc') : 'No spec docs' };
+  const headerCopy = specReview
+    ? specReview.status === 'accepted'
+      ? 'Accepted specification r' +
+        specReview.acceptedRevision +
+        (specReview.requirementCount ? ' (' + plural(specReview.requirementCount, 'requirement') + ')' : '') +
+        '. Contracts in stages 04–07 follow this revision.'
+      : specReview.status === 'draft' || specReview.status === 'changed'
+        ? 'Specification draft derived from accepted PRD r' +
+          (specReview.prdRevision ?? 1) +
+          (specReview.requirementCount ? ' (' + plural(specReview.requirementCount, 'requirement') + ')' : '') +
+          '. Review the requirements below and accept to generate contracts.'
+        : 'Finish and accept the PRD in 01 Planning to generate the specification draft here.'
+    : 'Living PRD and specification documents rendered in place from the project files.';
 
   return (
     <>
@@ -277,9 +310,9 @@ export function SpecPart({
         <div className="lp-shd-t">
           <div className="lp-shd-row">
             <h1>02 Specification</h1>
-            <Pill tone={mdFiles.length ? 'ok' : 'mute'} label={mdFiles.length ? plural(mdFiles.length, 'spec doc') : 'No spec docs'} />
+            <Pill tone={headerPill.tone} label={headerPill.label} />
           </div>
-          <p>Living PRD and specification documents rendered in place from the project files.</p>
+          <p>{headerCopy}</p>
         </div>
         {activePath ? (
           <div className="lp-shd-acts">
@@ -297,6 +330,75 @@ export function SpecPart({
           </div>
         ) : null}
       </div>
+
+      {specReview && (specReview.status === 'draft' || specReview.status === 'changed') ? (
+        <div className="lp-card" data-spec-review="draft" data-feature="F725">
+          <div className="lp-sh">
+            <b>{specReview.status === 'changed' ? 'Updated specification draft' : 'Specification draft ready to accept'}</b>
+            <span>
+              r{nextSpecRev} · to accept
+              {specReview.requirementCount ? ' · ' + plural(specReview.requirementCount, 'requirement') : ''}
+            </span>
+          </div>
+          <p>
+            Accepting saves <code>spec.md</code> as r{nextSpecRev}, creates contracts for 04 Frontend through 07 Testing, and advances the Planning hand-off to Ticket breakdown.
+          </p>
+          {specReview.error ? <p role="alert">{specReview.error}</p> : null}
+          <div className="ap-live-actions">
+            <button
+              type="button"
+              className="sp-btn ink"
+              disabled={specReview.busy}
+              data-does={'Accepts the specification draft as spec r' + nextSpecRev + ' and generates downstream contracts'}
+              data-feature="F725"
+              onClick={specReview.onAccept}
+            >
+              {specReview.busy ? 'Accepting spec…' : 'Accept spec r' + nextSpecRev}
+            </button>
+            <button
+              type="button"
+              className="sp-btn ghost"
+              data-does="Returns to 01 Planning to inspect the accepted PRD"
+              data-feature="F725"
+              onClick={specReview.onOpenPlanning}
+            >
+              Back to Planning
+            </button>
+          </div>
+        </div>
+      ) : specReview && specReview.status === 'accepted' ? (
+        <div className="lp-card" data-spec-review="accepted" data-feature="F725">
+          <div className="lp-sh">
+            <b>Specification r{specReview.acceptedRevision} accepted</b>
+            <span>
+              {specReview.requirementCount ? plural(specReview.requirementCount, 'requirement') + ' · contracts ready' : 'contracts ready'}
+            </span>
+          </div>
+          <p>This accepted specification drives the contracts in 04 Frontend through 07 Testing.</p>
+          <div className="ap-live-actions">
+            {specReview.onOpenContracts ? (
+              <button
+                type="button"
+                className="sp-btn ink"
+                data-does="Opens 04 Frontend to review the contracts generated from this specification"
+                data-feature="F725"
+                onClick={specReview.onOpenContracts}
+              >
+                Open 04 Frontend contracts
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="sp-btn ghost"
+              data-does="Returns to 01 Planning to see the next hand-off step"
+              data-feature="F725"
+              onClick={specReview.onOpenPlanning}
+            >
+              Back to Planning
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {mdFiles.length > 0 ? (
         <>
@@ -332,7 +434,15 @@ export function SpecPart({
           <div className="lp-md" data-feature="F628">
             <div className="lp-sh" style={{ marginBottom: 12 }}>
               <b>{activePath}</b>
-              <span>{doc?.truncated ? 'first 256 KB · read-only' : 'read-only · from the folder'}</span>
+              <span>
+                {doc?.truncated
+                  ? 'first 256 KB · read-only'
+                  : isUnlinkedNative
+                    ? specReview?.status === 'accepted'
+                      ? 'accepted · r' + specReview.acceptedRevision
+                      : 'draft · waiting for accept'
+                    : 'read-only · from the folder'}
+              </span>
               <span className="sp-fill" />
               {activePath ? (
                 <button
@@ -371,6 +481,21 @@ export function SpecPart({
             )}
           </div>
         </>
+      ) : specReview ? (
+        <div className="lp-card">
+          <p className="lp-empty">No specification draft yet. Complete and accept the PRD in 01 Planning to generate the specification draft here.</p>
+          <div className="ap-live-actions">
+            <button
+              type="button"
+              className="sp-btn ink sm"
+              data-does="Opens 01 Planning to complete and accept the PRD"
+              data-feature="F725"
+              onClick={specReview.onOpenPlanning}
+            >
+              Go to 01 Planning
+            </button>
+          </div>
+        </div>
       ) : (
         <div className="lp-card">
           <p className="lp-empty">No PRD or specification markdown files were detected in this folder yet. Add a PRD.md or spec document and click Refresh.</p>

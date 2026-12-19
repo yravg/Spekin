@@ -203,4 +203,52 @@ async fn prd_interview_flow_and_linked_folder_local_commit() {
     assert_eq!(plan["text"], "Ready · PRD r1");
     assert_eq!(spec["st"], "half");
     assert_eq!(spec["text"], "Draft from PRD r1");
+
+    // 5. Accept the spec draft generated from PRD r1 as spec r1 -> derives contracts and updates stages
+    let spec_draft = accepted["spec_draft_markdown"]
+        .as_str()
+        .expect("spec_draft_markdown present after PRD accept");
+    assert!(spec_draft.contains("## R-01:"));
+
+    let spec_rev: Value = client
+        .post(format!(
+            "{base}/api/projects/yard-s63/revisions/spec/accept"
+        ))
+        .json(&json!({ "base": 0, "content": spec_draft }))
+        .send()
+        .await
+        .expect("accept spec")
+        .json()
+        .await
+        .expect("json");
+    assert_eq!(spec_rev["n"], 1);
+
+    let stages_after: Value = client
+        .get(format!("{base}/api/projects/yard-s63/stages"))
+        .send()
+        .await
+        .expect("stages after spec accept")
+        .json()
+        .await
+        .expect("json");
+    let arr_after = stages_after.as_array().unwrap();
+    let spec_after = arr_after.iter().find(|s| s["id"] == "spec").unwrap();
+    assert_eq!(spec_after["st"], "ok");
+    assert_eq!(spec_after["text"], "Accepted r1");
+
+    let contracts: Value = client
+        .get(format!("{base}/api/projects/yard-s63/contracts"))
+        .send()
+        .await
+        .expect("contracts")
+        .json()
+        .await
+        .expect("json");
+    let contract_list = contracts["contracts"].as_array().expect("contracts array");
+    assert!(
+        !contract_list.is_empty(),
+        "accepting spec draft must derive contracts for stages 04-07"
+    );
+    let testing_after = arr_after.iter().find(|s| s["id"] == "testing").unwrap();
+    assert_eq!(testing_after["st"], "half");
 }
