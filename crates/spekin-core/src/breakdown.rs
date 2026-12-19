@@ -435,7 +435,11 @@ pub fn propose_breakdown_for(
     let mut paragraph = String::new();
 
     /// Put the paragraph collected so far into the active requirement as one body line.
-    fn flush_paragraph(parsed: &mut [ParsedRequirement], active_idx: Option<usize>, paragraph: &mut String) {
+    fn flush_paragraph(
+        parsed: &mut [ParsedRequirement],
+        active_idx: Option<usize>,
+        paragraph: &mut String,
+    ) {
         let text = paragraph.trim().to_owned();
         paragraph.clear();
         if text.is_empty() {
@@ -529,7 +533,10 @@ pub fn propose_breakdown_for(
             if trimmed.is_empty() {
                 // A blank line ends the paragraph.
                 flush_paragraph(&mut parsed, active_idx, &mut paragraph);
-            } else if trimmed.starts_with("- ") || trimmed.starts_with("* ") || trimmed.starts_with("+ ") {
+            } else if trimmed.starts_with("- ")
+                || trimmed.starts_with("* ")
+                || trimmed.starts_with("+ ")
+            {
                 // A list item is its own acceptance criterion.
                 flush_paragraph(&mut parsed, active_idx, &mut paragraph);
                 parsed[idx].body_lines.push(trimmed.to_owned());
@@ -838,7 +845,11 @@ list clubs, search them by name or area, and open one club to see its courts.
 - The app shows the total in IDR
 ";
         let prop = propose_breakdown(spec, "PadelKita");
-        let first: Vec<&str> = prop.tickets[0].acceptance.iter().map(String::as_str).collect();
+        let first: Vec<&str> = prop.tickets[0]
+            .acceptance
+            .iter()
+            .map(String::as_str)
+            .collect();
         assert_eq!(
             first,
             vec![
@@ -847,7 +858,11 @@ list clubs, search them by name or area, and open one club to see its courts.
                 "A player can list clubs, search them by name or area, and open one club to see its courts",
             ]
         );
-        let second: Vec<&str> = prop.tickets[1].acceptance.iter().map(String::as_str).collect();
+        let second: Vec<&str> = prop.tickets[1]
+            .acceptance
+            .iter()
+            .map(String::as_str)
+            .collect();
         assert_eq!(
             second,
             vec![
