@@ -41,7 +41,7 @@ use serde::{Deserialize, Serialize};
 use spekin_core::{
     AuditLog, DesignBoard, DraftMark, GENESIS_HASH, InterviewState, Project, ProjectEntry,
     ProjectRecord, ProjectState, Reference, Revision, SkillLibrary, Stage, Store, StoreError,
-    StoreSeed, StoredContracts, is_project_id,
+    StoreSeed, StoredBreakdown, StoredContracts, is_project_id,
 };
 
 mod docs;
@@ -56,6 +56,7 @@ const SKILLS_AUDIT_FILE: &str = "skills-audit.json";
 const REFERENCES_FILE: &str = "references.json";
 const DESIGN_DRAFT_FILE: &str = "design-draft.json";
 const CONTRACTS_FILE: &str = "contracts.json";
+const BREAKDOWN_FILE: &str = "breakdown.json";
 
 /// One of the lists people leave on a project's design frames (Item 94, S73-S75).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -375,6 +376,24 @@ impl FsStore {
             return Err(StoreError::NotFound(format!("project: {id}")));
         }
         self.write(&self.writable_dir(id)?.join(CONTRACTS_FILE), stored)
+    }
+
+    /// Read the stored ticket breakdown proposal and accepted tickets for a real project.
+    pub fn breakdown(&self, id: &str) -> Result<StoredBreakdown, StoreError> {
+        let _guard = self.guard();
+        let Some(dir) = self.project_dir(id) else {
+            return Ok(StoredBreakdown::default());
+        };
+        Ok(self.read(&dir.join(BREAKDOWN_FILE))?.unwrap_or_default())
+    }
+
+    /// Persist the ticket breakdown proposal and accepted tickets for a real project.
+    pub fn save_breakdown(&self, id: &str, stored: &StoredBreakdown) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        if self.read_record(id)?.is_none() {
+            return Err(StoreError::NotFound(format!("project: {id}")));
+        }
+        self.write(&self.writable_dir(id)?.join(BREAKDOWN_FILE), stored)
     }
 
     /// Read the persisted PRD interview state for a real project (S63).

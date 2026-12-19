@@ -10,6 +10,22 @@ use spekin_core::contracts::{
     GateResult, MAX_LOG_BYTES, MatrixRow, OwnerLane, gate, matrix, sample_contracts,
     sample_evidence, sample_matrix, status,
 };
+use spekin_core::contracts_from_spec;
+
+#[test]
+fn every_requirement_of_the_spec_becomes_a_contract() {
+    // PadelKita has 20 requirements: a spec must never lose requirements silently.
+    let mut spec = String::from("# PadelKita specification\n");
+    for n in 1..=20 {
+        spec.push_str(&format!(
+            "## R-{n:02}: Requirement number {n}\nThe app does the thing number {n}.\n"
+        ));
+    }
+    let contracts = contracts_from_spec(&spec, &[], 1_700_000_000);
+    assert_eq!(contracts.len(), 20, "every requirement becomes a contract");
+    assert_eq!(contracts[0].title, "Requirement number 1");
+    assert_eq!(contracts[19].title, "Requirement number 20");
+}
 
 fn check(name: &str, kind: CheckKind) -> Check {
     Check {
@@ -26,6 +42,7 @@ fn contract(id: &str, changed_at: i64, checks: Vec<Check>) -> Contract {
         changed_at,
         checks,
         stage: None,
+        ticket_id: None,
     }
 }
 

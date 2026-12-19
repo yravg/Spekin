@@ -3,6 +3,8 @@
 // This module only fetches and checks shapes. It decides no rules, and the screens still
 // read apps/web/src/data/source.ts until the lead switches them (IMP-03 note).
 import type {
+  AcceptBreakdownRequest,
+  BreakdownView,
   BundleView,
   ExportRequest,
   HandoffRequest,
@@ -1597,4 +1599,26 @@ export async function backToInterview(projectId: string, options: ApiOptions = {
   const url = `${projectUrl(projectId, options)}/planning/back`;
   const value = await postJson(url, {}, options.signal);
   return value as InterviewState;
+}
+
+/** 03 Ticket breakdown: fetch stored proposal, acceptance state, and tickets for a real project. */
+export async function fetchBreakdown(projectId: string, options: ApiOptions = {}): Promise<BreakdownView> {
+  const url = `${projectUrl(projectId, options)}/breakdown`;
+  const res = await getJson(url, options.signal);
+  if (!res.found) throw new ApiError('http', `Breakdown not found: ${url}`, { url, status: 404 });
+  return res.value as BreakdownView;
+}
+
+/** 03 Ticket breakdown: rebuild deterministic ticket proposal from the accepted spec revision. */
+export async function proposeBreakdown(projectId: string, options: ApiOptions = {}): Promise<BreakdownView> {
+  const url = `${projectUrl(projectId, options)}/breakdown/propose`;
+  const value = await postJson(url, {}, options.signal);
+  return value as BreakdownView;
+}
+
+/** 03 Ticket breakdown: accept the current proposal, writing tickets and deriving one contract per ticket. */
+export async function acceptBreakdown(projectId: string, req: AcceptBreakdownRequest = {}, options: ApiOptions = {}): Promise<BreakdownView> {
+  const url = `${projectUrl(projectId, options)}/breakdown/accept`;
+  const value = await postJson(url, req, options.signal);
+  return value as BreakdownView;
 }

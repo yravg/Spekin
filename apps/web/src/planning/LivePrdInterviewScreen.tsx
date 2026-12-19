@@ -1,11 +1,13 @@
 import { StageHost } from '../stage-layout/StageHost';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import type { InterviewState } from '@spekin/contracts';
+import type { BreakdownView, InterviewState } from '@spekin/contracts';
 import {
   acceptPrdDraft,
   answerInterview,
   backToInterview,
+  fetchBreakdown,
+  fetchContracts,
   fetchInterview,
   generatePrd,
   startInterviewRun,
@@ -45,6 +47,8 @@ export function LivePrdInterviewScreen({
   const base = '/p/' + encodeURIComponent(project.id) + '/';
 
   const [iv, setIv] = useState<InterviewState | null>(null);
+  const [breakdown, setBreakdown] = useState<BreakdownView | null>(null);
+  const [contractCount, setContractCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingIdea, setEditingIdea] = useState(false);
@@ -58,12 +62,20 @@ export function LivePrdInterviewScreen({
       const next = await fetchInterview(project.id);
       setIv(next);
       setDraftIdea(next.idea || project.idea);
+      if (specAcceptedRevision) {
+        const [bd, cr] = await Promise.all([
+          fetchBreakdown(project.id).catch(() => null),
+          fetchContracts(project.id).catch(() => null),
+        ]);
+        setBreakdown(bd);
+        setContractCount(cr?.contracts.length ?? 0);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
-  }, [project.id, project.idea]);
+  }, [project.id, project.idea, specAcceptedRevision]);
 
   useEffect(() => {
     void load();
@@ -221,8 +233,12 @@ export function LivePrdInterviewScreen({
                 <HandOffFlowCard
                   revision={prdRev}
                   specAcceptedRevision={specAcceptedRevision}
+                  breakdownAcceptedRevision={breakdown?.accepted?.revision ?? null}
+                  ticketCount={breakdown?.tickets.length ?? 0}
+                  contractCount={contractCount}
                   onReviewSpec={() => navigate(base + 'spec')}
                   onOpenPrd={() => setViewingPrdReadOnly(true)}
+                  onOpenBreakdown={() => navigate(base + 'planning?artifact=tickets')}
                   onOpenContracts={() => navigate(base + 'frontend')}
                 />
               )
