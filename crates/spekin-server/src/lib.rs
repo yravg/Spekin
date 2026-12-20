@@ -22,6 +22,7 @@ mod live_bundle;
 mod live_frame_board;
 mod live_frames;
 mod live_frames_review;
+mod live_vision;
 mod local;
 mod organise;
 mod people;
@@ -697,6 +698,32 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/api/projects/{id}/breakdown/accept",
             post(live::accept_breakdown_route),
+        )
+        // Cross-Session Living Vision Sync (S90-S93, F822-F841)
+        .route("/api/projects/{id}/vision", get(live_vision::get_vision))
+        .route(
+            "/api/projects/{id}/sessions",
+            get(live_vision::list_sessions),
+        )
+        .route(
+            "/api/projects/{id}/sessions/scan",
+            post(live_vision::scan_sessions),
+        )
+        .route(
+            "/api/projects/{id}/vision/proposals/{vdp_id}/accept",
+            post(live_vision::accept_proposal),
+        )
+        .route(
+            "/api/projects/{id}/vision/proposals/{vdp_id}/fork",
+            post(live_vision::fork_proposal),
+        )
+        .route(
+            "/api/projects/{id}/vision/proposals/{vdp_id}/undo",
+            post(live_vision::undo_proposal),
+        )
+        .route(
+            "/api/projects/{id}/vision/contradictions/{cnf_id}/resolve",
+            post(live_vision::resolve_vision_contradiction),
         )
         .route(
             "/api/projects/{id}/references",

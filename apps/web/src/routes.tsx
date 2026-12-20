@@ -21,6 +21,7 @@ import { useScope } from './auth/scope';
 import { ShareRoute } from './shell/ShareRoute';
 import { WorkspaceSettingsScreen } from './settings/WorkspaceSettingsScreen';
 import { liveSettings, sampleSettings } from './data/settings';
+import { LivingVisionScreen } from './vision/LivingVisionScreen';
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -127,6 +128,8 @@ export const routes: RouteObject[] = [
   { path: '/p/:project/planning', element: project(<PlanningRoute />, { stage: 'planning' }) },
   { path: '/skills', element: sampleOnly(<Navigate to={'/p/' + SAMPLE_PROJECT_ID + '/spec'} replace />) },
   { path: '/p/:project/testing/report', element: project(<ProjectShell reportView />, { stage: 'testing' }) },
+  // S90-S93 Cross-Session Living Vision & Multi-Agent Artifact Sync (/p/:project/vision?tab=hub|sessions|canvas|mobile)
+  { path: '/p/:project/vision', element: <LivingVisionScreen /> },
   { path: '/p/:project/:stage', element: project(<ProjectShell />) },
   // S14 Design system: kit and GAP register: /p/meranti-yard/design/system (tab and gap in the query)
   { path: '/p/:project/design/system', element: project(<ProjectShell designSystemView />, { stage: 'design' }) },

@@ -41,7 +41,7 @@ use serde::{Deserialize, Serialize};
 use spekin_core::{
     AuditLog, DesignBoard, DraftMark, GENESIS_HASH, InterviewState, Project, ProjectEntry,
     ProjectRecord, ProjectState, Reference, Revision, SkillLibrary, Stage, Store, StoreError,
-    StoreSeed, StoredBreakdown, StoredContracts, is_project_id,
+    StoreSeed, StoredBreakdown, StoredContracts, VisionSyncState, is_project_id,
 };
 
 mod docs;
@@ -57,6 +57,7 @@ const REFERENCES_FILE: &str = "references.json";
 const DESIGN_DRAFT_FILE: &str = "design-draft.json";
 const CONTRACTS_FILE: &str = "contracts.json";
 const BREAKDOWN_FILE: &str = "breakdown.json";
+const VISION_SYNC_FILE: &str = "vision_sync.json";
 
 /// One of the lists people leave on a project's design frames (Item 94, S73-S75).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -412,6 +413,24 @@ impl FsStore {
             return Err(StoreError::NotFound(format!("project: {id}")));
         }
         self.write(&self.writable_dir(id)?.join(INTERVIEW_FILE), state)
+    }
+
+    /// Read the persisted Living Vision Sync state for a real project (S90-S93).
+    pub fn vision_sync(&self, id: &str) -> Result<Option<VisionSyncState>, StoreError> {
+        let _guard = self.guard();
+        let Some(dir) = self.project_dir(id) else {
+            return Ok(None);
+        };
+        self.read(&dir.join(VISION_SYNC_FILE))
+    }
+
+    /// Persist the Living Vision Sync state for a real project (S90-S93).
+    pub fn save_vision_sync(&self, id: &str, state: &VisionSyncState) -> Result<(), StoreError> {
+        let _guard = self.guard();
+        if self.read_record(id)?.is_none() {
+            return Err(StoreError::NotFound(format!("project: {id}")));
+        }
+        self.write(&self.writable_dir(id)?.join(VISION_SYNC_FILE), state)
     }
 
     /// Store the next revision of an artifact, its first one included (`base` 0), together

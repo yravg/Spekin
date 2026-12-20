@@ -96,6 +96,10 @@ import type {
   ListedReference,
   RemoveReferenceRequest,
   ReferencesView,
+  ResolveContradictionRequest,
+  ScanSessionsRequest,
+  ScanSessionsResult,
+  VisionSyncState,
 } from '@spekin/contracts';
 // ts-rs exports the contract types, not the enum values; the value lists come from Rust (IMP-44).
 import { STAGE_IDS, STAGE_TONES } from '@spekin/contracts';
@@ -1621,4 +1625,68 @@ export async function acceptBreakdown(projectId: string, req: AcceptBreakdownReq
   const url = `${projectUrl(projectId, options)}/breakdown/accept`;
   const value = await postJson(url, req, options.signal);
   return value as BreakdownView;
+}
+
+/** S90-S93 Living Vision Sync: fetch persisted vision certainty, connectors, proposals and contradictions. */
+export async function fetchVisionSync(projectId: string, options: ApiOptions = {}): Promise<VisionSyncState> {
+  const url = `${projectUrl(projectId, options)}/vision`;
+  const res = await getJson(url, options.signal);
+  if (!res.found) throw new ApiError('http', `Vision sync not found: ${url}`, { url, status: 404 });
+  return res.value as VisionSyncState;
+}
+
+/** S91 Living Vision Sync: idempotently ingest and scrub session evidence spans. */
+export async function scanVisionSessions(
+  projectId: string,
+  req: ScanSessionsRequest = { spans: [] },
+  options: ApiOptions = {},
+): Promise<ScanSessionsResult> {
+  const url = `${projectUrl(projectId, options)}/sessions/scan`;
+  const value = await postJson(url, req, options.signal);
+  return value as ScanSessionsResult;
+}
+
+/** S90 Living Vision Sync: accept a T1 proposal into T2 state (returns 409 if already accepted). */
+export async function acceptVisionProposal(
+  projectId: string,
+  vdpId: string,
+  options: ApiOptions = {},
+): Promise<VisionSyncState> {
+  const url = `${projectUrl(projectId, options)}/vision/proposals/${encodeURIComponent(vdpId)}/accept`;
+  const value = await postJson(url, {}, options.signal);
+  return value as VisionSyncState;
+}
+
+/** S90 Living Vision Sync: fork a T1 proposal as a non-mutating What-If branch. */
+export async function forkVisionProposal(
+  projectId: string,
+  vdpId: string,
+  options: ApiOptions = {},
+): Promise<VisionSyncState> {
+  const url = `${projectUrl(projectId, options)}/vision/proposals/${encodeURIComponent(vdpId)}/fork`;
+  const value = await postJson(url, {}, options.signal);
+  return value as VisionSyncState;
+}
+
+/** S90 Living Vision Sync: revert a T1/T2/What-If proposal in one step back to Pending T1. */
+export async function undoVisionProposal(
+  projectId: string,
+  vdpId: string,
+  options: ApiOptions = {},
+): Promise<VisionSyncState> {
+  const url = `${projectUrl(projectId, options)}/vision/proposals/${encodeURIComponent(vdpId)}/undo`;
+  const value = await postJson(url, {}, options.signal);
+  return value as VisionSyncState;
+}
+
+/** S90 Living Vision Sync: resolve an open contradiction (+5 hygiene points). */
+export async function resolveVisionContradiction(
+  projectId: string,
+  cnfId: string,
+  req: ResolveContradictionRequest,
+  options: ApiOptions = {},
+): Promise<VisionSyncState> {
+  const url = `${projectUrl(projectId, options)}/vision/contradictions/${encodeURIComponent(cnfId)}/resolve`;
+  const value = await postJson(url, req, options.signal);
+  return value as VisionSyncState;
 }

@@ -1,0 +1,74 @@
+{
+  "v": 3,
+  "title": "Spekin Cross-Session Living Vision & Transcript Sync (S90–S93 · F822–F841 · Before & After)",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 300,
+      "w": 1900,
+      "h": 640,
+      "title": "Cover · Spekin Living Vision Sync"
+    },
+    "Index.dc.html": {
+      "x": 2020,
+      "y": 300,
+      "w": 1900,
+      "h": 980,
+      "title": "Index · 20 Tickets (F822–F841)"
+    },
+    "S90-living-vision-hub.dc.html": {
+      "x": 0,
+      "y": 1460,
+      "w": 1900,
+      "h": 1560,
+      "title": "S90 · Living Vision Hub: Deterministic Certainty (54% → 98%), T1→T2 Delta Queue & Contradiction Resolver",
+      "is_interactive": true
+    },
+    "S91-session-connectors-backfill.dc.html": {
+      "x": 2020,
+      "y": 1460,
+      "w": 1900,
+      "h": 1560,
+      "title": "S91 · Cross-Session Connectors: 6-Source Live Tail, Historical Backfill, Worktree Discovery & Privacy Gate",
+      "is_interactive": true
+    },
+    "S92-spekin-mode-canvas-worktrees.dc.html": {
+      "x": 0,
+      "y": 3140,
+      "w": 1900,
+      "h": 1560,
+      "title": "S92 · /spekin-mode Live Watcher: Worktree Canvas Sync, S##/F### Collision Guard, Ticket Reconciler & Aside Bridge",
+      "is_interactive": true
+    },
+    "S93-mobile-1024-palette-rlvr.dc.html": {
+      "x": 2020,
+      "y": 3140,
+      "w": 1900,
+      "h": 1560,
+      "title": "S93 · Mobile Vision Triage (390px), 1024px Split Ledger, Cmd+K Cross-Agent Search & RLVR Certificate Gate",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Index.dc.html",
+    "S90-living-vision-hub.dc.html",
+    "S91-session-connectors-backfill.dc.html",
+    "S92-spekin-mode-canvas-worktrees.dc.html",
+    "S93-mobile-1024-palette-rlvr.dc.html"
+  ],
+  "notes": {
+    "t0": {
+      "x": 0,
+      "y": 1160,
+      "text": "Cross-Session Living Vision & Transcript Sync Boards (S90–S93)",
+      "kind": "title1",
+      "maxW": 1600
+    }
+  },
+  "designSystems": []
+}
