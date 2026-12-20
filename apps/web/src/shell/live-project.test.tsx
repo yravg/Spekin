@@ -153,6 +153,18 @@ describe('S35 live project (OD-A2)', () => {
     expect(at).toBe('/p/p-1/planning');
   });
 
+  it('Readiness banner does not claim Missing when the stage is already met', async () => {
+    const met = yard.stages.map((s) =>
+      s.id === 'frontend' ? { ...s, st: 'ok' as const, text: '2 of 2 met' } : s,
+    );
+    const opened: LiveOpened = { ...ready, project: { ...yard, stages: met } };
+    await draw('/p/p-1/frontend', fake([opened]));
+    await click(button('Readiness'));
+    expect(text()).toContain('Frontend readiness: 2 of 2 met.');
+    expect(text()).toContain('Nothing missing for this stage.');
+    expect(text()).not.toContain('Missing: frontend build contracts');
+  });
+
   it('says nothing is saved in Spekin for a project with no contracts yet (S60 / audit F-03)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ contracts: [], evidence: [], matrix: [] }), { status: 200, headers: { 'content-type': 'application/json' } })));
     const bare: LiveOpened = { ...ready, project: { ...yard, idea: '' } } as LiveOpened;

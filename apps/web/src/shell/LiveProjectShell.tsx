@@ -355,7 +355,14 @@ export function LiveProjectShell({
                 : 'Frames: ' + stage.text + '.'
               : planned
                 ? 'No planning drafts yet.'
-                : 'Missing: ' + WORDS.en.stages[stage.id].missing.charAt(0).toLowerCase() + WORDS.en.stages[stage.id].missing.slice(1) + '.'}
+                : stage.st === 'ok'
+                  ? 'Nothing missing for this stage.'
+                  : stage.st === 'ring'
+                    ? 'Missing: ' +
+                      WORDS.en.stages[stage.id].missing.charAt(0).toLowerCase() +
+                      WORDS.en.stages[stage.id].missing.slice(1) +
+                      '.'
+                    : 'Still open: finish the remaining checks for this stage.'}
       </p>
     </div>
   ) : null;
