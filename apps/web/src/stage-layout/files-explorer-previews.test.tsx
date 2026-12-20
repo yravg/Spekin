@@ -181,4 +181,40 @@ describe('FilesExplorer type-aware previews (F715/F716)', () => {
     await act(async () => (must(jsonBtn, 'json file button') as HTMLButtonElement).click());
     expect(onOpenFile).toHaveBeenCalledWith('tokens.json');
   });
+
+  it('Wave C: FilesExplorer thumbnails reveal magnified preview on hover/focus across markdown, image, and html rows', async () => {
+    installMockIO();
+    const el = await draw(
+      <FilesExplorer
+        view={makeView()}
+        stageId="design"
+        selectedFile={null}
+        onRefresh={vi.fn()}
+        onOpenFile={vi.fn()}
+        onOpenBoard={vi.fn()}
+        source={makeReader()}
+        rawUrl={rawUrl}
+      />,
+    );
+
+    const mdThumb = must(el.querySelector('[data-preview-type="markdown"] button.lp-dthumb-media'), 'md thumb') as HTMLButtonElement;
+    await act(async () => mdThumb.focus());
+    expect(document.querySelector('[data-thumb-zoom="markdown-snippet"]')?.getAttribute('aria-label')).toBe('Magnified preview of PRD.md');
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(document.querySelector('[data-thumb-zoom="markdown-snippet"]')).toBeNull();
+    await act(async () => mdThumb.blur());
+
+    const htmlThumb = must(el.querySelector('[data-preview-type="html"] button.lp-dthumb-media'), 'html thumb') as HTMLButtonElement;
+    await act(async () => {
+      htmlThumb.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, clientX: 220, clientY: 180 }));
+    });
+    expect(document.querySelector('[data-thumb-zoom="iframe-preview"]')?.getAttribute('aria-label')).toBe('Magnified preview of home.dc.html');
+    await act(async () => {
+      htmlThumb.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    });
+    expect(document.querySelector('[data-thumb-zoom="iframe-preview"]')).toBeNull();
+  });
 });

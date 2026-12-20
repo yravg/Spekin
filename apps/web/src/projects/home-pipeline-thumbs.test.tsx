@@ -127,4 +127,34 @@ describe('Home S65-S72 pipeline strip & project thumbnails', () => {
       expect(card.querySelector('.int-cm em')?.textContent).toMatch(/of 8 ready/);
     }
   });
+
+  it('Wave C: Home LinkedCard thumbnail reveals magnified preview on focus/hover and dismisses on Escape', async () => {
+    const folder: LinkedFolder = {
+      id: 'padelkita',
+      name: 'PadelKita',
+      path: '/Users/you/Developer/padelkita',
+      present: true,
+      git: 'main · 0 uncommitted',
+      currentStage: 'frontend',
+      stages: ['ok', 'ok', 'ok', 'half', 'ring', 'ring', 'ring', 'ring'],
+      updatedAt: Date.now(),
+      lastPush: null,
+      capture: { mode: 'image', path: 'design/home-screen.png', src: '/api/links/padelkita/raw/design/home-screen.png' },
+    };
+    const el = await draw(<LinkedCard folder={folder} onOpen={vi.fn()} />);
+    const thumbBtn = el.querySelector('button.int-th') as HTMLButtonElement;
+    expect(thumbBtn).not.toBeNull();
+
+    await act(async () => {
+      thumbBtn.focus();
+    });
+    const zoom = document.querySelector('[data-thumb-zoom="image"]');
+    expect(zoom).not.toBeNull();
+    expect(zoom?.getAttribute('aria-label')).toBe('Magnified preview of home-screen.png');
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(document.querySelector('[data-thumb-zoom="image"]')).toBeNull();
+  });
 });

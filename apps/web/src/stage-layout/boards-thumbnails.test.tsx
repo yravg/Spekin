@@ -185,4 +185,31 @@ describe('BoardsPart content thumbnails', () => {
     expect(el.querySelector('[data-thumb-mode="iframe-preview"]')).not.toBeNull();
     expect(el.querySelector('[data-thumb-mode="markdown-snippet"]')).not.toBeNull();
   });
+
+  it('Wave C: BoardsPart (linked & 03 Design screens) magnifies BoardThumb and AssetThumb on focus and Escape dismisses', async () => {
+    installMockIO();
+    const files = ['design/F01-home.dc.html', 'design/before-board.png'];
+    const el = await draw(
+      <BoardsPart files={files} allFiles={files} onOpenFile={vi.fn()} onOpenBoard={vi.fn()} rawUrl={rawUrl} />,
+    );
+
+    const boardBtn = must(el.querySelector('[data-thumb-mode="iframe-preview"]'), 'board thumb') as HTMLButtonElement;
+    await act(async () => boardBtn.focus());
+    expect(document.querySelector('[data-thumb-zoom="iframe-preview"]')?.getAttribute('aria-label')).toBe(
+      'Magnified preview of F01-home.dc.html',
+    );
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(document.querySelector('[data-thumb-zoom="iframe-preview"]')).toBeNull();
+    await act(async () => boardBtn.blur());
+
+    const assetBtn = must(el.querySelector('[data-thumb-mode="image"]'), 'asset thumb') as HTMLButtonElement;
+    await act(async () => assetBtn.focus());
+    expect(document.querySelector('[data-thumb-zoom="image"]')?.getAttribute('aria-label')).toBe(
+      'Magnified preview of before-board.png',
+    );
+    await act(async () => assetBtn.blur());
+    expect(document.querySelector('[data-thumb-zoom="image"]')).toBeNull();
+  });
 });

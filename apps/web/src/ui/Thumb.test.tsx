@@ -159,4 +159,150 @@ describe('ui/Thumb', () => {
     const elEmpty = await draw(<Thumb mode="markdown-snippet" path="docs/plan.md" markdown={null} />);
     expect(elEmpty.textContent).toContain('MD');
   });
+
+  it('Wave C: reveals magnified preview pane on hover and keyboard focus across image, iframe-preview, and markdown-snippet modes, and dismisses on Escape', async () => {
+    // 1. Image mode (with onOpen button): hover reveals magnifier, mouseleave hides, focus reveals, Escape dismisses.
+    const elImg = await draw(
+      <Thumb mode="image" path="assets/board-shot.png" src="/raw/assets/board-shot.png" feature="F628" onOpen={vi.fn()} />,
+    );
+    const imgBtn = must(elImg.querySelector('button.lp-dthumb-media'), 'image thumb button') as HTMLButtonElement;
+    expect(document.querySelector('[data-thumb-zoom="image"]')).toBeNull();
+
+    await act(async () => {
+      imgBtn.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, clientX: 180, clientY: 160 }));
+    });
+    const zoomImgPane = must(document.querySelector('[data-thumb-zoom="image"]'), 'image zoom pane') as HTMLElement;
+    expect(zoomImgPane.getAttribute('role')).toBe('tooltip');
+    expect(zoomImgPane.getAttribute('aria-label')).toBe('Magnified preview of board-shot.png');
+    expect(imgBtn.getAttribute('aria-describedby')).toBe(zoomImgPane.id);
+    const zoomImg = must(zoomImgPane.querySelector('img.lp-dthumb-zoom-img'), 'magnified img');
+    expect(zoomImg.getAttribute('src')).toBe('/raw/assets/board-shot.png');
+
+    await act(async () => {
+      imgBtn.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+    });
+    expect(document.querySelector('[data-thumb-zoom="image"]')).toBeNull();
+
+    // Keyboard focus reveals the same pane; Escape dismisses it while keeping accurate aria-label.
+    await act(async () => {
+      imgBtn.focus();
+    });
+    expect(document.querySelector('[data-thumb-zoom="image"]')).not.toBeNull();
+    expect(imgBtn.getAttribute('aria-label')).toBe('Open visual asset board-shot.png');
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(document.querySelector('[data-thumb-zoom="image"]')).toBeNull();
+
+    await act(async () => {
+      imgBtn.blur();
+    });
+
+    // 2. Iframe-preview mode inside an outer button (Home ProjectCard / LinkedCard pattern):
+    // outer button focus reveals the magnified scaled iframe without nesting buttons, Escape dismisses.
+    installMockIO();
+    const elFrame = await draw(
+      <button type="button" className="int-th" aria-label="Open PadelKita" data-does="Opens PadelKita">
+        <Thumb mode="iframe-preview" path="design/S01-home.dc.html" src="/raw/design/S01-home.dc.html" className="int-th-live" />
+      </button>,
+    );
+    const outerBtn = must(elFrame.querySelector('button.int-th'), 'outer project card button') as HTMLButtonElement;
+    const innerHost = must(elFrame.querySelector('[data-thumb-mode="iframe-preview"]'), 'inner thumb host');
+    expect(innerHost.getAttribute('tabindex')).toBeNull();
+
+    await act(async () => {
+      outerBtn.focus();
+    });
+    const zoomFramePane = must(document.querySelector('[data-thumb-zoom="iframe-preview"]'), 'iframe zoom pane');
+    expect(zoomFramePane.getAttribute('aria-label')).toBe('Magnified preview of S01-home.dc.html');
+    expect(outerBtn.getAttribute('aria-describedby')).toBe(zoomFramePane.id);
+    const zoomIframe = must(zoomFramePane.querySelector('iframe.lp-dthumb-zoom-frame'), 'magnified iframe') as HTMLIFrameElement;
+    expect(zoomIframe.getAttribute('src')).toBe('/raw/design/S01-home.dc.html');
+    expect(zoomIframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+    expect(zoomIframe.style.transform).toMatch(/^scale\(/);
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(document.querySelector('[data-thumb-zoom="iframe-preview"]')).toBeNull();
+
+    // 3. Standalone markdown-snippet mode (Delivery / Files preview pattern): keyboard focusable, renders full markdown excerpt.
+    const md = [
+      '# Architecture ADR',
+      'Status: Accepted',
+      '## Storage Engine',
+      'Uses **SQLite WAL** with deterministic `sha256` content addressing.',
+      '- Zero external daemon dependencies.',
+      '- Atomic revision snapshots per accept.',
+    ].join('\n');
+    const elMd = await draw(<Thumb mode="markdown-snippet" path="docs/adr-01.md" markdown={md} />);
+    const mdHost = must(elMd.querySelector('[data-thumb-mode="markdown-snippet"]'), 'markdown host') as HTMLElement;
+    expect(mdHost.getAttribute('tabindex')).toBe('0');
+
+    await act(async () => {
+      mdHost.focus();
+    });
+    const zoomMdPane = must(document.querySelector('[data-thumb-zoom="markdown-snippet"]'), 'markdown zoom pane');
+    expect(zoomMdPane.getAttribute('aria-label')).toBe('Magnified preview of adr-01.md');
+    expect(zoomMdPane.querySelector('.lp-dthumb-zoom-title')?.textContent).toBe('Architecture ADR');
+    expect(zoomMdPane.querySelector('.ap-md strong')?.textContent).toBe('SQLite WAL');
+    expect(zoomMdPane.textContent).toContain('Atomic revision snapshots per accept.');
+
+    await act(async () => {
+      mdHost.blur();
+    });
+    expect(document.querySelector('[data-thumb-zoom="markdown-snippet"]')).toBeNull();
+  });
+
+  it('Wave C: respects magnify={false} opt-out and clamps pane bounds inside 2040x1000 and 390px viewports', async () => {
+    const elOff = await draw(
+      <Thumb mode="image" path="assets/no-zoom.png" src="/raw/assets/no-zoom.png" magnify={false} onOpen={vi.fn()} />,
+    );
+    const btnOff = must(elOff.querySelector('button.lp-dthumb-media'), 'no-zoom button') as HTMLButtonElement;
+    await act(async () => {
+      btnOff.focus();
+      btnOff.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, clientX: 100, clientY: 100 }));
+    });
+    expect(document.querySelector('[data-thumb-zoom]')).toBeNull();
+
+    // Verify zero horizontal overflow clamping at 390-wide mobile and 2040x1000 wide desktop.
+    const origW = window.innerWidth;
+    const origH = window.innerHeight;
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
+
+      const el390 = await draw(
+        <Thumb mode="image" path="assets/mobile.png" src="/raw/assets/mobile.png" onOpen={vi.fn()} />,
+      );
+      const btn390 = must(el390.querySelector('button.lp-dthumb-media'), '390 button') as HTMLButtonElement;
+      await act(async () => {
+        btn390.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, clientX: 380, clientY: 820 }));
+      });
+      const pane390 = must(document.querySelector('[data-thumb-zoom="image"]'), '390 pane') as HTMLElement;
+      const left390 = parseFloat(pane390.style.left);
+      const width390 = parseFloat(pane390.style.width);
+      expect(left390).toBeGreaterThanOrEqual(12);
+      expect(left390 + width390).toBeLessThanOrEqual(390 - 12);
+
+      await act(async () => {
+        btn390.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+      });
+
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 2040 });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 });
+      await act(async () => {
+        btn390.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, clientX: 2020, clientY: 960 }));
+      });
+      const pane2040 = must(document.querySelector('[data-thumb-zoom="image"]'), '2040 pane') as HTMLElement;
+      const left2040 = parseFloat(pane2040.style.left);
+      const width2040 = parseFloat(pane2040.style.width);
+      expect(left2040).toBeGreaterThanOrEqual(12);
+      expect(left2040 + width2040).toBeLessThanOrEqual(2040 - 12);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origH });
+    }
+  });
 });
