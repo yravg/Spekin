@@ -212,4 +212,178 @@ describe('BoardsPart content thumbnails', () => {
     await act(async () => assetBtn.blur());
     expect(document.querySelector('[data-thumb-zoom="image"]')).toBeNull();
   });
+
+  it('reaches all 247 design boards (including board 247) without silent truncation and opens exact paths', async () => {
+    installMockIO();
+    const onOpenFile = vi.fn();
+    const onOpenBoard = vi.fn();
+    const boards = Array.from({ length: 247 }, (_, i) => {
+      const n = String(i + 1).padStart(3, '0');
+      return i === 0 ? 'design/wireframe.html' : `design/boards/F${n}-board-${n}.dc.html`;
+    });
+    const el = await draw(
+      <BoardsPart
+        files={boards}
+        allFiles={boards}
+        onOpenFile={onOpenFile}
+        onOpenBoard={onOpenBoard}
+        rawUrl={rawUrl}
+      />,
+    );
+
+    const section = must(el.querySelector('[data-design-section="boards"]'), 'boards section');
+    expect(section.textContent).toContain('247 boards');
+    expect(section.textContent).toContain('Showing 16 of 247');
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(16);
+
+    // Progressive expand: Show 24 more -> 40 boards in a keyboard-focusable scrollable region.
+    const showMoreBtn = must(
+      [...section.querySelectorAll('button')].find((b) => b.textContent === 'Show 24 more'),
+      'Show 24 more button',
+    );
+    await act(async () => showMoreBtn.click());
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(40);
+    const listAfterMore = must(section.querySelector('[data-design-list="boards"]'), 'boards list');
+    expect(listAfterMore.classList.contains('lp-dgrid-scroll')).toBe(true);
+    expect(listAfterMore.getAttribute('role')).toBe('region');
+    expect(listAfterMore.getAttribute('tabindex')).toBe('0');
+
+    // Expand all: candidate count (247) matches rendered card count (247), including final board 247.
+    const showAllBtn = must(
+      [...section.querySelectorAll('button')].find((b) => b.textContent === 'Show all 247'),
+      'Show all 247 button',
+    );
+    await act(async () => showAllBtn.click());
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(boards.length);
+    expect(section.textContent).toContain('Showing all 247');
+
+    const finalPath = 'design/boards/F247-board-247.dc.html';
+    const finalCard = must(section.querySelector(`.lp-dcard[data-path="${finalPath}"]`), 'board 247 card');
+    const finalThumb = must(finalCard.querySelector('button.lp-dthumb-media'), 'board 247 thumb') as HTMLButtonElement;
+    const finalNameBtn = must(finalCard.querySelector('button.lp-file'), 'board 247 name btn') as HTMLButtonElement;
+    const finalSourceBtn = must(
+      [...finalCard.querySelectorAll('button')].find((b) => b.textContent === 'Source'),
+      'board 247 Source btn',
+    );
+    expect(finalNameBtn.textContent).toContain('F247-board-247.dc.html');
+
+    await act(async () => finalThumb.click());
+    expect(onOpenBoard).toHaveBeenLastCalledWith(finalPath);
+    await act(async () => finalNameBtn.click());
+    expect(onOpenBoard).toHaveBeenCalledTimes(2);
+    expect(onOpenBoard).toHaveBeenLastCalledWith(finalPath);
+    await act(async () => finalSourceBtn.click());
+    expect(onOpenFile).toHaveBeenLastCalledWith(finalPath);
+
+    // Collapse back with Show fewer.
+    const showFewerBtn = must(
+      [...section.querySelectorAll('button')].find((b) => b.textContent === 'Show fewer'),
+      'Show fewer button',
+    );
+    await act(async () => showFewerBtn.click());
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(16);
+
+    // Filter directly reaches board 247 even while collapsed.
+    const filterInput = must(
+      section.querySelector('input[aria-label="Filter design boards"]'),
+      'boards filter input',
+    ) as HTMLInputElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(filterInput, 'F247');
+      filterInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(1);
+    expect(section.querySelector(`.lp-dcard[data-path="${finalPath}"]`)).not.toBeNull();
+    expect(section.textContent).toContain('1 matching of 247');
+
+    const clearBtn = must(
+      section.querySelector('button[aria-label="Clear filter design boards"]'),
+      'clear boards filter button',
+    ) as HTMLButtonElement;
+    await act(async () => clearBtn.click());
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(16);
+  });
+
+  it('reaches all 104 visual assets (including asset 104) without silent truncation and opens exact paths', async () => {
+    const onOpenFile = vi.fn();
+    const assets = Array.from({ length: 104 }, (_, i) => {
+      const n = String(i + 1).padStart(3, '0');
+      return `design/assets/asset-${n}.png`;
+    });
+    const el = await draw(
+      <BoardsPart files={assets} allFiles={assets} onOpenFile={onOpenFile} rawUrl={rawUrl} />,
+    );
+
+    const section = must(el.querySelector('[data-design-section="assets"]'), 'assets section');
+    expect(section.textContent).toContain('104 assets');
+    expect(section.textContent).toContain('Showing 12 of 104');
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(12);
+
+    // Expand all: candidate count (104) matches rendered card count (104), including final asset 104.
+    const showAllBtn = must(
+      [...section.querySelectorAll('button')].find((b) => b.textContent === 'Show all 104'),
+      'Show all 104 button',
+    );
+    await act(async () => showAllBtn.click());
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(assets.length);
+    expect(section.textContent).toContain('Showing all 104');
+
+    const listEl = must(section.querySelector('[data-design-list="assets"]'), 'assets list');
+    expect(listEl.classList.contains('lp-dgrid-scroll')).toBe(true);
+    expect(listEl.getAttribute('role')).toBe('region');
+    expect(listEl.getAttribute('tabindex')).toBe('0');
+
+    const finalPath = 'design/assets/asset-104.png';
+    const finalCard = must(section.querySelector(`.lp-dcard[data-path="${finalPath}"]`), 'asset 104 card');
+    const finalImg = must(finalCard.querySelector('img.lp-dthumb-img'), 'asset 104 img') as HTMLImageElement;
+    expect(finalImg.getAttribute('src')).toBe('/api/links/milestonium/raw/' + finalPath);
+    expect(finalImg.getAttribute('loading')).toBe('lazy');
+
+    const finalThumb = must(finalCard.querySelector('button.lp-dthumb-media'), 'asset 104 thumb') as HTMLButtonElement;
+    const finalNameBtn = must(finalCard.querySelector('button.lp-file'), 'asset 104 name btn') as HTMLButtonElement;
+    await act(async () => finalThumb.click());
+    expect(onOpenFile).toHaveBeenLastCalledWith(finalPath);
+    await act(async () => finalNameBtn.click());
+    expect(onOpenFile).toHaveBeenCalledTimes(2);
+    expect(onOpenFile).toHaveBeenLastCalledWith(finalPath);
+
+    // Filter reaches asset 104 directly.
+    const filterInput = must(
+      section.querySelector('input[aria-label="Filter visual assets"]'),
+      'assets filter input',
+    ) as HTMLInputElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(filterInput, 'asset-104');
+      filterInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(section.querySelectorAll('.lp-dcard')).toHaveLength(1);
+    expect(section.querySelector(`.lp-dcard[data-path="${finalPath}"]`)).not.toBeNull();
+    expect(section.textContent).toContain('1 matching of 104');
+  });
+
+  it('expands design system & tokens beyond 12 files without silent truncation', async () => {
+    const onOpenFile = vi.fn();
+    const tokens = Array.from({ length: 18 }, (_, i) => `design/tokens/token-${String(i + 1).padStart(2, '0')}.css`);
+    const el = await draw(<BoardsPart files={tokens} allFiles={tokens} onOpenFile={onOpenFile} rawUrl={rawUrl} />);
+
+    const section = must(el.querySelector('[data-design-section="tokens"]'), 'tokens section');
+    expect(section.textContent).toContain('18 files');
+    expect(section.textContent).toContain('Showing 12 of 18');
+    expect(section.querySelectorAll('li')).toHaveLength(12);
+
+    const showAllBtn = must(
+      [...section.querySelectorAll('button')].find((b) => b.textContent === 'Show all 18'),
+      'Show all 18 button',
+    );
+    await act(async () => showAllBtn.click());
+    expect(section.querySelectorAll('li')).toHaveLength(18);
+    const lastTokenBtn = must(
+      [...section.querySelectorAll<HTMLButtonElement>('button.lp-file')].find((b) => b.textContent === 'design/tokens/token-18.css'),
+      'token 18 button',
+    );
+    await act(async () => lastTokenBtn.click());
+    expect(onOpenFile).toHaveBeenCalledWith('design/tokens/token-18.css');
+  });
 });

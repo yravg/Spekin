@@ -508,6 +508,167 @@ export function SpecPart({
   );
 }
 
+const BOARDS_INITIAL = 16;
+const ASSETS_INITIAL = 12;
+const TOKENS_INITIAL = 12;
+const DESIGN_PAGE_STEP = 24;
+
+function DesignCollectionCard({
+  title,
+  unit,
+  items,
+  initialLimit,
+  filterLabel,
+  listLabel,
+  resetKey,
+  dataCollection,
+  renderItem,
+}: {
+  title: string;
+  unit: string;
+  items: readonly string[];
+  initialLimit: number;
+  filterLabel: string;
+  listLabel: string;
+  resetKey: string;
+  dataCollection: 'boards' | 'assets';
+  renderItem: (path: string) => React.ReactNode;
+}) {
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(initialLimit);
+
+  useEffect(() => {
+    setQuery('');
+    setLimit(initialLimit);
+  }, [resetKey, initialLimit]);
+
+  const trimmed = query.trim().toLowerCase();
+  const filtered = useMemo(
+    () => (trimmed ? items.filter((p) => p.toLowerCase().includes(trimmed)) : items),
+    [items, trimmed],
+  );
+  const visible = useMemo(
+    () => (trimmed ? filtered : filtered.slice(0, limit)),
+    [filtered, limit, trimmed],
+  );
+
+  const hasOverflow = items.length > initialLimit;
+  const remaining = Math.max(0, filtered.length - visible.length);
+  const nextBatch = Math.min(DESIGN_PAGE_STEP, remaining);
+  const isExpanded = !trimmed && limit > initialLimit && filtered.length > initialLimit;
+  const isScrollable = visible.length > initialLimit;
+
+  const statusText = trimmed
+    ? filtered.length + ' matching of ' + items.length
+    : visible.length < items.length
+      ? 'Showing ' + visible.length + ' of ' + items.length
+      : 'Showing all ' + items.length;
+
+  return (
+    <div className="lp-card" data-feature="F726" data-design-section={dataCollection}>
+      <div className="lp-sh">
+        <b>{title}</b>
+        <span>{plural(items.length, unit)}</span>
+        {hasOverflow ? (
+          <span className="lp-dcount" aria-live="polite">
+            {statusText}
+          </span>
+        ) : null}
+      </div>
+
+      {hasOverflow ? (
+        <div className="lp-dtools">
+          <label className="lp-dfind">
+            <Icon name="search" size={13} />
+            <input
+              type="search"
+              aria-label={filterLabel}
+              placeholder={'Filter ' + plural(items.length, unit) + ' by name or path…'}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query ? (
+              <button
+                type="button"
+                className="sp-btn plain sm"
+                aria-label={'Clear ' + filterLabel.toLowerCase()}
+                data-does={'Clears the ' + unit + ' filter'}
+                data-feature="F726"
+                onClick={() => setQuery('')}
+              >
+                Clear
+              </button>
+            ) : null}
+          </label>
+        </div>
+      ) : null}
+
+      {filtered.length === 0 ? (
+        <p className="lp-empty">No {unit}s match “{query}”.</p>
+      ) : (
+        <div
+          className={'lp-dgrid' + (isScrollable ? ' lp-dgrid-scroll' : '')}
+          role={isScrollable ? 'region' : undefined}
+          aria-label={isScrollable ? listLabel : undefined}
+          tabIndex={isScrollable ? 0 : undefined}
+          data-design-list={dataCollection}
+        >
+          {visible.map(renderItem)}
+        </div>
+      )}
+
+      {hasOverflow && filtered.length > 0 ? (
+        <div className="lp-dfoot">
+          <span className="lp-dfoot-meta" aria-live="polite">
+            {trimmed
+              ? 'Showing ' + plural(visible.length, 'matching ' + unit) + ' (' + items.length + ' total)'
+              : remaining > 0
+                ? 'Showing ' + visible.length + ' of ' + plural(items.length, unit)
+                : 'Showing all ' + plural(items.length, unit)}
+          </span>
+          <div className="lp-dfoot-acts">
+            {remaining > 0 ? (
+              <>
+                {remaining > DESIGN_PAGE_STEP ? (
+                  <button
+                    type="button"
+                    className="sp-btn ghost sm"
+                    data-does={'Shows ' + nextBatch + ' more ' + unit + 's in this section'}
+                    data-feature="F726"
+                    onClick={() => setLimit((n) => Math.min(filtered.length, n + DESIGN_PAGE_STEP))}
+                  >
+                    Show {nextBatch} more
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="sp-btn ink sm"
+                  data-does={'Shows all ' + filtered.length + ' ' + unit + 's in this section'}
+                  data-feature="F726"
+                  onClick={() => setLimit(filtered.length)}
+                >
+                  Show all {filtered.length}
+                </button>
+              </>
+            ) : null}
+            {isExpanded ? (
+              <button
+                type="button"
+                className="sp-btn plain sm"
+                data-does={'Collapses the ' + unit + ' list back to the first ' + initialLimit}
+                data-feature="F726"
+                onClick={() => setLimit(initialLimit)}
+              >
+                Show fewer
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** 03 Design: detected design boards, HTML canvases/wireframes, tokens and visual assets. */
 export function BoardsPart({
   files,
@@ -524,6 +685,7 @@ export function BoardsPart({
 }) {
   const layout = useStageLayout();
   const resolveRawUrl = rawUrl ?? layout?.rawUrl;
+  const resetKey = layout?.view?.id ?? '';
 
   // Also surface root-level .dc.html boards even if keyword classifier placed them elsewhere.
   const combined = useMemo(() => {
@@ -536,6 +698,14 @@ export function BoardsPart({
 
   const buckets = useMemo(() => classifyDesignFiles(combined), [combined]);
   const total = combined.length;
+  const [showAllTokens, setShowAllTokens] = useState(false);
+
+  useEffect(() => {
+    setShowAllTokens(false);
+  }, [resetKey]);
+
+  const visibleTokens = showAllTokens ? buckets.tokens : buckets.tokens.slice(0, TOKENS_INITIAL);
+  const tokensHasOverflow = buckets.tokens.length > TOKENS_INITIAL;
 
   return (
     <>
@@ -556,60 +726,75 @@ export function BoardsPart({
       ) : (
         <>
           {buckets.boards.length > 0 ? (
-            <div className="lp-card" data-feature="F726">
-              <div className="lp-sh">
-                <b>Design boards &amp; HTML canvases</b>
-                <span>{plural(buckets.boards.length, 'board')}</span>
-              </div>
-              <div className="lp-dgrid">
-                {buckets.boards.slice(0, 16).map((b) => (
-                  <div key={b} className="lp-dcard">
-                    <BoardThumb
-                      path={b}
-                      src={resolveRawUrl ? resolveRawUrl(b) : null}
-                      onOpen={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
-                    />
-                    <div className="lp-dcard-acts">
+            <DesignCollectionCard
+              title="Design boards & HTML canvases"
+              unit="board"
+              items={buckets.boards}
+              initialLimit={BOARDS_INITIAL}
+              filterLabel="Filter design boards"
+              listLabel="Design boards & HTML canvases list"
+              resetKey={resetKey}
+              dataCollection="boards"
+              renderItem={(b) => (
+                <div key={b} className="lp-dcard" data-path={b}>
+                  <BoardThumb
+                    path={b}
+                    src={resolveRawUrl ? resolveRawUrl(b) : null}
+                    onOpen={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
+                  />
+                  <div className="lp-dcard-acts">
+                    <button
+                      type="button"
+                      className="lp-file"
+                      title={b}
+                      data-does={'Opens ' + b + ' on the infinite canvas board'}
+                      data-feature="F726"
+                      onClick={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
+                    >
+                      <Icon name="grid" size={14} />
+                      <span>{baseName(b)}</span>
+                    </button>
+                    {onOpenBoard ? (
                       <button
                         type="button"
-                        className="lp-file"
-                        data-does={'Opens ' + b + ' on the infinite canvas board'}
-                        data-feature="F726"
-                        onClick={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
+                        className="sp-btn plain sm"
+                        data-does={'Opens ' + b + ' read-only in the source viewer'}
+                        data-feature="F628"
+                        onClick={() => onOpenFile(b)}
                       >
-                        <Icon name="grid" size={14} />
-                        <span>{baseName(b)}</span>
+                        Source
                       </button>
-                      {onOpenBoard ? (
-                        <button
-                          type="button"
-                          className="sp-btn plain sm"
-                          data-does={'Opens ' + b + ' read-only in the source viewer'}
-                          data-feature="F628"
-                          onClick={() => onOpenFile(b)}
-                        >
-                          Source
-                        </button>
-                      ) : null}
-                    </div>
+                    ) : null}
                   </div>
-                ))}
-              </div>
-            </div>
+                </div>
+              )}
+            />
           ) : null}
 
           {buckets.tokens.length > 0 ? (
-            <div className="lp-card" data-feature="F726">
+            <div className="lp-card" data-feature="F726" data-design-section="tokens">
               <div className="lp-sh">
                 <b>Design system &amp; tokens</b>
                 <span>{plural(buckets.tokens.length, 'file')}</span>
+                {tokensHasOverflow ? (
+                  <span className="lp-dcount" aria-live="polite">
+                    {showAllTokens
+                      ? 'Showing all ' + buckets.tokens.length
+                      : 'Showing ' + visibleTokens.length + ' of ' + buckets.tokens.length}
+                  </span>
+                ) : null}
               </div>
-              <ul role="list" className="lp-flist">
-                {buckets.tokens.slice(0, 12).map((f) => (
+              <ul
+                role="list"
+                className={'lp-flist' + (showAllTokens && tokensHasOverflow ? ' lp-flist-scroll' : '')}
+                tabIndex={showAllTokens && tokensHasOverflow ? 0 : undefined}
+              >
+                {visibleTokens.map((f) => (
                   <li key={f}>
                     <button
                       type="button"
                       className="lp-file"
+                      title={f}
                       data-does={'Opens ' + f + ' read-only, from the folder itself'}
                       data-feature="F628"
                       onClick={() => onOpenFile(f)}
@@ -620,37 +805,64 @@ export function BoardsPart({
                   </li>
                 ))}
               </ul>
+              {tokensHasOverflow ? (
+                <div className="lp-dfoot">
+                  <span className="lp-dfoot-meta" aria-live="polite">
+                    {showAllTokens
+                      ? 'Showing all ' + plural(buckets.tokens.length, 'file')
+                      : 'Showing ' + visibleTokens.length + ' of ' + plural(buckets.tokens.length, 'file')}
+                  </span>
+                  <div className="lp-dfoot-acts">
+                    <button
+                      type="button"
+                      className={showAllTokens ? 'sp-btn plain sm' : 'sp-btn ghost sm'}
+                      data-does={
+                        showAllTokens
+                          ? 'Collapses design token files back to the first ' + TOKENS_INITIAL
+                          : 'Shows all ' + buckets.tokens.length + ' design token files'
+                      }
+                      data-feature="F726"
+                      onClick={() => setShowAllTokens((v) => !v)}
+                    >
+                      {showAllTokens ? 'Show fewer' : 'Show all ' + buckets.tokens.length}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
           {buckets.assets.length > 0 ? (
-            <div className="lp-card" data-feature="F726">
-              <div className="lp-sh">
-                <b>Visual assets</b>
-                <span>{plural(buckets.assets.length, 'asset')}</span>
-              </div>
-              <div className="lp-dgrid">
-                {buckets.assets.slice(0, 12).map((f) => (
-                  <div key={f} className="lp-dcard">
-                    <AssetThumb
-                      path={f}
-                      src={resolveRawUrl ? resolveRawUrl(f) : null}
-                      onOpen={() => onOpenFile(f)}
-                    />
-                    <button
-                      type="button"
-                      className="lp-file"
-                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
-                      data-feature="F628"
-                      onClick={() => onOpenFile(f)}
-                    >
-                      <Icon name="image" size={14} />
-                      <span>{baseName(f)}</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <DesignCollectionCard
+              title="Visual assets"
+              unit="asset"
+              items={buckets.assets}
+              initialLimit={ASSETS_INITIAL}
+              filterLabel="Filter visual assets"
+              listLabel="Visual assets list"
+              resetKey={resetKey}
+              dataCollection="assets"
+              renderItem={(f) => (
+                <div key={f} className="lp-dcard" data-path={f}>
+                  <AssetThumb
+                    path={f}
+                    src={resolveRawUrl ? resolveRawUrl(f) : null}
+                    onOpen={() => onOpenFile(f)}
+                  />
+                  <button
+                    type="button"
+                    className="lp-file"
+                    title={f}
+                    data-does={'Opens ' + f + ' read-only, from the folder itself'}
+                    data-feature="F628"
+                    onClick={() => onOpenFile(f)}
+                  >
+                    <Icon name="image" size={14} />
+                    <span>{baseName(f)}</span>
+                  </button>
+                </div>
+              )}
+            />
           ) : null}
         </>
       )}
