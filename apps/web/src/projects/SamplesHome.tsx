@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router';
+import { SignOutButton } from '../auth/SignOutButton';
 import { sampleData } from '../data/source';
 import { IntakeIcon } from './IntakeIcon';
 import { ProjectCard } from './ProjectsHome';
@@ -17,6 +18,7 @@ export function SamplesHome() {
           </span>
           <span className="int-crumb">Demo projects</span>
           <span className="sp-fill" />
+          <SignOutButton showEmail />
         </header>
         <div className="int-body">
           <nav className="int-rail" aria-label="Spekin" data-feature="F713">

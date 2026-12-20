@@ -2,11 +2,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { GATE_SAMPLE, GateScreen, liveSignIn, sampleSignIn } from './GateScreen';
 import { OwnerOnlyError, PeopleScreen, rowOf, samplePeople } from './PeopleScreen';
-import { readMe } from './SessionGate';
+import { liveSignOut, readMe, SessionGate } from './SessionGate';
 import { SetPasswordScreen } from './SetPasswordScreen';
+import { SignOutButton } from './SignOutButton';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,14 +72,63 @@ describe('S62 sign-in gate', () => {
     m.done();
   });
 
-  it('readMe: no gate in front means signed in; the gate’s answer is read', async () => {
+  it('readMe: no gate in front means signed in locally; the gate’s answer is read', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 404 })));
-    expect(await readMe()).toEqual({ signedIn: true, reason: null, scope: 'full' });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ signedIn: false, reason: 'code' }), { status: 200 })));
-    expect(await readMe()).toEqual({ signedIn: false, reason: 'code', scope: 'full' });
+    expect(await readMe()).toEqual({ local: true, signedIn: true, email: null, reason: null, scope: 'full' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ local: false, signedIn: false, reason: 'code' }), { status: 200 })));
+    expect(await readMe()).toEqual({ local: false, signedIn: false, email: null, reason: 'code', scope: 'full' });
     // Item 92 / S73: the gate's scope reaches the app; only samples narrows, anything else reads as full.
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ signedIn: true, email: 'bot@x.io', scope: 'samples' }), { status: 200 })));
-    expect(await readMe()).toEqual({ signedIn: true, reason: null, scope: 'samples' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ local: false, signedIn: true, email: 'bot@x.io', scope: 'samples' }), { status: 200 })));
+    expect(await readMe()).toEqual({ local: false, signedIn: true, email: 'bot@x.io', reason: null, scope: 'samples' });
+  });
+
+  it('sign-out: hidden locally, visible remotely, posts to /__spekin/sign-out and shows You signed out on GateScreen', async () => {
+    const calls: { url: string; method?: string }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ url, method: init?.method });
+        if (url === '/__spekin/me') {
+          return new Response(JSON.stringify({ local: false, signedIn: true, email: 'rina@meranti.example', scope: 'full' }), { status: 200 });
+        }
+        if (url === '/__spekin/sign-out') {
+          return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        }
+        return new Response('not found', { status: 404 });
+      }),
+    );
+
+    const m = mount(
+      <Routes>
+        <Route element={<SessionGate />}>
+          <Route path="*" element={<SignOutButton showEmail />} />
+        </Route>
+      </Routes>,
+    );
+    await flush();
+    await flush();
+    expect(m.host.querySelector('[data-session-email]')?.textContent).toBe('rina@meranti.example');
+    const btn = m.host.querySelector<HTMLButtonElement>('[data-sign-out]')!;
+    expect(btn).not.toBeNull();
+    expect(btn.textContent).toContain('Sign out');
+
+    act(() => btn.click());
+    await flush();
+    await flush();
+    expect(calls.some((c) => c.url === '/__spekin/sign-out' && c.method === 'POST')).toBe(true);
+    expect(m.host.querySelector('[data-screen="S62"]')).not.toBeNull();
+    expect(m.host.querySelector('[data-feature="F656"]')?.textContent).toContain('You signed out.');
+    m.done();
+
+    // Local sessions render nothing for SignOutButton
+    const localHost = mount(<SignOutButton showEmail />);
+    expect(localHost.host.querySelector('[data-sign-out]')).toBeNull();
+    localHost.done();
+
+    // liveSignOut swallows network errors cleanly
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
+    await expect(liveSignOut()).resolves.toBeUndefined();
   });
 });
 

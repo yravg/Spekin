@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { SignOutButton } from '../auth/SignOutButton';
 import type { OutgoingCommit } from '@spekin/contracts';
 import { linkedProjectSource, viewTones, type LinkedProjectSource, type LinkedProjectView } from '../data/linked-project';
 import { SPEKIN_ALL_PROJECTS } from '../home-path';
@@ -683,6 +684,7 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
       </div>
       <span className="sp-fill" />
       <FolderActions source={sourceInfo} />
+      <SignOutButton />
     </header>
   );
   const stageBar = (

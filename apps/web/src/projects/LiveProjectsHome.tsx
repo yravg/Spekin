@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { SignOutButton } from '../auth/SignOutButton';
 import { nameProblem, NAME_MAX, liveProjects, type LiveList, type LiveProject, type LiveProjects } from '../data/live';
 import { useLayoutTier } from '../mobile/layoutTier';
 import { LiveMobileHome } from '../mobile/LiveMobileHome';
@@ -644,6 +645,7 @@ export function LiveProjectsHome({
             Spekin
           </span>
           <span className="sp-fill" />
+          <SignOutButton showEmail />
         </header>
 
         <div className="int-body">

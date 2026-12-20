@@ -29,6 +29,7 @@ const EXTRA = {
   // Board-local icons (boards-gap-c.mjs XI, S21 Canvas step).
   ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   unlock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+  logOut: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
 } as const;
 
 export type IconName = keyof typeof icons | keyof typeof EXTRA;

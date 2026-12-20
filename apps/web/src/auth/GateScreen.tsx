@@ -113,7 +113,14 @@ export function GateScreen(props: { submit: GateSubmit; host: string; reason?: s
         <h2>Sign in</h2>
         <p className="gpa-sub">E-mail and code. No password to make, no link to open.</p>
       </div>
-      {reason && SIGNED_OUT.has(reason) ? (
+      {reason === 'self' ? (
+        <div className="gpa-nw gpa-bn" data-feature="F656" role="status">
+          <Icon name="lock" size={16} />
+          <p>
+            <b>You signed out.</b> Enter your e-mail and code to sign back in.
+          </p>
+        </div>
+      ) : reason && SIGNED_OUT.has(reason) ? (
         <div className="gpa-nw gpa-bn warn" data-feature="F656" role="status">
           <Icon name="lock" size={16} />
           <p>

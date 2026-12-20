@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { SignOutButton } from '../auth/SignOutButton';
 import { refreshAllLiveChats } from '../data/chat';
 import {
   DEFAULT_MODEL_BY_PROVIDER,
@@ -162,6 +163,7 @@ export function WorkspaceSettingsScreen({
           <span className="sp-sep" />
           <span className="int-crumb">Settings</span>
           <span className="sp-fill" />
+          <SignOutButton showEmail />
           <IntakeBtn label="Back to Home" sm cls="plain" does="Returns to Projects home" feature="F743" onClick={() => navigate(SPEKIN_HOME)} />
         </header>
 

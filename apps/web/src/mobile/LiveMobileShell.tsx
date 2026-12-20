@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { SignOutButton } from '../auth/SignOutButton';
 import type { UsageSnapshot } from '@spekin/contracts';
 import type { LiveChat } from '../data/chat';
 import type { LiveProject } from '../data/live';
@@ -198,6 +199,7 @@ export function LiveMobileShell({
               <span>Stage readiness</span>
               <small data-feature="F112">Saved on this computer</small>
             </button>
+            <SignOutButton variant="sheet" onSignedOut={() => setStagesOpen(false)} />
           </StageSheet>
         ) : null}
       </div>

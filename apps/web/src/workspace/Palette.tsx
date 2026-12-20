@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import { useSession } from '../auth/scope';
 import { liveProjects, type LiveProject } from '../data/live';
 import { dataMode, SAMPLE_PROJECT_ID } from '../data/source';
 import { SPEKIN_ALL_PROJECTS, SPEKIN_HOME } from '../home-path';
@@ -39,11 +40,13 @@ const projectInPath = (path: string) => /^\/p\/([^/]+)/.exec(path)?.[1] ?? null;
 
 interface Target {
   entry: PaletteEntry;
-  to: string;
+  to?: string;
+  action?: () => void;
 }
 
 export function CommandPalette({ onClose, live, current }: { onClose: () => void; live: boolean; current: string }) {
   const navigate = useNavigate();
+  const session = useSession();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const favs = useWins().favs;
@@ -85,8 +88,14 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
     if (live) {
       t.push({ entry: { id: 'set:workspace', kind: 'setting', label: 'Workspace settings', kw: 'settings provider api key local endpoint handoff storage' }, to: '/settings' });
     }
+    if (!session.local && session.signedIn) {
+      t.push({
+        entry: { id: 'cmd:sign-out', kind: 'command', label: 'Sign out', sub: session.email ?? 'End session on this device', kw: 'logout sign out signout exit account' },
+        action: () => void session.signOut(),
+      });
+    }
     return t;
-  }, [demo, favs, live, mine, project]);
+  }, [demo, favs, live, mine, project, session]);
 
   const exact = screenNumber(q);
   const exactId = exact && targets.some((t) => t.entry.id === 'scr:' + exact) ? 'scr:' + exact : null;
@@ -106,12 +115,17 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
     (e: PaletteEntry | undefined, inWindow = false) => {
       const t = e && targets.find((x) => x.entry.id === e.id);
       if (!t) return;
+      if (t.action) {
+        onClose();
+        t.action();
+        return;
+      }
       const next = pushRecent(recent, t.entry.id);
       setRecent(next);
       writeList(RECENT_KEY, next);
       onClose();
       if (inWindow && t.entry.kind === 'screen' && t.entry.n) wins.open(t.entry.n);
-      else navigate(t.to);
+      else if (t.to) navigate(t.to);
     },
     [navigate, onClose, recent, targets],
   );

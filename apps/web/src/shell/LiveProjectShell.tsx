@@ -1,4 +1,5 @@
 import { SPEKIN_HOME } from '../home-path';
+import { SignOutButton } from '../auth/SignOutButton';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { PlanningArtifact } from '@spekin/contracts';
@@ -693,6 +694,7 @@ export function LiveProjectShell({
               </button>
             ))}
           </div>
+          <SignOutButton />
         </header>
       }
       stageBar={

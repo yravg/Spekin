@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SignOutButton } from '../auth/SignOutButton';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
 import { DOMAINS, type CreateDomain } from '../projects/ProjectsHome';
@@ -70,6 +71,7 @@ export function LiveMobileHome(p: MobileHomeProps) {
           </span>
           <b className="ap-t01-title">Projects</b>
           <span className="fl" />
+          <SignOutButton variant="mobile" />
           {newProject}
         </header>
         <div className="mod-pb ap-t01-scroll">

@@ -1,3 +1,4 @@
+import { SignOutButton } from '../auth/SignOutButton';
 import type { SampleProject, SampleUsage } from '../data/source';
 import type { SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
@@ -107,6 +108,7 @@ export function TopBar(props: {
         </div>
       )}
       <span className="sp-av" aria-label={project.user}>{project.initials}</span>
+      <SignOutButton />
     </header>
   );
 }
