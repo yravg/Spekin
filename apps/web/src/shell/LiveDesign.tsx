@@ -937,7 +937,7 @@ export function LiveDesign({
                 <Frames notes={board} frames={shownFrames} images={state.images ?? []} projectId={project.id} accepted={accepted} takes={takes} selected={frame?.path ?? ''} onSelect={setPicked} onOpen={open} onTakes={openTakes} />
               ) : (
                 <div className="ap-live-none">
-                  <b>No frames yet.</b>
+                  <b>No frames yet.</b>{' '}
                   <span>{running ? 'The agent is working. Pages appear here as it writes them.' : 'Send a message; the pages the agent writes appear here as drafts.'}</span>
                 </div>
               )}
