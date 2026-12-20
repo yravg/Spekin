@@ -184,7 +184,7 @@ export function ReadinessInspector({ checklist, pill }: { checklist?: ReactNode;
               </button>
             ) : null}
           </>
-        )
+        )}
       </div>
     </aside>
   );
