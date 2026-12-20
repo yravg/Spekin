@@ -241,7 +241,7 @@ export function LiveReferencesScreen({
               </div>
             ) : (
               <div className="ap-live-none">
-                <b>No references yet.</b>
+                <b>No references yet.</b>{' '}
                 <span>Choose or drop screenshots of an app whose look you want.</span>
               </div>
             )}
