@@ -4,6 +4,7 @@ import {
   ReviewReportWorkArea,
   REPORT_VIEWS,
   buildReportMarkdown,
+  severityTone,
   type ReportView,
 } from './ReviewReportWorkArea';
 
@@ -122,5 +123,28 @@ describe('S18 Verification and review report (IMP-64)', () => {
     expect(html).toContain('data-feature="F507"');
     expect(html).toContain('3 selected');
     expect(html).toContain('Proposal');
+  });
+
+  it('Wave B: renders severity chips on findings rows, visual evidence tiles, and a distinct tone for missing items', () => {
+    expect(severityTone('High')).toBe('bad');
+    expect(severityTone('Blocker')).toBe('bad');
+    expect(severityTone('Medium')).toBe('warn');
+    expect(severityTone('Low')).toBe('acc');
+    expect(severityTone('Info')).toBe('mute');
+
+    const reportHtml = render('report');
+    expect(reportHtml).toContain('gpd-ev-grid');
+    expect(reportHtml).toContain('gpd-ev-tile');
+    expect(reportHtml).toContain('data-evidence-tone=');
+    expect(reportHtml).toContain('gpd-missing-card');
+    expect(reportHtml).toContain('data-missing-tone="warn"');
+    expect(reportHtml).toContain('gpd-missing-tag');
+    expect(reportHtml).toContain('gpd-sev');
+    expect(reportHtml).toContain('data-severity="high"');
+    expect(reportHtml).toContain('data-severity="medium"');
+
+    const noneHtml = render('none');
+    expect(noneHtml).toContain('data-missing-tone="bad"');
+    expect(noneHtml).toContain('gpd-missing-card bad');
   });
 });

@@ -98,6 +98,37 @@ function statusPill(t: GapCTicket, locked: boolean): [PillTone, string] {
   return ['ok', 'Ready'];
 }
 
+export type TicketRailTone = 'bad' | 'warn' | 'acc' | 'ok' | 'mute';
+
+/** Status/priority colour rail metadata for a ticket card. */
+export function ticketRailMeta(t: GapCTicket, locked: boolean): { tone: TicketRailTone; priority: 'P0' | 'P1' | 'P2' } {
+  if (locked) return { tone: 'bad', priority: 'P0' };
+  if (t.st === 'blocked') return { tone: 'warn', priority: 'P1' };
+  if (t.lane === 'bench-before' || t.lane === 'bench-after' || t.lane === 'core') return { tone: 'acc', priority: 'P1' };
+  if (t.st === 'ready') return { tone: 'ok', priority: 'P2' };
+  return { tone: 'mute', priority: 'P2' };
+}
+
+/** Deterministic effort estimate bar derived from acceptance criteria and stage span. */
+export function ticketEstimate(t: GapCTicket): { points: number; pct: number; label: string } {
+  const points = Math.max(1, t.crit + Math.max(0, t.stages.length - 1));
+  const pct = Math.min(100, Math.round((points / 8) * 100));
+  return { points, pct, label: `${points} pt` };
+}
+
+/** Reverse dependency index: ticketId -> downstream tickets it blocks. */
+export function ticketDependents(tickets: readonly GapCTicket[]): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const t of tickets) {
+    for (const blocker of t.blockers) {
+      const list = map.get(blocker) ?? [];
+      list.push(t.id);
+      map.set(blocker, list);
+    }
+  }
+  return map;
+}
+
 function shortNodeTitle(title: string): string {
   const stripped = title.replace(/^Slice: |^Prefactor: |^Verification: /, '');
   return stripped.slice(0, 1).toUpperCase() + stripped.slice(1);
@@ -254,15 +285,30 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
     const renderNode = (id: string, x: number, y: number, cls: string, tone: PillTone, tag: string) => {
       const t = byId[id];
       if (!t) return null;
+      const rail = ticketRailMeta(t, lockedIds.includes(t.id));
+      const est = ticketEstimate(t);
       return (
-        <div className={'gpc-nd ' + cls} style={{ left: x, top: y }}>
+        <div
+          className={'gpc-nd ' + cls}
+          style={{ left: x, top: y }}
+          data-rail-tone={rail.tone}
+          data-priority={rail.priority}
+        >
+          <span className={'gpc-rail ' + rail.tone} aria-hidden="true" />
           <div className="h">
             {id}
+            <span className={'gpc-prio ' + rail.tone}>{rail.priority}</span>
             <span className="gpc-fill" />
             <Pill tone={tone} label={tag} />
           </div>
           <b>{shortNodeTitle(t.title)}</b>
           <span className="o">{'owns ' + t.owns}</span>
+          <span className="gpc-est gpc-est-nd" data-estimate-points={est.points}>
+            <span className="gpc-est-track" aria-hidden="true">
+              <span className={'gpc-est-fill ' + rail.tone} style={{ width: est.pct + '%' }} />
+            </span>
+            <small className="gpc-est-lbl">{est.label}</small>
+          </span>
         </div>
       );
     };
@@ -375,6 +421,7 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
     if (filterLocked && !lockedIds.includes(t.id)) return false;
     return true;
   });
+  const dependentsByTicket = ticketDependents(tickets);
 
   return (
     <>
@@ -385,7 +432,7 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
           <span>Component</span>
           <span>Stages</span>
           <span>Status</span>
-          <span style={{ textAlign: 'right' }}>AC</span>
+          <span style={{ textAlign: 'right' }}>AC / Est</span>
         </div>
         {lanes.map((lane) => {
           const laneTickets = visibleTickets.filter((t) => t.lane === lane.id);
@@ -408,24 +455,56 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
                     const locked = lockedIds.includes(t.id);
                     const sel = selectedId === t.id;
                     const [tone, label] = statusPill(t, locked);
+                    const rail = ticketRailMeta(t, locked);
+                    const est = ticketEstimate(t);
+                    const dependents = dependentsByTicket.get(t.id) ?? [];
+                    const hasChain = t.blockers.length > 0 || dependents.length > 0;
                     return (
                       <div
                         key={t.id}
-                        className={'gpc-tr' + (locked ? ' locked' : '') + (sel ? ' sel' : '')}
+                        className={'gpc-tr gpc-tr-rail' + (locked ? ' locked' : '') + (sel ? ' sel' : '')}
+                        data-rail-tone={rail.tone}
+                        data-priority={rail.priority}
+                        data-ticket-status={locked ? 'locked' : t.st}
                         onMouseEnter={locked ? () => onHoverLocked(t.id) : undefined}
                       >
+                        <span className={'gpc-rail ' + rail.tone} aria-hidden="true" />
                         <span className="id">{t.id}</span>
                         <span className="tt">
-                          {locked ? <Icon name="lock" size={13} /> : null}
-                          <button
-                            type="button"
-                            data-does={'Opens ' + t.id + ' in S16 with its criteria, blockers and copyable prompt'}
-                            data-feature="F471"
-                            onFocus={locked ? () => onHoverLocked(t.id) : undefined}
-                            onClick={() => onSelectTicket(t.id)}
-                          >
-                            {t.title}
-                          </button>
+                          <span className="gpc-tt-line">
+                            <span className={'gpc-prio ' + rail.tone}>{rail.priority}</span>
+                            {locked ? <Icon name="lock" size={13} /> : null}
+                            <button
+                              type="button"
+                              data-does={'Opens ' + t.id + ' in S16 with its criteria, blockers and copyable prompt'}
+                              data-feature="F471"
+                              onFocus={locked ? () => onHoverLocked(t.id) : undefined}
+                              onClick={() => onSelectTicket(t.id)}
+                            >
+                              {t.title}
+                            </button>
+                          </span>
+                          {hasChain ? (
+                            <span className="gpc-chain" data-blocking-chain={t.id}>
+                              {t.blockers.map((b) => (
+                                <span key={'in:' + b} className="gpc-chain-edge in" title={`${b} blocks ${t.id}`}>
+                                  <code>{b}</code>
+                                  <svg className="gpc-chain-arrow" width="12" height="10" viewBox="0 0 12 10" aria-hidden="true">
+                                    <path d="M1 5h9M7 2l3 3-3 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                                  </svg>
+                                  <code>{t.id}</code>
+                                </span>
+                              ))}
+                              {dependents.length > 0 ? (
+                                <span className="gpc-chain-edge out" title={`${t.id} blocks ${dependents.join(', ')}`}>
+                                  <svg className="gpc-chain-arrow" width="12" height="10" viewBox="0 0 12 10" aria-hidden="true">
+                                    <path d="M1 5h9M7 2l3 3-3 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                                  </svg>
+                                  <code>{dependents.join(', ')}</code>
+                                </span>
+                              ) : null}
+                            </span>
+                          ) : null}
                         </span>
                         {!t.ui ? (
                           <span className="gpc-comp na">No screen</span>
@@ -482,7 +561,15 @@ export function TicketBoardBody(props: TicketBoardBodyProps) {
                           </button>
                         </div>
                         <Pill tone={tone} label={label} />
-                        <span className="cr">{t.crit} AC</span>
+                        <span className="cr gpc-est" data-estimate-points={est.points}>
+                          <span className="gpc-est-top">
+                            <span>{t.crit} AC</span>
+                            <small className="gpc-est-lbl">{est.label}</small>
+                          </span>
+                          <span className="gpc-est-track" aria-hidden="true">
+                            <span className={'gpc-est-fill ' + rail.tone} style={{ width: est.pct + '%' }} />
+                          </span>
+                        </span>
                       </div>
                     );
                   })

@@ -10,6 +10,7 @@ import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { Btn, IconBtn } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { Markdown } from '../ui/Markdown';
 import { Pill } from '../ui/Pill';
 import { useLocalize, useSample } from '../shell/demo-design';
 
@@ -41,15 +42,82 @@ const PITCH_DECISIONS: [string, string, string][] = [
   ['D-09', 'Cost lines open from a package row', 'Accepted r11'],
 ];
 
+export type ContractStatus = 'pass' | 'partial' | 'missing';
+
+export interface SpecContractCard {
+  id: string;
+  title: string;
+  status: ContractStatus;
+  checksMet: number;
+  checksTotal: number;
+  basisRefs: string[];
+  basisMarkdown: string;
+}
+
+export const SPEC_CONTRACTS: readonly SpecContractCard[] = [
+  {
+    id: 'C-01',
+    title: 'Variance threshold per package',
+    status: 'pass',
+    checksMet: 3,
+    checksTotal: 3,
+    basisRefs: ['D-03', 'D-07', 'R-DASH-014'],
+    basisMarkdown:
+      '**Basis:** Forecasts come from the monthly cost export (`D-03`) and money is stored without rounding (`D-07`).\n\n- `AC-014.1`: threshold per package verified\n- `AC-014.2`: over-threshold rows flagged',
+  },
+  {
+    id: 'C-02',
+    title: 'Drill down to cost lines',
+    status: 'pass',
+    checksMet: 2,
+    checksTotal: 2,
+    basisRefs: ['D-09', 'R-DASH-015'],
+    basisMarkdown:
+      '**Basis:** Cost lines open from a package row (`D-09`) with exact currency precision.\n\n- `AC-015.1`: package row opens cost drawer\n- `AC-015.2`: line totals match package summary',
+  },
+  {
+    id: 'C-03',
+    title: 'Export variance table as CSV',
+    status: 'partial',
+    checksMet: 1,
+    checksTotal: 2,
+    basisRefs: ['R-DASH-016'],
+    basisMarkdown:
+      '**Basis:** Table export (`R-DASH-016`) covers visible filters, but formula-cell escaping is pending review.\n\n- `AC-016.1`: CSV column order met\n- `AC-016.2`: pending sign-off on build 0412',
+  },
+  {
+    id: 'C-04',
+    title: 'Monday summary and 24-month history',
+    status: 'missing',
+    checksMet: 0,
+    checksTotal: 2,
+    basisRefs: [],
+    basisMarkdown:
+      '**No linked basis yet.** `R-DASH-021` and `R-DASH-023` have no accepted decision or reference FR linked (`tanpa dasar`). Link a decision or propose removal.',
+  },
+];
+
+export function contractToneMeta(status: ContractStatus): {
+  dot: 'ok' | 'warn' | 'bad';
+  pill: 'ok' | 'warn' | 'bad';
+  label: string;
+} {
+  if (status === 'pass') return { dot: 'ok', pill: 'ok', label: 'Met' };
+  if (status === 'partial') return { dot: 'warn', pill: 'warn', label: 'Partial' };
+  return { dot: 'bad', pill: 'bad', label: 'Missing' };
+}
+
 // S07 Spec document at every depth (docs/design/spekin-canvas/boards-gap-b.mjs).
 export function SpecDepthWorkArea(props: {
   initialView?: SpecDepthView;
   onDepthChange?: (next: SpecDepthView) => void;
+  contracts?: readonly SpecContractCard[];
 }) {
   const L = useLocalize();
   const { PROJECT, GAPB_HASH, GAPB_PRINCIPLES, GAPB_SIMPLE, GAPB_BLOCKS, GAPB_EXPERT, GAPB_MISSING, GAPB_IMPACT, GAPB_KIT } = useSample();
-  const { initialView = 'detailed', onDepthChange } = props;
+  const { initialView = 'detailed', onDepthChange, contracts = SPEC_CONTRACTS } = props;
   const [mode, setMode] = useState<SpecDepthView>(initialView);
+  const [expandedContracts, setExpandedContracts] = useState<Record<string, boolean>>({ 'C-01': true });
   const view = useWorkspace((s) => s.view('spec'));
   const setView = useWorkspace((s) => s.setView);
   const chatWidth = useWorkspace((s) => s.chatWidth);
@@ -188,6 +256,80 @@ export function SpecDepthWorkArea(props: {
         <p className="ap-gpb-hint">
           Separate from the pitch, the plan and AGENTS.md. PRN-4 has no answer, so it stays an open question.
         </p>
+      </div>
+    );
+  }
+
+  function renderContracts() {
+    const items = L(contracts as SpecContractCard[]);
+    const metContracts = items.filter((c) => c.status === 'pass').length;
+    const summaryTone = metContracts === items.length ? 'ok' : metContracts === 0 ? 'bad' : 'warn';
+    const summaryText = `${metContracts} of ${items.length} contracts met`;
+    return (
+      <div className="gpb-card gpb-contracts" data-feature="F445" aria-label="Spec contracts">
+        <div className="h">
+          <Icon name="check" size={14} />
+          Contracts
+          <span>C-01 to C-04</span>
+          <span className="sp-fill" />
+          <Pill tone={summaryTone} label={summaryText} />
+        </div>
+        <div className="gpb-cgrid">
+          {items.map((c) => {
+            const meta = contractToneMeta(c.status);
+            const open = Boolean(expandedContracts[c.id]);
+            return (
+              <article
+                key={c.id}
+                className={'gpb-ccard ' + c.status}
+                data-contract-id={c.id}
+                data-contract-tone={c.status}
+              >
+                <div className="gpb-ccard-top">
+                  <span className={'dot ' + meta.dot} aria-hidden="true" />
+                  <code className="gpb-ccard-id">{c.id}</code>
+                  <b className="gpb-ccard-title">{c.title}</b>
+                  <Pill tone={meta.pill} label={meta.label} />
+                </div>
+                <div className="gpb-ccard-meta">
+                  <span className="gpb-ccard-met">
+                    {c.checksMet} of {c.checksTotal} checks met
+                  </span>
+                  <button
+                    type="button"
+                    className="gpb-ccard-toggle"
+                    aria-expanded={open}
+                    data-does={`Toggles the linked basis snippet inside contract ${c.id}`}
+                    data-feature="F445"
+                    onClick={() =>
+                      setExpandedContracts((prev) => ({
+                        ...prev,
+                        [c.id]: !prev[c.id],
+                      }))
+                    }
+                  >
+                    {open ? 'Hide basis' : 'Show basis'}
+                    <Icon name="chev" size={11} />
+                  </button>
+                </div>
+                {open ? (
+                  <div className="gpb-ccard-basis" data-contract-basis={c.id}>
+                    {c.basisRefs.length > 0 ? (
+                      <div className="gpb-basis">
+                        {c.basisRefs.map((ref) => (
+                          <span key={ref} className="gpb-chip">
+                            {ref}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    <Markdown text={c.basisMarkdown} />
+                  </div>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
       </div>
     );
   }
@@ -726,7 +868,10 @@ export function SpecDepthWorkArea(props: {
                     <p className="ap-gpb-hint">These change only by their own Proposals on S08.</p>
                   </div>
                 ) : (
-                  renderPrinciples(mode === 'simple')
+                  <>
+                    {renderContracts()}
+                    {renderPrinciples(mode === 'simple')}
+                  </>
                 )}
               </div>
             </div>

@@ -12,7 +12,12 @@ import {
   GAPB_SIMPLE,
 } from '@spekin/sample';
 import { ProjectShell } from '../shell/ProjectShell';
-import { SpecDepthWorkArea, type SpecDepthView } from './SpecDepthWorkArea';
+import {
+  SPEC_CONTRACTS,
+  SpecDepthWorkArea,
+  contractToneMeta,
+  type SpecDepthView,
+} from './SpecDepthWorkArea';
 
 function renderRoute(path: string) {
   return renderToStaticMarkup(
@@ -123,5 +128,29 @@ describe('S07 Spec document at every depth (IMP-58, F441-F449)', () => {
     expect(html).toContain('data-feature="F447"');
     expect(html).toContain('data-feature="F448"');
     expect(html).toContain('data-feature="F449"');
+  });
+
+  it('Wave B: renders C-01..C-04 contract cards with pass/partial/missing tone dots, per-card met state, and ui/Markdown basis expand-inside-card', () => {
+    expect(SPEC_CONTRACTS.map((c) => c.id)).toEqual(['C-01', 'C-02', 'C-03', 'C-04']);
+    expect(contractToneMeta('pass')).toMatchObject({ dot: 'ok', label: 'Met' });
+    expect(contractToneMeta('partial')).toMatchObject({ dot: 'warn', label: 'Partial' });
+    expect(contractToneMeta('missing')).toMatchObject({ dot: 'bad', label: 'Missing' });
+
+    const html = renderView('detailed');
+    expect(html).toContain('aria-label="Spec contracts"');
+    expect(html).toContain('2 of 4 contracts met');
+    for (const c of SPEC_CONTRACTS) {
+      expect(html).toContain(`data-contract-id="${c.id}"`);
+      expect(html).toContain(`data-contract-tone="${c.status}"`);
+      expect(html).toContain(`${c.checksMet} of ${c.checksTotal} checks met`);
+    }
+    expect(html).toContain('dot ok');
+    expect(html).toContain('dot warn');
+    expect(html).toContain('dot bad');
+    // C-01 is expanded by default and renders its basis snippet via ui/Markdown (.ap-md) inside the card
+    expect(html).toContain('data-contract-basis="C-01"');
+    expect(html).toContain('class="ap-md"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('aria-expanded="false"');
   });
 });

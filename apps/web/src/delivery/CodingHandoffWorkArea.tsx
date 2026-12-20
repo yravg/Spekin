@@ -5,6 +5,7 @@ import { useWorkspace, type SaveState } from '../state/workspace';
 import { Icon } from '../ui/Icon';
 import { Btn, IconBtn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
+import { Thumb, type ThumbMode } from '../ui/Thumb';
 import { ChatPanel } from '../shell/ChatPanel';
 import { ArtifactTabs, type ArtifactTabItem } from '../shell/ArtifactTabs';
 import { MiniDashboard } from '../shell/MiniDashboard';
@@ -186,6 +187,88 @@ function DeliveryIcon({ name, size = 14, stroke = 1.75 }: { name: 'box' | 'copy'
   );
 }
 
+export interface DeliveryReferenceRevision {
+  rev: string;
+  date: string;
+  summary: string;
+  markdown?: string;
+  src?: string | null;
+}
+
+export interface DeliveryReferenceDoc {
+  id: string;
+  kind: 'letter' | 'cop' | 'wi' | 'ref';
+  title: string;
+  path: string;
+  thumbMode: ThumbMode;
+  status: string;
+  markdown?: string;
+  src?: string | null;
+  revisions?: readonly [DeliveryReferenceRevision, DeliveryReferenceRevision];
+}
+
+export const DELIVERY_REFERENCE_DOCS: readonly DeliveryReferenceDoc[] = [
+  {
+    id: 'LTR-01',
+    kind: 'letter',
+    title: 'Client variance sign-off letter',
+    path: 'refs/LTR-01-variance-signoff.md',
+    thumbMode: 'markdown-snippet',
+    status: 'Rev B',
+    markdown:
+      '# LTR-01 · Variance Sign-off\nStatus: Rev B\n## Scope\nConfirms package threshold at 3% with two-decimal forecast display.',
+    revisions: [
+      {
+        rev: 'Rev A',
+        date: '18 Nov · initial draft',
+        summary: 'Single-decimal forecast column; threshold unconfirmed.',
+        markdown:
+          '# LTR-01 · Variance Sign-off (Rev A)\nStatus: Superseded\n## Threshold\nForecast displayed to 1 decimal; threshold TBD.',
+      },
+      {
+        rev: 'Rev B',
+        date: '24 Nov · accepted',
+        summary: 'Two-decimal forecast precision locked; 3% threshold approved.',
+        markdown:
+          '# LTR-01 · Variance Sign-off (Rev B)\nStatus: Accepted\n## Threshold\nForecast displayed to 2 decimals; 3% threshold approved.',
+      },
+    ],
+  },
+  {
+    id: 'COP-03',
+    kind: 'cop',
+    title: 'COP-03 · CSV export change order',
+    path: 'refs/COP-03-csv-export.md',
+    thumbMode: 'markdown-snippet',
+    status: 'r2',
+    markdown:
+      '# COP-03 · CSV Export\nStatus: Accepted r2\n## Deliverable\nAdds filtered variance table CSV export without altering cost-line precision.',
+  },
+  {
+    id: 'WI-26-0018',
+    kind: 'wi',
+    title: 'WI-26-0018 · Cost line drilldown instruction',
+    path: 'refs/WI-26-0018-cost-lines.md',
+    thumbMode: 'markdown-snippet',
+    status: 'Issued',
+    markdown:
+      '# WI-26-0018 · Cost Line Drilldown\nStatus: Issued\n## Instruction\nOpen cost-line drawer directly from any package variance row.',
+  },
+  {
+    id: 'REF-02',
+    kind: 'ref',
+    title: 'REF-02 · Legacy variance spreadsheet capture',
+    path: 'refs/REF-02-legacy-capture.png',
+    thumbMode: 'image',
+    status: 'Reference only',
+    src: null,
+  },
+];
+
+function itemMarkdownSnippet(item: SampleDeliveryItem): string {
+  return `# ${item.id}\nStatus: ${item.stText}\n## ${item.name}\n${item.reason ?? item.when}`;
+}
+
 function ItemThumb({ item }: { item: SampleDeliveryItem }) {
   if (item.thumb) {
     return (
@@ -200,7 +283,154 @@ function ItemThumb({ item }: { item: SampleDeliveryItem }) {
       />
     );
   }
-  return <Icon name={item.kind === 'ref' ? 'image' : 'doc'} size={20} stroke={1.5} />;
+  if (item.kind === 'design') {
+    return (
+      <Thumb
+        mode="markdown-snippet"
+        path={item.id}
+        markdown={itemMarkdownSnippet(item)}
+        ariaLabel={`Preview of ${item.id} ${item.rev}`}
+        className="del-thumb-real"
+      />
+    );
+  }
+  return (
+    <Thumb
+      mode="image"
+      path={item.id + '.png'}
+      src={null}
+      fallbackLabel={item.id}
+      fallbackIcon="image"
+      ariaLabel={`Reference preview of ${item.id}`}
+      className="del-thumb-real"
+    />
+  );
+}
+
+function RevisionComparePair(props: {
+  id: string;
+  title: string;
+  before: { rev: string; meta: string; content: ReactNode };
+  after: { rev: string; meta: string; content: ReactNode };
+}) {
+  const { id, title, before, after } = props;
+  return (
+    <div className="del-rev-cmp" data-revision-compare={id} data-feature="F265">
+      <div className="del-rev-head">
+        <b>{id}</b>
+        <span>{title}</span>
+        <span className="sp-fill" />
+        <span className="del-rev-tag">
+          <code>{before.rev}</code> → <code>{after.rev}</code>
+        </span>
+      </div>
+      <div className="del-rev-grid">
+        <figure className="del-rev-pane before" data-revision-side="before">
+          <figcaption>
+            <Pill tone="warn" label={`Before · ${before.rev}`} />
+            <span>{before.meta}</span>
+          </figcaption>
+          <div className="del-rev-render">{before.content}</div>
+        </figure>
+        <figure className="del-rev-pane after" data-revision-side="after">
+          <figcaption>
+            <Pill tone="ok" label={`After · ${after.rev}`} />
+            <span>{after.meta}</span>
+          </figcaption>
+          <div className="del-rev-render">{after.content}</div>
+        </figure>
+      </div>
+    </div>
+  );
+}
+
+function ReferencePreviewsStrip(props: {
+  docs: readonly DeliveryReferenceDoc[];
+  compareId: string | null;
+  onToggleCompare: (id: string) => void;
+}) {
+  const { docs, compareId, onToggleCompare } = props;
+  const activeCompare = docs.find((d) => d.id === compareId && d.revisions);
+  return (
+    <div className="del-refs" data-feature="F264" aria-label="Referenced documents">
+      <SubHead title="Referenced letters, COPs and WIs" right={`${docs.length} previews`} />
+      <div className="del-ref-grid">
+        {docs.map((doc) => {
+          const hasPair = Boolean(doc.revisions);
+          const open = compareId === doc.id;
+          return (
+            <article key={doc.id} className="del-ref-card" data-ref-id={doc.id} data-ref-kind={doc.kind}>
+              <Thumb
+                mode={doc.thumbMode}
+                path={doc.path}
+                src={doc.src ?? null}
+                markdown={doc.markdown ?? null}
+                fallbackLabel={doc.id}
+                fallbackIcon={doc.thumbMode === 'image' ? 'image' : 'doc'}
+                ariaLabel={`Preview of ${doc.id} ${doc.title}`}
+                className="del-ref-thumb"
+              />
+              <div className="del-ref-meta">
+                <span className="del-ref-id">
+                  <code>{doc.id}</code>
+                  <Pill tone={doc.kind === 'ref' ? 'mute' : 'ok'} label={doc.status} />
+                </span>
+                <b className="del-ref-title">{doc.title}</b>
+                {hasPair && doc.revisions ? (
+                  <button
+                    type="button"
+                    className="del-ref-cmpbtn"
+                    aria-expanded={open}
+                    data-does={`Compares ${doc.revisions[0].rev} and ${doc.revisions[1].rev} of ${doc.id} side by side`}
+                    data-feature="F265"
+                    onClick={() => onToggleCompare(doc.id)}
+                  >
+                    {open
+                      ? 'Hide before/after'
+                      : `Before / After (${doc.revisions[0].rev} → ${doc.revisions[1].rev})`}
+                  </button>
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      {activeCompare?.revisions ? (
+        <RevisionComparePair
+          id={activeCompare.id}
+          title={activeCompare.title}
+          before={{
+            rev: activeCompare.revisions[0].rev,
+            meta: activeCompare.revisions[0].date,
+            content: (
+              <Thumb
+                mode={activeCompare.thumbMode}
+                path={activeCompare.path}
+                src={activeCompare.revisions[0].src ?? null}
+                markdown={activeCompare.revisions[0].markdown ?? null}
+                ariaLabel={`${activeCompare.id} ${activeCompare.revisions[0].rev} before preview`}
+                className="del-rev-thumb"
+              />
+            ),
+          }}
+          after={{
+            rev: activeCompare.revisions[1].rev,
+            meta: activeCompare.revisions[1].date,
+            content: (
+              <Thumb
+                mode={activeCompare.thumbMode}
+                path={activeCompare.path}
+                src={activeCompare.revisions[1].src ?? null}
+                markdown={activeCompare.revisions[1].markdown ?? null}
+                ariaLabel={`${activeCompare.id} ${activeCompare.revisions[1].rev} after preview`}
+                className="del-rev-thumb"
+              />
+            ),
+          }}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 function ItemRow(props: {
@@ -524,6 +754,7 @@ export function CodingHandoffWorkArea(props: {
   const [framework, setFramework] = useState<string>('react');
   const [toastOpen, setToastOpen] = useState<boolean>(initialMode === 'copied');
   const [removedCtx, setRemovedCtx] = useState<string[]>([]);
+  const [compareRefId, setCompareRefId] = useState<string | null>('LTR-01');
 
   const view = useWorkspace((s) => s.view('design'));
   const setView = useWorkspace((s) => s.setView);
@@ -1098,6 +1329,11 @@ export function CodingHandoffWorkArea(props: {
                     <span className="del-chip">F-03 pending takes</span>
                     <span className="del-chip">{L("REF-02 reference image")}</span>
                   </div>
+                  <ReferencePreviewsStrip
+                    docs={L(DELIVERY_REFERENCE_DOCS)}
+                    compareId={compareRefId}
+                    onToggleCompare={(id) => setCompareRefId((cur) => (cur === id ? null : id))}
+                  />
                 </>
               ) : null}
 
@@ -1212,6 +1448,20 @@ export function CodingHandoffWorkArea(props: {
                   <ManifestTable>
                     <ManifestRow item={F03} cls="fresh" onSelect={() => recordIntent('F264:inspect:F-03')} />
                   </ManifestTable>
+                  <RevisionComparePair
+                    id="F-03"
+                    title={L('Variance table · stale vs accepted')}
+                    before={{
+                      rev: 'r5',
+                      meta: 'Yesterday selection · stale',
+                      content: <MiniDashboard title={L('Variance table · r5')} kpi={false} table rows={2} h={68} />,
+                    }}
+                    after={{
+                      rev: 'r6',
+                      meta: 'Accepted 12:20',
+                      content: <MiniDashboard title={L('Variance table · r6')} kpi={false} table rows={2} drawer h={68} />,
+                    }}
+                  />
                 </>
               ) : null}
 
@@ -1241,6 +1491,20 @@ export function CodingHandoffWorkArea(props: {
                       <Pill tone="warn" label="Stale" />
                     </div>
                   </div>
+                  <RevisionComparePair
+                    id="F-03"
+                    title={L('Variance table · m-0007 vs m-0008')}
+                    before={{
+                      rev: 'r6',
+                      meta: 'Exported in m-0007',
+                      content: <MiniDashboard title={L('Variance table · r6')} kpi={false} table rows={2} drawer h={68} />,
+                    }}
+                    after={{
+                      rev: 'r7',
+                      meta: 'Accepted 12:52',
+                      content: <MiniDashboard title={L('Variance table · r7')} kpi={false} chart rows={2} drawer h={68} />,
+                    }}
+                  />
                   <div className="del-fin">
                     <DeliveryIcon name="refresh" size={16} />
                     <p>

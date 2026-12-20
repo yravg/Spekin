@@ -4,6 +4,7 @@ import { DELIVERY_ITEMS, DELIVERY_MANIFEST } from '@spekin/sample';
 import {
   buildHandoffManifest,
   CodingHandoffWorkArea,
+  DELIVERY_REFERENCE_DOCS,
   isSelectableForHandoff,
   serializeHandoffExport,
 } from './CodingHandoffWorkArea';
@@ -133,5 +134,39 @@ describe('S34 Coding handoff (IMP-16)', () => {
     expect(stale).toContain(
       'Re-finalize rebuilds DESIGN.md from the accepted frames into a new fixed manifest of accepted revisions only. It shows a spinner with Cancel and never changes a revision.',
     );
+  });
+
+  it('Wave B: renders referenced letters/COPs/WIs via shared ui/Thumb modes and shows before/after revision render where two revisions exist', () => {
+    expect(DELIVERY_REFERENCE_DOCS.map((d) => d.kind)).toEqual(['letter', 'cop', 'wi', 'ref']);
+
+    const select = renderToStaticMarkup(<CodingHandoffWorkArea initialMode="select" />);
+    expect(select).toContain('aria-label="Referenced documents"');
+    expect(select).toContain('data-ref-id="LTR-01"');
+    expect(select).toContain('data-ref-id="COP-03"');
+    expect(select).toContain('data-ref-id="WI-26-0018"');
+    expect(select).toContain('data-ref-id="REF-02"');
+    // Shared ui/Thumb markdown-snippet and image modes render real previews instead of bare icons
+    expect(select).toContain('data-thumb-mode="markdown-snippet"');
+    expect(select).toContain('data-thumb-mode="image"');
+    // LTR-01 has two revisions (Rev A -> Rev B) and opens the before/after revision compare affordance
+    expect(select).toContain('data-revision-compare="LTR-01"');
+    expect(select).toContain('data-revision-side="before"');
+    expect(select).toContain('data-revision-side="after"');
+    expect(select).toContain('Rev A');
+    expect(select).toContain('Rev B');
+
+    const blocked = renderToStaticMarkup(<CodingHandoffWorkArea initialMode="blocked" />);
+    expect(blocked).toContain('data-revision-compare="F-03"');
+    expect(blocked).toContain('Before · r5');
+    expect(blocked).toContain('After · r6');
+    expect(blocked).toContain('data-revision-side="before"');
+    expect(blocked).toContain('data-revision-side="after"');
+
+    const stale = renderToStaticMarkup(<CodingHandoffWorkArea initialMode="stale" />);
+    expect(stale).toContain('data-revision-compare="F-03"');
+    expect(stale).toContain('Before · r6');
+    expect(stale).toContain('After · r7');
+    expect(stale).toContain('data-revision-side="before"');
+    expect(stale).toContain('data-revision-side="after"');
   });
 });

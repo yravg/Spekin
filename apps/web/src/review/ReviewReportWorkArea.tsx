@@ -146,6 +146,14 @@ function CheckBox({ on }: { on: boolean }) {
   );
 }
 
+export function severityTone(severity: string): PillTone {
+  const s = severity.trim().toLowerCase();
+  if (s === 'critical' || s === 'high' || s === 'blocker') return 'bad';
+  if (s === 'medium' || s === 'med') return 'warn';
+  if (s === 'low') return 'acc';
+  return 'mute';
+}
+
 function EvidenceSection({
   rows,
   miss,
@@ -156,6 +164,7 @@ function EvidenceSection({
   missTone?: '' | 'warn' | 'bad';
 }) {
   const readCount = rows.filter((r) => r[3] === 'ok').length;
+  const resolvedMissTone = missTone || 'warn';
   return (
     <div className="gpd-two">
       <div className="gpd-card" data-feature="F501">
@@ -165,30 +174,54 @@ function EvidenceSection({
             {readCount} of {rows.length} read
           </span>
         </h3>
-        {rows.map(([icon, name, detail, tone, label]) => (
-          <div key={name} className="gpd-evr">
-            <Icon name={icon as IconName} size={15} />
-            <span>
-              {name}
-              <small>{detail}</small>
-            </span>
-            <Pill tone={tone === 'ok' ? 'ok' : tone === 'none' ? 'mute' : 'warn'} label={label} />
-          </div>
-        ))}
+        <div className="gpd-ev-grid">
+          {rows.map(([icon, name, detail, tone, label]) => {
+            const pillTone: PillTone = tone === 'ok' ? 'ok' : tone === 'none' ? 'mute' : 'warn';
+            const dotTone = tone === 'ok' ? 'ok' : tone === 'none' ? 'ring' : 'warn';
+            return (
+              <div key={name} className={'gpd-ev-tile ' + tone} data-evidence-tone={tone}>
+                <div className="gpd-ev-top">
+                  <span className={'gpd-ev-ico ' + tone} aria-hidden="true">
+                    <Icon name={icon as IconName} size={15} />
+                  </span>
+                  <span className={'dot ' + dotTone} aria-hidden="true" />
+                  <span className="sp-fill" />
+                  <Pill tone={pillTone} label={label} />
+                </div>
+                <div className="gpd-ev-body">
+                  <b>{name}</b>
+                  <small>{detail}</small>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
-      <div className={'gpd-card' + (missTone ? ' ' + missTone : '')} data-feature="F502">
+      <div
+        className={'gpd-card gpd-missing-card ' + resolvedMissTone}
+        data-feature="F502"
+        data-missing-tone={resolvedMissTone}
+      >
         <h3>
-          Missing inputs<span>{miss.length}</span>
+          Missing inputs
+          <span>
+            <Pill tone={resolvedMissTone} label={miss.length + ' missing'} />
+          </span>
         </h3>
-        {miss.map(([name, detail]) => (
-          <div key={name} className="gpd-ms">
-            <Icon name="alert" size={15} />
-            <span>
-              <b>{name}</b>
-              <small>{detail}</small>
-            </span>
-          </div>
-        ))}
+        <div className="gpd-missing-list">
+          {miss.map(([name, detail]) => (
+            <div key={name} className={'gpd-ms gpd-missing-item ' + resolvedMissTone}>
+              <span className={'gpd-missing-ico ' + resolvedMissTone} aria-hidden="true">
+                <Icon name="alert" size={14} />
+              </span>
+              <span>
+                <b>{name}</b>
+                <small>{detail}</small>
+              </span>
+              <span className={'gpd-missing-tag ' + resolvedMissTone}>Missing</span>
+            </div>
+          ))}
+        </div>
         <div className="s">Shown before findings. A missing input is never a pass.</div>
       </div>
     </div>
@@ -301,32 +334,41 @@ function FindingsTable({
           <th style={{ width: '64px' }}>ID</th>
           <th style={{ width: '96px' }}>Against</th>
           <th>Finding</th>
-          <th style={{ width: '64px' }}>Severity</th>
+          <th style={{ width: '88px' }}>Severity</th>
           <th style={{ width: '120px' }}>Scope</th>
           <th style={{ width: '130px' }}>State</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((r, i) => (
-          <tr
-            key={r[0]}
-            style={i === sel ? { background: 'var(--accent-soft)' } : undefined}
-            onClick={() => onSelect(r[0])}
-          >
-            <td>
-              <code>{r[0]}</code>
-            </td>
-            <td>
-              <code>{r[1]}</code>
-            </td>
-            <td>{r[2]}</td>
-            <td>{r[3]}</td>
-            <td>{r[4]}</td>
-            <td>
-              <Pill tone={r[6]} label={r[5]} />
-            </td>
-          </tr>
-        ))}
+        {rows.map((r, i) => {
+          const sevTone = severityTone(r[3]);
+          const dotTone = sevTone === 'bad' ? 'bad' : sevTone === 'warn' ? 'warn' : sevTone === 'acc' ? 'acc' : 'ring';
+          return (
+            <tr
+              key={r[0]}
+              style={i === sel ? { background: 'var(--accent-soft)' } : undefined}
+              onClick={() => onSelect(r[0])}
+            >
+              <td>
+                <code>{r[0]}</code>
+              </td>
+              <td>
+                <code>{r[1]}</code>
+              </td>
+              <td>{r[2]}</td>
+              <td>
+                <span className={'gpd-sev ' + sevTone} data-severity={r[3].toLowerCase()}>
+                  <span className={'dot ' + dotTone} aria-hidden="true" />
+                  {r[3]}
+                </span>
+              </td>
+              <td>{r[4]}</td>
+              <td>
+                <Pill tone={r[6]} label={r[5]} />
+              </td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );

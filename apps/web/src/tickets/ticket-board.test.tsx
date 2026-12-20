@@ -7,6 +7,9 @@ import {
   checkTicketGraph,
   countUiWithoutComponent,
   setPrimaryComponent,
+  ticketDependents,
+  ticketEstimate,
+  ticketRailMeta,
 } from './TicketBoardWorkArea';
 import { gapCSample } from '../data/source';
 
@@ -251,5 +254,90 @@ describe('S15 Ticket board (IMP-62)', () => {
     expect(chatHtml).toContain('Order the tickets for Inc. 2 so cheap checks come first.');
     expect(chatHtml).toContain('Proposal 0009');
     expect(chatHtml).toContain('Review');
+  });
+
+  it('Wave B: renders status/priority colour rails, estimate bars, and blocking-chain arrows across ladder and graph views', () => {
+    const depMap = ticketDependents(tickets);
+    expect(depMap.get('T-01')?.length).toBeGreaterThan(0);
+
+    const lockedTicket = tickets.find((t) => lockedIds.includes(t.id))!;
+    expect(ticketRailMeta(lockedTicket, true)).toMatchObject({ tone: 'bad', priority: 'P0' });
+    const blockedTicket = tickets.find((t) => t.st === 'blocked' && !lockedIds.includes(t.id))!;
+    expect(ticketRailMeta(blockedTicket, false)).toMatchObject({ tone: 'warn', priority: 'P1' });
+    const est = ticketEstimate(tickets[0]!);
+    expect(est.points).toBeGreaterThan(0);
+    expect(est.pct).toBeGreaterThanOrEqual(20);
+    expect(est.pct).toBeLessThanOrEqual(100);
+
+    const ladderHtml = renderToStaticMarkup(
+      <TicketBoardBody
+        mode="ladder"
+        lanes={lanes}
+        tickets={tickets}
+        components={components}
+        lockedIds={lockedIds}
+        selectedId={null}
+        foldedLanes={{}}
+        popover={null}
+        filterMissingComp={false}
+        filterLocked={false}
+        onSelectTicket={noop}
+        onToggleLane={noop}
+        onOpenCompPicker={noop}
+        onPickComponent={noop}
+        onSaveComponent={noop}
+        onOpenStageEditor={noop}
+        onRemoveStage={noop}
+        onAddStage={noop}
+        onSaveStages={noop}
+        onHoverLocked={noop}
+        onOpenCanvasStep={noop}
+        onUseReviewedSequence={noop}
+        onProposeTickets={noop}
+        onWriteByHand={noop}
+        onClosePopover={noop}
+      />,
+    );
+    expect(ladderHtml).toContain('gpc-tr-rail');
+    expect(ladderHtml).toContain('data-rail-tone=');
+    expect(ladderHtml).toContain('data-priority=');
+    expect(ladderHtml).toContain('data-estimate-points=');
+    expect(ladderHtml).toContain('gpc-est-track');
+    expect(ladderHtml).toContain('data-blocking-chain=');
+    expect(ladderHtml).toContain('gpc-chain-arrow');
+    expect(ladderHtml).toContain('data-feature="F471"');
+
+    const graphHtml = renderToStaticMarkup(
+      <TicketBoardBody
+        mode="graph"
+        lanes={lanes}
+        tickets={tickets}
+        components={components}
+        lockedIds={lockedIds}
+        selectedId={null}
+        foldedLanes={{}}
+        popover={null}
+        filterMissingComp={false}
+        filterLocked={false}
+        onSelectTicket={noop}
+        onToggleLane={noop}
+        onOpenCompPicker={noop}
+        onPickComponent={noop}
+        onSaveComponent={noop}
+        onOpenStageEditor={noop}
+        onRemoveStage={noop}
+        onAddStage={noop}
+        onSaveStages={noop}
+        onHoverLocked={noop}
+        onOpenCanvasStep={noop}
+        onUseReviewedSequence={noop}
+        onProposeTickets={noop}
+        onWriteByHand={noop}
+        onClosePopover={noop}
+      />,
+    );
+    expect(graphHtml).toContain('gpc-rail');
+    expect(graphHtml).toContain('gpc-prio');
+    expect(graphHtml).toContain('gpc-est-nd');
   });
 });
