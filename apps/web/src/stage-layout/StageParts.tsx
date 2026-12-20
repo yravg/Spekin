@@ -2,6 +2,7 @@
 // Design (boards & assets), 04-07 Build stages (grouped modules), grouped searchable Files tab,
 // and read-only File viewer. All backed by the linked folder's real files via StageReader.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import type { FileContentView } from '@spekin/contracts';
 import type { StageReader, StageView } from './stage-data';
 import { useStageLayout } from './StageLayout';
@@ -684,8 +685,12 @@ export function BoardsPart({
   rawUrl?: (path: string) => string;
 }) {
   const layout = useStageLayout();
+  const navigate = useNavigate();
   const resolveRawUrl = rawUrl ?? layout?.rawUrl;
   const resetKey = layout?.view?.id ?? '';
+  const projectId = layout?.view?.id ?? null;
+  const onLink = layout?.source.onLink;
+  const isNativeUnlinked = layout?.source.kind === 'native' && !layout?.source.path;
 
   // Also surface root-level .dc.html boards even if keyword classifier placed them elsewhere.
   const combined = useMemo(() => {
@@ -721,7 +726,35 @@ export function BoardsPart({
 
       {total === 0 ? (
         <div className="lp-card">
-          <p className="lp-empty">No design boards, wireframes, tokens or assets were detected in this folder yet.</p>
+          <p className="lp-empty">
+            {isNativeUnlinked
+              ? 'No design boards yet. Link a project folder that holds .dc.html boards and tokens, or draw pages in Design frames.'
+              : 'No design boards, wireframes, tokens or assets were detected in this folder yet.'}
+          </p>
+          <div className="ap-live-actions">
+            {onLink ? (
+              <button
+                type="button"
+                className="sp-btn ink sm"
+                data-does="Opens Link a folder so Spekin can read design boards from disk (S60)"
+                data-feature="F726"
+                onClick={onLink}
+              >
+                Link a folder
+              </button>
+            ) : null}
+            {projectId ? (
+              <button
+                type="button"
+                className="sp-btn plain sm"
+                data-does="Opens Design frames where the agent draws page boards for this project"
+                data-feature="F726"
+                onClick={() => navigate('/p/' + encodeURIComponent(projectId) + '/design')}
+              >
+                Open Design frames
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : (
         <>

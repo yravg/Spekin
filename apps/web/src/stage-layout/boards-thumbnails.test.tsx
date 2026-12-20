@@ -3,9 +3,11 @@
 // assets and visibility-gated, non-interactive scaled previews for HTML boards/wireframes.
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetThumb, BoardThumb, Thumb } from '../ui/Thumb';
 import { BoardsPart } from './StageParts';
+import { StageLayout, type StageLayoutContext } from './StageLayout';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -54,7 +56,7 @@ async function draw(node: React.ReactNode) {
   const el = document.createElement('div');
   document.body.appendChild(el);
   const root = createRoot(el);
-  await act(async () => root.render(node));
+  await act(async () => root.render(<MemoryRouter>{node}</MemoryRouter>));
   mounted.push({ el, root });
   return el;
 }
@@ -385,5 +387,54 @@ describe('BoardsPart content thumbnails', () => {
     );
     await act(async () => lastTokenBtn.click());
     expect(onOpenFile).toHaveBeenCalledWith('design/tokens/token-18.css');
+  });
+
+  it('empty boards state offers Link a folder and Open Design frames for native projects', async () => {
+    const onLink = vi.fn();
+    const context: StageLayoutContext = {
+      kind: 'native',
+      source: { kind: 'native', path: null, branch: 'No git', onLink },
+      stage: 'design',
+      stageName: 'Design',
+      view: {
+        id: 'proj-empty-design',
+        name: 'Empty Design',
+        path: '',
+        present: true,
+        currentStage: 'design',
+        git: null,
+        stages: [],
+        tasks: [],
+        site: { status: '', overridden: false, responseMs: 0, url: '', checked: 0 },
+        lastPush: null,
+        releases: [],
+      },
+      reader: null,
+      openFiles: () => undefined,
+      openFile: () => undefined,
+    };
+    const el = await draw(
+      <StageLayout
+        screen="S67"
+        context={context}
+        top={null}
+        stageBar={null}
+      >
+        <BoardsPart files={[]} allFiles={[]} onOpenFile={vi.fn()} />
+      </StageLayout>,
+    );
+
+    expect(el.textContent).toContain('Link a project folder');
+    const linkBtn = must(
+      [...el.querySelectorAll('button')].find((b) => b.textContent === 'Link a folder'),
+      'Link a folder',
+    );
+    const framesBtn = must(
+      [...el.querySelectorAll('button')].find((b) => b.textContent === 'Open Design frames'),
+      'Open Design frames',
+    );
+    await act(async () => linkBtn.click());
+    expect(onLink).toHaveBeenCalledTimes(1);
+    expect(framesBtn.getAttribute('data-does')).toContain('Design frames');
   });
 });
