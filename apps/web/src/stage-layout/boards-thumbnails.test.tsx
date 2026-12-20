@@ -4,6 +4,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AssetThumb, BoardThumb, Thumb } from '../ui/Thumb';
 import { BoardsPart } from './StageParts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -170,5 +171,18 @@ describe('BoardsPart content thumbnails', () => {
     expect(el.querySelectorAll('img')).toHaveLength(0);
     expect(el.textContent).toContain('HTML wireframe');
     expect(el.textContent).toContain('PNG');
+  });
+
+  it('uses the promoted ui/Thumb exports (Thumb, AssetThumb, BoardThumb)', async () => {
+    const el = await draw(
+      <div>
+        <AssetThumb path="design/hero.png" src="/api/links/milestonium/raw/design/hero.png" onOpen={vi.fn()} />
+        <BoardThumb path="design/home.dc.html" src={null} onOpen={vi.fn()} />
+        <Thumb mode="markdown-snippet" path="docs/spec.md" markdown={'# Spec\n## Scope\nDetails'} />
+      </div>,
+    );
+    expect(el.querySelector('[data-thumb-mode="image"]')).not.toBeNull();
+    expect(el.querySelector('[data-thumb-mode="iframe-preview"]')).not.toBeNull();
+    expect(el.querySelector('[data-thumb-mode="markdown-snippet"]')).not.toBeNull();
   });
 });

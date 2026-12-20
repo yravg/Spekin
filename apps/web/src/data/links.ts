@@ -8,6 +8,51 @@ import { ApiError, createLink, fetchFolderPicker, fetchLinkGit, fetchLinks, fetc
 /** The eight stages in canonical order (spekin-core LINKED_STAGE_ORDER). */
 export const LINKED_STAGES = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'] as const;
 
+/** Optional per-project screen capture or canvas preview resolved for Home project cards. */
+export interface ProjectCapture {
+  mode: 'image' | 'iframe-preview';
+  src: string;
+  path: string;
+}
+
+const CAPTURE_IMG_RE = /\.(png|jpe?g|webp|svg|gif)$/i;
+const CAPTURE_HTML_RE = /\.(dc\.html|html|htm)$/i;
+const CAPTURE_PRIORITY_RE = /(screen|capture|thumb|preview|home|board|hero|before|after)/i;
+
+const encodeRelPath = (relPath: string) => relPath.split('/').map(encodeURIComponent).join('/');
+
+/** Pick the best screen capture image (or fallback HTML board) from a linked folder's stage files. */
+export function pickProjectCapture(
+  linkId: string,
+  stages: readonly { id?: string; stage?: string; files: readonly string[] }[],
+): ProjectCapture | null {
+  const isDesign = (s: { id?: string; stage?: string }) => (s.id ?? s.stage) === 'design';
+  const designStage = stages.find(isDesign);
+  const orderedFiles = [
+    ...(designStage?.files ?? []),
+    ...stages.filter((s) => !isDesign(s)).flatMap((s) => s.files),
+  ];
+  const images = orderedFiles.filter((f) => CAPTURE_IMG_RE.test(f));
+  const bestImg = images.find((f) => CAPTURE_PRIORITY_RE.test(f)) ?? images[0];
+  if (bestImg) {
+    return {
+      mode: 'image',
+      path: bestImg,
+      src: '/api/links/' + encodeURIComponent(linkId) + '/raw/' + encodeRelPath(bestImg),
+    };
+  }
+  const designBoards = (designStage?.files ?? []).filter((f) => CAPTURE_HTML_RE.test(f));
+  const bestBoard = designBoards.find((f) => f.toLowerCase().endsWith('.dc.html')) ?? designBoards[0];
+  if (bestBoard) {
+    return {
+      mode: 'iframe-preview',
+      path: bestBoard,
+      src: '/api/links/' + encodeURIComponent(linkId) + '/raw/' + encodeRelPath(bestBoard),
+    };
+  }
+  return null;
+}
+
 /** One card in the Linked folders strip. */
 export interface LinkedFolder {
   id: string;
@@ -25,6 +70,8 @@ export interface LinkedFolder {
   updatedAt: number;
   /** UTC milliseconds of the newest commit on the upstream branch (the summary's last push); null when unknown. */
   lastPush: number | null;
+  /** Optional real per-project screen capture or board preview when present in the folder. */
+  capture?: ProjectCapture | null;
 }
 
 /** The dots for a project in this stage: earlier stages ready, this one in progress, later ones not started.
@@ -87,6 +134,7 @@ export function gitLine(git: { is_repo: boolean; branch: string; files: unknown[
 function card(entry: LinkedEntry, git: string, summary: LinkSummary | null = null): LinkedFolder {
   const currentStage = summary?.current_stage || entry.link.current_stage || 'planning';
   const push = summary?.last_push;
+  const capture = entry.present ? pickProjectCapture(entry.link.id, entry.link.stages ?? []) : null;
   return {
     id: entry.link.id,
     name: entry.link.name,
@@ -97,6 +145,7 @@ function card(entry: LinkedEntry, git: string, summary: LinkSummary | null = nul
     stages: stageTones(currentStage, summary?.site.status === 'up'),
     updatedAt: Number(entry.link.updated_at) * 1000,
     lastPush: push === null || push === undefined ? null : Number(push) * 1000,
+    ...(capture ? { capture } : {}),
   };
 }
 

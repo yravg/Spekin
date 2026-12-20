@@ -4,11 +4,14 @@ import { sampleData, type IntakeThumb, type RecentlyDeleted, type SampleIntakePr
 import { useData, useDataRead } from '../data/provider';
 const { INTAKE_COMPOSER, INTAKE_DELETED, INTAKE_NEW, INTAKE_PROJECTS, INTAKE_SWITCH_ORDER, MODEL, PROJECT, STAGES, USAGE } = sampleData;
 import { useWorkspace } from '../state/workspace';
+import type { ProjectCapture } from '../data/links';
 import { Icon } from '../ui/Icon';
 import { IconBtn } from '../ui/Button';
 import { Pill } from '../ui/Pill';
+import { Thumb } from '../ui/Thumb';
 import { MiniDashboard } from '../shell/MiniDashboard';
 import { IntakeIcon, type IntakeIconName } from './IntakeIcon';
+import { StageProgress } from './StageProgress';
 
 export const TXT: Record<StageTone, string> = {
   ok: 'ready',
@@ -61,7 +64,28 @@ export function IntakeIconBtn(props: { icon: IntakeIconName; label: string; does
   );
 }
 
-export function ProjectThumb({ thumb }: { thumb: IntakeThumb }) {
+export function ProjectThumb({
+  thumb,
+  capture,
+  projectName,
+}: {
+  thumb: IntakeThumb;
+  capture?: ProjectCapture | null;
+  projectName?: string;
+}) {
+  if (capture?.src) {
+    return (
+      <Thumb
+        mode={capture.mode}
+        path={capture.path}
+        src={capture.src}
+        ariaLabel={(projectName ? projectName + ' ' : 'Project ') + 'preview'}
+        fallbackIcon="frame"
+        fallbackLabel="No frames yet"
+        className="int-th-live"
+      />
+    );
+  }
   switch (thumb) {
     case 'dash':
       return <MiniDashboard title="Variance" kpi table rows={3} />;
@@ -162,14 +186,14 @@ export function ProjectThumb({ thumb }: { thumb: IntakeThumb }) {
 /** One S27 card. `onMenu` left out draws no card menu: live mode's demo cards (owner, 12 Dec 2026). */
 export function ProjectCard(props: {
   project: SampleIntakeProject;
+  capture?: ProjectCapture | null;
   gone?: boolean;
   onOpen: (id: string) => void;
   onRestore: (id: string) => void;
   onMenu?: (id: string) => void;
 }) {
-  const { project: p, gone, onOpen, onRestore, onMenu } = props;
-  const readyCount = p.stages.filter((s) => s === 'ok').length;
-  const ariaMarks = 'Stages: ' + STAGES.map((s, i) => s.name + ' ' + TXT[p.stages[i] ?? 'ring']).join(', ');
+  const { project: p, capture, gone, onOpen, onRestore, onMenu } = props;
+  const marks = STAGES.map((s, i) => ({ name: s.name, tone: p.stages[i] ?? ('ring' as const) }));
   return (
     <article className={'int-card' + (gone ? ' gone' : '')} data-demo={onMenu ? undefined : p.id}>
       <div className="int-thw">
@@ -181,7 +205,7 @@ export function ProjectCard(props: {
           data-feature="F126"
           onClick={() => onOpen(p.id)}
         >
-          <ProjectThumb thumb={p.thumb} />
+          <ProjectThumb thumb={p.thumb} capture={capture} projectName={p.name} />
         </button>
         {gone ? (
           <div className="int-gone">
@@ -223,14 +247,7 @@ export function ProjectCard(props: {
         </button>
         <span className="int-cp">{p.idea}</span>
         <span className="int-cp">{p.inc}</span>
-        <div className="int-cm">
-          <span className="int-mk" role="img" aria-label={ariaMarks}>
-            {p.stages.map((t, i) => (
-              <i key={i} className={'dot ' + t} title={(STAGES[i]?.name ?? '') + ': ' + TXT[t]} />
-            ))}
-          </span>
-          <em>{readyCount} of 8 ready</em>
-        </div>
+        <StageProgress marks={marks} />
         <div className="int-cf">
           <span>{p.at}</span>
           <span className="o">

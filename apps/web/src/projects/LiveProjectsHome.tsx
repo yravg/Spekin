@@ -62,6 +62,7 @@ function Alert({ title, detail, onRetry }: { title: string; detail: string; onRe
 
 function LiveCard(props: {
   project: LiveProject;
+  capture?: LinkedFolder['capture'];
   gone?: boolean;
   menuOpen: boolean;
   onOpen: () => void;
@@ -71,7 +72,7 @@ function LiveCard(props: {
   onRename: () => void;
   onDuplicate?: () => void;
 }) {
-  const { project: p, gone, menuOpen, onOpen, onMenu, onDelete, onRestore, onRename, onDuplicate } = props;
+  const { project: p, capture, gone, menuOpen, onOpen, onMenu, onDelete, onRestore, onRename, onDuplicate } = props;
   const marks = STAGE_NAMES.map((name, i) => ({ name: p.stages[i]?.name ?? name, tone: p.stages[i]?.st ?? ('ring' as const) }));
   const isEmpty = !p.idea.trim() || marks.every((m) => m.tone === 'ring');
   const primaryLabel = !p.idea.trim() ? 'Continue setup' : 'Resume';
@@ -79,7 +80,7 @@ function LiveCard(props: {
     <article className={'int-card' + (gone ? ' gone' : '')} data-project={p.id}>
       <div className="int-thw">
         <button type="button" className="int-th" aria-label={'Open ' + p.name} data-does={'Opens ' + p.name} data-feature="F126" onClick={onOpen}>
-          <ProjectThumb thumb="empty" />
+          <ProjectThumb thumb="empty" capture={capture ?? p.capture} projectName={p.name} />
         </button>
         {gone ? (
           <div className="int-gone">
@@ -459,10 +460,13 @@ export function LiveProjectsHome({
     </div>
   ) : null;
 
+  const linkedById = useMemo(() => new Map(linkedList.map((f) => [f.id, f])), [linkedList]);
+
   const card = (p: LiveProject) => (
     <LiveCard
       key={p.id}
       project={p}
+      capture={p.capture ?? (p.linkId ? linkedById.get(p.linkId)?.capture ?? null : null)}
       gone={showDeleted}
       menuOpen={menu === p.id}
       onOpen={() => open(p.id)}

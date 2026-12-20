@@ -1,11 +1,11 @@
 // Structured stage views for S59 Linked project (Item 71): Planning, Specification (PRD reader),
 // Design (boards & assets), 04-07 Build stages (grouped modules), grouped searchable Files tab,
 // and read-only File viewer. All backed by the linked folder's real files via StageReader.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileContentView } from '@spekin/contracts';
 import type { StageReader, StageView } from './stage-data';
 import { useStageLayout } from './StageLayout';
-import { AssetThumb, BoardThumb } from './DesignCardThumb';
+import { AssetThumb, BoardThumb, Thumb } from '../ui/Thumb';
 import { Markdown } from '../planning/Markdown';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
@@ -17,6 +17,8 @@ import {
   collectFolderPaths,
   findFolderNode,
   groupByDir,
+  isHtmlPreviewFile,
+  isImageFile,
   isMarkdown,
   pickPrimaryPlanDoc,
   pickPrimarySpecDoc,
@@ -753,8 +755,62 @@ export function ModulesPart({
   );
 }
 
+const MAX_MD_PREVIEWS = 12;
+
+function useMarkdownPreviews(source: StageReader | null | undefined, projectId: string, mdPaths: readonly string[]) {
+  const [cache, setCache] = useState<Record<string, { content: string | null; loading: boolean }>>({});
+  const requestedRef = useRef<Set<string>>(new Set());
+  const targetPaths = useMemo(() => mdPaths.slice(0, MAX_MD_PREVIEWS), [mdPaths]);
+  const targetKey = targetPaths.join('\0');
+
+  useEffect(() => {
+    if (!source || !targetPaths.length) return;
+    let live = true;
+    const pending: string[] = [];
+    for (const p of targetPaths) {
+      const k = projectId + ':' + p;
+      if (!requestedRef.current.has(k)) {
+        requestedRef.current.add(k);
+        pending.push(p);
+      }
+    }
+    if (!pending.length) return;
+    setCache((prev) => {
+      const next = { ...prev };
+      for (const p of pending) {
+        next[projectId + ':' + p] = { content: null, loading: true };
+      }
+      return next;
+    });
+    for (const p of pending) {
+      const k = projectId + ':' + p;
+      source.content(projectId, p).then(
+        (data) => {
+          if (!live) return;
+          setCache((prev) => ({
+            ...prev,
+            [k]: { content: data && !data.binary ? data.content : null, loading: false },
+          }));
+        },
+        () => {
+          if (!live) return;
+          setCache((prev) => ({
+            ...prev,
+            [k]: { content: null, loading: false },
+          }));
+        },
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [source, projectId, targetKey]);
+
+  return cache;
+}
+
 /** Clausarium-style subfolder Explorer (cl-fz): scope pills (All + stages), breadcrumb /,
- *  collapsible subfolder tree, Refresh, Find/search box, and N folders · M files counts. */
+ *  collapsible subfolder tree, Refresh, Find/search box, type-aware previews, and N folders · M files counts. */
 export function FilesExplorer({
   view,
   stageId,
@@ -763,6 +819,9 @@ export function FilesExplorer({
   busy = false,
   onRefresh,
   onOpenFile,
+  source,
+  rawUrl,
+  onOpenBoard,
 }: {
   view: StageView;
   stageId: string;
@@ -771,7 +830,14 @@ export function FilesExplorer({
   busy?: boolean;
   onRefresh: () => void;
   onOpenFile: (path: string) => void;
+  source?: StageReader;
+  rawUrl?: (path: string) => string;
+  onOpenBoard?: (path: string) => void;
 }) {
+  const layout = useStageLayout();
+  const resolveSource = source ?? layout?.reader;
+  const resolveRawUrl = rawUrl ?? layout?.rawUrl;
+  const resolveOpenBoard = onOpenBoard ?? layout?.openBoard;
   const [scope, setScope] = useState<string>(stageId);
   const [viewMode, setViewMode] = useState<'explorer' | 'find'>('explorer');
   const [activeFolder, setActiveFolder] = useState<string>(initialFolder);
@@ -853,6 +919,114 @@ export function FilesExplorer({
     if (!q) return activeNode.files;
     return activeNode.files.filter((f) => baseName(f).toLowerCase().includes(q) || f.toLowerCase().includes(q));
   }, [activeNode, q]);
+
+  const displayedFiles = viewMode === 'find' ? findResults : visibleFiles;
+  const visibleMdFiles = useMemo(() => displayedFiles.filter(isMarkdown), [displayedFiles]);
+  const mdCache = useMarkdownPreviews(resolveSource, view.id, visibleMdFiles);
+
+  const renderFileItem = (f: string, label: string) => {
+    const isMd = isMarkdown(f);
+    const isImg = isImageFile(f);
+    const isHtml = isHtmlPreviewFile(f);
+    const isRich = isMd || isImg || isHtml;
+    const isSelected = f === selectedFile;
+
+    if (!isRich) {
+      return (
+        <li key={f}>
+          <button
+            type="button"
+            className={'lp-file' + (isSelected ? ' on' : '')}
+            aria-current={isSelected}
+            data-does={'Opens ' + f + ' read-only, from the folder itself'}
+            data-feature="F715"
+            onClick={() => onOpenFile(f)}
+          >
+            <Icon name="doc" size={14} />
+            <span>{label}</span>
+          </button>
+        </li>
+      );
+    }
+
+    if (isMd) {
+      const entry = mdCache[view.id + ':' + f];
+      return (
+        <li key={f} className="lp-fz-row lp-fz-row-md" data-preview-type="markdown">
+          <div className="lp-fz-row-bar">
+            <button
+              type="button"
+              className={'lp-file' + (isSelected ? ' on' : '')}
+              aria-current={isSelected}
+              data-does={'Opens ' + f + ' read-only, from the folder itself'}
+              data-feature="F715"
+              onClick={() => onOpenFile(f)}
+            >
+              <Icon name="doc" size={14} />
+              <span>{label}</span>
+            </button>
+            <button
+              type="button"
+              className="sp-btn plain sm"
+              data-does={'Opens ' + f + ' read-only in the source viewer'}
+              data-feature="F716"
+              onClick={() => onOpenFile(f)}
+            >
+              Source
+            </button>
+          </div>
+          <Thumb
+            mode="markdown-snippet"
+            path={f}
+            markdown={entry?.content ?? null}
+            loading={entry?.loading ?? false}
+            className="lp-fz-md-thumb"
+            does={'Opens ' + f + ' read-only, from the folder itself'}
+            feature="F715"
+            onOpen={() => onOpenFile(f)}
+          />
+        </li>
+      );
+    }
+
+    const thumbMode = isHtml ? 'iframe-preview' : 'image';
+    const openPreview = () => (isHtml && resolveOpenBoard ? resolveOpenBoard(f) : onOpenFile(f));
+    return (
+      <li key={f} className="lp-fz-row lp-fz-row-media" data-preview-type={isHtml ? 'html' : 'image'}>
+        <Thumb
+          mode={thumbMode}
+          path={f}
+          src={resolveRawUrl ? resolveRawUrl(f) : null}
+          className="lp-fz-thumb"
+          does={isHtml && resolveOpenBoard ? 'Opens ' + f + ' on the infinite canvas board' : 'Opens ' + f + ' read-only, from the folder itself'}
+          feature="F715"
+          onOpen={openPreview}
+        />
+        <div className="lp-fz-row-meta">
+          <button
+            type="button"
+            className={'lp-file' + (isSelected ? ' on' : '')}
+            aria-current={isSelected}
+            data-does={'Opens ' + f + ' read-only, from the folder itself'}
+            data-feature="F715"
+            onClick={() => onOpenFile(f)}
+          >
+            <Icon name={isHtml ? 'grid' : 'image'} size={14} />
+            <span>{label}</span>
+          </button>
+          <button
+            type="button"
+            className="sp-btn plain sm"
+            data-does={'Opens ' + f + ' read-only in the source viewer'}
+            data-feature="F716"
+            onClick={() => onOpenFile(f)}
+          >
+            Source
+          </button>
+        </div>
+      </li>
+    );
+  };
 
   const crumbs = activeNode.path ? activeNode.path.split('/') : [];
 
@@ -1033,21 +1207,7 @@ export function FilesExplorer({
                 <p className="lp-empty">No files match “{query}”.</p>
               ) : (
                 <ul role="list" className="lp-flist">
-                  {findResults.map((f) => (
-                    <li key={f}>
-                      <button
-                        type="button"
-                        className={'lp-file' + (f === selectedFile ? ' on' : '')}
-                        aria-current={f === selectedFile}
-                        data-does={'Opens ' + f + ' read-only, from the folder itself'}
-                        data-feature="F715"
-                        onClick={() => onOpenFile(f)}
-                      >
-                        <Icon name="doc" size={14} />
-                        <span>{f}</span>
-                      </button>
-                    </li>
-                  ))}
+                  {findResults.map((f) => renderFileItem(f, f))}
                 </ul>
               )
             ) : visibleDirs.length === 0 && visibleFiles.length === 0 ? (
@@ -1070,21 +1230,7 @@ export function FilesExplorer({
                     </button>
                   </li>
                 ))}
-                {visibleFiles.map((f) => (
-                  <li key={f}>
-                    <button
-                      type="button"
-                      className={'lp-file' + (f === selectedFile ? ' on' : '')}
-                      aria-current={f === selectedFile}
-                      data-does={'Opens ' + f + ' read-only, from the folder itself'}
-                      data-feature="F715"
-                      onClick={() => onOpenFile(f)}
-                    >
-                      <Icon name="doc" size={14} />
-                      <span>{baseName(f)}</span>
-                    </button>
-                  </li>
-                ))}
+                {visibleFiles.map((f) => renderFileItem(f, baseName(f)))}
               </ul>
             )}
           </div>

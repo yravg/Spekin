@@ -5,6 +5,8 @@ import type { CheckProjectRequest, InitProjectRequest, LiveProjectView, ProjectD
 import { checkProject, deleteProject, fetchLiveProjects, fetchUsage, initProject, restoreProject } from './api';
 import { odClient, type OdProject, type OdProjectClient } from './od';
 
+import type { ProjectCapture } from './links';
+
 /** One project as the screens read it. */
 export interface LiveProject {
   id: string;
@@ -20,6 +22,8 @@ export interface LiveProject {
   daysLeft: number;
   /** Optional linked folder id (`/api/links/{linkId}`) attached to this own project (S60). */
   linkId?: string | null;
+  /** Optional real per-project screen capture or preview thumbnail. */
+  capture?: ProjectCapture | null;
 }
 
 export interface LiveList {

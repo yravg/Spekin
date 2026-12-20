@@ -788,3 +788,172 @@ button.ap-rv-it { cursor: pointer; border: 0; }
 .ap-set-chk { display: flex; align-items: center; gap: 8px; font: 400 var(--t13)/1.4 var(--font); color: var(--ink); cursor: pointer; }
 .ap-set-foot { padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 4px; }
 .sp-send-hint { padding: 4px 10px 6px; font: 400 var(--t11)/1.35 var(--font); color: var(--ink-dim); border-top: 1px solid var(--line); }
+
+/* Wave A: shared ui/Thumb markdown snippet mode, FilesExplorer type-aware rows, and Home S65-S72 pipeline strip */
+.lp-dthumb-md-wrap {
+  aspect-ratio: auto;
+  min-height: 76px;
+  padding: var(--s1);
+  background: var(--surface);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  box-sizing: border-box;
+}
+.lp-dthumb-md {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-align: left;
+}
+.lp-dthumb-md-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lp-dthumb-md-title {
+  flex: 1;
+  min-width: 0;
+  font: 600 var(--t12)/1.3 var(--font);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp-dthumb-md-status {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-chip);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: 600 var(--t11)/1.25 var(--mono);
+  white-space: nowrap;
+}
+.lp-dthumb-md-h {
+  font: 600 var(--t11)/1.3 var(--font);
+  color: var(--ink-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp-dthumb-md-body {
+  max-height: 3.1em;
+  overflow: hidden;
+  color: var(--ink-dim);
+}
+.lp-dthumb-md-body .ap-md {
+  gap: 2px;
+  font-size: var(--t11);
+  line-height: 1.4;
+  color: var(--ink-dim);
+}
+
+/* FilesExplorer type-aware preview rows (F715/F716): compact density (>=5 rows/screen) and zero overflow at 390px */
+.lp-fz-row {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--r-input);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  box-sizing: border-box;
+}
+.lp-fz-row-media {
+  align-items: center;
+}
+.lp-fz-thumb {
+  flex: none;
+  width: 96px;
+  border-radius: var(--r-input);
+}
+.lp-fz-row-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lp-fz-row-meta .lp-file,
+.lp-fz-row-bar .lp-file {
+  flex: 1;
+  min-width: 0;
+}
+.lp-fz-row-meta .lp-file span,
+.lp-fz-row-bar .lp-file span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp-fz-row-md {
+  flex-direction: column;
+  gap: 4px;
+}
+.lp-fz-row-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lp-fz-md-thumb {
+  width: 100%;
+  border-radius: var(--r-input);
+}
+@media (max-width: 520px) {
+  .lp-fz-thumb { width: 72px; }
+}
+
+/* Home S65-S72 visual stage pipeline strip + real per-project thumbnails (audit surface #9) */
+.int-th-live {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: inherit;
+}
+.int-th-live::after {
+  box-shadow: none;
+}
+.int-cm.int-pipe {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+}
+.int-mk.int-pipe-track {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+  align-items: center;
+}
+.int-mk.int-pipe-track .dot {
+  width: auto;
+  height: 6px;
+  border-radius: var(--r-chip);
+  box-sizing: border-box;
+  border: 0;
+}
+.int-mk.int-pipe-track .dot.ok {
+  background: var(--ok);
+}
+.int-mk.int-pipe-track .dot.half {
+  background: var(--accent);
+}
+.int-mk.int-pipe-track .dot.warn {
+  background: var(--warn);
+}
+.int-mk.int-pipe-track .dot.bad {
+  background: var(--danger);
+}
+.int-mk.int-pipe-track .dot.ring {
+  background: var(--track);
+}

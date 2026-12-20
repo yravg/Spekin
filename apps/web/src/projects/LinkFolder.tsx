@@ -311,7 +311,7 @@ export function LinkedCard({ folder: f, onOpen }: { folder: LinkedFolder; onOpen
     <article className="int-card ap-link-card" data-link={f.id} data-stage={f.currentStage} tabIndex={-1}>
       <div className="int-thw">
         <button type="button" className="int-th" aria-label={'Open ' + f.name} data-does={'Opens ' + f.name + ': its stages, files, tasks and Deployment (S59)'} data-feature="F626" onClick={onOpen}>
-          <ProjectThumb thumb="empty" />
+          <ProjectThumb thumb="empty" capture={f.capture} projectName={f.name} />
         </button>
       </div>
       <div className="int-cb">

@@ -27,6 +27,14 @@ export function isMarkdown(path: string): boolean {
   return /\.(md|markdown)$/i.test(path);
 }
 
+export function isImageFile(path: string): boolean {
+  return /\.(png|jpe?g|svg|webp|gif|ico)$/i.test(path);
+}
+
+export function isHtmlPreviewFile(path: string): boolean {
+  return /\.(dc\.html|html|htm)$/i.test(path);
+}
+
 export function baseName(path: string): string {
   const idx = path.lastIndexOf('/');
   return idx === -1 ? path : path.slice(idx + 1);
