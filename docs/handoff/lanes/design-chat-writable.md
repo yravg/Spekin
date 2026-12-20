@@ -9,11 +9,10 @@
 - Refreshes the board after a reply and has regression coverage for UI, sample refusal, local route guard, flag selection and in-folder writes.
 
 ## Evidence
-- `npm run gate` passed with cargo on PATH before the final Rust-only settings-source adjustment.
-- `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace -- --test-threads=1` passed before that final adjustment.
-- Final focused checks passed: `cargo fmt --all -- --check`, `cargo test -p spekin-server --test stage_chat`, `cargo test -p spekin-server chat:: --lib`, `npm run typecheck`, focused linked chat Vitest, and `npm run check:contracts`.
+- `npm run gate` passed on the rebased feature branch: rules, licensing, sync, 64 boards / 326 states, typecheck, 92 test files / 1,685 web tests, production build, Rust fmt/clippy/workspace tests, and contracts.
+- Focused `cargo test -p spekin-server --test stage_chat` and `cargo test -p spekin-server chat:: --lib` passed.
 - Detailed evidence and caveats: `docs/handoff/s67-editable-design-chat.md`.
 
 ## Next step / not checked
-- Rebase the feature branch on current `origin/main`, push this branch, and open a PR for owner review. Do not merge or deploy before review.
+- The feature branch is rebased on current `origin/main`; push it and open a PR for owner review. Do not merge or deploy before review.
 - No authenticated real-Claude run or live browser/deployment proof was performed.

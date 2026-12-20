@@ -12,14 +12,10 @@
 
 ## Evidence
 
-- `cd apps/web && npm run typecheck` — passed after adding the shared API's explicit `allowEdits: false` call for the other DesignWorkArea.
-- `cd apps/web && npm test -- src/stage-layout/linked-canvas-chat.test.tsx` — passed (2 tests: explicit per-message edit control and samples-only refusal).
-- `cargo fmt --all -- --check` — passed on final changes.
+- `npm run gate` — passed on the rebased feature branch (rules, licensing, sync, 64 boards / 326 states, typecheck, 92 test files / 1,685 web tests, production build, Rust fmt/clippy/workspace tests, contracts).
 - `cargo test -p spekin-server --test stage_chat` — passed (loopback guard, read-only flags, explicit edit flags, stored-folder cwd, in-folder write and unknown-project refusal).
 - `cargo test -p spekin-server chat:: --lib` — passed (1 focused prompt test).
-- `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace -- --test-threads=1` — passed before the final `--setting-sources` hardening adjustment; the focused backend test passed again afterward.
-- `npm run gate` — passed with cargo on PATH before the final Rust-only setting-source adjustment; `npm run typecheck` and the focused chat UI test passed again afterward.
-- `npm run check:contracts` — passed.
+- `git diff --check` — passed.
 
 ## Not verified
 
