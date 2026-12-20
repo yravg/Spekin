@@ -101,6 +101,11 @@ export const SCREENS: Screen[] = [
   { n: 'S77', name: 'Samples-only Home: the demo projects, read only', kw: 'samples only home demo projects read only access aside bot', open: '/?as=samples', after: true, sample: true },
   { n: 'S78', name: 'Home workspace: unified recent grid, stage dots, search, linked status, attachments & polish', kw: 'home workspace recent grid stage dots tooltips search filter linked status attachments resume template', open: '/', live: true, after: true },
   { n: 'S79', name: 'Workspace settings: AI models, coding hand-off & storage', kw: 'settings workspace ai model provider api key local endpoint handoff cursor claude storage path', open: '/settings', after: true },
+  // Cross-Session Living Vision & Multi-Agent Artifact Sync (S90-S93, F822-F841). S80-S89 reserved for sibling worktrees.
+  { n: 'S90', name: 'Living Vision Hub: goal, certainty meter, delta queue and contradictions', kw: 'living vision sync goal certainty meter delta proposals contradictions timeline provenance', open: '/p/{project}/vision', after: true },
+  { n: 'S91', name: 'Session connectors: historical backfill, transcript reader and redaction audit', kw: 'sessions connectors claude orca antigravity gemini aside backfill transcript redaction privacy', open: '/p/{project}/vision?tab=sessions', after: true },
+  { n: 'S92', name: 'Live canvas & worktrees: watcher, F-ID collision guard and MCP hooks', kw: 'live canvas watcher worktree collision guard ticket diff aside bridge mcp hooks', open: '/p/{project}/vision?tab=canvas', after: true },
+  { n: 'S93', name: 'Vision mobile triage, 1024px rail and RLVR certificate gate', kw: 'mobile triage 390px 1024px rail rlvr certificate reward grader session search', open: '/p/{project}/vision?tab=mobile', after: true },
   { n: 'T01', name: 'Tablet and phone: frame list, review and hand off', kw: 'tablet phone mobile narrow', open: M + '/design' },
   { n: 'T02', name: 'Desktop at 1024: the same screens in a smaller window', kw: 'desktop 1024 small window', open: M + '/design' },
 ];

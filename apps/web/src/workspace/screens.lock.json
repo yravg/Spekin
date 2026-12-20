@@ -1,6 +1,6 @@
 {
   "note": "Screen numbers are permanent (yravg canvas board standard). Never remove, renumber or reuse an entry. A new screen takes the next free number (\"next\") and is added here and in screens.ts. Checked by apps/web/src/workspace/screens.test.ts.",
-  "next": "S80",
+  "next": "S94",
   "screens": {
     "S02": "Sign-in and legal pages",
     "S04": "Interview",
@@ -67,6 +67,10 @@
     "S77": "Samples-only Home: the demo projects, read only",
     "S78": "Home workspace: unified recent grid, stage dots, search, linked status, attachments & polish",
     "S79": "Workspace settings: AI models, coding hand-off & storage",
+    "S90": "Living Vision Hub: goal, certainty meter, delta queue and contradictions",
+    "S91": "Session connectors: historical backfill, transcript reader and redaction audit",
+    "S92": "Live canvas & worktrees: watcher, F-ID collision guard and MCP hooks",
+    "S93": "Vision mobile triage, 1024px rail and RLVR certificate gate",
     "T01": "Tablet and phone: frame list, review and hand off",
     "T02": "Desktop at 1024: the same screens in a smaller window"
   }

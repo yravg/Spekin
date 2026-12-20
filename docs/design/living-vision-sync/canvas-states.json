@@ -1,0 +1,979 @@
+[
+  {
+    "board": "S90-living-vision-hub.dc.html",
+    "hash": "02a883b4212a684e",
+    "screen": "S90",
+    "features": [
+      "F822",
+      "F823",
+      "F824",
+      "F825",
+      "F826"
+    ],
+    "markers": [
+      {
+        "kind": "PARTIAL",
+        "feature": "F822",
+        "badge": "PARTIAL · F822 · VISION CERTAINTY METER"
+      },
+      {
+        "kind": "PARTIAL",
+        "feature": "F825",
+        "badge": "PARTIAL · F825 · PROVENANCE-LINKED GOAL"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F826",
+        "badge": "NEW · F826 · MONOTONIC VISION TIMELINE"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F823",
+        "badge": "NEW · F823 · PROPOSE-ONLY T1 -> T2 QUEUE"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F824",
+        "badge": "NEW · F824 · CONTRADICTION RESOLVER"
+      },
+      {
+        "kind": "PARTIAL",
+        "feature": "F825",
+        "badge": "PARTIAL · F825 · VERBATIM EV QUOTE DRAWER"
+      }
+    ],
+    "tickets": [
+      {
+        "id": "F822",
+        "source": "GV-SYNC-01",
+        "status": "partial",
+        "summary": "Living Vision header & deterministic 4-pillar Vision Certainty score (54% → 98%).",
+        "location": "01 Planning > Living Vision & Sync tab (apps/web/src/planning/LivingVisionScreen.tsx & crates/spekin-core/src/vision_sync.rs).",
+        "does": "Evaluates round_half_up integer certainty across confirmed decisions, EV-grounded requirements, synced worktree boards, and open contradictions.",
+        "blockedBy": "None.",
+        "accept": "Rust unit test and UI state reproduce GV-SYNC-01 State A = 54% (20+15+13+6) and State B = 98% (30+30+25+13) identically.",
+        "exists": "LivePrdInterviewScreen.tsx renders a static one-time PRD r1 document with no certainty score or ongoing vision evolution.",
+        "missing": "Living Vision tab in 01 Planning computing pure-integer C_vision (Decisions 30 + Reqs 30 + UI 25 + Hygiene 15) from accepted artifacts and session spans."
+      },
+      {
+        "id": "F823",
+        "source": "AI-T1T2",
+        "status": "new",
+        "summary": "Propose-only T1 → T2 Vision, PRD & Spec delta queue with Fork What-If & 1-step Undo.",
+        "location": "Living Vision > T1 Proposals view (apps/web/src/planning/LivingVisionScreen.tsx & POST /api/projects/{id}/vision/proposals/{id}/{accept,fork,undo}).",
+        "does": "Displays +/- unified text diffs extracted from sessions; human Accept (T2) bumps PRD/Spec revision with audit hash and undo_token; Fork parks What-If safely.",
+        "blockedBy": "F822.",
+        "accept": "Ingesting 6 sessions creates pending_t1 cards without mutating PRD r1; clicking Accept T2 advances PRD to r2 and Undo restores r1 cleanly.",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F824",
+        "source": "SYNC-CNF",
+        "status": "new",
+        "summary": "Cross-session Contradiction Detector & side-by-side resolution gate (CNF-01).",
+        "location": "Living Vision > Contradictions view (crates/spekin-core/src/vision_sync.rs & LivingVisionScreen.tsx).",
+        "does": "Detects numeric/policy clashes between incoming session claims and accepted D-###/R-## rules, deducts 5 Hygiene pts per open clash, and resolves side-by-side.",
+        "blockedBy": "F822.",
+        "accept": "SES-03 30m hold vs D-004 15m hold raises CNF-01; clicking Keep accepted 15m rule resolves CNF-01 and increases Hygiene from 8 to 13.",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F825",
+        "source": "SYNC-PROV",
+        "status": "partial",
+        "summary": "End-to-end EV-12hex Provenance chips & verbatim scrubbed quote drawer.",
+        "location": "Living Vision & 02 Specification requirement rows (LivingVisionScreen.tsx & StageParts.tsx).",
+        "does": "Renders contributing session chips per requirement and opens a right-hand drawer showing the SHA-verified verbatim turn and deep link to S91.",
+        "blockedBy": "F823.",
+        "accept": "Click SES-04 chip on PRD §1 Vision; drawer displays verbatim Turn #8 quote EV-5e19b044c8f2 and Open full session jumps to S91.",
+        "exists": "StageParts.tsx SpecPart lists R-01.. headings with no provenance back to conversations, handoffs, or browser reviews.",
+        "missing": "Clickable SES-## / EV-12hex provenance badges on every Vision goal, D-### decision, and R-## requirement opening the exact scrubbed quote."
+      },
+      {
+        "id": "F826",
+        "source": "SYNC-TL",
+        "status": "new",
+        "summary": "Monotonic Vision Convergence Timeline (r1 54% → r2 76% → r3 98%).",
+        "location": "Living Vision footer & Provenance tab (apps/web/src/planning/LivingVisionScreen.tsx).",
+        "does": "Tracks every accepted vision/spec milestone chronologically with 4-pillar score snapshots and contributing session IDs.",
+        "blockedBy": "F822.",
+        "accept": "After accepting backfill and live MCP proposals, timeline displays r1 (54%) -> r2 (76%) -> r3 (98%) with exact pillar deltas.",
+        "exists": "",
+        "missing": ""
+      }
+    ],
+    "states": [
+      {
+        "state": "before",
+        "entry": "Projects > Meranti Yard > 01 Planning stage (today).",
+        "data": "Live capture s90-before.png (1440x900)."
+      },
+      {
+        "state": "ledger",
+        "entry": "Projects > Meranti Yard > 01 Planning > click Living Vision & Sync tab.",
+        "data": "sample/meranti-vision-sync.mjs -> CERTAINTY_AFTER (98%), VISION_GOAL.after, VISION_TIMELINE."
+      },
+      {
+        "state": "proposal",
+        "entry": "01 Planning > Living Vision & Sync > click T1 Proposals (2).",
+        "data": "sample/meranti-vision-sync.mjs -> PROPOSALS (VDP-01, VDP-02, VDP-06)."
+      },
+      {
+        "state": "contradiction",
+        "entry": "01 Planning > Living Vision & Sync > click Contradictions (1 · CNF-01).",
+        "data": "sample/meranti-vision-sync.mjs -> CERTAINTY_BEFORE (54%) & CONTRADICTIONS[0]."
+      },
+      {
+        "state": "provenance",
+        "entry": "01 Planning > Living Vision & Sync > click Provenance & Timeline > select EV-5e19b044c8f2.",
+        "data": "sample/meranti-vision-sync.mjs -> SESSIONS & EV-5e19b044c8f2 quote."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Opens Living Vision summary and 4-pillar certainty breakdown",
+        "feature": "F822"
+      },
+      {
+        "does": "Filters to pending T1 Vision, PRD, and Spec delta proposals awaiting human T2 accept",
+        "feature": "F823"
+      },
+      {
+        "does": "Opens side-by-side cross-session contradiction resolver",
+        "feature": "F824"
+      },
+      {
+        "does": "Opens monotonic Vision evolution timeline r1 (54%) -&gt; r3 (98%)",
+        "feature": "F826"
+      },
+      {
+        "does": "Reverts most recent T2 proposal acceptance using hash-chained undo_token",
+        "feature": "F823"
+      },
+      {
+        "does": "Runs idempotent backfill + worktree sync across Claude, Orca, Antigravity, Gemini, Aside, and /spekin-mode",
+        "feature": "F822"
+      },
+      {
+        "does": "Opens provenance drawer at EV-7a31c904e21b in SES-01",
+        "feature": "F825"
+      },
+      {
+        "does": "Opens provenance drawer at EV-9c42f18a03d4 in SES-02",
+        "feature": "F825"
+      },
+      {
+        "does": "Opens provenance drawer at EV-2f88d61c77a0 in SES-03",
+        "feature": "F825"
+      },
+      {
+        "does": "Opens provenance drawer at EV-5e19b044c8f2 in SES-04",
+        "feature": "F825"
+      },
+      {
+        "does": "Opens Living Vision summary and 4-pillar certainty breakdown",
+        "feature": "F822"
+      },
+      {
+        "does": "Filters to pending T1 Vision, PRD, and Spec delta proposals awaiting human T2 accept",
+        "feature": "F823"
+      },
+      {
+        "does": "Opens side-by-side cross-session contradiction resolver",
+        "feature": "F824"
+      },
+      {
+        "does": "Opens monotonic Vision evolution timeline r1 (54%) -&gt; r3 (98%)",
+        "feature": "F826"
+      },
+      {
+        "does": "Reverts most recent T2 proposal acceptance using hash-chained undo_token",
+        "feature": "F823"
+      },
+      {
+        "does": "Runs idempotent backfill + worktree sync across Claude, Orca, Antigravity, Gemini, Aside, and /spekin-mode",
+        "feature": "F822"
+      },
+      {
+        "does": "Opens scrubbed verbatim session quote EV-5e19b044c8f2",
+        "feature": "F825"
+      },
+      {
+        "does": "Parks VDP-01 in non-mutating What-If branch without altering accepted PRD/Spec",
+        "feature": "F823"
+      },
+      {
+        "does": "Marks VDP-01 rejected in hash-chained audit ledger",
+        "feature": "F823"
+      },
+      {
+        "does": "Commits VDP-01 as next revision, updates contracts/tickets, and issues 1-step undo_token",
+        "feature": "F823"
+      },
+      {
+        "does": "Opens scrubbed verbatim session quote EV-b340e71991ca",
+        "feature": "F825"
+      },
+      {
+        "does": "Parks VDP-02 in non-mutating What-If branch without altering accepted PRD/Spec",
+        "feature": "F823"
+      },
+      {
+        "does": "Marks VDP-02 rejected in hash-chained audit ledger",
+        "feature": "F823"
+      },
+      {
+        "does": "Commits VDP-02 as next revision, updates contracts/tickets, and issues 1-step undo_token",
+        "feature": "F823"
+      },
+      {
+        "does": "Opens scrubbed verbatim session quote EV-d812a5530ef9",
+        "feature": "F825"
+      },
+      {
+        "does": "Parks VDP-06 in non-mutating What-If branch without altering accepted PRD/Spec",
+        "feature": "F823"
+      },
+      {
+        "does": "Marks VDP-06 rejected in hash-chained audit ledger",
+        "feature": "F823"
+      },
+      {
+        "does": "Commits VDP-06 as next revision, updates contracts/tickets, and issues 1-step undo_token",
+        "feature": "F823"
+      },
+      {
+        "does": "Opens Living Vision summary and 4-pillar certainty breakdown",
+        "feature": "F822"
+      },
+      {
+        "does": "Filters to pending T1 Vision, PRD, and Spec delta proposals awaiting human T2 accept",
+        "feature": "F823"
+      },
+      {
+        "does": "Opens side-by-side cross-session contradiction resolver",
+        "feature": "F824"
+      },
+      {
+        "does": "Opens monotonic Vision evolution timeline r1 (54%) -&gt; r3 (98%)",
+        "feature": "F826"
+      },
+      {
+        "does": "Reverts most recent T2 proposal acceptance using hash-chained undo_token",
+        "feature": "F823"
+      },
+      {
+        "does": "Runs idempotent backfill + worktree sync across Claude, Orca, Antigravity, Gemini, Aside, and /spekin-mode",
+        "feature": "F822"
+      },
+      {
+        "does": "Resolves CNF-01 in favor of accepted D-004 (15m hold), logs rationale, and awards +5 Hygiene pts",
+        "feature": "F824"
+      },
+      {
+        "does": "Adopts 30m rule as D-004 r2, marks contract C-04 stale for re-verification, and resolves CNF-01",
+        "feature": "F824"
+      },
+      {
+        "does": "Opens Living Vision summary and 4-pillar certainty breakdown",
+        "feature": "F822"
+      },
+      {
+        "does": "Filters to pending T1 Vision, PRD, and Spec delta proposals awaiting human T2 accept",
+        "feature": "F823"
+      },
+      {
+        "does": "Opens side-by-side cross-session contradiction resolver",
+        "feature": "F824"
+      },
+      {
+        "does": "Opens monotonic Vision evolution timeline r1 (54%) -&gt; r3 (98%)",
+        "feature": "F826"
+      },
+      {
+        "does": "Reverts most recent T2 proposal acceptance using hash-chained undo_token",
+        "feature": "F823"
+      },
+      {
+        "does": "Runs idempotent backfill + worktree sync across Claude, Orca, Antigravity, Gemini, Aside, and /spekin-mode",
+        "feature": "F822"
+      },
+      {
+        "does": "Jumps to S91 transcript reader focused on SES-04 Turn #8",
+        "feature": "F825"
+      },
+      {
+        "does": "Opens T-08 in 01 Planning Ticket Breakdown view",
+        "feature": "F825"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S91-session-connectors-backfill.dc.html",
+    "hash": "bbcc734a774a5c74",
+    "screen": "S91",
+    "features": [
+      "F827",
+      "F828",
+      "F829",
+      "F830",
+      "F831"
+    ],
+    "markers": [
+      {
+        "kind": "PARTIAL",
+        "feature": "F827",
+        "badge": "PARTIAL · F827 · 6-SOURCE CONNECTOR MATRIX"
+      },
+      {
+        "kind": "PARTIAL",
+        "feature": "F830",
+        "badge": "PARTIAL · F830 · GIT WORKTREE AUTO-DISCOVERY"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F828",
+        "badge": "NEW · F828 · IDEMPOTENT HISTORICAL BACKFILL"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F829",
+        "badge": "NEW · F829 · UNIFIED TRANSCRIPT READER"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F831",
+        "badge": "NEW · F831 · PRIVACY & SECRET REDACTION GATE"
+      }
+    ],
+    "tickets": [
+      {
+        "id": "F827",
+        "source": "SYNC-CONN",
+        "status": "partial",
+        "summary": "6-source read-only session connector matrix with byte-offset cursors & health badges.",
+        "location": "Sessions & Sync > 6 Connectors (crates/spekin-server/src/ingest/mod.rs & SessionSyncScreen.tsx).",
+        "does": "Displays each source path pattern, live/idle cursor offset, attributed session count, and EV span count with per-source Rescan.",
+        "blockedBy": "None.",
+        "accept": "GET /api/projects/{id}/sessions lists all 6 connector states and attributes fixture sessions matching ProjectAnchors with 0 cross-app leaks.",
+        "exists": "agents/detect.rs probes installed CLI binaries (claude, codex), and conversations/db.rs stores only in-app Spekin chats.",
+        "missing": "Read-only connectors for Claude Code .jsonl, Orca worktrees/DB, Antigravity brain artifacts, Gemini MCP/handoffs, AsideReviews, and /spekin-mode."
+      },
+      {
+        "id": "F828",
+        "source": "GV-SYNC-02",
+        "status": "new",
+        "summary": "Idempotent historical session backfill scanner with content-addressed EV-12hex dedupe.",
+        "location": "POST /api/projects/{id}/sessions/scan & Historical Backfill view (crates/spekin-core/src/vision_sync.rs & SessionSyncScreen.tsx).",
+        "does": "Scans historical transcripts/handoffs on disk, computes SHA-256 EV-12hex IDs, skips already-seen byte offsets, and queues net-new T1 proposals.",
+        "blockedBy": "F827.",
+        "accept": "Running POST .../sessions/scan twice on 6 historical fixture sessions yields 133 EV spans on run 1 and 0 duplicate spans or proposals on run 2.",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F829",
+        "source": "SYNC-READ",
+        "status": "new",
+        "summary": "Unified multi-agent transcript reader with inline extraction tags & manual Propose T1 trigger.",
+        "location": "Sessions & Sync > Transcript Reader (apps/web/src/sessions/SessionSyncScreen.tsx).",
+        "does": "Renders normalized turns across Claude, Orca, Antigravity, Gemini, and Aside, highlights extracted spans, and lets the user propose a T1 delta from any turn.",
+        "blockedBy": "F828.",
+        "accept": "Click SES-04 in session list; Turn #8 renders with EV-5e19b044c8f2 badge and clicking Propose T1 Spec Delta creates a draft proposal card.",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F830",
+        "source": "SYNC-WT",
+        "status": "partial",
+        "summary": "Multi-worktree auto-discovery (git worktree list --porcelain) across ~/orca/workspaces/<App>/*.",
+        "location": "crates/spekin-server/src/linked.rs & ProjectAnchors table in SessionSyncScreen.tsx.",
+        "does": "Resolves git_common_dir and enumerates every attached worktree with branch, ahead/behind, dirty count, and declared S##/F### ranges.",
+        "blockedBy": "F827.",
+        "accept": "Link main repo checkout; ProjectAnchors lists all attached sibling worktrees with accurate branch, dirty count, and screen ranges.",
+        "exists": "linked.rs inspects only the single folder path registered at link creation and prunes .worktrees/.claude.",
+        "missing": "Automatic git worktree list --porcelain resolution attaching all sibling branches, ahead/behind counts, and docs/design boards to the same project."
+      },
+      {
+        "id": "F831",
+        "source": "SEC-SCRUB",
+        "status": "new",
+        "summary": "Deterministic home-path normalization, secret redaction & O_RDONLY external store guard.",
+        "location": "crates/spekin-core/src/vision_sync.rs (scrub_evidence_text) & Privacy Gate tab.",
+        "does": "Replaces /Users/<user> and /home/<user> with ~, scrubs API keys/tokens (sk-*, ghp_*, AKIA*, Bearer, PEM) prior to saving, and enforces read-only file opens.",
+        "blockedBy": "None.",
+        "accept": "GV-SYNC-02 unit test confirms raw API keys and host home prefixes never appear in stored JSON or proposals, and external files keep identical mtime/hash.",
+        "exists": "",
+        "missing": ""
+      }
+    ],
+    "states": [
+      {
+        "state": "before",
+        "entry": "Projects > open linked repo Meranti Yard (/l/meranti-yard) (today).",
+        "data": "Live capture s91-before.png (1440x900)."
+      },
+      {
+        "state": "sources",
+        "entry": "Projects > Meranti Yard > click Sessions & Sync > 6 Connectors.",
+        "data": "sample/meranti-vision-sync.mjs -> CONNECTORS (6 sources) & WORKTREES (4 worktrees)."
+      },
+      {
+        "state": "backfill",
+        "entry": "Sessions & Sync > click Historical Backfill.",
+        "data": "sample/meranti-vision-sync.mjs -> SESSIONS (SES-01..SES-06, 0 duplicates)."
+      },
+      {
+        "state": "transcript",
+        "entry": "Sessions & Sync > click Transcript Reader > select SES-04 (Gemini MCP).",
+        "data": "sample/meranti-vision-sync.mjs -> SESSIONS[3] & TRANSCRIPT_TURNS."
+      },
+      {
+        "state": "privacy",
+        "entry": "Sessions & Sync > click Privacy Gate.",
+        "data": "sample/meranti-vision-sync.mjs -> REDACTION_AUDIT (GV-SYNC-02)."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Shows live connector matrix for Claude, Orca, Antigravity, Gemini, Aside, and /spekin-mode",
+        "feature": "F827"
+      },
+      {
+        "does": "Opens idempotent historical session backfill scanner and dedupe report",
+        "feature": "F828"
+      },
+      {
+        "does": "Opens unified multi-agent session reader with inline extraction highlights",
+        "feature": "F829"
+      },
+      {
+        "does": "Opens GV-SYNC-02 path normalization and secret redaction audit",
+        "feature": "F831"
+      },
+      {
+        "does": "Advances monotonic byte/mtime cursor for Claude Code with 0 duplicates",
+        "feature": "F828"
+      },
+      {
+        "does": "Filters transcript list to Claude Code sessions",
+        "feature": "F829"
+      },
+      {
+        "does": "Advances monotonic byte/mtime cursor for Orca &amp; Worktrees with 0 duplicates",
+        "feature": "F828"
+      },
+      {
+        "does": "Filters transcript list to Orca &amp; Worktrees sessions",
+        "feature": "F829"
+      },
+      {
+        "does": "Advances monotonic byte/mtime cursor for Antigravity (agy) with 0 duplicates",
+        "feature": "F828"
+      },
+      {
+        "does": "Filters transcript list to Antigravity (agy) sessions",
+        "feature": "F829"
+      },
+      {
+        "does": "Advances monotonic byte/mtime cursor for Gemini &amp; Handoffs with 0 duplicates",
+        "feature": "F828"
+      },
+      {
+        "does": "Filters transcript list to Gemini &amp; Handoffs sessions",
+        "feature": "F829"
+      },
+      {
+        "does": "Advances monotonic byte/mtime cursor for Aside Reviews with 0 duplicates",
+        "feature": "F828"
+      },
+      {
+        "does": "Filters transcript list to Aside Reviews sessions",
+        "feature": "F829"
+      },
+      {
+        "does": "Advances monotonic byte/mtime cursor for /spekin-mode Files with 0 duplicates",
+        "feature": "F828"
+      },
+      {
+        "does": "Filters transcript list to /spekin-mode Files sessions",
+        "feature": "F829"
+      },
+      {
+        "does": "Shows live connector matrix for Claude, Orca, Antigravity, Gemini, Aside, and /spekin-mode",
+        "feature": "F827"
+      },
+      {
+        "does": "Opens idempotent historical session backfill scanner and dedupe report",
+        "feature": "F828"
+      },
+      {
+        "does": "Opens unified multi-agent session reader with inline extraction highlights",
+        "feature": "F829"
+      },
+      {
+        "does": "Opens GV-SYNC-02 path normalization and secret redaction audit",
+        "feature": "F831"
+      },
+      {
+        "does": "Executes POST /api/projects/{id}/sessions/scan across historical transcripts and handoffs",
+        "feature": "F828"
+      },
+      {
+        "does": "Shows live connector matrix for Claude, Orca, Antigravity, Gemini, Aside, and /spekin-mode",
+        "feature": "F827"
+      },
+      {
+        "does": "Opens idempotent historical session backfill scanner and dedupe report",
+        "feature": "F828"
+      },
+      {
+        "does": "Opens unified multi-agent session reader with inline extraction highlights",
+        "feature": "F829"
+      },
+      {
+        "does": "Opens GV-SYNC-02 path normalization and secret redaction audit",
+        "feature": "F831"
+      },
+      {
+        "does": "Loads scrubbed turns for SES-01 in unified reader",
+        "feature": "F829"
+      },
+      {
+        "does": "Loads scrubbed turns for SES-02 in unified reader",
+        "feature": "F829"
+      },
+      {
+        "does": "Loads scrubbed turns for SES-03 in unified reader",
+        "feature": "F829"
+      },
+      {
+        "does": "Loads scrubbed turns for SES-04 in unified reader",
+        "feature": "F829"
+      },
+      {
+        "does": "Creates a reviewable T1 VisionDeltaProposal anchored to EV-5e19b044c8f2",
+        "feature": "F829"
+      },
+      {
+        "does": "Creates a reviewable T1 VisionDeltaProposal anchored to CERT-991a",
+        "feature": "F829"
+      },
+      {
+        "does": "Shows live connector matrix for Claude, Orca, Antigravity, Gemini, Aside, and /spekin-mode",
+        "feature": "F827"
+      },
+      {
+        "does": "Opens idempotent historical session backfill scanner and dedupe report",
+        "feature": "F828"
+      },
+      {
+        "does": "Opens unified multi-agent session reader with inline extraction highlights",
+        "feature": "F829"
+      },
+      {
+        "does": "Opens GV-SYNC-02 path normalization and secret redaction audit",
+        "feature": "F831"
+      },
+      {
+        "does": "Runs deterministic secret/path scrubber check across all stored EV spans",
+        "feature": "F831"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S92-spekin-mode-canvas-worktrees.dc.html",
+    "hash": "df30722a006dce9d",
+    "screen": "S92",
+    "features": [
+      "F832",
+      "F833",
+      "F834",
+      "F835",
+      "F836"
+    ],
+    "markers": [
+      {
+        "kind": "PARTIAL",
+        "feature": "F832",
+        "badge": "PARTIAL · F832 · LIVE FSEVENTS ARTIFACT STREAM"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F833",
+        "badge": "NEW · F833 · CROSS-WORKTREE S## / F### COLLISION GUARD"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F834",
+        "badge": "NEW · F834 · SPEC r4->r5 TO TICKET & CONTRACT RECONCILER"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F835",
+        "badge": "NEW · F835 · ASIDE & YRAVGCAPTURE BRIDGE"
+      },
+      {
+        "kind": "PARTIAL",
+        "feature": "F836",
+        "badge": "PARTIAL · F836 · /SPEKIN-MODE MCP PUSH HOOK"
+      }
+    ],
+    "tickets": [
+      {
+        "id": "F832",
+        "source": "SYNC-WATCH",
+        "status": "partial",
+        "summary": "Live FSEvents watcher streaming /spekin-mode specs, .dc.html boards & tasks.json across worktrees.",
+        "location": "crates/spekin-server/src/ingest/watcher.rs & 03 Design Live Sync view.",
+        "does": "Watches docs/specs, docs/design, docs/handoff, PRD.md, spec.md, and tasks.json across worktrees and emits live SSE refresh events within 500 ms.",
+        "blockedBy": "F830.",
+        "accept": "Write a new .dc.html board or canvas-states.json in an attached worktree; 03 Design Live Sync lists the board within 500 ms without clicking Relink.",
+        "exists": "linked.rs uses a passive TTL scan cache refreshed only when the user opens a route or clicks Relink.",
+        "missing": "Debounced notify file watcher across canonical root + attached git worktrees pushing SSE artifact updates and read-only worktree board previews."
+      },
+      {
+        "id": "F833",
+        "source": "ID-GUARD",
+        "status": "new",
+        "summary": "Cross-worktree permanent S## & F### ID collision detector and deterministic remap planner.",
+        "location": "crates/spekin-core/src/vision_sync.rs (detect_id_collisions) & Worktree ID Guard view.",
+        "does": "Scans screens.lock.json and data-feature=&quot;F###&quot; across origin/main and every sibling worktree, flagging overlaps and computing safe remap slots.",
+        "blockedBy": "F830.",
+        "accept": "Given main at F751 and sibling worktree using F746-F750, detector flags exact overlap and recommends next free contiguous range above max.",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F834",
+        "source": "PIPE-DIFF",
+        "status": "new",
+        "summary": "Spec revision (rN → rN+1) to Ticket Breakdown & Contract diff reconciler (native + linked).",
+        "location": "crates/spekin-core/src/breakdown.rs (reconcile_breakdown) & LiveBreakdownScreen.tsx.",
+        "does": "Diffs added/changed/unchanged requirements when Spec advances, keeps unchanged T-## IDs and passing C-## evidence, and marks modified contracts stale.",
+        "blockedBy": "F823, F832.",
+        "accept": "Advance Spec r4 -> r5 (+2 added reqs, 1 edited req, 7 unchanged); Breakdown r2 keeps C-01..C-07 evidence intact, marks C-08 stale, and adds T-09..T-10.",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F835",
+        "source": "ASIDE-SYNC",
+        "status": "new",
+        "summary": "Aside Review & yravgCapture DOM-evidence bridge to T1 spec/ticket proposals.",
+        "location": "crates/spekin-server/src/ingest/aside.rs & Aside + MCP Bridge panel.",
+        "does": "Parses AsideReviews/<app>*/report.md findings and captures/*.txt (selector, React component, computed styles) into grounded T1 proposals.",
+        "blockedBy": "F827.",
+        "accept": "Point connector at fixture Aside review with 2 findings and captures; both appear with exact CSS selectors ready to queue as T1 proposals.",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F836",
+        "source": "MCP-PUSH",
+        "status": "partial",
+        "summary": "Real-time /spekin-mode MCP push tools with ~/.spekin/spool offline fallback.",
+        "location": "crates/spekin-server/src/mcp.rs & ~/.spekin/spool replay on startup.",
+        "does": "Accepts live JSON-RPC pushes from Claude, Gemini, Orca, and Antigravity sessions, and replays spooled JSONL turns automatically on server boot.",
+        "blockedBy": "F827.",
+        "accept": "POST spekin.propose_vision_delta to /api/mcp (and test spool file on boot); both create verified pending_t1 proposals with audit provenance.",
+        "exists": "Unmerged enterprise-delivery mcp.rs defines basic project/proposal read-write tools without session-turn or canvas-manifest registration.",
+        "missing": "MCP tools spekin.sync_session_turn, spekin.propose_vision_delta, and spekin.register_canvas_manifest plus local JSONL spool when server is stopped."
+      }
+    ],
+    "states": [
+      {
+        "state": "before",
+        "entry": "Projects > Meranti Yard > 03 Design stage (today).",
+        "data": "Live capture s92-before.png (1440x900)."
+      },
+      {
+        "state": "boardstream",
+        "entry": "03 Design > click Live Sync & Worktrees pill > Live Board Stream.",
+        "data": "sample/meranti-vision-sync.mjs -> CONNECTORS[5] & WORKTREES."
+      },
+      {
+        "state": "idguard",
+        "entry": "03 Design > Live Sync & Worktrees > click Worktree ID Guard (2).",
+        "data": "sample/meranti-vision-sync.mjs -> WORKTREES (F746-F751 collision & F816-F821 remap)."
+      },
+      {
+        "state": "reconcile",
+        "entry": "03 Design > Live Sync & Worktrees > click Ticket & Contract Reconcile.",
+        "data": "sample/meranti-vision-sync.mjs -> Spec r4->r5 vs Breakdown r1 diff."
+      },
+      {
+        "state": "aside",
+        "entry": "03 Design > Live Sync & Worktrees > click Aside + MCP Bridge.",
+        "data": "sample/meranti-vision-sync.mjs -> SESSIONS[4] (Aside) & MCP tools."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Shows live FSEvents watcher streaming .dc.html and canvas-states.json across worktrees",
+        "feature": "F832"
+      },
+      {
+        "does": "Opens cross-worktree S## and F### ID collision detector and safe renumber plan",
+        "feature": "F833"
+      },
+      {
+        "does": "Reconciles spec r4 -&gt; r5 and canvas F### tickets with 03 Breakdown and 04-07 contracts",
+        "feature": "F834"
+      },
+      {
+        "does": "Shows AsideReviews yravgCapture ingestion and /spekin-mode MCP push status",
+        "feature": "F835"
+      },
+      {
+        "does": "Loads unmerged sibling worktree .dc.html boards read-only inside 03 Design studio",
+        "feature": "F832"
+      },
+      {
+        "does": "Shows live FSEvents watcher streaming .dc.html and canvas-states.json across worktrees",
+        "feature": "F832"
+      },
+      {
+        "does": "Opens cross-worktree S## and F### ID collision detector and safe renumber plan",
+        "feature": "F833"
+      },
+      {
+        "does": "Reconciles spec r4 -&gt; r5 and canvas F### tickets with 03 Breakdown and 04-07 contracts",
+        "feature": "F834"
+      },
+      {
+        "does": "Shows AsideReviews yravgCapture ingestion and /spekin-mode MCP push status",
+        "feature": "F835"
+      },
+      {
+        "does": "Copies exact deterministic F### remap table for S80 and ENT-01 rebase",
+        "feature": "F833"
+      },
+      {
+        "does": "Shows live FSEvents watcher streaming .dc.html and canvas-states.json across worktrees",
+        "feature": "F832"
+      },
+      {
+        "does": "Opens cross-worktree S## and F### ID collision detector and safe renumber plan",
+        "feature": "F833"
+      },
+      {
+        "does": "Reconciles spec r4 -&gt; r5 and canvas F### tickets with 03 Breakdown and 04-07 contracts",
+        "feature": "F834"
+      },
+      {
+        "does": "Shows AsideReviews yravgCapture ingestion and /spekin-mode MCP push status",
+        "feature": "F835"
+      },
+      {
+        "does": "Rebuilds BreakdownProposal r2 preserving unchanged ticket IDs and marking only C-08 stale",
+        "feature": "F834"
+      },
+      {
+        "does": "Shows live FSEvents watcher streaming .dc.html and canvas-states.json across worktrees",
+        "feature": "F832"
+      },
+      {
+        "does": "Opens cross-worktree S## and F### ID collision detector and safe renumber plan",
+        "feature": "F833"
+      },
+      {
+        "does": "Reconciles spec r4 -&gt; r5 and canvas F### tickets with 03 Breakdown and 04-07 contracts",
+        "feature": "F834"
+      },
+      {
+        "does": "Shows AsideReviews yravgCapture ingestion and /spekin-mode MCP push status",
+        "feature": "F835"
+      },
+      {
+        "does": "Converts verified Aside findings with yravgCapture selectors into T1 VisionDeltaProposals",
+        "feature": "F835"
+      },
+      {
+        "does": "Copies bearer-authenticated /api/mcp endpoint config for Claude, Gemini, and Orca",
+        "feature": "F836"
+      }
+    ],
+    "later": []
+  },
+  {
+    "board": "S93-mobile-1024-palette-rlvr.dc.html",
+    "hash": "ee22120165905fd3",
+    "screen": "S93",
+    "features": [
+      "F837",
+      "F838",
+      "F839",
+      "F840",
+      "F841"
+    ],
+    "markers": [
+      {
+        "kind": "PARTIAL",
+        "feature": "F837",
+        "badge": "PARTIAL · F837 · 390PX MOBILE VISION TRIAGE"
+      },
+      {
+        "kind": "PARTIAL",
+        "feature": "F838",
+        "badge": "PARTIAL · F838 · 1024PX COMPACT VISION LEDGER"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F839",
+        "badge": "NEW · F839 · CMD+K GLOBAL SESSION & DECISION SEARCH"
+      },
+      {
+        "kind": "NEW",
+        "feature": "F840",
+        "badge": "NEW · F840 · QWEN4 DISTILLER & RLVR VERIFIER"
+      },
+      {
+        "kind": "PARTIAL",
+        "feature": "F841",
+        "badge": "PARTIAL · F841 · WCAG AA+ & PUBLIC-FIXTURE RATCHET"
+      }
+    ],
+    "tickets": [
+      {
+        "id": "F837",
+        "source": "MOB-VISION",
+        "status": "partial",
+        "summary": "Mobile 390x844 Vision Certainty pulse & 44x44px thumb-zone T1 / Breakdown accept sheet.",
+        "location": "apps/web/src/mobile/LivePhoneTabs.tsx.",
+        "does": "Renders 98% Vision Pulse summary and swipe-safe T1/Breakdown review cards at 390x844 with scrollWidth <= 390 and 44px hit targets.",
+        "blockedBy": "F823.",
+        "accept": "At 390x844, open Planning > Vision, tap Accept T2 on VDP-01; revision updates to r2 with 0 console errors and scrollWidth === 390.",
+        "exists": "LivePhoneTabs.tsx shows accepted tickets read-only and has no mobile review surface for T1 session proposals or pending ticket breakdowns.",
+        "missing": "Mobile Vision tab & bottom triage sheet with >= 44x44px EV Quote, What-If, and Accept T2 (plus Breakdown Accept) controls."
+      },
+      {
+        "id": "F838",
+        "source": "RESP-1024",
+        "status": "partial",
+        "summary": "1024px container-query 2x2 certainty grid & 44px collapsible Session Stream rail (Cmd+\\).",
+        "location": "docs/design/spekin-canvas/css/zz-band-1024.css & LivingVisionScreen.tsx.",
+        "does": "Maintains >= 660px main diff reader width and 0 horizontal overflow at 1024x768 with Cmd+\\ rail toggle.",
+        "blockedBy": "F822.",
+        "accept": "At 1024x768 on S90/S91, horizontal scrollWidth <= 1024 and pressing Cmd+\\ toggles the 44px session rail cleanly.",
+        "exists": "Desktop multi-pane views squeeze main content below 1280px when chat and right inspector sit open together.",
+        "missing": "@container spk rules collapsing the session list to a 44px vertical rail and wrapping the 4 certainty pillars into 2x2 cards at 1024-1439px."
+      },
+      {
+        "id": "F839",
+        "source": "CMD-SEARCH",
+        "status": "new",
+        "summary": "Cmd/Ctrl+K global search across Claude, Orca, Antigravity, Gemini & Aside session evidence.",
+        "location": "apps/web/src/workspace/Palette.tsx & GET /api/projects/{id}/sessions?q=.",
+        "does": "Searches across attributed session titles, EV quotes, D-### decisions, and CNF contradictions, jumping straight to the matching turn or proposal.",
+        "blockedBy": "F828.",
+        "accept": "Press Cmd+K and type &quot;06:15&quot;; palette lists SES-01 Turn #19 and Decision D-009, and Enter opens the exact transcript turn.",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F840",
+        "source": "STAGE-2B-RLVR",
+        "status": "new",
+        "summary": "Option-gated local Qwen4 / AST distiller, Rust quote-certificate verifier & 48-task RLVR grader.",
+        "location": "crates/spekin-core/src/vision_rlvr.rs & fixtures/rlvr/vision_sync_48.jsonl.",
+        "does": "Verifies every extracted T1 proposal against exact normalized substring certificates (G_cert) and scores local Qwen4 outputs via Dr. GRPO/DAPO F1 reward.",
+        "blockedBy": "F828, F831.",
+        "accept": "cargo test -p spekin-core vision_rlvr passes 48/48 golden vectors with 0 hallucinated quotes/IDs accepted (G_cert = 0 on synthetic hallucination test).",
+        "exists": "",
+        "missing": ""
+      },
+      {
+        "id": "F841",
+        "source": "TASTE-100",
+        "status": "partial",
+        "summary": "WCAG AA (>= 5.33:1) contrast floor, zero-slop semantics & public-repo fixture isolation ratchet.",
+        "location": "docs/design/living-vision-sync/* & apps/web/src/{planning,sessions}/*.",
+        "does": "Locks contrast, semantic buttons, token purity, and privacy checks across all Living Vision Sync boards and Stage 3 components.",
+        "blockedBy": "None.",
+        "accept": "slop-scan.mjs reports score >= 99 (A) · 0 errors · 0 warnings; contrast.mjs >= 5.33:1 AA; lint_boards.mjs passes 4/4 boards (20 states).",
+        "exists": "Legacy secondary text uses --ink-faint (2.78:1) and white-on-amber .parttag (3.19:1).",
+        "missing": ">= 5.33:1 --ink-dim metadata, 7.99:1 AAA --ux-part-ink badges, semantic button landmarks, 0 raw hex/emojis, and 100% Meranti synthetic fixtures."
+      }
+    ],
+    "states": [
+      {
+        "state": "before",
+        "entry": "Open /p/meranti-yard/planning on 390x844 phone (today).",
+        "data": "Live capture s93-before.png."
+      },
+      {
+        "state": "phone390",
+        "entry": "Open /p/meranti-yard/planning on 390x844 phone > tap Living Vision (98% · 2 T1).",
+        "data": "sample/meranti-vision-sync.mjs -> PROPOSALS[0] in mobile thumb-zone sheet."
+      },
+      {
+        "state": "band1024",
+        "entry": "Resize window to 1024x768 on 01 Planning > Living Vision & Sync.",
+        "data": "sample/meranti-vision-sync.mjs -> CERTAINTY_AFTER at 1024x768."
+      },
+      {
+        "state": "palette",
+        "entry": "Press Cmd/Ctrl+K > type &quot;tidal window 06:15&quot;.",
+        "data": "sample/meranti-vision-sync.mjs -> SESSIONS[0] & D-009 palette hits."
+      },
+      {
+        "state": "rlvr",
+        "entry": "Living Vision > click Extractor & RLVR Gate.",
+        "data": "sample/meranti-vision-sync.mjs -> RLVR_STATS (48/48 cert pass) & WCAG ratios."
+      }
+    ],
+    "controls": [
+      {
+        "does": "Opens verbatim EV-5e19b044c8f2 quote on 390x844 phone (44px touch target)",
+        "feature": "F837"
+      },
+      {
+        "does": "Parks VDP-01 as non-mutating What-If from phone thumb bar (44px target)",
+        "feature": "F837"
+      },
+      {
+        "does": "Accepts VDP-01 into PRD r2 from mobile thumb zone (44x44px target)",
+        "feature": "F837"
+      },
+      {
+        "does": "Toggles 44px Session Stream rail at 1024-1439px (Cmd/Ctrl+\\)",
+        "feature": "F838"
+      },
+      {
+        "does": "Accepts VDP-01 inside 1024px split layout with 0 sideways scroll",
+        "feature": "F838"
+      },
+      {
+        "does": "Opens SES-01 in S91 Transcript Reader scrolled to Turn #19",
+        "feature": "F839"
+      },
+      {
+        "does": "Opens Decision D-009 provenance card in S90 Living Vision Hub",
+        "feature": "F839"
+      },
+      {
+        "does": "Triggers idempotent historical + live session scan from anywhere in Spekin",
+        "feature": "F839"
+      },
+      {
+        "does": "Jumps straight to S90 Contradiction Resolver for CNF-01",
+        "feature": "F839"
+      },
+      {
+        "does": "Runs deterministic certificate verifier against 48 golden session-extraction vectors",
+        "feature": "F840"
+      },
+      {
+        "does": "Verifies 0 errors on slop-scan.mjs, &gt;= 5.33:1 contrast, and 0 rules.mjs breaches",
+        "feature": "F841"
+      }
+    ],
+    "later": []
+  }
+]

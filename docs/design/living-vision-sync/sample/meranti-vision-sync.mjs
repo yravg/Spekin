@@ -1,0 +1,365 @@
+// Public-safe synthetic sample dataset shared across S90-S93 Cross-Session Living Vision Sync boards and app fixtures.
+// Project: Meranti Yard (offshore fabrication & load-out control) — zero personal names, zero real client paths.
+// Reproduces Stage 1 Hand-Computed Golden Vectors GV-SYNC-01 (54% -> 98% Vision Certainty) and GV-SYNC-02 (Idempotency & Redaction).
+
+export const SAMPLE_PROJECT = {
+  id: 'meranti-yard',
+  name: 'Meranti Yard',
+  domain: 'Project control',
+  prdRevisionBefore: 'r1',
+  prdRevisionAfter: 'r2',
+  specRevisionBefore: 'r4',
+  specRevisionAfter: 'r5',
+  canonicalRoot: '~/repos/meranti-yard',
+  gitCommonDir: '~/repos/meranti-yard/.git',
+  activeBranch: 'main · 4 linked worktrees',
+};
+
+export const CERTAINTY_BEFORE = {
+  total: 54,
+  band: 'Evolving',
+  decisionPts: 20,
+  decisionMax: 30,
+  confirmedDecisions: 8,
+  totalDecisions: 12,
+  requirementPts: 15,
+  requirementMax: 30,
+  groundedRequirements: 5,
+  totalRequirements: 10,
+  canvasPts: 13,
+  canvasMax: 25,
+  syncedBoards: 2,
+  totalBoards: 4,
+  hygienePts: 6,
+  hygieneMax: 15,
+  openContradictions: 1,
+  pendingProposals: 2,
+};
+
+export const CERTAINTY_AFTER = {
+  total: 98,
+  delta: '+44 pts',
+  band: 'High Certainty',
+  decisionPts: 30,
+  decisionMax: 30,
+  confirmedDecisions: 12,
+  totalDecisions: 12,
+  requirementPts: 30,
+  requirementMax: 30,
+  groundedRequirements: 10,
+  totalRequirements: 10,
+  canvasPts: 25,
+  canvasMax: 25,
+  syncedBoards: 4,
+  totalBoards: 4,
+  hygienePts: 13,
+  hygieneMax: 15,
+  openContradictions: 0,
+  pendingProposals: 1,
+};
+
+export const VISION_GOAL = {
+  before:
+    'Coordinate offshore jacket fabrication packages, berth assignments, and tug readiness in one local-first yard schedule.',
+  after:
+    'Coordinate offshore jacket fabrication packages, 06:15 UTC tidal load-out windows (<= 0.4 deg barge trim), and a deterministic +5.0% steel-package cost-variance gate before berth release, backed by offline yard verification.',
+};
+
+export const VISION_TIMELINE = [
+  {
+    rev: 'r1 · Baseline',
+    certainty: '54%',
+    pillars: 'Dec 20 · Req 15 · UI 13 · Hyg 6',
+    source: 'Initial 12-question PRD interview',
+    delta: 'Baseline scope locked (8/12 decisions)',
+  },
+  {
+    rev: 'r2 · Backfill',
+    certainty: '76%',
+    pillars: 'Dec 25 · Req 24 · UI 19 · Hyg 8',
+    source: 'SES-01 Claude Code + SES-02 Orca worktree',
+    delta: '+22 pts · Grounded tidal gate D-009 & synced S85/S87 boards',
+  },
+  {
+    rev: 'r3 · Current',
+    certainty: '98%',
+    pillars: 'Dec 30 · Req 30 · UI 25 · Hyg 13',
+    source: 'SES-04 Gemini MCP + SES-05 Aside + CNF-01 resolved',
+    delta: '+22 pts · Resolved 15m hold conflict & grounded all 10 requirements',
+  },
+];
+
+export const CONNECTORS = [
+  {
+    id: 'claude_code',
+    label: 'Claude Code',
+    pathPattern: '~/.claude/projects/meranti-yard/*.jsonl',
+    mode: 'Live tail + backfill',
+    sessions: 14,
+    spans: 38,
+    cursor: 'offset 418,920 B · 0 dupes',
+    status: 'live',
+  },
+  {
+    id: 'orca',
+    label: 'Orca & Worktrees',
+    pathPattern: '~/orca/workspaces/MerantiYard/* + Orca DB',
+    mode: 'git worktree + thread sync',
+    sessions: 9,
+    spans: 27,
+    cursor: '4 worktrees · HEAD tracked',
+    status: 'live',
+  },
+  {
+    id: 'antigravity',
+    label: 'Antigravity (agy)',
+    pathPattern: '~/.gemini/antigravity/brain/*/walkthrough.md',
+    mode: 'Artifact watcher',
+    sessions: 6,
+    spans: 16,
+    cursor: '6 brain folders indexed',
+    status: 'live',
+  },
+  {
+    id: 'gemini',
+    label: 'Gemini & Handoffs',
+    pathPattern: 'POST /api/mcp + ~/handoffs/*meranti*.md',
+    mode: 'MCP push + folder watch',
+    sessions: 8,
+    spans: 22,
+    cursor: 'MCP bearer active · 5 handoffs',
+    status: 'live',
+  },
+  {
+    id: 'aside_review',
+    label: 'Aside Reviews',
+    pathPattern: '~/Documents/AsideReviews/*meranti*/report.md',
+    mode: 'Finding + yravgCapture',
+    sessions: 3,
+    spans: 11,
+    cursor: '3 reviews · 18 DOM captures',
+    status: 'live',
+  },
+  {
+    id: 'spekin_mode',
+    label: '/spekin-mode Files',
+    pathPattern: 'docs/{specs,design,handoff}/** + tasks.json',
+    mode: 'FSEvents (< 500 ms)',
+    sessions: 5,
+    spans: 19,
+    cursor: 'canvas-states.json a4c91e2b',
+    status: 'live',
+  },
+];
+
+export const SESSIONS = [
+  {
+    id: 'SES-01',
+    source: 'Claude Code',
+    kind: 'Historical .jsonl',
+    branch: 'feat/berth-tidal-gate',
+    turns: 42,
+    when: '16 Dec · 14:20',
+    title: 'Lock 06:15 UTC tidal window & 0.4 deg barge trim rule',
+    extracted: ['D-009', 'R-06'],
+    evidenceId: 'EV-7a31c904e21b',
+  },
+  {
+    id: 'SES-02',
+    source: 'Orca Worktree',
+    kind: 'Active worktree',
+    branch: 'feat/cost-variance-canvas',
+    turns: 19,
+    when: '18 Dec · 21:05',
+    title: 'Draw S85/S87 Before-After canvas boards & 2-tier frame chrome',
+    extracted: ['S85', 'S87', 'F787', 'F800'],
+    evidenceId: 'EV-9c42f18a03d4',
+  },
+  {
+    id: 'SES-03',
+    source: 'Antigravity',
+    kind: 'Brain walkthrough',
+    branch: 'exp/crane-slot-hold',
+    turns: 14,
+    when: '18 Dec · 23:40',
+    title: 'Offline barge trim check + 30-min crane hold experiment',
+    extracted: ['D-010', 'R-07', 'CNF-01'],
+    evidenceId: 'EV-2f88d61c77a0',
+  },
+  {
+    id: 'SES-04',
+    source: 'Gemini MCP',
+    kind: 'Live MCP push',
+    branch: 'main',
+    turns: 11,
+    when: 'Today · 16:48',
+    title: 'Sharpen North-Star Vision: +5.0% steel variance release gate',
+    extracted: ['Vision r2', 'D-011', 'R-08'],
+    evidenceId: 'EV-5e19b044c8f2',
+  },
+  {
+    id: 'SES-05',
+    source: 'Aside Review',
+    kind: 'Browser audit',
+    branch: 'detached · live',
+    turns: 6,
+    when: 'Today · 15:35',
+    title: '390px Quick-Compare bottom sheet & 5.33:1 WCAG caption ink',
+    extracted: ['R-09', 'R-10', 'T-09'],
+    evidenceId: 'EV-b340e71991ca',
+  },
+  {
+    id: 'SES-06',
+    source: '/spekin-mode',
+    kind: 'Live FSEvents',
+    branch: 'feat/living-vision-sync',
+    turns: 8,
+    when: 'Today · 16:58',
+    title: 'Sync 4/4 canvas-states.json manifests & park multi-yard What-If',
+    extracted: ['D-012', 'VDP-06'],
+    evidenceId: 'EV-d812a5530ef9',
+  },
+];
+
+export const PROPOSALS = [
+  {
+    id: 'VDP-01',
+    targetKind: 'Vision Goal',
+    targetId: 'PRD §1 · Vision',
+    baseRev: 'r1 -> r2',
+    source: 'SES-04 · Gemini MCP',
+    evidenceId: 'EV-5e19b044c8f2',
+    status: 'pending_t1',
+    summary: 'Add +5.0% steel-package variance gate & 06:15 UTC tidal trim rule to North-Star Goal',
+    beforeLine: '− Coordinate jacket packages, berth assignments, and tug readiness in one schedule.',
+    afterLine: '+ Enforce 06:15 UTC tidal trim (<= 0.4 deg) and +5.0% package cost-variance gate before berth release.',
+    impact: '+6 pts Vision Certainty · updates R-08 & T-08 acceptance check',
+  },
+  {
+    id: 'VDP-02',
+    targetKind: 'Requirement',
+    targetId: 'Spec R-09 · Mobile Compare',
+    baseRev: 'r4 -> r5',
+    source: 'SES-05 · Aside Review',
+    evidenceId: 'EV-b340e71991ca',
+    status: 'pending_t1',
+    summary: 'Ground R-09 390x844 Quick-Compare sheet with >= 44x44px thumb targets from 6 Aside captures',
+    beforeLine: '− R-09: Mobile phone view lists frames read-only.',
+    afterLine: '+ R-09: Mobile 390x844 Quick-Compare sheet toggles Before/After with >= 44x44px SVG controls.',
+    impact: '+3 pts Requirement Grounding · derives Contract C-09 (3 checks)',
+  },
+  {
+    id: 'VDP-06',
+    targetKind: 'What-If Fork',
+    targetId: 'Future · Multi-Yard Sync',
+    baseRev: 'Forked off r2',
+    source: 'SES-06 · /spekin-mode',
+    evidenceId: 'EV-d812a5530ef9',
+    status: 'forked_what_if',
+    summary: 'Cross-yard barge sharing across Batam & Karimun fabrication yards (parked for v2)',
+    beforeLine: '  Kept outside v1 baseline per D-002 single-yard pilot lock.',
+    afterLine: '? Parked What-If branch: preserves exploration without mutating accepted PRD r2.',
+    impact: 'Non-mutating What-If (-2 hygiene reminder until archived or promoted)',
+  },
+];
+
+export const CONTRADICTIONS = [
+  {
+    id: 'CNF-01',
+    targetId: 'D-004 · Crane Slot Hold Timeout',
+    acceptedSource: 'PRD r1 · D-004 (Accepted 14 Dec)',
+    acceptedClaim: 'Unconfirmed crane & berth reservation holds expire deterministically after 15 minutes.',
+    conflictSource: 'SES-03 · Antigravity walkthrough.md:L48 (EV-2f88d61c77a0)',
+    conflictClaim: 'Extend crane reservation hold window to 30 minutes during shift handover.',
+    impact: 'Blocks +5 Conflict Hygiene points; affects R-04 & backend test crane_hold_expiry_15m.',
+  },
+];
+
+export const WORKTREES = [
+  {
+    name: 'meranti-yard (live deploy)',
+    path: '~/repos/meranti-yard',
+    branch: 'detached · b6062fa',
+    sync: 'origin/main · clean',
+    screens: 'S02–S79',
+    fRange: 'F101–F751',
+    state: 'ok',
+  },
+  {
+    name: 'item-104-phone-home',
+    path: '~/orca/workspaces/MerantiYard/item-104-phone-home',
+    branch: 'draw/s80-phone-home',
+    sync: '12 behind · 17 dirty',
+    screens: 'S80',
+    fRange: 'F746–F750 (COLLIDES with main PR #199)',
+    state: 'bad',
+  },
+  {
+    name: 'enterprise-delivery',
+    path: '~/orca/workspaces/MerantiYard/enterprise-delivery',
+    branch: 'feat/enterprise-full-delivery',
+    sync: '4 ahead · 8 behind · 25 dirty',
+    screens: 'S81–S84',
+    fRange: 'F751–F785 (F751 COLLIDES with main)',
+    state: 'warn',
+  },
+  {
+    name: 'design-workflow-ux',
+    path: '~/orca/workspaces/MerantiYard/design-workflow-ux',
+    branch: 'feat/design-workflow-ux-canvas',
+    sync: '8 behind · Stage 2 gate',
+    screens: 'S85–S89',
+    fRange: 'F786–F815 (Clean · 0 collisions)',
+    state: 'ok',
+  },
+];
+
+export const TRANSCRIPT_TURNS = [
+  {
+    seq: 'Turn #8',
+    speaker: 'Engineer (Gemini MCP)',
+    time: '16:46:12',
+    text: 'If a steel package forecast exceeds +5.0% over baseline ($14.2M -> $15.0M on P-01), berth release should pause for commercial sign-off.',
+    tag: 'EXTRACTED · D-011 & R-08',
+    ev: 'EV-5e19b044c8f2',
+  },
+  {
+    seq: 'Turn #9',
+    speaker: 'Spekin Vision Distiller (T1)',
+    time: '16:46:13',
+    text: 'Verified exact quote span [112..246]. Queued T1 Proposal VDP-01 for PRD §1 Vision r2 and Spec R-08 without mutating accepted r1.',
+    tag: 'CERTIFICATE PASS · 0 HALLUCINATIONS',
+    ev: 'CERT-991a',
+  },
+];
+
+export const REDACTION_AUDIT = [
+  {
+    rule: 'HOME_PATH_NORM',
+    before: '<HOME_DIR>/orca/workspaces/MerantiYard/cost-variance',
+    after: '~/orca/workspaces/MerantiYard/cost-variance',
+    count: '92 paths normalized',
+  },
+  {
+    rule: 'API_SECRET_SCRUB',
+    before: 'ANTHROPIC_API_KEY=sk-ant-***sample***',
+    after: 'ANTHROPIC_API_KEY=[REDACTED_SECRET]',
+    count: '3 tokens scrubbed before store',
+  },
+  {
+    rule: 'READ_ONLY_FD',
+    before: '~/.claude/projects/*.jsonl & ~/orca/workspaces/*',
+    after: 'Opened O_RDONLY · 0 bytes written to external agent stores',
+    count: '6 / 6 connectors verified',
+  },
+];
+
+export const RLVR_STATS = {
+  model: 'Local Qwen4-35B-A3B-UD-Q4_K_XL (fallback: deterministic Markdown/AST parser)',
+  tasksVerified: '48 golden session-extraction vectors',
+  hardCertPass: '48 / 48 (100% verbatim EV-... quote match, 0 invented IDs)',
+  f1Decisions: '0.96',
+  f1Requirements: '0.94',
+  contradictionAcc: '1.00',
+  compositeReward: '0.963 (Dr. GRPO / DAPO verifier)',
+};

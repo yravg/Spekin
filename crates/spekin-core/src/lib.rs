@@ -37,6 +37,7 @@ pub mod skill_library;
 pub mod skills;
 pub mod stage;
 pub mod store;
+pub mod vision_sync;
 
 pub use api::{
     AddGithubSkillRequest, ApiErrorBody, AuditResponse, BuildContextRequest, BuildManifestRequest,
@@ -180,3 +181,13 @@ pub use skills::{
 };
 pub use stage::{Stage, StageId, StageTone};
 pub use store::{MemoryStore, ProjectState, Store, StoreError, StoreSeed};
+pub use vision_sync::{
+    ConnectorStatusRow, ContradictionRecord, DeltaTargetKind, EvidenceSpan, IncomingEvidenceSpan,
+    ProposalDisposition, RedactionAuditRow, ResolveContradictionRequest, RlvrGradeResult,
+    ScanSessionsRequest, ScanSessionsResult, SessionRecord, SessionSourceKind,
+    VisionCertaintyBreakdown, VisionCertaintyInputs, VisionDeltaProposal, VisionSyncError,
+    VisionSyncState, VisionTimelineEntry, WorktreeAnchor, accept_vision_proposal,
+    compute_vision_certainty, detect_worktree_id_collisions, evidence_id, fork_vision_proposal,
+    grade_session_extraction, ingest_session_spans, resolve_contradiction, round_div,
+    sample_vision_sync, scrub_evidence_text, undo_vision_proposal,
+};
