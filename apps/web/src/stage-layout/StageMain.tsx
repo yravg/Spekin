@@ -166,8 +166,25 @@ export function ReadinessInspector({ checklist, pill }: { checklist?: ReactNode;
             ))}
           </ul>
         ) : (
-          <p className="lp-empty">No files in {stageName}.</p>
-        )}
+          <>
+            <p className="lp-empty">
+              {layout.source.kind === 'native' && !layout.source.path
+                ? 'No files in ' + stageName + ' yet. Link a folder to read them from disk.'
+                : 'No files in ' + stageName + '.'}
+            </p>
+            {layout.source.onLink ? (
+              <button
+                type="button"
+                className="sp-btn ink sm"
+                data-does="Opens Link a folder so Spekin can list stage files from disk"
+                data-feature="F718"
+                onClick={layout.source.onLink}
+              >
+                Link a folder
+              </button>
+            ) : null}
+          </>
+        )
       </div>
     </aside>
   );
@@ -277,7 +294,26 @@ export function StageMain({
                   onOpenFile={(f) => layout?.openFile(f)}
                 />
               ) : showFiles ? (
-                <p className="lp-empty">No files yet.</p>
+                <div className="lp-card">
+                  <p className="lp-empty">
+                    {layout?.source.kind === 'native' && !layout.source.path
+                      ? 'No files yet. Link a project folder so Spekin can list them here.'
+                      : 'No files yet.'}
+                  </p>
+                  {layout?.source.onLink ? (
+                    <div className="ap-live-actions">
+                      <button
+                        type="button"
+                        className="sp-btn ink sm"
+                        data-does="Opens Link a folder so Spekin can list project files from disk"
+                        data-feature="F715"
+                        onClick={layout.source.onLink}
+                      >
+                        Link a folder
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               ) : (
                 children
               )}
