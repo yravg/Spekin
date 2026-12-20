@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetThumb, BoardThumb, Thumb } from '../ui/Thumb';
-import { BoardsPart } from './StageParts';
+import { BoardsPart, ModulesPart } from './StageParts';
 import { StageLayout, type StageLayoutContext } from './StageLayout';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -436,5 +436,52 @@ describe('BoardsPart content thumbnails', () => {
     await act(async () => linkBtn.click());
     expect(onLink).toHaveBeenCalledTimes(1);
     expect(framesBtn.getAttribute('data-does')).toContain('Design frames');
+  });
+
+  it('empty Modules state offers Link a folder and Open Files for native projects', async () => {
+    const onLink = vi.fn();
+    const onShowFiles = vi.fn();
+    const context: StageLayoutContext = {
+      kind: 'native',
+      source: { kind: 'native', path: null, branch: 'No git', onLink },
+      stage: 'frontend',
+      stageName: 'Frontend',
+      view: {
+        id: 'proj-empty-modules',
+        name: 'Empty Modules',
+        path: '',
+        present: true,
+        currentStage: 'frontend',
+        git: null,
+        stages: [],
+        tasks: [],
+        site: { status: '', overridden: false, responseMs: 0, url: '', checked: 0 },
+        lastPush: null,
+        releases: [],
+      },
+      reader: null,
+      openFiles: () => undefined,
+      openFile: () => undefined,
+    };
+    const el = await draw(
+      <StageLayout screen="S68" context={context} top={null} stageBar={null}>
+        <ModulesPart
+          view={context.view!}
+          stageId="frontend"
+          stageName="Frontend"
+          files={[]}
+          onOpenFile={vi.fn()}
+          onShowFiles={onShowFiles}
+        />
+      </StageLayout>,
+    );
+
+    expect(el.textContent).toContain('Link a project folder');
+    const linkBtn = must([...el.querySelectorAll('button')].find((b) => b.textContent === 'Link a folder'), 'Link a folder');
+    const filesBtn = must([...el.querySelectorAll('button')].find((b) => b.textContent === 'Open Files'), 'Open Files');
+    await act(async () => linkBtn.click());
+    expect(onLink).toHaveBeenCalledTimes(1);
+    await act(async () => filesBtn.click());
+    expect(onShowFiles).toHaveBeenCalledTimes(1);
   });
 });

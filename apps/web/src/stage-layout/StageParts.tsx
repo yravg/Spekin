@@ -926,6 +926,9 @@ export function ModulesPart({
   const groups = useMemo(() => groupByDir(files), [files]);
   // F728 Frontend, F730 Backend, F731 Integration, F733 Testing (test files): one part, the stage picks the id.
   const feature = MODULE_FEATURE[stageId] ?? 'F728';
+  const layout = useStageLayout();
+  const onLink = layout?.source.onLink;
+  const isNativeUnlinked = layout?.source.kind === 'native' && !layout?.source.path;
 
   return (
     <>
@@ -981,7 +984,33 @@ export function ModulesPart({
         </div>
       ) : (
         <div className="lp-card">
-          <p className="lp-empty">No {stageName} files detected in this folder yet.</p>
+          <p className="lp-empty">
+            {isNativeUnlinked
+              ? 'No ' + stageName + ' files yet. Link a project folder so Spekin can group modules from disk, or open Files once a folder is linked.'
+              : 'No ' + stageName + ' files detected in this folder yet.'}
+          </p>
+          <div className="ap-live-actions">
+            {onLink ? (
+              <button
+                type="button"
+                className="sp-btn ink sm"
+                data-does={'Opens Link a folder so Spekin can read ' + stageName + ' modules from disk'}
+                data-feature={feature}
+                onClick={onLink}
+              >
+                Link a folder
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="sp-btn plain sm"
+              data-does={'Opens the searchable Files tab for ' + stageName}
+              data-feature="F628"
+              onClick={() => onShowFiles()}
+            >
+              Open Files
+            </button>
+          </div>
         </div>
       )}
 
