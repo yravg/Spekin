@@ -58,12 +58,15 @@ export function fakeEngine(files: Record<string, string> = {}) {
   return { engine, put, reads };
 }
 
-export function fakeServer() {
+export function fakeServer(initialStages?: Stage[]) {
   const accepted: AcceptedArtifact[] = [];
   const reports: PlanningReport[] = [];
   const view = (): PlanningView => {
     const last = reports.at(-1);
-    return { stages: stages(last?.running ? 'In progress' : last?.drafts.length === 4 ? 'Ready for review' : 'Not started'), accepted: accepted.map((a) => ({ ...a })) };
+    const next = initialStages
+      ? initialStages
+      : stages(last?.running ? 'In progress' : last?.drafts.length === 4 ? 'Ready for review' : 'Not started');
+    return { stages: next, accepted: accepted.map((a) => ({ ...a })) };
   };
   const server: PlanningServer = {
     view: async () => view(),
@@ -90,10 +93,14 @@ export const FOUR = {
   'spec.md': '# Specification\n\n### R-001: Weekly view\nThe system shall show tonnage.\n',
 };
 
-export function planningWith(files: Record<string, string> = {}, onSend?: (text: string) => Promise<boolean>) {
+export function planningWith(
+  files: Record<string, string> = {},
+  onSend?: (text: string) => Promise<boolean>,
+  initialStages?: Stage[],
+) {
   const chat = fakeChat(onSend);
   const engine = fakeEngine({ ...files });
-  const server = fakeServer();
+  const server = fakeServer(initialStages);
   const planning = createLivePlanning('p-1', { engine: engine.engine, server: server.server, chat: chat.chat });
   return { planning, chat, engine, server };
 }

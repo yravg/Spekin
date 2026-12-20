@@ -85,11 +85,18 @@ function fakeChat() {
 }
 const noChoices = { agentChoice: async () => null, chooseAgent: async () => {} };
 
-async function draw(path: string, projects: LiveProjects, chats: (id: string) => LiveChat = (() => {
-  const { chat } = fakeChat();
-  return () => chat;
-})(), client: OdClient = engine, choices: Pick<OdRunClient, 'agentChoice' | 'chooseAgent'> = noChoices) {
-  const planning = planningWith().planning;
+async function draw(
+  path: string,
+  projects: LiveProjects,
+  chats: (id: string) => LiveChat = (() => {
+    const { chat } = fakeChat();
+    return () => chat;
+  })(),
+  client: OdClient = engine,
+  choices: Pick<OdRunClient, 'agentChoice' | 'chooseAgent'> = noChoices,
+  planningStages?: LiveProject['stages'],
+) {
+  const planning = planningWith({}, undefined, planningStages).planning;
   const page = (view: LiveView) => <LiveProjectShell view={view} projects={projects} engine={client} chats={chats} choices={choices} plannings={() => planning} />;
   await act(async () =>
     root.render(
@@ -158,7 +165,7 @@ describe('S35 live project (OD-A2)', () => {
       s.id === 'frontend' ? { ...s, st: 'ok' as const, text: '2 of 2 met' } : s,
     );
     const opened: LiveOpened = { ...ready, project: { ...yard, stages: met } };
-    await draw('/p/p-1/frontend', fake([opened]));
+    await draw('/p/p-1/frontend', fake([opened]), undefined, undefined, undefined, met);
     await click(button('Readiness'));
     expect(text()).toContain('Frontend readiness: 2 of 2 met.');
     expect(text()).toContain('Nothing missing for this stage.');
