@@ -1676,3 +1676,238 @@ button.ap-rv-it { cursor: pointer; border: 0; }
     animation: sp-rise 140ms var(--spring-panel) both;
   }
 }
+
+/* 2. 01 Planning (planning/LivePlanningScreen.tsx): Requirements coverage matrix
+   R-ID chip grid with accept-status tone dots (open / answered / accepted / rejected)
+   + per-question expand-inside-card showing Q + answer snippet via ui/Markdown.
+   Token-only CSS, >=5 records/screen compact density, zero horizontal overflow at 2040x1000 & 390px. */
+.ap-cov-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-card);
+  background: var(--canvas);
+  box-shadow: inset 0 0 0 1px var(--line);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.ap-cov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.ap-cov-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 var(--t12)/1.25 var(--font);
+  color: var(--ink);
+}
+.ap-cov-legend {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font: 500 var(--t11)/1.2 var(--font);
+  color: var(--ink-dim);
+}
+.ap-cov-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ap-cov-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ap-cov-rgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(84px, 100%), 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+.ap-cov-ritem {
+  min-width: 0;
+  display: flex;
+}
+.ap-cov-rchip {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-input);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.ap-cov-rchip:hover,
+.ap-cov-rchip:focus-visible {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.ap-cov-rchip.accepted {
+  background: color-mix(in srgb, var(--ok-soft) 55%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.ap-cov-rchip.answered {
+  background: color-mix(in srgb, var(--warn-soft) 45%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 45%, var(--line));
+}
+.ap-cov-rchip.rejected {
+  background: color-mix(in srgb, var(--danger-soft) 55%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, var(--line));
+}
+.ap-cov-rchip.is-open {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.ap-cov-rid {
+  font: 600 var(--t11)/1 var(--mono);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ap-cov-rchip.rejected .ap-cov-rid {
+  color: var(--danger);
+  text-decoration: line-through;
+}
+.ap-cov-rdetail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--r-input);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ap-cov-rdetail-hd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  font: 600 var(--t12)/1.3 var(--font);
+  color: var(--ink);
+}
+.ap-cov-rdetail-hd code {
+  font: 600 var(--t11)/1.2 var(--mono);
+  color: var(--ink-dim);
+}
+.ap-cov-rdetail .ap-md,
+.ap-cov-qbody .ap-md {
+  font-size: var(--t12);
+  line-height: 1.45;
+  gap: 4px;
+}
+.ap-cov-qlist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.ap-cov-qcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 9px 6px 12px;
+  border-radius: var(--r-input);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.ap-cov-qcard::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--line-strong);
+}
+.ap-cov-qcard.accepted::before { background: var(--ok); }
+.ap-cov-qcard.answered::before { background: var(--warn); }
+.ap-cov-qcard.rejected::before { background: var(--danger); }
+.ap-cov-qcard.open::before { background: var(--ink-faint); }
+.ap-cov-qhead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ap-cov-qid {
+  flex: none;
+  font: 600 var(--t11)/1.2 var(--mono);
+  color: var(--ink-dim);
+}
+.ap-cov-qtitle {
+  flex: 1 1 80px;
+  min-width: 0;
+  font: 500 var(--t12)/1.3 var(--font);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ap-cov-qtoggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--r-chip);
+  background: var(--canvas);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font: 500 var(--t11)/1.3 var(--font);
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ap-cov-qtoggle:hover,
+.ap-cov-qtoggle:focus-visible {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.ap-cov-qbody {
+  padding: 7px 9px;
+  border-radius: var(--r-input);
+  background: var(--canvas);
+  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .ap-cov-qhead {
+    flex-wrap: wrap;
+  }
+  .ap-cov-qtitle {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
