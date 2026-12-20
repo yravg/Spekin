@@ -939,6 +939,26 @@ export function LiveDesign({
                 <div className="ap-live-none">
                   <b>No frames yet.</b>{' '}
                   <span>{running ? 'The agent is working. Pages appear here as it writes them.' : 'Send a message; the pages the agent writes appear here as drafts.'}</span>
+                  {running ? null : (
+                    <div className="ap-live-prompts" role="group" aria-label="Example prompts">
+                      {[
+                        'Design the home screen for this project',
+                        'Sketch a simple list with filters',
+                        'Draft an empty state with a clear next action',
+                      ].map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          className="sp-btn ghost sm"
+                          data-does="Fills the Design chat with this example so you can send or edit it"
+                          data-feature="F114"
+                          onClick={() => talk.setDraft(prompt)}
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

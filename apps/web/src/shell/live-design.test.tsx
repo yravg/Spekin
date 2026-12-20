@@ -342,4 +342,12 @@ describe('the frames', () => {
     await click(button('Try again'));
     expect(chat.load).toHaveBeenCalledTimes(2);
   });
+
+  it('fills the Design chat from an example prompt chip on the empty board', async () => {
+    await draw(fake({ ...idle, turns: [], frames: [] }).chat);
+    const chip = button('Design the home screen for this project');
+    expect(chip).toBeTruthy();
+    await click(chip!);
+    expect(q<HTMLTextAreaElement>('textarea[aria-label="Message composer"]')!.value).toBe('Design the home screen for this project');
+  });
 });
