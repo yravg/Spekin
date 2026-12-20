@@ -55,8 +55,11 @@ export interface PlanningState {
 export interface LivePlanning {
   state(): PlanningState;
   subscribe(listener: () => void): () => void;
-  /** Reads the revisions and drafts once. A failed read is tried again by the next call. */
+  /** Reads the revisions and drafts once. A failed read is tried again by the next call.
+   * After the first successful load, later calls re-fetch stages/drafts (so Accept updates the stage bar without a full reload). */
   load(): Promise<void>;
+  /** Re-fetch drafts and stages without reloading the chat. Safe to call after Accept. */
+  refresh(): Promise<void>;
   /** Runs a planning prompt in the project's chat. False when nothing was sent. */
   start(prompt: string, options?: { clearEdits?: boolean }): Promise<boolean>;
   /** A person's Accept of the draft shown. */
@@ -179,12 +182,16 @@ export function createLivePlanning(projectId: string, { engine, server, chat }: 
       };
     },
     load() {
+      // After the first successful load, callers (Accept PRD/Spec, onStagesChanged) need a real
+      // re-fetch. Returning the memoized success promise left the stage bar stuck on "Not started".
+      if (state.at === 'ready') return refresh();
       if (!loading) {
         if (state.at === 'failed') set({ at: 'loading', failure: null });
         loading = read();
       }
       return loading;
     },
+    refresh,
     async start(prompt, options = {}) {
       if (starting || chat.state().run) return false;
       starting = true;

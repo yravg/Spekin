@@ -165,4 +165,27 @@ describe('live planning (OD-A7)', () => {
     await planning.load();
     expect(planning.state().at).toBe('ready');
   });
+
+  it('re-fetches stages on a later load after Accept (no full page reload)', async () => {
+    const { planning, server, engine } = planningWith(FOUR);
+    await planning.load();
+    expect(planning.state().at).toBe('ready');
+    expect(planning.state().stages?.[0]?.text).toBe('Ready for review');
+    const reportsAfterFirst = server.reports.length;
+
+    // Simulate server stages advancing after Spec accept: clear drafts then report again.
+    for (const name of Object.keys(FOUR)) engine.put(name, '');
+    // Empty files are skipped by readDrafts; next refresh reports drafts: [] → "Not started".
+    await planning.load();
+    await settle();
+    expect(server.reports.length).toBeGreaterThan(reportsAfterFirst);
+    expect(server.reports.at(-1)).toEqual({ running: false, drafts: [] });
+    expect(planning.state().stages?.[0]?.text).toBe('Not started');
+
+    // And refresh() is the same uncached path callers can use after Accept.
+    for (const [name, text] of Object.entries(FOUR)) engine.put(name, text);
+    await planning.refresh();
+    await settle();
+    expect(planning.state().stages?.[0]?.text).toBe('Ready for review');
+  });
 });
