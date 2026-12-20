@@ -24,6 +24,8 @@ export interface LiveProject {
   linkId?: string | null;
   /** Optional real per-project screen capture or preview thumbnail. */
   capture?: ProjectCapture | null;
+  /** True when Spekin already keeps a stage record for this engine project. */
+  tracked: boolean;
 }
 
 export interface LiveList {
@@ -84,6 +86,7 @@ function join(p: OdProject, view: LiveProjectView | undefined): LiveProject {
     stages: view?.record.stages ?? [],
     daysLeft: view?.days_left ?? 0,
     linkId: view?.record.link_id ?? null,
+    tracked: view !== undefined,
   };
 }
 

@@ -13,7 +13,7 @@ import { LiveDesign } from './LiveDesign';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const project: LiveProject = { id: 'p-1', name: 'Budget', idea: '', domain: 'control', createdAt: 1, stages: [], daysLeft: 0 };
+const project: LiveProject = { id: 'p-1', name: 'Budget', idea: '', domain: 'control', createdAt: 1, stages: [], daysLeft: 0, tracked: true };
 const frame = (path: string, revision: number, mtime = revision) => ({ path, title: path, mtime, size: 10, revision, src: '/od/preview/s/' + path + '?v=' + mtime });
 const idle: ChatState = {
   at: 'ready',

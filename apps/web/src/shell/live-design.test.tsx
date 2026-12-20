@@ -12,7 +12,7 @@ import { LiveDesign } from './LiveDesign';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const project: LiveProject = { id: 'p-1', name: 'Budget', idea: 'A one-screen budget tracker for the weekly review.', domain: 'control', createdAt: 1, stages: [], daysLeft: 0 };
+const project: LiveProject = { id: 'p-1', name: 'Budget', idea: 'A one-screen budget tracker for the weekly review.', domain: 'control', createdAt: 1, stages: [], daysLeft: 0, tracked: true };
 const idle: ChatState = {
   at: 'ready',
   failure: null,

@@ -102,9 +102,9 @@ describe('live projects (OD-A2)', () => {
 
     const list = await createLiveProjects(f.backends).list();
 
-    expect(list.live.map((p) => [p.id, p.name, p.domain, p.stages.length])).toEqual([
-      ['new', 'Newest', null, 0],
-      ['old', 'old', 'finance', 8],
+    expect(list.live.map((p) => [p.id, p.name, p.domain, p.stages.length, p.tracked])).toEqual([
+      ['new', 'Newest', null, 0, false],
+      ['old', 'old', 'finance', 8, true],
     ]);
     expect(list.deleted).toMatchObject([{ id: 'gone', daysLeft: 30 }]);
   });

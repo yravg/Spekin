@@ -88,6 +88,7 @@ const fakeProject: LiveProject = {
   createdAt: 1,
   stages: stages(),
   daysLeft: 0,
+  tracked: true,
 };
 
 const fakePlanningState = {

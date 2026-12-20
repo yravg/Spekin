@@ -366,14 +366,16 @@ export function LiveProjectsHome({
 
   const live = list?.live ?? [];
   const linkedList = linked ?? [];
-  const merged = useMemo(() => mergeRecentProjects(live, linkedList), [live, linkedList]);
+  /** Engine-only ghosts stay openable but do not inflate the Projects badge or Recent rail. */
+  const trackedLive = useMemo(() => live.filter((p) => p.tracked), [live]);
+  const merged = useMemo(() => mergeRecentProjects(trackedLive, linkedList), [trackedLive, linkedList]);
   const recent = merged.slice(0, 5);
   const deleted = list?.deleted ?? [];
   const linkedCount = linkedList.length;
   const missingLinks = linkedList.filter((f) => !f.present);
   const primaryLink = linkedList[0] ?? null;
-  const total = live.length + linkedCount;
-  const isFirst = list !== null && (view === 'first' || view === 'home') && live.length === 0 && linkedCount === 0;
+  const total = trackedLive.length + linkedCount;
+  const isFirst = list !== null && (view === 'first' || view === 'home') && trackedLive.length === 0 && linkedCount === 0;
   const showDeleted = view === 'restore';
   const hasActiveFilter = searchQuery.trim().length > 0 || domainFilter !== 'all' || statusFilter !== 'all';
 

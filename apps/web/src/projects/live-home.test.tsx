@@ -23,6 +23,7 @@ const project = (id: string, name: string, createdAt: number, over: Partial<Live
   createdAt,
   stages,
   daysLeft: 0,
+  tracked: true,
   ...over,
 });
 
@@ -44,6 +45,7 @@ function fake(start: LiveList) {
         createdAt: Date.now(),
         stages,
         daysLeft: 0,
+        tracked: true,
       });
       return id;
     }),
@@ -506,5 +508,24 @@ describe('Linked cards, Recent and the folder dialog (owner feedback, 12 Dec)', 
     await click(dup!);
     expect(p.duplicate).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('Steel Board (copy)');
+  });
+
+  it('counts only Spekin-tracked projects in the Projects badge (engine-only ghosts stay hidden)', async () => {
+    await draw(
+      fake({
+        live: [
+          project('p1', 'Tracked Yard', 2000),
+          project('ghost', 'Engine Ghost', 1000, { tracked: false, idea: '', stages: [] }),
+        ],
+        deleted: [],
+      }),
+      'home',
+      fakeLinks(async () => ({ at: 'nodata' }), [linkedAt('link-1', 'Milestonium', MILE, 'planning', 3000)]),
+    );
+    const projectsNav = all('.int-nav').find((n) => n.textContent?.startsWith('Projects'));
+    expect(projectsNav?.textContent).toBe('Projects2');
+    expect(container.textContent).toContain('View all 2');
+    expect(container.textContent).not.toContain('Engine Ghost');
+    expect(container.textContent).toContain('Tracked Yard');
   });
 });

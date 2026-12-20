@@ -14,7 +14,7 @@ import { isPlanningPrompt, startPrompt } from './live-prompts';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const idea = 'Track steel tonnage against budget for every package.';
-const yard: LiveProject = { id: 'p-1', name: 'Steel tonnage', idea, domain: 'control', createdAt: 1, stages: stages(), daysLeft: 0 };
+const yard: LiveProject = { id: 'p-1', name: 'Steel tonnage', idea, domain: 'control', createdAt: 1, stages: stages(), daysLeft: 0, tracked: true };
 const projects: LiveProjects = {
   list: vi.fn(),
   create: vi.fn(),

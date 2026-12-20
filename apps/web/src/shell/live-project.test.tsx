@@ -23,6 +23,7 @@ const yard: LiveProject = {
   createdAt: 1,
   stages: IDS.map((id, i) => ({ id, n: '0' + (i + 1), name: NAMES[i]!, st: 'ring', text: 'Not started' })),
   daysLeft: 0,
+  tracked: true,
 };
 const ready: LiveOpened = { state: 'ready', project: yard, usage: { used: 0, reserved: 0, pending: 0, committed: 0, cap: 5000, left: 5000, severity: 'calm' } };
 const engine: OdClient = {

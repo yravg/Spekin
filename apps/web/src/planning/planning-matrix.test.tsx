@@ -24,6 +24,7 @@ const project: LiveProject = {
   createdAt: 1,
   stages: stages(),
   daysLeft: 0,
+  tracked: true,
 };
 
 const projects: LiveProjects = {

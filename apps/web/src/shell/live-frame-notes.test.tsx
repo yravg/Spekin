@@ -16,7 +16,7 @@ import { elementName } from './LiveFrameNotes';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const project: LiveProject = { id: 'p-1', name: 'Budget', idea: 'A budget tracker.', domain: 'control', createdAt: 1, stages: [], daysLeft: 0 };
+const project: LiveProject = { id: 'p-1', name: 'Budget', idea: 'A budget tracker.', domain: 'control', createdAt: 1, stages: [], daysLeft: 0, tracked: true };
 const frames = [
   { path: '03-design.html', title: '03-design.html', mtime: 5, size: 450, revision: 3, src: '/od/preview/03-design.html?v=5' },
   { path: '04-frontend.html', title: '04-frontend.html', mtime: 6, size: 100, revision: null, src: '/od/preview/04-frontend.html?v=6' },

@@ -220,6 +220,7 @@ describe('Findings 1, 2, 3, 4: LiveProjectShell native PRD-interview flow', () =
       createdAt: 1,
       stages: makeStages(),
       daysLeft: 0,
+      tracked: true,
     });
     const projects: LiveProjects = {
       list: vi.fn(),

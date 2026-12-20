@@ -24,6 +24,7 @@ const makeProject = (id: string, name: string, createdAt: number, over: Partial<
   createdAt,
   stages: makeStages(['ring', 'ring', 'ring', 'ring', 'ring', 'ring', 'ring', 'ring']),
   daysLeft: 0,
+  tracked: true,
   ...over,
 });
 

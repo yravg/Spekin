@@ -13,7 +13,7 @@ import { LiveDesignStage } from './LiveDesignStage';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const yard: LiveProject = { id: 'p-1', name: 'Steel tonnage', idea: 'Track steel tonnage.', domain: 'control', createdAt: 1, stages: stages(), daysLeft: 0 };
+const yard: LiveProject = { id: 'p-1', name: 'Steel tonnage', idea: 'Track steel tonnage.', domain: 'control', createdAt: 1, stages: stages(), daysLeft: 0, tracked: true };
 
 let container: HTMLDivElement;
 let root: Root;

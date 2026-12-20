@@ -28,6 +28,7 @@ const yard: LiveProject = {
   createdAt: 1,
   stages: IDS.map((id, i) => ({ id, n: '0' + (i + 1), name: NAMES[i]!, st: 'ring', text: 'Not started' })),
   daysLeft: 0,
+  tracked: true,
 };
 const rowsState: { live: LiveProject[]; deleted: LiveProject[] } = {
   live: [yard],
