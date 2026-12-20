@@ -3,8 +3,8 @@
 # (starts at login, restarts if it stops), served on the tailnet at https://<mac>.ts.net:8447
 # behind the OD-A11 token. Prints the link to open on other devices.
 # Since 13 Dec 2026 (audit F-05) it serves a pinned build: `npm run app -- --prod` in a checkout detached at
-# origin/main, and a watcher (com.yravg.spekin.deploy) runs tools/app/deploy-live.sh --if-new every 5 minutes, so
-# each merge reaches the live address. No worker edits this checkout.
+# origin/main. After an owner-authorized push to origin/main, run tools/app/deploy-live.sh immediately; the
+# watcher (com.yravg.spekin.deploy) runs --if-new every 5 minutes only as a fallback. No worker edits this checkout.
 # Undo: tools/app/install-mac.sh --remove      Logs: ~/.local/share/spekin/logs/app.log, deploy.log
 set -euo pipefail
 LABEL=com.yravg.spekin.app
