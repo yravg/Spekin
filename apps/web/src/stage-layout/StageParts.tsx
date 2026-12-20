@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FileContentView } from '@spekin/contracts';
 import type { StageReader, StageView } from './stage-data';
 import { useStageLayout } from './StageLayout';
+import { AssetThumb, BoardThumb } from './DesignCardThumb';
 import { Markdown } from '../planning/Markdown';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
@@ -511,12 +512,17 @@ export function BoardsPart({
   allFiles,
   onOpenFile,
   onOpenBoard,
+  rawUrl,
 }: {
   files: string[];
   allFiles: string[];
   onOpenFile: (path: string) => void;
   onOpenBoard?: (path: string) => void;
+  rawUrl?: (path: string) => string;
 }) {
+  const layout = useStageLayout();
+  const resolveRawUrl = rawUrl ?? layout?.rawUrl;
+
   // Also surface root-level .dc.html boards even if keyword classifier placed them elsewhere.
   const combined = useMemo(() => {
     const set = new Set(files);
@@ -556,16 +562,11 @@ export function BoardsPart({
               <div className="lp-dgrid">
                 {buckets.boards.slice(0, 16).map((b) => (
                   <div key={b} className="lp-dcard">
-                    <button
-                      type="button"
-                      className="lp-dthumb lp-dthumb-btn"
-                      data-does={'Opens ' + b + ' on the infinite canvas board'}
-                      data-feature="F726"
-                      onClick={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
-                    >
-                      <Icon name="frame" size={16} />
-                      <span>{b.toLowerCase().endsWith('.dc.html') ? 'Canvas board' : 'HTML wireframe'}</span>
-                    </button>
+                    <BoardThumb
+                      path={b}
+                      src={resolveRawUrl ? resolveRawUrl(b) : null}
+                      onOpen={() => (onOpenBoard ? onOpenBoard(b) : onOpenFile(b))}
+                    />
                     <div className="lp-dcard-acts">
                       <button
                         type="button"
@@ -629,10 +630,11 @@ export function BoardsPart({
               <div className="lp-dgrid">
                 {buckets.assets.slice(0, 12).map((f) => (
                   <div key={f} className="lp-dcard">
-                    <div className="lp-dthumb">
-                      <Icon name="image" size={16} />
-                      <span>{f.split('.').pop()?.toUpperCase()}</span>
-                    </div>
+                    <AssetThumb
+                      path={f}
+                      src={resolveRawUrl ? resolveRawUrl(f) : null}
+                      onOpen={() => onOpenFile(f)}
+                    />
                     <button
                       type="button"
                       className="lp-file"
