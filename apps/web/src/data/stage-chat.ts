@@ -13,6 +13,7 @@ export interface StageChatRequest {
   message: string;
   context: string[];
   history: StageChatTurn[];
+  allowEdits: boolean;
 }
 
 export interface StageChatAnswer {
@@ -32,6 +33,7 @@ export async function sendStageChat(req: StageChatRequest, signal?: AbortSignal)
       message: req.message,
       context: req.context,
       history: req.history,
+      allow_edits: req.allowEdits,
     }),
     signal,
   });

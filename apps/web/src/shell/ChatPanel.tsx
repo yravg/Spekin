@@ -31,6 +31,9 @@ export function ChatPanel(props: {
   afterCtx?: ReactNode;
   afterHeader?: ReactNode;
   sendDisabled?: boolean;
+  /** Enables the explicit one-message file-edit control in this panel. */
+  editEnabled?: boolean;
+  onToggleEdit?: () => void;
   sendReason?: string | undefined;
   showSendReason?: boolean | undefined;
   onJump?: () => void;
@@ -77,6 +80,8 @@ export function ChatPanel(props: {
     onOpenModel,
     onSend,
     sendDisabled,
+    editEnabled,
+    onToggleEdit,
     sendReason,
     showSendReason,
     children,
@@ -201,6 +206,8 @@ export function ChatPanel(props: {
           onMention={onMention}
           onOpenModel={onOpenModel}
           onSend={onSend}
+          editEnabled={editEnabled}
+          onToggleEdit={onToggleEdit}
           sendDisabled={sendDisabled}
           sendReason={sendReason}
           showSendReason={showSendReason}

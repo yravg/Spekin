@@ -1,7 +1,6 @@
 // Infinite-canvas board viewer for .dc.html boards and HTML wireframes in linked and native projects
-// (Enrico 14-Dec feedback B). Read-only over the folder's files: renders frames from the file on an
-// interactive pan/zoom/drag/resize board with artifact tabs, usable Design chat, and Inspector,
-// while keeping raw source (F716) one click away.
+// (Enrico 14-Dec feedback B). The canvas is a view of the project file; the local Design chat can
+// answer questions and make explicitly requested edits in that project's folder, with file tools only.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileContentView } from '@spekin/contracts';
 import type { ContextItem } from '../data/source';
@@ -54,7 +53,7 @@ const PAGE_H = 860;
 function estimateTokens(items: ContextItem[]): string {
   if (!items.length) return '0 tokens · add artifacts to include them';
   const total = items.length * 2.4;
-  return '≈ ' + total.toFixed(1) + 'k tokens · read-only context';
+  return '≈ ' + total.toFixed(1) + 'k tokens · project context';
 }
 
 export function LinkedCanvasBoard({
@@ -126,6 +125,7 @@ export function LinkedCanvasBoard({
 
   // ---- Load active board HTML (read-only) ----
   const [rawHtml, setRawHtml] = useState<{ path: string; text: string; truncated: boolean; error: string | null } | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -163,7 +163,7 @@ export function LinkedCanvasBoard({
     return () => {
       alive = false;
     };
-  }, [activePath, projectId, reader, rawUrl]);
+  }, [activePath, projectId, reader, rawUrl, reloadToken]);
 
   const parsed: ParsedBoard = useMemo(
     () => parseBoardHtml(rawHtml?.path === activePath ? rawHtml.text : '', activePath),
@@ -323,10 +323,11 @@ export function LinkedCanvasBoard({
     parsed.frames.find((f) => f.id === selectedId) ?? parsed.frames[0];
   const selectedBox = selectedFrame ? (boxes[selectedFrame.id] ?? selectedFrame) : null;
 
-  // ---- Usable Design Chat (read-only over linked folder, real POST /api/chat/stage) ----
+  // ---- Design chat (local Claude, explicitly requested project-file edits, no shell tools) ----
   const [chatCollapsed, setChatCollapsed] = useState(false);
   const [chatWidth, setChatWidth] = useState<number>(344);
   const [draft, setDraft] = useState('');
+  const [editEnabled, setEditEnabled] = useState(false);
   const [removedCtx, setRemovedCtx] = useState<string[]>([]);
   const [extraCtx, setExtraCtx] = useState<ContextItem[]>([]);
   const [ctxPicker, setCtxPicker] = useState<'add' | 'mention' | null>(null);
@@ -383,6 +384,8 @@ export function LinkedCanvasBoard({
       setReadOnlyAlert(true);
       return;
     }
+    const allowEdits = editEnabled;
+    setEditEnabled(false);
     const userMsg: LiveMsg = { id: 'u-' + Date.now(), role: 'user', text };
     const prior: StageChatTurn[] = messages.map((m) => ({ role: m.role, text: m.text }));
     setMessages((prev) => [...prev, userMsg]);
@@ -399,11 +402,13 @@ export function LinkedCanvasBoard({
           message: text,
           context: ctxItems.map(([, n]) => n),
           history: prior,
+          allowEdits,
         },
         ac.signal,
       );
       const secs = Math.max(1, Math.round(ans.elapsedMs / 1000));
       setMessages((prev) => [...prev, { id: 'a-' + Date.now(), role: 'assistant', text: ans.reply, meta: ans.model + ' · ' + secs + ' s' }]);
+      setReloadToken((prev) => prev + 1);
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
         setChatError(err instanceof Error ? err.message : String(err));
@@ -485,7 +490,11 @@ export function LinkedCanvasBoard({
           ctxFoot={estimateTokens(ctxItems)}
           placeholder={'Ask about ' + baseName(activePath) + '…'}
           draft={draft}
-          model={{ source: 'Local', name: 'Claude', est: 'read-only' }}
+          model={{
+            source: 'Local',
+            name: 'Claude',
+            est: scope === 'samples' ? 'read-only' : editEnabled ? 'can edit' : 'ask only',
+          }}
           width={chatWidth}
           run={chatBusy ? ['Claude is answering', baseName(activePath), chatBusy.elapsed + ' s'] : undefined}
           onResize={(d) => setChatWidth((w) => Math.min(520, Math.max(300, w + d)))}
@@ -593,6 +602,8 @@ export function LinkedCanvasBoard({
             setChatBusy(null);
           }}
           onDraftChange={setDraft}
+          editEnabled={editEnabled}
+          onToggleEdit={() => setEditEnabled((enabled) => !enabled)}
           onComposerKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -630,7 +641,10 @@ export function LinkedCanvasBoard({
               </div>
               <p>
                 Viewing <b>{baseName(activePath)}</b> on the infinite canvas ({parsed.frames.length}{' '}
-                {parsed.frames.length === 1 ? 'frame' : 'frames'}). Ask a design question; files in the linked folder are never modified.
+                {parsed.frames.length === 1 ? 'frame' : 'frames'}).{' '}
+                {scope === 'samples'
+                  ? 'Sample projects are read-only.'
+                  : 'Ask questions in read-only mode, or choose Allow edits before sending to let Claude change files in this project for that message. Edit access resets after each send.'}
               </p>
             </div>
           ) : null}
