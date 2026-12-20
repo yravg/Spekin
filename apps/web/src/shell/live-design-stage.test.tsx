@@ -82,7 +82,7 @@ describe('the Design tabs', () => {
     await click(tab('Design system'));
     expect([at, screen()]).toEqual(['/p/p-1/design/system', 'S14']);
     await click(tab('Design frames'));
-    expect(at).toBe('/p/p-1/design');
+    expect(at).toBe('/p/p-1/design?artifact=frames');
   });
 });
 

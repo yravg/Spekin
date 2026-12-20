@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import type { FileContentView } from '@spekin/contracts';
 import type { StageReader, StageView } from './stage-data';
 import { useStageLayout } from './StageLayout';
+import { designPath } from '../shell/designPath';
 import { AssetThumb, BoardThumb, Thumb } from '../ui/Thumb';
 import { Markdown } from '../planning/Markdown';
 import { Icon } from '../ui/Icon';
@@ -749,7 +750,7 @@ export function BoardsPart({
                 className="sp-btn plain sm"
                 data-does="Opens Design frames where the agent draws page boards for this project"
                 data-feature="F726"
-                onClick={() => navigate('/p/' + encodeURIComponent(projectId) + '/design')}
+                onClick={() => navigate(designPath(projectId, 'frames'))}
               >
                 Open Design frames
               </button>

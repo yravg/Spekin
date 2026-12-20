@@ -71,7 +71,11 @@ export function LiveDesignStage({
     if (!share) return;
     return installShareHeader(share);
   }, [share]);
-  const tab: DesignTab = location.pathname.endsWith('/design/system') ? 'system' : asked === 'references' || asked === 'style' ? asked : 'frames';
+  const tab: DesignTab = location.pathname.endsWith('/design/system')
+    ? 'system'
+    : asked === 'references' || asked === 'style' || asked === 'frames'
+      ? asked
+      : 'frames';
   const top = (
     <>
       <DesignTabs projectId={project.id} tab={tab} />
