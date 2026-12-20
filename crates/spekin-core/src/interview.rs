@@ -254,10 +254,80 @@ const QUESTION_BANK: [(&str, &str, &str, [&str; 2]); 12] = [
     ),
 ];
 
+/// Domain-aware recommended answer + alternatives for one bank index.
+/// Control keeps the stock bank copy; other domains get fitting defaults so a Finance
+/// project is not offered "actuals exceed 3% of the baseline budget".
+fn domain_recommendation(
+    domain: Option<ProjectDomain>,
+    idx: usize,
+    stock: (&'static str, [&'static str; 2]),
+) -> (String, Vec<String>) {
+    let (rec, alts): (&str, [&str; 2]) = match (domain, idx) {
+        // Alerts (Q-03)
+        (Some(ProjectDomain::Finance), 2) => (
+            "Whenever cash position would drop below the safety buffer, or an invoice is overdue by more than 7 days.",
+            ["Only when a week would go negative", "Manual flagging only"],
+        ),
+        (Some(ProjectDomain::Dashboard), 2) => (
+            "Whenever a KPI drifts more than 3% from its target, or a data refresh fails.",
+            ["Only when a refresh fails", "Manual flagging only"],
+        ),
+        (Some(ProjectDomain::Engineering), 2) => (
+            "Whenever a drawing or IFC revision is overdue, or a clash remains open past its due date.",
+            ["Only hard clashes", "Manual flagging only"],
+        ),
+        // Sign-off (Q-04)
+        (Some(ProjectDomain::Finance), 3) => (
+            "The owner or finance lead approves payments and write-offs above the set threshold with a short note.",
+            ["No sign-off needed", "Two-step approval (bookkeeper then owner)"],
+        ),
+        (Some(ProjectDomain::Dashboard), 3) => (
+            "The dashboard owner publishes the weekly snapshot; no further sign-off for read-only viewers.",
+            ["No sign-off needed", "Manager must approve every published snapshot"],
+        ),
+        (Some(ProjectDomain::Engineering), 3) => (
+            "The discipline lead signs off IFC packages; the coordinator records the revision.",
+            ["No sign-off needed", "Two-step approval (lead then client)"],
+        ),
+        // Data source (Q-07)
+        (Some(ProjectDomain::Finance), 6) => (
+            "Imported from bank CSV / statement exports and kept in the project database.",
+            ["Entered by hand only", "Live bank API sync"],
+        ),
+        (Some(ProjectDomain::Engineering), 6) => (
+            "Imported from CAD/BIM exports and kept as revisioned project files.",
+            ["Entered by hand only", "Live CDE sync"],
+        ),
+        (Some(ProjectDomain::Dashboard), 6) => (
+            "Imported from existing spreadsheets or warehouse extracts and kept in the project database.",
+            ["Entered by hand only", "Live warehouse / BI API sync"],
+        ),
+        // Non-goals (Q-11)
+        (Some(ProjectDomain::Finance), 10) => (
+            "Double-entry general ledger, payroll, and multi-entity consolidation.",
+            ["Offline sync", "Role hierarchy beyond owner/member"],
+        ),
+        (Some(ProjectDomain::Dashboard), 10) => (
+            "Ad-hoc BI authoring, custom SQL editors, and multi-tenant white-label portals.",
+            ["Offline sync", "Role hierarchy beyond owner/member"],
+        ),
+        (Some(ProjectDomain::Engineering), 10) => (
+            "Full authoring CAD, clash-solving automation, and client CDE hosting.",
+            ["Offline sync", "Role hierarchy beyond owner/member"],
+        ),
+        // Control (and unknown): stock bank
+        _ => (stock.0, stock.1),
+    };
+    (
+        rec.to_owned(),
+        alts.iter().map(|s| (*s).to_owned()).collect(),
+    )
+}
+
 /// Pick the next interview question (1..=12), or `None` once all 12 have been answered/skipped.
 pub fn next_question_for(
     _idea: &str,
-    _domain: Option<ProjectDomain>,
+    domain: Option<ProjectDomain>,
     answers: &[InterviewAnswer],
 ) -> Option<InterviewQuestion> {
     let idx = answers.len();
@@ -265,14 +335,15 @@ pub fn next_question_for(
         return None;
     }
     let (topic, question, recommended, alts) = QUESTION_BANK[idx];
+    let (recommended, alternatives) = domain_recommendation(domain, idx, (recommended, alts));
     let n = (idx + 1) as u32;
     Some(InterviewQuestion {
         id: format!("Q-{n:02}"),
         index: n,
         topic: topic.to_owned(),
         question: question.to_owned(),
-        recommended: recommended.to_owned(),
-        alternatives: alts.iter().map(|s| (*s).to_owned()).collect(),
+        recommended,
+        alternatives,
     })
 }
 
@@ -632,5 +703,48 @@ mod tests {
         assert_eq!(accepted.revision, 1);
         assert_eq!(st.phase, InterviewPhase::Accepted);
         assert!(st.spec_draft_markdown.as_deref().unwrap().contains("R-01:"));
+    }
+
+    #[test]
+    fn recommended_answers_follow_project_domain() {
+        // Alerts is bank index 2 (third question). Control keeps the stock 3% budget copy;
+        // Finance / Dashboard / Engineering must not.
+        let pad = |n: usize| -> Vec<InterviewAnswer> {
+            (0..n)
+                .map(|i| InterviewAnswer {
+                    q_id: format!("Q-{i:02}"),
+                    topic: "t".into(),
+                    question: "q".into(),
+                    answer: Some("a".into()),
+                    skipped: false,
+                    decision_id: format!("D-{i:03}"),
+                    at: i as i64,
+                })
+                .collect()
+        };
+        let control = next_question_for("x", Some(ProjectDomain::Control), &pad(2)).unwrap();
+        let finance = next_question_for("x", Some(ProjectDomain::Finance), &pad(2)).unwrap();
+        let dashboard = next_question_for("x", Some(ProjectDomain::Dashboard), &pad(2)).unwrap();
+        let engineering =
+            next_question_for("x", Some(ProjectDomain::Engineering), &pad(2)).unwrap();
+
+        assert_eq!(control.topic, "Alerts");
+        assert!(control.recommended.contains("baseline budget"));
+        assert!(finance.recommended.contains("safety buffer") || finance.recommended.contains("overdue"));
+        assert!(!finance.recommended.contains("baseline budget"));
+        assert!(dashboard.recommended.contains("KPI") || dashboard.recommended.contains("refresh"));
+        assert!(!dashboard.recommended.contains("baseline budget"));
+        assert!(engineering.recommended.contains("clash") || engineering.recommended.contains("IFC"));
+        assert!(!engineering.recommended.contains("baseline budget"));
+
+        // Same question index, four distinct recommendations.
+        let set = [
+            control.recommended.clone(),
+            finance.recommended.clone(),
+            dashboard.recommended.clone(),
+            engineering.recommended.clone(),
+        ];
+        let unique: std::collections::BTreeSet<_> = set.iter().collect();
+        assert_eq!(unique.len(), 4);
     }
 }
