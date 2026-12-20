@@ -160,6 +160,32 @@ describe('S35 live project (OD-A2)', () => {
     expect(text()).toContain('Nothing saved in Spekin yet: plan it, or link its folder.');
   });
 
+  it('on Backend with only Frontend tickets, points to Open tickets instead of pretending nothing is saved', async () => {
+    const body = {
+      contracts: [
+        {
+          id: 'C-02',
+          title: 'Users',
+          changed_at: 1,
+          stage: 'frontend',
+          ticket_id: 'T-02',
+          checks: [{ name: 'Renders the users list', kind: 'harness', owner: 'ui' }],
+        },
+      ],
+      evidence: [],
+      matrix: [{ contract: 'C-02', check: 'Renders the users list', status: 'not_run' }],
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })));
+    await draw('/p/p-1/backend', fake([ready]));
+    expect(text()).toContain('No Backend contracts yet');
+    expect(text()).toContain('Tickets for this project were assigned to other stages');
+    expect(text()).not.toContain('Nothing saved in Spekin yet');
+    const emptyOpen = [...container.querySelectorAll('.rea-scard button')].find((b) => b.textContent === 'Open tickets');
+    expect(emptyOpen).toBeTruthy();
+    await click(emptyOpen!);
+    expect(at).toBe('/p/p-1/planning');
+  });
+
   it('draws the S35 header: Cmd+K, increment, spec revision and the EN/ID switch (audit F-19)', async () => {
     await draw('/p/p-1/frontend', fake([ready]));
     const top = container.querySelector('.sp-top')!;

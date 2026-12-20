@@ -327,27 +327,78 @@ export function LiveContractsStage({
             <div className="rea-scard" data-feature="F642">
               <span className="rea-sk">Empty</span>
               <h3>No {meta.label} contracts yet</h3>
-              <p>
-                Contracts are written when you accept a specification or ticket breakdown. Nothing saved in Spekin yet: plan it, or link its
-                folder.
-              </p>
-              <div className="rea-acts">
-                <Btn
-                  label="Open Specification"
-                  sm
-                  cls="ink"
-                  does="Opens Specification to review and accept the spec"
-                  feature="F642"
-                  onClick={() => navigate(base + '/spec')}
-                />
-                <Btn
-                  label="Open Planning"
-                  sm
-                  does="Opens Planning to start or finish the PRD interview"
-                  feature="F642"
-                  onClick={() => navigate(base + '/planning')}
-                />
-              </div>
+              {data.contracts.length > 0 ? (
+                <>
+                  <p>
+                    Tickets for this project were assigned to other stages. Open tickets to reassign a lane to {meta.label}, or accept a new
+                    breakdown.
+                  </p>
+                  <div className="rea-acts">
+                    <Btn
+                      label="Open tickets"
+                      sm
+                      cls="ink"
+                      does="Opens the accepted tickets so you can see which stages have contracts"
+                      feature="F642"
+                      onClick={() => navigate(base + '/planning?artifact=tickets')}
+                    />
+                    <Btn
+                      label="Open Specification"
+                      sm
+                      does="Opens Specification to review the accepted spec"
+                      feature="F642"
+                      onClick={() => navigate(base + '/spec')}
+                    />
+                  </div>
+                </>
+              ) : !project.idea.trim() ? (
+                <>
+                  <p>
+                    Contracts are written when you accept a specification or ticket breakdown. Nothing saved in Spekin yet: plan it, or link
+                    its folder.
+                  </p>
+                  <div className="rea-acts">
+                    <Btn
+                      label="Open Specification"
+                      sm
+                      cls="ink"
+                      does="Opens Specification to review and accept the spec"
+                      feature="F642"
+                      onClick={() => navigate(base + '/spec')}
+                    />
+                    <Btn
+                      label="Open Planning"
+                      sm
+                      does="Opens Planning to start or finish the PRD interview"
+                      feature="F642"
+                      onClick={() => navigate(base + '/planning')}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Contracts for {meta.label} appear after you accept a specification or a ticket breakdown that assigns work here.
+                  </p>
+                  <div className="rea-acts">
+                    <Btn
+                      label="Open Specification"
+                      sm
+                      cls="ink"
+                      does="Opens Specification to review and accept the spec"
+                      feature="F642"
+                      onClick={() => navigate(base + '/spec')}
+                    />
+                    <Btn
+                      label="Open tickets"
+                      sm
+                      does="Opens Planning tickets for this project"
+                      feature="F642"
+                      onClick={() => navigate(base + '/planning?artifact=tickets')}
+                    />
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <>
