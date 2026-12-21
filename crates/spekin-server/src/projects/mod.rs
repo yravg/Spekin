@@ -37,8 +37,8 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::AppState;
 use crate::local::local_only;
+use crate::{AppState, ServerError};
 pub(crate) use refusal::Refusal;
 use store::Created;
 pub(crate) use store::{EngineProjects, ProjectDoc};
@@ -47,6 +47,25 @@ type Answer = Result<Json<Value>, Refusal>;
 
 pub(crate) fn engine_projects(state: &AppState) -> Result<&EngineProjects, Refusal> {
     projects(state)
+}
+
+/// A known native project's on-disk folder, used by the local stage chat. Linked folders are
+/// resolved through `linked::folder_for_stage_chat` instead, never from a client-supplied path.
+pub(crate) fn folder_for_stage_chat(
+    state: &AppState,
+    id: &str,
+) -> Result<Option<std::path::PathBuf>, ServerError> {
+    let Some(store) = state.engine_projects.as_ref() else {
+        return Ok(None);
+    };
+    let record = store.get(id).map_err(|_| {
+        ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "project_lookup_failed",
+            "the project record could not be read",
+        )
+    })?;
+    Ok(record.map(|_| store.folder(id)))
 }
 
 fn projects(state: &AppState) -> Result<&EngineProjects, Refusal> {

@@ -433,6 +433,7 @@ export function DesignWorkArea(
           message: text,
           context: ctxItems.map(([, name]) => name),
           history: priorHistory,
+          allowEdits: false,
         },
         ac.signal,
       );

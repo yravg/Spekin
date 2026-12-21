@@ -279,11 +279,17 @@ fn domain_recommendation(
         // Sign-off (Q-04)
         (Some(ProjectDomain::Finance), 3) => (
             "The owner or finance lead approves payments and write-offs above the set threshold with a short note.",
-            ["No sign-off needed", "Two-step approval (bookkeeper then owner)"],
+            [
+                "No sign-off needed",
+                "Two-step approval (bookkeeper then owner)",
+            ],
         ),
         (Some(ProjectDomain::Dashboard), 3) => (
             "The dashboard owner publishes the weekly snapshot; no further sign-off for read-only viewers.",
-            ["No sign-off needed", "Manager must approve every published snapshot"],
+            [
+                "No sign-off needed",
+                "Manager must approve every published snapshot",
+            ],
         ),
         (Some(ProjectDomain::Engineering), 3) => (
             "The discipline lead signs off IFC packages; the coordinator records the revision.",
@@ -730,11 +736,16 @@ mod tests {
 
         assert_eq!(control.topic, "Alerts");
         assert!(control.recommended.contains("baseline budget"));
-        assert!(finance.recommended.contains("safety buffer") || finance.recommended.contains("overdue"));
+        assert!(
+            finance.recommended.contains("safety buffer")
+                || finance.recommended.contains("overdue")
+        );
         assert!(!finance.recommended.contains("baseline budget"));
         assert!(dashboard.recommended.contains("KPI") || dashboard.recommended.contains("refresh"));
         assert!(!dashboard.recommended.contains("baseline budget"));
-        assert!(engineering.recommended.contains("clash") || engineering.recommended.contains("IFC"));
+        assert!(
+            engineering.recommended.contains("clash") || engineering.recommended.contains("IFC")
+        );
         assert!(!engineering.recommended.contains("baseline budget"));
 
         // Same question index, four distinct recommendations.

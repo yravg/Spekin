@@ -15,6 +15,9 @@ export function Composer(props: {
   onMention?: () => void;
   onOpenModel: () => void;
   onSend: () => void;
+  /** Explicitly grants file-edit capability for the next message only. */
+  editEnabled?: boolean;
+  onToggleEdit?: () => void;
   /** While a run goes on, or with nothing to send. */
   sendDisabled?: boolean | undefined;
   /** Human-readable explanation when Send is disabled (live mode). */
@@ -22,7 +25,7 @@ export function Composer(props: {
   /** Shows `sendReason` visibly below the composer row when Send is blocked by a condition other than an empty draft. */
   showSendReason?: boolean | undefined;
 }) {
-  const { placeholder, draft, model, onDraftChange, onKeyDown, onAttach, onMention, onOpenModel, onSend, sendDisabled, sendReason, showSendReason } = props;
+  const { placeholder, draft, model, onDraftChange, onKeyDown, onAttach, onMention, onOpenModel, onSend, editEnabled, onToggleEdit, sendDisabled, sendReason, showSendReason } = props;
   return (
     <div className="sp-comp">
       <div className="ta ap-ta-wrap">
@@ -71,7 +74,30 @@ export function Composer(props: {
           {model.name}
           <Icon name="chev" size={12} />
         </button>
-        <span className="sp-est" title={model.source === 'Local' ? "Local CLI runs use your agent's own plan — 0 Spekin credits charged" : 'Estimated cost range for this run'}>
+        {onToggleEdit ? (
+          <button
+            type="button"
+            className="sp-chip"
+            aria-label={editEnabled ? 'File edits enabled for next message' : 'Allow file edits for next message'}
+            aria-pressed={editEnabled ?? false}
+            title={editEnabled ? 'This message may edit files in the linked project. The permission resets after sending.' : 'Allow this message to edit files in the linked project.'}
+            data-does="Explicitly allows file edits for the next message only; resets after sending"
+            data-feature="F114"
+            onClick={onToggleEdit}
+          >
+            {editEnabled ? 'Edits on' : 'Allow edits'}
+          </button>
+        ) : null}
+        <span
+          className="sp-est"
+          title={
+            model.source === 'Local'
+              ? model.est === 'can edit'
+                ? "File edits are enabled for this message only. Spekin exposes built-in file tools, not a shell or git workflow, and does not commit, push, or deploy. Local CLI runs use your agent's own plan — 0 Spekin credits charged."
+                : "Read-only until you choose Allow edits. Local CLI runs use your agent's own plan — 0 Spekin credits charged"
+              : 'Estimated cost range for this run'
+          }
+        >
           {model.est}
         </span>
         <button

@@ -1,15 +1,16 @@
-//! Stage chat runner (`POST /api/chat/stage`): answers a Design or stage chat message
-//! through the local Claude CLI on this computer without writing to any project or linked folder.
+//! Stage chat runner (`POST /api/chat/stage`): answers Design or stage chat messages with the local
+//! Claude CLI. File edits require an explicit per-message `allow_edits` choice. The runner exposes
+//! only selected built-in file tools and ignores inherited MCP server configurations.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use axum::{Json, http::StatusCode};
+use axum::{Json, extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 use tokio::time::timeout;
 
-use crate::ServerError;
+use crate::{AppState, ServerError};
 
 const CHAT_TIMEOUT: Duration = Duration::from_secs(90);
 const MAX_MESSAGE_CHARS: usize = 8_000;
@@ -34,6 +35,8 @@ pub(crate) struct StageChatRequest {
     pub context: Vec<String>,
     #[serde(default)]
     pub history: Vec<ChatHistoryTurn>,
+    #[serde(default)]
+    pub allow_edits: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -125,11 +128,16 @@ pub(crate) fn build_prompt(req: &StageChatRequest) -> String {
     }
     out.push_str("\nUser message:\n");
     out.push_str(req.message.trim());
-    out.push_str("\n\nReply directly and concisely in plain Markdown. Do not claim to have edited files on disk.");
+    if req.allow_edits {
+        out.push_str("\n\nYou are working in this project's folder. Answer questions directly. For this turn, the user explicitly enabled file edits. Inspect the relevant project files and make the requested changes in this project folder. Do not read or modify files outside it. Do not run shell commands, create commits, push, or deploy. Reply directly and concisely in plain Markdown, and accurately say which files you changed.");
+    } else {
+        out.push_str("\n\nYou are working in this project's folder in read-only mode. Answer questions directly using the available project file-reading tools. Do not edit or create files. Do not run shell commands, create commits, push, or deploy. Reply directly and concisely in plain Markdown.");
+    }
     out
 }
 
 pub(crate) async fn stage_chat(
+    State(state): State<AppState>,
     Json(req): Json<StageChatRequest>,
 ) -> Result<Json<StageChatResponse>, ServerError> {
     let message = req.message.trim();
@@ -145,6 +153,25 @@ pub(crate) async fn stage_chat(
             format!("Message is too long (maximum {MAX_MESSAGE_CHARS} characters)."),
         ));
     }
+    if req.project_id.trim().is_empty() {
+        return Err(ServerError::bad_request(
+            "project_required",
+            "Open a project before sending a stage chat message.",
+        ));
+    }
+    let folder = match crate::linked::folder_for_stage_chat(&state, req.project_id.trim())? {
+        Some(folder) => folder,
+        None => crate::projects::folder_for_stage_chat(&state, req.project_id.trim())?.ok_or_else(
+            || ServerError::not_found("project_not_found", "The project is not available."),
+        )?,
+    };
+    if !folder.is_dir() {
+        return Err(ServerError::new(
+            StatusCode::CONFLICT,
+            "project_folder_not_found",
+            "The project folder is no longer available on this computer.",
+        ));
+    }
     let bin = resolve_claude_bin().ok_or_else(|| {
         ServerError::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -156,13 +183,28 @@ pub(crate) async fn stage_chat(
     let prompt = build_prompt(&req);
     let started = Instant::now();
     let mut cmd = Command::new(&bin);
-    cmd.current_dir(std::env::temp_dir())
+    let tools = if req.allow_edits {
+        "Read,Edit,Write,Glob,Grep"
+    } else {
+        "Read,Glob,Grep"
+    };
+    let permission_mode = if req.allow_edits {
+        "acceptEdits"
+    } else {
+        "plan"
+    };
+    cmd.current_dir(&folder)
         .arg("-p")
         .arg(&prompt)
         .arg("--output-format")
         .arg("text")
         .arg("--no-session-persistence")
+        .arg("--permission-mode")
+        .arg(permission_mode)
         .arg("--tools")
+        .arg(tools)
+        .arg("--strict-mcp-config")
+        .arg("--setting-sources")
         .arg("")
         .kill_on_drop(true);
 
@@ -235,6 +277,7 @@ mod tests {
                 role: "user".into(),
                 text: "Earlier question".into(),
             }],
+            allow_edits: false,
         };
         let prompt = build_prompt(&req);
         assert!(prompt.contains("Bakau Permits"));

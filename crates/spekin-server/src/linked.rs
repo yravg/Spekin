@@ -1080,9 +1080,14 @@ pub(crate) async fn pick() -> Result<Json<FolderPick>, ServerError> {
     }))
 }
 
-pub(crate) fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> {
+pub(crate) fn folder_for_stage_chat(
+    s: &AppState,
+    id: &str,
+) -> Result<Option<PathBuf>, ServerError> {
     let store = registry(s)?;
-    let link = load(&store, id)?;
+    let Some(link) = store.get::<LinkedProject>(id).map_err(map_store_error)? else {
+        return Ok(None);
+    };
     let folder = PathBuf::from(&link.path);
     if !folder.is_dir() {
         return Err(ServerError::new(
@@ -1091,7 +1096,12 @@ pub(crate) fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> 
             format!("the folder `{}` is no longer on this computer", link.path),
         ));
     }
-    Ok(folder)
+    Ok(Some(folder))
+}
+
+pub(crate) fn folder_of(s: &AppState, id: &str) -> Result<PathBuf, ServerError> {
+    folder_for_stage_chat(s, id)?
+        .ok_or_else(|| ServerError::not_found("link_not_found", format!("no link called `{id}`")))
 }
 
 /// Check that a linked folder record exists (even if its folder on disk is currently missing).

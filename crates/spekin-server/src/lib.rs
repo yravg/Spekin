@@ -907,7 +907,13 @@ pub fn router(state: AppState) -> Router {
                 .patch(linked::update)
                 .delete(linked::remove),
         )
-        .route("/api/chat/stage", post(chat::stage_chat))
+        .route(
+            "/api/chat/stage",
+            post(chat::stage_chat).route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                local::local_only,
+            )),
+        )
         .route("/api/links/{id}/files", get(linked::files))
         .route("/api/links/{id}/content", get(linked::content))
         .route("/api/links/{id}/raw/{*path}", get(linked::raw))
