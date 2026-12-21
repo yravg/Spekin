@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetThumb, BoardThumb, Thumb } from '../ui/Thumb';
 import { BoardsPart, ModulesPart } from './StageParts';
+import { StageAbout } from './StageMain';
 import { StageLayout, type StageLayoutContext } from './StageLayout';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -483,5 +484,37 @@ describe('BoardsPart content thumbnails', () => {
     expect(onLink).toHaveBeenCalledTimes(1);
     await act(async () => filesBtn.click());
     expect(onShowFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('About copy names stage files instead of Nothing written when files exist', async () => {
+    const context: StageLayoutContext = {
+      kind: 'native',
+      source: { kind: 'native', path: null, branch: 'No git' },
+      stage: 'design',
+      stageName: 'Design',
+      view: {
+        id: 'proj-about-files',
+        name: 'About files',
+        path: '',
+        present: true,
+        currentStage: 'design',
+        git: null,
+        stages: [{ id: 'design', name: 'Design', files: ['design/a.dc.html', 'design/b.dc.html'], summary: '' }],
+        tasks: [],
+        site: { status: '', overridden: false, responseMs: 0, url: '', checked: 0 },
+        lastPush: null,
+        releases: [],
+      },
+      reader: null,
+      openFiles: () => undefined,
+      openFile: () => undefined,
+    };
+    const el = await draw(
+      <StageLayout screen="S67" context={context} top={null} stageBar={null}>
+        <StageAbout />
+      </StageLayout>,
+    );
+    expect(el.textContent).toContain('No summary yet for Design. 2 stage files are listed below.');
+    expect(el.textContent).not.toContain('Nothing written yet for Design');
   });
 });

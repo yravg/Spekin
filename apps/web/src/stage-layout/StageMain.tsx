@@ -87,13 +87,17 @@ export function AboutStage({
 export function StageAbout() {
   const layout = useStageLayout();
   if (!layout) return null;
-  return (
-    <AboutStage
-      name={layout.stageName}
-      summary={layout.view?.stages.find((st) => st.id === layout.stage)?.summary ?? ''}
-      empty={'Nothing written yet for ' + layout.stageName + '. The chat and the files of this stage are below.'}
-    />
-  );
+  const stageFiles = layout.view?.stages.find((st) => st.id === layout.stage)?.files ?? [];
+  const empty =
+    stageFiles.length > 0
+      ? 'No summary yet for ' +
+        layout.stageName +
+        '. ' +
+        stageFiles.length +
+        (stageFiles.length === 1 ? ' stage file is' : ' stage files are') +
+        ' listed below.'
+      : 'Nothing written yet for ' + layout.stageName + '. The chat and the files of this stage are below.';
+  return <AboutStage name={layout.stageName} summary={layout.view?.stages.find((st) => st.id === layout.stage)?.summary ?? ''} empty={empty} />;
 }
 
 /** F718 one Readiness inspector for every project: the stage checklist, stage files, task progress, branch, uncommitted, then F719. */
