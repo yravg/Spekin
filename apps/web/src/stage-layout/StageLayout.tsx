@@ -2,8 +2,9 @@
 // demo's S35 shell (shell/ProjectShell.tsx). Top bar, StageBar 01-08, then the body: chat column on the
 // left, artifact tabs with Files and the document viewer in the centre, the Readiness inspector on the
 // right. The demo, a native live project and a linked folder are thin adapters that fill it.
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { StageId } from '../data/source';
+import { publishStagePalette } from '../workspace/stage-palette';
 import type { StageKind, StageReader, StageSourceInfo, StageView } from './stage-data';
 
 /** Native 02 Specification review state for PRD-interview projects. */
@@ -68,6 +69,17 @@ export function StageLayout({
   children: ReactNode;
   rootAttrs?: Record<string, string | undefined>;
 }) {
+  useEffect(() => {
+    publishStagePalette({
+      kind: context.kind,
+      stage: context.stage,
+      stageName: context.stageName,
+      view: context.view,
+      reader: context.reader,
+    });
+    return () => publishStagePalette(null);
+  }, [context.kind, context.stage, context.stageName, context.view, context.reader]);
+
   return (
     <Ctx.Provider value={context}>
       <div className="ap-root" data-screen={screen} data-panel={panel ?? undefined} data-source={context.kind} {...rootAttrs}>

@@ -1,21 +1,33 @@
 // Command palette (yravg canvas board standard; Milestonium app/src/ui/Palette.jsx as the reference).
 // Cmd+K (macOS) or Ctrl+K opens it from any page; Esc closes it and returns focus. It lists every screen by number,
-// name and keywords (screens.ts), plus commands and projects. Opening a screen adds r=<number> to the link, so a
-// reload or a shared link reopens it, and the tab title carries the number.
+// name and keywords (screens.ts), plus stage-wide deep jumps (stages 01-08, sub-artifacts, requirements R-xx,
+// contracts C-xx, tickets T-xx, Living Vision Sync S90-S93, boards and files), commands and projects.
+// Opening a screen adds r=<number> to the link, so a reload or a shared link reopens it, and the tab title carries the number.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import type { BreakdownView, ContractsResponse, LinkedEntry } from '@spekin/contracts';
 import { useSession } from '../auth/scope';
+import { fetchBreakdown, fetchContracts, fetchLinks } from '../data/api';
 import { liveProjects, type LiveProject } from '../data/live';
-import { dataMode, SAMPLE_PROJECT_ID } from '../data/source';
+import { dataMode, isDemoProjectId, REAL_SAMPLE_PROJECT_ID, SAMPLE_PROJECT_ID } from '../data/source';
 import { SPEKIN_ALL_PROJECTS, SPEKIN_HOME } from '../home-path';
+import { cleanFiles } from '../linked/linked-helpers';
 import { IntakeIcon } from '../projects/IntakeIcon';
 import { Icon } from '../ui/Icon';
-import { GROUP_LABEL, groupPalette, isPaletteKey, pushRecent, rankPalette, type PaletteEntry } from './palette-order';
-import { useWins, wins } from './win-store';
-import { FloatingWindows } from './FloatingWindows';
-import { liveTarget, SCREENS, screenByNumber, screenNumber, screenPath, withScreenParam } from './screens';
 import { DemoBadge, isDemoPath } from './DemoBadge';
+import { FloatingWindows } from './FloatingWindows';
+import { GROUP_LABEL, groupPalette, isPaletteKey, pushRecent, rankPalette, type PaletteEntry } from './palette-order';
+import { liveTarget, SCREENS, screenByNumber, screenNumber, screenPath, withScreenParam } from './screens';
+import {
+  buildStageJumpTargets,
+  extractSpecRequirements,
+  PALETTE_SCOPES,
+  useStagePalette,
+  type PaletteScope,
+  type ParsedRequirement,
+} from './stage-palette';
+import { useWins, wins } from './win-store';
 
 const RECENT_KEY = 'spk.palette.recent';
 const readList = (key: string): string[] => {
@@ -36,23 +48,51 @@ const writeList = (key: string, v: string[]) => {
 
 /** Sample S27 Projects home draws its own Cmd+K switcher (F128); it keeps the key there. */
 const ownsKey = (live: boolean, path: string) => !live && ['/', '/projects', '/welcome'].includes(path);
-const projectInPath = (path: string) => /^\/p\/([^/]+)/.exec(path)?.[1] ?? null;
+const projectInPath = (path: string) => /^\/p\/([^/?]+)/.exec(path)?.[1] ?? null;
+const linkInPath = (path: string) => /^\/l\/([^/?]+)/.exec(path)?.[1] ?? null;
 
 interface Target {
   entry: PaletteEntry;
   to?: string;
   action?: () => void;
+  scope: Exclude<PaletteScope, 'all'>;
 }
 
-export function CommandPalette({ onClose, live, current }: { onClose: () => void; live: boolean; current: string }) {
+export function CommandPalette({
+  onClose,
+  live,
+  current,
+  search = '',
+}: {
+  onClose: () => void;
+  live: boolean;
+  current: string;
+  search?: string;
+}) {
   const navigate = useNavigate();
   const session = useSession();
+  const stageSnapshot = useStagePalette();
   const [q, setQ] = useState('');
+  const [scope, setScope] = useState<PaletteScope>('all');
   const [sel, setSel] = useState(0);
   const favs = useWins().favs;
   const [recent, setRecent] = useState(() => readList(RECENT_KEY));
   const [mine, setMine] = useState<LiveProject[]>([]);
+  const [links, setLinks] = useState<LinkedEntry[]>([]);
+  const [liveContracts, setLiveContracts] = useState<ContractsResponse | null>(null);
+  const [liveBreakdown, setLiveBreakdown] = useState<BreakdownView | null>(null);
+  const [parsedReqs, setParsedReqs] = useState<ParsedRequirement[]>([]);
+  const [specFilePath, setSpecFilePath] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+
+  const rawProject = projectInPath(current);
+  const rawLink = linkInPath(current);
+  const hereProject = rawProject ? decodeURIComponent(rawProject) : null;
+  const hereLink = rawLink ? decodeURIComponent(rawLink) : null;
+  const demo = Boolean(hereProject && (hereProject === SAMPLE_PROJECT_ID || isDemoProjectId(hereProject)));
+  const isNativeLiveProject = Boolean(
+    live && hereProject && !demo && hereProject !== REAL_SAMPLE_PROJECT_ID,
+  );
 
   useEffect(() => {
     input.current?.focus();
@@ -62,45 +102,181 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
       .list()
       .then((l) => on && setMine(l.live))
       .catch(() => undefined);
+    fetchLinks()
+      .then((rows) => on && setLinks(rows))
+      .catch(() => undefined);
     return () => {
       on = false;
     };
   }, [live]);
 
-  const here = projectInPath(current);
-  const project = here && here !== SAMPLE_PROJECT_ID ? decodeURIComponent(here) : (mine[0]?.id ?? null);
-  const demo = here === SAMPLE_PROJECT_ID;
+  useEffect(() => {
+    if (!isNativeLiveProject || !hereProject) {
+      setLiveContracts(null);
+      setLiveBreakdown(null);
+      return;
+    }
+    let on = true;
+    fetchContracts(hereProject)
+      .then((res) => on && setLiveContracts(res))
+      .catch(() => undefined);
+    fetchBreakdown(hereProject)
+      .then((res) => on && setLiveBreakdown(res))
+      .catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [isNativeLiveProject, hereProject]);
+
+  // Parse R-xx requirement headings from the active project's Specification / PRD file when StageLayout provides a reader.
+  useEffect(() => {
+    const view = stageSnapshot?.view;
+    const reader = stageSnapshot?.reader;
+    const ownerId = hereLink ?? hereProject;
+    if (!view || !reader || !ownerId) {
+      setParsedReqs([]);
+      setSpecFilePath(null);
+      return;
+    }
+    const specFiles = cleanFiles(view.stages.find((s) => s.id === 'spec')?.files ?? []);
+    const planFiles = cleanFiles(view.stages.find((s) => s.id === 'planning')?.files ?? []);
+    const candidate =
+      specFiles.find((f) => /(^|\/)(spec|PRD)\.md$/i.test(f)) ??
+      specFiles.find((f) => /\.md$/i.test(f)) ??
+      planFiles.find((f) => /(^|\/)(prd|PRD)\.md$/i.test(f)) ??
+      null;
+    if (!candidate) {
+      setParsedReqs([]);
+      setSpecFilePath(null);
+      return;
+    }
+    let on = true;
+    reader
+      .content(view.id || ownerId, candidate)
+      .then((doc) => {
+        if (!on) return;
+        setSpecFilePath(candidate);
+        setParsedReqs(extractSpecRequirements(doc.content));
+      })
+      .catch(() => {
+        if (!on) return;
+        setParsedReqs([]);
+        setSpecFilePath(null);
+      });
+    return () => {
+      on = false;
+    };
+  }, [stageSnapshot?.view, stageSnapshot?.reader, hereLink, hereProject]);
+
+  const project = hereProject && !demo ? hereProject : (mine[0]?.id ?? null);
+  const inProject = Boolean(hereProject || hereLink);
+
+  const stageTargets = useMemo(
+    () =>
+      buildStageJumpTargets({
+        projectId: hereProject,
+        linkId: hereLink,
+        search,
+        live,
+        snapshot: stageSnapshot,
+        parsedReqs,
+        specFilePath,
+        liveContracts,
+        liveBreakdown,
+      }),
+    [hereProject, hereLink, search, live, stageSnapshot, parsedReqs, specFilePath, liveContracts, liveBreakdown],
+  );
 
   const targets = useMemo(() => {
     const t: Target[] = [];
     for (const s of SCREENS) {
-      const to = screenPath(s, { live, project, demo });
+      const ctxProject = !s.live && !project && hereProject ? hereProject : project;
+      const to = screenPath(s, { live, project: ctxProject, demo });
       const as = liveTarget(s, { live, demo });
-      if (to) t.push({ entry: { id: 'scr:' + s.n, kind: 'screen', n: s.n, label: s.name, kw: s.kw, fav: favs.includes(s.n), sub: s.live || as !== s ? 'your project' : undefined }, to: withScreenParam(to, as.n) });
+      if (to) {
+        t.push({
+          scope: 'screens',
+          entry: {
+            id: 'scr:' + s.n,
+            kind: 'screen',
+            n: s.n,
+            label: s.name,
+            kw: s.kw,
+            fav: favs.includes(s.n),
+            sub: s.live || as !== s ? 'your project' : undefined,
+          },
+          to: withScreenParam(to, as.n),
+        });
+      }
     }
-    t.push({ entry: { id: 'cmd:home', kind: 'command', label: 'Go to Projects home', kw: 'start home' }, to: SPEKIN_HOME });
-    t.push({ entry: { id: 'cmd:all', kind: 'command', label: 'Show all projects', kw: 'list projects' }, to: SPEKIN_ALL_PROJECTS });
-    t.push({ entry: { id: 'cmd:new', kind: 'command', label: 'New project', kw: 'create start idea' }, to: SPEKIN_HOME });
-    t.push({ entry: { id: 'prj:' + SAMPLE_PROJECT_ID, kind: 'project', label: 'Meranti Yard', sub: 'Demo project', kw: 'demo sample' }, to: '/p/' + SAMPLE_PROJECT_ID + '/design' });
-    for (const p of mine) t.push({ entry: { id: 'prj:' + p.id, kind: 'project', label: p.name, sub: p.idea || 'Your project' }, to: '/p/' + encodeURIComponent(p.id) + '/planning' });
+    for (const st of stageTargets) {
+      t.push({
+        scope: st.itemScope,
+        entry: st.entry,
+        to: st.to,
+      });
+    }
+    t.push({ scope: 'screens', entry: { id: 'cmd:home', kind: 'command', label: 'Go to Projects home', kw: 'start home' }, to: SPEKIN_HOME });
+    t.push({ scope: 'projects', entry: { id: 'cmd:all', kind: 'command', label: 'Show all projects', kw: 'list projects' }, to: SPEKIN_ALL_PROJECTS });
+    t.push({ scope: 'projects', entry: { id: 'cmd:new', kind: 'command', label: 'New project', kw: 'create start idea' }, to: SPEKIN_HOME });
+    t.push({
+      scope: 'projects',
+      entry: { id: 'prj:' + SAMPLE_PROJECT_ID, kind: 'project', label: 'Meranti Yard', sub: 'Demo project', kw: 'demo sample' },
+      to: '/p/' + SAMPLE_PROJECT_ID + '/design',
+    });
+    for (const p of mine) {
+      t.push({
+        scope: 'projects',
+        entry: { id: 'prj:' + p.id, kind: 'project', label: p.name, sub: p.idea || 'Your project', kw: 'project native live' },
+        to: '/p/' + encodeURIComponent(p.id) + '/planning',
+      });
+    }
+    for (const row of links) {
+      const l = row.link;
+      t.push({
+        scope: 'projects',
+        entry: {
+          id: 'lnk:' + l.id,
+          kind: 'project',
+          label: l.name,
+          sub: row.present ? 'Linked folder · ' + l.path : 'Linked folder · Folder not found',
+          kw: 'linked folder repo ' + l.id + ' ' + l.name.toLowerCase(),
+        },
+        to: '/l/' + encodeURIComponent(l.id),
+      });
+    }
     const usageAt = live && project ? '/p/' + encodeURIComponent(project) + '/usage' : '/p/' + SAMPLE_PROJECT_ID + '/usage?section=models';
-    t.push({ entry: { id: 'set:usage', kind: 'setting', label: 'Models and usage', kw: 'settings models agents credits api key' }, to: usageAt });
+    t.push({
+      scope: 'screens',
+      entry: { id: 'set:usage', kind: 'setting', label: 'Models and usage', kw: 'settings models agents credits api key' },
+      to: usageAt,
+    });
     if (live) {
-      t.push({ entry: { id: 'set:workspace', kind: 'setting', label: 'Workspace settings', kw: 'settings provider api key local endpoint handoff storage' }, to: '/settings' });
+      t.push({
+        scope: 'screens',
+        entry: { id: 'set:workspace', kind: 'setting', label: 'Workspace settings', kw: 'settings provider api key local endpoint handoff storage' },
+        to: '/settings',
+      });
     }
     if (!session.local && session.signedIn) {
       t.push({
+        scope: 'screens',
         entry: { id: 'cmd:sign-out', kind: 'command', label: 'Sign out', sub: session.email ?? 'End session on this device', kw: 'logout sign out signout exit account' },
         action: () => void session.signOut(),
       });
     }
     return t;
-  }, [demo, favs, live, mine, project, session]);
+  }, [demo, favs, hereProject, links, live, mine, project, session, stageTargets]);
+
+  const scopedTargets = useMemo(
+    () => (scope === 'all' ? targets : targets.filter((t) => t.scope === scope)),
+    [scope, targets],
+  );
 
   const exact = screenNumber(q);
-  const exactId = exact && targets.some((t) => t.entry.id === 'scr:' + exact) ? 'scr:' + exact : null;
+  const exactId = scope === 'all' && exact && targets.some((t) => t.entry.id === 'scr:' + exact) ? 'scr:' + exact : null;
   const ranked = rankPalette(
-    targets.map((t) => t.entry),
+    scopedTargets.map((t) => t.entry),
     exactId ? '' : q,
     recent,
     exactId,
@@ -108,7 +284,7 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
   const shown = exactId ? ranked.filter((e) => e.id === exactId) : ranked;
   const groups = groupPalette(shown, recent, exactId);
   const flat = groups.flatMap(([, es]) => es);
-  const active = flat[Math.min(sel, flat.length - 1)];
+  const active = flat[Math.min(sel, Math.max(0, flat.length - 1))];
 
   // Enter opens the page; Shift+Enter opens a screen in a Floating window over this one (S58, F622).
   const run = useCallback(
@@ -131,11 +307,23 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
   );
   const star = (n: string) => wins.toggleFav(n);
 
+  const visibleScopes = useMemo(() => {
+    if (!inProject) return [];
+    const hasFiles = targets.some((t) => t.scope === 'files');
+    return PALETTE_SCOPES.filter((s) => s.id !== 'files' || hasFiles);
+  }, [inProject, targets]);
+
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const d = e.key === 'ArrowDown' ? 1 : -1;
       setSel((s) => (flat.length ? (Math.min(s, flat.length - 1) + d + flat.length) % flat.length : 0));
+    } else if (e.key === 'Tab' && visibleScopes.length > 1) {
+      e.preventDefault();
+      const idx = visibleScopes.findIndex((s) => s.id === scope);
+      const nextIdx = (idx + (e.shiftKey ? -1 : 1) + visibleScopes.length) % visibleScopes.length;
+      setScope(visibleScopes[nextIdx]!.id);
+      setSel(0);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       run(active, e.shiftKey);
@@ -158,8 +346,12 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
             aria-expanded="true"
             aria-controls="spk-pal-list"
             aria-activedescendant={active ? 'spk-pi-' + flat.indexOf(active) : undefined}
-            aria-label="Find a screen by number, name or keyword, a command or a project"
-            placeholder="Type a screen number (S05), a name or a keyword"
+            aria-label="Find a stage, requirement, contract, ticket, file, screen or project"
+            placeholder={
+              inProject
+                ? 'Jump to stage (01-08), R-01, C-01, T-05, file, S90 or project…'
+                : 'Type a screen number (S05), a name or a keyword'
+            }
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -170,8 +362,33 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
           <span className="sp-fill" />
           <span className="int-k">esc</span>
         </div>
+        {visibleScopes.length > 0 ? (
+          <div className="spk-pal-scopes" role="tablist" aria-label="Jump scope">
+            {visibleScopes.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={scope === s.id}
+                className={'spk-pal-scope' + (scope === s.id ? ' on' : '')}
+                data-does={'Filters command palette results to ' + s.label}
+                onClick={() => {
+                  setScope(s.id);
+                  setSel(0);
+                  input.current?.focus();
+                }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="spk-pal-list" id="spk-pal-list" role="listbox" aria-label="Results">
-          {groups.length === 0 ? <p className="spk-pal-none">Nothing matches. Try a screen number such as S05, or a word such as pitch.</p> : null}
+          {groups.length === 0 ? (
+            <p className="spk-pal-none">
+              Nothing matches. Try a stage (01–08), an ID (R-01, C-01, T-05, S90), a file name or a keyword.
+            </p>
+          ) : null}
           {groups.map(([g, es]) => (
             <div key={g} role="group" aria-label={GROUP_LABEL[g]}>
               <div className="int-pg">{GROUP_LABEL[g]}</div>
@@ -218,6 +435,11 @@ export function CommandPalette({ onClose, live, current }: { onClose: () => void
           <span>
             <span className="int-k">↑↓</span> move
           </span>
+          {visibleScopes.length > 0 ? (
+            <span>
+              <span className="int-k">⇥</span> scope
+            </span>
+          ) : null}
           <span>
             <span className="int-k">↵</span> open
           </span>
@@ -307,7 +529,7 @@ export function AppFrame() {
       {createPortal(
         <>
           <FloatingWindows />
-          {open ? <CommandPalette onClose={close} live={live} current={path} /> : null}
+          {open ? <CommandPalette onClose={close} live={live} current={path} search={location.search} /> : null}
         </>,
         host ?? document.body,
       )}

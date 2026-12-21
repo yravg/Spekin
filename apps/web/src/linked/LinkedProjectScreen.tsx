@@ -7,6 +7,7 @@ import { SPEKIN_ALL_PROJECTS } from '../home-path';
 import { NavMark } from '../shell/NavMark';
 import { Icon, type IconName } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
+import { openPalette } from '../workspace/Palette';
 import { ScreenChip } from '../workspace/ScreenChip';
 
 const STAGE_IDS: readonly string[] = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'];
@@ -47,9 +48,6 @@ const day = (ms: number) =>
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function openPalette() {
-  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true, cancelable: true }));
-}
 
 function Btn(props: {
   label: string;
