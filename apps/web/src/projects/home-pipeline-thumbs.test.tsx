@@ -58,6 +58,16 @@ describe('Home S65-S72 pipeline strip & project thumbnails', () => {
     expect(segs[2]?.getAttribute('aria-label')).toBe('S67 Design — In progress');
   });
 
+  it('does not say Not started for the whole card when some stages are already ready', async () => {
+    const marks = STAGE_NAMES.map((name, i) => ({
+      name,
+      tone: [0, 1, 3, 5, 6].includes(i) ? ('ok' as const) : ('ring' as const),
+    }));
+    const el = await draw(<StageProgress marks={marks} />);
+    expect(el.querySelector('.int-cm em')?.textContent).toBe('5 of 8 ready · Design not started');
+    expect(el.querySelector('.int-cm em')?.textContent).not.toContain('ready · Not started');
+  });
+
   it('pickProjectCapture prefers design screen captures, falls back to .dc.html boards, or returns null', () => {
     const imgCap = pickProjectCapture('padelkita', [
       { id: 'planning', files: ['docs/plan.md'] },

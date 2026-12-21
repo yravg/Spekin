@@ -37,6 +37,10 @@ export function readinessSummary(marks: StageMark[]): string {
   if (attention) {
     return `${ready} of ${marks.length} ready · ${attention.name} ${STAGE_STATUS_TEXT[attention.tone].toLowerCase()}`;
   }
+  const next = marks.find((m) => m.tone === 'ring');
+  if (next && ready > 0) {
+    return `${ready} of ${marks.length} ready · ${next.name} not started`;
+  }
   return `${ready} of ${marks.length} ready · Not started`;
 }
 
