@@ -1,6 +1,6 @@
 # Linked Design chat writable lane
 
-**Status:** done, not merged or deployed. Branch `feat/design-chat-writable`.
+**Status:** done, PR #201 open for owner review; not merged or deployed. Branch `feat/design-chat-writable`.
 
 ## Shipped in this lane
 - The linked Design chat now defaults to read-only and has an explicit `Allow edits` button for one message; permission resets after each send.
@@ -14,5 +14,5 @@
 - Detailed evidence and caveats: `docs/handoff/s67-editable-design-chat.md`.
 
 ## Next step / not checked
-- The feature branch is rebased on current `origin/main`; push it and open a PR for owner review. Do not merge or deploy before review.
+- PR #201 is open for owner review. Do not merge or deploy before review.
 - No authenticated real-Claude run or live browser/deployment proof was performed.

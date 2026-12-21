@@ -1,6 +1,6 @@
 # S67 Design chat can edit project files
 
-**Status:** Implemented in `feat/design-chat-writable`; final verification is being rerun after the security review. Not merged or deployed.
+**Status:** Implemented and verified in `feat/design-chat-writable`; PR #201 is open for owner review. Not merged or deployed.
 
 ## Behavior
 
