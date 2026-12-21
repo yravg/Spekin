@@ -57,6 +57,8 @@ tools/app/install-mac.sh    # owner's Mac: keep the real app (npm run app) alway
 tools/app/deploy-live.sh    # owner's Mac: pin the live checkout at origin/main and restart the built app (npm run app -- --prod); --if-new, --status. After every owner-authorized push to origin/main, run this immediately and verify deployed SHA + HTTP 200; the 5-minute watcher is fallback only.
 tools/app/tsnode-mac.sh     # owner's Mac: https://spekin.tail314bf8.ts.net/ (userspace tailscaled com.yravg.tsnode.spekin -> :5173, Funnel on like Clausarium, owner 9 Dec; --tailnet-only); hub card in ~/.hermes/scripts/hub_build.py. docs/handoff/tailscale-preview.md
 npm run people -- add <email>   # per-person sign-in (Clausarium's method): e-mail + passcode form on every other device; $SPEKIN_DATA/people.json (0600, never in git); reset|set|disable|enable|remove|list
+npm run api -- token-check      # non-interactive agent API client (reads $SPEKIN_DATA/tailnet-token itself, never prints it): status|projects|stages|links|token-check|call|deploy-status
+npm run deploy:app -- list      # generalized per-app autodeploy driven by $SPEKIN_DATA/links/<id>.json: list|status|plan|deploy|stop|logs
 npm run canvas:serve       # boards http://127.0.0.1:5180
 npm run gate               # rules, design/fixture sync, board lint, types, tests, build, Rust fmt/clippy/test, contracts
 npm run gate:od:fixture    # OD-B1: the API groups ported to Rust (tools/parity/ported.json) against the engine's recorded answers, with fake agent CLIs; CI runs it
@@ -65,6 +67,33 @@ npm run canvas:build       # lead only: rebuild boards from the generators (SPK_
 npm run canvas:states      # lead only: rewrite canvas-states.json after a board change
 npm run sync:design && npm run sync:fixtures   # lead only: copy the canvas CSS, icons and sample into the app and fixtures
 ```
+
+## Agent API & autodeploy
+
+Any agent (Gemini, Claude Code, Cursor, Hermes, Orca) can operate the local Spekin API and manage per-app deployments using the repo's own Node.js tools in `tools/app/` (no Python, no manual token handling). See `tools/README.md` for full reference.
+
+### Non-interactive agent API (`tools/app/agent-api.mjs`)
+
+- **Auth model:** the install-level machine credential lives in `$SPEKIN_DATA/tailnet-token` (default `~/.spekin/tailnet-token`, mode `0600`, 43-char base64url). The wrapper reads it directly and sends `Authorization: Bearer <token>` on `/api/*` routes — it never prints or echoes the token value.
+- **Verified probe rule:** anonymous callers on `/api/*` over the tailnet receive HTTP `401 {"error":"signed_out"}`; the install token receives HTTP `200`. `/api/people/session` is the human e-mail + code flow and rejects the machine token, so `token-check` probes `GET /api/links` instead.
+- **Commands** (via `npm run api -- <cmd>`, `tools/app/agent-api.sh <cmd>`, or `node tools/app/agent-api.mjs <cmd>`):
+  - `status` — server `/api/health` plus checkout `HEAD`.
+  - `projects` — compact list of project slots (`id`, `name`, `product`, `stage`).
+  - `stages <id|name>` — stage detail for one project.
+  - `links` — linked app repositories (`$SPEKIN_DATA/links/*.json` mirror).
+  - `token-check` — verifies the install token is accepted (`YES`/`NO` only).
+  - `call METHOD PATH [JSON]` — generic authenticated API request.
+  - `deploy-status` — read-only wrapper around `tools/app/deploy-live.sh --status`.
+- **Env overrides:** `SPEKIN_TOKEN`, `SPEKIN_TAILNET_TOKEN_FILE`, `SPEKIN_API` (default `http://127.0.0.1:5173`), `SPEKIN_DATA` (default `~/.spekin`), `SPEKIN_REPO`.
+
+### Per-app autodeploy (`tools/app/deploy-app.mjs`)
+
+Spekin's own platform lifecycle (`tools/app/deploy-live.sh` + `install-mac.sh`) is **owner-only** (workers may only run `deploy-live.sh --status`). Linked project apps (e.g. `padelkita`, `milestonium`, `yravgsolvarium`) are managed independently via `npm run deploy:app -- <cmd>` (or `tools/app/deploy-app.sh`), driven by `$SPEKIN_DATA/links/<id>.json`:
+
+- **Source pinning:** pins `origin/main` (detached HEAD, refusing uncommitted tracked changes) when an `origin` remote exists; pins local `HEAD` for local-only git repos; serves in place for plain folders.
+- **Stable per-app ports & anti-hijack:** allocates a stable port in `5300..5999` (never touching Spekin platform ports `5173`, `8787`, `5180`, `8790`, `8791`), records it in `$SPEKIN_DATA/links/<id>.json` (`autodeploy.port`) and `~/.local/share/spekin/deploys/ports.json`, and refuses any `--port` already owned by another linked app.
+- **Restart-safe supervision & logs:** installs a per-app macOS `launchd` agent (`com.yravg.spekin.deployed.<id>`, `KeepAlive: true`), optional 5-minute watcher (`--watch`, `com.yravg.spekin.deployed.<id>.watch` running `--if-new`), health-checks `http://127.0.0.1:<port><healthPath>`, and logs stdout/stderr and deploy audit lines to `~/.local/share/spekin/deploys/<id>.log`.
+- **Commands:** `list`, `status <id>`, `plan <id> [--port N]` (read-only dry-run), `deploy <id> [--port N] [--if-new] [--watch] [--build CMD] [--start CMD] [--health PATH]`, `stop <id>`, `logs <id> [--lines N]`.
 
 ## House rules
 
