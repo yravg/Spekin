@@ -29,7 +29,7 @@
     "people": "node tools/app/people.mjs",
     "api": "node tools/app/agent-api.mjs",
     "deploy:app": "node tools/app/deploy-app.mjs",
-    "gate": "npm run check:rules && node --test tools/checks/licences.test.mjs tools/app/lib.test.mjs tools/app/tailnet.test.mjs tools/app/people.test.mjs tools/app/agent-api.test.mjs tools/app/deploy-app.test.mjs tools/e2e/local-only.test.mjs && node tools/checks/licences.mjs --check && npm run check:sync && npm run canvas:lint && npm run typecheck && npm test && npm run build && npm run rust:check && npm run check:contracts",
+    "gate": "npm run check:rules && node --test tools/checks/licences.test.mjs tools/app/lib.test.mjs tools/app/tailnet.test.mjs tools/app/people.test.mjs tools/app/agent-api.test.mjs tools/app/deploy-app.test.mjs tools/checks/chunk-budget.test.mjs tools/e2e/local-only.test.mjs && node tools/checks/licences.mjs --check && npm run check:sync && npm run canvas:lint && npm run typecheck && npm test && npm run build && node tools/checks/chunk-budget.mjs && npm run rust:check && npm run check:contracts",
     "preview": "npm run preview -w @spekin/web",
     "canvas:states": "node tools/canvas/lint-all.mjs --write",
     "server": "cargo run -p spekin-server",

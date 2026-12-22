@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { Suspense, lazy, useState, type ReactElement } from 'react';
 import { createBrowserRouter, Navigate, useParams, useSearchParams, type RouteObject } from 'react-router';
 import { ProjectShell } from './shell/ProjectShell';
 import { ProjectsHome } from './projects/ProjectsHome';
@@ -21,11 +21,25 @@ import { useScope } from './auth/scope';
 import { ShareRoute } from './shell/ShareRoute';
 import { WorkspaceSettingsScreen } from './settings/WorkspaceSettingsScreen';
 import { liveSettings, sampleSettings } from './data/settings';
-import { LivingVisionScreen } from './vision/LivingVisionScreen';
-import { AiPlanningSkillsScreen } from './enterprise/AiPlanningSkillsScreen';
-import { WorktreeGateScreen } from './enterprise/WorktreeGateScreen';
-import { EnterpriseGovernanceScreen } from './enterprise/EnterpriseGovernanceScreen';
-import { EnterpriseBillingLegalScreen } from './enterprise/EnterpriseBillingLegalScreen';
+const LivingVisionScreen = lazy(() =>
+  import('./vision/LivingVisionScreen').then((m) => ({ default: m.LivingVisionScreen })),
+);
+const AiPlanningSkillsScreen = lazy(() =>
+  import('./enterprise/AiPlanningSkillsScreen').then((m) => ({ default: m.AiPlanningSkillsScreen })),
+);
+const WorktreeGateScreen = lazy(() =>
+  import('./enterprise/WorktreeGateScreen').then((m) => ({ default: m.WorktreeGateScreen })),
+);
+const EnterpriseGovernanceScreen = lazy(() =>
+  import('./enterprise/EnterpriseGovernanceScreen').then((m) => ({ default: m.EnterpriseGovernanceScreen })),
+);
+const EnterpriseBillingLegalScreen = lazy(() =>
+  import('./enterprise/EnterpriseBillingLegalScreen').then((m) => ({ default: m.EnterpriseBillingLegalScreen })),
+);
+
+function LazyScreen({ screen, children }: { screen: string; children: ReactElement }) {
+  return <Suspense fallback={<div className="ap-root" data-screen={screen} />}>{children}</Suspense>;
+}
 
 // Routes follow the boards' "Where it lives" cards. Stage and artifact are in the path or query, never draft text (R-WF-11).
 // "/" renders S27 Projects home (IMP-05); clicking a project opens /p/:project/:stage.
@@ -99,7 +113,7 @@ function SetPasswordRoute() {
 function LegalRoute() {
   const [search] = useSearchParams();
   const doc = search.get('doc') === 'privacy' ? 'privacy' : 'terms';
-  return <EnterpriseBillingLegalScreen key={doc} initialTab={doc} />;
+  return <LazyScreen screen="S84"><EnterpriseBillingLegalScreen key={doc} initialTab={doc} /></LazyScreen>;
 }
 const project = (element: ReactElement, options: { view?: LiveView; stage?: StageId } = {}) => <ProjectRoute {...options}>{element}</ProjectRoute>;
 
@@ -124,25 +138,25 @@ export const routes: RouteObject[] = [
   // S62: in live mode a device that is signed in has nothing to do here; a device that is not sees the gate on any path.
   { path: '/sign-in', element: live ? <Navigate to={SPEKIN_HOME} replace /> : <SampleGate /> },
   { path: '/settings', element: <SettingsRoute /> },
-  { path: '/settings/ai', element: <AiPlanningSkillsScreen /> },
-  { path: '/settings/worktree', element: <WorktreeGateScreen /> },
-  { path: '/settings/enterprise', element: <EnterpriseGovernanceScreen /> },
-  { path: '/settings/brand', element: <EnterpriseGovernanceScreen initialTab="brand" /> },
-  { path: '/settings/billing', element: <EnterpriseBillingLegalScreen /> },
-  { path: '/pricing', element: <EnterpriseBillingLegalScreen /> },
+  { path: '/settings/ai', element: <LazyScreen screen="S81"><AiPlanningSkillsScreen /></LazyScreen> },
+  { path: '/settings/worktree', element: <LazyScreen screen="S82"><WorktreeGateScreen /></LazyScreen> },
+  { path: '/settings/enterprise', element: <LazyScreen screen="S83"><EnterpriseGovernanceScreen /></LazyScreen> },
+  { path: '/settings/brand', element: <LazyScreen screen="S83"><EnterpriseGovernanceScreen initialTab="brand" /></LazyScreen> },
+  { path: '/settings/billing', element: <LazyScreen screen="S84"><EnterpriseBillingLegalScreen /></LazyScreen> },
+  { path: '/pricing', element: <LazyScreen screen="S84"><EnterpriseBillingLegalScreen /></LazyScreen> },
   { path: '/legal', element: <LegalRoute /> },
   { path: '/settings/people', element: <PeopleRoute /> },
-  { path: '/syarat', element: live ? <EnterpriseBillingLegalScreen initialTab="terms" /> : <SignInScreen page="terms" /> },
-  { path: '/privasi', element: live ? <EnterpriseBillingLegalScreen initialTab="privacy" /> : <SignInScreen page="privacy" /> },
+  { path: '/syarat', element: live ? <LazyScreen screen="S84"><EnterpriseBillingLegalScreen initialTab="terms" /></LazyScreen> : <SignInScreen page="terms" /> },
+  { path: '/privasi', element: live ? <LazyScreen screen="S84"><EnterpriseBillingLegalScreen initialTab="privacy" /></LazyScreen> : <SignInScreen page="privacy" /> },
   // S04 is a demo screen in live mode too (gaps canvas parity, 12 Dec 2026): its states read the sample only.
   { path: '/new/interview', element: <InterviewScreen mode="new" /> },
   // S59 Linked project (approved 12 Dec 2026): a folder linked in place; ?stage= and ?file= pick the view.
   { path: '/l/:link', element: <LinkedProjectScreen /> },
   { path: '/p/:project/planning', element: project(<PlanningRoute />, { stage: 'planning' }) },
-  { path: '/skills', element: live ? <AiPlanningSkillsScreen initialTab="skills" /> : <Navigate to={'/p/' + SAMPLE_PROJECT_ID + '/spec'} replace /> },
+  { path: '/skills', element: live ? <LazyScreen screen="S81"><AiPlanningSkillsScreen initialTab="skills" /></LazyScreen> : <Navigate to={'/p/' + SAMPLE_PROJECT_ID + '/spec'} replace /> },
   { path: '/p/:project/testing/report', element: project(<ProjectShell reportView />, { stage: 'testing' }) },
   // S90-S93 Cross-Session Living Vision & Multi-Agent Artifact Sync (/p/:project/vision?tab=hub|sessions|canvas|mobile)
-  { path: '/p/:project/vision', element: <LivingVisionScreen /> },
+  { path: '/p/:project/vision', element: <LazyScreen screen="S90"><LivingVisionScreen /></LazyScreen> },
   { path: '/p/:project/:stage', element: project(<ProjectShell />) },
   // S14 Design system: kit and GAP register: /p/meranti-yard/design/system (tab and gap in the query)
   { path: '/p/:project/design/system', element: project(<ProjectShell designSystemView />, { stage: 'design' }) },

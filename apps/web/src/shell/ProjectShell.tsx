@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { DemoProvider, useLocalize } from './demo-design';
 import { sampleData, isStageId, type SampleStage, type StageId } from '../data/source';
@@ -16,7 +16,10 @@ import { SpecDepthWorkArea, isSpecDepthView } from '../spec/SpecDepthWorkArea';
 import { DecisionLogWorkArea, type PlanningShellOverride } from '../planning/DecisionLogWorkArea';
 import { TicketBoardWorkArea } from '../tickets/TicketBoardWorkArea';
 import { AdrsGlossaryWorkArea, isRecordsView, type RecordsView } from '../records/AdrsGlossaryWorkArea';
-import { FramesCanvasWorkArea, type CanvasShellOverride } from '../canvas/FramesCanvasWorkArea';
+import type { CanvasShellOverride } from '../canvas/FramesCanvasWorkArea';
+const FramesCanvasWorkArea = lazy(() =>
+  import('../canvas/FramesCanvasWorkArea').then((m) => ({ default: m.FramesCanvasWorkArea })),
+);
 import { CanvasStepWorkArea } from '../canvas/CanvasStepWorkArea';
 import { ReviewAcceptWorkArea, type ReviewShellOverride } from '../review/ReviewAcceptWorkArea';
 import { ReviewReportWorkArea, isReportView, type ReportShellOverride } from '../review/ReviewReportWorkArea';
@@ -551,7 +554,7 @@ function ProjectShellView({
                 }}
               />
             ) : designSub === 'canvas' ? (
-              <FramesCanvasWorkArea onShellOverride={setCanvasOverride} />
+              <Suspense fallback={<div className="sp-main" />}><FramesCanvasWorkArea onShellOverride={setCanvasOverride} /></Suspense>
             ) : designSub === 'review' ? (
               <ReviewAcceptWorkArea
                 onShellOverride={setReviewOverride}

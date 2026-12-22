@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { SignOutButton } from '../auth/SignOutButton';
 import type { OutgoingCommit } from '@spekin/contracts';
@@ -12,7 +12,9 @@ import { ScreenChip } from '../workspace/ScreenChip';
 
 const STAGE_IDS: readonly string[] = ['planning', 'spec', 'design', 'frontend', 'backend', 'integration', 'testing', 'deploy'];
 import { allStageFiles, BoardsPart, ModulesPart, PlansPart, SpecPart } from '../stage-layout/StageParts';
-import { LinkedCanvasBoard } from '../stage-layout/LinkedCanvasBoard';
+const LinkedCanvasBoard = lazy(() =>
+  import('../stage-layout/LinkedCanvasBoard').then((m) => ({ default: m.LinkedCanvasBoard })),
+);
 import { encodeRelPath } from '../stage-layout/parse-board-html';
 import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
 import { AboutStage, StageMain } from '../stage-layout/StageMain';
@@ -734,6 +736,7 @@ export function LinkedProjectScreen({ source: given, autodeploy }: { source?: Li
   return (
     <StageLayout screen={screenNo} context={context} top={top} stageBar={stageBar} rootAttrs={{ 'data-linked-project': 'ready' }}>
       {boardPath && !gone ? (
+        <Suspense fallback={<div className="lp-card" data-feature="F726" />}>
         <LinkedCanvasBoard
           projectId={v.id}
           projectName={v.name}
@@ -743,8 +746,9 @@ export function LinkedProjectScreen({ source: given, autodeploy }: { source?: Li
           rawUrl={linkRawUrl}
           onCloseAll={() => go({ board: null })}
           onOpenFiles={() => showFiles('')}
-          onOpenRawFile={(f) => go({ file: f })}
+          onOpenRawFile={(f: string) => go({ file: f })}
         />
+        </Suspense>
       ) : (
         <>
           {(() => {

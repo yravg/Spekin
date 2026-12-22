@@ -27,6 +27,92 @@ export default defineConfig({
   // Tailnet (owner): tailscale serve proxies *.ts.net to this loopback-only server. Sample mode shows
   // the sample app there; /api and /od answer this computer only. Live mode asks for the token first.
   server: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, fs: { allow: [repoRoot], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'tailnet-token*'] }, proxy: { '/api': { target: api, bypass: local }, '^/od/': { target: api, bypass: local } } },
+  // Strictly acyclic tier-based chunking (< 500 kB per chunk, zero circular chunk edges) paired with
+  // React.lazy route/screen splitting for Enterprise (S81-S84), Living Vision (S90-S93), and Canvas screens.
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/')) {
+            return 'vendor';
+          }
+          if (
+            id.includes('/fixtures/') ||
+            id.includes('/packages/sample/') ||
+            id.includes('/packages/contracts/') ||
+            id.includes('/src/data/') ||
+            id.includes('/src/state/') ||
+            id.includes('/src/capture/') ||
+            id.includes('/src/ui/') ||
+            id.includes('/src/linked/linked-helpers') ||
+            id.includes('/src/planning/Markdown') ||
+            id.includes('/src/planning/live-prompts') ||
+            id.includes('/src/style/style-prompts') ||
+            id.includes('/src/projects/IntakeIcon') ||
+            id.includes('/src/home-path') ||
+            id.includes('/src/fonts') ||
+            id.includes('/src/auth/scope') ||
+            id.includes('/src/auth/session') ||
+            id.includes('/src/shell/ChatPanel') ||
+            id.includes('/src/shell/LiveChatParts') ||
+            id.includes('/src/shell/ArtifactTabs') ||
+            id.includes('/src/shell/Inspector') ||
+            id.includes('/src/shell/ViewSwitch') ||
+            id.includes('/src/shell/MiniDashboard') ||
+            id.includes('/src/shell/StageBar') ||
+            id.includes('/src/shell/NotFound') ||
+            id.includes('/src/shell/chat-scope') ||
+            id.includes('/src/shell/designPath') ||
+            id.includes('/src/shell/demo-design') ||
+            id.includes('/src/shell/demo-words') ||
+            id.includes('/src/shell/primitives') ||
+            id.includes('/src/shell/useOutsideDismiss')
+          ) {
+            return 'foundation';
+          }
+          // Leave React.lazy dynamic modules to Rollup's natural dynamic chunk splitter
+          if (
+            id.includes('/src/enterprise/') ||
+            id.includes('/src/vision/') ||
+            id.includes('/src/canvas/FramesCanvasWorkArea') ||
+            id.includes('/src/stage-layout/LinkedCanvasBoard') ||
+            id.includes('/src/stage-layout/parse-board-html')
+          ) {
+            return undefined;
+          }
+          if (
+            id.includes('/src/delivery/') ||
+            id.includes('/src/export/') ||
+            id.includes('/src/tickets/') ||
+            id.includes('/src/spec/') ||
+            id.includes('/src/records/') ||
+            id.includes('/src/inbox/') ||
+            id.includes('/src/interview/') ||
+            id.includes('/src/enhance/') ||
+            id.includes('/src/genui/') ||
+            id.includes('/src/canvas/CanvasStepWorkArea') ||
+            id.includes('/src/shell/LiveDesign.') ||
+            id.includes('/src/mobile/LiveMobileDesign')
+          ) {
+            return 'workareas-spec-delivery';
+          }
+          if (
+            id.includes('/src/review/') ||
+            id.includes('/src/models/') ||
+            id.includes('/src/skills/') ||
+            id.includes('/src/organise/') ||
+            id.includes('/src/shell/DesignWorkArea') ||
+            id.includes('/src/style/') ||
+            id.includes('/src/intake/') ||
+            id.includes('/src/design-system/')
+          ) {
+            return 'workareas-design-review';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   // `npm run app -- --prod` (the live address, audit F-05) serves the built bundle here with the same proxy.
   preview: { host: '127.0.0.1', port, strictPort: true, allowedHosts: hosts, proxy: { '/api': { target: api, bypass: local }, '^/od/': { target: api, bypass: local } } },
 });

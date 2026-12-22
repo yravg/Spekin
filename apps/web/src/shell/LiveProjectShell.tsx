@@ -1,6 +1,6 @@
 import { SPEKIN_HOME } from '../home-path';
 import { SignOutButton } from '../auth/SignOutButton';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { PlanningArtifact } from '@spekin/contracts';
 import { acceptArtifact } from '../data/api';
@@ -36,7 +36,9 @@ import { NotFound } from './NotFound';
 import { StageBar } from './StageBar';
 import { InspectorRow } from './Inspector';
 import { StageLayout, type StageLayoutContext } from '../stage-layout/StageLayout';
-import { LinkedCanvasBoard } from '../stage-layout/LinkedCanvasBoard';
+const LinkedCanvasBoard = lazy(() =>
+  import('../stage-layout/LinkedCanvasBoard').then((m) => ({ default: m.LinkedCanvasBoard })),
+);
 import { encodeRelPath } from '../stage-layout/parse-board-html';
 import { allStageFiles } from '../stage-layout/StageParts';
 import { classifyDesignFiles } from '../linked/linked-helpers';
@@ -718,6 +720,7 @@ export function LiveProjectShell({
               {usageView}
             </section>
           ) : boardPath ? (
+            <Suspense fallback={<div className="lp-card" data-feature="F726" />}>
             <LinkedCanvasBoard
               projectId={project.linkId ?? project.id}
               projectName={project.name}
@@ -727,8 +730,9 @@ export function LiveProjectShell({
               rawUrl={nativeRawUrl}
               onCloseAll={() => navigate(base + stage.id)}
               onOpenFiles={() => navigate(base + stage.id + '?tab=files')}
-              onOpenRawFile={(p) => navigate(base + stage.id + '?file=' + encodeURIComponent(p))}
+              onOpenRawFile={(p: string) => navigate(base + stage.id + '?file=' + encodeURIComponent(p))}
             />
+            </Suspense>
           ) : filesAsked ? (
             <>
               {/* The same left column as every stage: About this stage, then the stage chat (Aside review, 14 Dec). */}
