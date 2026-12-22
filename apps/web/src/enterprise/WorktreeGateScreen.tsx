@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { dataMode } from '../data/source';
 import { IntakeBtn } from '../projects/ProjectsHome';
 import { Pill } from '../ui/Pill';
@@ -16,7 +17,12 @@ const S82_TABS: EnterpriseTabItem<S82Tab>[] = [
 ];
 
 export function WorktreeGateScreen({ initialTab = 'chat' }: { initialTab?: S82Tab }) {
-  const [tab, setTab] = useState<S82Tab>(initialTab);
+  const [search] = useSearchParams();
+  const queryTab = search.get('tab') as S82Tab | null;
+  const [tab, setTab] = useState<S82Tab>(queryTab && S82_TABS.some((t) => t.id === queryTab) ? queryTab : initialTab);
+  useEffect(() => {
+    if (queryTab && S82_TABS.some((t) => t.id === queryTab)) setTab(queryTab);
+  }, [queryTab]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [proposalState, setProposalState] = useState<'pending' | 'applied' | 'discarded'>('pending');
   const [webhookSig, setWebhookSig] = useState<string | null>(null);

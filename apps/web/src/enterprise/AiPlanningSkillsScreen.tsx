@@ -31,6 +31,9 @@ export function AiPlanningSkillsScreen({ initialTab = 'interview' }: { initialTa
   const [tab, setTab] = useState<S81Tab>(
     queryTab && S81_TABS.some((t) => t.id === queryTab) ? queryTab : initialTab,
   );
+  useEffect(() => {
+    if (queryTab && S81_TABS.some((t) => t.id === queryTab)) setTab(queryTab);
+  }, [queryTab]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [mcpTokenHint, setMcpTokenHint] = useState('spk_mcp_••••9a2c');
   const [mcpActive, setMcpActive] = useState(true);

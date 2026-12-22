@@ -81,7 +81,7 @@ export function extractSpecRequirements(markdown: string | null | undefined): Pa
 export interface StageJumpTarget {
   entry: PaletteEntry;
   to: string;
-  itemScope: 'stages' | 'artifacts' | 'files';
+  itemScope: 'stages' | 'artifacts' | 'files' | 'screens';
 }
 
 const STAGE_NUM: Record<StageId, string> = {
@@ -656,4 +656,36 @@ export function buildStageJumpTargets(input: BuildStageTargetsInput): StageJumpT
   }
 
   return out;
+}
+
+/** Direct Cmd/Ctrl+K shortcuts for Enterprise (S81-S84) tabs so keyword searches jump without needing screen numbers. */
+export function buildEnterpriseShortcuts(): StageJumpTarget[] {
+  const items: [string, string, string, string, string, string][] = [
+    ['ent:s81:mcp', 'S81', 'Spekin MCP server & bearer token', 'JSON-RPC 2.0 endpoint (/api/mcp) and spk_mcp_ token controls', 'mcp jsonrpc token connector claude cursor aside s81', '/settings/ai?tab=mcp'],
+    ['ent:s81:provider', 'S81', 'LLM provider connection probe', 'Test Anthropic, OpenAI, OpenRouter or local HTTP model health', 'llm provider probe test connection openai anthropic openrouter qwen s81', '/settings/ai?tab=provider'],
+    ['ent:s81:skills', 'S81', 'Workspace skills library', 'Run slash skills (/grill-spec) to emit reviewable proposals', 'skills library slash grill-spec templates github s81', '/settings/ai?tab=skills'],
+    ['ent:s82:diff', 'S82', 'Isolated worktree diff proposals', 'Dirty-tree-safe git worktree coding proposals on linked repos', 'worktree diff proposal git branch patch s82', '/settings/worktree?tab=diff'],
+    ['ent:s82:checks', 'S82', 'Real check gate & runner', 'Execute npm, cargo and contract checks with live pass/fail logs', 'checks gate runner test lint clippy vitest s82', '/settings/worktree?tab=checks'],
+    ['ent:s82:release', 'S82', 'SemVer releases & deploy webhooks', 'Cut signed SemVer tags and HMAC-SHA256 deploy webhooks', 'release semver tag webhook hmac deploy s82', '/settings/worktree?tab=release'],
+    ['ent:s83:rbac', 'S83', 'Enterprise RBAC & seats', 'Five-role access control (Owner, Admin, Editor, Reviewer, Viewer)', 'rbac roles permissions seats members team access s83', '/settings/enterprise?tab=rbac'],
+    ['ent:s83:sso', 'S83', 'OIDC Single Sign-On', 'Configure enterprise OIDC / SAML identity provider & callback', 'oidc sso saml okta keycloakentra single sign on s83', '/settings/enterprise?tab=sso'],
+    ['ent:s83:freeze', 'S83', 'Baseline freeze lock', 'Lock specification revisions during client review gates', 'baseline freeze lock unlock spec change order s83', '/settings/enterprise?tab=freeze'],
+    ['ent:s83:audit', 'S83', 'Signed SHA-256 audit export', 'Download tamper-evident JSON/CSV compliance audit bundles', 'audit export compliance sha256 log csv json s83', '/settings/enterprise?tab=audit'],
+    ['ent:s83:brand', 'S83', 'Brand kit & export watermark', 'Customise organisation palette swatches and confidential watermarks', 'brand kit watermark colours logo export theme s83', '/settings/enterprise?tab=brand'],
+    ['ent:s84:plans', 'S84', 'Commercial plans & enterprise quote', 'USD / IDR pricing tiers, 14-day Pro trial and proforma quotes', 'plans pricing billing quote proforma trial midtrans qris stripe s84', '/settings/billing?tab=plans'],
+    ['ent:s84:license', 'S84', 'SPK1 offline license engine', 'Activate air-gapped ECDSA P-256 SPK1 license keys', 'spk1 license key offline airgapped ecdsa p256 quota s84', '/settings/billing?tab=license'],
+    ['ent:s84:legal', 'S84', 'Bilingual legal: UU PDP, GDPR, DPA & SLA', 'English & Bahasa Indonesia Terms, Privacy, DPA and SLA', 'legal privacy terms uu pdp gdpr dpa sla bahasa indonesia s84', '/settings/billing?tab=privacy'],
+  ];
+  return items.map(([id, n, label, sub, kw, to]) => ({
+    itemScope: 'screens',
+    to,
+    entry: {
+      id,
+      kind: 'setting',
+      n,
+      label,
+      sub,
+      kw,
+    },
+  }));
 }

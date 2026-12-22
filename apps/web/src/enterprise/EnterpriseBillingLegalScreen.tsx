@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { dataMode } from '../data/source';
 import { IntakeBtn } from '../projects/ProjectsHome';
 import { Pill } from '../ui/Pill';
@@ -16,7 +17,12 @@ const S84_TABS: EnterpriseTabItem<S84Tab>[] = [
 ];
 
 export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initialTab?: S84Tab }) {
-  const [tab, setTab] = useState<S84Tab>(initialTab);
+  const [search] = useSearchParams();
+  const queryTab = search.get('tab') as S84Tab | null;
+  const [tab, setTab] = useState<S84Tab>(queryTab && S84_TABS.some((t) => t.id === queryTab) ? queryTab : initialTab);
+  useEffect(() => {
+    if (queryTab && S84_TABS.some((t) => t.id === queryTab)) setTab(queryTab);
+  }, [queryTab]);
   const [lang, setLang] = useState<'en' | 'id'>('en');
   const [privacySection, setPrivacySection] = useState<'pdp' | 'dpa' | 'sla'>('pdp');
   const [statusNote, setStatusNote] = useState<string | null>(null);

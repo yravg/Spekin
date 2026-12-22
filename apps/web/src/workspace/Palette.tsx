@@ -20,6 +20,7 @@ import { FloatingWindows } from './FloatingWindows';
 import { GROUP_LABEL, groupPalette, isPaletteKey, pushRecent, rankPalette, type PaletteEntry } from './palette-order';
 import { liveTarget, SCREENS, screenByNumber, screenNumber, screenPath, withScreenParam } from './screens';
 import {
+  buildEnterpriseShortcuts,
   buildStageJumpTargets,
   extractSpecRequirements,
   PALETTE_SCOPES,
@@ -208,6 +209,13 @@ export function CommandPalette({
           to: withScreenParam(to, as.n),
         });
       }
+    }
+    for (const ent of buildEnterpriseShortcuts()) {
+      t.push({
+        scope: ent.itemScope,
+        entry: ent.entry,
+        to: ent.to,
+      });
     }
     for (const st of stageTargets) {
       t.push({

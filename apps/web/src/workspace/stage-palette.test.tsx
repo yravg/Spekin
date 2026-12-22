@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../routes';
 import { memoryReader } from '../stage-layout/stage-data';
 import { CommandPalette, AppFrame } from './Palette';
+import { wins } from './win-store';
 import { buildStageJumpTargets, extractSpecRequirements, publishStagePalette } from './stage-palette';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,6 +25,7 @@ let at = '';
 
 beforeEach(() => {
   store.clear();
+  wins.reset();
   publishStagePalette(null);
 });
 
@@ -228,8 +230,54 @@ describe('stage-wide Cmd/Ctrl+K jump palette', () => {
       await Promise.resolve(); await Promise.resolve();
     });
     await typeQuery('R-12');
-    const opt = container.querySelector('[role="option"]');
+    const opt = pal()?.querySelector('[role="option"]') ?? null;
     expect(opt?.textContent).toContain('R-12');
     expect(opt?.textContent).toContain('Double-elimination tournament bracket');
+  });
+
+  it('jumps via keyword shortcuts to lazy-loaded Enterprise sub-tabs (S81-S84) and Living Vision (S90)', async () => {
+    await mountApp('/p/meranti-yard/planning');
+    await key('k', { metaKey: true });
+
+    // Keyword search without typing "S84": "SPK1 offline license" -> /settings/billing?tab=license
+    await typeQuery('SPK1 license key');
+    const opt = pal()?.querySelector('[role="option"]') ?? null;
+    expect(opt?.textContent).toContain('SPK1 offline license engine');
+    await act(async () => {
+      (opt as HTMLElement).click();
+    });
+    // Wait for React.lazy EnterpriseBillingLegalScreen chunk to resolve
+    for (let i = 0; i < 15; i += 1) {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 15));
+      });
+      if (container.querySelector('[data-screen="S84"] [role="tab"]')) break;
+    }
+    expect(at).toBe('/settings/billing?tab=license');
+    expect(container.querySelector('[data-screen="S84"]')).not.toBeNull();
+    const activeLicenseTab = [...container.querySelectorAll('[role="tab"]')].find(
+      (t) => t.getAttribute('aria-selected') === 'true',
+    );
+    expect(activeLicenseTab?.textContent).toContain('SPK1 license key');
+
+    // Jump directly to S83 Baseline freeze tab via keyword
+    await key('k', { metaKey: true });
+    await typeQuery('Baseline freeze lock');
+    const freezeOpt = pal()?.querySelector('[role="option"]') ?? null;
+    expect(freezeOpt?.textContent).toContain('Baseline freeze lock');
+    await act(async () => {
+      (freezeOpt as HTMLElement).click();
+    });
+    for (let i = 0; i < 15; i += 1) {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 15));
+      });
+      if (container.querySelector('[data-screen="S83"] [role="tab"]')) break;
+    }
+    expect(at).toBe('/settings/enterprise?tab=freeze');
+    const activeFreezeTab = [...container.querySelectorAll('[role="tab"]')].find(
+      (t) => t.getAttribute('aria-selected') === 'true',
+    );
+    expect(activeFreezeTab?.textContent).toContain('Baseline freeze');
   });
 });

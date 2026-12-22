@@ -24,7 +24,9 @@ const inFrame = () => {
 function pathFor(s: Screen, path: string): string | null {
   const live = dataMode() === 'api';
   const here = projectInPath(path);
-  return screenPath(s, { live, project: here && here !== SAMPLE_PROJECT_ID ? decodeURIComponent(here) : null, demo: here === SAMPLE_PROJECT_ID });
+  const raw = here ? decodeURIComponent(here) : null;
+  const project = !s.live && raw ? raw : raw && raw !== SAMPLE_PROJECT_ID ? raw : null;
+  return screenPath(s, { live, project, demo: here === SAMPLE_PROJECT_ID });
 }
 
 /** The link without r=, to compare a screen's path with the page. */
