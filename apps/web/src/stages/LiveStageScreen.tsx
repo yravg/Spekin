@@ -25,6 +25,7 @@ import type { LiveProject } from '../data/live';
 import type { PillTone } from '../data/source';
 import { LiveRunChat } from '../shell/LiveChatParts';
 import { Btn } from '../ui/Button';
+import { LocalAutodeployCard, type AutodeployClient } from './LocalAutodeployCard';
 import {
   ContractsTable,
   DeploymentSummaryCard,
@@ -450,11 +451,13 @@ export function LiveDeploymentStage({
   project,
   chat,
   banner,
+  autodeploy,
   onProjectUpdated,
 }: {
   project: LiveProject;
   chat: LiveChat;
   banner?: ReactNode;
+  autodeploy?: AutodeployClient;
   onProjectUpdated?: () => void;
 }) {
   const [linkId, setLinkId] = useState<string | null>(project.linkId ?? null);
@@ -776,6 +779,13 @@ export function LiveDeploymentStage({
                 onSetStatus={() => setShowOverride(true)}
                 onCommit={() => setShowCommit(true)}
                 onPush={() => void openPushConfirm()}
+              />
+              <LocalAutodeployCard
+                linkId={linkId}
+                projectName={project.name}
+                folderPresent={!folderMissing}
+                {...(autodeploy ? { client: autodeploy } : {})}
+                onDeployed={() => void loadLinked(linkId)}
               />
               <ReleaseTimelineCard
                 releases={relRows}

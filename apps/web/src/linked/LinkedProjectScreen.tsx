@@ -22,7 +22,8 @@ const LINKED_CHAT_LATER = 'Chat comes when linked folders can run agents';
 import { FolderActions, SourceParts } from '../stage-layout/SourceParts';
 import { STAGE_PART_TAB, STAGE_SCREEN, type StageSourceInfo } from '../stage-layout/stage-data';
 import { StageBar } from '../shell/StageBar';
-import type { SampleStage, StageId } from '../data/source';
+import { dataMode, type SampleStage, type StageId } from '../data/source';
+import { LocalAutodeployCard, type AutodeployClient } from '../stages/LocalAutodeployCard';
 import { classifyDesignFiles, cleanFiles, plural, STAGES_META, stageShortStatus } from './linked-helpers';
 import { OPill, OrganiseView, type OrganiseStatus } from '../organise/OrganiseView';
 import { organiseSource } from '../organise/organise-source';
@@ -84,7 +85,7 @@ function readyLine(v: LinkedProjectView): string {
   return (v.stages.find((s) => s.id === v.currentStage)?.name ?? v.currentStage) + ': ' + (latest ? 'released ' + latest.tag : 'no release yet') + site;
 }
 
-export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectSource }) {
+export function LinkedProjectScreen({ source: given, autodeploy }: { source?: LinkedProjectSource; autodeploy?: AutodeployClient }) {
   const source = useMemo(() => given ?? linkedProjectSource(), [given]);
   // S64 Codebase organiser: its own module and source; the shell only hosts the tab.
   const organise = useMemo(() => organiseSource(), []);
@@ -633,6 +634,15 @@ export function LinkedProjectScreen({ source: given }: { source?: LinkedProjectS
         </div>
         <div className="lp-dep" data-feature="F734">
           {deploySummary}
+          {dataMode() === 'api' || autodeploy ? (
+            <LocalAutodeployCard
+              linkId={v.id}
+              projectName={v.name}
+              folderPresent={!gone}
+              {...(autodeploy ? { client: autodeploy } : {})}
+              onDeployed={() => void read()}
+            />
+          ) : null}
           {deployReleases}
         </div>
       </>

@@ -502,9 +502,148 @@ pub struct LinkedProject {
     /// Empty for a folder that is not a repository, or a record not opened since this existed.
     #[serde(default)]
     pub repo_roots: Vec<String>,
+    /// Per-app local autodeploy state persisted by `tools/app/deploy-app.mjs` (ports 5300..5999).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub autodeploy: Option<LinkedAutodeploy>,
     /// UTC Unix seconds, stamped by the writer on create and on every change.
     pub created_at: i64,
     pub updated_at: i64,
+}
+
+/// Stored per-app autodeploy metadata inside `$SPEKIN_DATA/links/<id>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LinkedAutodeploy {
+    pub port: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub build_cmd: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub start_cmd: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub health_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_commit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pin_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub updated_at: Option<String>,
+}
+
+/// Loopback health probe status reported by `deploy-app.mjs`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AutodeployHealth {
+    pub up: bool,
+    pub status: u16,
+    pub url: String,
+}
+
+/// Detected or configured build and start commands for a linked app.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AutodeployCommands {
+    pub kind: String,
+    pub has_lockfile: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub build_cmd: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub start_cmd: Option<String>,
+    pub health_path: String,
+}
+
+/// Read-only git pin inspection reported by `deploy-app.mjs`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AutodeployGitInfo {
+    pub is_repo: bool,
+    pub has_origin: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub remote_branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub head: Option<String>,
+    pub dirty: bool,
+    pub pin_mode: String,
+}
+
+/// Response for `GET /api/links/{id}/autodeploy` (Stage 08 Deployment S72 local runner card).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AutodeployStatusView {
+    pub id: String,
+    pub name: String,
+    pub present: bool,
+    pub port: u16,
+    pub port_source: String,
+    pub url: String,
+    pub label: String,
+    /// `"loaded"`, `"stopped"`, or `"unsupported-os"`.
+    pub service: String,
+    pub health: AutodeployHealth,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub git: Option<AutodeployGitInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub commands: Option<AutodeployCommands>,
+    #[serde(default)]
+    pub recent_logs: Vec<String>,
+}
+
+/// Response for `GET /api/links/{id}/autodeploy/logs`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AutodeployLogsView {
+    pub id: String,
+    pub lines: Vec<String>,
+    pub text: String,
+}
+
+/// Request body for `POST /api/links/{id}/autodeploy/deploy`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AutodeployRunRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub port: Option<u16>,
+    #[serde(default)]
+    pub watch: bool,
+    #[serde(default)]
+    pub allow_dirty: bool,
+}
+
+/// Response for `POST /api/links/{id}/autodeploy/deploy` and `POST .../stop`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AutodeployActionResult {
+    pub ok: bool,
+    pub summary: String,
+    pub status: AutodeployStatusView,
+}
+
+/// Replace any occurrence of a local home folder path with `~` in user-visible deploy logs/messages.
+pub fn scrub_home_paths(text: &str, home: Option<&str>) -> String {
+    let mut out = text.to_string();
+    if let Some(h) = home.map(str::trim).filter(|h| !h.is_empty() && *h != "/") {
+        let trimmed = h.trim_end_matches('/');
+        out = out.replace(trimmed, "~");
+    }
+    out
 }
 
 /// A task-shaped file found in the folder, with its items parsed out where the format allows.
@@ -1259,6 +1398,7 @@ mod tests {
             tasks: Vec::new(),
             audit: AuditLog::new(),
             repo_roots: Vec::new(),
+            autodeploy: None,
             created_at: 0,
             updated_at: 0,
         }
@@ -1757,5 +1897,28 @@ mod tests {
         assert_eq!(got[0].hash, "9c1d2e0");
         assert_eq!(got[1].subject, "Tonnage per crane");
         assert!(parse_outgoing("").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod autodeploy_tests {
+    use super::*;
+
+    #[test]
+    fn autodeploy_roundtrips_inside_linked_project_and_scrubs_home_paths() {
+        let raw = r#"{"id":"padelkita","name":"PadelKita","description":"","path":"/workspace/PadelKita","current_stage":"deploy","stages":[],"hosting":{"provider":"","url":"","status":"","last_checked":""},"tasks":[],"autodeploy":{"port":5300,"buildCmd":"npm run build","healthPath":"/","lastCommit":"d96ff30","pinMode":"local-HEAD"},"created_at":1,"updated_at":2}"#;
+        let parsed: LinkedProject =
+            serde_json::from_str(raw).expect("deserialize link with autodeploy");
+        let auto = parsed.autodeploy.as_ref().expect("autodeploy preserved");
+        assert_eq!(auto.port, 5300);
+        assert_eq!(auto.build_cmd.as_deref(), Some("npm run build"));
+        assert_eq!(auto.last_commit.as_deref(), Some("d96ff30"));
+        assert_eq!(
+            scrub_home_paths(
+                "(no deploy log yet at /Users/demo/.local/share/spekin/deploys/padelkita.log)",
+                Some("/Users/demo")
+            ),
+            "(no deploy log yet at ~/.local/share/spekin/deploys/padelkita.log)"
+        );
     }
 }

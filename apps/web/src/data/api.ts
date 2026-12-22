@@ -99,6 +99,10 @@ import type {
   ResolveContradictionRequest,
   ScanSessionsRequest,
   ScanSessionsResult,
+  AutodeployActionResult,
+  AutodeployLogsView,
+  AutodeployRunRequest,
+  AutodeployStatusView,
   VisionSyncState,
 } from '@spekin/contracts';
 // ts-rs exports the contract types, not the enum values; the value lists come from Rust (IMP-44).
@@ -1689,4 +1693,46 @@ export async function resolveVisionContradiction(
   const url = `${projectUrl(projectId, options)}/vision/contradictions/${encodeURIComponent(cnfId)}/resolve`;
   const value = await postJson(url, req, options.signal);
   return value as VisionSyncState;
+}
+
+/** Stage 08 Deployment (S72): read per-app local autodeploy status (port, launchd state, probe & recent logs). */
+export async function fetchLinkAutodeploy(id: string, options: ApiOptions = {}): Promise<AutodeployStatusView> {
+  const url = linkUrl(options, id, '/autodeploy');
+  const result = await getJson(url, options.signal);
+  const v = result.found ? result.value : null;
+  if (!isRecord(v) || !isNumber(v.port)) throw shape(url, 'AutodeployStatusView');
+  return v as AutodeployStatusView;
+}
+
+/** Stage 08 Deployment (S72): read recent lines from the per-app deploy log. */
+export async function fetchLinkAutodeployLogs(
+  id: string,
+  lines = 60,
+  options: ApiOptions = {},
+): Promise<AutodeployLogsView> {
+  const url = linkUrl(options, id, '/autodeploy/logs?lines=' + encodeURIComponent(String(lines)));
+  const result = await getJson(url, options.signal);
+  const v = result.found ? result.value : null;
+  if (!isRecord(v) || !Array.isArray(v.lines)) throw shape(url, 'AutodeployLogsView');
+  return v as AutodeployLogsView;
+}
+
+/** Stage 08 Deployment (S72): trigger one-click local build, launchd boot and health probe. */
+export async function deployLinkAutodeploy(
+  id: string,
+  req: AutodeployRunRequest = { watch: false, allowDirty: false },
+  options: ApiOptions = {},
+): Promise<AutodeployActionResult> {
+  const url = linkUrl(options, id, '/autodeploy/deploy');
+  const v = await postJson(url, req, options.signal);
+  if (!isRecord(v) || !isRecord(v.status)) throw shape(url, 'AutodeployActionResult');
+  return v as AutodeployActionResult;
+}
+
+/** Stage 08 Deployment (S72): stop and remove the per-app local launchd service and watcher. */
+export async function stopLinkAutodeploy(id: string, options: ApiOptions = {}): Promise<AutodeployActionResult> {
+  const url = linkUrl(options, id, '/autodeploy/stop');
+  const v = await postJson(url, {}, options.signal);
+  if (!isRecord(v) || !isRecord(v.status)) throw shape(url, 'AutodeployActionResult');
+  return v as AutodeployActionResult;
 }

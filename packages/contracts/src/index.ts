@@ -277,3 +277,13 @@ export type { VisionDeltaProposal } from './generated/VisionDeltaProposal';
 export type { VisionSyncState } from './generated/VisionSyncState';
 export type { VisionTimelineEntry } from './generated/VisionTimelineEntry';
 export type { WorktreeAnchor } from './generated/WorktreeAnchor';
+
+// Per-app local autodeploy (Stage 08 Deployment S72).
+export type { AutodeployActionResult } from './generated/AutodeployActionResult';
+export type { AutodeployCommands } from './generated/AutodeployCommands';
+export type { AutodeployGitInfo } from './generated/AutodeployGitInfo';
+export type { AutodeployHealth } from './generated/AutodeployHealth';
+export type { AutodeployLogsView } from './generated/AutodeployLogsView';
+export type { AutodeployRunRequest } from './generated/AutodeployRunRequest';
+export type { AutodeployStatusView } from './generated/AutodeployStatusView';
+export type { LinkedAutodeploy } from './generated/LinkedAutodeploy';

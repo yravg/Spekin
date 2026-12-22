@@ -10,6 +10,7 @@
 //! writes that store with the real clock.
 
 pub mod agents;
+mod autodeploy;
 mod chat;
 mod conversations;
 mod design;
@@ -960,6 +961,22 @@ pub fn router(state: AppState) -> Router {
         .route("/api/links/{id}/organise/cancel", post(organise::cancel))
         .route("/api/links/{id}/organise/diff", get(organise::diff))
         .route("/api/links/{id}/organise/revert", post(organise::revert))
+        .route("/api/links/{id}/autodeploy", get(autodeploy::status))
+        .route("/api/links/{id}/autodeploy/logs", get(autodeploy::logs))
+        .route(
+            "/api/links/{id}/autodeploy/deploy",
+            post(autodeploy::deploy).route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                local::local_only,
+            )),
+        )
+        .route(
+            "/api/links/{id}/autodeploy/stop",
+            post(autodeploy::stop).route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                local::local_only,
+            )),
+        )
         .route("/api/links/{id}/live/check", post(linked::live_check))
         .route(
             "/api/links/{id}/live/override",

@@ -217,6 +217,7 @@ pub(crate) async fn create(
             hosting,
             audit: AuditLog::new(),
             repo_roots: repo_roots(&folder).await,
+            autodeploy: None,
             created_at: unix_now(),
             updated_at: unix_now(),
         },
