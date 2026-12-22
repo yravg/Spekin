@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { dataMode } from '../data/source';
 import { IntakeBtn } from '../projects/ProjectsHome';
 import { Pill } from '../ui/Pill';
 import { EnterpriseChrome, type EnterpriseTabItem } from './EnterpriseChrome';
@@ -19,10 +20,11 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [frozen, setFrozen] = useState(true);
   const [accentPreset, setAccentPreset] = useState<'terracotta' | 'deep-slate' | 'forest-pine'>('terracotta');
-  const [orgName, setOrgName] = useState('Meranti Offshore Engineering');
-  const [watermark, setWatermark] = useState('CONFIDENTIAL · MERANTI ENGINEERING INTERNAL');
-  const [oidcIssuer, setOidcIssuer] = useState('id.meranti-yard.local/realms/engineering');
-  const [oidcClientId, setOidcClientId] = useState('spekin-enterprise');
+  const orgName = 'Meranti Offshore Engineering';
+  const watermark = 'CONFIDENTIAL · MERANTI ENGINEERING INTERNAL';
+  const oidcIssuer = 'id.meranti-yard.example/realms/engineering';
+  const oidcClientId = 'spekin-enterprise';
+  const isLive = dataMode() === 'api';
 
   return (
     <EnterpriseChrome
@@ -35,11 +37,14 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
       headerRight={<Pill tone="ok" label="Enterprise active" />}
       tabs={S83_TABS}
       activeTab={tab}
-      onTabChange={setTab}
+      onTabChange={(next) => {
+        setStatusNote(null);
+        setTab(next);
+      }}
       ariaLabel="Enterprise Governance and Brand"
     >
       {statusNote ? (
-        <div className="sp-banner ok" role="status">
+        <div className="sp-banner ok" role="status" data-feature="F775">
           <p>{statusNote}</p>
         </div>
       ) : null}
@@ -56,11 +61,13 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
               does="Creates an isolated organisation workspace via POST /api/orgs"
               feature="F775"
               onClick={() => {
-                void fetch('/api/orgs', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ name: 'Meranti JV Expansion' }),
-                }).catch(() => null);
+                if (isLive) {
+                  void fetch('/api/orgs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: 'Meranti JV Expansion' }),
+                  }).catch(() => null);
+                }
                 setStatusNote('Created isolated organisation workspace.');
               }}
             />
@@ -108,35 +115,35 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
           <div className="ent-list">
             <div className="ent-row">
               <div className="ent-row-main">
-                <b>arik@meranti.local · Owner</b>
+                <b>arik@meranti.example · Owner</b>
                 <span>Full org, billing, license, SSO, baseline unfreeze, and member administration</span>
               </div>
               <Pill tone="ink" label="Owner" />
             </div>
             <div className="ent-row">
               <div className="ent-row-main">
-                <b>rina@meranti.local · Admin</b>
+                <b>rina@meranti.example · Admin</b>
                 <span>Manage members, freeze/unfreeze baselines, configure brand kit &amp; webhooks</span>
               </div>
               <IntakeBtn
                 label="Change role"
                 sm
                 cls="ghost"
-                does="Updates RBAC role via PATCH /api/orgs/{id}/members"
+                does="Updates RBAC role for rina@meranti.example via PATCH /api/orgs/{id}/members"
                 feature="F776"
                 onClick={() => setStatusNote('Updated member RBAC role assignment.')}
               />
             </div>
             <div className="ent-row">
               <div className="ent-row-main">
-                <b>budi@meranti.local · Reviewer</b>
+                <b>budi@meranti.example · Reviewer</b>
                 <span>Accept/dismiss proposals, freeze baselines, and export audit logs</span>
               </div>
               <Pill tone="ok" label="Reviewer" />
             </div>
             <div className="ent-row">
               <div className="ent-row-main">
-                <b>sari@meranti.local · Editor · tamu@meranti.local · Viewer</b>
+                <b>sari@meranti.example · Editor · tamu@meranti.example · Viewer</b>
                 <span>Editors create drafts &amp; proposals; Viewers have strict read-only access (writes -&gt; 403)</span>
               </div>
               <Pill tone="mute" label="Editor / Viewer" />
@@ -152,24 +159,19 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
             <Pill tone="ok" label="OIDC configured" />
           </div>
           <div className="ent-grid2">
-            <label className="ent-field">
+            <div className="ent-field">
               <span className="ent-flbl">Issuer discovery host</span>
-              <input
-                className="ap-live-idea"
-                aria-label="OIDC Issuer"
-                value={oidcIssuer}
-                onChange={(e) => setOidcIssuer(e.target.value)}
-              />
-            </label>
-            <label className="ent-field">
+              <div className="ent-fbox">
+                <code>{oidcIssuer}</code>
+              </div>
+            </div>
+            <div className="ent-field">
               <span className="ent-flbl">Client ID &amp; encrypted secret</span>
-              <input
-                className="ap-live-idea"
-                aria-label="OIDC Client ID"
-                value={oidcClientId}
-                onChange={(e) => setOidcClientId(e.target.value)}
-              />
-            </label>
+              <div className="ent-fbox">
+                <code>{oidcClientId}</code>
+                <span>Secret ••••8c1d (AES-256-GCM)</span>
+              </div>
+            </div>
           </div>
           <div className="ent-row">
             <div className="ent-row-main">
@@ -185,11 +187,13 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
               does="Saves OIDC issuer, client ID and encrypted secret via PUT /api/auth/sso/config"
               feature="F777"
               onClick={() => {
-                void fetch('/api/auth/sso/config', {
-                  method: 'PUT',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ issuer: oidcIssuer, client_id: oidcClientId }),
-                }).catch(() => null);
+                if (isLive) {
+                  void fetch('/api/auth/sso/config', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ issuer: oidcIssuer, client_id: oidcClientId }),
+                  }).catch(() => null);
+                }
                 setStatusNote('Saved OIDC Single Sign-On configuration.');
               }}
             />
@@ -199,7 +203,9 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
               does="Initiates signed state/nonce OIDC authorization check via GET /api/auth/sso/start"
               feature="F777"
               onClick={() => {
-                void fetch('/api/auth/sso/start').catch(() => null);
+                if (isLive) {
+                  void fetch('/api/auth/sso/start').catch(() => null);
+                }
                 setStatusNote('Verified HMAC-SHA256 signed OIDC state and nonce authorization redirect.');
               }}
             />
@@ -214,8 +220,8 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
             <Pill tone={frozen ? 'acc' : 'mute'} label={frozen ? 'Frozen baseline' : 'Unlocked'} />
           </div>
           <p className="ent-sub">
-            Frozen by <code>rina@meranti.local</code> (Admin) · SHA-256 <code>e4b91c08…7a2f</code>. Direct edits and unreviewed overwrites return{' '}
-            <code>409 baseline_frozen</code>.
+            Frozen by <code>rina@meranti.example</code> (Admin) on 17 Dec 2026 · SHA-256 <code>e4b91c08…7a2f</code>. Direct edits and unreviewed
+            overwrites return <code>409 baseline_frozen</code>.
           </p>
           <div className="ent-list">
             <div className="ent-row">
@@ -261,14 +267,14 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
           <div className="ent-list">
             <div className="ent-row">
               <div className="ent-row-main">
-                <b>#48 · BaselineFreeze · spec r4 · rina@meranti.local</b>
+                <b>#48 · BaselineFreeze · spec r4 · rina@meranti.example</b>
                 <span>prev 91ab…04e2 -&gt; hash e4b9…7a2f · 17 Dec 2026 09:42 UTC</span>
               </div>
               <Pill tone="ok" label="Valid hash" />
             </div>
             <div className="ent-row">
               <div className="ent-row-main">
-                <b>#47 · Accept · spec r4 · budi@meranti.local</b>
+                <b>#47 · Accept · spec r4 · budi@meranti.example</b>
                 <span>prev 3c70…88d1 -&gt; hash 91ab…04e2 · 17 Dec 2026 09:38 UTC</span>
               </div>
               <Pill tone="ok" label="Valid hash" />
@@ -302,24 +308,18 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
             <Pill tone="ok" label="Applied to exports" />
           </div>
           <div className="ent-grid2">
-            <label className="ent-field">
+            <div className="ent-field">
               <span className="ent-flbl">Organisation display name</span>
-              <input
-                className="ap-live-idea"
-                aria-label="Organisation display name"
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-              />
-            </label>
-            <label className="ent-field">
+              <div className="ent-fbox">
+                <span>{orgName}</span>
+              </div>
+            </div>
+            <div className="ent-field">
               <span className="ent-flbl">Export confidentiality watermark</span>
-              <input
-                className="ap-live-idea"
-                aria-label="Export confidentiality watermark"
-                value={watermark}
-                onChange={(e) => setWatermark(e.target.value)}
-              />
-            </label>
+              <div className="ent-fbox">
+                <span>{watermark}</span>
+              </div>
+            </div>
           </div>
           <div className="ent-swatch-row">
             <span className="ent-flbl">Accent preset:</span>
@@ -335,7 +335,7 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
                 type="button"
                 className="ent-swatch"
                 aria-pressed={accentPreset === id}
-                data-does={`Selects ${label} brand accent preset`}
+                data-does={id === 'terracotta' ? 'Selects yravg Terracotta brand accent preset' : `Selects ${label} brand accent preset`}
                 data-feature="F780"
                 onClick={() => setAccentPreset(id)}
               >
@@ -354,11 +354,13 @@ export function EnterpriseGovernanceScreen({ initialTab = 'orgs' }: { initialTab
               does="Saves workspace brand kit and export watermark via PUT /api/settings/brand"
               feature="F780"
               onClick={() => {
-                void fetch('/api/settings/brand', {
-                  method: 'PUT',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ org_display_name: orgName, accent_preset: accentPreset, watermark }),
-                }).catch(() => null);
+                if (isLive) {
+                  void fetch('/api/settings/brand', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ org_display_name: orgName, accent_preset: accentPreset, watermark }),
+                  }).catch(() => null);
+                }
                 setStatusNote('Saved Workspace Brand Kit and export confidentiality watermark.');
               }}
             />

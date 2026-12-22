@@ -397,7 +397,9 @@ async fn run_check_process(
         Err(_) => (
             EvidenceResult::Failed,
             60_000,
-            clip_log(&format!("check timed out after 60s: {contract_id} / {check_name}")),
+            clip_log(&format!(
+                "check timed out after 60s: {contract_id} / {check_name}"
+            )),
         ),
     }
 }
@@ -415,7 +417,12 @@ async fn execute_check(
     let started = std::time::Instant::now();
 
     // 1. Explicit command passed in RunChecksRequest
-    if let Some(explicit_cmd) = req.command.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+    if let Some(explicit_cmd) = req
+        .command
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty())
+    {
         let mut cmd = tokio::process::Command::new("sh");
         cmd.arg("-c").arg(explicit_cmd);
         cmd.env("SPEKIN_CONTRACT_ID", contract_id)
@@ -895,7 +902,11 @@ pub(crate) async fn accept_planning_prd(
                 AuditAction::Accept,
                 artifact_key,
                 Some(first.label()),
-                format!("accepted {file_label} as {} from PRD r{}", first.label(), prd.revision),
+                format!(
+                    "accepted {file_label} as {} from PRD r{}",
+                    first.label(),
+                    prd.revision
+                ),
             );
             store
                 .commit_revision(&id, artifact_key, 0, &first, &latest_state)

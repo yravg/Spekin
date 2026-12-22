@@ -9,7 +9,12 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, Method, StatusCode},
+    response::{IntoResponse, Response},
+};
 use serde::{Deserialize, Serialize};
 use spekin_core::Store;
 use tokio::process::Command;
@@ -88,6 +93,7 @@ fn resolve_claude_bin() -> Option<PathBuf> {
 }
 
 /// Assemble a concise, grounded prompt from the stage chat request.
+#[cfg(test)]
 pub(crate) fn build_prompt(req: &StageChatRequest) -> String {
     build_prompt_with_mode(req, true)
 }
@@ -166,8 +172,14 @@ fn should_use_http_llm(s: &AppState, settings: &StoredSettings, allow_edits: boo
 
 pub(crate) async fn stage_chat(
     State(s): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<StageChatRequest>,
-) -> Result<Json<StageChatResponse>, ServerError> {
+) -> Result<Response, ServerError> {
+    if let Some(refused) =
+        crate::local::foreign_origin(&headers, &s.config.web_origin, &Method::POST)
+    {
+        return Ok(refused);
+    }
     let message = req.message.trim();
     if message.is_empty() {
         return Err(ServerError::bad_request(
@@ -213,7 +225,8 @@ pub(crate) async fn stage_chat(
                 reply: done.text,
                 model: done.model_id,
                 elapsed_ms: done.latency_ms,
-            })),
+            })
+            .into_response()),
             Err(err) => {
                 let status = match err.code {
                     "provider_unconfigured" | "missing_api_key" => StatusCode::SERVICE_UNAVAILABLE,
@@ -227,18 +240,23 @@ pub(crate) async fn stage_chat(
     }
     drop(settings);
 
+    if let Some(refused) = crate::local::foreign_host(&headers) {
+        return Ok(refused);
+    }
+
     if req.project_id.trim().is_empty() {
         return Err(ServerError::bad_request(
             "project_required",
             "Open a project before sending a stage chat message.",
         ));
     }
-    let folder = match crate::linked::folder_for_stage_chat(&s, req.project_id.trim())? {
-        Some(folder) => folder,
-        None => crate::projects::folder_for_stage_chat(&s, req.project_id.trim())?.ok_or_else(
-            || ServerError::not_found("project_not_found", "The project is not available."),
-        )?,
-    };
+    let folder =
+        match crate::linked::folder_for_stage_chat(&s, req.project_id.trim())? {
+            Some(folder) => folder,
+            None => crate::projects::folder_for_stage_chat(&s, req.project_id.trim())?.ok_or_else(
+                || ServerError::not_found("project_not_found", "The project is not available."),
+            )?,
+        };
     if !folder.is_dir() {
         return Err(ServerError::new(
             StatusCode::CONFLICT,
@@ -335,7 +353,8 @@ pub(crate) async fn stage_chat(
         reply,
         model: "Claude".to_string(),
         elapsed_ms,
-    }))
+    })
+    .into_response())
 }
 
 #[cfg(test)]

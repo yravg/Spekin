@@ -62,8 +62,8 @@ impl MasterKey {
         let Some((nonce_hex, ct_hex)) = rest.split_once(':') else {
             return Err("malformed encrypted secret envelope".to_owned());
         };
-        let nonce_vec =
-            decode_hex(nonce_hex).ok_or_else(|| "invalid nonce hex in secret envelope".to_owned())?;
+        let nonce_vec = decode_hex(nonce_hex)
+            .ok_or_else(|| "invalid nonce hex in secret envelope".to_owned())?;
         let nonce_arr: [u8; 12] = nonce_vec
             .as_slice()
             .try_into()
@@ -74,9 +74,21 @@ impl MasterKey {
             .map_err(|_| "invalid AES-256-GCM key".to_owned())?;
         let key = LessSafeKey::new(unbound);
         let plain = key
-            .open_in_place(Nonce::assume_unique_for_key(nonce_arr), Aad::empty(), &mut in_out)
+            .open_in_place(
+                Nonce::assume_unique_for_key(nonce_arr),
+                Aad::empty(),
+                &mut in_out,
+            )
             .map_err(|_| "AES-256-GCM authentication tag mismatch".to_owned())?;
         String::from_utf8(plain.to_vec()).map_err(|_| "decrypted secret is not UTF-8".to_owned())
+    }
+
+    pub fn derive_hmac_key(&self, context: &[u8]) -> [u8; 32] {
+        let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, &self.bytes);
+        let tag = ring::hmac::sign(&key, context);
+        let mut out = [0_u8; 32];
+        out.copy_from_slice(tag.as_ref());
+        out
     }
 }
 

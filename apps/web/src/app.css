@@ -2140,3 +2140,35 @@ button.ap-rv-it { cursor: pointer; border: 0; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* S81-S84 Enterprise screens & S63 interview: 1024-1439px band & <1024px mobile responsive fit (1440x900 untouched). */
+@container spk (min-width: 1024px) and (max-width: 1439px) {
+  .ent-tabs { flex-wrap: wrap; max-width: 100%; }
+  .ent-grid4, .ent-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rea-iv { flex-direction: column; }
+  .rea-ivside { width: 100%; }
+}
+@media (max-width: 1023px) {
+  [data-screen="S81"] .int-body,
+  [data-screen="S82"] .int-body,
+  [data-screen="S83"] .int-body,
+  [data-screen="S84"] .int-body { flex-direction: column; overflow-y: auto; overflow-x: hidden; padding: 0 10px 12px; }
+  [data-screen="S81"] .int-rail,
+  [data-screen="S82"] .int-rail,
+  [data-screen="S83"] .int-rail,
+  [data-screen="S84"] .int-rail { width: 100%; flex-direction: row; flex-wrap: wrap; padding: 4px 0 8px; }
+  [data-screen="S81"] .int-rail .int-nav,
+  [data-screen="S82"] .int-rail .int-nav,
+  [data-screen="S83"] .int-rail .int-nav,
+  [data-screen="S84"] .int-rail .int-nav { width: auto; min-height: 44px; }
+  [data-screen="S81"] .int-rfoot,
+  [data-screen="S82"] .int-rfoot,
+  [data-screen="S83"] .int-rfoot,
+  [data-screen="S84"] .int-rfoot { display: none; }
+  .ent-wrap { padding: 14px; overflow: visible; height: auto; }
+  .ent-head { flex-wrap: wrap; }
+  .ent-tabs { flex-wrap: wrap; max-width: 100%; }
+  .ent-tab { min-height: 44px; }
+  .ent-grid2, .ent-grid3, .ent-grid4, .ent-kpis { grid-template-columns: minmax(0, 1fr); }
+  .ent-ch, .ent-row, .ent-wm-preview, .ent-fbox, .ent-swatch-row { flex-wrap: wrap; }
+}

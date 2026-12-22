@@ -60,16 +60,15 @@ use spekin_core::{
     AddGithubSkillRequest, ApiErrorBody, AuditAction, AuditEvent, AuditLog, AuditResponse,
     BuildContextRequest, BuildManifestRequest, CapabilityRegistry, CheckSkillUpdateRequest,
     ContractsResponse, CopySkillRequest, DeletedProjectView, EditSkillRequest, EstimateRunRequest,
-    GenUiValidation, GitHubSourceError, LedgerError, LibrarySkill, Manifest, ManifestError,
-    Hunk, MemoryStore, ModelCapability, ModelSourceKind, PlanningArtifact, Project, ProjectEntry,
+    GenUiValidation, GitHubSourceError, Hunk, LedgerError, LibrarySkill, Manifest, ManifestError,
+    MemoryStore, ModelCapability, ModelSourceKind, PlanningArtifact, Project, ProjectEntry,
     ProjectState, Proposal, ProposalError, RejectProposalRequest, Rejection, RejectionReason,
-    RequestContext, Reservation,
-    ReserveRunRequest, RestoreError, RevertRevisionRequest, Revision, RunEstimate, SETTLE_NOTE_MAX,
-    SettleRunRequest, Settlement, SkillCheckRequest, SkillHistoryEntry, SkillLibrary,
-    SkillLibraryError, SkillSourceKind, SkillUpdateOutcome, SkillsResponse, Stage, Store,
-    StoreError, UpdateCheck, UsageSnapshot, accept, build_context, build_manifest, check_update,
-    days_left, delete, estimate, reject, restore, revert, sample_contracts, sample_evidence,
-    sample_matrix, validate_genui_json, verify_with_head,
+    RequestContext, Reservation, ReserveRunRequest, RestoreError, RevertRevisionRequest, Revision,
+    RunEstimate, SETTLE_NOTE_MAX, SettleRunRequest, Settlement, SkillCheckRequest,
+    SkillHistoryEntry, SkillLibrary, SkillLibraryError, SkillSourceKind, SkillUpdateOutcome,
+    SkillsResponse, Stage, Store, StoreError, UpdateCheck, UsageSnapshot, accept, build_context,
+    build_manifest, check_update, days_left, delete, estimate, reject, restore, revert,
+    sample_contracts, sample_evidence, sample_matrix, validate_genui_json, verify_with_head,
 };
 use spekin_store_fs::FsStore;
 use spekin_store_pg::PgStore;
@@ -524,10 +523,16 @@ impl AppState {
     ) -> Result<(), ServerError> {
         use live_store::LiveStore;
         if let Backend::Pg(pg) = &self.store {
-            return pg.put_doc(collection, key, doc).await.map_err(map_store_error);
+            return pg
+                .put_doc(collection, key, doc)
+                .await
+                .map_err(map_store_error);
         }
         if let Some(fs) = &self.projects {
-            return fs.put_doc(collection, key, doc).await.map_err(map_store_error);
+            return fs
+                .put_doc(collection, key, doc)
+                .await
+                .map_err(map_store_error);
         }
         self.enterprise_mem
             .put_doc(collection, key, doc)
@@ -577,10 +582,16 @@ impl AppState {
     ) -> Result<bool, ServerError> {
         use live_store::LiveStore;
         if let Backend::Pg(pg) = &self.store {
-            return pg.delete_doc(collection, key).await.map_err(map_store_error);
+            return pg
+                .delete_doc(collection, key)
+                .await
+                .map_err(map_store_error);
         }
         if let Some(fs) = &self.projects {
-            return fs.delete_doc(collection, key).await.map_err(map_store_error);
+            return fs
+                .delete_doc(collection, key)
+                .await
+                .map_err(map_store_error);
         }
         self.enterprise_mem
             .delete_doc(collection, key)
@@ -1113,13 +1124,7 @@ pub fn router(state: AppState) -> Router {
                 .patch(linked::update)
                 .delete(linked::remove),
         )
-        .route(
-            "/api/chat/stage",
-            post(chat::stage_chat).route_layer(middleware::from_fn_with_state(
-                state.clone(),
-                local::local_only,
-            )),
-        )
+        .route("/api/chat/stage", post(chat::stage_chat))
         .route("/api/links/{id}/files", get(linked::files))
         .route("/api/links/{id}/content", get(linked::content))
         .route("/api/links/{id}/raw/{*path}", get(linked::raw))
@@ -1196,10 +1201,7 @@ fn dist_mime(path: &std::path::Path) -> &'static str {
     }
 }
 
-async fn static_spa_fallback(
-    State(s): State<AppState>,
-    req: axum::extract::Request,
-) -> Response {
+async fn static_spa_fallback(State(s): State<AppState>, req: axum::extract::Request) -> Response {
     let path = req.uri().path();
     if path.starts_with("/api/") || path == "/api" || path.starts_with("/od/") || path == "/od" {
         return ServerError::not_found("route_not_found", format!("unknown API route: {path}"))
@@ -1315,7 +1317,10 @@ fn diff_hunks(base_content: &str, proposed_content: &str) -> Vec<Hunk> {
     let old_lines: Vec<&str> = base_content.split('\n').collect();
     let new_lines: Vec<&str> = proposed_content.split('\n').collect();
     let mut prefix = 0usize;
-    while prefix < old_lines.len() && prefix < new_lines.len() && old_lines[prefix] == new_lines[prefix] {
+    while prefix < old_lines.len()
+        && prefix < new_lines.len()
+        && old_lines[prefix] == new_lines[prefix]
+    {
         prefix += 1;
     }
     let mut old_end = old_lines.len();
@@ -1326,8 +1331,14 @@ fn diff_hunks(base_content: &str, proposed_content: &str) -> Vec<Hunk> {
     }
     vec![Hunk {
         at: prefix,
-        remove: old_lines[prefix..old_end].iter().map(|s| (*s).to_owned()).collect(),
-        add: new_lines[prefix..new_end].iter().map(|s| (*s).to_owned()).collect(),
+        remove: old_lines[prefix..old_end]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
+        add: new_lines[prefix..new_end]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
     }]
 }
 
@@ -1355,7 +1366,11 @@ pub(crate) async fn create_project_proposal_as(
     }
     let Target { store, stamp, live } = s.target(id);
     let mut state = load_state(&store, id).await?;
-    let current = match store.revision(id, &artifact).await.map_err(map_store_error)? {
+    let current = match store
+        .revision(id, &artifact)
+        .await
+        .map_err(map_store_error)?
+    {
         Some(rev) => rev,
         None if live => Revision {
             n: 0,
@@ -1372,7 +1387,10 @@ pub(crate) async fn create_project_proposal_as(
     if base != current.n {
         return Err(ServerError::conflict(
             "proposal_stale",
-            format!("proposal is against r{base} but {artifact} is at r{}", current.n),
+            format!(
+                "proposal is against r{base} but {artifact} is at r{}",
+                current.n
+            ),
         ));
     }
     let hunks = match (req.hunks, req.proposed_content) {
@@ -1385,7 +1403,11 @@ pub(crate) async fn create_project_proposal_as(
             ));
         }
     };
-    let pid = match req.id.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()) {
+    let pid = match req
+        .id
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+    {
         Some(given) => given,
         None => {
             let mut n = state.proposals.len() + 1;
@@ -1415,7 +1437,10 @@ pub(crate) async fn create_project_proposal_as(
         Some(format!("r{base}")),
         format!("created proposal {pid} on {artifact}"),
     );
-    store.save_state(id, &state).await.map_err(map_store_error)?;
+    store
+        .save_state(id, &state)
+        .await
+        .map_err(map_store_error)?;
     Ok(proposal)
 }
 
@@ -1445,7 +1470,10 @@ async fn list_proposals(
             .await
             .map_err(map_store_error)?
             .map_or(0, |r| r.n);
-        let rejected = state.rejections.iter().any(|r| r.id == p.id && r.base == p.base);
+        let rejected = state
+            .rejections
+            .iter()
+            .any(|r| r.id == p.id && r.base == p.base);
         let status = if rejected {
             "rejected"
         } else if current_n == p.base {
@@ -1471,7 +1499,8 @@ async fn create_proposal(
     Json(req): Json<CreateProposalInput>,
 ) -> Result<(StatusCode, Json<Proposal>), ServerError> {
     enterprise::ensure_not_frozen(&s, &id).await?;
-    let actor = enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Editor).await?;
+    let actor =
+        enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Editor).await?;
     let made = create_project_proposal_as(&s, &id, req, actor.as_deref()).await?;
     Ok((StatusCode::CREATED, Json(made)))
 }
@@ -1499,7 +1528,11 @@ async fn run_project_skill(
         .to_owned();
     let Target { store, live, .. } = s.target(&id);
     let _ = load_state(&store, &id).await?;
-    let current = match store.revision(&id, &artifact).await.map_err(map_store_error)? {
+    let current = match store
+        .revision(&id, &artifact)
+        .await
+        .map_err(map_store_error)?
+    {
         Some(rev) => rev,
         None if live => Revision {
             n: 0,
@@ -1515,11 +1548,7 @@ async fn run_project_skill(
     let settings = s.settings.read().await;
     let prompt = format!(
         "Apply skill '{}' ({}) to improve artifact '{}' (base r{}).\n\nCurrent content:\n{}\n\nReturn concise improved Markdown criteria to append.",
-        skill.manifest.id,
-        skill.manifest.title,
-        artifact,
-        current.n,
-        current.content
+        skill.manifest.id, skill.manifest.title, artifact, current.n, current.content
     );
     let note = match s
         .llm
@@ -1536,7 +1565,11 @@ async fn run_project_skill(
     let proposed = if base_trimmed.is_empty() {
         format!("# {}\n\n- {}\n", artifact.to_uppercase(), note.trim())
     } else {
-        format!("{base_trimmed}\n\n## Skill Review (`/{}`)\n- {}\n", skill.manifest.id, note.trim())
+        format!(
+            "{base_trimmed}\n\n## Skill Review (`/{}`)\n- {}\n",
+            skill.manifest.id,
+            note.trim()
+        )
     };
     let made = create_project_proposal(
         &s,
@@ -1560,7 +1593,8 @@ async fn accept_proposal(
     Path((id, pid)): Path<(String, String)>,
 ) -> Result<Json<Revision>, ServerError> {
     enterprise::ensure_not_frozen(&s, &id).await?;
-    let actor = enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
+    let actor =
+        enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
     let Target { store, stamp, live } = s.target(&id);
     let mut state = load_state(&store, &id).await?;
     let proposal = state.proposals.get(&pid).cloned().ok_or_else(|| {
@@ -1603,7 +1637,13 @@ async fn accept_proposal(
                     .map_err(map_store_error)?;
             } else {
                 store
-                    .update_revision_and_state(&id, &proposal.artifact, current.n, &next_rev, &state)
+                    .update_revision_and_state(
+                        &id,
+                        &proposal.artifact,
+                        current.n,
+                        &next_rev,
+                        &state,
+                    )
                     .await
                     .map_err(map_store_error)?;
             }
@@ -1637,7 +1677,8 @@ async fn reject_proposal(
     Path((id, pid)): Path<(String, String)>,
     Json(req): Json<RejectProposalRequest>,
 ) -> Result<Json<Rejection>, ServerError> {
-    let actor = enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
+    let actor =
+        enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
     let reason = req.reason.trim();
     if reason.is_empty() {
         return Err(ServerError::bad_request(
@@ -1677,7 +1718,8 @@ async fn revert_revision(
     Json(req): Json<RevertRevisionRequest>,
 ) -> Result<Json<Revision>, ServerError> {
     enterprise::ensure_not_frozen(&s, &id).await?;
-    let _ = enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
+    let _ =
+        enterprise::check_project_rbac(&s, &headers, &id, enterprise::RbacRole::Reviewer).await?;
     let Target { store, stamp, .. } = s.target(&id);
     revert_revision_store(&store, stamp, &id, &artifact, req).await
 }

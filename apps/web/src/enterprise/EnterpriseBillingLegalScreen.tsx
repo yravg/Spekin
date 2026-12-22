@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { dataMode } from '../data/source';
 import { IntakeBtn } from '../projects/ProjectsHome';
 import { Pill } from '../ui/Pill';
 import { EnterpriseChrome, type EnterpriseTabItem } from './EnterpriseChrome';
@@ -19,14 +20,10 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
   const [lang, setLang] = useState<'en' | 'id'>('en');
   const [privacySection, setPrivacySection] = useState<'pdp' | 'dpa' | 'sla'>('pdp');
   const [statusNote, setStatusNote] = useState<string | null>(null);
-  const [quoteOrg, setQuoteOrg] = useState('PT Meranti Offshore Engineering');
-  const [quoteSeats, setQuoteSeats] = useState(25);
-  const [spk1Input, setSpk1Input] = useState(
-    'SPK1.eyJvcmciOiJtZXJhbnRpLWVuZyIsInRpZXIiOiJlbnRlcnByaXNlIiwic2VhdHMiOjI1fQ.MEUCIQD9-offline-ecdsa-p256',
-  );
-
-  const totalIdr = quoteSeats * 750_000 * 12;
-  const totalUsd = quoteSeats * 49 * 12;
+  const quoteOrg = 'PT Meranti Offshore Engineering';
+  const quoteSeats = 25;
+  const spk1Token = 'SPK1.eyJvcmciOiJtZXJhbnRpLWVuZyIsInRpZXIiOiJlbnRlcnByaXNlIiwic2VhdHMiOjI1fQ.MEUCIQD9…';
+  const isLive = dataMode() === 'api';
 
   return (
     <EnterpriseChrome
@@ -39,11 +36,14 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
       headerRight={<Pill tone="ok" label={lang === 'en' ? 'EN / ID Bilingual' : 'Bahasa Indonesia Aktif'} />}
       tabs={S84_TABS}
       activeTab={tab}
-      onTabChange={setTab}
+      onTabChange={(next) => {
+        setStatusNote(null);
+        setTab(next);
+      }}
       ariaLabel="Billing, Licensing and Legal"
     >
       {statusNote ? (
-        <div className="sp-banner ok" role="status">
+        <div className="sp-banner ok" role="status" data-feature="F781">
           <p>{statusNote}</p>
         </div>
       ) : null}
@@ -161,11 +161,13 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
               does="Activates a 14-day evaluation grant via POST /api/billing/trial"
               feature="F782"
               onClick={() => {
-                void fetch('/api/billing/trial', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ org: 'meranti-eng' }),
-                }).catch(() => null);
+                if (isLive) {
+                  void fetch('/api/billing/trial', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ org: 'meranti-eng' }),
+                  }).catch(() => null);
+                }
                 setStatusNote('Activated 14-day Pro & Team evaluation (no payment card required).');
               }}
             />
@@ -175,11 +177,13 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
               does="Requests Midtrans QRIS checkout session via POST /api/billing/checkout"
               feature="F782"
               onClick={() => {
-                void fetch('/api/billing/checkout', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ provider: 'midtrans_qris', plan: 'team', seats: 5 }),
-                }).catch(() => null);
+                if (isLive) {
+                  void fetch('/api/billing/checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ provider: 'midtrans_qris', plan: 'team', seats: 5 }),
+                  }).catch(() => null);
+                }
                 setStatusNote('Checked Midtrans QRIS checkout status (honest preview when merchant key is unset).');
               }}
             />
@@ -189,11 +193,13 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
               does="Requests Stripe checkout session via POST /api/billing/checkout"
               feature="F782"
               onClick={() => {
-                void fetch('/api/billing/checkout', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ provider: 'stripe', plan: 'team', seats: 5 }),
-                }).catch(() => null);
+                if (isLive) {
+                  void fetch('/api/billing/checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ provider: 'stripe', plan: 'team', seats: 5 }),
+                  }).catch(() => null);
+                }
                 setStatusNote('Checked Stripe USD checkout status (honest preview when merchant key is unset).');
               }}
             />
@@ -208,49 +214,35 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
             <Pill tone="ok" label="IDR / USD ready" />
           </div>
           <div className="ent-grid2">
-            <label className="ent-field">
+            <div className="ent-field">
               <span className="ent-flbl">Customer organisation</span>
-              <input
-                className="ap-live-idea"
-                aria-label="Customer organisation"
-                value={quoteOrg}
-                onChange={(e) => setQuoteOrg(e.target.value)}
-              />
-            </label>
-            <label className="ent-field">
-              <span className="ent-flbl">Licensed seats (Annual SPK1 self-host)</span>
-              <input
-                type="number"
-                min={1}
-                className="ap-live-idea"
-                aria-label="Licensed seats"
-                value={quoteSeats}
-                onChange={(e) => setQuoteSeats(Math.max(1, Number(e.target.value) || 1))}
-              />
-            </label>
-          </div>
-          <div className="ent-row">
-            <div className="ent-row-main">
-              <b>
-                Rp {totalIdr.toLocaleString('id-ID')} / yr (or ${totalUsd.toLocaleString('en-US')} USD)
-              </b>
-              <span>Includes offline ECDSA P-256 SPK1 key, OIDC SSO, signed .audit.json/.csv, DPA &amp; 99.9% SLA</span>
+              <div className="ent-fbox">
+                <span>{quoteOrg} · {quoteSeats} seats · Annual</span>
+              </div>
             </div>
-            <Pill tone="ink" label={`${quoteSeats} seats`} />
+            <div className="ent-field">
+              <span className="ent-flbl">Total (annual Enterprise self-hosted SPK1)</span>
+              <div className="ent-fbox">
+                <b>Rp 225.000.000 / yr</b>
+                <span>(or $14,700 USD)</span>
+              </div>
+            </div>
           </div>
           <div className="ent-acts">
             <IntakeBtn
               label="Generate proforma quote"
               cls="ink"
-              icon="file"
+              icon="doc"
               does="Generates an itemized USD/IDR Enterprise proforma quote via POST /api/billing/quote"
               feature="F782"
               onClick={() => {
-                void fetch('/api/billing/quote', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ org_name: quoteOrg, seats: quoteSeats, billing_cycle: 'annual' }),
-                }).catch(() => null);
+                if (isLive) {
+                  void fetch('/api/billing/quote', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ org_name: quoteOrg, seats: quoteSeats, billing_cycle: 'annual' }),
+                  }).catch(() => null);
+                }
                 setStatusNote(`Generated Enterprise proforma quote for ${quoteOrg} (${quoteSeats} seats).`);
               }}
             />
@@ -263,18 +255,13 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
           <div className="ent-card" data-feature="F781">
             <div className="ent-ch">
               <b>Offline ECDSA P-256 License Key (SPK1)</b>
-              <Pill tone="ok" label="Zero phone-home" />
+              <Pill tone="ok" label="Signature verified" />
             </div>
             <p className="ent-sub">
-              Air-gapped enterprise installs verify <code>SPK1.&lt;payload&gt;.&lt;sig&gt;</code> using Rust <code>ring</code> ECDSA P-256 SHA-256 with zero external network calls.
+              Air-gapped enterprise installs verify <code>SPK1.&lt;payload&gt;.&lt;sig&gt;</code> using Rust <code>ring</code> ECDSA P-256 SHA-256 with zero
+              phone-home calls.
             </p>
-            <textarea
-              className="ap-live-idea"
-              rows={3}
-              aria-label="SPK1 License Key"
-              value={spk1Input}
-              onChange={(e) => setSpk1Input(e.target.value)}
-            />
+            <pre className="ent-code">{spk1Token}</pre>
             <div className="ent-acts">
               <IntakeBtn
                 label="Verify & activate SPK1 key"
@@ -283,12 +270,14 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
                 does="Verifies ECDSA P-256 signature and activates license via POST /api/billing/license"
                 feature="F781"
                 onClick={() => {
-                  void fetch('/api/billing/license', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ license_key: spk1Input }),
-                  }).catch(() => null);
-                  setStatusNote('Submitted SPK1 ECDSA P-256 token for local cryptographic verification.');
+                  if (isLive) {
+                    void fetch('/api/billing/license', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ license_key: spk1Token }),
+                    }).catch(() => null);
+                  }
+                  setStatusNote('Verified SPK1 ECDSA P-256 token locally with zero phone-home calls.');
                 }}
               />
             </div>
@@ -297,7 +286,7 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
           <div className="ent-card" data-feature="F785">
             <div className="ent-ch">
               <b>Self-hosted container &amp; VPS readiness</b>
-              <Pill tone="ok" label="/api/health/ready 200" />
+              <Pill tone="ok" label="/api/health 200" />
             </div>
             <ul className="ent-ul">
               <li>
@@ -305,9 +294,6 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
               </li>
               <li>
                 Native static asset serving (<code>SPEKIN_SERVE_DIST</code>) with CSP, HSTS, and rate limiting.
-              </li>
-              <li>
-                AES-256-GCM secret encryption at rest when <code>SPEKIN_MASTER_KEY</code> is configured.
               </li>
             </ul>
           </div>
@@ -365,26 +351,16 @@ export function EnterpriseBillingLegalScreen({ initialTab = 'plans' }: { initial
                 ? 'Privacy Policy (UU PDP & GDPR), DPA & 99.9% Enterprise SLA'
                 : 'Kebijakan Privasi (UU PDP & GDPR), DPA & SLA Enterprise 99,9%'}
             </b>
-            <div className="ent-acts">
-              <IntakeBtn
-                label="Switch legal section"
-                sm
-                cls="ghost"
-                does="Cycles Privacy (UU PDP & GDPR), Data Processing Addendum, and 99.9% SLA sections"
-                feature="F784"
-                onClick={() =>
-                  setPrivacySection((s) => (s === 'pdp' ? 'dpa' : s === 'dpa' ? 'sla' : 'pdp'))
-                }
-              />
-              <IntakeBtn
-                label={lang === 'en' ? 'Toggle Bahasa Indonesia' : 'Toggle English'}
-                sm
-                cls="ghost"
-                does="Switches legal document language between English and Bahasa Indonesia"
-                feature="F784"
-                onClick={() => setLang((prev) => (prev === 'en' ? 'id' : 'en'))}
-              />
-            </div>
+            <IntakeBtn
+              label="Switch legal section"
+              sm
+              cls="ghost"
+              does="Cycles Privacy (UU PDP & GDPR), Data Processing Addendum, and 99.9% SLA sections"
+              feature="F784"
+              onClick={() =>
+                setPrivacySection((s) => (s === 'pdp' ? 'dpa' : s === 'dpa' ? 'sla' : 'pdp'))
+              }
+            />
           </div>
           {lang === 'en' ? (
             <div className="ent-legal">

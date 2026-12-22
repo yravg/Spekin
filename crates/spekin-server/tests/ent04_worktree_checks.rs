@@ -34,7 +34,12 @@ fn init_git_repo(dir: &Path) {
         &["add", "-A"][..],
         &["commit", "-m", "Initial threshold 5%"][..],
     ] {
-        let out = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .unwrap();
         assert!(out.status.success(), "git {:?} failed: {:?}", args, out);
     }
 }
@@ -108,7 +113,7 @@ async fn f770_f764_allowed_roots_blocks_outside_paths_and_worktree_proposal_pres
     // F764: Propose a coding change in an isolated git worktree
     let (st, wp) = call_json(
         &app,
-        Request::post(&format!("/api/links/{link_id}/worktree/propose"))
+        Request::post(format!("/api/links/{link_id}/worktree/propose"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
                 json!({
@@ -148,7 +153,7 @@ async fn f770_f764_allowed_roots_blocks_outside_paths_and_worktree_proposal_pres
     .unwrap();
     let (st, conflict) = call_json(
         &app,
-        Request::post(&format!(
+        Request::post(format!(
             "/api/links/{link_id}/worktree/proposals/{wp_id}/apply"
         ))
         .header(header::CONTENT_TYPE, "application/json")
@@ -167,7 +172,7 @@ async fn f770_f764_allowed_roots_blocks_outside_paths_and_worktree_proposal_pres
     .unwrap();
     let (st, applied) = call_json(
         &app,
-        Request::post(&format!(
+        Request::post(format!(
             "/api/links/{link_id}/worktree/proposals/{wp_id}/apply"
         ))
         .header(header::CONTENT_TYPE, "application/json")
@@ -309,11 +314,7 @@ async fn f766_f767_f768_f769_real_check_execution_ticket_proposal_semver_release
             .iter()
             .all(|r| r["status"] == "failing")
     );
-    let last_log = failed_run["evidence"]
-        .as_array()
-        .unwrap()
-        .last()
-        .unwrap()["log"]
+    let last_log = failed_run["evidence"].as_array().unwrap().last().unwrap()["log"]
         .as_str()
         .unwrap();
     assert!(last_log.contains("AssertionError: expected 0.03 got 0.05"));
@@ -333,7 +334,7 @@ async fn f766_f767_f768_f769_real_check_execution_ticket_proposal_semver_release
     // F768: Invalid release tag is rejected with 422; valid v1.3.0 creates annotated git tag
     let (st, _) = call_json(
         &app,
-        Request::post(&format!("/api/links/{link_id}/releases"))
+        Request::post(format!("/api/links/{link_id}/releases"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
                 json!({ "tag": "not-semver", "notes": "bad" }).to_string(),
@@ -345,7 +346,7 @@ async fn f766_f767_f768_f769_real_check_execution_ticket_proposal_semver_release
 
     let (st, rel) = call_json(
         &app,
-        Request::post(&format!("/api/links/{link_id}/releases"))
+        Request::post(format!("/api/links/{link_id}/releases"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
                 json!({
@@ -367,7 +368,7 @@ async fn f766_f767_f768_f769_real_check_execution_ticket_proposal_semver_release
     // F769: Signed CI/CD deployment webhook produces valid HMAC-SHA256 signature
     let (st, hook) = call_json(
         &app,
-        Request::post(&format!("/api/links/{link_id}/deploy/webhook"))
+        Request::post(format!("/api/links/{link_id}/deploy/webhook"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
                 json!({

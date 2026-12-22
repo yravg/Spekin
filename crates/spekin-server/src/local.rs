@@ -115,3 +115,19 @@ pub(crate) fn foreign_host(headers: &HeaderMap) -> Option<Response> {
     }});
     Some((StatusCode::FORBIDDEN, Json(body)).into_response())
 }
+
+/// Refuse requests carrying a cross-origin `Origin` or powered-preview `Referer`.
+pub(crate) fn foreign_origin(
+    headers: &HeaderMap,
+    web_origin: &str,
+    method: &Method,
+) -> Option<Response> {
+    let host = header_text(headers, header::HOST).unwrap_or("");
+    let foreign_page = header_text(headers, header::ORIGIN)
+        .is_some_and(|origin| !allowed_origin(origin, host, web_origin, method));
+    if foreign_page || from_powered_preview(headers) {
+        let body = json!({"error": "Cross-origin requests are not allowed"});
+        return Some((StatusCode::FORBIDDEN, Json(body)).into_response());
+    }
+    None
+}

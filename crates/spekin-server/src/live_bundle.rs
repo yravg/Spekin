@@ -194,61 +194,65 @@ async fn apply_workspace_bundle_rules(s: &AppState, project_id: &str, bundle: &m
         return;
     }
     let cfg = s.settings.read().await;
-    let structure_body = match cfg.repo_structure.as_str() {
-        "monorepo" => {
-            "# Repository Structure (monorepo)\n\n\
-             - `apps/web/` — web client and UI screens\n\
-             - `crates/spekin-core/` — pure domain model and acceptance rules\n\
-             - `crates/spekin-server/` — HTTP API and storage adapters\n\
-             - `packages/contracts/` — shared TypeScript contract types\n\
-             - `packages/design/` — shared CSS custom property tokens\n"
-        }
-        "standard" => {
-            "# Repository Structure (standard)\n\n\
-             - `src/` — application source modules\n\
-             - `tests/` — unit and integration test suites\n\
-             - `docs/` — accepted specification and architecture notes\n\
-             - `public/` — static assets\n"
-        }
-        _ => {
-            "# Repository Structure (custom)\n\n\
-             Follow the existing workspace layout and keep pure domain logic separate from UI adapters.\n"
-        }
-    };
-    inject_bundle_file(bundle, "REPO_STRUCTURE.md", structure_body.to_owned());
+    if cfg.handoff_configured || cfg.handoff_format != "markdown" {
+        let structure_body = match cfg.repo_structure.as_str() {
+            "monorepo" => {
+                "# Repository Structure (monorepo)\n\n\
+                 - `apps/web/` — web client and UI screens\n\
+                 - `crates/spekin-core/` — pure domain model and acceptance rules\n\
+                 - `crates/spekin-server/` — HTTP API and storage adapters\n\
+                 - `packages/contracts/` — shared TypeScript contract types\n\
+                 - `packages/design/` — shared CSS custom property tokens\n"
+            }
+            "standard" => {
+                "# Repository Structure (standard)\n\n\
+                 - `src/` — application source modules\n\
+                 - `tests/` — unit and integration test suites\n\
+                 - `docs/` — accepted specification and architecture notes\n\
+                 - `public/` — static assets\n"
+            }
+            _ => {
+                "# Repository Structure (custom)\n\n\
+                 Follow the existing workspace layout and keep pure domain logic separate from UI adapters.\n"
+            }
+        };
+        inject_bundle_file(bundle, "REPO_STRUCTURE.md", structure_body.to_owned());
 
-    let want_cursor =
-        cfg.include_cursor_rules || cfg.handoff_format == "cursor" || cfg.handoff_format == "all";
-    if want_cursor {
-        let cursor_mdc = format!(
-            "---\ndescription: Spekin living-spec rules for project {project_id}\nglobs: **/*\nalwaysApply: true\n---\n\n\
-             # Spekin Project Rules\n\n\
-             - Build strictly against the accepted artifacts in `MANIFEST.json`.\n\
-             - Repository layout: `{}` (see `REPO_STRUCTURE.md`).\n\
-             - Write a failing test before implementing each requirement.\n",
-            cfg.repo_structure
-        );
-        inject_bundle_file(bundle, ".cursor/rules/spekin.mdc", cursor_mdc);
-    }
+        let want_cursor = cfg.include_cursor_rules
+            || cfg.handoff_format == "cursor"
+            || cfg.handoff_format == "all";
+        if want_cursor {
+            let cursor_mdc = format!(
+                "---\ndescription: Spekin living-spec rules for project {project_id}\nglobs: **/*\nalwaysApply: true\n---\n\n\
+                 # Spekin Project Rules\n\n\
+                 - Build strictly against the accepted artifacts in `MANIFEST.json`.\n\
+                 - Repository layout: `{}` (see `REPO_STRUCTURE.md`).\n\
+                 - Write a failing test before implementing each requirement.\n",
+                cfg.repo_structure
+            );
+            inject_bundle_file(bundle, ".cursor/rules/spekin.mdc", cursor_mdc);
+        }
 
-    let want_claude =
-        cfg.include_claude_rules || cfg.handoff_format == "claude" || cfg.handoff_format == "all";
-    if want_claude {
-        let claude_md = format!(
-            "# CLAUDE.md — Spekin Hand-off ({project_id})\n\n\
-             - Target layout: `{}` (see `REPO_STRUCTURE.md`).\n\
-             - Treat `SPEC.md` and `DESIGN.md` as the contract; do not build excluded drafts.\n\
-             - Keep design tokens in CSS custom properties without raw hex literals.\n",
-            cfg.repo_structure
-        );
-        let agents_md = format!(
-            "# AGENTS.md — Spekin Workspace Rules ({project_id})\n\n\
-             1. Verify every requirement in `MANIFEST.json` with automated tests.\n\
-             2. Follow the `{}` folder boundaries documented in `REPO_STRUCTURE.md`.\n",
-            cfg.repo_structure
-        );
-        inject_bundle_file(bundle, "CLAUDE.md", claude_md);
-        inject_bundle_file(bundle, "AGENTS.md", agents_md);
+        let want_claude = cfg.include_claude_rules
+            || cfg.handoff_format == "claude"
+            || cfg.handoff_format == "all";
+        if want_claude {
+            let claude_md = format!(
+                "# CLAUDE.md — Spekin Hand-off ({project_id})\n\n\
+                 - Target layout: `{}` (see `REPO_STRUCTURE.md`).\n\
+                 - Treat `SPEC.md` and `DESIGN.md` as the contract; do not build excluded drafts.\n\
+                 - Keep design tokens in CSS custom properties without raw hex literals.\n",
+                cfg.repo_structure
+            );
+            let agents_md = format!(
+                "# AGENTS.md — Spekin Workspace Rules ({project_id})\n\n\
+                 1. Verify every requirement in `MANIFEST.json` with automated tests.\n\
+                 2. Follow the `{}` folder boundaries documented in `REPO_STRUCTURE.md`.\n",
+                cfg.repo_structure
+            );
+            inject_bundle_file(bundle, "CLAUDE.md", claude_md);
+            inject_bundle_file(bundle, "AGENTS.md", agents_md);
+        }
     }
 
     let brand = crate::enterprise::current_brand(s).await;

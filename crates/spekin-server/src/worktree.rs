@@ -145,7 +145,10 @@ async fn propose(
         return Err(ServerError::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             "worktree_create_failed",
-            format!("Could not create isolated git worktree: {}", add_wt.text.trim()),
+            format!(
+                "Could not create isolated git worktree: {}",
+                add_wt.text.trim()
+            ),
         ));
     }
 
@@ -247,9 +250,7 @@ async fn propose(
         applied_commit: None,
         created_at: s.live_now(),
     };
-    store
-        .create(&id, &proposal)
-        .map_err(map_store_error)?;
+    store.create(&id, &proposal).map_err(map_store_error)?;
     Ok((StatusCode::CREATED, Json(proposal)))
 }
 

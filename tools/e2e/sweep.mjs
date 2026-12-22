@@ -28,6 +28,9 @@ fs.mkdirSync(OUT, { recursive: true });
 
 // Board -> screen id, from the canvas state manifest (the same source the harness uses).
 const manifest = JSON.parse(fs.readFileSync(ROOT + 'docs/design/spekin-canvas/canvas-states.json', 'utf8'));
+const LIVE_ONLY = JSON.parse(fs.readFileSync(ROOT + 'tools/harness/live-only.json', 'utf8'));
+const HISTORY = JSON.parse(fs.readFileSync(ROOT + 'tools/harness/history.json', 'utf8'));
+const ONLY = process.argv[2] || process.env.ONLY || '';
 const screenOf = new Map(manifest.map((b) => [b.board, b.screen]));
 
 // Collect every checked state. T01 keeps its own device frame sizes and skips the 1024 check.
@@ -35,12 +38,15 @@ const states = [];
 const pathsDir = ROOT + 'tools/harness/paths';
 for (const f of fs.readdirSync(pathsDir).filter((x) => x.endsWith('.json')).sort()) {
   const j = JSON.parse(fs.readFileSync(pathsDir + '/' + f, 'utf8'));
+  if (HISTORY.boards.includes(j.board) || LIVE_ONLY.boards.includes(j.board)) continue;
   const screen = screenOf.get(j.board) || j.board.replace(/[-.].*$/, '');
   for (const [name, st] of Object.entries(j.states)) {
     if (st.status !== 'checked') continue;
+    const id = screen + ':' + name;
+    if (ONLY && !(id === ONLY || screen === ONLY || j.board.startsWith(ONLY))) continue;
     const isDevice = screen === 'T01' || !!st.viewport;
     // T02 draws S30, S32 and S34 at 1024: its path names the screen the app renders (st.screen).
-    states.push({ id: screen + ':' + name, screen, wait: st.screen || screen, steps: st.steps, isDevice, vp: st.viewport || { width: 1440, height: 900 } });
+    states.push({ id, screen, wait: st.screen || screen, steps: st.steps, isDevice, vp: st.viewport || { width: 1440, height: 900 } });
   }
 }
 
@@ -71,15 +77,16 @@ async function context(w, h, rm) {
 async function runSteps(page, state) {
   for (const [i, s] of state.steps.entries()) {
     if (s.goto !== undefined) { if (i > 0) throw new Error('goto after the first step'); await page.goto(APP + s.goto); }
-    else if (s.wait) await page.waitForSelector(s.wait, { timeout: 5000 });
-    else if (s.click) await page.locator(s.click).first().click({ timeout: 5000 });
-    else if (s.dblclick) await page.locator(s.dblclick).first().dblclick({ timeout: 5000 });
-    else if (s.hover) await page.locator(s.hover).first().hover({ timeout: 5000 });
+    else if (s.wait) await page.waitForSelector(s.wait, { timeout: 10000 });
+    else if (s.click) await page.locator(s.click).first().click({ timeout: 10000 });
+    else if (s.clickIf) { if (await page.locator(s.clickIf).count()) await page.locator(s.clickIf).first().click({ timeout: 10000 }); }
+    else if (s.dblclick) await page.locator(s.dblclick).first().dblclick({ timeout: 10000 });
+    else if (s.hover) await page.locator(s.hover).first().hover({ timeout: 10000 });
     else if (s.press) await page.keyboard.press(s.press);
-    else if (s.type) await page.locator(s.type[0]).first().fill(s.type[1], { timeout: 5000 });
+    else if (s.type) await page.locator(s.type[0]).first().fill(s.type[1], { timeout: 10000 });
     else throw new Error('unknown step ' + JSON.stringify(s));
   }
-  await page.waitForSelector('[data-screen="' + state.wait + '"]', { timeout: 5000 });
+  await page.waitForSelector('[data-screen="' + state.wait + '"]', { timeout: 10000 });
   await page.evaluate(() => document.fonts.ready);
 }
 

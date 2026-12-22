@@ -63,7 +63,9 @@ async fn f781_spk1_ecdsa_p256_offline_license_key_verification_and_quota_enforce
         &app,
         Request::post("/api/billing/license")
             .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(json!({ "license_key": valid_token }).to_string()))
+            .body(Body::from(
+                json!({ "license_key": valid_token }).to_string(),
+            ))
             .unwrap(),
     )
     .await;
@@ -135,7 +137,7 @@ async fn f781_spk1_ecdsa_p256_offline_license_key_verification_and_quota_enforce
 
     let (st, _) = call_json(
         &app,
-        Request::patch(&format!("/api/orgs/{org_id}/members"))
+        Request::patch(format!("/api/orgs/{org_id}/members"))
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-spekin-person", "arik@meranti.local")
             .body(Body::from(
@@ -148,7 +150,7 @@ async fn f781_spk1_ecdsa_p256_offline_license_key_verification_and_quota_enforce
 
     let (st, quota_err) = call_json(
         &app,
-        Request::patch(&format!("/api/orgs/{org_id}/members"))
+        Request::patch(format!("/api/orgs/{org_id}/members"))
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-spekin-person", "arik@meranti.local")
             .body(Body::from(
@@ -176,7 +178,9 @@ async fn f782_f785_billing_trial_quote_checkout_hmac_webhooks_and_health_readine
     // 1. GET /api/billing/config lists USD & IDR tiers
     let (st, cfg) = call_json(
         &app,
-        Request::get("/api/billing/config").body(Body::empty()).unwrap(),
+        Request::get("/api/billing/config")
+            .body(Body::empty())
+            .unwrap(),
     )
     .await;
     assert_eq!(st, StatusCode::OK);

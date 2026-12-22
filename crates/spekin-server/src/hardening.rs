@@ -398,7 +398,11 @@ async fn rate_limiter(State(cfg): State<HardeningConfig>, req: Request, next: Ne
 
 /// Security headers on every response. `no-store` is scoped to the API paths, where
 /// living-spec, audit and project data are served.
-async fn security_headers(State(cfg): State<HardeningConfig>, req: Request, next: Next) -> Response {
+async fn security_headers(
+    State(cfg): State<HardeningConfig>,
+    req: Request,
+    next: Next,
+) -> Response {
     let path = req.uri().path().to_owned();
     let forwarded_https = req
         .headers()
@@ -427,9 +431,13 @@ async fn security_headers(State(cfg): State<HardeningConfig>, req: Request, next
     );
     headers.insert(
         header::X_FRAME_OPTIONS,
-        HeaderValue::from_static(if is_frameable_preview { "SAMEORIGIN" } else { "DENY" }),
+        HeaderValue::from_static(if is_frameable_preview {
+            "SAMEORIGIN"
+        } else {
+            "DENY"
+        }),
     );
-    if !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
+    if !is_engine && !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
         headers.insert(
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static(

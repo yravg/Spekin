@@ -32,6 +32,7 @@ pub struct StoredSettings {
     pub include_claude_rules: bool,
     pub repo_structure: String,
     pub default_storage_path: String,
+    pub handoff_configured: bool,
 }
 
 impl Default for StoredSettings {
@@ -46,6 +47,7 @@ impl Default for StoredSettings {
             include_claude_rules: true,
             repo_structure: "monorepo".to_string(),
             default_storage_path: String::new(),
+            handoff_configured: false,
         }
     }
 }
@@ -216,13 +218,16 @@ impl SettingsStore {
                 ));
             }
             next.handoff_format = f;
+            next.handoff_configured = true;
         }
 
         if let Some(v) = req.include_cursor_rules {
             next.include_cursor_rules = v;
+            next.handoff_configured = true;
         }
         if let Some(v) = req.include_claude_rules {
             next.include_claude_rules = v;
+            next.handoff_configured = true;
         }
 
         if let Some(repo) = req.repo_structure {
@@ -234,6 +239,7 @@ impl SettingsStore {
                 ));
             }
             next.repo_structure = r;
+            next.handoff_configured = true;
         }
 
         if let Some(path) = req.default_storage_path {

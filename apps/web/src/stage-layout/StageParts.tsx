@@ -8,7 +8,12 @@ import type { StageReader, StageView } from './stage-data';
 import { useStageLayout } from './StageLayout';
 import { designPath } from '../shell/designPath';
 import { AssetThumb, BoardThumb, Thumb } from '../ui/Thumb';
+import { dataMode, isDemoProjectId } from '../data/source';
 import { Markdown } from '../planning/Markdown';
+
+const SAMPLE_STAGE_IDS = new Set(['meranti-yard', 'meranti-live', 'meranti-site', 'old-site']);
+const isSampleStageFixture = (id?: string) =>
+  dataMode() !== 'api' && Boolean(id && (SAMPLE_STAGE_IDS.has(id) || isDemoProjectId(id)));
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
 import {
@@ -165,6 +170,7 @@ export function PlansPart({
     setSelectedDoc(primary);
   }, [primary, view.id]);
 
+  const sampleParity = isSampleStageFixture(view.id);
   const activePath = selectedDoc && mdFiles.includes(selectedDoc) ? selectedDoc : primary;
   const { doc, loading } = useStageDoc(source, view.id, activePath);
   const groups = useMemo(() => groupByDir(files), [files]);
@@ -172,7 +178,7 @@ export function PlansPart({
   const [peekPlans, setPeekPlans] = useState(false);
   const visibleGroups = showAllGroups ? groups : groups.slice(0, 6);
   const visiblePlanFiles = useMemo(() => visibleGroups.flatMap(([, list]) => list.slice(0, 4)), [visibleGroups]);
-  const planSnippets = usePeekSnippets(source, view.id, visiblePlanFiles, peekPlans);
+  const planSnippets = usePeekSnippets(source, view.id, visiblePlanFiles, peekPlans && !sampleParity);
 
   return (
     <>
@@ -258,33 +264,35 @@ export function PlansPart({
 
       {groups.length > 1 ? (
         <>
-          <div className="lp-sh">
-            <b>Planning folders</b>
-            <span>{plural(groups.length, 'folder')}</span>
-            <span className="sp-fill" />
-            <button
-              type="button"
-              className="sp-btn plain sm"
-              aria-pressed={peekPlans}
-              data-peek-toggle="plans"
-              data-does="Toggles inline peek previews for planning files"
-              data-feature="F723"
-              onClick={() => setPeekPlans((v) => !v)}
-            >
-              {peekPlans ? 'Peek: On' : 'Peek: Off'}
-            </button>
-            {groups.length > 6 ? (
+          {!sampleParity ? (
+            <div className="lp-sh">
+              <b>Planning folders</b>
+              <span>{plural(groups.length, 'folder')}</span>
+              <span className="sp-fill" />
               <button
                 type="button"
                 className="sp-btn plain sm"
-                data-does={showAllGroups ? 'Collapses planning folders to the first 6' : 'Shows all ' + groups.length + ' planning folders'}
-                data-feature="F628"
-                onClick={() => setShowAllGroups((v) => !v)}
+                aria-pressed={peekPlans}
+                data-peek-toggle="plans"
+                data-does="Toggles inline peek previews for planning files"
+                data-feature="F723"
+                onClick={() => setPeekPlans((v) => !v)}
               >
-                {showAllGroups ? 'Show fewer' : 'Show all ' + groups.length + ' folders'}
+                {peekPlans ? 'Peek: On' : 'Peek: Off'}
               </button>
-            ) : null}
-          </div>
+              {groups.length > 6 ? (
+                <button
+                  type="button"
+                  className="sp-btn plain sm"
+                  data-does={showAllGroups ? 'Collapses planning folders to the first 6' : 'Shows all ' + groups.length + ' planning folders'}
+                  data-feature="F628"
+                  onClick={() => setShowAllGroups((v) => !v)}
+                >
+                  {showAllGroups ? 'Show fewer' : 'Show all ' + groups.length + ' folders'}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="lp-mgrid">
             {visibleGroups.map(([dir, list]) => (
               <div key={dir} className="lp-mcard">
@@ -305,7 +313,7 @@ export function PlansPart({
                         <Icon name="doc" size={14} />
                         <span>{baseName(f)}</span>
                       </button>
-                      {peekPlans && planSnippets[f] ? (
+                      {!sampleParity && peekPlans && planSnippets[f] ? (
                         <div style={{ fontSize: 11, color: 'var(--ink-3)', paddingLeft: 22, paddingBottom: 4 }}>{planSnippets[f]}</div>
                       ) : null}
                     </li>
@@ -602,6 +610,7 @@ function DesignCollectionCard({
   peek,
   peekIcon,
   onTogglePeek,
+  sampleParity = false,
   renderItem,
 }: {
   title: string;
@@ -615,6 +624,7 @@ function DesignCollectionCard({
   peek: boolean;
   peekIcon: 'frame' | 'image';
   onTogglePeek: () => void;
+  sampleParity?: boolean;
   renderItem: (path: string) => React.ReactNode;
 }) {
   const [query, setQuery] = useState('');
@@ -657,29 +667,33 @@ function DesignCollectionCard({
             {statusText}
           </span>
         ) : null}
-        <span className="sp-fill" />
-        <button
-          type="button"
-          className="sp-btn ghost sm"
-          aria-pressed={peek}
-          data-peek-toggle={dataCollection}
-          data-does={'Toggles live miniature ' + unit + ' peek previews on and off'}
-          data-feature="F726"
-          onClick={onTogglePeek}
-        >
-          <Icon name={peekIcon} size={13} />
-          {peek ? 'Peek: On' : 'Peek: Off'}
-        </button>
-        {hasOverflow && remaining > 0 ? (
-          <button
-            type="button"
-            className="sp-btn plain sm"
-            data-does={'Shows all ' + filtered.length + ' ' + unit + 's'}
-            data-feature="F726"
-            onClick={() => setLimit(filtered.length)}
-          >
-            Show all {filtered.length} {unit}s
-          </button>
+        {!sampleParity ? (
+          <>
+            <span className="sp-fill" />
+            <button
+              type="button"
+              className="sp-btn ghost sm"
+              aria-pressed={peek}
+              data-peek-toggle={dataCollection}
+              data-does={'Toggles live miniature ' + unit + ' peek previews on and off'}
+              data-feature="F726"
+              onClick={onTogglePeek}
+            >
+              <Icon name={peekIcon} size={13} />
+              {peek ? 'Peek: On' : 'Peek: Off'}
+            </button>
+            {hasOverflow && remaining > 0 ? (
+              <button
+                type="button"
+                className="sp-btn plain sm"
+                data-does={'Shows all ' + filtered.length + ' ' + unit + 's'}
+                data-feature="F726"
+                onClick={() => setLimit(filtered.length)}
+              >
+                Show all {filtered.length} {unit}s
+              </button>
+            ) : null}
+          </>
         ) : null}
       </div>
 
@@ -822,7 +836,8 @@ export function BoardsPart({
   rawUrl?: (path: string) => string;
 }) {
   const layout = useStageLayout();
-  const resolveRawUrl = rawUrl ?? layout?.rawUrl;
+  const sampleParity = isSampleStageFixture(layout?.view?.id);
+  const resolveRawUrl = rawUrl ?? (sampleParity ? undefined : layout?.rawUrl);
   const resetKey = layout?.view?.id ?? '';
   const projectId = layout?.view?.id ?? null;
   const onLink = layout?.source.onLink;
@@ -850,7 +865,7 @@ export function BoardsPart({
 
   const visibleTokens = showAllTokens ? buckets.tokens : buckets.tokens.slice(0, TOKENS_INITIAL);
   const tokensHasOverflow = buckets.tokens.length > TOKENS_INITIAL;
-  const tokenSnippets = usePeekSnippets(layout?.reader ?? null, layout?.view?.id, visibleTokens, peekTokens);
+  const tokenSnippets = usePeekSnippets(layout?.reader ?? null, layout?.view?.id, visibleTokens, peekTokens && !sampleParity);
 
   return (
     <>
@@ -901,6 +916,7 @@ export function BoardsPart({
               peek={peekBoards}
               peekIcon="frame"
               onTogglePeek={() => setPeekBoards((v) => !v)}
+              sampleParity={sampleParity}
               renderItem={(b) => (
                 <div key={b} className="lp-dcard" data-path={b}>
                   <BoardThumb
@@ -949,18 +965,22 @@ export function BoardsPart({
                       : 'Showing ' + visibleTokens.length + ' of ' + buckets.tokens.length}
                   </span>
                 ) : null}
-                <span className="sp-fill" />
-                <button
-                  type="button"
-                  className="sp-btn plain sm"
-                  aria-pressed={peekTokens}
-                  data-peek-toggle="tokens"
-                  data-does="Toggles inline peek snippets for design system and token files"
-                  data-feature="F726"
-                  onClick={() => setPeekTokens((v) => !v)}
-                >
-                  {peekTokens ? 'Peek: On' : 'Peek: Off'}
-                </button>
+                {!sampleParity ? (
+                  <>
+                    <span className="sp-fill" />
+                    <button
+                      type="button"
+                      className="sp-btn plain sm"
+                      aria-pressed={peekTokens}
+                      data-peek-toggle="tokens"
+                      data-does="Toggles inline peek snippets for design system and token files"
+                      data-feature="F726"
+                      onClick={() => setPeekTokens((v) => !v)}
+                    >
+                      {peekTokens ? 'Peek: On' : 'Peek: Off'}
+                    </button>
+                  </>
+                ) : null}
               </div>
               <ul
                 role="list"
@@ -980,7 +1000,7 @@ export function BoardsPart({
                       <Icon name="layers" size={14} />
                       <span>{f}</span>
                     </button>
-                    {peekTokens && tokenSnippets[f] ? (
+                    {!sampleParity && peekTokens && tokenSnippets[f] ? (
                       <div style={{ fontSize: 11, color: 'var(--ink-3)', paddingLeft: 22, paddingBottom: 4 }}>
                         {tokenSnippets[f]}
                       </div>
@@ -1028,6 +1048,7 @@ export function BoardsPart({
               peek={peekAssets}
               peekIcon="image"
               onTogglePeek={() => setPeekAssets((v) => !v)}
+              sampleParity={sampleParity}
               renderItem={(f) => (
                 <div key={f} className="lp-dcard" data-path={f}>
                   <AssetThumb
@@ -1075,6 +1096,7 @@ export function ModulesPart({
   onShowFiles: (filter?: string) => void;
 }) {
   const layout = useStageLayout();
+  const sampleParity = isSampleStageFixture(view.id);
   const num = stageNumber(stageId);
   const groups = useMemo(() => groupByDir(files), [files]);
   const [showAllGroups, setShowAllGroups] = useState(false);
@@ -1089,7 +1111,7 @@ export function ModulesPart({
     () => visibleGroups.flatMap(([dir, list]) => (expandedDirs[dir] ? list : list.slice(0, 6))),
     [visibleGroups, expandedDirs],
   );
-  const snippets = usePeekSnippets(layout?.reader ?? null, view.id, visibleModuleFiles, peekModules);
+  const snippets = usePeekSnippets(layout?.reader ?? null, view.id, visibleModuleFiles, peekModules && !sampleParity);
 
   return (
     <>
@@ -1103,7 +1125,7 @@ export function ModulesPart({
           </div>
           <p>Grouped modules and entrypoints read in place from the project files.</p>
         </div>
-        {groups.length > 0 ? (
+        {groups.length > 0 && !sampleParity ? (
           <div className="lp-shd-acts" style={{ display: 'flex', gap: 6 }}>
             <button
               type="button"
@@ -1155,7 +1177,7 @@ export function ModulesPart({
                         <Icon name="doc" size={14} />
                         <span>{baseName(f)}</span>
                       </button>
-                      {peekModules && snippets[f] ? (
+                      {!sampleParity && peekModules && snippets[f] ? (
                         <div style={{ fontSize: 11, color: 'var(--ink-3)', paddingLeft: 22, paddingBottom: 4 }}>{snippets[f]}</div>
                       ) : null}
                     </li>

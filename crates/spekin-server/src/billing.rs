@@ -50,9 +50,8 @@ impl Spk1Keypair {
         let rng = SystemRandom::new();
         let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &rng)
             .map_err(|_| "failed to generate ECDSA P-256 keypair".to_owned())?;
-        let pair =
-            EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, pkcs8.as_ref(), &rng)
-                .map_err(|_| "failed to load generated ECDSA P-256 keypair".to_owned())?;
+        let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, pkcs8.as_ref(), &rng)
+            .map_err(|_| "failed to load generated ECDSA P-256 keypair".to_owned())?;
         Ok(Self { pair })
     }
 
@@ -327,10 +326,7 @@ async fn generate_quote(
             "Organisation name and at least 1 seat are required.",
         ));
     }
-    let annual = !req
-        .billing_cycle
-        .trim()
-        .eq_ignore_ascii_case("monthly");
+    let annual = !req.billing_cycle.trim().eq_ignore_ascii_case("monthly");
     let months: u64 = if annual { 12 } else { 1 };
     // Enterprise per-seat rate: $49 USD/mo (Rp 750.000/mo) with annual Enterprise self-host SPK1 bundle
     let per_seat_usd: u64 = if annual { 49 * 12 } else { 59 };

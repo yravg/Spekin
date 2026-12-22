@@ -35,6 +35,7 @@ describe('ENT-01 frontend fixes (F753, F756)', () => {
             createdAt: 1_760_000_000_000,
             stages: [],
             daysLeft: 0,
+            tracked: true,
           },
         ],
         deleted: [],

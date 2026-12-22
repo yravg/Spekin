@@ -18,7 +18,10 @@ use tower::ServiceExt;
 
 const SAMPLE: &str = include_str!("../../../fixtures/meranti-yard.json");
 
-async fn call_raw(app: &Router, req: Request<Body>) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+async fn call_raw(
+    app: &Router,
+    req: Request<Body>,
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
     let res = app.clone().oneshot(req).await.expect("router responds");
     let status = res.status();
     let headers = res.headers().clone();
@@ -104,7 +107,7 @@ async fn f775_f776_multi_tenant_orgs_isolation_and_five_role_rbac_enforcement() 
     ] {
         let (st, _) = call_json(
             &app,
-            Request::patch(&format!("/api/orgs/{org_a_id}/members"))
+            Request::patch(format!("/api/orgs/{org_a_id}/members"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .header("x-spekin-person", "arik@meranti.local")
                 .body(Body::from(
@@ -125,7 +128,9 @@ async fn f775_f776_multi_tenant_orgs_isolation_and_five_role_rbac_enforcement() 
                 serde_json::to_string(&InitProjectRequest {
                     name: "Meranti A".to_owned(),
                     domain: Some(ProjectDomain::Control),
-                    idea: Some("Cost variance workspace for Meranti Offshore Engineering.".to_owned()),
+                    idea: Some(
+                        "Cost variance workspace for Meranti Offshore Engineering.".to_owned(),
+                    ),
                 })
                 .unwrap(),
             ))
@@ -178,7 +183,7 @@ async fn f775_f776_multi_tenant_orgs_isolation_and_five_role_rbac_enforcement() 
 
     let (st, editor_accept_err) = call_json(
         &app,
-        Request::post(&format!(
+        Request::post(format!(
             "/api/projects/proj-meranti-a/proposals/{pid}/accept"
         ))
         .header("x-spekin-org", &org_a_id)
@@ -193,7 +198,7 @@ async fn f775_f776_multi_tenant_orgs_isolation_and_five_role_rbac_enforcement() 
     // F776 & F777: Reviewer CAN accept proposal -> succeeds AND records budi@meranti.local in audit chain!
     let (st, rev) = call_json(
         &app,
-        Request::post(&format!(
+        Request::post(format!(
             "/api/projects/proj-meranti-a/proposals/{pid}/accept"
         ))
         .header("x-spekin-org", &org_a_id)
@@ -266,7 +271,7 @@ async fn f777_f778_f779_f780_oidc_sso_baseline_freeze_audit_export_and_brand_wat
     // Valid signed state succeeds on callback
     let (st, cb) = call_json(
         &app,
-        Request::get(&format!(
+        Request::get(format!(
             "/api/auth/sso/callback?state={state_token}&code=demo-code&email=rina@meranti.local"
         ))
         .body(Body::empty())
@@ -285,7 +290,10 @@ async fn f777_f778_f779_f780_oidc_sso_baseline_freeze_audit_export_and_brand_wat
                 serde_json::to_string(&InitProjectRequest {
                     name: "Meranti Governance".to_owned(),
                     domain: Some(ProjectDomain::Control),
-                    idea: Some("Baseline freeze, audit export and brand watermark verification.".to_owned()),
+                    idea: Some(
+                        "Baseline freeze, audit export and brand watermark verification."
+                            .to_owned(),
+                    ),
                 })
                 .unwrap(),
             ))

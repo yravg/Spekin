@@ -178,7 +178,9 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/auth/sso/callback", get(sso_callback))
         .route(
             "/api/projects/{id}/freeze",
-            get(get_freeze).post(freeze_baseline).delete(unfreeze_baseline),
+            get(get_freeze)
+                .post(freeze_baseline)
+                .delete(unfreeze_baseline),
         )
         .route("/api/projects/{id}/audit/export", get(export_audit))
         .route("/api/settings/brand", get(get_brand).put(put_brand))
@@ -386,10 +388,17 @@ async fn list_members(
         ServerError::not_found("org_not_found", format!("Unknown organisation: {org_id}"))
     })?;
     let org: Organisation = serde_json::from_value(val).map_err(|e| {
-        ServerError::new(StatusCode::INTERNAL_SERVER_ERROR, "decode_error", e.to_string())
+        ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "decode_error",
+            e.to_string(),
+        )
     })?;
     if let Some(who) = caller_email(&headers)
-        && !org.members.iter().any(|m| m.email.eq_ignore_ascii_case(&who))
+        && !org
+            .members
+            .iter()
+            .any(|m| m.email.eq_ignore_ascii_case(&who))
     {
         return Err(ServerError::new(
             StatusCode::FORBIDDEN,
@@ -426,7 +435,11 @@ async fn upsert_member(
         ServerError::not_found("org_not_found", format!("Unknown organisation: {org_id}"))
     })?;
     let mut org: Organisation = serde_json::from_value(val).map_err(|e| {
-        ServerError::new(StatusCode::INTERNAL_SERVER_ERROR, "decode_error", e.to_string())
+        ServerError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "decode_error",
+            e.to_string(),
+        )
     })?;
 
     if let Some(who) = caller_email(&headers) {
@@ -473,14 +486,17 @@ fn sso_signing_secret(s: &AppState) -> Vec<u8> {
     {
         return secret.into_bytes();
     }
-    // Derive a process-stable key from master_key encryption or fallback constant
-    if let Some(mk) = &s.master_key
-        && let Ok(derived) = mk.encrypt("spekin-oidc-state-key")
-    {
-        // MasterKey::encrypt uses random nonces, so don't use encrypt for deterministic HMAC!
-        let _ = derived;
+    if let Some(mk) = &s.master_key {
+        return mk.derive_hmac_key(b"spekin-oidc-state-hmac-v1").to_vec();
     }
-    b"spekin-enterprise-oidc-state-hmac-v1".to_vec()
+    static EPHEMERAL_SSO_SECRET: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
+    EPHEMERAL_SSO_SECRET
+        .get_or_init(|| {
+            let mut buf = [0_u8; 32];
+            let _ = getrandom::fill(&mut buf);
+            buf
+        })
+        .to_vec()
 }
 
 fn sign_oidc_state(s: &AppState, payload: &str) -> String {
@@ -547,7 +563,12 @@ async fn put_sso_config(
     let mut cfg = load_sso(&s).await;
     cfg.issuer = issuer;
     cfg.client_id = client_id;
-    if let Some(secret) = req.client_secret.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+    if let Some(secret) = req
+        .client_secret
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
         let chars: Vec<char> = secret.chars().collect();
         let tail: String = chars.iter().skip(chars.len().saturating_sub(4)).collect();
         cfg.secret_tail = Some(tail);
@@ -805,7 +826,7 @@ async fn export_audit(
         let mut csv =
             String::from("seq,at,actor,action,target_id,revision,prev_hash,hash,reason\n");
         for e in state.audit.entries() {
-            let action_str = serde_json::to_value(&e.action)
+            let action_str = serde_json::to_value(e.action)
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_owned))
                 .unwrap_or_else(|| format!("{:?}", e.action));

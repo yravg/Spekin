@@ -16,7 +16,10 @@ use tower::ServiceExt;
 
 const SAMPLE: &str = include_str!("../../../fixtures/meranti-yard.json");
 
-async fn call_raw(app: &Router, req: Request<Body>) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+async fn call_raw(
+    app: &Router,
+    req: Request<Body>,
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
     let res = app.clone().oneshot(req).await.expect("router responds");
     let status = res.status();
     let headers = res.headers().clone();
@@ -47,10 +50,18 @@ async fn f771_enterprise_pg_migration_sql_and_livestore_fs_bridge_roundtrip() {
     // 2. LiveStore trait bridge works uniformly over FsStore
     let tmp = tempfile::tempdir().unwrap();
     let fs = FsStore::open(tmp.path().join("data")).unwrap();
-    fs.put_doc("orgs", "org-meranti", &json!({ "id": "org-meranti", "name": "Meranti Engineering" }))
+    fs.put_doc(
+        "orgs",
+        "org-meranti",
+        &json!({ "id": "org-meranti", "name": "Meranti Engineering" }),
+    )
+    .await
+    .unwrap();
+    let loaded = fs
+        .get_doc("orgs", "org-meranti")
         .await
-        .unwrap();
-    let loaded = fs.get_doc("orgs", "org-meranti").await.unwrap().expect("org doc");
+        .unwrap()
+        .expect("org doc");
     assert_eq!(loaded["name"], json!("Meranti Engineering"));
     let all = fs.list_docs("orgs").await.unwrap();
     assert_eq!(all.len(), 1);

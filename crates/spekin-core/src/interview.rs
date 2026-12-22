@@ -262,10 +262,7 @@ pub fn extract_attached_references(idea: &str) -> Vec<String> {
     tail.lines()
         .filter_map(|line| {
             let trimmed = line.trim().strip_prefix("-")?.trim();
-            let name = trimmed
-                .split_once(" (")
-                .map_or(trimmed, |(n, _)| n)
-                .trim();
+            let name = trimmed.split_once(" (").map_or(trimmed, |(n, _)| n).trim();
             (!name.is_empty()).then(|| name.to_owned())
         })
         .collect()
@@ -290,17 +287,26 @@ fn domain_override(
         (ProjectDomain::Finance, 0) => Some((
             "Who approves purchase orders, AP three-way matches, and stock reorders first?",
             "Finance controllers review three-way invoice matches daily while warehouse leads confirm stock reorder alerts.",
-            ["CFO / controller solo sign-off", "Department budget holders with finance audit"],
+            [
+                "CFO / controller solo sign-off",
+                "Department budget holders with finance audit",
+            ],
         )),
         (ProjectDomain::Engineering, 0) => Some((
             "Which engineering disciplines review drawings, specs, and revision registers first?",
             "Lead discipline engineers review AFC/IFC drawing revisions and technical queries before package issue.",
-            ["Single package engineer", "Multi-discipline IDC squad check"],
+            [
+                "Single package engineer",
+                "Multi-discipline IDC squad check",
+            ],
         )),
         (ProjectDomain::Dashboard, 0) => Some((
             "Which executive KPIs and drill-down filters must appear above the fold?",
             "Operational leadership reads top-line KPI variance cards first and drills down by site, period, and owner.",
-            ["Single-team daily operational board", "Board-level monthly executive summary"],
+            [
+                "Single-team daily operational board",
+                "Board-level monthly executive summary",
+            ],
         )),
         _ => None,
     }
@@ -611,7 +617,11 @@ pub fn build_pitch_from_prd(state: &InterviewState, prd: &PrdDraft, project_name
     format!(
         "# Pitch — {project_name}\n\nDerived from accepted PRD r{}.\n\n## Problem & Appetite\n\n{}\n\n## Solution Scope\n\n{} decisions locked, {} open questions tracked.\n",
         prd.revision,
-        if idea.is_empty() { "Deliver a verifiable, review-first workflow." } else { idea },
+        if idea.is_empty() {
+            "Deliver a verifiable, review-first workflow."
+        } else {
+            idea
+        },
         prd.decided_count,
         prd.open_count
     )
@@ -626,7 +636,10 @@ pub fn build_decisions_from_interview(state: &InterviewState, project_name: &str
     }
     for ans in &state.answers {
         if ans.skipped {
-            md.push_str(&format!("- **{}** ({} · Open): {}\n", ans.decision_id, ans.topic, ans.question));
+            md.push_str(&format!(
+                "- **{}** ({} · Open): {}\n",
+                ans.decision_id, ans.topic, ans.question
+            ));
         } else {
             md.push_str(&format!(
                 "- **{}** ({}): {}\n",

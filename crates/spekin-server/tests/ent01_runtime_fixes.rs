@@ -1,4 +1,4 @@
-//! ENT-01 (F751, F752, F754, F755): route-aware timeouts & CORS, 256-bit revocable/TTL share tokens
+//! ENT-01 (F821, F752, F754, F755): route-aware timeouts & CORS, 256-bit revocable/TTL share tokens
 //! with server-side cookie/bearer read-only enforcement, dead OD_BIN cleanup, and StoredSettings
 //! hand-off/export rule injection.
 
@@ -23,7 +23,10 @@ use tower::ServiceExt;
 
 const SAMPLE: &str = include_str!("../../../fixtures/meranti-yard.json");
 
-async fn call_raw(app: &Router, req: Request<Body>) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+async fn call_raw(
+    app: &Router,
+    req: Request<Body>,
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
     let res = app.clone().oneshot(req).await.expect("router responds");
     let status = res.status();
     let headers = res.headers().clone();
@@ -60,7 +63,9 @@ async fn f751_extended_routes_survive_short_default_timeout_and_cors_allows_put_
     // Normal route still times out at 25 ms -> 504
     let (st, _, _) = call_json(
         &app,
-        Request::get("/api/fast-timeout").body(Body::empty()).unwrap(),
+        Request::get("/api/fast-timeout")
+            .body(Body::empty())
+            .unwrap(),
     )
     .await;
     assert_eq!(st, StatusCode::GATEWAY_TIMEOUT);
@@ -81,7 +86,11 @@ async fn f751_extended_routes_survive_short_default_timeout_and_cors_allows_put_
             Body::empty()
         };
         let (status, _, _) = call_raw(&app, builder.body(body).unwrap()).await;
-        assert_eq!(status, StatusCode::OK, "route {uri} should not 504 at 65 ms");
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "route {uri} should not 504 at 65 ms"
+        );
     }
 
     // CORS preflight allows PUT, PATCH, DELETE and x-spekin-person / x-spekin-share
@@ -169,7 +178,7 @@ async fn f752_share_token_is_256_bit_revocable_ttl_checked_and_cookie_read_only(
     // Opening share sets HttpOnly spk_share cookie
     let (st, headers, opened) = call_json(
         &app,
-        Request::get(&format!("/api/share/{token}"))
+        Request::get(format!("/api/share/{token}"))
             .body(Body::empty())
             .unwrap(),
     )
@@ -192,7 +201,9 @@ async fn f752_share_token_is_256_bit_revocable_ttl_checked_and_cookie_read_only(
         Request::put("/api/settings")
             .header(header::CONTENT_TYPE, "application/json")
             .header(header::COOKIE, format!("spk_share={token}"))
-            .body(Body::from(json!({ "repo_structure": "standard" }).to_string()))
+            .body(Body::from(
+                json!({ "repo_structure": "standard" }).to_string(),
+            ))
             .unwrap(),
     )
     .await;
@@ -202,7 +213,7 @@ async fn f752_share_token_is_256_bit_revocable_ttl_checked_and_cookie_read_only(
     // Revoking the share returns 204 and subsequent open returns 410 Gone
     let (st, _, _) = call_raw(
         &app,
-        Request::delete(&format!(
+        Request::delete(format!(
             "/api/projects/live-share/frames/board/share/{token}"
         ))
         .body(Body::empty())
@@ -213,7 +224,7 @@ async fn f752_share_token_is_256_bit_revocable_ttl_checked_and_cookie_read_only(
 
     let (st, _, gone) = call_json(
         &app,
-        Request::get(&format!("/api/share/{token}"))
+        Request::get(format!("/api/share/{token}"))
             .body(Body::empty())
             .unwrap(),
     )

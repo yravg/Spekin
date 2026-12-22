@@ -60,7 +60,7 @@ async fn call_json(app: &Router, req: Request<Body>) -> (StatusCode, Value) {
 
 #[tokio::test]
 async fn f757_f763_multi_provider_llm_runner_and_connection_probe_use_stored_settings_without_leaking_keys()
-{
+ {
     let fake_llm = RecordingLlm::default();
     let state = AppState::from_fixture_json(SAMPLE)
         .unwrap()
@@ -135,7 +135,7 @@ async fn f757_f763_multi_provider_llm_runner_and_connection_probe_use_stored_set
 
 #[tokio::test]
 async fn f758_f759_dynamic_interview_adapts_by_domain_and_attachments_and_seeds_live_planning_artifacts()
-{
+ {
     let tmp = tempfile::tempdir().unwrap();
     let fs = FsStore::open(tmp.path()).unwrap();
     let state = AppState::from_fixture_json(SAMPLE)
@@ -290,7 +290,9 @@ async fn f760_f761_f762_live_proposals_skills_and_mcp_jsonrpc_flow() {
                 serde_json::to_string(&InitProjectRequest {
                     name: "Meranti Proposals".to_owned(),
                     domain: Some(ProjectDomain::Control),
-                    idea: Some("Build an offshore variance specification and MCP workflow.".to_owned()),
+                    idea: Some(
+                        "Build an offshore variance specification and MCP workflow.".to_owned(),
+                    ),
                 })
                 .unwrap(),
             ))
@@ -355,7 +357,7 @@ async fn f760_f761_f762_live_proposals_skills_and_mcp_jsonrpc_flow() {
     // Accept proposal advances spec to r2
     let (st, rev2) = call_json(
         &app,
-        Request::post(&format!("/api/projects/p-prop/proposals/{pid}/accept"))
+        Request::post(format!("/api/projects/p-prop/proposals/{pid}/accept"))
             .body(Body::empty())
             .unwrap(),
     )
@@ -378,12 +380,10 @@ async fn f760_f761_f762_live_proposals_skills_and_mcp_jsonrpc_flow() {
 
     let (st, skill_prop) = call_json(
         &app,
-        Request::post(&format!(
-            "/api/projects/p-prop/skills/{first_skill_id}/run"
-        ))
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(json!({ "artifact": "spec" }).to_string()))
-        .unwrap(),
+        Request::post(format!("/api/projects/p-prop/skills/{first_skill_id}/run"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "artifact": "spec" }).to_string()))
+            .unwrap(),
     )
     .await;
     assert_eq!(st, StatusCode::CREATED);
@@ -439,7 +439,10 @@ async fn f760_f761_f762_live_proposals_skills_and_mcp_jsonrpc_flow() {
     )
     .await;
     assert_eq!(st, StatusCode::OK);
-    assert_eq!(init_rpc["result"]["serverInfo"]["name"], json!("spekin-mcp"));
+    assert_eq!(
+        init_rpc["result"]["serverInfo"]["name"],
+        json!("spekin-mcp")
+    );
 
     let (st, read_rpc) = call_json(
         &app,

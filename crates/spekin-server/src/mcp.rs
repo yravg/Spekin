@@ -119,10 +119,7 @@ impl McpTokenStore {
             return false;
         };
         let candidate_hex = sha256_hex(candidate.trim().as_bytes());
-        stored_hex
-            .as_bytes()
-            .ct_eq(candidate_hex.as_bytes())
-            .into()
+        stored_hex.as_bytes().ct_eq(candidate_hex.as_bytes()).into()
     }
 }
 
@@ -275,22 +272,21 @@ async fn read_resource(s: &AppState, uri: &str) -> Result<Value, String> {
         .split_once('/')
         .ok_or_else(|| format!("Expected spekin://projects/<id>/<artifact>, got {uri}"))?;
     let target = s.target(project_id);
-    if artifact == "contracts" {
-        if target.live {
-            let resp = crate::live::live_contracts_response(s, project_id)
-                .map_err(|e| e.message)?;
-            let text = serde_json::to_string_pretty(&resp).unwrap_or_default();
-            return Ok(json!({
-                "contents": [{ "uri": uri, "mimeType": "application/json", "text": text }]
-            }));
-        }
+    if artifact == "contracts" && target.live {
+        let resp = crate::live::live_contracts_response(s, project_id).map_err(|e| e.message)?;
+        let text = serde_json::to_string_pretty(&resp).unwrap_or_default();
+        return Ok(json!({
+            "contents": [{ "uri": uri, "mimeType": "application/json", "text": text }]
+        }));
     }
     let rev = target
         .store
         .revision(project_id, artifact)
         .await
         .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("No accepted '{artifact}' revision found on project '{project_id}'"))?;
+        .ok_or_else(|| {
+            format!("No accepted '{artifact}' revision found on project '{project_id}'")
+        })?;
     Ok(json!({
         "contents": [{
             "uri": uri,
@@ -465,14 +461,8 @@ async fn handle_rpc(
                         .and_then(Value::as_str)
                         .unwrap_or("local")
                         .to_owned();
-                    let passed = args
-                        .get("passed")
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false);
-                    let duration_ms = args
-                        .get("duration_ms")
-                        .and_then(Value::as_u64)
-                        .unwrap_or(1);
+                    let passed = args.get("passed").and_then(Value::as_bool).unwrap_or(false);
+                    let duration_ms = args.get("duration_ms").and_then(Value::as_u64).unwrap_or(1);
                     let log = args
                         .get("log")
                         .and_then(Value::as_str)
@@ -512,7 +502,11 @@ async fn handle_rpc(
                         )),
                     }
                 }
-                other => Ok(rpc_err(req.id, -32601, format!("Unknown MCP tool: {other}"))),
+                other => Ok(rpc_err(
+                    req.id,
+                    -32601,
+                    format!("Unknown MCP tool: {other}"),
+                )),
             }
         }
         other => Ok(rpc_err(

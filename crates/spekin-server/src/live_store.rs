@@ -77,9 +77,7 @@ impl LiveStore for PgStore {
         let rows = self.list_enterprise_docs(collection).await?;
         let mut out = Vec::with_capacity(rows.len());
         for raw in rows {
-            out.push(
-                serde_json::from_str(&raw).map_err(|e| StoreError::Backend(e.to_string()))?,
-            );
+            out.push(serde_json::from_str(&raw).map_err(|e| StoreError::Backend(e.to_string()))?);
         }
         Ok(out)
     }
