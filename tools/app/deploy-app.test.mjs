@@ -241,3 +241,29 @@ test('CLI plan and list work read-only against isolated $SPEKIN_DATA without tou
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('unallocated sibling linked apps receive distinct sequential preview ports without colliding on 5300', () => {
+  const allLinks = [
+    { id: 'padelkita', data: { id: 'padelkita', created_at: 200, hosting: { url: '' } } },
+    { id: 'milestonium', data: { id: 'milestonium', created_at: 100, hosting: { url: '' } } },
+    { id: 'solvarium', data: { id: 'solvarium', created_at: 300, hosting: { url: '' } } },
+  ];
+
+  // Ordered by created_at ascending: milestonium (5300), padelkita (5301), solvarium (5302)
+  const m = allocatePort('milestonium', { allLinks, ledger: {} });
+  const p = allocatePort('padelkita', { allLinks, ledger: {} });
+  const sv = allocatePort('solvarium', { allLinks, ledger: {} });
+  assert.deepEqual(m, { port: 5300, source: 'allocated' });
+  assert.deepEqual(p, { port: 5301, source: 'allocated' });
+  assert.deepEqual(sv, { port: 5302, source: 'allocated' });
+
+  // Once milestonium persists 5300, padelkita and solvarium keep 5301 and 5302 without collision
+  const afterPersist = [
+    { id: 'padelkita', data: { id: 'padelkita', created_at: 200, hosting: { url: '' } } },
+    { id: 'milestonium', data: { id: 'milestonium', created_at: 100, autodeploy: { port: 5300 }, hosting: { url: '' } } },
+    { id: 'solvarium', data: { id: 'solvarium', created_at: 300, hosting: { url: '' } } },
+  ];
+  assert.deepEqual(allocatePort('milestonium', { allLinks: afterPersist, ledger: { milestonium: 5300 } }), { port: 5300, source: 'existing' });
+  assert.deepEqual(allocatePort('padelkita', { allLinks: afterPersist, ledger: { milestonium: 5300 } }), { port: 5301, source: 'allocated' });
+  assert.deepEqual(allocatePort('solvarium', { allLinks: afterPersist, ledger: { milestonium: 5300 } }), { port: 5302, source: 'allocated' });
+});

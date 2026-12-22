@@ -218,9 +218,37 @@ export function allocatePort(appId, { requestedPort = null, allLinks = [], ledge
     }
   }
 
+  // Reserve sequential free ports in deterministic creation/id order across unallocated sibling links
+  // so read-only status/list views never assign the same preview port (e.g. 5300) to two unallocated apps.
+  const hasAssignedPort = (entry) => {
+    const ap = entry?.data?.autodeploy?.port;
+    if (Number.isInteger(ap) && ap >= 1 && ap <= 65535 && !RESERVED_PLATFORM_PORTS.has(ap)) return true;
+    const lp = ledger[entry.id];
+    if (Number.isInteger(lp) && lp >= 1 && lp <= 65535 && !RESERVED_PLATFORM_PORTS.has(lp)) return true;
+    const hp = extractLoopbackPort(entry?.data?.hosting?.url);
+    if (hp && !RESERVED_PLATFORM_PORTS.has(hp)) return true;
+    return false;
+  };
+  const unallocatedIds = allLinks
+    .filter((e) => e && typeof e.id === 'string' && !hasAssignedPort(e))
+    .slice()
+    .sort((a, b) => {
+      const ca = Number.isFinite(a.data?.created_at) ? a.data.created_at : Number.MAX_SAFE_INTEGER;
+      const cb = Number.isFinite(b.data?.created_at) ? b.data.created_at : Number.MAX_SAFE_INTEGER;
+      if (ca !== cb) return ca - cb;
+      return a.id.localeCompare(b.id);
+    })
+    .map((e) => e.id);
+  const siblingOffset = Math.max(0, unallocatedIds.indexOf(appId));
+
+  let skippedFree = 0;
   for (let p = PORT_RANGE_START; p <= PORT_RANGE_END; p++) {
     if (RESERVED_PLATFORM_PORTS.has(p)) continue;
     if (claimed.has(p)) continue;
+    if (skippedFree < siblingOffset) {
+      skippedFree += 1;
+      continue;
+    }
     return { port: p, source: 'allocated' };
   }
   throw new Error(`no free ports left in range ${PORT_RANGE_START}..${PORT_RANGE_END}`);
